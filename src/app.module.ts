@@ -8,6 +8,11 @@ import { PostsModule } from './posts/posts.module';
 import { ProjectsModule } from './projects/projects.module';
 import { ContactModule } from './contact/contact.module';
 import { AuthModule } from './auth/auth.module';
+import { EducationModule } from './education/education.module';
+import { SkillsModule } from './skills/skills.module';
+import { ExperienceModule } from './experience/experience.module';
+import { CoursesModule } from './courses/courses.module';
+import { CertificationsModule } from './certifications/certifications.module';
 
 @Module({
   imports: [
@@ -17,6 +22,11 @@ import { AuthModule } from './auth/auth.module';
     PostsModule,
     ProjectsModule,
     ContactModule,
+    EducationModule,
+    SkillsModule,
+    ExperienceModule,
+    CoursesModule,
+    CertificationsModule,
   ],
   controllers: [AppController],
   providers: [

@@ -39,6 +39,74 @@ model Project {
   updatedAt   DateTime @updatedAt
 }
 
+model Education {
+  id          String   @id @default(cuid())
+  institution String
+  degree      String
+  field       String
+  location    String?
+  description String?
+  order       Int      @default(0)
+  published   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Skill {
+  id          String   @id @default(cuid())
+  name        String
+  description String
+  rating      Int
+  icon        String
+  order       Int      @default(0)
+  published   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Experience {
+  id           String    @id @default(cuid())
+  position     String
+  company      String
+  location     String
+  startDate    DateTime
+  endDate      DateTime?
+  description  String
+  achievements String
+  skills       String
+  companyUrl   String?
+  logo         String?
+  order        Int       @default(0)
+  published    Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Course {
+  id          String   @id @default(cuid())
+  name        String
+  code        String?
+  semester    String?
+  description String?
+  order       Int      @default(0)
+  published   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Certification {
+  id            String   @id @default(cuid())
+  name          String
+  issuer        String
+  issueDate     String
+  credentialUrl String?
+  image         String?
+  order         Int      @default(0)
+  published     Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
 model ContactMessage {
   id        String   @id @default(cuid())
   name      String
