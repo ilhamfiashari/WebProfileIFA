@@ -1,93 +1,69 @@
-# Magic Portfolio
+# WebProfileIFA — Frontend
 
-Magic Portfolio is a simple, clean, beginner-friendly portfolio template. It supports an MDX-based content system for projects and blog posts, an about / CV page and a gallery.
+Personal portfolio website for Ilham Firman Ashari, Informatics lecturer at Institut Teknologi Sumatera (ITERA). Built with Next.js (App Router), with dynamic content (blog posts and projects) served by a companion [NestJS backend](../WebProfileIFA-Backend) via SQLite/Prisma, and a password-protected admin panel for managing that content.
 
-View the demo [here](https://demo.magic-portfolio.com).
+## Stack
 
-![Magic Portfolio](public/images/og/home.jpg)
+- **Framework:** Next.js 16 (App Router, Turbopack)
+- **Styling:** Tailwind CSS v4, `next-themes` (7-theme switcher: light/dark/retro/cyberpunk/paper/aurora/synthwave)
+- **UI primitives:** Radix UI + shadcn-style components, `framer-motion` for page/section transitions
+- **Forms:** `react-hook-form` + `zod`
+- **Content:** Blog posts and projects are fetched from the NestJS backend and rendered as Markdown via `next-mdx-remote`
+- **Auth (admin panel):** JWT issued by the backend, stored as an httpOnly cookie, forwarded through Next.js route handlers (BFF pattern) — the token never reaches client-side JS
 
-Launch your portfolio on [Aveiro](https://www.aveiro.app/marketplace/spotlight), our managed publishing platform. Update case studies, blog posts and content through MCP from your favorite AI tools.
+## Project structure
+
+```
+src/app/
+  (public)/          # Public-facing site (home, projects, blogs, experience, skills, contact)
+    (root)/           # Route pages, sharing the nav/footer shell
+    _components/       # Page-local components (not routable)
+    _config/            # Site config: routes, pages copy, experience, skills, socials
+    _lib/, _hooks/       # Page-local utilities and hooks
+  (admin)/            # Admin panel (CRUD for posts/projects, contact messages)
+  api/                # Route handlers, incl. the admin BFF proxy and public contact form
+```
+
+The `(public)` and `(admin)` route groups keep their own colocated components/config under `_`-prefixed folders so neither section collides with the other.
 
 ## Getting started
 
-**1. Clone the repository**
-```
-git clone https://github.com/once-ui-system/magic-portfolio.git
-```
-
-**2. Install dependencies**
-```
+**1. Install dependencies**
+```bash
 npm install
 ```
 
-**3. Run dev server**
+**2. Configure environment**
+
+Copy `.env.example` to `.env.local` and set:
 ```
+API_URL=http://localhost:3000/api   # NestJS backend
+```
+
+**3. Run the backend**
+
+This app expects the [NestJS backend](../WebProfileIFA-Backend) running (default `http://localhost:3000`) for blog posts, projects, and the contact form to work.
+
+**4. Run the dev server**
+```bash
 npm run dev
 ```
 
-**4. Edit config**
-```
-src/resources/once-ui.config.js
-```
+Visit `http://localhost:3001`.
 
-**5. Edit content**
-```
-src/resources/content.js
-```
+## Content management
 
-**6. Create blog posts / projects**
-```
-Add a new .mdx file to src/app/blog/posts or src/app/work/projects
-```
+Blog posts and projects are managed through the admin panel (JWT-authenticated, not linked from the public nav) rather than local Markdown/MDX files. Static page copy (Experience, Skills, site metadata) lives in `src/app/(public)/_config/`.
 
-Magic Portfolio was built with [Once UI](https://once-ui.com) for [Next.js](https://nextjs.org). It requires Node.js v18.17+.
+## Scripts
 
-## Documentation
+| Script | Description |
+| --- | --- |
+| `npm run dev` | Start the dev server (Turbopack) |
+| `npm run build` | Production build |
+| `npm run start` | Start the production server |
+| `npm run lint` | Lint the project |
 
-Docs available at: [docs.once-ui.com](https://docs.once-ui.com/docs/magic-portfolio/quick-start)
+## Deploy
 
-## Features
-
-### Once UI
-- All tokens, components & features of [Once UI](https://once-ui.com)
-
-### SEO
-- Automatic open-graph and X image generation with next/og
-- Automatic schema and metadata generation based on the content file
-
-### Design
-- Responsive layout optimized for all screen sizes
-- Timeless design without heavy animations and motion
-- Endless customization options through [data attributes](https://once-ui.com/docs/theming)
-
-### Content
-- Render sections conditionally based on the content file
-- Enable or disable pages for blog, work, gallery and about / CV
-- Generate and display social links automatically
-- Set up password protection for URLs
-
-### Localization
-- A localized, earlier version of Magic Portfolio is available with the next-intl library
-- To use localization, switch to the 'i18n' branch
-
-## Creators
-
-Lorant One: [Threads](https://www.threads.net/@lorant.one) / [LinkedIn](https://www.linkedin.com/in/lorant-one/)
-
-## Get involved
-
-- Join the Design Engineers Club on [Discord](https://discord.com/invite/5EyAQ4eNdS) and share your project with us!
-- Deployed your docs? Share it on the [Once UI Hub](https://once-ui.com/hub) too! We feature our favorite apps on our landing page.
-
-## License
-
-Distributed under the CC BY-NC 4.0 License.
-- Attribution is required.
-- Commercial usage is not allowed.
-- You can extend the license to [Dopler CC](https://dopler.app/license) by purchasing a [Once UI Pro](https://once-ui.com/pricing) license.
-
-See `LICENSE.txt` for more information.
-
-## Deploy with Vercel
-
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fonce-ui-system%2Fmagic-portfolio&project-name=portfolio&repository-name=portfolio&redirect-url=https%3A%2F%2Fgithub.com%2Fonce-ui-system%2Fmagic-portfolio&demo-title=Magic%20Portfolio&demo-description=Showcase%20your%20designers%20or%20developer%20portfolio&demo-url=https%3A%2F%2Fdemo.magic-portfolio.com&demo-image=%2F%2Fraw.githubusercontent.com%2Fonce-ui-system%2Fmagic-portfolio%2Fmain%2Fpublic%2Fimages%2Fog%2Fhome.jpg)
+Any Next.js-compatible host works (Vercel, etc.) — just make sure `API_URL` points at the deployed backend.
