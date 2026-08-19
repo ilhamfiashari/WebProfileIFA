@@ -27,7 +27,7 @@ const ExperienceCard: React.FC<ExperienceCardProps> = ({ experience }) => {
     <div className="group relative overflow-hidden rounded-lg border bg-background p-4 sm:p-6 transition-all duration-300">
       <div className="flex items-start gap-3 sm:gap-4">
         {experience.logo && (
-          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg border-2 border-border overflow-hidden bg-white flex-shrink-0">
+          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg border-2 border-border overflow-hidden bg-white shrink-0">
             <Image
               src={experience.logo}
               alt={experience.company}
@@ -48,7 +48,7 @@ const ExperienceCard: React.FC<ExperienceCardProps> = ({ experience }) => {
                   href={experience.companyUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-muted-foreground hover:text-foreground transition-colors flex-shrink-0 mt-0.5 sm:mt-0"
+                  className="text-muted-foreground hover:text-foreground transition-colors shrink-0 mt-0.5 sm:mt-0"
                 >
                   <Icons.externalLink className="w-4 h-4" />
                 </a>

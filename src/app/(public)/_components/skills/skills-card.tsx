@@ -13,8 +13,8 @@ export default function SkillsCard({ skills }: SkillsCardProps) {
         const SkillIcon = Icons[skill.icon as keyof typeof Icons] ?? Icons.star;
         return (
           <div key={skill.id} className="relative overflow-hidden rounded-lg border bg-background p-2">
-            <div className="flex h-[230px] flex-col justify-between rounded-md p-6 sm:h-[230px]">
-              <SkillIcon className="w-[50px] h-[50px]" />
+            <div className="flex h-57.5 flex-col justify-between rounded-md p-6 sm:h-57.5">
+              <SkillIcon className="w-12.5 h-12.5" />
               <div className="space-y-2">
                 <h3 className="font-bold">{skill.name}</h3>
                 <p className="text-sm text-muted-foreground">{skill.description}</p>

@@ -18,7 +18,7 @@ export default function CalendarPage() {
         <div className="mx-auto max-w-4xl overflow-hidden rounded-lg border border-border">
           <iframe
             src={`https://calendar.google.com/calendar/embed?src=${encodeURIComponent(calendarId)}&ctz=Asia%2FJakarta`}
-            className="w-full h-[600px]"
+            className="w-full h-150"
             style={{ border: 0 }}
             title="Google Calendar"
           />

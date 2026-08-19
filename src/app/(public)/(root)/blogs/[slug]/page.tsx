@@ -84,7 +84,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
                 <Icons.chevronRight className="w-3.5 h-3.5" />
               </li>
               <li
-                className="text-foreground font-medium truncate max-w-[200px] sm:max-w-[300px]"
+                className="text-foreground font-medium truncate max-w-50 sm:max-w-75"
                 aria-current="page"
               >
                 {post.title}

@@ -24,7 +24,7 @@ export default function BlogCard({ blog }: BlogCardProps) {
     >
       <article className="flex flex-col h-full">
         {blog.coverImage && (
-          <div className="relative w-full h-[180px] flex-shrink-0 overflow-hidden bg-muted">
+          <div className="relative w-full h-45 shrink-0 overflow-hidden bg-muted">
             <Image
               src={blog.coverImage}
               alt={blog.title}
@@ -35,7 +35,7 @@ export default function BlogCard({ blog }: BlogCardProps) {
           </div>
         )}
 
-        <div className="p-5 flex flex-col flex-grow gap-3">
+        <div className="p-5 flex flex-col grow gap-3">
           <div className="flex flex-wrap gap-1.5" aria-label="Tags">
             {blog.tags.slice(0, 3).map((tag) => (
               <span
@@ -51,7 +51,7 @@ export default function BlogCard({ blog }: BlogCardProps) {
             {blog.title}
           </h3>
 
-          <p className="text-sm text-muted-foreground line-clamp-3 flex-grow leading-relaxed">
+          <p className="text-sm text-muted-foreground line-clamp-3 grow leading-relaxed">
             {blog.description}
           </p>
 

@@ -13,7 +13,7 @@ export default function ProjectCard({ project }: ProjectCardProps) {
   return (
     <div className="relative p-6 w-full bg-background border border-border rounded-lg h-full flex flex-col">
       {project.metadata.image && (
-        <div className="relative w-full h-[200px] flex-shrink-0">
+        <div className="relative w-full h-50 shrink-0">
           <Image
             className="rounded-lg border border-border object-cover"
             src={project.metadata.image}
@@ -22,7 +22,7 @@ export default function ProjectCard({ project }: ProjectCardProps) {
           />
         </div>
       )}
-      <div className="pt-5 space-y-3 flex flex-col flex-grow">
+      <div className="pt-5 space-y-3 flex flex-col grow">
         {project.metadata.category && (
           <span className="inline-flex w-fit items-center px-2.5 py-1 rounded-md text-xs font-medium bg-primary/10 text-primary border border-primary/20">
             {project.metadata.category}
@@ -31,7 +31,7 @@ export default function ProjectCard({ project }: ProjectCardProps) {
         <h5 className="text-2xl font-bold tracking-tight text-foreground">
           {project.metadata.title}
         </h5>
-        <p className="line-clamp-3 font-normal text-muted-foreground flex-grow">
+        <p className="line-clamp-3 font-normal text-muted-foreground grow">
           {project.metadata.summary}
         </p>
         <Link href={`/projects/${project.slug}`} className="mt-auto">

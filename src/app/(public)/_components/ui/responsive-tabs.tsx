@@ -39,7 +39,7 @@ export function ResponsiveTabs({ items, defaultValue, className }: ResponsiveTab
               <ChevronDown className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent className="w-full min-w-[200px]">
+          <DropdownMenuContent className="w-full min-w-50">
             {items.map((item) => (
               <DropdownMenuItem
                 key={item.value}
