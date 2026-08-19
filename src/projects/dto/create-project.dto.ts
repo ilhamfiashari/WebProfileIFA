@@ -22,6 +22,10 @@ export class CreateProjectDto {
   link?: string;
 
   @IsOptional()
+  @IsString()
+  category?: string;
+
+  @IsOptional()
   @IsBoolean()
   published?: boolean;
 }
