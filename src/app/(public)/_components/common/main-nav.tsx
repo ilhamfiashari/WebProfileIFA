@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { Norican } from "next/font/google";
 import Link from "next/link";
 import { usePathname, useSelectedLayoutSegment } from "next/navigation";
 import * as React from "react";
@@ -9,6 +10,13 @@ import { siteConfig } from "../../_config/site";
 import { cn } from "../../_lib/utils";
 import { Icons } from "./icons";
 import { MobileNav } from "./mobile-nav";
+
+const norican = Norican({
+  weight: ["400"],
+  style: ["normal"],
+  subsets: ["latin"],
+  display: "swap",
+});
 
 interface NavItem {
   title: string;
@@ -47,7 +55,7 @@ export function MainNav({ items, children }: MainNavProps) {
     <div className="flex gap-6 md:gap-10">
       <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}>
         <Link href="/" className="hidden items-center space-x-2 md:flex">
-          <span className="font-heading text-xl">{siteConfig.authorName}</span>
+          <span className={cn(norican.className, "text-2xl")}>{siteConfig.authorName}</span>
         </Link>
       </motion.div>
       {items?.length ? (
