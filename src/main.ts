@@ -1,10 +1,15 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Behind a reverse proxy (e.g. Nginx on the VPS), trust the first hop's
+  // X-Forwarded-For so rate limiting and logging see the real client IP
+  // instead of the proxy's.
+  app.set('trust proxy', 1);
   app.use(helmet());
   app.enableCors({
     origin: process.env.FRONTEND_URL ?? 'http://localhost:3001',
