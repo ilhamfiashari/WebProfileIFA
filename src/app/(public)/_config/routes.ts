@@ -9,6 +9,14 @@ export const routesConfig = {
       href: "/experience",
     },
     {
+      title: "Education",
+      href: "/education",
+    },
+    {
+      title: "Certifications",
+      href: "/certifications",
+    },
+    {
       title: "Skills",
       href: "/skills",
     },

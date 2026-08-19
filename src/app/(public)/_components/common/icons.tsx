@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   ArrowRight,
+  Award,
   Calendar,
   Check,
   ChevronDown,
@@ -9,6 +10,7 @@ import {
   Clock,
   Cpu,
   FileText,
+  GraduationCap,
   HelpCircle,
   Laptop,
   Loader2,
@@ -37,10 +39,12 @@ import {
   SiDart,
   SiFlutter,
   SiGmail,
+  SiInstagram,
   SiJavascript,
   SiLinkedin,
   SiNestjs,
   SiNextdotjs,
+  SiThreads,
   SiTypescript,
   SiVite,
 } from "react-icons/si";
@@ -79,6 +83,8 @@ export const Icons = {
   synthwave: Music,
   shield: ShieldCheck,
   cpu: Cpu,
+  education: GraduationCap,
+  certificate: Award,
   javascript: SiJavascript,
   typescript: SiTypescript,
   nextjs: SiNextdotjs,
@@ -89,6 +95,8 @@ export const Icons = {
   bootstrap: SiBootstrap,
   gmail: SiGmail,
   linkedin: SiLinkedin,
+  instagram: SiInstagram,
+  threads: SiThreads,
   gitHub: ({ ...props }: LucideProps) => (
     <svg
       aria-hidden="true"

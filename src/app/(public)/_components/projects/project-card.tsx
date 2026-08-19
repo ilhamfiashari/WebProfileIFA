@@ -23,6 +23,11 @@ export default function ProjectCard({ project }: ProjectCardProps) {
         </div>
       )}
       <div className="pt-5 space-y-3 flex flex-col flex-grow">
+        {project.metadata.category && (
+          <span className="inline-flex w-fit items-center px-2.5 py-1 rounded-md text-xs font-medium bg-primary/10 text-primary border border-primary/20">
+            {project.metadata.category}
+          </span>
+        )}
         <h5 className="text-2xl font-bold tracking-tight text-foreground">
           {project.metadata.title}
         </h5>

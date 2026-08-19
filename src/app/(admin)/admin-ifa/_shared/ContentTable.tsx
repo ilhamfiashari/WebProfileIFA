@@ -13,6 +13,7 @@ type Item = {
   title: string;
   published: boolean;
   updatedAt: string;
+  category?: string | null;
 };
 
 export function ContentTable({ kind, items }: { kind: "posts" | "projects"; items: Item[] }) {
@@ -68,6 +69,11 @@ export function ContentTable({ kind, items }: { kind: "posts" | "projects"; item
               <TableRow key={item.id}>
                 <TableCell className="px-5 py-4 text-sm font-medium text-gray-800 dark:text-white/90">
                   {item.title}
+                  {kind === "projects" && item.category && (
+                    <span className="ml-2 text-xs font-normal text-gray-500 dark:text-gray-400">
+                      {item.category}
+                    </span>
+                  )}
                 </TableCell>
                 <TableCell className="px-5 py-4">
                   <Badge size="sm" color={item.published ? "success" : "warning"}>

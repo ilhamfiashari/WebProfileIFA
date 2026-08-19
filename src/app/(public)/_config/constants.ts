@@ -3,5 +3,7 @@ export type ValidPages =
   | "skills"
   | "projects"
   | "experience"
+  | "education"
+  | "certifications"
   | "contact"
   | "blogs";

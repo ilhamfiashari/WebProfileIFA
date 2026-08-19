@@ -22,6 +22,18 @@ export const SocialLinks: SocialInterface[] = [
     link: siteConfig.links.linkedin,
   },
   {
+    name: "Instagram",
+    username: "@ilhamfirmanashari",
+    icon: Icons.instagram,
+    link: siteConfig.links.instagram,
+  },
+  {
+    name: "Threads",
+    username: "@ilhamfirmanashari",
+    icon: Icons.threads,
+    link: siteConfig.links.threads,
+  },
+  {
     name: "Email",
     username: "firman.ashari@if.itera.ac.id",
     icon: Icons.gmail,

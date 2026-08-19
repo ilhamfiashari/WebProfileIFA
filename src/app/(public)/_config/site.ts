@@ -8,6 +8,8 @@ export const siteConfig = {
   links: {
     github: "https://github.com/ilhamfiashari",
     linkedin: "https://www.linkedin.com/in/ilham-firman-ashari-7057761ab/",
+    instagram: "https://www.instagram.com/ilhamfirmanashari",
+    threads: "https://www.threads.net/@ilhamfirmanashari",
   },
   ogImage: "/images/avatar.svg",
   keywords: [

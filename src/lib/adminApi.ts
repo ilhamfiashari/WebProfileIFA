@@ -24,6 +24,7 @@ export type AdminProject = {
   content: string;
   image: string | null;
   link: string | null;
+  category: string | null;
   published: boolean;
   publishedAt: string | null;
   createdAt: string;

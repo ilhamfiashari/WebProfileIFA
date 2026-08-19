@@ -64,4 +64,20 @@ export const pagesConfig: PagesConfig = {
         "Ilham Firman Ashari's professional journey and academic career timeline.",
     },
   },
+  education: {
+    title: "Education",
+    description: "Academic background and degrees.",
+    metadata: {
+      title: "Education",
+      description: "Ilham Firman Ashari's academic background and degrees.",
+    },
+  },
+  certifications: {
+    title: "Certifications",
+    description: "Professional certifications and credentials.",
+    metadata: {
+      title: "Certifications",
+      description: "Ilham Firman Ashari's professional certifications and credentials.",
+    },
+  },
 };

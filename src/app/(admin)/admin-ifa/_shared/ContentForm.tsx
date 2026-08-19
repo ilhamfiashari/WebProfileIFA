@@ -20,6 +20,7 @@ type ContentValues = {
   published: boolean;
   tag: string;
   link: string;
+  category: string;
 };
 
 const EMPTY: ContentValues = {
@@ -31,7 +32,14 @@ const EMPTY: ContentValues = {
   published: false,
   tag: "",
   link: "",
+  category: "",
 };
+
+const CATEGORY_SUGGESTIONS = [
+  "Hibah Prototype",
+  "Hibah Penelitian Dasar Pemula",
+  "Hibah Penelitian Fundamental Reguler",
+];
 
 function slugify(value: string): string {
   return value
@@ -80,7 +88,10 @@ export function ContentForm({
       published: values.published,
     };
     if (kind === "posts") payload.tag = values.tag || undefined;
-    if (kind === "projects") payload.link = values.link || undefined;
+    if (kind === "projects") {
+      payload.link = values.link || undefined;
+      payload.category = values.category || undefined;
+    }
 
     try {
       const url = isEdit
@@ -173,16 +184,29 @@ export function ContentForm({
         </div>
       )}
       {kind === "projects" && (
-        <div>
-          <Label htmlFor="content-link">External link</Label>
-          <Input
-            id="content-link"
-            name="link"
-            placeholder="https://…"
-            value={values.link}
-            onChange={(e) => set("link", e.target.value)}
-          />
-        </div>
+        <>
+          <div>
+            <Label htmlFor="content-link">External link</Label>
+            <Input
+              id="content-link"
+              name="link"
+              placeholder="https://…"
+              value={values.link}
+              onChange={(e) => set("link", e.target.value)}
+            />
+          </div>
+          <div>
+            <Label htmlFor="content-category">Category</Label>
+            <Input
+              id="content-category"
+              name="category"
+              placeholder="e.g. Hibah Prototype"
+              value={values.category}
+              onChange={(e) => set("category", e.target.value)}
+              hint={`Used to filter projects on the public site. Free text — e.g. ${CATEGORY_SUGGESTIONS.join(", ")}.`}
+            />
+          </div>
+        </>
       )}
       <div>
         <Label htmlFor="content-image">Cover image URL</Label>

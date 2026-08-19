@@ -27,6 +27,7 @@ export default async function EditProjectPage({
           content: project.content,
           image: project.image || "",
           link: project.link || "",
+          category: project.category || "",
           published: project.published,
         }}
       />

@@ -49,6 +49,11 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
         <time dateTime={project.metadata.publishedAt} className="block text-sm text-muted-foreground">
           {formatDate(project.metadata.publishedAt)}
         </time>
+        {project.metadata.category && (
+          <span className="mt-2 inline-flex w-fit items-center px-2.5 py-1 rounded-md text-xs font-medium bg-primary/10 text-primary border border-primary/20">
+            {project.metadata.category}
+          </span>
+        )}
         <h1 className="flex items-center justify-between mt-2 font-heading text-4xl leading-tight lg:text-5xl">
           {project.metadata.title}
           {project.metadata.link && (

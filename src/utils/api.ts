@@ -18,6 +18,7 @@ type ApiProject = {
   content: string;
   image: string | null;
   link: string | null;
+  category: string | null;
   publishedAt: string | null;
   createdAt: string;
 };
@@ -35,6 +36,7 @@ export type Entry = {
     tag?: string;
     team: { name: string; role: string; avatar: string; linkedIn: string }[];
     link?: string;
+    category?: string;
   };
 };
 
@@ -77,6 +79,7 @@ function toProjectEntry(project: ApiProject): Entry {
       images: project.image ? [project.image] : [],
       team: [],
       link: project.link || "",
+      category: project.category || "",
     },
   };
 }
