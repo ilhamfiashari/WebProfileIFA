@@ -1,0 +1,35 @@
+import { notFound } from "next/navigation";
+import { getAdminToken } from "@/lib/adminAuth";
+import { getProjectAny } from "@/lib/adminApi";
+import { ContentForm } from "../../../_shared/ContentForm";
+
+export default async function EditProjectPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const token = await getAdminToken();
+  const project = await getProjectAny(token!, slug);
+
+  if (!project) notFound();
+
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">Edit project</h1>
+      <ContentForm
+        kind="projects"
+        originalSlug={project.slug}
+        initial={{
+          slug: project.slug,
+          title: project.title,
+          summary: project.summary,
+          content: project.content,
+          image: project.image || "",
+          link: project.link || "",
+          published: project.published,
+        }}
+      />
+    </div>
+  );
+}
