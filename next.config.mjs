@@ -10,6 +10,9 @@ const nextConfig = {
   pageExtensions: ["ts", "tsx", "md", "mdx"],
   transpilePackages: ["next-mdx-remote"],
   images: {
+    // Safe here: only ever serves our own trusted files under /public, never
+    // user-uploaded or remote SVGs.
+    dangerouslyAllowSVG: true,
     remotePatterns: [
       {
         protocol: "https",
