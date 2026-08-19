@@ -6,38 +6,56 @@ import {
   Param,
   Patch,
   Post,
-  Query,
+  UseGuards,
 } from '@nestjs/common';
 import { ProjectsService } from './projects.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
 @Controller('projects')
 export class ProjectsController {
   constructor(private readonly projectsService: ProjectsService) {}
 
+  // --- Public, published-only endpoints ---
+
   @Get()
-  findAll(@Query('all') all?: string) {
-    return all === 'true'
-      ? this.projectsService.findAll()
-      : this.projectsService.findPublished();
+  findPublished() {
+    return this.projectsService.findPublished();
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('admin/all')
+  findAll() {
+    return this.projectsService.findAll();
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('admin/:slug')
+  findOneAny(@Param('slug') slug: string) {
+    return this.projectsService.findBySlugAny(slug);
   }
 
   @Get(':slug')
   findOne(@Param('slug') slug: string) {
-    return this.projectsService.findBySlug(slug);
+    return this.projectsService.findPublishedBySlug(slug);
   }
 
+  // --- Admin-only mutations ---
+
+  @UseGuards(JwtAuthGuard)
   @Post()
   create(@Body() dto: CreateProjectDto) {
     return this.projectsService.create(dto);
   }
 
+  @UseGuards(JwtAuthGuard)
   @Patch(':slug')
   update(@Param('slug') slug: string, @Body() dto: UpdateProjectDto) {
     return this.projectsService.update(slug, dto);
   }
 
+  @UseGuards(JwtAuthGuard)
   @Delete(':slug')
   remove(@Param('slug') slug: string) {
     return this.projectsService.remove(slug);

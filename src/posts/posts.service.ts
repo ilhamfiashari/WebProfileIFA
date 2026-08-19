@@ -18,7 +18,15 @@ export class PostsService {
     return this.prisma.post.findMany({ orderBy: { createdAt: 'desc' } });
   }
 
-  async findBySlug(slug: string) {
+  async findPublishedBySlug(slug: string) {
+    const post = await this.prisma.post.findUnique({ where: { slug } });
+    if (!post || !post.published) {
+      throw new NotFoundException(`Post "${slug}" not found`);
+    }
+    return post;
+  }
+
+  async findBySlugAny(slug: string) {
     const post = await this.prisma.post.findUnique({ where: { slug } });
     if (!post) throw new NotFoundException(`Post "${slug}" not found`);
     return post;
@@ -34,7 +42,7 @@ export class PostsService {
   }
 
   async update(slug: string, dto: UpdatePostDto) {
-    await this.findBySlug(slug);
+    await this.findBySlugAny(slug);
     return this.prisma.post.update({
       where: { slug },
       data: {
@@ -50,7 +58,7 @@ export class PostsService {
   }
 
   async remove(slug: string) {
-    await this.findBySlug(slug);
+    await this.findBySlugAny(slug);
     return this.prisma.post.delete({ where: { slug } });
   }
 }

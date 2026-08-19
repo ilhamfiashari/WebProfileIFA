@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateContactMessageDto } from './dto/create-contact-message.dto';
 
@@ -14,5 +14,11 @@ export class ContactService {
     return this.prisma.contactMessage.findMany({
       orderBy: { createdAt: 'desc' },
     });
+  }
+
+  async remove(id: string) {
+    const message = await this.prisma.contactMessage.findUnique({ where: { id } });
+    if (!message) throw new NotFoundException('Message not found');
+    return this.prisma.contactMessage.delete({ where: { id } });
   }
 }

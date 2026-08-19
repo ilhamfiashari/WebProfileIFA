@@ -18,7 +18,15 @@ export class ProjectsService {
     return this.prisma.project.findMany({ orderBy: { createdAt: 'desc' } });
   }
 
-  async findBySlug(slug: string) {
+  async findPublishedBySlug(slug: string) {
+    const project = await this.prisma.project.findUnique({ where: { slug } });
+    if (!project || !project.published) {
+      throw new NotFoundException(`Project "${slug}" not found`);
+    }
+    return project;
+  }
+
+  async findBySlugAny(slug: string) {
     const project = await this.prisma.project.findUnique({ where: { slug } });
     if (!project) throw new NotFoundException(`Project "${slug}" not found`);
     return project;
@@ -34,7 +42,7 @@ export class ProjectsService {
   }
 
   async update(slug: string, dto: UpdateProjectDto) {
-    await this.findBySlug(slug);
+    await this.findBySlugAny(slug);
     return this.prisma.project.update({
       where: { slug },
       data: {
@@ -50,7 +58,7 @@ export class ProjectsService {
   }
 
   async remove(slug: string) {
-    await this.findBySlug(slug);
+    await this.findBySlugAny(slug);
     return this.prisma.project.delete({ where: { slug } });
   }
 }
