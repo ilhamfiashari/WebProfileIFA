@@ -41,7 +41,7 @@ export function MessagesList({ messages }: { messages: Message[] }) {
       {messages.map((m) => (
         <div
           key={m.id}
-          className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] sm:flex-row sm:items-start"
+          className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3 sm:flex-row sm:items-start"
         >
           <div className="sm:w-48 sm:shrink-0">
             <p className="text-sm font-semibold text-gray-800 dark:text-white/90">{m.name}</p>

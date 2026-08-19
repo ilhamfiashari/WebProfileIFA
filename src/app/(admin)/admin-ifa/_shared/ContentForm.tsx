@@ -126,7 +126,7 @@ export function ContentForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex w-full max-w-2xl flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/[0.03]"
+      className="flex w-full max-w-2xl flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3"
     >
       <div>
         <Label htmlFor="content-title">Title</Label>
