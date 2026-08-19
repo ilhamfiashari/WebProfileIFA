@@ -30,6 +30,12 @@ const social: Social = [
     essential: true,
   },
   {
+    name: "LinkedIn",
+    icon: "linkedin",
+    link: "https://www.linkedin.com/in/ilham-firman-ashari-7057761ab/",
+    essential: true,
+  },
+  {
     name: "Email",
     icon: "email",
     link: `mailto:${person.email}`,
@@ -87,25 +93,82 @@ const about: About = {
     description: (
       <>
         {person.firstName} is an {person.role.toLowerCase()} at Institut Teknologi Sumatera
-        (ITERA), based in Bandar Lampung, Indonesia. His main projects are Cemtrack and ARTour,
-        alongside teaching and research in software engineering.
+        (ITERA), based in Bandar Lampung, Indonesia, specializing in cybersecurity and pervasive
+        computing. His main projects are Cemtrack and ARTour, alongside teaching and research in
+        cryptography, IoT, and system security.
       </>
     ),
   },
   work: {
-    display: false, // no verified work history yet — add real entries before enabling
+    display: true,
     title: "Work Experience",
-    experiences: [],
+    experiences: [
+      {
+        company: "Institut Teknologi Sumatera (ITERA)",
+        timeframe: "2019 - Present",
+        role: "Lecturer, Informatics Engineering",
+        achievements: [
+          <>
+            Teaches courses spanning systems programming, web development, cryptography, and
+            network security.
+          </>,
+          <>
+            Leads the Cyber Security and Pervasive Computing research lab, with grant-funded
+            research and prototypes in IoT and cybersecurity.
+          </>,
+        ],
+        images: [],
+      },
+    ],
   },
   studies: {
-    display: false, // no verified education history yet — add real entries before enabling
+    display: true,
     title: "Studies",
-    institutions: [],
+    institutions: [
+      {
+        name: "Institut Teknologi Bandung (ITB)",
+        description: <>Master's degree (M.T.) in Computer Science.</>,
+      },
+      {
+        name: "Universitas Diponegoro (UNDIP)",
+        description: <>Bachelor's degree (S.Kom.) in Computer Science.</>,
+      },
+    ],
   },
   technical: {
-    display: false, // no verified skills list yet — add real entries before enabling
+    display: true,
     title: "Technical skills",
-    skills: [],
+    skills: [
+      {
+        title: "Cybersecurity & Cryptography",
+        description: (
+          <>
+            Research and teaching in steganography, watermarking, and cryptography for secure
+            systems.
+          </>
+        ),
+        images: [],
+      },
+      {
+        title: "IoT & System Design",
+        description: (
+          <>
+            Builds IoT and embedded system prototypes, including smart aquaculture monitoring
+            research at ITERA.
+          </>
+        ),
+        images: [],
+      },
+      {
+        title: "Web Development",
+        description: <>Builds full-stack web apps with Next.js and NestJS — including this site.</>,
+        tags: [
+          { name: "JavaScript", icon: "javascript" },
+          { name: "Next.js", icon: "nextjs" },
+        ],
+        images: [],
+      },
+    ],
   },
 };
 
