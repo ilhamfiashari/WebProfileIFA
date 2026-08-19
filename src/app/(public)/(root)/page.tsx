@@ -11,16 +11,18 @@ import ExperienceCard from "../_components/experience/experience-card";
 import ProjectCard from "../_components/projects/project-card";
 import SkillsCard from "../_components/skills/skills-card";
 import { Button, buttonVariants } from "../_components/ui/button";
-import { certifications } from "../_config/certifications";
-import { courses } from "../_config/courses";
-import { education } from "../_config/education";
-import { experiences } from "../_config/experience";
 import { pagesConfig } from "../_config/pages";
 import { siteConfig } from "../_config/site";
-import { featuredSkills } from "../_config/skills";
 import { getFeaturedBlogs } from "../_lib/blogs";
 import { cn } from "../_lib/utils";
-import { getWorkProjects } from "@/utils/api";
+import {
+  getCertifications,
+  getCourses,
+  getEducation,
+  getExperiences,
+  getSkills,
+  getWorkProjects,
+} from "@/utils/api";
 
 export const metadata: Metadata = {
   title: pagesConfig.home.metadata.title,
@@ -60,8 +62,18 @@ function ViewAllButton({ href }: { href: string }) {
 }
 
 export default async function IndexPage() {
-  const [featuredBlogs, projects] = await Promise.all([getFeaturedBlogs(), getWorkProjects()]);
+  const [featuredBlogs, projects, education, experiences, skills, courses, certifications] =
+    await Promise.all([
+      getFeaturedBlogs(),
+      getWorkProjects(),
+      getEducation(),
+      getExperiences(),
+      getSkills(),
+      getCourses(),
+      getCertifications(),
+    ]);
   const featuredProjects = projects.slice(0, 3);
+  const featuredSkills = skills.slice().sort((a, b) => b.rating - a.rating).slice(0, 6);
   const hasCalendar = Boolean(process.env.NEXT_PUBLIC_GOOGLE_CALENDAR_ID);
 
   return (

@@ -7,26 +7,26 @@ import React from "react";
 import { AnimatedSection } from "../common/animated-section";
 import { Icons } from "../common/icons";
 import { Button } from "../ui/button";
-import { ExperienceInterface } from "../../_config/experience";
+import type { ExperienceEntry } from "@/utils/api";
 
-const getYearFromDate = (date: Date): string => {
+const getYearFromDate = (date: string): string => {
   return new Date(date).getFullYear().toString();
 };
 
-const getDurationText = (startDate: Date, endDate: Date | "Present"): string => {
+const getDurationText = (startDate: string, endDate: string | "Present"): string => {
   const startYear = getYearFromDate(startDate);
-  const endYear = typeof endDate === "string" ? "Present" : getYearFromDate(endDate);
+  const endYear = endDate === "Present" ? "Present" : getYearFromDate(endDate);
   return `${startYear} - ${endYear}`;
 };
 
 interface TimelineProps {
-  experiences: ExperienceInterface[];
+  experiences: ExperienceEntry[];
 }
 
 const Timeline: React.FC<TimelineProps> = ({ experiences }) => {
   const sortedExperiences = [...experiences].sort((a, b) => {
-    const dateA = a.endDate === "Present" ? new Date() : a.endDate;
-    const dateB = b.endDate === "Present" ? new Date() : b.endDate;
+    const dateA = a.endDate === "Present" ? new Date() : new Date(a.endDate);
+    const dateB = b.endDate === "Present" ? new Date() : new Date(b.endDate);
     return dateB.getTime() - dateA.getTime();
   });
 

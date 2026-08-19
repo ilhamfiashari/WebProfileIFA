@@ -10,24 +10,24 @@ import { Button } from "../../../_components/ui/button";
 import { Card, CardContent, CardHeader } from "../../../_components/ui/card";
 import ChipContainer from "../../../_components/ui/chip-container";
 import { ResponsiveTabs } from "../../../_components/ui/responsive-tabs";
-import { experiences } from "../../../_config/experience";
 import { siteConfig } from "../../../_config/site";
+import { getExperienceById } from "@/utils/api";
 
 interface ExperienceDetailPageProps {
   params: Promise<{ expId: string }>;
 }
 
-const getYearFromDate = (date: Date): string => new Date(date).getFullYear().toString();
+const getYearFromDate = (date: string): string => new Date(date).getFullYear().toString();
 
-const getDurationText = (startDate: Date, endDate: Date | "Present"): string => {
+const getDurationText = (startDate: string, endDate: string | "Present"): string => {
   const startYear = getYearFromDate(startDate);
-  const endYear = typeof endDate === "string" ? "Present" : getYearFromDate(endDate);
+  const endYear = endDate === "Present" ? "Present" : getYearFromDate(endDate);
   return `${startYear} - ${endYear}`;
 };
 
 export async function generateMetadata({ params }: ExperienceDetailPageProps): Promise<Metadata> {
   const { expId } = await params;
-  const experience = experiences.find((c) => c.id === expId);
+  const experience = await getExperienceById(expId);
 
   if (!experience) {
     return { title: "Experience Not Found" };
@@ -44,7 +44,7 @@ export async function generateMetadata({ params }: ExperienceDetailPageProps): P
 
 export default async function ExperienceDetailPage({ params }: ExperienceDetailPageProps) {
   const { expId } = await params;
-  const experience = experiences.find((c) => c.id === expId);
+  const experience = await getExperienceById(expId);
 
   if (!experience) {
     notFound();

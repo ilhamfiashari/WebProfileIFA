@@ -3,15 +3,17 @@ import { Metadata } from "next";
 import { AnimatedSection } from "../../_components/common/animated-section";
 import { Icons } from "../../_components/common/icons";
 import PageContainer from "../../_components/common/page-container";
-import { certifications } from "../../_config/certifications";
 import { pagesConfig } from "../../_config/pages";
+import { getCertifications } from "@/utils/api";
 
 export const metadata: Metadata = {
   title: pagesConfig.certifications.metadata.title,
   description: pagesConfig.certifications.metadata.description,
 };
 
-export default function CertificationsPage() {
+export default async function CertificationsPage() {
+  const certifications = await getCertifications();
+
   return (
     <PageContainer
       title={pagesConfig.certifications.title}

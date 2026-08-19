@@ -31,6 +31,74 @@ export type AdminProject = {
   updatedAt: string;
 };
 
+export type AdminEducation = {
+  id: string;
+  institution: string;
+  degree: string;
+  field: string;
+  location: string | null;
+  description: string | null;
+  order: number;
+  published: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AdminSkill = {
+  id: string;
+  name: string;
+  description: string;
+  rating: number;
+  icon: string;
+  order: number;
+  published: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AdminExperience = {
+  id: string;
+  position: string;
+  company: string;
+  location: string;
+  startDate: string;
+  endDate: string | null;
+  description: string;
+  achievements: string;
+  skills: string;
+  companyUrl: string | null;
+  logo: string | null;
+  order: number;
+  published: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AdminCourse = {
+  id: string;
+  name: string;
+  code: string | null;
+  semester: string | null;
+  description: string | null;
+  order: number;
+  published: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AdminCertification = {
+  id: string;
+  name: string;
+  issuer: string;
+  issueDate: string;
+  credentialUrl: string | null;
+  image: string | null;
+  order: number;
+  published: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type ContactMessage = {
   id: string;
   name: string;
@@ -66,4 +134,44 @@ export function getProjectAny(token: string, slug: string) {
 
 export function listMessages(token: string) {
   return adminGet<ContactMessage[]>(token, "/contact").then((r) => r ?? []);
+}
+
+export function listAllEducation(token: string) {
+  return adminGet<AdminEducation[]>(token, "/education/admin/all").then((r) => r ?? []);
+}
+
+export function getEducationAny(token: string, id: string) {
+  return adminGet<AdminEducation>(token, `/education/admin/${encodeURIComponent(id)}`);
+}
+
+export function listAllSkills(token: string) {
+  return adminGet<AdminSkill[]>(token, "/skills/admin/all").then((r) => r ?? []);
+}
+
+export function getSkillAny(token: string, id: string) {
+  return adminGet<AdminSkill>(token, `/skills/admin/${encodeURIComponent(id)}`);
+}
+
+export function listAllExperience(token: string) {
+  return adminGet<AdminExperience[]>(token, "/experience/admin/all").then((r) => r ?? []);
+}
+
+export function getExperienceAny(token: string, id: string) {
+  return adminGet<AdminExperience>(token, `/experience/admin/${encodeURIComponent(id)}`);
+}
+
+export function listAllCourses(token: string) {
+  return adminGet<AdminCourse[]>(token, "/courses/admin/all").then((r) => r ?? []);
+}
+
+export function getCourseAny(token: string, id: string) {
+  return adminGet<AdminCourse>(token, `/courses/admin/${encodeURIComponent(id)}`);
+}
+
+export function listAllCertifications(token: string) {
+  return adminGet<AdminCertification[]>(token, "/certifications/admin/all").then((r) => r ?? []);
+}
+
+export function getCertificationAny(token: string, id: string) {
+  return adminGet<AdminCertification>(token, `/certifications/admin/${encodeURIComponent(id)}`);
 }

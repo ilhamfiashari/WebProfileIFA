@@ -3,15 +3,17 @@ import { Metadata } from "next";
 import { AnimatedSection } from "../../_components/common/animated-section";
 import { Icons } from "../../_components/common/icons";
 import PageContainer from "../../_components/common/page-container";
-import { courses } from "../../_config/courses";
 import { pagesConfig } from "../../_config/pages";
+import { getCourses } from "@/utils/api";
 
 export const metadata: Metadata = {
   title: pagesConfig.courses.metadata.title,
   description: pagesConfig.courses.metadata.description,
 };
 
-export default function CoursesPage() {
+export default async function CoursesPage() {
+  const courses = await getCourses();
+
   return (
     <PageContainer title={pagesConfig.courses.title} description={pagesConfig.courses.description}>
       {courses.length === 0 ? (

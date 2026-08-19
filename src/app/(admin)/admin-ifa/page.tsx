@@ -1,7 +1,25 @@
 import Link from "next/link";
 import { getAdminToken } from "@/lib/adminAuth";
-import { listAllPosts, listAllProjects, listMessages } from "@/lib/adminApi";
-import { DocsIcon, BoxCubeIcon, ChatIcon } from "@/icons";
+import {
+  listAllCertifications,
+  listAllCourses,
+  listAllEducation,
+  listAllExperience,
+  listAllPosts,
+  listAllProjects,
+  listAllSkills,
+  listMessages,
+} from "@/lib/adminApi";
+import {
+  DocsIcon,
+  BoxCubeIcon,
+  ChatIcon,
+  PageIcon,
+  TaskIcon,
+  ListIcon,
+  FolderIcon,
+  CheckCircleIcon,
+} from "@/icons";
 
 function StatCard({
   label,
@@ -35,11 +53,17 @@ function StatCard({
 
 export default async function AdminDashboardPage() {
   const token = await getAdminToken();
-  const [posts, projects, messages] = await Promise.all([
-    listAllPosts(token!),
-    listAllProjects(token!),
-    listMessages(token!),
-  ]);
+  const [posts, projects, education, experience, skills, courses, certifications, messages] =
+    await Promise.all([
+      listAllPosts(token!),
+      listAllProjects(token!),
+      listAllEducation(token!),
+      listAllExperience(token!),
+      listAllSkills(token!),
+      listAllCourses(token!),
+      listAllCertifications(token!),
+      listMessages(token!),
+    ]);
 
   const publishedPosts = posts.filter((p) => p.published).length;
   const publishedProjects = projects.filter((p) => p.published).length;
@@ -72,6 +96,41 @@ export default async function AdminDashboardPage() {
           sub="Sent via the public contact form"
           href="/admin-ifa/messages"
           icon={<ChatIcon className="text-gray-800 size-6 dark:text-white/90" />}
+        />
+        <StatCard
+          label="Education"
+          value={education.length}
+          sub="Degrees shown on the public site"
+          href="/admin-ifa/education"
+          icon={<PageIcon className="text-gray-800 size-6 dark:text-white/90" />}
+        />
+        <StatCard
+          label="Experience"
+          value={experience.length}
+          sub="Roles shown on the public site"
+          href="/admin-ifa/experience"
+          icon={<TaskIcon className="text-gray-800 size-6 dark:text-white/90" />}
+        />
+        <StatCard
+          label="Skills"
+          value={skills.length}
+          sub="Skills shown on the public site"
+          href="/admin-ifa/skills"
+          icon={<ListIcon className="text-gray-800 size-6 dark:text-white/90" />}
+        />
+        <StatCard
+          label="Courses"
+          value={courses.length}
+          sub="Courses shown on the public site"
+          href="/admin-ifa/courses"
+          icon={<FolderIcon className="text-gray-800 size-6 dark:text-white/90" />}
+        />
+        <StatCard
+          label="Certifications"
+          value={certifications.length}
+          sub="Certifications shown on the public site"
+          href="/admin-ifa/certifications"
+          icon={<CheckCircleIcon className="text-gray-800 size-6 dark:text-white/90" />}
         />
       </div>
 

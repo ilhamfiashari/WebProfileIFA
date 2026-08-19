@@ -40,6 +40,73 @@ export type Entry = {
   };
 };
 
+type ApiEducation = {
+  id: string;
+  institution: string;
+  degree: string;
+  field: string;
+  location: string | null;
+  description: string | null;
+};
+
+type ApiSkill = {
+  id: string;
+  name: string;
+  description: string;
+  rating: number;
+  icon: string;
+};
+
+type ApiExperience = {
+  id: string;
+  position: string;
+  company: string;
+  location: string;
+  startDate: string;
+  endDate: string | null;
+  description: string;
+  achievements: string;
+  skills: string;
+  companyUrl: string | null;
+  logo: string | null;
+};
+
+type ApiCourse = {
+  id: string;
+  name: string;
+  code: string | null;
+  semester: string | null;
+  description: string | null;
+};
+
+type ApiCertification = {
+  id: string;
+  name: string;
+  issuer: string;
+  issueDate: string;
+  credentialUrl: string | null;
+  image: string | null;
+};
+
+export type EducationEntry = ApiEducation;
+export type SkillEntry = ApiSkill;
+export type CourseEntry = ApiCourse;
+export type CertificationEntry = ApiCertification;
+
+export type ExperienceEntry = {
+  id: string;
+  position: string;
+  company: string;
+  location: string;
+  startDate: string;
+  endDate: string | "Present";
+  description: string[];
+  achievements: string[];
+  skills: string[];
+  companyUrl?: string;
+  logo?: string;
+};
+
 async function apiFetch<T>(path: string): Promise<T | null> {
   try {
     const res = await fetch(`${API_URL}${path}`, { cache: "no-store" });
@@ -102,4 +169,50 @@ export async function getWorkProjects(): Promise<Entry[]> {
 export async function getWorkProject(slug: string): Promise<Entry | null> {
   const data = await apiFetch<ApiProject>(`/projects/${slug}`);
   return data ? toProjectEntry(data) : null;
+}
+
+function toExperienceEntry(item: ApiExperience): ExperienceEntry {
+  return {
+    id: item.id,
+    position: item.position,
+    company: item.company,
+    location: item.location,
+    startDate: item.startDate,
+    endDate: item.endDate || "Present",
+    description: item.description.split("\n").filter(Boolean),
+    achievements: item.achievements.split("\n").filter(Boolean),
+    skills: item.skills.split("\n").filter(Boolean),
+    companyUrl: item.companyUrl || undefined,
+    logo: item.logo || undefined,
+  };
+}
+
+export async function getEducation(): Promise<EducationEntry[]> {
+  const data = await apiFetch<ApiEducation[]>("/education");
+  return data || [];
+}
+
+export async function getSkills(): Promise<SkillEntry[]> {
+  const data = await apiFetch<ApiSkill[]>("/skills");
+  return data || [];
+}
+
+export async function getExperiences(): Promise<ExperienceEntry[]> {
+  const data = await apiFetch<ApiExperience[]>("/experience");
+  return (data || []).map(toExperienceEntry);
+}
+
+export async function getExperienceById(id: string): Promise<ExperienceEntry | null> {
+  const data = await apiFetch<ApiExperience>(`/experience/${id}`);
+  return data ? toExperienceEntry(data) : null;
+}
+
+export async function getCourses(): Promise<CourseEntry[]> {
+  const data = await apiFetch<ApiCourse[]>("/courses");
+  return data || [];
+}
+
+export async function getCertifications(): Promise<CertificationEntry[]> {
+  const data = await apiFetch<ApiCertification[]>("/certifications");
+  return data || [];
 }

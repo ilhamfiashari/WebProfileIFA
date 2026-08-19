@@ -10,6 +10,11 @@ import {
   ChatIcon,
   UserCircleIcon,
   HorizontaLDots,
+  PageIcon,
+  ListIcon,
+  TaskIcon,
+  FolderIcon,
+  CheckCircleIcon,
 } from "@/icons";
 
 type NavItem = {
@@ -23,6 +28,11 @@ const navItems: NavItem[] = [
   { icon: <GridIcon />, name: "Dashboard", path: "/admin-ifa", exact: true },
   { icon: <DocsIcon />, name: "Posts", path: "/admin-ifa/posts" },
   { icon: <BoxCubeIcon />, name: "Projects", path: "/admin-ifa/projects" },
+  { icon: <PageIcon />, name: "Education", path: "/admin-ifa/education" },
+  { icon: <TaskIcon />, name: "Experience", path: "/admin-ifa/experience" },
+  { icon: <ListIcon />, name: "Skills", path: "/admin-ifa/skills" },
+  { icon: <FolderIcon />, name: "Courses", path: "/admin-ifa/courses" },
+  { icon: <CheckCircleIcon />, name: "Certifications", path: "/admin-ifa/certifications" },
   { icon: <ChatIcon />, name: "Messages", path: "/admin-ifa/messages" },
   { icon: <UserCircleIcon />, name: "Settings", path: "/admin-ifa/settings" },
 ];

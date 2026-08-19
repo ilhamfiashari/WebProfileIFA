@@ -6,20 +6,20 @@ import React from "react";
 
 import { Icons } from "../common/icons";
 import { Button } from "../ui/button";
-import { ExperienceInterface } from "../../_config/experience";
+import type { ExperienceEntry } from "@/utils/api";
 
-const getYearFromDate = (date: Date): string => {
+const getYearFromDate = (date: string): string => {
   return new Date(date).getFullYear().toString();
 };
 
-const getDurationText = (startDate: Date, endDate: Date | "Present"): string => {
+const getDurationText = (startDate: string, endDate: string | "Present"): string => {
   const startYear = getYearFromDate(startDate);
-  const endYear = typeof endDate === "string" ? "Present" : getYearFromDate(endDate);
+  const endYear = endDate === "Present" ? "Present" : getYearFromDate(endDate);
   return `${startYear} - ${endYear}`;
 };
 
 interface ExperienceCardProps {
-  experience: ExperienceInterface;
+  experience: ExperienceEntry;
 }
 
 const ExperienceCard: React.FC<ExperienceCardProps> = ({ experience }) => {

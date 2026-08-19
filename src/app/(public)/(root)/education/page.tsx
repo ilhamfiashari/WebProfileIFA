@@ -3,15 +3,17 @@ import { Metadata } from "next";
 import { AnimatedSection } from "../../_components/common/animated-section";
 import { Icons } from "../../_components/common/icons";
 import PageContainer from "../../_components/common/page-container";
-import { education } from "../../_config/education";
 import { pagesConfig } from "../../_config/pages";
+import { getEducation } from "@/utils/api";
 
 export const metadata: Metadata = {
   title: pagesConfig.education.metadata.title,
   description: pagesConfig.education.metadata.description,
 };
 
-export default function EducationPage() {
+export default async function EducationPage() {
+  const education = await getEducation();
+
   return (
     <PageContainer title={pagesConfig.education.title} description={pagesConfig.education.description}>
       <div className="mx-auto max-w-2xl space-y-4">
