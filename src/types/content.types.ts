@@ -230,6 +230,12 @@ export interface Blog extends BasePageConfig {}
 export interface Work extends BasePageConfig {}
 
 /**
+ * Contact page configuration.
+ * @description Configuration for the Contact page, including metadata and navigation label.
+ */
+export interface Contact extends BasePageConfig {}
+
+/**
  * Gallery page configuration.
  * @description Configuration for the Gallery page, including metadata, navigation label, and image list.
  */

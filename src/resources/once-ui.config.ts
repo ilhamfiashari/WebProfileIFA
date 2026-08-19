@@ -22,6 +22,10 @@ const routes: RoutesConfig = {
   "/work": true,
   "/blog": true,
   "/gallery": true,
+  "/contact": true,
+  // Not linked from the nav — reachable only by typing the URL directly.
+  "/login-admin-ifa": true,
+  "/admin-ifa": true,
 };
 
 const display: DisplayConfig = {

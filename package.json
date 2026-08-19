@@ -23,6 +23,7 @@
     "react-dom": "^19.2.3",
     "react-icons": "^5.5.0",
     "sass": "^1.86.3",
+    "server-only": "^0.0.1",
     "transliteration": "^2.3.5"
   },
   "devDependencies": {

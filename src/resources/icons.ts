@@ -12,6 +12,13 @@ import {
   HiOutlineDocument,
   HiOutlineGlobeAsiaAustralia,
   HiOutlineRocketLaunch,
+  HiOutlineArrowRightStartOnRectangle,
+  HiPlus,
+  HiOutlineTrash,
+  HiOutlinePencilSquare,
+  HiOutlineCheckCircle,
+  HiOutlineXCircle,
+  HiOutlineChatBubbleLeftRight,
 } from "react-icons/hi2";
 
 import {
@@ -64,6 +71,13 @@ export const iconLibrary: Record<string, IconType> = {
   reddit: FaReddit,
   telegram: FaTelegram,
   instagram: FaInstagram,
+  logout: HiOutlineArrowRightStartOnRectangle,
+  add: HiPlus,
+  trash: HiOutlineTrash,
+  edit: HiOutlinePencilSquare,
+  checkCircle: HiOutlineCheckCircle,
+  xCircle: HiOutlineXCircle,
+  chat: HiOutlineChatBubbleLeftRight,
 };
 
 export type IconLibrary = typeof iconLibrary;
