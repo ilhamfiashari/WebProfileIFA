@@ -1,3 +1,23 @@
+const isProd = process.env.NODE_ENV === "production";
+
+const csp = [
+  "default-src 'self'",
+  // Next.js injects inline hydration/runtime scripts; a nonce-based CSP would
+  // require wiring nonces through every layout, so we accept 'unsafe-inline'
+  // here rather than a brittle partial implementation.
+  "script-src 'self' 'unsafe-inline'" + (isProd ? "" : " 'unsafe-eval'"),
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  // Only the public Calendar page embeds this; nothing else needs framing.
+  "frame-src https://calendar.google.com",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join("; ");
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   transpilePackages: ["next-mdx-remote"],
@@ -5,13 +25,31 @@ const nextConfig = {
     // Safe here: only ever serves our own trusted files under /public, never
     // user-uploaded or remote SVGs.
     dangerouslyAllowSVG: true,
-    remotePatterns: [
+  },
+  async headers() {
+    return [
       {
-        protocol: "https",
-        hostname: "www.google.com",
-        pathname: "**",
+        source: "/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: csp },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=(), interest-cohort=()",
+          },
+          ...(isProd
+            ? [
+                {
+                  key: "Strict-Transport-Security",
+                  value: "max-age=63072000; includeSubDomains; preload",
+                },
+              ]
+            : []),
+        ],
       },
-    ],
+    ];
   },
   webpack(config) {
     config.module.rules.push({
