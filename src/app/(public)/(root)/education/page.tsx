@@ -18,7 +18,7 @@ export default function EducationPage() {
         {education.map((item, index) => (
           <AnimatedSection key={item.id} delay={0.1 * (index + 1)} direction="up">
             <div className="flex items-start gap-4 p-4 sm:p-6 bg-background border border-border rounded-lg">
-              <div className="flex h-10 w-10 sm:h-12 sm:w-12 flex-shrink-0 items-center justify-center rounded-lg border border-border bg-primary/10 text-primary">
+              <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-lg border border-border bg-primary/10 text-primary">
                 <Icons.education className="h-5 w-5 sm:h-6 sm:w-6" />
               </div>
               <div className="flex-1 min-w-0">

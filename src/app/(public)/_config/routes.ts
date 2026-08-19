@@ -1,6 +1,10 @@
 export const routesConfig = {
   mainNav: [
     {
+      title: "Education",
+      href: "/education",
+    },
+    {
       title: "Projects",
       href: "/projects",
     },
@@ -9,12 +13,12 @@ export const routesConfig = {
       href: "/experience",
     },
     {
-      title: "Education",
-      href: "/education",
+      title: "Course",
+      href: "/courses",
     },
     {
-      title: "Certifications",
-      href: "/certifications",
+      title: "Calendar",
+      href: "/calendar",
     },
     {
       title: "Skills",
@@ -23,6 +27,12 @@ export const routesConfig = {
     {
       title: "Blogs",
       href: "/blogs",
+    },
+  ],
+  moreNav: [
+    {
+      title: "Certifications",
+      href: "/certifications",
     },
     {
       title: "Contact",

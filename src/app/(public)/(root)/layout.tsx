@@ -8,7 +8,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
     <div className="flex min-h-screen flex-col">
       <header className="container z-50 bg-background">
         <div className="flex h-20 items-center justify-between py-6">
-          <MainNav items={routesConfig.mainNav}>
+          <MainNav items={routesConfig.mainNav} moreItems={routesConfig.moreNav}>
             <div className="flex items-center gap-3">
               <ModeToggle />
             </div>

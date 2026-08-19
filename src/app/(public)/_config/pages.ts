@@ -80,4 +80,20 @@ export const pagesConfig: PagesConfig = {
       description: "Ilham Firman Ashari's professional certifications and credentials.",
     },
   },
+  courses: {
+    title: "Courses",
+    description: "Courses taught at Institut Teknologi Sumatera (ITERA).",
+    metadata: {
+      title: "Courses",
+      description: "Courses taught by Ilham Firman Ashari at Institut Teknologi Sumatera (ITERA).",
+    },
+  },
+  calendar: {
+    title: "Calendar",
+    description: "Upcoming schedule and availability.",
+    metadata: {
+      title: "Calendar",
+      description: "Ilham Firman Ashari's upcoming schedule and availability.",
+    },
+  },
 };

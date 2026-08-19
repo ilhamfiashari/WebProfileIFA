@@ -5,5 +5,7 @@ export type ValidPages =
   | "experience"
   | "education"
   | "certifications"
+  | "courses"
+  | "calendar"
   | "contact"
   | "blogs";

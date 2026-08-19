@@ -10,6 +10,12 @@ import { siteConfig } from "../../_config/site";
 import { cn } from "../../_lib/utils";
 import { Icons } from "./icons";
 import { MobileNav } from "./mobile-nav";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../ui/dropdown-menu";
 
 const norican = Norican({
   weight: ["400"],
@@ -26,6 +32,7 @@ interface NavItem {
 
 interface MainNavProps {
   items?: NavItem[];
+  moreItems?: NavItem[];
   children?: React.ReactNode;
 }
 
@@ -42,7 +49,7 @@ const navItemVariants = {
   }),
 };
 
-export function MainNav({ items, children }: MainNavProps) {
+export function MainNav({ items, moreItems, children }: MainNavProps) {
   const segment = useSelectedLayoutSegment();
   const [showMobileMenu, setShowMobileMenu] = React.useState<boolean>(false);
   const pathname = usePathname();
@@ -50,6 +57,9 @@ export function MainNav({ items, children }: MainNavProps) {
   React.useEffect(() => {
     setShowMobileMenu(false);
   }, [pathname]);
+
+  const isMoreActive = moreItems?.some((item) => item.href.startsWith(`/${segment}`)) ?? false;
+  const allItems = [...(items ?? []), ...(moreItems ?? [])];
 
   return (
     <div className="flex gap-6 md:gap-10">
@@ -82,6 +92,36 @@ export function MainNav({ items, children }: MainNavProps) {
               </Link>
             </motion.div>
           ))}
+          {moreItems?.length ? (
+            <motion.div
+              custom={items?.length ?? 0}
+              initial="hidden"
+              animate="visible"
+              variants={navItemVariants}
+            >
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className={cn(
+                      "flex items-center gap-1 text-lg font-medium transition-colors hover:text-foreground/80 sm:text-sm",
+                      isMoreActive ? "text-foreground" : "text-foreground/60",
+                    )}
+                  >
+                    More
+                    <Icons.chevronDown className="h-3.5 w-3.5" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {moreItems.map((item) => (
+                    <DropdownMenuItem key={item.href} asChild>
+                      <Link href={item.href}>{item.title}</Link>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </motion.div>
+          ) : null}
         </nav>
       ) : null}
       <motion.button
@@ -93,7 +133,7 @@ export function MainNav({ items, children }: MainNavProps) {
         {showMobileMenu ? <Icons.close /> : <Icons.menu />}
         <span className="font-bold">Menu</span>
       </motion.button>
-      {showMobileMenu && items && <MobileNav items={items}>{children}</MobileNav>}
+      {showMobileMenu && allItems.length > 0 && <MobileNav items={allItems}>{children}</MobileNav>}
     </div>
   );
 }

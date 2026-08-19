@@ -11,6 +11,7 @@ import ExperienceCard from "../_components/experience/experience-card";
 import ProjectCard from "../_components/projects/project-card";
 import SkillsCard from "../_components/skills/skills-card";
 import { Button, buttonVariants } from "../_components/ui/button";
+import { education } from "../_config/education";
 import { experiences } from "../_config/experience";
 import { pagesConfig } from "../_config/pages";
 import { siteConfig } from "../_config/site";
@@ -91,6 +92,46 @@ export default async function IndexPage() {
           </AnimatedText>
         </div>
       </section>
+
+      <AnimatedSection direction="up" className="container space-y-6 py-10 my-14" id="education">
+        <div className="mx-auto flex max-w-[58rem] flex-col items-center space-y-4 text-center">
+          <AnimatedText as="h2" className="font-heading text-3xl leading-[1.1] sm:text-3xl md:text-6xl">
+            {pagesConfig.education.title}
+          </AnimatedText>
+          <AnimatedText
+            as="p"
+            delay={0.2}
+            className="max-w-[85%] leading-normal text-muted-foreground sm:text-lg sm:leading-7"
+          >
+            {pagesConfig.education.description}
+          </AnimatedText>
+        </div>
+        <div className="mx-auto max-w-2xl space-y-4">
+          {education.map((item, index) => (
+            <AnimatedSection key={item.id} delay={0.1 * (index + 1)} direction="up">
+              <div className="flex items-start gap-4 p-4 sm:p-6 bg-background border border-border rounded-lg">
+                <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-lg border border-border bg-primary/10 text-primary">
+                  <Icons.education className="h-5 w-5 sm:h-6 sm:w-6" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h3 className="text-base sm:text-lg font-bold text-foreground">{item.institution}</h3>
+                  <p className="text-sm font-medium text-muted-foreground">
+                    {item.degree} — {item.field}
+                  </p>
+                  <p className="text-sm text-muted-foreground">{item.location}</p>
+                </div>
+              </div>
+            </AnimatedSection>
+          ))}
+        </div>
+        <AnimatedText delay={0.4} className="flex justify-center">
+          <Link href="/education">
+            <Button variant="outline" className="rounded-xl">
+              <Icons.chevronDown className="mr-2 h-4 w-4" /> View All
+            </Button>
+          </Link>
+        </AnimatedText>
+      </AnimatedSection>
 
       <AnimatedSection direction="up" className="container space-y-6 bg-muted py-10 my-14" id="projects">
         <div className="mx-auto flex max-w-[58rem] flex-col items-center space-y-4 text-center">
