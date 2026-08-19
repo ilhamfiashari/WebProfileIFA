@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 
 import { Icons } from "./icons";
@@ -24,7 +25,15 @@ const THEME_ICON = {
 
 export function ModeToggle() {
   const { setTheme, theme } = useTheme();
-  const ActiveIcon = THEME_ICON[theme as keyof typeof THEME_ICON] ?? Icons.laptop;
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const ActiveIcon = mounted
+    ? (THEME_ICON[theme as keyof typeof THEME_ICON] ?? Icons.laptop)
+    : Icons.laptop;
 
   return (
     <DropdownMenu>
