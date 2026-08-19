@@ -1,28 +1,27 @@
 import { getBlogPosts, getWorkProjects } from "@/utils/api";
-import { baseURL, routes as routesConfig } from "@/resources";
+import { routesConfig } from "./(public)/_config/routes";
+import { siteConfig } from "./(public)/_config/site";
 
 export default async function sitemap() {
-  const blogPosts = await getBlogPosts();
-  const workProjects = await getWorkProjects();
+  const [blogPosts, workProjects] = await Promise.all([getBlogPosts(), getWorkProjects()]);
 
   const blogs = blogPosts.map((post) => ({
-    url: `${baseURL}/blog/${post.slug}`,
+    url: `${siteConfig.url}/blogs/${post.slug}`,
     lastModified: post.metadata.publishedAt,
   }));
 
   const works = workProjects.map((post) => ({
-    url: `${baseURL}/work/${post.slug}`,
+    url: `${siteConfig.url}/projects/${post.slug}`,
     lastModified: post.metadata.publishedAt,
   }));
 
-  const activeRoutes = Object.keys(routesConfig).filter(
-    (route) => routesConfig[route as keyof typeof routesConfig],
-  );
+  const staticRoutes = [
+    { url: siteConfig.url, lastModified: new Date().toISOString().split("T")[0] },
+    ...routesConfig.mainNav.map((route) => ({
+      url: `${siteConfig.url}${route.href}`,
+      lastModified: new Date().toISOString().split("T")[0],
+    })),
+  ];
 
-  const routes = activeRoutes.map((route) => ({
-    url: `${baseURL}${route !== "/" ? route : ""}`,
-    lastModified: new Date().toISOString().split("T")[0],
-  }));
-
-  return [...routes, ...blogs, ...works];
+  return [...staticRoutes, ...blogs, ...works];
 }

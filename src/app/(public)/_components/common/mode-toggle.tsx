@@ -1,0 +1,75 @@
+"use client";
+
+import { useTheme } from "next-themes";
+
+import { Icons } from "./icons";
+import { Button } from "../ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../ui/dropdown-menu";
+
+const THEME_ICON = {
+  light: Icons.sun,
+  dark: Icons.moon,
+  retro: Icons.retro,
+  cyberpunk: Icons.cyberpunk,
+  paper: Icons.paper,
+  aurora: Icons.aurora,
+  synthwave: Icons.synthwave,
+} as const;
+
+export function ModeToggle() {
+  const { setTheme, theme } = useTheme();
+  const ActiveIcon = THEME_ICON[theme as keyof typeof THEME_ICON] ?? Icons.laptop;
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="sm" className="h-8 w-8 px-0">
+          <ActiveIcon className="h-[1.2rem] w-[1.2rem]" />
+          <span className="sr-only">Toggle theme</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={() => setTheme("light")}>
+          <Icons.sun className="mr-2 h-4 w-4" />
+          <span>Light</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setTheme("dark")}>
+          <Icons.moon className="mr-2 h-4 w-4" />
+          <span>Dark</span>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => setTheme("retro")}>
+          <Icons.retro className="mr-2 h-4 w-4" />
+          <span>Retro</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setTheme("cyberpunk")}>
+          <Icons.cyberpunk className="mr-2 h-4 w-4" />
+          <span>Cyberpunk</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setTheme("paper")}>
+          <Icons.paper className="mr-2 h-4 w-4" />
+          <span>Paper</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setTheme("aurora")}>
+          <Icons.aurora className="mr-2 h-4 w-4" />
+          <span>Aurora</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setTheme("synthwave")}>
+          <Icons.synthwave className="mr-2 h-4 w-4" />
+          <span>Synthwave</span>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => setTheme("system")}>
+          <Icons.laptop className="mr-2 h-4 w-4" />
+          <span>System</span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

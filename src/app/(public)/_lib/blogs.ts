@@ -1,0 +1,49 @@
+import { getBlogPost as fetchBlogPost, getBlogPosts, type Entry } from "@/utils/api";
+
+export interface BlogMeta {
+  slug: string;
+  title: string;
+  date: string;
+  description: string;
+  tags: string[];
+  coverImage?: string;
+  readingTime: number;
+}
+
+export interface BlogPost extends BlogMeta {
+  content: string;
+}
+
+function estimateReadingTime(content: string): number {
+  const wordsPerMinute = 200;
+  const wordCount = content.trim().split(/\s+/).length;
+  return Math.ceil(wordCount / wordsPerMinute);
+}
+
+function toBlogMeta(entry: Entry): BlogMeta {
+  return {
+    slug: entry.slug,
+    title: entry.metadata.title,
+    date: entry.metadata.publishedAt,
+    description: entry.metadata.summary,
+    tags: entry.metadata.tag ? [entry.metadata.tag] : [],
+    coverImage: entry.metadata.image,
+    readingTime: estimateReadingTime(entry.content),
+  };
+}
+
+export async function getAllBlogsMeta(): Promise<BlogMeta[]> {
+  const posts = await getBlogPosts();
+  return posts.map(toBlogMeta).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+}
+
+export async function getBlogPost(slug: string): Promise<BlogPost | null> {
+  const entry = await fetchBlogPost(slug);
+  if (!entry) return null;
+  return { ...toBlogMeta(entry), content: entry.content };
+}
+
+export async function getFeaturedBlogs(): Promise<BlogMeta[]> {
+  const all = await getAllBlogsMeta();
+  return all.slice(0, 3);
+}
