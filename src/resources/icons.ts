@@ -34,6 +34,10 @@ import {
   SiNextdotjs,
   SiFigma,
   SiSupabase,
+  SiFlutter,
+  SiDart,
+  SiBootstrap,
+  SiVite,
 } from "react-icons/si";
 
 import { FaDiscord, FaGithub, FaLinkedin, FaX, FaThreads, FaInstagram, FaXTwitter, FaFacebook, FaPinterest, FaWhatsapp, FaReddit, FaTelegram, } from "react-icons/fa6";
@@ -65,6 +69,10 @@ export const iconLibrary: Record<string, IconType> = {
   nextjs: SiNextdotjs,
   supabase: SiSupabase,
   figma: SiFigma,
+  flutter: SiFlutter,
+  dart: SiDart,
+  bootstrap: SiBootstrap,
+  vite: SiVite,
   facebook: FaFacebook,
   pinterest: FaPinterest,
   whatsapp: FaWhatsapp,

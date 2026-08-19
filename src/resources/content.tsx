@@ -1,5 +1,5 @@
 import { About, Blog, Contact, Gallery, Home, Newsletter, Person, Social, Work } from "@/types";
-import { Line, Row, Text } from "@once-ui-system/core";
+import { Line, Row, SmartLink, Text } from "@once-ui-system/core";
 
 const person: Person = {
   firstName: "Ilham",
@@ -51,7 +51,7 @@ const home: Home = {
   description: `Portfolio website showcasing my work as a ${person.role}`,
   headline: <>Building bridges between design and code</>,
   featured: {
-    display: false, // enable once a project is published and this href points to it
+    display: true,
     title: (
       <Row gap="12" vertical="center">
         <strong className="ml-4">Cemtrack</strong>{" "}
@@ -165,6 +165,36 @@ const about: About = {
         tags: [
           { name: "JavaScript", icon: "javascript" },
           { name: "Next.js", icon: "nextjs" },
+        ],
+        images: [],
+      },
+      {
+        title: "Mobile Development",
+        description: (
+          <>
+            Builds cross-platform apps with Flutter, including{" "}
+            <SmartLink href="https://cemtrack.id">Cemtrack</SmartLink>, a carbon emission tracking
+            app.
+          </>
+        ),
+        tags: [
+          { name: "Flutter", icon: "flutter" },
+          { name: "Dart", icon: "dart" },
+        ],
+        images: [],
+      },
+      {
+        title: "Augmented Reality",
+        description: (
+          <>
+            Builds location-based AR web experiences, including{" "}
+            <SmartLink href="https://artour-lampung.com">ARTour</SmartLink>, an AR tourism guide
+            for Lampung.
+          </>
+        ),
+        tags: [
+          { name: "Vite", icon: "vite" },
+          { name: "Bootstrap", icon: "bootstrap" },
         ],
         images: [],
       },
