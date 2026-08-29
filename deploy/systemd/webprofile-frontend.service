@@ -1,0 +1,26 @@
+[Unit]
+Description=WebProfileIFA Next.js frontend
+After=network-online.target webprofile-backend.service
+Wants=network-online.target
+Requires=webprofile-backend.service
+
+[Service]
+Type=simple
+User=webprofile
+Group=webprofile
+WorkingDirectory=/var/www/WebProfileIFA/frontend-standalone
+Environment=NODE_ENV=production
+Environment=API_URL=http://127.0.0.1:3000/api
+Environment=NEXT_PUBLIC_SITE_URL=https://ilhamfirmanashari.my.id
+Environment=HOSTNAME=127.0.0.1
+Environment=PORT=3001
+ExecStart=/usr/bin/node /var/www/WebProfileIFA/frontend-standalone/server.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,25 @@
+[Unit]
+Description=WebProfileIFA NestJS backend
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=webprofile
+Group=webprofile
+WorkingDirectory=/var/www/WebProfileIFA/backend
+EnvironmentFile=/etc/webprofile/backend.env
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=3000
+Environment=FRONTEND_URL=https://ilhamfirmanashari.my.id
+ExecStart=/usr/bin/node /var/www/WebProfileIFA/backend/dist/src/main.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
