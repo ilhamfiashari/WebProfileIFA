@@ -20,6 +20,7 @@ const csp = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  output: "standalone",
   transpilePackages: ["next-mdx-remote"],
   images: {
     // Safe here: only ever serves our own trusted files under /public, never
