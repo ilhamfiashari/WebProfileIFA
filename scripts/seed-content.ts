@@ -43,96 +43,302 @@ async function seedSkills() {
   await prisma.skill.createMany({
     data: [
       {
-        name: 'Cybersecurity & Cryptography',
+        name: 'Cybersecurity & Network Security',
         description:
-          'Research and teaching in steganography, watermarking, and cryptography for secure systems.',
+          'Research and teaching focused on cybersecurity and network security.',
+        details: [
+          'Cybersecurity Fundamentals',
+          'Network Security',
+          'Security Analysis',
+          'Secure System Design',
+          'Cyber-Physical System Security',
+        ].join('\n'),
         rating: 5,
         icon: 'shield',
         order: 0,
         published: true,
       },
       {
-        name: 'IoT & System Design',
+        name: 'Cryptography & Blockchain',
         description:
-          'Builds IoT and embedded system prototypes, including smart aquaculture monitoring research at ITERA.',
+          'Research and teaching in cryptographic techniques, secure information systems, and blockchain.',
+        details: [
+          'Symmetric-key Cryptography',
+          'Public-key Cryptography',
+          'Hash Functions & Digital Signatures',
+          'Blockchain Fundamentals',
+          'Secure Distributed Systems',
+        ].join('\n'),
         rating: 5,
-        icon: 'cpu',
+        icon: 'shield',
         order: 1,
         published: true,
       },
       {
-        name: 'Next.js',
+        name: 'Steganography & Digital Watermarking',
         description:
-          'Effortlessly builds dynamic apps with routing, layouts, loading UI, and API routes.',
+          'Research on information hiding and digital media protection.',
+        details: [
+          'Coverless Steganography',
+          'Image Steganography',
+          'Audio Steganography',
+          'Video Steganography',
+          'Digital Watermarking',
+          'Information Hiding & Detection',
+        ].join('\n'),
         rating: 5,
-        icon: 'nextjs',
+        icon: 'paper',
         order: 2,
         published: true,
       },
       {
-        name: 'NestJS',
+        name: 'Internet of Things (IoT)',
         description:
-          'Creates scalable and modular backend applications with a progressive Node.js framework.',
-        rating: 4,
-        icon: 'nestjs',
+          'Research and system development involving connected devices and pervasive computing.',
+        details: [
+          'IoT Architecture',
+          'Sensor & Device Integration',
+          'Device Communication',
+          'Data Acquisition & Monitoring',
+          'Pervasive Computing',
+        ].join('\n'),
+        rating: 5,
+        icon: 'cpu',
         order: 3,
         published: true,
       },
       {
-        name: 'TypeScript',
-        description:
-          'Enhances JavaScript with static types, making code more understandable and reliable.',
+        name: 'Embedded Systems',
+        description: 'Teaching and prototyping embedded computing systems.',
+        details: [
+          'Microcontrollers',
+          'Embedded Programming',
+          'Sensor Interfaces',
+          'Hardware–Software Integration',
+          'Prototype Development',
+        ].join('\n'),
         rating: 5,
-        icon: 'typescript',
+        icon: 'cpu',
         order: 4,
         published: true,
       },
       {
-        name: 'JavaScript',
+        name: 'System Design',
         description:
-          'Creates interactive and dynamic web experiences with the versatile scripting language.',
+          'Designing integrated computing systems and technology solutions.',
+        details: [
+          'Requirements Analysis',
+          'System Architecture',
+          'API & Data Flow Design',
+          'Database Design',
+          'System Integration',
+        ].join('\n'),
         rating: 5,
-        icon: 'javascript',
+        icon: 'laptop',
         order: 5,
         published: true,
       },
       {
-        name: 'Flutter',
+        name: 'Web & Software Development',
         description:
-          'Builds cross-platform mobile apps, including Cemtrack, a carbon emission tracking app.',
+          'Teaching and developing web-based and general software applications.',
+        details: [
+          'JavaScript, TypeScript & Dart',
+          'React, Next.js & Vite',
+          'Node.js, NestJS & REST APIs',
+          'Flutter Mobile Development',
+          'Bootstrap & Tailwind CSS',
+          'Responsive Web Development',
+        ].join('\n'),
         rating: 5,
-        icon: 'flutter',
+        icon: 'javascript',
         order: 6,
         published: true,
       },
       {
-        name: 'Dart',
-        description: 'Powers Flutter mobile app development with a fast, object-oriented language.',
+        name: 'Algorithms & Programming',
+        description:
+          'Teaching foundational algorithmic thinking and programming.',
+        details: [
+          'Algorithm Design',
+          'Data Structures',
+          'Complexity Analysis',
+          'Computational Problem Solving',
+          'Programming Fundamentals',
+        ].join('\n'),
         rating: 5,
-        icon: 'dart',
+        icon: 'post',
         order: 7,
         published: true,
       },
       {
-        name: 'Vite',
+        name: 'Artificial Intelligence',
         description:
-          'Builds location-based AR web experiences, including ARTour, an AR tourism guide for Lampung.',
+          'Research focus spanning artificial intelligence and computing applications.',
+        details: [
+          'Machine Learning Fundamentals',
+          'Data Preparation',
+          'Model Evaluation',
+          'Intelligent System Applications',
+          'Applied AI Research',
+        ].join('\n'),
         rating: 4,
-        icon: 'vite',
+        icon: 'star',
         order: 8,
-        published: true,
-      },
-      {
-        name: 'Bootstrap',
-        description: 'Quickly creates responsive and appealing web designs using a popular CSS framework.',
-        rating: 4,
-        icon: 'bootstrap',
-        order: 9,
         published: true,
       },
     ],
   });
-  console.log('Seeded 10 Skills.');
+  console.log('Seeded 9 Skills.');
+}
+
+async function seedCourses() {
+  const count = await prisma.course.count();
+  if (count > 0) {
+    console.log(`Courses already has ${count} row(s). Skipping.`);
+    return;
+  }
+
+  await prisma.course.createMany({
+    data: [
+      {
+        name: 'Algoritma dan Pemrograman',
+        institution: 'Institut Teknologi Sumatera',
+        description:
+          'Builds foundations in algorithmic problem solving, control flow, data structures, and structured programming.',
+        image: '/images/courses/algorithms-programming.webp',
+        classification: 'Wajib',
+        order: 0,
+      },
+      {
+        name: 'Jaringan Komputer',
+        institution: 'Institut Teknologi Sumatera',
+        description:
+          'Covers network architecture, protocols, addressing, routing, services, and practical troubleshooting.',
+        image: '/images/courses/computer-networks.webp',
+        classification: 'Wajib',
+        order: 1,
+      },
+      {
+        name: 'Keamanan dalam Perangkat Lunak',
+        institution: 'Institut Teknologi Sumatera',
+        description:
+          'Covers secure software development, threat modeling, secure coding, vulnerability testing, and dependency security.',
+        image: '/images/courses/software-security.webp',
+        classification: 'Wajib',
+        order: 2,
+      },
+      {
+        name: 'Keamanan Siber',
+        institution: 'Institut Teknologi Sumatera',
+        description:
+          'Covers cybersecurity principles, threat analysis, system defense, incident response, and digital asset protection.',
+        image: '/images/courses/cybersecurity.webp',
+        classification: 'Wajib',
+        order: 3,
+      },
+      {
+        name: 'Kriptografi',
+        institution: 'Institut Teknologi Sumatera',
+        description:
+          'Explores classical and modern cryptography, symmetric and public-key systems, hashing, and digital signatures.',
+        image: '/images/courses/cryptography.webp',
+        classification: 'Wajib',
+        order: 4,
+      },
+      {
+        name: 'Sistem Operasi',
+        institution: 'Institut Teknologi Sumatera',
+        description:
+          'Covers process management, memory, file systems, concurrency, and core operating-system architecture.',
+        image: '/images/courses/operating-systems.webp',
+        classification: 'Wajib',
+        order: 5,
+      },
+      {
+        name: 'Pengantar Komputer dan Software 1',
+        institution: 'Institut Teknologi Sumatera',
+        description:
+          'Introduces computer hardware, software, operating environments, files, applications, and digital literacy.',
+        image: '/images/courses/computer-software-1.webp',
+        classification: 'Wajib',
+        order: 6,
+      },
+      {
+        name: 'Pengantar Komputer dan Software 2',
+        institution: 'Institut Teknologi Sumatera',
+        description:
+          'Develops practical understanding of software workflows, data management, operating tools, and digital productivity.',
+        image: '/images/courses/computer-software-2.webp',
+        classification: 'Wajib',
+        order: 7,
+      },
+      {
+        name: 'Dasar Teknologi Digital',
+        institution: 'Institut Teknologi Sumatera',
+        description:
+          'Introduces digital logic, data representation, electronic building blocks, and foundational digital systems.',
+        image: '/images/courses/digital-technology.webp',
+        classification: 'Wajib',
+        order: 8,
+      },
+      {
+        name: 'Pengenalan Komputasi',
+        institution: 'Institut Teknologi Sumatera',
+        description:
+          'Introduces computer systems, data representation, software concepts, and computational thinking.',
+        image: '/images/courses/computing-fundamentals.webp',
+        classification: 'Wajib',
+        order: 9,
+      },
+      {
+        name: 'Pengenalan Prodi Teknik Informatika',
+        institution: 'Institut Teknologi Sumatera',
+        description:
+          'Introduces the informatics curriculum, academic practices, professional ethics, research areas, and career paths.',
+        image: '/images/courses/informatics-orientation.webp',
+        classification: 'Wajib',
+        order: 10,
+      },
+      {
+        name: 'Kapita Selekta Informatika',
+        institution: 'Institut Teknologi Sumatera',
+        description:
+          'Examines selected and emerging topics in informatics through current research, discussion, and applied study.',
+        image: '/images/courses/selected-topics.webp',
+        classification: 'Pilihan',
+        order: 11,
+      },
+      {
+        name: 'Sistem Tertanam',
+        institution: 'Institut Teknologi Sumatera',
+        description:
+          'Covers microcontrollers, sensors, embedded programming, and hardware-software integration for smart devices.',
+        image: '/images/courses/embedded-systems.webp',
+        classification: 'Pilihan',
+        order: 12,
+      },
+      {
+        name: 'Keamanan Jaringan',
+        institution: 'Institut Teknologi Sumatera',
+        description:
+          'Studies network threats, secure protocols, firewalls, access control, monitoring, and incident mitigation.',
+        image: '/images/courses/network-security.webp',
+        classification: 'Pilihan',
+        order: 13,
+      },
+      {
+        name: 'Pemrograman Web',
+        institution: 'Institut Teknologi Sumatera',
+        description:
+          'Covers web application development, responsive interfaces, client and server programming, APIs, and data management.',
+        image: '/images/courses/web-programming.webp',
+        classification: 'Pilihan',
+        order: 14,
+      },
+    ],
+  });
+  console.log('Seeded 15 unique teaching-history courses.');
 }
 
 async function seedExperience() {
@@ -179,6 +385,7 @@ async function seedExperience() {
 async function main() {
   await seedEducation();
   await seedSkills();
+  await seedCourses();
   await seedExperience();
 }
 

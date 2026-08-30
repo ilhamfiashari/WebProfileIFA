@@ -1,4 +1,11 @@
-import { IsBoolean, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 
 export class CreateSkillDto {
   @IsString()
@@ -6,6 +13,10 @@ export class CreateSkillDto {
 
   @IsString()
   description: string;
+
+  @IsOptional()
+  @IsString()
+  details?: string;
 
   @IsInt()
   @Min(1)

@@ -11,32 +11,32 @@ datasource db {
 }
 
 model Post {
-  id        String   @id @default(cuid())
-  slug      String   @unique
-  title     String
-  summary   String
-  content   String
-  image     String?
-  tag       String?
-  published Boolean  @default(false)
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  title       String
+  summary     String
+  content     String
+  image       String?
+  tag         String?
+  published   Boolean   @default(false)
   publishedAt DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 }
 
 model Project {
-  id          String   @id @default(cuid())
-  slug        String   @unique
+  id          String    @id @default(cuid())
+  slug        String    @unique
   title       String
   summary     String
   content     String
   image       String?
   link        String?
   category    String?
-  published   Boolean  @default(false)
+  published   Boolean   @default(false)
   publishedAt DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 }
 
 model Education {
@@ -56,6 +56,7 @@ model Skill {
   id          String   @id @default(cuid())
   name        String
   description String
+  details     String   @default("")
   rating      Int
   icon        String
   order       Int      @default(0)
@@ -83,15 +84,18 @@ model Experience {
 }
 
 model Course {
-  id          String   @id @default(cuid())
-  name        String
-  code        String?
-  semester    String?
-  description String?
-  order       Int      @default(0)
-  published   Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id             String   @id @default(cuid())
+  name           String   @unique
+  code           String?
+  semester       String?
+  institution    String?
+  description    String?
+  image          String?
+  classification String   @default("Pilihan")
+  order          Int      @default(0)
+  published      Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 }
 
 model Certification {

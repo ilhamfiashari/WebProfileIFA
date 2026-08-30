@@ -1,4 +1,4 @@
-import { IsBoolean, IsInt, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString } from 'class-validator';
 
 export class CreateCourseDto {
   @IsString()
@@ -14,7 +14,19 @@ export class CreateCourseDto {
 
   @IsOptional()
   @IsString()
+  institution?: string;
+
+  @IsOptional()
+  @IsString()
   description?: string;
+
+  @IsOptional()
+  @IsString()
+  image?: string;
+
+  @IsOptional()
+  @IsIn(['Wajib', 'Pilihan'])
+  classification?: string;
 
   @IsOptional()
   @IsInt()
