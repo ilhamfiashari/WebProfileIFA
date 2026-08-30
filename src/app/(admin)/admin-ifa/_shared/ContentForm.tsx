@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Label from "@/components/form/Label";
 import Input from "@/components/form/input/InputField";
 import TextArea from "@/components/form/input/TextArea";
 import Switch from "@/components/form/switch/Switch";
-import Button from "@/components/ui/button/Button";
 import Alert from "@/components/ui/alert/Alert";
+import Button from "@/components/ui/button/Button";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 
 type Kind = "posts" | "projects";
 
@@ -94,8 +94,8 @@ export function ContentForm({
     }
 
     try {
-      const url = isEdit
-        ? `/api/admin/${kind}/${encodeURIComponent(originalSlug!)}`
+      const url = originalSlug
+        ? `/api/admin/${kind}/${encodeURIComponent(originalSlug)}`
         : `/api/admin/${kind}`;
       const res = await fetch(url, {
         method: isEdit ? "PATCH" : "POST",
@@ -165,11 +165,7 @@ export function ContentForm({
       </div>
       <div>
         <Label htmlFor="content-summary">Summary</Label>
-        <TextArea
-          rows={2}
-          value={values.summary}
-          onChange={(value) => set("summary", value)}
-        />
+        <TextArea rows={2} value={values.summary} onChange={(value) => set("summary", value)} />
       </div>
       {kind === "posts" && (
         <div>
@@ -219,12 +215,8 @@ export function ContentForm({
         />
       </div>
       <div>
-        <Label htmlFor="content-body">Content (Markdown / MDX)</Label>
-        <TextArea
-          rows={14}
-          value={values.content}
-          onChange={(value) => set("content", value)}
-        />
+        <Label htmlFor="content-body">Content (Markdown)</Label>
+        <TextArea rows={14} value={values.content} onChange={(value) => set("content", value)} />
       </div>
 
       <Switch
@@ -251,7 +243,13 @@ export function ContentForm({
           </Button>
         </div>
         {isEdit && (
-          <Button type="button" variant="danger" size="sm" onClick={handleDelete} loading={deleting}>
+          <Button
+            type="button"
+            variant="danger"
+            size="sm"
+            onClick={handleDelete}
+            loading={deleting}
+          >
             Delete
           </Button>
         )}

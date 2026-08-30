@@ -1,7 +1,8 @@
 import "server-only";
-import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { type NextRequest, NextResponse } from "next/server";
 import { ADMIN_COOKIE } from "./adminAuth";
+import { isTrustedMutation } from "./sameOrigin";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
 
@@ -17,8 +18,7 @@ export async function proxyAdminRequest(request: NextRequest, backendPath: strin
   // SameSite=Lax cookies aren't sent on cross-site fetch/XHR, but check the
   // Origin header too as defense in depth against state-changing requests.
   if (request.method !== "GET") {
-    const origin = request.headers.get("origin");
-    if (origin && origin !== request.nextUrl.origin) {
+    if (!isTrustedMutation(request)) {
       return NextResponse.json({ message: "Forbidden" }, { status: 403 });
     }
   }

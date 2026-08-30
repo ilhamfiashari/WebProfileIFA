@@ -1,72 +1,76 @@
-import { MDXRemote, MDXRemoteProps } from "next-mdx-remote/rsc";
 import Image from "next/image";
-import React, { ReactNode } from "react";
+import React, { type ReactNode } from "react";
+import Markdown, { type Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { slugify as transliterate } from "transliteration";
 
-type CustomLinkProps = React.AnchorHTMLAttributes<HTMLAnchorElement> & {
-  href: string;
-  children: ReactNode;
-};
+function safeHref(href: string | undefined): string | null {
+  if (!href) return null;
+  if (href.startsWith("/") || href.startsWith("#")) return href;
 
-function CustomLink({ href, children, ...props }: CustomLinkProps) {
-  if (href.startsWith("/")) {
-    return (
-      <a href={href} {...props}>
-        {children}
-      </a>
-    );
+  try {
+    const url = new URL(href);
+    return ["http:", "https:", "mailto:"].includes(url.protocol) ? href : null;
+  } catch {
+    return null;
   }
+}
 
-  if (href.startsWith("#")) {
-    return (
-      <a href={href} {...props}>
-        {children}
-      </a>
-    );
-  }
+function CustomLink({ href, children, ...props }: React.ComponentPropsWithoutRef<"a">) {
+  const sanitizedHref = safeHref(href);
+  if (!sanitizedHref) return <span>{children}</span>;
 
+  const external = sanitizedHref.startsWith("http://") || sanitizedHref.startsWith("https://");
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" {...props}>
+    <a
+      href={sanitizedHref}
+      {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+      {...props}
+    >
       {children}
     </a>
   );
 }
 
-function createImage({ alt, src }: { alt?: string; src: string }) {
-  if (!src) {
-    console.error("Image requires a valid 'src' property.");
-    return null;
-  }
+function createImage({ alt, src }: React.ComponentPropsWithoutRef<"img">) {
+  // Blog images are restricted to trusted files shipped under /public. This
+  // avoids remote tracking images and SVG/data-URL script edge cases.
+  if (typeof src !== "string" || !src.startsWith("/") || src.startsWith("//")) return null;
 
   return (
-    <span className="relative block w-full h-80 my-6">
+    <span className="relative block h-80 w-full my-6">
       <Image src={src} alt={alt || ""} fill className="object-cover rounded-lg" />
     </span>
   );
 }
 
-function slugify(str: string): string {
-  const strWithAnd = str.replace(/&/g, " and ");
-  return transliterate(strWithAnd, { lowercase: true, separator: "-" }).replace(/\-\-+/g, "-");
+function headingText(children: ReactNode): string {
+  return React.Children.toArray(children)
+    .map((child) => (typeof child === "string" || typeof child === "number" ? child : ""))
+    .join(" ");
+}
+
+function slugify(value: string): string {
+  return transliterate(value.replace(/&/g, " and "), {
+    lowercase: true,
+    separator: "-",
+  }).replace(/--+/g, "-");
 }
 
 function createHeading(as: "h1" | "h2" | "h3" | "h4" | "h5" | "h6") {
-  const CustomHeading = ({ children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) => {
-    const slug = slugify(children as string);
+  const Heading = ({ children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) => {
     const Tag = as;
     return (
-      <Tag id={slug} {...props}>
+      <Tag id={slugify(headingText(children))} {...props}>
         {children}
       </Tag>
     );
   };
-
-  CustomHeading.displayName = as;
-
-  return CustomHeading;
+  Heading.displayName = as;
+  return Heading;
 }
 
-const components = {
+const components: Components = {
   h1: createHeading("h1"),
   h2: createHeading("h2"),
   h3: createHeading("h3"),
@@ -77,16 +81,10 @@ const components = {
   a: CustomLink,
 };
 
-type CustomMDXProps = MDXRemoteProps & {
-  components?: typeof components;
-};
-
-export function CustomMDX(props: CustomMDXProps) {
+export function CustomMDX({ source }: { source: string }) {
   return (
-    <MDXRemote
-      options={{ blockJS: false }}
-      {...props}
-      components={{ ...components, ...(props.components || {}) }}
-    />
+    <Markdown remarkPlugins={[remarkGfm]} skipHtml components={components}>
+      {source}
+    </Markdown>
   );
 }

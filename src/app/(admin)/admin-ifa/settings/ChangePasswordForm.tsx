@@ -1,30 +1,30 @@
 "use client";
 
-import { useState } from "react";
 import Label from "@/components/form/Label";
 import { PasswordField } from "@/components/form/input/PasswordField";
-import Button from "@/components/ui/button/Button";
 import Alert from "@/components/ui/alert/Alert";
+import Button from "@/components/ui/button/Button";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 
 export function ChangePasswordForm() {
+  const router = useRouter();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    setSuccess(false);
 
     if (newPassword !== confirmPassword) {
       setError("New password and confirmation don't match");
       return;
     }
-    if (newPassword.length < 10) {
-      setError("New password must be at least 10 characters long");
+    if (newPassword.length < 12) {
+      setError("New password must be at least 12 characters long");
       return;
     }
 
@@ -41,10 +41,8 @@ export function ChangePasswordForm() {
         throw new Error(data?.message || "Failed to change password");
       }
 
-      setSuccess(true);
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
+      router.replace("/login-admin-ifa?passwordChanged=1");
+      router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to change password");
     } finally {
@@ -73,7 +71,7 @@ export function ChangePasswordForm() {
           autoComplete="new-password"
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
-          hint="At least 10 characters."
+          hint="At least 12 characters and no more than 72 bytes."
           required
         />
       </div>
@@ -89,9 +87,6 @@ export function ChangePasswordForm() {
         />
       </div>
       {error && <Alert variant="error" title="Couldn't change password" message={error} />}
-      {success && (
-        <Alert variant="success" title="Password changed" message="Use it next time you sign in." />
-      )}
       <Button type="submit" size="sm" loading={submitting}>
         Change password
       </Button>

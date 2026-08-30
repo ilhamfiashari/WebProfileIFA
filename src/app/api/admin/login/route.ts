@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
 import { ADMIN_COOKIE } from "@/lib/adminAuth";
+import { isTrustedMutation } from "@/lib/sameOrigin";
+import { type NextRequest, NextResponse } from "next/server";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
 
@@ -14,8 +15,7 @@ function readJwtExpirySeconds(token: string): number | null {
 }
 
 export async function POST(request: NextRequest) {
-  const origin = request.headers.get("origin");
-  if (origin && origin !== request.nextUrl.origin) {
+  if (!isTrustedMutation(request)) {
     return NextResponse.json({ message: "Forbidden" }, { status: 403 });
   }
 
@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
   response.cookies.set(ADMIN_COOKIE, data.accessToken, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    sameSite: "strict",
     path: "/",
     maxAge: readJwtExpirySeconds(data.accessToken) ?? 60 * 60 * 2,
   });

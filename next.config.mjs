@@ -5,7 +5,7 @@ const csp = [
   // Next.js injects inline hydration/runtime scripts; a nonce-based CSP would
   // require wiring nonces through every layout, so we accept 'unsafe-inline'
   // here rather than a brittle partial implementation.
-  "script-src 'self' 'unsafe-inline'" + (isProd ? "" : " 'unsafe-eval'"),
+  `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self' data:",
@@ -21,7 +21,7 @@ const csp = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: "standalone",
-  transpilePackages: ["next-mdx-remote"],
+  poweredByHeader: false,
   images: {
     // Safe here: only ever serves our own trusted files under /public, never
     // user-uploaded or remote SVGs.
