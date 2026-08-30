@@ -3,7 +3,7 @@ export const siteConfig = {
   authorName: "Ilham Firman Ashari",
   username: "ilhamfiashari",
   description:
-    "Ilham Firman Ashari — Informatics lecturer at Institut Teknologi Sumatera (ITERA), working on cybersecurity, IoT, and web/mobile development. Explore his projects, experience, and writing.",
+    "Ilham Firman Ashari — Informatics lecturer at Institut Teknologi Sumatera (ITERA), working on cybersecurity, IoT, and web/mobile development. Explore his writing and academic profile.",
   url: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3001",
   links: {
     github: "https://github.com/ilhamfiashari",

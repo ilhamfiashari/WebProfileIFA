@@ -1,0 +1,151 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+
+import { softwareSecurityMeetings } from "@/data/software-security-course";
+import { AnimatedSection } from "../../../_components/common/animated-section";
+import { ClientPageWrapper } from "../../../_components/common/client-page-wrapper";
+import { Icons } from "../../../_components/common/icons";
+import { buttonVariants } from "../../../_components/ui/button";
+import { cn } from "../../../_lib/utils";
+
+export const metadata: Metadata = {
+  title: "Materi Keamanan dalam Perangkat Lunak",
+  description:
+    "Rencana materi Keamanan dalam Perangkat Lunak untuk 16 pertemuan, lengkap dengan preview dan unduhan HTML.",
+};
+
+export default function SoftwareSecurityCoursePage() {
+  return (
+    <ClientPageWrapper>
+      <main className="teaching-history-page mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
+        <nav aria-label="Breadcrumb" className="mb-8">
+          <ol className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+            <li>
+              <Link href="/" className="transition-colors hover:text-foreground">
+                Home
+              </Link>
+            </li>
+            <li aria-hidden="true">
+              <Icons.chevronRight className="h-3.5 w-3.5" />
+            </li>
+            <li>
+              <Link href="/courses" className="transition-colors hover:text-foreground">
+                Teaching History
+              </Link>
+            </li>
+            <li aria-hidden="true">
+              <Icons.chevronRight className="h-3.5 w-3.5" />
+            </li>
+            <li className="font-medium text-foreground" aria-current="page">
+              Keamanan dalam Perangkat Lunak
+            </li>
+          </ol>
+        </nav>
+
+        <AnimatedSection direction="up">
+          <header className="overflow-hidden rounded-3xl border border-primary/20 bg-linear-to-br from-primary/15 via-background to-background p-6 sm:p-10">
+            <div className="mb-5 flex flex-wrap gap-2">
+              <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">
+                MK Wajib
+              </span>
+              <span className="rounded-full border border-border bg-background/70 px-3 py-1 text-xs font-semibold text-muted-foreground">
+                16 Pertemuan
+              </span>
+              <span className="rounded-full border border-border bg-background/70 px-3 py-1 text-xs font-semibold text-muted-foreground">
+                HTML Materials
+              </span>
+            </div>
+            <h1 className="max-w-4xl font-heading text-3xl leading-tight sm:text-5xl">
+              Keamanan dalam Perangkat Lunak
+            </h1>
+            <p className="mt-4 max-w-3xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+              Rangkaian pembelajaran profesional dari fondasi secure software development hingga
+              pengujian, DevSecOps, vulnerability management, dan evaluasi keamanan end-to-end.
+            </p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <a
+                href="/courses/keamanan-dalam-perangkat-lunak/download"
+                className={cn(buttonVariants({ size: "lg" }), "gap-2 rounded-xl")}
+              >
+                <Icons.download className="h-4 w-4" />
+                Unduh Semua Materi (.html)
+              </a>
+              <Link
+                href="/courses"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "lg" }),
+                  "gap-2 rounded-xl",
+                )}
+              >
+                <Icons.chevronLeft className="h-4 w-4" />
+                Kembali
+              </Link>
+            </div>
+          </header>
+        </AnimatedSection>
+
+        <section className="mt-12" aria-labelledby="meeting-list-title">
+          <div className="mb-6">
+            <p className="text-sm font-semibold uppercase tracking-wider text-primary">
+              Course Plan
+            </p>
+            <h2 id="meeting-list-title" className="mt-1 font-heading text-2xl sm:text-3xl">
+              Materi Pertemuan 1–16
+            </h2>
+            <p className="mt-2 text-muted-foreground">
+              Setiap pertemuan memiliki capaian, materi inti, aktivitas, luaran, asesmen, dan
+              referensi resmi.
+            </p>
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            {softwareSecurityMeetings.map((meeting) => (
+              <article
+                key={meeting.number}
+                className="flex h-full flex-col rounded-2xl border border-border bg-background p-5 transition-colors hover:border-primary/40 sm:p-6"
+              >
+                <div className="flex items-start gap-4">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 font-heading text-lg text-primary">
+                    {String(meeting.number).padStart(2, "0")}
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-primary">
+                      {meeting.phase}
+                    </span>
+                    <h3 className="mt-1 text-lg font-bold leading-snug text-foreground">
+                      {meeting.title}
+                    </h3>
+                  </div>
+                </div>
+
+                <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+                  {meeting.overview}
+                </p>
+
+                <div className="mt-auto flex flex-wrap gap-2 pt-5">
+                  <Link
+                    href={`/courses/keamanan-dalam-perangkat-lunak/pertemuan/${meeting.number}`}
+                    className={cn(buttonVariants({ size: "sm" }), "gap-2 rounded-lg")}
+                  >
+                    <Icons.externalLink className="h-4 w-4" />
+                    Preview HTML
+                  </Link>
+                  <a
+                    href={`/courses/keamanan-dalam-perangkat-lunak/pertemuan/${meeting.number}/download`}
+                    className={cn(
+                      buttonVariants({ variant: "outline", size: "sm" }),
+                      "gap-2 rounded-lg",
+                    )}
+                  >
+                    <Icons.download className="h-4 w-4" />
+                    Unduh
+                  </a>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      </main>
+    </ClientPageWrapper>
+  );
+}

@@ -48,6 +48,7 @@ export type AdminSkill = {
   id: string;
   name: string;
   description: string;
+  details: string;
   rating: number;
   icon: string;
   order: number;
@@ -77,9 +78,10 @@ export type AdminExperience = {
 export type AdminCourse = {
   id: string;
   name: string;
-  code: string | null;
-  semester: string | null;
+  institution: string | null;
   description: string | null;
+  image: string | null;
+  classification: "Wajib" | "Pilihan";
   order: number;
   published: boolean;
   createdAt: string;

@@ -1,4 +1,4 @@
-import { ValidPages } from "./constants";
+import type { ValidPages } from "./constants";
 
 type PagesConfig = {
   [key in ValidPages]: {
@@ -22,20 +22,19 @@ export const pagesConfig: PagesConfig = {
   },
   skills: {
     title: "Skills",
-    description: "Key skills that define my professional identity.",
+    description: "Research and teaching expertise in computer science and informatics.",
     metadata: {
       title: "Skills",
       description:
-        "Ilham Firman Ashari's key skills in cybersecurity, IoT, and web/mobile development.",
+        "Ilham Firman Ashari's expertise in cybersecurity, cryptography and blockchain, IoT, system design, and software development.",
     },
   },
   projects: {
     title: "Projects",
-    description: "Showcasing impactful projects and technical achievements.",
+    description: "Project showcase coming soon.",
     metadata: {
       title: "Projects",
-      description:
-        "Ilham Firman Ashari's projects, including Cemtrack and ARTour.",
+      description: "Ilham Firman Ashari's project showcase is coming soon.",
     },
   },
   contact: {
@@ -57,11 +56,10 @@ export const pagesConfig: PagesConfig = {
   },
   experience: {
     title: "Experience",
-    description: "Professional journey and academic career timeline.",
+    description: "Experience showcase coming soon.",
     metadata: {
       title: "Experience",
-      description:
-        "Ilham Firman Ashari's professional journey and academic career timeline.",
+      description: "Ilham Firman Ashari's experience showcase is coming soon.",
     },
   },
   education: {
@@ -81,19 +79,19 @@ export const pagesConfig: PagesConfig = {
     },
   },
   courses: {
-    title: "Courses",
+    title: "Teaching History",
     description: "Courses taught at Institut Teknologi Sumatera (ITERA).",
     metadata: {
-      title: "Courses",
+      title: "Teaching History",
       description: "Courses taught by Ilham Firman Ashari at Institut Teknologi Sumatera (ITERA).",
     },
   },
   calendar: {
     title: "Calendar",
-    description: "Upcoming schedule and availability.",
+    description: "Monthly professional activities and public schedule.",
     metadata: {
       title: "Calendar",
-      description: "Ilham Firman Ashari's upcoming schedule and availability.",
+      description: "Ilham Firman Ashari's monthly professional activities and public schedule.",
     },
   },
 };

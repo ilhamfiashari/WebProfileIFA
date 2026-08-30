@@ -1,5 +1,7 @@
-import { Metadata } from "next";
+import type { Metadata } from "next";
 
+import { getPublicCalendarEvents } from "@/lib/google-calendar";
+import MonthlyCalendar from "../../_components/calendar/monthly-calendar";
 import { Icons } from "../../_components/common/icons";
 import PageContainer from "../../_components/common/page-container";
 import { pagesConfig } from "../../_config/pages";
@@ -9,30 +11,130 @@ export const metadata: Metadata = {
   description: pagesConfig.calendar.metadata.description,
 };
 
-export default function CalendarPage() {
-  const calendarId = process.env.NEXT_PUBLIC_GOOGLE_CALENDAR_ID;
+type CalendarPageProps = {
+  searchParams: Promise<{ month?: string }>;
+};
+
+function currentJakartaMonth() {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+  }).formatToParts(new Date());
+  const value = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((part) => part.type === type)?.value);
+
+  return { year: value("year"), month: value("month") };
+}
+
+function selectedMonth(value: string | undefined, fallback: { year: number; month: number }) {
+  const match = value?.match(/^(\d{4})-(\d{2})$/);
+  if (!match) return fallback;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  if (year < 2000 || year > 2100 || month < 1 || month > 12) return fallback;
+
+  return { year, month };
+}
+
+function monthKey(year: number, month: number) {
+  return `${year}-${String(month).padStart(2, "0")}`;
+}
+
+export default async function CalendarPage({ searchParams }: CalendarPageProps) {
+  const current = currentJakartaMonth();
+  const { month: monthParam } = await searchParams;
+  const selected = selectedMonth(monthParam, current);
+  const calendar = await getPublicCalendarEvents(selected.year, selected.month);
 
   return (
-    <PageContainer title={pagesConfig.calendar.title} description={pagesConfig.calendar.description}>
-      {calendarId ? (
-        <div className="mx-auto max-w-4xl overflow-hidden rounded-lg border border-border">
-          <iframe
-            src={`https://calendar.google.com/calendar/embed?src=${encodeURIComponent(calendarId)}&ctz=Asia%2FJakarta`}
-            className="w-full h-150"
-            style={{ border: 0 }}
-            title="Google Calendar"
+    <PageContainer
+      title={pagesConfig.calendar.title}
+      description={pagesConfig.calendar.description}
+    >
+      <div className="mx-auto max-w-7xl">
+        {calendar.status === "ready" ? (
+          <MonthlyCalendar
+            year={selected.year}
+            month={selected.month}
+            events={calendar.events}
+            currentMonthKey={monthKey(current.year, current.month)}
           />
-        </div>
-      ) : (
-        <div className="flex flex-col items-center justify-center py-24 text-center">
-          <Icons.calendar className="h-10 w-10 mb-4 text-muted-foreground" />
-          <h3 className="text-xl font-semibold text-foreground mb-2">Calendar not configured yet</h3>
-          <p className="text-muted-foreground text-sm max-w-md">
-            Set <code className="rounded bg-muted px-1.5 py-0.5">NEXT_PUBLIC_GOOGLE_CALENDAR_ID</code>{" "}
-            in the environment to embed a public Google Calendar here.
-          </p>
-        </div>
-      )}
+        ) : calendar.status === "not-configured" ? (
+          <div className="space-y-6">
+            <CalendarSetupState />
+            <MonthlyCalendar
+              year={selected.year}
+              month={selected.month}
+              events={[]}
+              currentMonthKey={monthKey(current.year, current.month)}
+              connected={false}
+            />
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {calendar.status === "error" && (
+              <div className="flex items-start gap-3 rounded-xl border border-amber-300/50 bg-amber-100/50 p-4 text-sm text-amber-950 dark:bg-amber-950/20 dark:text-amber-100">
+                <Icons.warning className="mt-0.5 h-4 w-4 shrink-0" />
+                <p>
+                  Daftar aktivitas belum dapat dimuat melalui API. Tampilan Google Calendar tetap
+                  tersedia sebagai fallback.
+                </p>
+              </div>
+            )}
+            <GoogleCalendarEmbed calendarId={calendar.calendarId || ""} />
+            {calendar.status === "embed-only" && (
+              <p className="text-center text-xs text-muted-foreground">
+                Tambahkan server environment <code>GOOGLE_CALENDAR_API_KEY</code> untuk mengaktifkan
+                daftar aktivitas bulanan khusus website.
+              </p>
+            )}
+          </div>
+        )}
+      </div>
     </PageContainer>
+  );
+}
+
+function GoogleCalendarEmbed({ calendarId }: { calendarId: string }) {
+  const params = new URLSearchParams({
+    src: calendarId,
+    ctz: "Asia/Jakarta",
+    mode: "MONTH",
+    showTitle: "0",
+    showPrint: "0",
+    showTabs: "0",
+    showCalendars: "0",
+    showTz: "0",
+  });
+
+  return (
+    <div className="overflow-hidden rounded-2xl border border-border bg-background">
+      <iframe
+        src={`https://calendar.google.com/calendar/embed?${params}`}
+        className="h-160 w-full"
+        style={{ border: 0 }}
+        title="Google Calendar"
+      />
+    </div>
+  );
+}
+
+function CalendarSetupState() {
+  return (
+    <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed border-border bg-muted/20 px-6 py-7 text-center sm:flex-row sm:text-left">
+      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+        <Icons.calendar className="h-6 w-6" />
+      </div>
+      <div>
+        <h2 className="font-semibold text-foreground">Integrasi Google Calendar disiapkan</h2>
+        <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted-foreground">
+          Gunakan kalender Google khusus aktivitas publik agar agenda pribadi tidak ikut tampil.
+          Setelah Calendar ID dan API key dikonfigurasi, aktivitas akan tersinkron otomatis setiap
+          bulan.
+        </p>
+      </div>
+    </div>
   );
 }

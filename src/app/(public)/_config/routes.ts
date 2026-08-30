@@ -5,14 +5,6 @@ export const routesConfig = {
       href: "/education",
     },
     {
-      title: "Projects",
-      href: "/projects",
-    },
-    {
-      title: "Experience",
-      href: "/experience",
-    },
-    {
       title: "Course",
       href: "/courses",
     },
@@ -23,6 +15,14 @@ export const routesConfig = {
     {
       title: "Skills",
       href: "/skills",
+    },
+    {
+      title: "Projects",
+      href: "/projects",
+    },
+    {
+      title: "Experience",
+      href: "/experience",
     },
     {
       title: "Blogs",

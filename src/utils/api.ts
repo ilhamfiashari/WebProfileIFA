@@ -53,6 +53,7 @@ type ApiSkill = {
   id: string;
   name: string;
   description: string;
+  details: string;
   rating: number;
   icon: string;
 };
@@ -74,9 +75,10 @@ type ApiExperience = {
 type ApiCourse = {
   id: string;
   name: string;
-  code: string | null;
-  semester: string | null;
+  institution: string | null;
   description: string | null;
+  image: string | null;
+  classification?: "Wajib" | "Pilihan" | null;
 };
 
 type ApiCertification = {
@@ -90,7 +92,9 @@ type ApiCertification = {
 
 export type EducationEntry = ApiEducation;
 export type SkillEntry = ApiSkill;
-export type CourseEntry = ApiCourse;
+export type CourseEntry = Omit<ApiCourse, "classification"> & {
+  classification: "Wajib" | "Pilihan";
+};
 export type CertificationEntry = ApiCertification;
 
 export type ExperienceEntry = {
@@ -209,7 +213,36 @@ export async function getExperienceById(id: string): Promise<ExperienceEntry | n
 
 export async function getCourses(): Promise<CourseEntry[]> {
   const data = await apiFetch<ApiCourse[]>("/courses");
-  return data || [];
+  const seen = new Set<string>();
+  const requiredCourseNames = new Set([
+    "algoritma dan pemrograman",
+    "jaringan komputer",
+    "keamanan dalam perangkat lunak",
+    "keamanan siber",
+    "kriptografi",
+    "sistem operasi",
+    "pengantar komputer dan software 1",
+    "pengantar komputer dan software 2",
+    "dasar teknologi digital",
+    "pengenalan komputasi",
+    "pengenalan prodi teknik informatika",
+  ]);
+
+  return (data || [])
+    .filter((course) => {
+      const normalizedName = course.name.trim().replace(/\s+/g, " ").toLocaleLowerCase("id-ID");
+      if (seen.has(normalizedName)) return false;
+      seen.add(normalizedName);
+      return true;
+    })
+    .map((course) => {
+      const normalizedName = course.name.trim().replace(/\s+/g, " ").toLocaleLowerCase("id-ID");
+      return {
+        ...course,
+        classification:
+          course.classification || (requiredCourseNames.has(normalizedName) ? "Wajib" : "Pilihan"),
+      };
+    });
 }
 
 export async function getCertifications(): Promise<CertificationEntry[]> {

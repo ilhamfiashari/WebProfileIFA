@@ -1,17 +1,18 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Label from "@/components/form/Label";
 import Input from "@/components/form/input/InputField";
 import TextArea from "@/components/form/input/TextArea";
 import Switch from "@/components/form/switch/Switch";
-import Button from "@/components/ui/button/Button";
 import Alert from "@/components/ui/alert/Alert";
+import Button from "@/components/ui/button/Button";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 
 type Values = {
   name: string;
   description: string;
+  details: string;
   rating: string;
   icon: string;
   order: string;
@@ -21,6 +22,7 @@ type Values = {
 const EMPTY: Values = {
   name: "",
   description: "",
+  details: "",
   rating: "3",
   icon: "",
   order: "0",
@@ -49,6 +51,7 @@ export function SkillForm({ id, initial }: { id?: string; initial?: Partial<Valu
     const payload = {
       name: values.name,
       description: values.description,
+      details: values.details,
       rating: Number(values.rating) || 1,
       icon: values.icon,
       order: Number(values.order) || 0,
@@ -56,7 +59,7 @@ export function SkillForm({ id, initial }: { id?: string; initial?: Partial<Valu
     };
 
     try {
-      const url = isEdit ? `/api/admin/skills/${encodeURIComponent(id!)}` : `/api/admin/skills`;
+      const url = id ? `/api/admin/skills/${encodeURIComponent(id)}` : "/api/admin/skills";
       const res = await fetch(url, {
         method: isEdit ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -99,11 +102,24 @@ export function SkillForm({ id, initial }: { id?: string; initial?: Partial<Valu
     >
       <div>
         <Label htmlFor="name">Name</Label>
-        <Input id="name" value={values.name} onChange={(e) => set("name", e.target.value)} required />
+        <Input
+          id="name"
+          value={values.name}
+          onChange={(e) => set("name", e.target.value)}
+          required
+        />
       </div>
       <div>
         <Label htmlFor="description">Description</Label>
-        <TextArea rows={3} value={values.description} onChange={(value) => set("description", value)} />
+        <TextArea
+          rows={3}
+          value={values.description}
+          onChange={(value) => set("description", value)}
+        />
+      </div>
+      <div>
+        <Label htmlFor="details">Detailed capabilities (one per line)</Label>
+        <TextArea rows={8} value={values.details} onChange={(value) => set("details", value)} />
       </div>
       <div>
         <Label htmlFor="icon">Icon key</Label>
@@ -152,12 +168,23 @@ export function SkillForm({ id, initial }: { id?: string; initial?: Partial<Valu
           <Button type="submit" size="sm" loading={submitting}>
             {isEdit ? "Save changes" : "Create"}
           </Button>
-          <Button type="button" variant="outline" size="sm" onClick={() => router.push("/admin-ifa/skills")}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => router.push("/admin-ifa/skills")}
+          >
             Cancel
           </Button>
         </div>
         {isEdit && (
-          <Button type="button" variant="danger" size="sm" onClick={handleDelete} loading={deleting}>
+          <Button
+            type="button"
+            variant="danger"
+            size="sm"
+            onClick={handleDelete}
+            loading={deleting}
+          >
             Delete
           </Button>
         )}

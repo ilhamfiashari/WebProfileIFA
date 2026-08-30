@@ -10,8 +10,8 @@ const csp = [
   "img-src 'self' data:",
   "font-src 'self' data:",
   "connect-src 'self'",
-  // Only the public Calendar page embeds this; nothing else needs framing.
-  "frame-src https://calendar.google.com",
+  // Public pages embed Google Calendar and the office location from Google Maps.
+  "frame-src https://calendar.google.com https://www.google.com https://maps.google.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

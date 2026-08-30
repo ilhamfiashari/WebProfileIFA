@@ -1,25 +1,33 @@
-import { Metadata } from "next";
+import type { Metadata } from "next";
 
+import { Icons } from "../../_components/common/icons";
 import PageContainer from "../../_components/common/page-container";
-import Timeline from "../../_components/experience/timeline";
 import { pagesConfig } from "../../_config/pages";
 import { siteConfig } from "../../_config/site";
-import { getExperiences } from "@/utils/api";
 
 export const metadata: Metadata = {
-  title: `${pagesConfig.experience.metadata.title} | Professional Experience Timeline`,
+  title: pagesConfig.experience.metadata.title,
   description: pagesConfig.experience.metadata.description,
   alternates: {
     canonical: `${siteConfig.url}/experience`,
   },
 };
 
-export default async function ExperiencePage() {
-  const experiences = await getExperiences();
-
+export default function ExperiencePage() {
   return (
-    <PageContainer title={pagesConfig.experience.title} description={pagesConfig.experience.description}>
-      <Timeline experiences={experiences} />
+    <PageContainer
+      title={pagesConfig.experience.title}
+      description={pagesConfig.experience.description}
+    >
+      <div className="mx-auto my-12 flex max-w-xl flex-col items-center gap-4 rounded-2xl border border-border bg-muted/40 px-6 py-16 text-center">
+        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <Icons.work className="h-7 w-7" />
+        </div>
+        <h2 className="text-3xl font-bold text-foreground">Coming Soon</h2>
+        <p className="max-w-md leading-relaxed text-muted-foreground">
+          Experience details are being prepared and will be available soon.
+        </p>
+      </div>
     </PageContainer>
   );
 }

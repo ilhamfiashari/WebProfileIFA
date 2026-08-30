@@ -1,28 +1,22 @@
-import { Metadata } from "next";
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 
+import { getPublicCalendarEvents } from "@/lib/google-calendar";
+import { getCertifications, getCourses, getEducation, getSkills } from "@/utils/api";
 import BlogCard from "../_components/blogs/blog-card";
+import MonthlyCalendar from "../_components/calendar/monthly-calendar";
 import { AnimatedSection } from "../_components/common/animated-section";
 import { AnimatedText } from "../_components/common/animated-text";
 import { ClientPageWrapper } from "../_components/common/client-page-wrapper";
 import { Icons } from "../_components/common/icons";
-import ExperienceCard from "../_components/experience/experience-card";
-import ProjectCard from "../_components/projects/project-card";
+import CourseCard from "../_components/courses/course-card";
 import SkillsCard from "../_components/skills/skills-card";
 import { Button, buttonVariants } from "../_components/ui/button";
 import { pagesConfig } from "../_config/pages";
 import { siteConfig } from "../_config/site";
 import { getFeaturedBlogs } from "../_lib/blogs";
 import { cn } from "../_lib/utils";
-import {
-  getCertifications,
-  getCourses,
-  getEducation,
-  getExperiences,
-  getSkills,
-  getWorkProjects,
-} from "@/utils/api";
 
 export const metadata: Metadata = {
   title: pagesConfig.home.metadata.title,
@@ -61,24 +55,48 @@ function ViewAllButton({ href }: { href: string }) {
   );
 }
 
+function currentJakartaMonth() {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+  }).formatToParts(new Date());
+  const value = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((part) => part.type === type)?.value);
+
+  return { year: value("year"), month: value("month") };
+}
+
 export default async function IndexPage() {
-  const [featuredBlogs, projects, education, experiences, skills, courses, certifications] =
-    await Promise.all([
-      getFeaturedBlogs(),
-      getWorkProjects(),
-      getEducation(),
-      getExperiences(),
-      getSkills(),
-      getCourses(),
-      getCertifications(),
-    ]);
-  const featuredProjects = projects.slice(0, 3);
-  const featuredSkills = skills.slice().sort((a, b) => b.rating - a.rating).slice(0, 6);
-  const hasCalendar = Boolean(process.env.NEXT_PUBLIC_GOOGLE_CALENDAR_ID);
+  const calendarMonth = currentJakartaMonth();
+  const [featuredBlogs, education, skills, courses, certifications, calendar] = await Promise.all([
+    getFeaturedBlogs(),
+    getEducation(),
+    getSkills(),
+    getCourses(),
+    getCertifications(),
+    getPublicCalendarEvents(calendarMonth.year, calendarMonth.month),
+  ]);
+  const featuredSkills = skills
+    .slice()
+    .sort((a, b) => b.rating - a.rating)
+    .slice(0, 6);
+  const featuredCourseOrder = ["keamanan dalam perangkat lunak", "kriptografi", "keamanan siber"];
+  const featuredCoursePriority = new Map(
+    featuredCourseOrder.map((courseName, index) => [courseName, index]),
+  );
+  const featuredCourses = courses
+    .slice()
+    .sort(
+      (a, b) =>
+        (featuredCoursePriority.get(a.name.trim().toLocaleLowerCase("id-ID")) ?? Number.MAX_VALUE) -
+        (featuredCoursePriority.get(b.name.trim().toLocaleLowerCase("id-ID")) ?? Number.MAX_VALUE),
+    )
+    .slice(0, 3);
 
   return (
     <ClientPageWrapper>
-      <section className="space-y-6 pb-8 pt-6 mb-0 md:pb-12 md:py-20 lg:py-32 h-screen flex items-center">
+      <section className="relative space-y-6 pb-8 pt-6 mb-0 md:pb-12 md:py-20 lg:py-32 h-screen flex items-center">
         <div className="container flex max-w-[64rem] flex-col items-center gap-4 text-center -mt-20">
           <Image
             src="/images/avatar.svg"
@@ -105,9 +123,8 @@ export default async function IndexPage() {
           </AnimatedText>
           <div className="mt-4 max-w-[42rem] text-center">
             <p className="leading-normal text-muted-foreground text-sm sm:text-base">
-              Informatics lecturer at Institut Teknologi Sumatera (ITERA), working on
-              cybersecurity, IoT, and web/mobile development. Main projects: Cemtrack and
-              ARTour.
+              Informatics lecturer at Institut Teknologi Sumatera (ITERA), working on cybersecurity,
+              IoT, and web/mobile development.
             </p>
           </div>
 
@@ -131,15 +148,22 @@ export default async function IndexPage() {
               </Link>
             </AnimatedText>
           </div>
-          <AnimatedText delay={1.2}>
-            <Icons.chevronDown className="h-6 w-6 mt-10" />
+          <AnimatedText delay={1.2} className="absolute inset-x-0 bottom-6 flex justify-center">
+            <Icons.chevronDown className="h-6 w-6" />
           </AnimatedText>
         </div>
       </section>
 
       {/* 1. Education */}
-      <AnimatedSection direction="up" className="container space-y-6 py-10 my-14" id="education">
-        <SectionHeading title={pagesConfig.education.title} description={pagesConfig.education.description} />
+      <AnimatedSection
+        direction="up"
+        className="container space-y-6 py-10 mt-6 mb-14"
+        id="education"
+      >
+        <SectionHeading
+          title={pagesConfig.education.title}
+          description={pagesConfig.education.description}
+        />
         <div className="mx-auto max-w-2xl space-y-4">
           {education.map((item, index) => (
             <AnimatedSection key={item.id} delay={0.1 * (index + 1)} direction="up">
@@ -148,7 +172,9 @@ export default async function IndexPage() {
                   <Icons.education className="h-5 w-5 sm:h-6 sm:w-6" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <h3 className="text-base sm:text-lg font-bold text-foreground">{item.institution}</h3>
+                  <h3 className="text-base sm:text-lg font-bold text-foreground">
+                    {item.institution}
+                  </h3>
                   <p className="text-sm font-medium text-muted-foreground">
                     {item.degree} — {item.field}
                   </p>
@@ -161,60 +187,26 @@ export default async function IndexPage() {
         <ViewAllButton href="/education" />
       </AnimatedSection>
 
-      {/* 2. Projects */}
-      <AnimatedSection direction="up" className="container space-y-6 bg-muted py-10 my-14" id="projects">
-        <SectionHeading title={pagesConfig.projects.title} description={pagesConfig.projects.description} />
-        <div className="w-full">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 w-full items-stretch">
-            {featuredProjects.map((project, index) => (
-              <AnimatedSection
-                key={project.slug}
-                delay={0.1 * (index + 1)}
-                direction="up"
-                className="h-full w-full min-w-0"
-              >
-                <ProjectCard project={project} />
-              </AnimatedSection>
-            ))}
-          </div>
-        </div>
-        <ViewAllButton href="/projects" />
-      </AnimatedSection>
-
-      {/* 3. Experience */}
-      <AnimatedSection direction="up" className="container space-y-6 py-10 my-14" id="experience">
-        <SectionHeading title={pagesConfig.experience.title} description={pagesConfig.experience.description} />
-        <div className="mx-auto grid justify-center gap-4 md:w-full lg:grid-cols-3">
-          {experiences.slice(0, 3).map((experience, index) => (
-            <AnimatedSection key={experience.id} delay={0.1 * (index + 1)} direction="up">
-              <ExperienceCard experience={experience} />
-            </AnimatedSection>
-          ))}
-        </div>
-        <ViewAllButton href="/experience" />
-      </AnimatedSection>
-
-      {/* 4. Course */}
-      <AnimatedSection direction="up" className="container space-y-6 bg-muted py-10 my-14" id="courses">
-        <SectionHeading title={pagesConfig.courses.title} description={pagesConfig.courses.description} />
-        {courses.length === 0 ? (
+      {/* 2. Course */}
+      <AnimatedSection
+        direction="up"
+        className="container space-y-6 bg-muted py-10 my-14"
+        id="courses"
+      >
+        <SectionHeading
+          title={pagesConfig.courses.title}
+          description={pagesConfig.courses.description}
+        />
+        {featuredCourses.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-6 text-center">
             <Icons.course className="h-8 w-8 mb-3 text-muted-foreground" />
             <p className="text-muted-foreground text-sm">Course list coming soon.</p>
           </div>
         ) : (
           <div className="mx-auto grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {courses.slice(0, 3).map((course, index) => (
+            {featuredCourses.map((course, index) => (
               <AnimatedSection key={course.id} delay={0.1 * (index + 1)} direction="up">
-                <div className="p-6 h-full bg-background border border-border rounded-lg flex flex-col gap-2">
-                  <Icons.course className="h-6 w-6 text-primary" />
-                  <h3 className="font-bold text-foreground">{course.name}</h3>
-                  {(course.code || course.semester) && (
-                    <p className="text-sm text-muted-foreground">
-                      {[course.code, course.semester].filter(Boolean).join(" · ")}
-                    </p>
-                  )}
-                </div>
+                <CourseCard course={course} />
               </AnimatedSection>
             ))}
           </div>
@@ -222,15 +214,19 @@ export default async function IndexPage() {
         <ViewAllButton href="/courses" />
       </AnimatedSection>
 
-      {/* 5. Calendar */}
+      {/* 3. Calendar */}
       <AnimatedSection direction="up" className="container space-y-6 py-10 my-14" id="calendar">
-        <SectionHeading title={pagesConfig.calendar.title} description={pagesConfig.calendar.description} />
-        {!hasCalendar && (
-          <div className="flex flex-col items-center justify-center py-6 text-center">
-            <Icons.calendar className="h-8 w-8 mb-3 text-muted-foreground" />
-            <p className="text-muted-foreground text-sm">Calendar not configured yet.</p>
-          </div>
-        )}
+        <SectionHeading
+          title={pagesConfig.calendar.title}
+          description={pagesConfig.calendar.description}
+        />
+        <MonthlyCalendar
+          year={calendarMonth.year}
+          month={calendarMonth.month}
+          events={calendar.events}
+          currentMonthKey={`${calendarMonth.year}-${String(calendarMonth.month).padStart(2, "0")}`}
+          connected={calendar.status === "ready"}
+        />
         <AnimatedText delay={0.4} className="flex justify-center">
           <Link href="/calendar">
             <Button variant="outline" className="rounded-xl">
@@ -240,16 +236,68 @@ export default async function IndexPage() {
         </AnimatedText>
       </AnimatedSection>
 
-      {/* 6. Skills */}
-      <AnimatedSection direction="up" className="container space-y-6 bg-muted py-10 my-14" id="skills">
-        <SectionHeading title={pagesConfig.skills.title} description={pagesConfig.skills.description} />
+      {/* 4. Skills */}
+      <AnimatedSection
+        direction="up"
+        className="container space-y-6 bg-muted py-10 my-14"
+        id="skills"
+      >
+        <SectionHeading
+          title={pagesConfig.skills.title}
+          description={pagesConfig.skills.description}
+        />
         <SkillsCard skills={featuredSkills} />
         <ViewAllButton href="/skills" />
       </AnimatedSection>
 
+      {/* 5. Projects */}
+      <AnimatedSection direction="up" className="container space-y-6 py-10 my-14" id="projects">
+        <SectionHeading
+          title={pagesConfig.projects.title}
+          description={pagesConfig.projects.description}
+        />
+        <AnimatedSection delay={0.2} direction="up">
+          <div className="mx-auto flex max-w-xl flex-col items-center gap-3 rounded-2xl border border-border bg-background px-6 py-12 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <Icons.work className="h-6 w-6" />
+            </div>
+            <h3 className="text-2xl font-bold text-foreground">Coming Soon</h3>
+            <p className="text-muted-foreground">
+              Project details are being prepared and will be available soon.
+            </p>
+          </div>
+        </AnimatedSection>
+      </AnimatedSection>
+
+      {/* 6. Experience */}
+      <AnimatedSection
+        direction="up"
+        className="container space-y-6 bg-muted py-10 my-14"
+        id="experience"
+      >
+        <SectionHeading
+          title={pagesConfig.experience.title}
+          description={pagesConfig.experience.description}
+        />
+        <AnimatedSection delay={0.2} direction="up">
+          <div className="mx-auto flex max-w-xl flex-col items-center gap-3 rounded-2xl border border-border bg-background px-6 py-12 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <Icons.work className="h-6 w-6" />
+            </div>
+            <h3 className="text-2xl font-bold text-foreground">Coming Soon</h3>
+            <p className="text-muted-foreground">
+              Experience details are being prepared and will be available soon.
+            </p>
+          </div>
+        </AnimatedSection>
+      </AnimatedSection>
+
       {/* 7. Blogs */}
       <AnimatedSection direction="up" className="container space-y-6 py-10 my-14" id="blogs">
-        <SectionHeading title={pagesConfig.blogs.title} description={pagesConfig.blogs.description} />
+        <SectionHeading
+          title={pagesConfig.blogs.title}
+          description={pagesConfig.blogs.description}
+        />
         {featuredBlogs.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 w-full items-stretch">
             {featuredBlogs.map((blog, index) => (
@@ -268,7 +316,11 @@ export default async function IndexPage() {
       </AnimatedSection>
 
       {/* 8. Certifications */}
-      <AnimatedSection direction="up" className="container space-y-6 bg-muted py-10 my-14" id="certifications">
+      <AnimatedSection
+        direction="up"
+        className="container space-y-6 bg-muted py-10 my-14"
+        id="certifications"
+      >
         <SectionHeading
           title={pagesConfig.certifications.title}
           description={pagesConfig.certifications.description}
@@ -297,8 +349,15 @@ export default async function IndexPage() {
       </AnimatedSection>
 
       {/* 9. Contact */}
-      <AnimatedSection direction="up" className="container space-y-6 py-14 my-14 text-center" id="contact">
-        <SectionHeading title={pagesConfig.contact.title} description={pagesConfig.contact.description} />
+      <AnimatedSection
+        direction="up"
+        className="container space-y-6 py-14 my-14 text-center"
+        id="contact"
+      >
+        <SectionHeading
+          title={pagesConfig.contact.title}
+          description={pagesConfig.contact.description}
+        />
         <AnimatedText delay={0.3} className="flex justify-center">
           <Link href="/contact">
             <Button className="rounded-xl">

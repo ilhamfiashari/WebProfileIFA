@@ -1,12 +1,14 @@
-import { notFound } from "next/navigation";
-import { getAdminToken } from "@/lib/adminAuth";
 import { getSkillAny } from "@/lib/adminApi";
+import { getAdminToken } from "@/lib/adminAuth";
+import { notFound, redirect } from "next/navigation";
 import { SkillForm } from "../../SkillForm";
 
 export default async function EditSkillPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const token = await getAdminToken();
-  const item = await getSkillAny(token!, id);
+  if (!token) redirect("/login-admin-ifa");
+
+  const item = await getSkillAny(token, id);
 
   if (!item) notFound();
 
@@ -18,6 +20,7 @@ export default async function EditSkillPage({ params }: { params: Promise<{ id: 
         initial={{
           name: item.name,
           description: item.description,
+          details: item.details,
           rating: String(item.rating),
           icon: item.icon,
           order: String(item.order),

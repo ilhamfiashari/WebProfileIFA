@@ -16,7 +16,9 @@ export function CourseTable({ items }: { items: AdminCourse[] }) {
     if (!window.confirm(`Delete "${item.name}"? This cannot be undone.`)) return;
     setBusyId(item.id);
     try {
-      const res = await fetch(`/api/admin/courses/${encodeURIComponent(item.id)}`, { method: "DELETE" });
+      const res = await fetch(`/api/admin/courses/${encodeURIComponent(item.id)}`, {
+        method: "DELETE",
+      });
       if (!res.ok) throw new Error();
       router.refresh();
     } catch {
@@ -40,10 +42,16 @@ export function CourseTable({ items }: { items: AdminCourse[] }) {
         <Table>
           <TableHeader className="border-b border-gray-100 dark:border-gray-800">
             <TableRow>
-              <TableCell isHeader className="px-5 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
+              <TableCell
+                isHeader
+                className="px-5 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400"
+              >
                 Name
               </TableCell>
-              <TableCell isHeader className="px-5 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
+              <TableCell
+                isHeader
+                className="px-5 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400"
+              >
                 Status
               </TableCell>
               <TableCell isHeader className="px-5 py-3">
@@ -55,12 +63,10 @@ export function CourseTable({ items }: { items: AdminCourse[] }) {
             {items.map((item) => (
               <TableRow key={item.id}>
                 <TableCell className="px-5 py-4 text-sm font-medium text-gray-800 dark:text-white/90">
-                  {item.name}
-                  {item.code && (
-                    <span className="ml-2 text-xs font-normal text-gray-500 dark:text-gray-400">
-                      {item.code}
-                    </span>
-                  )}
+                  <span className="mr-2">{item.name}</span>
+                  <Badge size="sm" color={item.classification === "Wajib" ? "primary" : "light"}>
+                    MK {item.classification}
+                  </Badge>
                 </TableCell>
                 <TableCell className="px-5 py-4">
                   <Badge size="sm" color={item.published ? "success" : "warning"}>
