@@ -3,7 +3,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PrismaService } from '../../prisma/prisma.service';
 
-type JwtPayload = { sub: string; username: string };
+type JwtPayload = { sub: string; username: string; tokenVersion: number };
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -25,7 +25,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       where: { id: payload.sub },
     });
 
-    if (!admin || admin.username !== payload.username) {
+    if (
+      !admin ||
+      admin.username !== payload.username ||
+      admin.tokenVersion !== payload.tokenVersion
+    ) {
       throw new UnauthorizedException();
     }
 

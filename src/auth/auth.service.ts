@@ -7,6 +7,11 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service';
 
+// This must be a real cost-12 hash. An invalid hash returns immediately and
+// leaks whether a username exists through a large response-time difference.
+export const UNKNOWN_USER_HASH =
+  '$2b$12$G8jv6Rx5IoHCfOUwHGW9YeW0qxt29ivKfuF7nKpP8VZJBkhTskcdW';
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -22,7 +27,7 @@ export class AuthService {
     if (!admin) {
       // Run a hash comparison anyway so login timing doesn't reveal
       // whether the username exists.
-      await bcrypt.compare(password, '$2a$12$invalidsaltinvalidsaltinvalidsal');
+      await bcrypt.compare(password, UNKNOWN_USER_HASH);
       throw new UnauthorizedException('Invalid username or password');
     }
 
@@ -34,6 +39,7 @@ export class AuthService {
     const accessToken = await this.jwtService.signAsync({
       sub: admin.id,
       username: admin.username,
+      tokenVersion: admin.tokenVersion,
     });
 
     return {
@@ -63,10 +69,14 @@ export class AuthService {
       throw new BadRequestException('Current password is incorrect');
     }
 
+    if (Buffer.byteLength(newPassword, 'utf8') > 72) {
+      throw new BadRequestException('New password must not exceed 72 bytes');
+    }
+
     const passwordHash = await bcrypt.hash(newPassword, 12);
     await this.prisma.adminUser.update({
       where: { id: userId },
-      data: { passwordHash },
+      data: { passwordHash, tokenVersion: { increment: 1 } },
     });
 
     return { success: true };
