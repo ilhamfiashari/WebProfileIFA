@@ -6,8 +6,8 @@ import { routesConfig } from "../_config/routes";
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="container z-50 bg-background">
-        <div className="flex h-20 items-center justify-between py-6">
+      <header className="sticky top-0 z-50 w-full border-b border-border/60 bg-background/95 shadow-sm backdrop-blur supports-backdrop-filter:bg-background/80">
+        <div className="container flex h-20 items-center justify-between py-6">
           <MainNav items={routesConfig.mainNav} moreItems={routesConfig.moreNav}>
             <div className="flex items-center gap-3">
               <ModeToggle />

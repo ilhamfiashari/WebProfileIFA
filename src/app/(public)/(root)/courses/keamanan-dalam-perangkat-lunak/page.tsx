@@ -162,7 +162,7 @@ export default function SoftwareSecurityCoursePage() {
                       )}
                     >
                       <Icons.download className="h-4 w-4" />
-                      Unduh
+                      Unduh Pratinjau
                     </a>
                   </div>
                 </article>
