@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Label from "@/components/form/Label";
 import Input from "@/components/form/input/InputField";
 import { PasswordField } from "@/components/form/input/PasswordField";
-import Button from "@/components/ui/button/Button";
 import Alert from "@/components/ui/alert/Alert";
+import Button from "@/components/ui/button/Button";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 
 export function LoginForm() {
   const router = useRouter();
@@ -61,7 +62,15 @@ export function LoginForm() {
           />
         </div>
         <div>
-          <Label htmlFor="admin-password">Password</Label>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="admin-password">Password</Label>
+            <Link
+              href="/forgot-password"
+              className="mb-1.5 text-xs font-medium text-brand-500 hover:text-brand-600"
+            >
+              Lupa password?
+            </Link>
+          </div>
           <PasswordField
             id="admin-password"
             name="password"
