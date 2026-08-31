@@ -1,3 +1,5 @@
+import { constants, access } from "node:fs/promises";
+import path from "node:path";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,7 +8,12 @@ import {
   getSoftwareSecurityMeeting,
   softwareSecurityMeetings,
   softwareSecurityReferences,
+  softwareSecurityTextbook,
 } from "@/data/software-security-course";
+import {
+  formatSoftwareSecurityReleaseAt,
+  isSoftwareSecurityMeetingReleased,
+} from "@/data/software-security-schedule";
 import { ClientPageWrapper } from "../../../../../_components/common/client-page-wrapper";
 import { Icons } from "../../../../../_components/common/icons";
 import { buttonVariants } from "../../../../../_components/ui/button";
@@ -15,6 +22,8 @@ import { cn } from "../../../../../_lib/utils";
 type MeetingPageProps = {
   params: Promise<{ meeting: string }>;
 };
+
+export const revalidate = 60;
 
 export function generateStaticParams() {
   return softwareSecurityMeetings.map((meeting) => ({ meeting: String(meeting.number) }));
@@ -40,6 +49,10 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
 
   const previousMeeting = getSoftwareSecurityMeeting(meeting.number - 1);
   const nextMeeting = getSoftwareSecurityMeeting(meeting.number + 1);
+
+  const released = isSoftwareSecurityMeetingReleased(meeting.number);
+  const slideAvailable = released && (await slideFileExists(meeting.number));
+  const releaseLabel = formatSoftwareSecurityReleaseAt(meeting.number);
 
   return (
     <ClientPageWrapper>
@@ -81,20 +94,53 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
                 {meeting.phase}
               </span>
               <span className="rounded-full border border-border bg-background/70 px-3 py-1 text-xs font-semibold text-muted-foreground">
-                HTML Preview
+                Deskripsi Pertemuan
               </span>
             </div>
             <h1 className="font-heading text-3xl leading-tight sm:text-5xl">{meeting.title}</h1>
             <p className="mt-4 text-base leading-relaxed text-muted-foreground sm:text-lg">
               {meeting.overview}
             </p>
-            <a
-              href={`/courses/keamanan-dalam-perangkat-lunak/pertemuan/${meeting.number}/download`}
-              className={cn(buttonVariants({ size: "lg" }), "mt-7 gap-2 rounded-xl")}
-            >
-              <Icons.download className="h-4 w-4" />
-              Unduh Materi HTML
-            </a>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <a
+                href={`/courses/keamanan-dalam-perangkat-lunak/pertemuan/${meeting.number}/download`}
+                className={cn(buttonVariants({ size: "lg" }), "gap-2 rounded-xl")}
+              >
+                <Icons.download className="h-4 w-4" />
+                Unduh Deskripsi Pertemuan
+              </a>
+              {slideAvailable ? (
+                <a
+                  href={`/courses/keamanan-dalam-perangkat-lunak/pertemuan/${meeting.number}/slide`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={cn(
+                    buttonVariants({ size: "lg", variant: "outline" }),
+                    "gap-2 rounded-xl",
+                  )}
+                >
+                  <Icons.externalLink className="h-4 w-4" />
+                  Lihat Slide (PDF)
+                </a>
+              ) : (
+                <span
+                  className={cn(
+                    buttonVariants({ size: "lg", variant: "outline" }),
+                    "cursor-not-allowed gap-2 rounded-xl opacity-60",
+                  )}
+                  aria-disabled="true"
+                >
+                  <Icons.clock className="h-4 w-4" />
+                  {released ? "Slide Belum Diunggah" : "Slide Terkunci"}
+                </span>
+              )}
+            </div>
+            {!released && (
+              <p className="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
+                <Icons.clock className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                Slide PDF pertemuan ini akan terbuka pada {releaseLabel}.
+              </p>
+            )}
           </header>
 
           <div className="mt-8 space-y-6">
@@ -138,24 +184,38 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
             </section>
 
             <MaterialSection title="Referensi Utama">
-              <ol className="space-y-3">
-                {meeting.references.map((key) => {
-                  const reference = softwareSecurityReferences[key];
-                  return (
-                    <li key={key}>
-                      <a
-                        href={reference.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-start gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline sm:text-base"
-                      >
-                        <Icons.externalLink className="mt-0.5 h-4 w-4 shrink-0" />
-                        {reference.title}
-                      </a>
-                    </li>
-                  );
-                })}
-              </ol>
+              {meeting.readingScope ? (
+                <div className="flex items-start gap-3 rounded-xl border border-border bg-muted/30 p-4">
+                  <Icons.course className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                  <div className="text-sm leading-relaxed sm:text-base">
+                    <p className="font-medium text-foreground">
+                      {softwareSecurityTextbook.citation}
+                    </p>
+                    <p className="mt-1 text-muted-foreground">
+                      Bagian yang dibahas: {meeting.readingScope}.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <ol className="space-y-3">
+                  {meeting.references?.map((key) => {
+                    const reference = softwareSecurityReferences[key];
+                    return (
+                      <li key={key}>
+                        <a
+                          href={reference.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-start gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline sm:text-base"
+                        >
+                          <Icons.externalLink className="mt-0.5 h-4 w-4 shrink-0" />
+                          {reference.title}
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
             </MaterialSection>
           </div>
         </article>
@@ -201,4 +261,16 @@ function MaterialSection({ title, children }: { title: string; children: React.R
       {children}
     </section>
   );
+}
+
+const MATERIALS_DIR = path.join(process.cwd(), "materials", "software-security");
+
+async function slideFileExists(meetingNumber: number) {
+  const fileName = `Pertemuan-${String(meetingNumber).padStart(2, "0")}.pdf`;
+  try {
+    await access(path.join(MATERIALS_DIR, fileName), constants.R_OK);
+    return true;
+  } catch {
+    return false;
+  }
 }

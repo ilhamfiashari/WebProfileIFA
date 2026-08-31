@@ -2,16 +2,22 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { softwareSecurityMeetings } from "@/data/software-security-course";
+import {
+  formatSoftwareSecurityReleaseAt,
+  isSoftwareSecurityMeetingReleased,
+} from "@/data/software-security-schedule";
 import { AnimatedSection } from "../../../_components/common/animated-section";
 import { ClientPageWrapper } from "../../../_components/common/client-page-wrapper";
 import { Icons } from "../../../_components/common/icons";
 import { buttonVariants } from "../../../_components/ui/button";
 import { cn } from "../../../_lib/utils";
 
+export const revalidate = 60;
+
 export const metadata: Metadata = {
   title: "Materi Keamanan dalam Perangkat Lunak",
   description:
-    "Rencana materi Keamanan dalam Perangkat Lunak untuk 16 pertemuan, lengkap dengan preview dan unduhan HTML.",
+    "Rencana materi Keamanan dalam Perangkat Lunak untuk 16 pertemuan, lengkap dengan slide dan deskripsi tiap pertemuan.",
 };
 
 export default function SoftwareSecurityCoursePage() {
@@ -52,7 +58,7 @@ export default function SoftwareSecurityCoursePage() {
                 16 Pertemuan
               </span>
               <span className="rounded-full border border-border bg-background/70 px-3 py-1 text-xs font-semibold text-muted-foreground">
-                HTML Materials
+                Slide & Deskripsi
               </span>
             </div>
             <h1 className="max-w-4xl font-heading text-3xl leading-tight sm:text-5xl">
@@ -68,7 +74,7 @@ export default function SoftwareSecurityCoursePage() {
                 className={cn(buttonVariants({ size: "lg" }), "gap-2 rounded-xl")}
               >
                 <Icons.download className="h-4 w-4" />
-                Unduh Semua Materi (.html)
+                Unduh Deskripsi 16 Pertemuan
               </a>
               <Link
                 href="/courses"
@@ -99,50 +105,69 @@ export default function SoftwareSecurityCoursePage() {
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            {softwareSecurityMeetings.map((meeting) => (
-              <article
-                key={meeting.number}
-                className="flex h-full flex-col rounded-2xl border border-border bg-background p-5 transition-colors hover:border-primary/40 sm:p-6"
-              >
-                <div className="flex items-start gap-4">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 font-heading text-lg text-primary">
-                    {String(meeting.number).padStart(2, "0")}
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-primary">
-                      {meeting.phase}
-                    </span>
-                    <h3 className="mt-1 text-lg font-bold leading-snug text-foreground">
-                      {meeting.title}
-                    </h3>
-                  </div>
-                </div>
+            {softwareSecurityMeetings.map((meeting) => {
+              const released = isSoftwareSecurityMeetingReleased(meeting.number);
 
-                <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-                  {meeting.overview}
-                </p>
+              return (
+                <article
+                  key={meeting.number}
+                  className="flex h-full flex-col rounded-2xl border border-border bg-background p-5 transition-colors hover:border-primary/40 sm:p-6"
+                >
+                  <div className="flex items-start gap-4">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 font-heading text-lg text-primary">
+                      {String(meeting.number).padStart(2, "0")}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-primary">
+                          {meeting.phase}
+                        </span>
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                            released
+                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                              : "bg-muted text-muted-foreground",
+                          )}
+                        >
+                          <Icons.clock className="h-3 w-3" />
+                          {released
+                            ? "Terbuka"
+                            : `Terkunci · ${formatSoftwareSecurityReleaseAt(meeting.number)}`}
+                        </span>
+                      </div>
+                      <h3 className="mt-1 text-lg font-bold leading-snug text-foreground">
+                        {meeting.title}
+                      </h3>
+                    </div>
+                  </div>
 
-                <div className="mt-auto flex flex-wrap gap-2 pt-5">
-                  <Link
-                    href={`/courses/keamanan-dalam-perangkat-lunak/pertemuan/${meeting.number}`}
-                    className={cn(buttonVariants({ size: "sm" }), "gap-2 rounded-lg")}
-                  >
-                    <Icons.externalLink className="h-4 w-4" />
-                    Preview HTML
-                  </Link>
-                  <a
-                    href={`/courses/keamanan-dalam-perangkat-lunak/pertemuan/${meeting.number}/download`}
-                    className={cn(
-                      buttonVariants({ variant: "outline", size: "sm" }),
-                      "gap-2 rounded-lg",
-                    )}
-                  >
-                    <Icons.download className="h-4 w-4" />
-                    Unduh
-                  </a>
-                </div>
-              </article>
-            ))}
+                  <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+                    {meeting.overview}
+                  </p>
+
+                  <div className="mt-auto flex flex-wrap gap-2 pt-5">
+                    <Link
+                      href={`/courses/keamanan-dalam-perangkat-lunak/pertemuan/${meeting.number}`}
+                      className={cn(buttonVariants({ size: "sm" }), "gap-2 rounded-lg")}
+                    >
+                      <Icons.externalLink className="h-4 w-4" />
+                      Pratinjau Deskripsi
+                    </Link>
+                    <a
+                      href={`/courses/keamanan-dalam-perangkat-lunak/pertemuan/${meeting.number}/download`}
+                      className={cn(
+                        buttonVariants({ variant: "outline", size: "sm" }),
+                        "gap-2 rounded-lg",
+                      )}
+                    >
+                      <Icons.download className="h-4 w-4" />
+                      Unduh
+                    </a>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </section>
       </main>
