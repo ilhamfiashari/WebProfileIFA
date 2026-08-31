@@ -70,17 +70,14 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
             currentMonthKey={monthKey(current.year, current.month)}
           />
         ) : calendar.status === "not-configured" ? (
-          <div className="space-y-6">
-            <MonthlyCalendar
-              key={`${selected.year}-${selected.month}-schedule`}
-              year={selected.year}
-              month={selected.month}
-              events={scheduleEvents}
-              currentMonthKey={monthKey(current.year, current.month)}
-              connected={false}
-            />
-            <CalendarSetupState />
-          </div>
+          <MonthlyCalendar
+            key={`${selected.year}-${selected.month}-schedule`}
+            year={selected.year}
+            month={selected.month}
+            events={scheduleEvents}
+            currentMonthKey={monthKey(current.year, current.month)}
+            connected={false}
+          />
         ) : (
           <div className="space-y-4">
             {calendar.status === "error" && (
@@ -134,24 +131,6 @@ function GoogleCalendarEmbed({ calendarId }: { calendarId: string }) {
         style={{ border: 0 }}
         title="Google Calendar"
       />
-    </div>
-  );
-}
-
-function CalendarSetupState() {
-  return (
-    <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed border-border bg-muted/20 px-6 py-7 text-center sm:flex-row sm:text-left">
-      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-        <Icons.calendar className="h-6 w-6" />
-      </div>
-      <div>
-        <h2 className="font-semibold text-foreground">Integrasi Google Calendar disiapkan</h2>
-        <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-          Gunakan kalender Google khusus aktivitas publik agar agenda pribadi tidak ikut tampil.
-          Setelah Calendar ID dan API key dikonfigurasi, aktivitas akan tersinkron otomatis setiap
-          bulan.
-        </p>
-      </div>
     </div>
   );
 }
