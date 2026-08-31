@@ -21,10 +21,10 @@ export const pagesConfig: PagesConfig = {
     },
   },
   skills: {
-    title: "Skills",
+    title: "Interest",
     description: "Research and teaching expertise in computer science and informatics.",
     metadata: {
-      title: "Skills",
+      title: "Interest",
       description:
         "Ilham Firman Ashari's expertise in cybersecurity, cryptography and blockchain, IoT, system design, and software development.",
     },

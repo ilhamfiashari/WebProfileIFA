@@ -13,7 +13,7 @@ export const routesConfig = {
       href: "/calendar",
     },
     {
-      title: "Skills",
+      title: "Interest",
       href: "/skills",
     },
     {
