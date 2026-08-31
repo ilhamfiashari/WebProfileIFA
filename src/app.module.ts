@@ -13,6 +13,7 @@ import { SkillsModule } from './skills/skills.module';
 import { ExperienceModule } from './experience/experience.module';
 import { CoursesModule } from './courses/courses.module';
 import { CertificationsModule } from './certifications/certifications.module';
+import { ScheduleActivitiesModule } from './schedule-activities/schedule-activities.module';
 
 @Module({
   imports: [
@@ -27,11 +28,9 @@ import { CertificationsModule } from './certifications/certifications.module';
     ExperienceModule,
     CoursesModule,
     CertificationsModule,
+    ScheduleActivitiesModule,
   ],
   controllers: [AppController],
-  providers: [
-    AppService,
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
-  ],
+  providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}
