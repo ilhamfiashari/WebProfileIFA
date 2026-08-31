@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { getPublicCalendarEvents } from "@/lib/google-calendar";
+import { getScheduleEvents } from "@/utils/api";
 import MonthlyCalendar from "../../_components/calendar/monthly-calendar";
 import { Icons } from "../../_components/common/icons";
 import PageContainer from "../../_components/common/page-container";
@@ -46,7 +47,13 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
   const current = currentJakartaMonth();
   const { month: monthParam } = await searchParams;
   const selected = selectedMonth(monthParam, current);
-  const calendar = await getPublicCalendarEvents(selected.year, selected.month);
+  const [calendar, scheduleEvents] = await Promise.all([
+    getPublicCalendarEvents(selected.year, selected.month),
+    getScheduleEvents(selected.year, selected.month),
+  ]);
+  const events = [...calendar.events, ...scheduleEvents].sort((a, b) =>
+    a.start.localeCompare(b.start),
+  );
 
   return (
     <PageContainer
@@ -56,21 +63,23 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
       <div className="mx-auto max-w-7xl">
         {calendar.status === "ready" ? (
           <MonthlyCalendar
+            key={`${selected.year}-${selected.month}-ready`}
             year={selected.year}
             month={selected.month}
-            events={calendar.events}
+            events={events}
             currentMonthKey={monthKey(current.year, current.month)}
           />
         ) : calendar.status === "not-configured" ? (
           <div className="space-y-6">
-            <CalendarSetupState />
             <MonthlyCalendar
+              key={`${selected.year}-${selected.month}-schedule`}
               year={selected.year}
               month={selected.month}
-              events={[]}
+              events={scheduleEvents}
               currentMonthKey={monthKey(current.year, current.month)}
               connected={false}
             />
+            <CalendarSetupState />
           </div>
         ) : (
           <div className="space-y-4">
@@ -83,7 +92,15 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
                 </p>
               </div>
             )}
-            <GoogleCalendarEmbed calendarId={calendar.calendarId || ""} />
+            <MonthlyCalendar
+              key={`${selected.year}-${selected.month}-fallback`}
+              year={selected.year}
+              month={selected.month}
+              events={scheduleEvents}
+              currentMonthKey={monthKey(current.year, current.month)}
+              connected={false}
+            />
+            {calendar.calendarId && <GoogleCalendarEmbed calendarId={calendar.calendarId} />}
             {calendar.status === "embed-only" && (
               <p className="text-center text-xs text-muted-foreground">
                 Tambahkan server environment <code>GOOGLE_CALENDAR_API_KEY</code> untuk mengaktifkan

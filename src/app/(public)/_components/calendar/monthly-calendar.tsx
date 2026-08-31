@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
 
 import type { PublicCalendarEvent } from "@/lib/google-calendar";
 import { Icons } from "../common/icons";
@@ -6,6 +9,54 @@ import { buttonVariants } from "../ui/button";
 
 const TIME_ZONE = "Asia/Jakarta";
 const WEEKDAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+const AGENDA_PAGE_SIZE = 6;
+const CATEGORY_LEGEND = [
+  { label: "Kuliah", category: "Perkuliahan" },
+  { label: "Rapat", category: "Rapat" },
+  { label: "Bimbingan", category: "Bimbingan" },
+  { label: "Seminar TA", category: "Seminar TA" },
+];
+
+const CATEGORY_STYLES = {
+  lecture: {
+    pill: "border-blue-300 bg-blue-100 text-blue-950 dark:border-blue-700 dark:bg-blue-950/70 dark:text-blue-100",
+    dot: "bg-blue-600 dark:bg-blue-400",
+    card: "border-blue-200 bg-blue-50/70 dark:border-blue-800 dark:bg-blue-950/30",
+    badge: "bg-blue-100 text-blue-950 dark:bg-blue-900 dark:text-blue-100",
+  },
+  meeting: {
+    pill: "border-emerald-300 bg-emerald-100 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-100",
+    dot: "bg-emerald-600 dark:bg-emerald-400",
+    card: "border-emerald-200 bg-emerald-50/70 dark:border-emerald-800 dark:bg-emerald-950/30",
+    badge: "bg-emerald-100 text-emerald-950 dark:bg-emerald-900 dark:text-emerald-100",
+  },
+  guidance: {
+    pill: "border-orange-300 bg-orange-100 text-orange-950 dark:border-orange-700 dark:bg-orange-950/70 dark:text-orange-100",
+    dot: "bg-orange-600 dark:bg-orange-400",
+    card: "border-orange-200 bg-orange-50/70 dark:border-orange-800 dark:bg-orange-950/30",
+    badge: "bg-orange-100 text-orange-950 dark:bg-orange-900 dark:text-orange-100",
+  },
+  seminar: {
+    pill: "border-amber-300 bg-amber-100 text-amber-950 dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-100",
+    dot: "bg-amber-500 dark:bg-amber-300",
+    card: "border-amber-200 bg-amber-50/80 dark:border-amber-800 dark:bg-amber-950/30",
+    badge: "bg-amber-100 text-amber-950 dark:bg-amber-900 dark:text-amber-100",
+  },
+  default: {
+    pill: "border-slate-300 bg-slate-100 text-slate-950 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100",
+    dot: "bg-slate-600 dark:bg-slate-300",
+    card: "border-slate-200 bg-slate-50/70 dark:border-slate-700 dark:bg-slate-900/30",
+    badge: "bg-slate-100 text-slate-950 dark:bg-slate-800 dark:text-slate-100",
+  },
+};
+
+function categoryStyle(category?: string) {
+  if (category === "Perkuliahan" || category === "Praktikum") return CATEGORY_STYLES.lecture;
+  if (category === "Rapat") return CATEGORY_STYLES.meeting;
+  if (category === "Bimbingan") return CATEGORY_STYLES.guidance;
+  if (category === "Seminar TA") return CATEGORY_STYLES.seminar;
+  return CATEGORY_STYLES.default;
+}
 
 type MonthlyCalendarProps = {
   year: number;
@@ -83,6 +134,8 @@ export default function MonthlyCalendar({
   currentMonthKey,
   connected = true,
 }: MonthlyCalendarProps) {
+  const [agendaPage, setAgendaPage] = useState(1);
+  const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const selectedMonthKey = monthKey(year, month);
   const previousMonth = adjacentMonth(year, month, -1);
   const nextMonth = adjacentMonth(year, month, 1);
@@ -94,10 +147,7 @@ export default function MonthlyCalendar({
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const leadingDays = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7;
   const totalCells = Math.ceil((leadingDays + daysInMonth) / 7) * 7;
-  const cells = Array.from({ length: totalCells }, (_, index) => {
-    const day = index - leadingDays + 1;
-    return day >= 1 && day <= daysInMonth ? day : null;
-  });
+  const cells = Array.from({ length: totalCells }, (_, index) => index - leadingDays + 1);
 
   const eventsByDate = new Map<string, PublicCalendarEvent[]>();
   for (const event of events) {
@@ -107,8 +157,24 @@ export default function MonthlyCalendar({
     eventsByDate.set(key, current);
   }
 
-  const groupedAgenda = Array.from(eventsByDate.entries()).sort(([a], [b]) => a.localeCompare(b));
+  const totalAgendaPages = Math.max(1, Math.ceil(events.length / AGENDA_PAGE_SIZE));
+  const currentAgendaPage = Math.min(agendaPage, totalAgendaPages);
+  const agendaStart = (currentAgendaPage - 1) * AGENDA_PAGE_SIZE;
+  const agendaEvents = [...events]
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .slice(agendaStart, agendaStart + AGENDA_PAGE_SIZE);
+  const agendaEventsByDate = new Map<string, PublicCalendarEvent[]>();
+  for (const event of agendaEvents) {
+    const key = jakartaDateKey(event.start, event.allDay);
+    const current = agendaEventsByDate.get(key) || [];
+    current.push(event);
+    agendaEventsByDate.set(key, current);
+  }
+  const groupedAgenda = Array.from(agendaEventsByDate.entries()).sort(([a], [b]) =>
+    a.localeCompare(b),
+  );
   const todayKey = currentJakartaDateKey();
+  const selectedDateEvents = selectedDateKey ? eventsByDate.get(selectedDateKey) || [] : [];
 
   return (
     <div className="space-y-6">
@@ -118,9 +184,19 @@ export default function MonthlyCalendar({
             <span
               className={`h-2 w-2 rounded-full ${connected ? "bg-emerald-500" : "bg-muted-foreground"}`}
             />
-            {connected ? "Terhubung ke Google Calendar" : "Preview kalender bulanan"}
+            {connected ? "Terhubung ke Google Calendar" : "Jadwal kegiatan rutin"}
           </div>
           <h2 className="mt-1 font-heading text-2xl capitalize text-foreground">{monthLabel}</h2>
+          <div className="mt-3 flex flex-wrap gap-2" aria-label="Legenda kategori kegiatan">
+            {CATEGORY_LEGEND.map((item) => (
+              <span
+                key={item.category}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${categoryStyle(item.category).badge}`}
+              >
+                {item.label}
+              </span>
+            ))}
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -163,11 +239,11 @@ export default function MonthlyCalendar({
           </div>
 
           <div className="grid grid-cols-7">
-            {cells.map((day, index) => {
-              if (!day) {
+            {cells.map((day) => {
+              if (day < 1 || day > daysInMonth) {
                 return (
                   <div
-                    key={`empty-${index}`}
+                    key={`outside-${selectedMonthKey}-${day}`}
                     className="min-h-20 border-b border-r border-border bg-muted/20 sm:min-h-29"
                   />
                 );
@@ -177,10 +253,24 @@ export default function MonthlyCalendar({
               const dayEvents = eventsByDate.get(key) || [];
               const isToday = key === todayKey;
 
+              const isSelected = key === selectedDateKey;
+
               return (
-                <div
+                <button
+                  type="button"
                   key={key}
-                  className="min-h-20 border-b border-r border-border p-1.5 sm:min-h-29 sm:p-2"
+                  onClick={() => setSelectedDateKey(key)}
+                  disabled={dayEvents.length === 0}
+                  aria-label={
+                    dayEvents.length > 0
+                      ? `Lihat ${dayEvents.length} kegiatan pada ${formatAgendaDate(key)}`
+                      : undefined
+                  }
+                  className={`min-h-20 border-b border-r border-border p-1.5 text-left transition-colors sm:min-h-29 sm:p-2 ${
+                    dayEvents.length > 0
+                      ? "cursor-pointer hover:bg-muted/50 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-primary"
+                      : "cursor-default"
+                  } ${isSelected ? "bg-primary/5 outline-2 outline-primary outline-inset" : ""}`}
                 >
                   <span
                     className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold sm:text-sm ${
@@ -191,31 +281,96 @@ export default function MonthlyCalendar({
                   </span>
 
                   <div className="mt-1 flex flex-wrap gap-1 sm:hidden">
-                    {dayEvents.slice(0, 3).map((event) => (
-                      <span key={event.id} className="h-1.5 w-1.5 rounded-full bg-primary" />
-                    ))}
+                    {dayEvents.slice(0, 3).map((event) => {
+                      const styles = categoryStyle(event.category);
+                      return (
+                        <span key={event.id} className={`h-1.5 w-1.5 rounded-full ${styles.dot}`} />
+                      );
+                    })}
                   </div>
 
                   <div className="mt-1 hidden space-y-1 sm:block">
-                    {dayEvents.slice(0, 2).map((event) => (
-                      <div
-                        key={event.id}
-                        className="truncate rounded-md bg-primary/10 px-1.5 py-1 text-[11px] font-medium text-primary"
-                        title={event.title}
-                      >
-                        {event.title}
-                      </div>
-                    ))}
+                    {dayEvents.slice(0, 2).map((event) => {
+                      const styles = categoryStyle(event.category);
+                      return (
+                        <div
+                          key={event.id}
+                          className={`truncate rounded-md border px-1.5 py-1 text-[11px] font-semibold ${styles.pill}`}
+                          title={event.title}
+                        >
+                          {event.title}
+                        </div>
+                      );
+                    })}
                     {dayEvents.length > 2 && (
                       <p className="px-1 text-[10px] font-medium text-muted-foreground">
                         +{dayEvents.length - 2} aktivitas
                       </p>
                     )}
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
+
+          {selectedDateKey && selectedDateEvents.length > 0 && (
+            <section className="border-t border-border bg-muted/15 p-4 sm:p-5" aria-live="polite">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+                    Detail tanggal
+                  </p>
+                  <h3 className="mt-1 font-heading text-lg capitalize text-foreground">
+                    {formatAgendaDate(selectedDateKey)}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDateKey(null)}
+                  className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  Tutup
+                </button>
+              </div>
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {selectedDateEvents.map((event) => {
+                  const styles = categoryStyle(event.category);
+                  return (
+                    <article key={event.id} className={`rounded-xl border p-4 ${styles.card}`}>
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <h4 className="font-semibold leading-snug text-foreground">
+                          {event.title}
+                        </h4>
+                        {event.category && (
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${styles.badge}`}
+                          >
+                            {event.category}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-2 flex items-center gap-1.5 text-sm font-medium text-foreground/80">
+                        <Icons.clock className="h-4 w-4 shrink-0" />
+                        {formatTime(event)}
+                      </p>
+                      {event.className && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Kelas {event.className}
+                        </p>
+                      )}
+                      {event.location && (
+                        <p className="mt-1 flex items-start gap-1.5 text-xs text-muted-foreground">
+                          <Icons.location className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                          <span>{event.location}</span>
+                        </p>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </section>
 
         <aside className="rounded-2xl border border-border bg-background p-5 sm:p-6">
@@ -233,59 +388,105 @@ export default function MonthlyCalendar({
             </div>
           </div>
 
-          {groupedAgenda.length === 0 ? (
+          {events.length === 0 ? (
             <div className="mt-8 rounded-xl border border-dashed border-border p-6 text-center">
               <p className="text-sm font-medium text-foreground">Belum ada aktivitas bulan ini</p>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                Aktivitas baru di Google Calendar akan tampil otomatis.
+                Tambahkan kegiatan melalui dashboard admin atau Google Calendar.
               </p>
             </div>
           ) : (
-            <div className="mt-6 space-y-6">
-              {groupedAgenda.map(([dateKey, dateEvents]) => (
-                <section key={dateKey}>
-                  <h3 className="mb-2 text-xs font-semibold capitalize text-muted-foreground">
-                    {formatAgendaDate(dateKey)}
-                  </h3>
-                  <div className="space-y-2">
-                    {dateEvents.map((event) => {
-                      const content = (
-                        <>
-                          <p className="font-semibold leading-snug text-foreground">
-                            {event.title}
-                          </p>
-                          <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                            <Icons.clock className="h-3.5 w-3.5 shrink-0" />
-                            {formatTime(event)}
-                          </p>
-                          {event.location && (
-                            <p className="mt-1 flex items-start gap-1.5 text-xs text-muted-foreground">
-                              <Icons.location className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                              <span>{event.location}</span>
+            <div className="mt-6">
+              <div className="space-y-6">
+                {groupedAgenda.map(([dateKey, dateEvents]) => (
+                  <section key={dateKey}>
+                    <h3 className="mb-2 text-xs font-semibold capitalize text-muted-foreground">
+                      {formatAgendaDate(dateKey)}
+                    </h3>
+                    <div className="space-y-2">
+                      {dateEvents.map((event) => {
+                        const styles = categoryStyle(event.category);
+                        const content = (
+                          <div key={event.id}>
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <p className="font-semibold leading-snug text-foreground">
+                                {event.title}
+                              </p>
+                              {event.category && (
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${styles.badge}`}
+                                >
+                                  {event.category}
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                              <Icons.clock className="h-3.5 w-3.5 shrink-0" />
+                              {formatTime(event)}
                             </p>
-                          )}
-                        </>
-                      );
+                            {event.className && (
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                Kelas {event.className}
+                              </p>
+                            )}
+                            {event.location && (
+                              <p className="mt-1 flex items-start gap-1.5 text-xs text-muted-foreground">
+                                <Icons.location className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                                <span>{event.location}</span>
+                              </p>
+                            )}
+                          </div>
+                        );
 
-                      return event.htmlLink ? (
-                        <a
-                          key={event.id}
-                          href={event.htmlLink}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="block rounded-xl border border-border p-3 transition-colors hover:border-primary/40 hover:bg-muted/30"
-                        >
-                          {content}
-                        </a>
-                      ) : (
-                        <div key={event.id} className="rounded-xl border border-border p-3">
-                          {content}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-              ))}
+                        return event.htmlLink ? (
+                          <a
+                            key={event.id}
+                            href={event.htmlLink}
+                            target="_blank"
+                            rel="noreferrer"
+                            className={`block rounded-xl border p-3 transition-[filter] hover:brightness-95 dark:hover:brightness-110 ${styles.card}`}
+                          >
+                            {content}
+                          </a>
+                        ) : (
+                          <div key={event.id} className={`rounded-xl border p-3 ${styles.card}`}>
+                            {content}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
+
+              {totalAgendaPages > 1 && (
+                <nav
+                  className="mt-6 flex items-center justify-between border-t border-border pt-4"
+                  aria-label="Navigasi agenda bulanan"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setAgendaPage((page) => Math.max(1, page - 1))}
+                    disabled={currentAgendaPage === 1}
+                    className={`${buttonVariants({ variant: "outline", size: "icon" })} disabled:pointer-events-none disabled:opacity-40`}
+                    aria-label="Agenda sebelumnya"
+                  >
+                    <Icons.chevronLeft className="h-4 w-4" />
+                  </button>
+                  <p className="text-xs font-medium text-muted-foreground" aria-live="polite">
+                    Halaman {currentAgendaPage} dari {totalAgendaPages}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setAgendaPage((page) => Math.min(totalAgendaPages, page + 1))}
+                    disabled={currentAgendaPage === totalAgendaPages}
+                    className={`${buttonVariants({ variant: "outline", size: "icon" })} disabled:pointer-events-none disabled:opacity-40`}
+                    aria-label="Agenda berikutnya"
+                  >
+                    <Icons.chevronRight className="h-4 w-4" />
+                  </button>
+                </nav>
+              )}
             </div>
           )}
         </aside>

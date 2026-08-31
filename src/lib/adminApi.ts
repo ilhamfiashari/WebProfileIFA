@@ -101,6 +101,23 @@ export type AdminCertification = {
   updatedAt: string;
 };
 
+export type AdminScheduleActivity = {
+  id: string;
+  title: string;
+  category: "Perkuliahan" | "Praktikum" | "Rapat" | "Bimbingan" | "Seminar TA" | "Lainnya";
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  className: string | null;
+  location: string | null;
+  startDate: string;
+  recurrenceWeeks: number;
+  order: number;
+  published: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type ContactMessage = {
   id: string;
   name: string;
@@ -176,4 +193,17 @@ export function listAllCertifications(token: string) {
 
 export function getCertificationAny(token: string, id: string) {
   return adminGet<AdminCertification>(token, `/certifications/admin/${encodeURIComponent(id)}`);
+}
+
+export function listAllScheduleActivities(token: string) {
+  return adminGet<AdminScheduleActivity[]>(token, "/schedule-activities/admin/all").then(
+    (result) => result ?? [],
+  );
+}
+
+export function getScheduleActivityAny(token: string, id: string) {
+  return adminGet<AdminScheduleActivity>(
+    token,
+    `/schedule-activities/admin/${encodeURIComponent(id)}`,
+  );
 }

@@ -1,21 +1,22 @@
 "use client";
-import React from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useSidebar } from "@/context/SidebarContext";
 import {
-  GridIcon,
-  DocsIcon,
   BoxCubeIcon,
+  CalenderIcon,
   ChatIcon,
-  UserCircleIcon,
-  HorizontaLDots,
-  PageIcon,
-  ListIcon,
-  TaskIcon,
-  FolderIcon,
   CheckCircleIcon,
+  DocsIcon,
+  FolderIcon,
+  GridIcon,
+  HorizontaLDots,
+  ListIcon,
+  PageIcon,
+  TaskIcon,
+  UserCircleIcon,
 } from "@/icons";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type React from "react";
 
 type NavItem = {
   name: string;
@@ -32,6 +33,7 @@ const navItems: NavItem[] = [
   { icon: <TaskIcon />, name: "Experience", path: "/admin-ifa/experience" },
   { icon: <ListIcon />, name: "Skills", path: "/admin-ifa/skills" },
   { icon: <FolderIcon />, name: "Courses", path: "/admin-ifa/courses" },
+  { icon: <CalenderIcon />, name: "Schedule", path: "/admin-ifa/schedule" },
   { icon: <CheckCircleIcon />, name: "Certifications", path: "/admin-ifa/certifications" },
   { icon: <ChatIcon />, name: "Messages", path: "/admin-ifa/messages" },
   { icon: <UserCircleIcon />, name: "Settings", path: "/admin-ifa/settings" },
@@ -88,7 +90,9 @@ const AppSidebar: React.FC = () => {
                       } ${!showLabels ? "lg:justify-center" : ""}`}
                     >
                       <span
-                        className={isActive(item) ? "menu-item-icon-active" : "menu-item-icon-inactive"}
+                        className={
+                          isActive(item) ? "menu-item-icon-active" : "menu-item-icon-inactive"
+                        }
                       >
                         {item.icon}
                       </span>

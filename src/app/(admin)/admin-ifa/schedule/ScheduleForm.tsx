@@ -1,0 +1,268 @@
+"use client";
+
+import Label from "@/components/form/Label";
+import Input from "@/components/form/input/InputField";
+import Switch from "@/components/form/switch/Switch";
+import Alert from "@/components/ui/alert/Alert";
+import Button from "@/components/ui/button/Button";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+type Category = "Perkuliahan" | "Praktikum" | "Rapat" | "Bimbingan" | "Seminar TA" | "Lainnya";
+type Values = {
+  title: string;
+  category: Category;
+  dayOfWeek: string;
+  startTime: string;
+  endTime: string;
+  className: string;
+  location: string;
+  startDate: string;
+  recurrenceWeeks: string;
+  order: string;
+  published: boolean;
+};
+
+const EMPTY: Values = {
+  title: "",
+  category: "Perkuliahan",
+  dayOfWeek: "1",
+  startTime: "08:00",
+  endTime: "09:40",
+  className: "",
+  location: "",
+  startDate: "2026-08-31",
+  recurrenceWeeks: "16",
+  order: "0",
+  published: true,
+};
+
+export function ScheduleForm({ id, initial }: { id?: string; initial?: Partial<Values> }) {
+  const router = useRouter();
+  const isEdit = Boolean(id);
+  const [values, setValues] = useState<Values>({ ...EMPTY, ...initial });
+  const [submitting, setSubmitting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState("");
+
+  const set = <K extends keyof Values>(key: K, value: Values[K]) =>
+    setValues((current) => ({ ...current, [key]: value }));
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmitting(true);
+    setError("");
+
+    const payload = {
+      title: values.title,
+      category: values.category,
+      dayOfWeek: Number(values.dayOfWeek),
+      startTime: values.startTime,
+      endTime: values.endTime,
+      className: values.className || undefined,
+      location: values.location || undefined,
+      startDate: values.startDate,
+      recurrenceWeeks: Number(values.recurrenceWeeks),
+      order: Number(values.order) || 0,
+      published: values.published,
+    };
+
+    try {
+      const url = id ? `/api/admin/schedule/${encodeURIComponent(id)}` : "/api/admin/schedule";
+      const response = await fetch(url, {
+        method: isEdit ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.message || "Kegiatan gagal disimpan");
+      }
+      router.push("/admin-ifa/schedule");
+      router.refresh();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Kegiatan gagal disimpan");
+      setSubmitting(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!id || !window.confirm(`Hapus kegiatan "${values.title}"?`)) return;
+    setDeleting(true);
+    try {
+      const response = await fetch(`/api/admin/schedule/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) throw new Error();
+      router.push("/admin-ifa/schedule");
+      router.refresh();
+    } catch {
+      setError("Kegiatan gagal dihapus.");
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="flex w-full max-w-2xl flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3"
+    >
+      <div>
+        <Label htmlFor="title">Nama mata kuliah / kegiatan</Label>
+        <Input
+          id="title"
+          value={values.title}
+          onChange={(event) => set("title", event.target.value)}
+          required
+        />
+      </div>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div>
+          <Label htmlFor="category">Kategori</Label>
+          <select
+            id="category"
+            value={values.category}
+            onChange={(event) => set("category", event.target.value as Category)}
+            className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+          >
+            <option>Perkuliahan</option>
+            <option>Praktikum</option>
+            <option>Rapat</option>
+            <option>Bimbingan</option>
+            <option>Seminar TA</option>
+            <option>Lainnya</option>
+          </select>
+        </div>
+        <div>
+          <Label htmlFor="dayOfWeek">Hari</Label>
+          <select
+            id="dayOfWeek"
+            value={values.dayOfWeek}
+            onChange={(event) => set("dayOfWeek", event.target.value)}
+            className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+          >
+            <option value="1">Senin</option>
+            <option value="2">Selasa</option>
+            <option value="3">Rabu</option>
+            <option value="4">Kamis</option>
+            <option value="5">Jumat</option>
+            <option value="6">Sabtu</option>
+            <option value="7">Minggu</option>
+          </select>
+        </div>
+      </div>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div>
+          <Label htmlFor="startTime">Waktu mulai</Label>
+          <Input
+            id="startTime"
+            type="time"
+            value={values.startTime}
+            onChange={(event) => set("startTime", event.target.value)}
+            required
+          />
+        </div>
+        <div>
+          <Label htmlFor="endTime">Waktu selesai</Label>
+          <Input
+            id="endTime"
+            type="time"
+            value={values.endTime}
+            onChange={(event) => set("endTime", event.target.value)}
+            required
+          />
+        </div>
+      </div>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div>
+          <Label htmlFor="className">Kelas (opsional)</Label>
+          <Input
+            id="className"
+            value={values.className}
+            onChange={(event) => set("className", event.target.value)}
+            placeholder="Contoh: RA"
+          />
+        </div>
+        <div>
+          <Label htmlFor="location">Ruangan (opsional)</Label>
+          <Input
+            id="location"
+            value={values.location}
+            onChange={(event) => set("location", event.target.value)}
+            placeholder="Contoh: GK2 206"
+          />
+        </div>
+      </div>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div>
+          <Label htmlFor="startDate">Mulai pekan tanggal</Label>
+          <Input
+            id="startDate"
+            type="date"
+            value={values.startDate}
+            onChange={(event) => set("startDate", event.target.value)}
+            required
+          />
+        </div>
+        <div>
+          <Label htmlFor="recurrenceWeeks">Jumlah minggu</Label>
+          <Input
+            id="recurrenceWeeks"
+            type="number"
+            min="1"
+            max="52"
+            value={values.recurrenceWeeks}
+            onChange={(event) => set("recurrenceWeeks", event.target.value)}
+            required
+            hint="Setiap kegiatan awal dibuat selama 16 minggu."
+          />
+        </div>
+      </div>
+      <div>
+        <Label htmlFor="order">Urutan tampilan</Label>
+        <Input
+          id="order"
+          type="number"
+          value={values.order}
+          onChange={(event) => set("order", event.target.value)}
+        />
+      </div>
+
+      <Switch
+        key={isEdit ? id : "new"}
+        label={values.published ? "Ditampilkan di kalender" : "Disembunyikan"}
+        defaultChecked={values.published}
+        onChange={(checked) => set("published", checked)}
+      />
+
+      {error && <Alert variant="error" title="Gagal menyimpan" message={error} />}
+
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex gap-3">
+          <Button type="submit" size="sm" loading={submitting}>
+            {isEdit ? "Simpan perubahan" : "Tambah kegiatan"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => router.push("/admin-ifa/schedule")}
+          >
+            Batal
+          </Button>
+        </div>
+        {isEdit && (
+          <Button
+            type="button"
+            variant="danger"
+            size="sm"
+            onClick={handleDelete}
+            loading={deleting}
+          >
+            Hapus
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}

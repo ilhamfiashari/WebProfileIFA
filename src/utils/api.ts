@@ -1,3 +1,5 @@
+import type { PublicCalendarEvent } from "@/lib/google-calendar";
+
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
 
 type ApiPost = {
@@ -88,6 +90,18 @@ type ApiCertification = {
   issueDate: string;
   credentialUrl: string | null;
   image: string | null;
+};
+
+type ApiScheduleEvent = {
+  id: string;
+  activityId: string;
+  title: string;
+  category: string;
+  className: string | null;
+  location: string | null;
+  start: string;
+  end: string;
+  allDay: false;
 };
 
 export type EducationEntry = ApiEducation;
@@ -248,4 +262,30 @@ export async function getCourses(): Promise<CourseEntry[]> {
 export async function getCertifications(): Promise<CertificationEntry[]> {
   const data = await apiFetch<ApiCertification[]>("/certifications");
   return data || [];
+}
+
+function monthBoundary(year: number, month: number) {
+  const value = new Date(Date.UTC(year, month - 1, 1));
+  return `${value.getUTCFullYear()}-${String(value.getUTCMonth() + 1).padStart(2, "0")}-01`;
+}
+
+export async function getScheduleEvents(
+  year: number,
+  month: number,
+): Promise<PublicCalendarEvent[]> {
+  const from = monthBoundary(year, month);
+  const to = monthBoundary(year, month + 1);
+  const data = await apiFetch<ApiScheduleEvent[]>(
+    `/schedule-activities?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+  );
+  return (data || []).map((event) => ({
+    id: event.id,
+    title: event.title,
+    category: event.category,
+    className: event.className || undefined,
+    location: event.location || undefined,
+    start: event.start,
+    end: event.end,
+    allDay: event.allDay,
+  }));
 }

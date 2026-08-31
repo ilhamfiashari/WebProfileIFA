@@ -25,6 +25,8 @@ type GoogleCalendarResponse = {
 export type PublicCalendarEvent = {
   id: string;
   title: string;
+  category?: string;
+  className?: string;
   location?: string;
   htmlLink?: string;
   start: string;
