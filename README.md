@@ -13,7 +13,7 @@ NestJS API backing [Ilham Firman Ashari's portfolio site](../WebProfileIFA-Front
 
 | Module | Responsibility |
 | --- | --- |
-| `auth` | Admin login, JWT issuance/guards, password change |
+| `auth` | Admin login, JWT issuance/guards, password change, email password reset |
 | `posts` | Blog post CRUD (admin) + public read endpoints |
 | `projects` | Project CRUD (admin) + public read endpoints |
 | `contact` | Public contact form submissions |
@@ -40,6 +40,14 @@ DATABASE_URL="file:./dev.db"
 FRONTEND_URL="http://localhost:3001"   # origin allowed to call this API with credentials
 JWT_SECRET="<generate your own — see .env.example>"
 JWT_EXPIRES_IN="2h"
+ADMIN_EMAIL="admin@example.com"
+PASSWORD_RESET_URL_BASE="http://localhost:3001"
+SMTP_HOST="smtp.example.com"
+SMTP_PORT="465"
+SMTP_SECURE="true"
+SMTP_USER="admin@example.com"
+SMTP_PASSWORD="<SMTP credential or app password>"
+SMTP_FROM="WebProfileIFA <admin@example.com>"
 ```
 
 **3. Run database migrations**
@@ -72,4 +80,8 @@ API is served at `http://localhost:3000/api`.
 
 ## Deploy
 
-Any Node host works. Make sure `DATABASE_URL`, `FRONTEND_URL`, and `JWT_SECRET` are set for the target environment, and that `FRONTEND_URL` matches the deployed frontend's origin (CORS is locked down to it).
+Any Node host works. Make sure `DATABASE_URL`, `FRONTEND_URL`, `JWT_SECRET`,
+`ADMIN_EMAIL`, `PASSWORD_RESET_URL_BASE`, and the SMTP variables are set for
+the target environment. `FRONTEND_URL` must match the deployed frontend's
+origin because CORS is locked down to it. Keep SMTP credentials only in the
+server environment; never expose them through `NEXT_PUBLIC_*` variables.

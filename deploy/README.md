@@ -54,6 +54,27 @@ automatically if the new frontend fails its service or HTTP health-check.
 
 The script requires `git`, Node.js/npm, `rsync`, `curl`, `sudo`, and systemd.
 
+## Password-reset email
+
+The forgot-password flow reads its SMTP configuration from the backend
+environment file at `/etc/webprofile/backend.env`. Add these entries before
+deploying the feature:
+
+```dotenv
+ADMIN_EMAIL="admin@example.com"
+PASSWORD_RESET_URL_BASE="https://ilhamfirmanashari.my.id"
+SMTP_HOST="smtp.example.com"
+SMTP_PORT="465"
+SMTP_SECURE="true"
+SMTP_USER="admin@example.com"
+SMTP_PASSWORD="use-an-SMTP-credential-or-app-password"
+SMTP_FROM="WebProfileIFA <admin@example.com>"
+```
+
+The environment file must remain owned by `root:webprofile` with mode `640`.
+For Google or Google Workspace SMTP, use an app password when the organization
+allows it; never store the account's normal password in this file.
+
 Before reloading Nginx, always run:
 
 ```bash
