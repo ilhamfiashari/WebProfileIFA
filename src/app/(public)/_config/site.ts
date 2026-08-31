@@ -11,7 +11,7 @@ export const siteConfig = {
     instagram: "https://www.instagram.com/ilhamfirmanashari",
     threads: "https://www.threads.net/@ilhamfirmanashari",
   },
-  ogImage: "/images/avatar.svg",
+  ogImage: "/images/ilham.JPG",
   keywords: [
     "Ilham Firman Ashari",
     "Informatics Lecturer",

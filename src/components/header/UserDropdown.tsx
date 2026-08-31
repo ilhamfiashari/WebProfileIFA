@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Dropdown } from "@/components/ui/dropdown/Dropdown";
 import { DropdownItem } from "@/components/ui/dropdown/DropdownItem";
@@ -23,9 +24,13 @@ export default function UserDropdown({ username }: { username: string }) {
         onClick={() => setIsOpen((v) => !v)}
         className="dropdown-toggle flex items-center gap-2 text-gray-700 dark:text-gray-400"
       >
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-500 text-sm font-semibold text-white">
-          {username.charAt(0).toUpperCase()}
-        </span>
+        <Image
+          src="/images/ilham.JPG"
+          alt={username}
+          width={36}
+          height={36}
+          className="h-9 w-9 rounded-full object-cover"
+        />
         <span className="hidden text-sm font-medium sm:block">{username}</span>
         <svg
           className={`hidden sm:block transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}

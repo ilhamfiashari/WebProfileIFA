@@ -15,6 +15,7 @@ import {
   UserCircleIcon,
 } from "@/icons";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import type React from "react";
 
@@ -59,9 +60,13 @@ const AppSidebar: React.FC = () => {
     >
       <div className={`py-8 flex ${!showLabels ? "lg:justify-center" : "justify-start"}`}>
         <Link href="/admin-ifa" className="flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-500 text-sm font-bold text-white">
-            IFA
-          </span>
+          <Image
+            src="/images/ilham.JPG"
+            alt="Ilham Firman Ashari"
+            width={36}
+            height={36}
+            className="h-9 w-9 rounded-lg object-cover"
+          />
           {showLabels && (
             <span className="text-base font-semibold text-gray-800 dark:text-white/90">
               Admin panel

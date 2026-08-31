@@ -1,4 +1,5 @@
 import GridShape from "@/components/common/GridShape";
+import Image from "next/image";
 import { ForgotPasswordForm } from "./ForgotPasswordForm";
 
 export const metadata = {
@@ -19,9 +20,14 @@ export default function ForgotPasswordPage() {
           <div className="relative z-1 flex items-center justify-center">
             <GridShape />
             <div className="flex max-w-xs flex-col items-center">
-              <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 text-lg font-bold text-white">
-                IFA
-              </span>
+              <Image
+                src="/images/ilham.JPG"
+                alt="Ilham Firman Ashari"
+                width={56}
+                height={56}
+                className="mb-4 h-14 w-14 rounded-2xl object-cover"
+                priority
+              />
               <p className="text-center text-gray-400 dark:text-white/60">
                 Pemulihan akses admin WebProfileIFA.
               </p>
