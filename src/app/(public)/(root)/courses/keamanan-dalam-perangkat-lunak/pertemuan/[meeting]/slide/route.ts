@@ -1,11 +1,11 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-import { getSoftwareSecurityMeeting } from "@/data/software-security-course";
 import {
-  formatSoftwareSecurityReleaseAt,
-  isSoftwareSecurityMeetingReleased,
-} from "@/data/software-security-schedule";
+  formatManagedReleaseAt,
+  getManagedSoftwareSecurityMeetings,
+  isManagedMeetingReleased,
+} from "@/lib/managed-software-security";
 
 const MATERIALS_DIR = path.join(process.cwd(), "materials", "software-security");
 
@@ -15,15 +15,16 @@ type SlideRouteContext = {
 
 export async function GET(_request: Request, { params }: SlideRouteContext) {
   const { meeting: meetingParam } = await params;
-  const meeting = getSoftwareSecurityMeeting(meetingParam);
+  const meetings = await getManagedSoftwareSecurityMeetings();
+  const meeting = meetings.find((item) => item.number === Number(meetingParam));
 
   if (!meeting) {
     return new Response("Materi tidak ditemukan.", { status: 404 });
   }
 
-  if (!isSoftwareSecurityMeetingReleased(meeting.number)) {
+  if (!isManagedMeetingReleased(meeting)) {
     return new Response(
-      `Materi Pertemuan ${meeting.number} belum dibuka. Materi akan tersedia mulai ${formatSoftwareSecurityReleaseAt(meeting.number)}.`,
+      `Materi Pertemuan ${meeting.number} belum dibuka. Materi akan tersedia mulai ${formatManagedReleaseAt(meeting)}.`,
       { status: 403 },
     );
   }

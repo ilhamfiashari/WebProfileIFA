@@ -1,7 +1,9 @@
 import { buildSoftwareSecurityCourseHtml } from "@/lib/software-security-html";
+import { getManagedSoftwareSecurityMeetings } from "@/lib/managed-software-security";
 
-export function GET() {
-  return new Response(buildSoftwareSecurityCourseHtml(), {
+export async function GET() {
+  const meetings = await getManagedSoftwareSecurityMeetings();
+  return new Response(buildSoftwareSecurityCourseHtml(meetings), {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Content-Disposition":

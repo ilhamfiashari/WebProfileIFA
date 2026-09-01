@@ -7,10 +7,49 @@ import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components
 import Badge from "@/components/ui/badge/Badge";
 import { PencilIcon, TrashBinIcon } from "@/icons";
 import type { AdminExperience } from "@/lib/adminApi";
+import {
+  AdminTableEmptyRow,
+  AdminTablePagination,
+  AdminTableToolbar,
+  type AdminSortOption,
+  useAdminTable,
+} from "../_shared/AdminTableTools";
+
+const SORTS: AdminSortOption<AdminExperience>[] = [
+  { value: "order", label: "Urutan tampilan", compare: (a, b) => a.order - b.order },
+  {
+    value: "position-asc",
+    label: "Posisi A–Z",
+    compare: (a, b) => a.position.localeCompare(b.position, "id-ID"),
+  },
+  {
+    value: "position-desc",
+    label: "Posisi Z–A",
+    compare: (a, b) => b.position.localeCompare(a.position, "id-ID"),
+  },
+  {
+    value: "newest",
+    label: "Terbaru",
+    compare: (a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime(),
+  },
+  {
+    value: "published",
+    label: "Tayang dahulu",
+    compare: (a, b) => Number(b.published) - Number(a.published),
+  },
+];
+const experienceSearchText = (item: AdminExperience) =>
+  [item.position, item.company, item.location, item.description, item.skills].join(" ");
 
 export function ExperienceTable({ items }: { items: AdminExperience[] }) {
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
+  const table = useAdminTable({
+    items,
+    searchText: experienceSearchText,
+    sortOptions: SORTS,
+    initialSort: "order",
+  });
 
   const handleDelete = async (item: AdminExperience) => {
     if (!window.confirm(`Delete "${item.position}"? This cannot be undone.`)) return;
@@ -28,24 +67,23 @@ export function ExperienceTable({ items }: { items: AdminExperience[] }) {
     }
   };
 
-  if (items.length === 0) {
-    return (
-      <p className="text-sm text-gray-500 dark:text-gray-400">
-        Nothing here yet — click &quot;New&quot; to create the first one.
-      </p>
-    );
-  }
-
   return (
     <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
+      <AdminTableToolbar state={table} sortOptions={SORTS} placeholder="Cari pengalaman..." />
       <div className="overflow-x-auto">
         <Table>
           <TableHeader className="border-b border-gray-100 dark:border-gray-800">
             <TableRow>
-              <TableCell isHeader className="px-5 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
+              <TableCell
+                isHeader
+                className="px-5 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400"
+              >
                 Position
               </TableCell>
-              <TableCell isHeader className="px-5 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
+              <TableCell
+                isHeader
+                className="px-5 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400"
+              >
                 Status
               </TableCell>
               <TableCell isHeader className="px-5 py-3">
@@ -54,7 +92,10 @@ export function ExperienceTable({ items }: { items: AdminExperience[] }) {
             </TableRow>
           </TableHeader>
           <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
-            {items.map((item) => (
+            {table.visibleItems.length === 0 && (
+              <AdminTableEmptyRow colSpan={3} filtered={Boolean(table.query)} />
+            )}
+            {table.visibleItems.map((item) => (
               <TableRow key={item.id}>
                 <TableCell className="px-5 py-4 text-sm font-medium text-gray-800 dark:text-white/90">
                   {item.position}
@@ -92,6 +133,7 @@ export function ExperienceTable({ items }: { items: AdminExperience[] }) {
           </TableBody>
         </Table>
       </div>
+      <AdminTablePagination state={table} />
     </div>
   );
 }

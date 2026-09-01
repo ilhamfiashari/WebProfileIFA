@@ -9,6 +9,7 @@ import {
   listAllProjects,
   listAllSkills,
   listMessages,
+  getVisitorAnalytics,
 } from "@/lib/adminApi";
 import {
   DocsIcon,
@@ -19,7 +20,9 @@ import {
   ListIcon,
   FolderIcon,
   CheckCircleIcon,
+  GroupIcon,
 } from "@/icons";
+import { VisitorAnalytics } from "./VisitorAnalytics";
 
 function StatCard({
   label,
@@ -53,17 +56,27 @@ function StatCard({
 
 export default async function AdminDashboardPage() {
   const token = await getAdminToken();
-  const [posts, projects, education, experience, skills, courses, certifications, messages] =
-    await Promise.all([
-      listAllPosts(token!),
-      listAllProjects(token!),
-      listAllEducation(token!),
-      listAllExperience(token!),
-      listAllSkills(token!),
-      listAllCourses(token!),
-      listAllCertifications(token!),
-      listMessages(token!),
-    ]);
+  const [
+    posts,
+    projects,
+    education,
+    experience,
+    skills,
+    courses,
+    certifications,
+    messages,
+    visitorAnalytics,
+  ] = await Promise.all([
+    listAllPosts(token!),
+    listAllProjects(token!),
+    listAllEducation(token!),
+    listAllExperience(token!),
+    listAllSkills(token!),
+    listAllCourses(token!),
+    listAllCertifications(token!),
+    listMessages(token!),
+    getVisitorAnalytics(token!),
+  ]);
 
   const publishedPosts = posts.filter((p) => p.published).length;
   const publishedProjects = projects.filter((p) => p.published).length;
@@ -76,6 +89,13 @@ export default async function AdminDashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 md:gap-6">
+        <StatCard
+          label="Visitors"
+          value={visitorAnalytics?.summary.totalVisits ?? 0}
+          sub={`${visitorAnalytics?.summary.uniqueVisitors ?? 0} unique IP addresses`}
+          href="#visitor-analytics"
+          icon={<GroupIcon className="text-gray-800 size-6 dark:text-white/90" />}
+        />
         <StatCard
           label="Posts"
           value={posts.length}
@@ -134,10 +154,17 @@ export default async function AdminDashboardPage() {
         />
       </div>
 
+      <VisitorAnalytics data={visitorAnalytics} />
+
       <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3 md:p-6">
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">Recent messages</h3>
-          <Link href="/admin-ifa/messages" className="text-sm font-medium text-brand-500 hover:text-brand-600">
+          <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">
+            Recent messages
+          </h3>
+          <Link
+            href="/admin-ifa/messages"
+            className="text-sm font-medium text-brand-500 hover:text-brand-600"
+          >
             View all
           </Link>
         </div>

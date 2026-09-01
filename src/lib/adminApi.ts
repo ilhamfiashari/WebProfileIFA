@@ -84,6 +84,28 @@ export type AdminCourse = {
   classification: "Wajib" | "Pilihan";
   order: number;
   published: boolean;
+  materialCount: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AdminCourseMaterial = {
+  id: string;
+  courseId: string;
+  meetingNumber: number;
+  phase: string | null;
+  title: string;
+  overview: string;
+  objectives: string;
+  topics: string;
+  activity: string;
+  deliverable: string;
+  assessment: string;
+  readingScope: string | null;
+  references: string;
+  materialUrl: string | null;
+  releaseAt: string | null;
+  published: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -124,6 +146,42 @@ export type ContactMessage = {
   email: string;
   message: string;
   createdAt: string;
+};
+
+export type VisitorAnalytics = {
+  periodDays: number;
+  summary: {
+    totalVisits: number;
+    uniqueVisitors: number;
+    periodVisits: number;
+    uniquePeriodVisitors: number;
+    todayVisits: number;
+    uniqueTodayVisitors: number;
+  };
+  daily: Array<{
+    date: string;
+    visits: number;
+    uniqueVisitors: number;
+  }>;
+  topPages: Array<{
+    path: string;
+    visits: number;
+  }>;
+  recentVisits: Array<{
+    id: string;
+    ipAddress: string;
+    countryCode: string | null;
+    country: string | null;
+    region: string | null;
+    city: string | null;
+    latitude: number | null;
+    longitude: number | null;
+    timezone: string | null;
+    path: string;
+    referrer: string | null;
+    userAgent: string | null;
+    visitedAt: string;
+  }>;
 };
 
 async function adminGet<T>(token: string, path: string): Promise<T | null> {
@@ -187,6 +245,17 @@ export function getCourseAny(token: string, id: string) {
   return adminGet<AdminCourse>(token, `/courses/admin/${encodeURIComponent(id)}`);
 }
 
+export function listCourseMaterials(token: string, courseId: string) {
+  return adminGet<AdminCourseMaterial[]>(
+    token,
+    `/course-materials/admin/all?courseId=${encodeURIComponent(courseId)}`,
+  ).then((result) => result ?? []);
+}
+
+export function getCourseMaterialAny(token: string, id: string) {
+  return adminGet<AdminCourseMaterial>(token, `/course-materials/admin/${encodeURIComponent(id)}`);
+}
+
 export function listAllCertifications(token: string) {
   return adminGet<AdminCertification[]>(token, "/certifications/admin/all").then((r) => r ?? []);
 }
@@ -206,4 +275,8 @@ export function getScheduleActivityAny(token: string, id: string) {
     token,
     `/schedule-activities/admin/${encodeURIComponent(id)}`,
   );
+}
+
+export function getVisitorAnalytics(token: string, days = 30, limit = 25) {
+  return adminGet<VisitorAnalytics>(token, `/visitors/admin/analytics?days=${days}&limit=${limit}`);
 }

@@ -1,4 +1,4 @@
-import { getSoftwareSecurityMeeting } from "@/data/software-security-course";
+import { getManagedSoftwareSecurityMeetings } from "@/lib/managed-software-security";
 import { buildSoftwareSecurityMeetingHtml } from "@/lib/software-security-html";
 
 type DownloadRouteContext = {
@@ -7,7 +7,8 @@ type DownloadRouteContext = {
 
 export async function GET(_request: Request, { params }: DownloadRouteContext) {
   const { meeting: meetingParam } = await params;
-  const meeting = getSoftwareSecurityMeeting(meetingParam);
+  const meetings = await getManagedSoftwareSecurityMeetings();
+  const meeting = meetings.find((item) => item.number === Number(meetingParam));
 
   if (!meeting) {
     return new Response("Materi tidak ditemukan.", { status: 404 });

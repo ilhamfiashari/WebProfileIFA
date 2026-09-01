@@ -7,8 +7,47 @@ import type { AdminScheduleActivity } from "@/lib/adminApi";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import {
+  AdminTableEmptyRow,
+  AdminTablePagination,
+  AdminTableToolbar,
+  type AdminSortOption,
+  useAdminTable,
+} from "../_shared/AdminTableTools";
 
 const DAYS = ["", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
+
+const SORTS: AdminSortOption<AdminScheduleActivity>[] = [
+  {
+    value: "schedule",
+    label: "Hari & waktu",
+    compare: (a, b) => a.dayOfWeek - b.dayOfWeek || a.startTime.localeCompare(b.startTime),
+  },
+  {
+    value: "title-asc",
+    label: "Kegiatan A–Z",
+    compare: (a, b) => a.title.localeCompare(b.title, "id-ID"),
+  },
+  {
+    value: "title-desc",
+    label: "Kegiatan Z–A",
+    compare: (a, b) => b.title.localeCompare(a.title, "id-ID"),
+  },
+  {
+    value: "category",
+    label: "Kategori",
+    compare: (a, b) => a.category.localeCompare(b.category, "id-ID"),
+  },
+  {
+    value: "published",
+    label: "Tayang dahulu",
+    compare: (a, b) => Number(b.published) - Number(a.published),
+  },
+];
+const scheduleSearchText = (item: AdminScheduleActivity) =>
+  [item.title, item.category, DAYS[item.dayOfWeek], item.className, item.location]
+    .filter(Boolean)
+    .join(" ");
 
 function categoryBadgeColor(category: AdminScheduleActivity["category"]) {
   if (category === "Rapat") return "success" as const;
@@ -20,6 +59,12 @@ function categoryBadgeColor(category: AdminScheduleActivity["category"]) {
 export function ScheduleTable({ items }: { items: AdminScheduleActivity[] }) {
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
+  const table = useAdminTable({
+    items,
+    searchText: scheduleSearchText,
+    sortOptions: SORTS,
+    initialSort: "schedule",
+  });
 
   const handleDelete = async (item: AdminScheduleActivity) => {
     if (!window.confirm(`Hapus kegiatan "${item.title}"?`)) return;
@@ -37,12 +82,9 @@ export function ScheduleTable({ items }: { items: AdminScheduleActivity[] }) {
     }
   };
 
-  if (items.length === 0) {
-    return <p className="text-sm text-gray-500">Belum ada kegiatan rutin.</p>;
-  }
-
   return (
     <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
+      <AdminTableToolbar state={table} sortOptions={SORTS} placeholder="Cari kegiatan..." />
       <div className="overflow-x-auto">
         <Table>
           <TableHeader className="border-b border-gray-100 dark:border-gray-800">
@@ -65,7 +107,10 @@ export function ScheduleTable({ items }: { items: AdminScheduleActivity[] }) {
             </TableRow>
           </TableHeader>
           <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
-            {items.map((item) => (
+            {table.visibleItems.length === 0 && (
+              <AdminTableEmptyRow colSpan={5} filtered={Boolean(table.query)} />
+            )}
+            {table.visibleItems.map((item) => (
               <TableRow key={item.id}>
                 <TableCell className="px-5 py-4">
                   <p className="text-sm font-medium text-gray-800 dark:text-white/90">
@@ -121,6 +166,7 @@ export function ScheduleTable({ items }: { items: AdminScheduleActivity[] }) {
           </TableBody>
         </Table>
       </div>
+      <AdminTablePagination state={table} />
     </div>
   );
 }

@@ -6,6 +6,13 @@ import { useRouter } from "next/navigation";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import Badge from "@/components/ui/badge/Badge";
 import { PencilIcon, TrashBinIcon } from "@/icons";
+import {
+  AdminTableEmptyRow,
+  AdminTablePagination,
+  AdminTableToolbar,
+  type AdminSortOption,
+  useAdminTable,
+} from "./AdminTableTools";
 
 type Item = {
   id: string;
@@ -16,9 +23,40 @@ type Item = {
   category?: string | null;
 };
 
+const SORTS: AdminSortOption<Item>[] = [
+  {
+    value: "updated-desc",
+    label: "Terakhir diperbarui",
+    compare: (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+  },
+  {
+    value: "title-asc",
+    label: "Judul A–Z",
+    compare: (a, b) => a.title.localeCompare(b.title, "id-ID"),
+  },
+  {
+    value: "title-desc",
+    label: "Judul Z–A",
+    compare: (a, b) => b.title.localeCompare(a.title, "id-ID"),
+  },
+  {
+    value: "published",
+    label: "Tayang dahulu",
+    compare: (a, b) => Number(b.published) - Number(a.published),
+  },
+];
+const contentSearchText = (item: Item) =>
+  [item.title, item.slug, item.category].filter(Boolean).join(" ");
+
 export function ContentTable({ kind, items }: { kind: "posts" | "projects"; items: Item[] }) {
   const router = useRouter();
   const [busySlug, setBusySlug] = useState<string | null>(null);
+  const table = useAdminTable({
+    items,
+    searchText: contentSearchText,
+    sortOptions: SORTS,
+    initialSort: "updated-desc",
+  });
 
   const handleDelete = async (item: Item) => {
     if (!window.confirm(`Delete "${item.title}"? This cannot be undone.`)) return;
@@ -36,27 +74,33 @@ export function ContentTable({ kind, items }: { kind: "posts" | "projects"; item
     }
   };
 
-  if (items.length === 0) {
-    return (
-      <p className="text-sm text-gray-500 dark:text-gray-400">
-        Nothing here yet — click &quot;New&quot; to create the first one.
-      </p>
-    );
-  }
-
   return (
     <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
+      <AdminTableToolbar
+        state={table}
+        sortOptions={SORTS}
+        placeholder={`Cari ${kind === "posts" ? "blog" : "project"}...`}
+      />
       <div className="overflow-x-auto">
         <Table>
           <TableHeader className="border-b border-gray-100 dark:border-gray-800">
             <TableRow>
-              <TableCell isHeader className="px-5 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
+              <TableCell
+                isHeader
+                className="px-5 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400"
+              >
                 Title
               </TableCell>
-              <TableCell isHeader className="px-5 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
+              <TableCell
+                isHeader
+                className="px-5 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400"
+              >
                 Status
               </TableCell>
-              <TableCell isHeader className="px-5 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
+              <TableCell
+                isHeader
+                className="px-5 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400"
+              >
                 Updated
               </TableCell>
               <TableCell isHeader className="px-5 py-3">
@@ -65,7 +109,10 @@ export function ContentTable({ kind, items }: { kind: "posts" | "projects"; item
             </TableRow>
           </TableHeader>
           <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
-            {items.map((item) => (
+            {table.visibleItems.length === 0 && (
+              <AdminTableEmptyRow colSpan={4} filtered={Boolean(table.query)} />
+            )}
+            {table.visibleItems.map((item) => (
               <TableRow key={item.id}>
                 <TableCell className="px-5 py-4 text-sm font-medium text-gray-800 dark:text-white/90">
                   {item.title}
@@ -108,6 +155,7 @@ export function ContentTable({ kind, items }: { kind: "posts" | "projects"; item
           </TableBody>
         </Table>
       </div>
+      <AdminTablePagination state={table} />
     </div>
   );
 }

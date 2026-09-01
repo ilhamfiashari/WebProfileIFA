@@ -62,14 +62,7 @@ export default function PublicGroupLayout({ children }: { children: React.ReactN
         fontHeading.variable,
       )}
     >
-      <ThemeProvider
-        attribute="class"
-        defaultTheme="system"
-        enableSystem
-        themes={["light", "dark", "retro", "cyberpunk", "paper", "aurora", "synthwave"]}
-      >
-        {children}
-      </ThemeProvider>
+      <ThemeProvider>{children}</ThemeProvider>
     </div>
   );
 }

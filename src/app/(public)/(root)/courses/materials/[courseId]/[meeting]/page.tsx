@@ -1,0 +1,118 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { ClientPageWrapper } from "../../../../../_components/common/client-page-wrapper";
+import { Icons } from "../../../../../_components/common/icons";
+import { buttonVariants } from "../../../../../_components/ui/button";
+import { cn } from "../../../../../_lib/utils";
+import { getCourseMaterials, getCourses } from "@/utils/api";
+
+export const revalidate = 60;
+
+const lines = (value: string) =>
+  value
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+export default async function CourseMaterialPublicPage({
+  params,
+}: {
+  params: Promise<{ courseId: string; meeting: string }>;
+}) {
+  const { courseId, meeting } = await params;
+  const [courses, materials] = await Promise.all([getCourses(), getCourseMaterials(courseId)]);
+  const course = courses.find((item) => item.id === courseId);
+  const material = materials?.find((item) => item.meetingNumber === Number(meeting));
+  if (!course || !material) notFound();
+  const released = !material.releaseAt || new Date(material.releaseAt) <= new Date();
+
+  return (
+    <ClientPageWrapper>
+      <main className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
+        <Link
+          href={`/courses/materials/${encodeURIComponent(courseId)}`}
+          className="text-sm font-medium text-primary hover:underline"
+        >
+          ← Kembali ke semua materi
+        </Link>
+        <header className="mt-6 rounded-3xl border border-primary/20 bg-linear-to-br from-primary/15 via-background to-background p-6 sm:p-10">
+          <p className="text-sm font-semibold uppercase tracking-wider text-primary">
+            {course.name} · Pertemuan {material.meetingNumber}
+          </p>
+          <h1 className="mt-2 font-heading text-3xl sm:text-5xl">{material.title}</h1>
+          {material.overview && (
+            <p className="mt-4 leading-relaxed text-muted-foreground">{material.overview}</p>
+          )}
+          {released && material.materialUrl && (
+            <a
+              href={material.materialUrl}
+              target="_blank"
+              rel="noreferrer"
+              className={cn(buttonVariants(), "mt-6 gap-2 rounded-lg")}
+            >
+              <Icons.externalLink className="h-4 w-4" />
+              Buka Materi
+            </a>
+          )}
+        </header>
+
+        <div className="mt-8 space-y-6">
+          {lines(material.objectives).length > 0 && (
+            <Section title="Capaian Pembelajaran">
+              <ul className="list-disc space-y-2 pl-5 text-muted-foreground">
+                {lines(material.objectives).map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </Section>
+          )}
+          {lines(material.topics).length > 0 && (
+            <Section title="Materi Inti">
+              <ol className="list-decimal space-y-2 pl-5 text-muted-foreground">
+                {lines(material.topics).map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ol>
+            </Section>
+          )}
+          {material.activity && (
+            <Section title="Aktivitas Pembelajaran">
+              <p>{material.activity}</p>
+            </Section>
+          )}
+          {material.deliverable && (
+            <Section title="Luaran">
+              <p>{material.deliverable}</p>
+            </Section>
+          )}
+          {material.assessment && (
+            <Section title="Asesmen">
+              <p>{material.assessment}</p>
+            </Section>
+          )}
+          {!released && material.releaseAt && (
+            <section className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-900">
+              Materi akan dibuka pada{" "}
+              {new Date(material.releaseAt).toLocaleString("id-ID", {
+                dateStyle: "full",
+                timeStyle: "short",
+                timeZone: "Asia/Jakarta",
+              })}{" "}
+              WIB.
+            </section>
+          )}
+        </div>
+      </main>
+    </ClientPageWrapper>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-2xl border border-border bg-background p-5 sm:p-7">
+      <h2 className="mb-4 font-heading text-xl sm:text-2xl">{title}</h2>
+      <div className="leading-relaxed text-muted-foreground">{children}</div>
+    </section>
+  );
+}

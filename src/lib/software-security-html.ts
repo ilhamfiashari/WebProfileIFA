@@ -27,6 +27,11 @@ function references(meeting: SoftwareSecurityMeeting) {
       const reference = softwareSecurityReferences[key];
       return `<li><a href="${escapeHtml(reference.url)}" target="_blank" rel="noreferrer">${escapeHtml(reference.title)}</a></li>`;
     })
+    .join("")}${(meeting.customReferences ?? [])
+    .map(
+      (reference) =>
+        `<li><a href="${escapeHtml(reference.url)}" target="_blank" rel="noreferrer">${escapeHtml(reference.title)}</a></li>`,
+    )
     .join("")}</ol>`;
 }
 
@@ -131,7 +136,9 @@ export function buildSoftwareSecurityMeetingHtml(meeting: SoftwareSecurityMeetin
   );
 }
 
-export function buildSoftwareSecurityCourseHtml() {
+export function buildSoftwareSecurityCourseHtml(
+  meetings: SoftwareSecurityMeeting[] = softwareSecurityMeetings,
+) {
   return documentShell(
     "Materi 16 Pertemuan | Keamanan dalam Perangkat Lunak",
     "Rencana materi profesional Keamanan dalam Perangkat Lunak untuk 16 pertemuan.",
@@ -140,6 +147,6 @@ export function buildSoftwareSecurityCourseHtml() {
       <h1>Keamanan dalam Perangkat Lunak</h1>
       <p>Pertemuan 1–13 mengikuti buku Khan, Kumar, & Khan (2023), Software Security: Concepts & Practices; Pertemuan 14–16 memperdalam praktik dengan OWASP Top 10:2025, OWASP ASVS 5.0.0, dan NIST SSDF 1.1.</p>
     </header>
-    <div class="content">${softwareSecurityMeetings.map((meeting) => meetingArticle(meeting)).join("")}</div>`,
+    <div class="content">${meetings.map((meeting) => meetingArticle(meeting)).join("")}</div>`,
   );
 }

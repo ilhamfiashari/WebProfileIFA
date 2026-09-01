@@ -5,15 +5,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import {
-  getSoftwareSecurityMeeting,
-  softwareSecurityMeetings,
   softwareSecurityReferences,
   softwareSecurityTextbook,
 } from "@/data/software-security-course";
 import {
-  formatSoftwareSecurityReleaseAt,
-  isSoftwareSecurityMeetingReleased,
-} from "@/data/software-security-schedule";
+  formatManagedReleaseAt,
+  getManagedSoftwareSecurityMeetings,
+  isManagedMeetingReleased,
+} from "@/lib/managed-software-security";
 import { ClientPageWrapper } from "../../../../../_components/common/client-page-wrapper";
 import { Icons } from "../../../../../_components/common/icons";
 import { buttonVariants } from "../../../../../_components/ui/button";
@@ -26,12 +25,13 @@ type MeetingPageProps = {
 export const revalidate = 60;
 
 export function generateStaticParams() {
-  return softwareSecurityMeetings.map((meeting) => ({ meeting: String(meeting.number) }));
+  return Array.from({ length: 16 }, (_, index) => ({ meeting: String(index + 1) }));
 }
 
 export async function generateMetadata({ params }: MeetingPageProps): Promise<Metadata> {
   const { meeting: meetingParam } = await params;
-  const meeting = getSoftwareSecurityMeeting(meetingParam);
+  const meetings = await getManagedSoftwareSecurityMeetings();
+  const meeting = meetings.find((item) => item.number === Number(meetingParam));
 
   if (!meeting) return { title: "Materi Tidak Ditemukan" };
 
@@ -43,16 +43,18 @@ export async function generateMetadata({ params }: MeetingPageProps): Promise<Me
 
 export default async function SoftwareSecurityMeetingPage({ params }: MeetingPageProps) {
   const { meeting: meetingParam } = await params;
-  const meeting = getSoftwareSecurityMeeting(meetingParam);
+  const meetings = await getManagedSoftwareSecurityMeetings();
+  const meeting = meetings.find((item) => item.number === Number(meetingParam));
 
   if (!meeting) notFound();
 
-  const previousMeeting = getSoftwareSecurityMeeting(meeting.number - 1);
-  const nextMeeting = getSoftwareSecurityMeeting(meeting.number + 1);
+  const meetingIndex = meetings.findIndex((item) => item.number === meeting.number);
+  const previousMeeting = meetingIndex > 0 ? meetings[meetingIndex - 1] : undefined;
+  const nextMeeting = meetingIndex < meetings.length - 1 ? meetings[meetingIndex + 1] : undefined;
 
-  const released = isSoftwareSecurityMeetingReleased(meeting.number);
+  const released = isManagedMeetingReleased(meeting);
   const slideAvailable = released && (await slideFileExists(meeting.number));
-  const releaseLabel = formatSoftwareSecurityReleaseAt(meeting.number);
+  const releaseLabel = formatManagedReleaseAt(meeting);
 
   return (
     <ClientPageWrapper>
@@ -109,7 +111,20 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
                 <Icons.download className="h-4 w-4" />
                 Unduh Deskripsi Pertemuan
               </a>
-              {slideAvailable ? (
+              {released && meeting.materialUrl ? (
+                <a
+                  href={meeting.materialUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={cn(
+                    buttonVariants({ size: "lg", variant: "outline" }),
+                    "gap-2 rounded-xl",
+                  )}
+                >
+                  <Icons.externalLink className="h-4 w-4" />
+                  Lihat Materi
+                </a>
+              ) : slideAvailable ? (
                 <a
                   href={`/courses/keamanan-dalam-perangkat-lunak/pertemuan/${meeting.number}/slide`}
                   target="_blank"
@@ -214,6 +229,19 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
                       </li>
                     );
                   })}
+                  {meeting.customReferences?.map((reference) => (
+                    <li key={reference.url}>
+                      <a
+                        href={reference.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-start gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline sm:text-base"
+                      >
+                        <Icons.externalLink className="mt-0.5 h-4 w-4 shrink-0" />
+                        {reference.title}
+                      </a>
+                    </li>
+                  ))}
                 </ol>
               )}
             </MaterialSection>

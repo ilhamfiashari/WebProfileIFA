@@ -6,11 +6,52 @@ import { useRouter } from "next/navigation";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import Badge from "@/components/ui/badge/Badge";
 import { PencilIcon, TrashBinIcon } from "@/icons";
+import { BookOpen } from "lucide-react";
 import type { AdminCourse } from "@/lib/adminApi";
+import {
+  AdminTableEmptyRow,
+  AdminTablePagination,
+  AdminTableToolbar,
+  type AdminSortOption,
+  useAdminTable,
+} from "../_shared/AdminTableTools";
+
+const SORTS: AdminSortOption<AdminCourse>[] = [
+  { value: "order", label: "Urutan tampilan", compare: (a, b) => a.order - b.order },
+  {
+    value: "name-asc",
+    label: "Nama A–Z",
+    compare: (a, b) => a.name.localeCompare(b.name, "id-ID"),
+  },
+  {
+    value: "name-desc",
+    label: "Nama Z–A",
+    compare: (a, b) => b.name.localeCompare(a.name, "id-ID"),
+  },
+  {
+    value: "materials",
+    label: "Materi terbanyak",
+    compare: (a, b) => b.materialCount - a.materialCount,
+  },
+  {
+    value: "published",
+    label: "Tayang dahulu",
+    compare: (a, b) => Number(b.published) - Number(a.published),
+  },
+];
+
+const courseSearchText = (item: AdminCourse) =>
+  [item.name, item.institution, item.description, item.classification].filter(Boolean).join(" ");
 
 export function CourseTable({ items }: { items: AdminCourse[] }) {
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
+  const table = useAdminTable({
+    items,
+    searchText: courseSearchText,
+    sortOptions: SORTS,
+    initialSort: "order",
+  });
 
   const handleDelete = async (item: AdminCourse) => {
     if (!window.confirm(`Delete "${item.name}"? This cannot be undone.`)) return;
@@ -28,16 +69,9 @@ export function CourseTable({ items }: { items: AdminCourse[] }) {
     }
   };
 
-  if (items.length === 0) {
-    return (
-      <p className="text-sm text-gray-500 dark:text-gray-400">
-        Nothing here yet — click &quot;New&quot; to create the first one.
-      </p>
-    );
-  }
-
   return (
     <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
+      <AdminTableToolbar state={table} sortOptions={SORTS} placeholder="Cari mata kuliah..." />
       <div className="overflow-x-auto">
         <Table>
           <TableHeader className="border-b border-gray-100 dark:border-gray-800">
@@ -60,7 +94,10 @@ export function CourseTable({ items }: { items: AdminCourse[] }) {
             </TableRow>
           </TableHeader>
           <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
-            {items.map((item) => (
+            {table.visibleItems.length === 0 && (
+              <AdminTableEmptyRow colSpan={3} filtered={Boolean(table.query)} />
+            )}
+            {table.visibleItems.map((item) => (
               <TableRow key={item.id}>
                 <TableCell className="px-5 py-4 text-sm font-medium text-gray-800 dark:text-white/90">
                   <span className="mr-2">{item.name}</span>
@@ -72,9 +109,17 @@ export function CourseTable({ items }: { items: AdminCourse[] }) {
                   <Badge size="sm" color={item.published ? "success" : "warning"}>
                     {item.published ? "Published" : "Draft"}
                   </Badge>
+                  <p className="mt-1 text-xs text-gray-500">{item.materialCount || 0} materi</p>
                 </TableCell>
                 <TableCell className="px-5 py-4">
                   <div className="flex items-center justify-end gap-1">
+                    <Link
+                      href={`/admin-ifa/courses/${encodeURIComponent(item.id)}/materials`}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-brand-600 dark:text-gray-400 dark:hover:bg-white/5"
+                      title="Kelola materi"
+                    >
+                      <BookOpen className="size-4" />
+                    </Link>
                     <Link
                       href={`/admin-ifa/courses/${encodeURIComponent(item.id)}/edit`}
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5"
@@ -98,6 +143,7 @@ export function CourseTable({ items }: { items: AdminCourse[] }) {
           </TableBody>
         </Table>
       </div>
+      <AdminTablePagination state={table} />
     </div>
   );
 }

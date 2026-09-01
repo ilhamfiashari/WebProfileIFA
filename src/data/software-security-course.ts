@@ -57,6 +57,9 @@ export type SoftwareSecurityMeeting = {
   readingScope?: string;
   /** Referensi eksternal tambahan (dipakai pada pertemuan yang belum mengikuti buku acuan, Pertemuan 14–16). */
   references?: SoftwareSecurityReferenceKey[];
+  customReferences?: { title: string; url: string }[];
+  releaseAt?: string;
+  materialUrl?: string;
 };
 
 export const softwareSecurityMeetings: SoftwareSecurityMeeting[] = [

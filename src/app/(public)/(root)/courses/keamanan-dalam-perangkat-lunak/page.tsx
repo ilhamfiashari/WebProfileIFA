@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { softwareSecurityMeetings } from "@/data/software-security-course";
 import {
-  formatSoftwareSecurityReleaseAt,
-  isSoftwareSecurityMeetingReleased,
-} from "@/data/software-security-schedule";
+  formatManagedReleaseAt,
+  getManagedSoftwareSecurityMeetings,
+  isManagedMeetingReleased,
+} from "@/lib/managed-software-security";
 import { AnimatedSection } from "../../../_components/common/animated-section";
 import { ClientPageWrapper } from "../../../_components/common/client-page-wrapper";
 import { Icons } from "../../../_components/common/icons";
@@ -20,7 +20,8 @@ export const metadata: Metadata = {
     "Rencana materi Keamanan dalam Perangkat Lunak untuk 16 pertemuan, lengkap dengan slide dan deskripsi tiap pertemuan.",
 };
 
-export default function SoftwareSecurityCoursePage() {
+export default async function SoftwareSecurityCoursePage() {
+  const meetings = await getManagedSoftwareSecurityMeetings();
   return (
     <ClientPageWrapper>
       <main className="teaching-history-page mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
@@ -105,8 +106,8 @@ export default function SoftwareSecurityCoursePage() {
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            {softwareSecurityMeetings.map((meeting) => {
-              const released = isSoftwareSecurityMeetingReleased(meeting.number);
+            {meetings.map((meeting) => {
+              const released = isManagedMeetingReleased(meeting);
 
               return (
                 <article
@@ -131,9 +132,7 @@ export default function SoftwareSecurityCoursePage() {
                           )}
                         >
                           <Icons.clock className="h-3 w-3" />
-                          {released
-                            ? "Terbuka"
-                            : `Terkunci · ${formatSoftwareSecurityReleaseAt(meeting.number)}`}
+                          {released ? "Terbuka" : `Terkunci · ${formatManagedReleaseAt(meeting)}`}
                         </span>
                       </div>
                       <h3 className="mt-1 text-lg font-bold leading-snug text-foreground">

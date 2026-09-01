@@ -7,8 +7,7 @@ import { buttonVariants } from "../ui/button";
 
 export default function CourseCard({ course }: { course: CourseEntry }) {
   const classification = course.classification === "Wajib" ? "Wajib" : "Pilihan";
-  const hasMaterials =
-    course.name.trim().toLocaleLowerCase("id-ID") === "keamanan dalam perangkat lunak";
+  const hasMaterials = Boolean(course.hasMaterials);
 
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-background transition-all hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg">
@@ -54,7 +53,11 @@ export default function CourseCard({ course }: { course: CourseEntry }) {
 
         {hasMaterials && (
           <Link
-            href="/courses/keamanan-dalam-perangkat-lunak"
+            href={
+              course.name.trim().toLocaleLowerCase("id-ID") === "keamanan dalam perangkat lunak"
+                ? "/courses/keamanan-dalam-perangkat-lunak"
+                : `/courses/materials/${encodeURIComponent(course.id)}`
+            }
             className={buttonVariants({ className: "mt-1 w-full gap-2 rounded-lg" })}
           >
             <Icons.course className="h-4 w-4" />

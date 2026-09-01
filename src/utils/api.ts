@@ -81,6 +81,26 @@ type ApiCourse = {
   description: string | null;
   image: string | null;
   classification?: "Wajib" | "Pilihan" | null;
+  materialCount?: number;
+  hasMaterials?: boolean;
+};
+
+export type CourseMaterialEntry = {
+  id: string;
+  courseId: string;
+  meetingNumber: number;
+  phase: string | null;
+  title: string;
+  overview: string;
+  objectives: string;
+  topics: string;
+  activity: string;
+  deliverable: string;
+  assessment: string;
+  readingScope: string | null;
+  references: string;
+  materialUrl: string | null;
+  releaseAt: string | null;
 };
 
 type ApiCertification = {
@@ -257,6 +277,12 @@ export async function getCourses(): Promise<CourseEntry[]> {
           course.classification || (requiredCourseNames.has(normalizedName) ? "Wajib" : "Pilihan"),
       };
     });
+}
+
+export async function getCourseMaterials(courseId: string): Promise<CourseMaterialEntry[] | null> {
+  return apiFetch<CourseMaterialEntry[]>(
+    `/course-materials/course/${encodeURIComponent(courseId)}`,
+  );
 }
 
 export async function getCertifications(): Promise<CertificationEntry[]> {

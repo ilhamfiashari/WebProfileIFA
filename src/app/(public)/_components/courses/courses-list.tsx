@@ -17,7 +17,7 @@ type SortOption =
   | "elective-first";
 
 function hasMaterials(course: CourseEntry) {
-  return course.name.trim().toLocaleLowerCase("id-ID") === "keamanan dalam perangkat lunak";
+  return Boolean(course.hasMaterials);
 }
 
 export default function CoursesList({ courses }: { courses: CourseEntry[] }) {
@@ -139,7 +139,9 @@ export default function CoursesList({ courses }: { courses: CourseEntry[] }) {
       ) : (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border py-20 text-center">
           <Icons.search className="mb-4 h-10 w-10 text-muted-foreground" />
-          <h3 className="mb-2 text-lg font-semibold text-foreground">Mata kuliah tidak ditemukan</h3>
+          <h3 className="mb-2 text-lg font-semibold text-foreground">
+            Mata kuliah tidak ditemukan
+          </h3>
           <p className="max-w-md px-6 text-sm text-muted-foreground">
             Coba gunakan nama atau kata kunci mata kuliah yang berbeda.
           </p>

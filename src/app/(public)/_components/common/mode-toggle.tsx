@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useTheme } from "next-themes";
 
 import { Icons } from "./icons";
+import { useTheme } from "./theme-provider";
 import { Button } from "../ui/button";
 import {
   DropdownMenu,
