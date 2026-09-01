@@ -36,6 +36,7 @@ Defaults expected by the script:
 - Frontend source: `/var/www/WebProfileIFA/frontend-source`
 - Frontend runtime: `/var/www/WebProfileIFA/frontend-standalone`
 - Backend environment: `/etc/webprofile/backend.env`
+- Frontend environment: `/etc/webprofile/frontend.env` (optional unless OAuth is enabled)
 - Git branch: `main`
 
 Any default can be overridden for a different server layout:
@@ -74,6 +75,31 @@ SMTP_FROM="WebProfileIFA <admin@example.com>"
 The environment file must remain owned by `root:webprofile` with mode `640`.
 For Google or Google Workspace SMTP, use an app password when the organization
 allows it; never store the account's normal password in this file.
+
+## Google OAuth login
+
+The backend only verifies Google ID tokens, so add the OAuth client ID to
+`/etc/webprofile/backend.env`:
+
+```dotenv
+GOOGLE_OAUTH_CLIENT_ID="your-client-id.apps.googleusercontent.com"
+```
+
+The frontend performs the authorization-code exchange. Store its server-only
+configuration in `/etc/webprofile/frontend.env`:
+
+```dotenv
+GOOGLE_OAUTH_CLIENT_ID="your-client-id.apps.googleusercontent.com"
+GOOGLE_OAUTH_CLIENT_SECRET="your-client-secret"
+GOOGLE_OAUTH_REDIRECT_URI="https://ilhamfirmanashari.my.id/api/auth/google/callback"
+USER_SESSION_SECRET="replace-with-at-least-48-random-bytes"
+SUPERADMIN_EMAIL="firman.ashari@if.itera.ac.id"
+ALLOWED_MATERIAL_EMAIL_DOMAIN="if.itera.ac.id"
+```
+
+Keep both environment files outside Git, owned by `root:webprofile`, and mode
+`640`. After editing the frontend unit or either environment file, run
+`systemctl daemon-reload` and restart the affected service.
 
 Before reloading Nginx, always run:
 

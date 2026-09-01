@@ -9,6 +9,7 @@ Type=simple
 User=webprofile
 Group=webprofile
 WorkingDirectory=/var/www/WebProfileIFA/frontend-standalone
+EnvironmentFile=-/etc/webprofile/frontend.env
 Environment=NODE_ENV=production
 Environment=API_URL=http://127.0.0.1:3000/api
 Environment=NEXT_PUBLIC_SITE_URL=https://ilhamfirmanashari.my.id

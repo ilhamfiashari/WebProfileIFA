@@ -9,6 +9,7 @@ import * as bcrypt from 'bcryptjs';
 import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { PasswordResetMailer } from './password-reset-mailer';
+import { verifyGoogleIdToken } from './google-token-verifier';
 
 // This must be a real cost-12 hash. An invalid hash returns immediately and
 // leaks whether a username exists through a large response-time difference.
@@ -181,6 +182,55 @@ export class AuthService {
     });
 
     return { success: true };
+  }
+
+  /**
+   * Alternative to password login for the single admin account: verifies a
+   * Google id_token independently (never trusts the frontend's parsed
+   * claims) and only issues a session if it belongs to ADMIN_EMAIL. This is
+   * additive — the username/password flow above is untouched.
+   */
+  async loginWithGoogle(idToken: string) {
+    const configuredEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+    if (!configuredEmail) {
+      throw new UnauthorizedException('Invalid Google account');
+    }
+
+    let identity: { email: string; emailVerified: boolean };
+    try {
+      identity = await verifyGoogleIdToken(idToken);
+    } catch (error) {
+      this.logger.warn(
+        'Google id_token verification failed',
+        error instanceof Error ? error.message : undefined,
+      );
+      throw new UnauthorizedException('Invalid Google account');
+    }
+
+    if (
+      !identity.emailVerified ||
+      identity.email.trim().toLowerCase() !== configuredEmail
+    ) {
+      throw new UnauthorizedException('Invalid Google account');
+    }
+
+    const admin = await this.prisma.adminUser.findFirst({
+      orderBy: { createdAt: 'asc' },
+    });
+    if (!admin) {
+      throw new UnauthorizedException('Invalid Google account');
+    }
+
+    const accessToken = await this.jwtService.signAsync({
+      sub: admin.id,
+      username: admin.username,
+      tokenVersion: admin.tokenVersion,
+    });
+
+    return {
+      accessToken,
+      user: { id: admin.id, username: admin.username },
+    };
   }
 
   private createPasswordResetUrl(token: string): string {
