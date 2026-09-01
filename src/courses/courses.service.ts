@@ -32,15 +32,30 @@ export class CoursesService {
     }
   }
 
-  findPublished() {
-    return this.prisma.course.findMany({
+  async findPublished() {
+    const courses = await this.prisma.course.findMany({
       where: { published: true },
       orderBy: { order: 'asc' },
+      include: {
+        _count: { select: { materials: { where: { published: true } } } },
+      },
     });
+    return courses.map(({ _count, ...course }) => ({
+      ...course,
+      materialCount: _count.materials,
+      hasMaterials: _count.materials > 0,
+    }));
   }
 
-  findAll() {
-    return this.prisma.course.findMany({ orderBy: { order: 'asc' } });
+  async findAll() {
+    const courses = await this.prisma.course.findMany({
+      orderBy: { order: 'asc' },
+      include: { _count: { select: { materials: true } } },
+    });
+    return courses.map(({ _count, ...course }) => ({
+      ...course,
+      materialCount: _count.materials,
+    }));
   }
 
   async findOneAny(id: string) {

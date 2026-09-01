@@ -14,6 +14,8 @@ import { ExperienceModule } from './experience/experience.module';
 import { CoursesModule } from './courses/courses.module';
 import { CertificationsModule } from './certifications/certifications.module';
 import { ScheduleActivitiesModule } from './schedule-activities/schedule-activities.module';
+import { VisitorsModule } from './visitors/visitors.module';
+import { CourseMaterialsModule } from './course-materials/course-materials.module';
 
 @Module({
   imports: [
@@ -29,6 +31,8 @@ import { ScheduleActivitiesModule } from './schedule-activities/schedule-activit
     CoursesModule,
     CertificationsModule,
     ScheduleActivitiesModule,
+    VisitorsModule,
+    CourseMaterialsModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

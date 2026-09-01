@@ -84,18 +84,44 @@ model Experience {
 }
 
 model Course {
-  id             String   @id @default(cuid())
-  name           String   @unique
+  id             String           @id @default(cuid())
+  name           String           @unique
   code           String?
   semester       String?
   institution    String?
   description    String?
   image          String?
-  classification String   @default("Pilihan")
-  order          Int      @default(0)
-  published      Boolean  @default(true)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  classification String           @default("Pilihan")
+  order          Int              @default(0)
+  published      Boolean          @default(true)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  materials      CourseMaterial[]
+}
+
+model CourseMaterial {
+  id            String    @id @default(cuid())
+  courseId      String
+  course        Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  meetingNumber Int
+  phase         String?
+  title         String
+  overview      String    @default("")
+  objectives    String    @default("")
+  topics        String    @default("")
+  activity      String    @default("")
+  deliverable   String    @default("")
+  assessment    String    @default("")
+  readingScope  String?
+  references    String    @default("")
+  materialUrl   String?
+  releaseAt     DateTime?
+  published     Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([courseId, meetingNumber])
+  @@index([courseId, published, meetingNumber])
 }
 
 model Certification {
@@ -134,6 +160,26 @@ model ContactMessage {
   email     String
   message   String
   createdAt DateTime @default(now())
+}
+
+model VisitorVisit {
+  id          String   @id @default(cuid())
+  ipAddress   String
+  countryCode String?
+  country     String?
+  region      String?
+  city        String?
+  latitude    Float?
+  longitude   Float?
+  timezone    String?
+  path        String
+  referrer    String?
+  userAgent   String?
+  visitedAt   DateTime @default(now())
+
+  @@index([visitedAt])
+  @@index([ipAddress])
+  @@index([path])
 }
 
 model AdminUser {
