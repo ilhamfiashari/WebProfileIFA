@@ -1,0 +1,105 @@
+"use client";
+
+import { usePathname, useRouter } from "next/navigation";
+import * as React from "react";
+
+import { cn } from "../../_lib/utils";
+import { buttonVariants } from "../ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../ui/dropdown-menu";
+import { Icons } from "./icons";
+
+type CurrentUser = {
+  email: string;
+  name?: string;
+  picture?: string;
+  canDownloadMaterials: boolean;
+} | null;
+
+export function UserAuthMenu() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [user, setUser] = React.useState<CurrentUser>(null);
+  const [loaded, setLoaded] = React.useState(false);
+  const [loggingOut, setLoggingOut] = React.useState(false);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : { user: null }))
+      .then((data: { user: CurrentUser }) => {
+        if (!cancelled) setUser(data.user);
+      })
+      .catch(() => {
+        if (!cancelled) setUser(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      setUser(null);
+      setLoggingOut(false);
+      router.refresh();
+    }
+  };
+
+  if (!loaded) {
+    return <div className="h-9 w-[88px]" aria-hidden="true" />;
+  }
+
+  if (!user) {
+    const loginHref = `/api/auth/google/login?redirect_to=${encodeURIComponent(pathname || "/")}`;
+    return (
+      <a
+        href={loginHref}
+        className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-2 rounded-lg")}
+      >
+        <Icons.gmail className="h-4 w-4" />
+        Login
+      </a>
+    );
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent"
+        >
+          <Icons.user className="h-4 w-4" />
+          <span className="max-w-[9rem] truncate">{user.name || user.email}</span>
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel className="max-w-[16rem] truncate font-normal text-muted-foreground">
+          {user.email}
+        </DropdownMenuLabel>
+        {!user.canDownloadMaterials && (
+          <DropdownMenuLabel className="max-w-[16rem] whitespace-normal text-xs font-normal text-muted-foreground">
+            Gunakan akun @if.itera.ac.id untuk mengunduh materi.
+          </DropdownMenuLabel>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={handleLogout} disabled={loggingOut}>
+          {loggingOut ? "Logging out..." : "Logout"}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

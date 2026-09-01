@@ -13,6 +13,7 @@ import {
   getManagedSoftwareSecurityMeetings,
   isManagedMeetingReleased,
 } from "@/lib/managed-software-security";
+import { canBypassReleaseGate, canDownloadMaterials, getCurrentUser } from "@/lib/userSession";
 import { ClientPageWrapper } from "../../../../../_components/common/client-page-wrapper";
 import { Icons } from "../../../../../_components/common/icons";
 import { buttonVariants } from "../../../../../_components/ui/button";
@@ -22,7 +23,9 @@ type MeetingPageProps = {
   params: Promise<{ meeting: string }>;
 };
 
-export const revalidate = 60;
+// This page reads the visitor's session (via getCurrentUser) to decide what to
+// show, so it can no longer be a statically generated/ISR'd page — Next.js
+// renders it dynamically per-request once a dynamic function is used.
 
 export function generateStaticParams() {
   return Array.from({ length: 16 }, (_, index) => ({ meeting: String(index + 1) }));
@@ -52,9 +55,13 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
   const previousMeeting = meetingIndex > 0 ? meetings[meetingIndex - 1] : undefined;
   const nextMeeting = meetingIndex < meetings.length - 1 ? meetings[meetingIndex + 1] : undefined;
 
-  const released = isManagedMeetingReleased(meeting);
+  const user = await getCurrentUser();
+  const entitled = canDownloadMaterials(user);
+  const released = isManagedMeetingReleased(meeting) || canBypassReleaseGate(user);
   const slideAvailable = released && (await slideFileExists(meeting.number));
   const releaseLabel = formatManagedReleaseAt(meeting);
+  const currentPath = `/courses/keamanan-dalam-perangkat-lunak/pertemuan/${meeting.number}`;
+  const loginHref = `/api/auth/google/login?redirect_to=${encodeURIComponent(currentPath)}`;
 
   return (
     <ClientPageWrapper>
@@ -111,7 +118,18 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
                 <Icons.download className="h-4 w-4" />
                 Unduh Deskripsi Pertemuan
               </a>
-              {released && meeting.materialUrl ? (
+              {!entitled ? (
+                <a
+                  href={loginHref}
+                  className={cn(
+                    buttonVariants({ size: "lg", variant: "outline" }),
+                    "gap-2 rounded-xl",
+                  )}
+                >
+                  <Icons.user className="h-4 w-4" />
+                  {user ? "Ganti Akun untuk Mengakses Materi" : "Login untuk Mengakses Materi"}
+                </a>
+              ) : released && meeting.materialUrl ? (
                 <a
                   href={meeting.materialUrl}
                   target="_blank"
@@ -150,7 +168,15 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
                 </span>
               )}
             </div>
-            {!released && (
+            {!entitled && (
+              <p className="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
+                <Icons.user className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                {user
+                  ? `Akun ${user.email} tidak memiliki akses. Gunakan akun @if.itera.ac.id.`
+                  : "Login dengan akun @if.itera.ac.id untuk mengakses materi dan slide."}
+              </p>
+            )}
+            {entitled && !released && (
               <p className="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
                 <Icons.clock className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                 Slide PDF pertemuan ini akan terbuka pada {releaseLabel}.

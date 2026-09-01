@@ -1,5 +1,6 @@
 import GridShape from "@/components/common/GridShape";
 import Image from "next/image";
+import { Suspense } from "react";
 import { LoginForm } from "./LoginForm";
 
 export const metadata = {
@@ -13,7 +14,9 @@ export default function LoginAdminPage() {
       <div className="relative flex h-screen w-full flex-col lg:flex-row">
         <div className="flex w-full flex-col justify-center px-6 lg:w-1/2">
           <div className="mx-auto w-full max-w-md">
-            <LoginForm />
+            <Suspense fallback={null}>
+              <LoginForm />
+            </Suspense>
           </div>
         </div>
         <div className="hidden w-full items-center bg-brand-950 dark:bg-white/5 lg:grid lg:w-1/2">

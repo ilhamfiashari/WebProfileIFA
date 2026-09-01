@@ -1,11 +1,28 @@
 import { getManagedSoftwareSecurityMeetings } from "@/lib/managed-software-security";
 import { buildSoftwareSecurityMeetingHtml } from "@/lib/software-security-html";
+import { canDownloadMaterials, getCurrentUser } from "@/lib/userSession";
+import type { NextRequest } from "next/server";
 
 type DownloadRouteContext = {
   params: Promise<{ meeting: string }>;
 };
 
-export async function GET(_request: Request, { params }: DownloadRouteContext) {
+export async function GET(request: NextRequest, { params }: DownloadRouteContext) {
+  const user = await getCurrentUser();
+  if (!user) {
+    const loginUrl = new URL("/api/auth/google/login", request.url);
+    loginUrl.searchParams.set(
+      "redirect_to",
+      `${request.nextUrl.pathname}${request.nextUrl.search}`,
+    );
+    return Response.redirect(loginUrl, 307);
+  }
+  if (!canDownloadMaterials(user)) {
+    return new Response("Materi hanya dapat diunduh dengan akun @if.itera.ac.id.", {
+      status: 403,
+    });
+  }
+
   const { meeting: meetingParam } = await params;
   const meetings = await getManagedSoftwareSecurityMeetings();
   const meeting = meetings.find((item) => item.number === Number(meetingParam));

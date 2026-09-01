@@ -1,0 +1,110 @@
+import { setAdminSessionCookie } from "@/lib/adminAuth";
+import {
+  type GoogleProfile,
+  OAUTH_STATE_COOKIE,
+  exchangeGoogleAuthorizationCode,
+  verifyGoogleIdToken,
+  verifyOAuthState,
+} from "@/lib/googleOAuth";
+import {
+  USER_SESSION_COOKIE,
+  USER_SESSION_MAX_AGE_SECONDS,
+  signUserSession,
+} from "@/lib/userSession";
+import { type NextRequest, NextResponse } from "next/server";
+
+const API_URL = process.env.API_URL || "http://localhost:3000/api";
+
+function clearOAuthStateCookie(response: NextResponse) {
+  response.cookies.set(OAUTH_STATE_COOKIE, "", {
+    path: "/api/auth/google",
+    maxAge: 0,
+  });
+  return response;
+}
+
+export async function GET(request: NextRequest) {
+  const { searchParams } = request.nextUrl;
+  const code = searchParams.get("code");
+  const stateParam = searchParams.get("state");
+  const oauthError = searchParams.get("error");
+  const stateCookie = request.cookies.get(OAUTH_STATE_COOKIE)?.value;
+
+  const redirectTo = (path: string) =>
+    clearOAuthStateCookie(NextResponse.redirect(new URL(path, request.url)));
+
+  if (oauthError || !code || !stateParam) {
+    return redirectTo("/?login_error=google");
+  }
+
+  const state = await verifyOAuthState(stateParam);
+  if (!state || !stateCookie || state.nonce !== stateCookie) {
+    return redirectTo("/?login_error=google");
+  }
+
+  const deniedDestination =
+    state.intent === "admin" ? "/login-admin-ifa?error=google_denied" : "/?login_error=google";
+
+  let idToken: string;
+  try {
+    ({ idToken } = await exchangeGoogleAuthorizationCode(code));
+  } catch (error) {
+    console.error("Google authorization code exchange failed:", error);
+    return redirectTo(deniedDestination);
+  }
+
+  let profile: GoogleProfile;
+  try {
+    profile = await verifyGoogleIdToken(idToken);
+  } catch (error) {
+    console.error("Google id_token verification failed:", error);
+    return redirectTo(deniedDestination);
+  }
+
+  if (!profile.emailVerified) {
+    return redirectTo(deniedDestination);
+  }
+
+  if (state.intent === "admin") {
+    let backendRes: Response;
+    try {
+      backendRes = await fetch(`${API_URL}/auth/admin-google-login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken }),
+      });
+    } catch (error) {
+      console.error("Failed to reach backend admin-google-login endpoint:", error);
+      return redirectTo(deniedDestination);
+    }
+
+    if (!backendRes.ok) {
+      return redirectTo(deniedDestination);
+    }
+
+    const data = await backendRes.json();
+    const response = clearOAuthStateCookie(
+      NextResponse.redirect(new URL(state.redirectTo, request.url)),
+    );
+    setAdminSessionCookie(response, data.accessToken);
+    return response;
+  }
+
+  const sessionToken = await signUserSession({
+    email: profile.email,
+    name: profile.name,
+    picture: profile.picture,
+  });
+
+  const response = clearOAuthStateCookie(
+    NextResponse.redirect(new URL(state.redirectTo, request.url)),
+  );
+  response.cookies.set(USER_SESSION_COOKIE, sessionToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: USER_SESSION_MAX_AGE_SECONDS,
+  });
+  return response;
+}

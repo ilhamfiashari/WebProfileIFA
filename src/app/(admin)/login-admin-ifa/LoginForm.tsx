@@ -6,11 +6,13 @@ import { PasswordField } from "@/components/form/input/PasswordField";
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 export function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const googleDenied = searchParams.get("error") === "google_denied";
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -80,11 +82,29 @@ export function LoginForm() {
             required
           />
         </div>
+        {googleDenied && !error && (
+          <Alert
+            variant="error"
+            title="Akun Google ditolak"
+            message="Akun Google tersebut tidak memiliki akses admin."
+          />
+        )}
         {error && <Alert variant="error" title="Couldn't sign in" message={error} />}
         <Button type="submit" className="w-full" size="sm" loading={submitting}>
           Sign in
         </Button>
       </form>
+      <div className="mt-5 flex items-center gap-3">
+        <span className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
+        <span className="text-xs text-gray-400">atau</span>
+        <span className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
+      </div>
+      <a
+        href="/api/auth/google/login?intent=admin&redirect_to=/admin-ifa"
+        className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-medium text-gray-700 ring-1 ring-inset ring-gray-300 transition hover:bg-gray-50 dark:text-gray-300 dark:ring-gray-700 dark:hover:bg-white/3"
+      >
+        Login dengan Google
+      </a>
     </div>
   );
 }

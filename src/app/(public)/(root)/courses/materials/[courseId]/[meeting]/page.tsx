@@ -1,13 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { canBypassReleaseGate, canDownloadMaterials, getCurrentUser } from "@/lib/userSession";
+import { getCourseMaterials, getCourses } from "@/utils/api";
 import { ClientPageWrapper } from "../../../../../_components/common/client-page-wrapper";
 import { Icons } from "../../../../../_components/common/icons";
 import { buttonVariants } from "../../../../../_components/ui/button";
 import { cn } from "../../../../../_lib/utils";
-import { getCourseMaterials, getCourses } from "@/utils/api";
 
-export const revalidate = 60;
+// Reads the visitor's session to decide whether to include the real
+// materialUrl in the response, so this page can no longer be statically
+// revalidated on a timer — see the plan's rendering note.
 
 const lines = (value: string) =>
   value
@@ -21,11 +24,18 @@ export default async function CourseMaterialPublicPage({
   params: Promise<{ courseId: string; meeting: string }>;
 }) {
   const { courseId, meeting } = await params;
-  const [courses, materials] = await Promise.all([getCourses(), getCourseMaterials(courseId)]);
+  const [courses, materials, user] = await Promise.all([
+    getCourses(),
+    getCourseMaterials(courseId),
+    getCurrentUser(),
+  ]);
   const course = courses.find((item) => item.id === courseId);
   const material = materials?.find((item) => item.meetingNumber === Number(meeting));
   if (!course || !material) notFound();
-  const released = !material.releaseAt || new Date(material.releaseAt) <= new Date();
+  const entitled = canDownloadMaterials(user);
+  const released =
+    !material.releaseAt || new Date(material.releaseAt) <= new Date() || canBypassReleaseGate(user);
+  const currentPath = `/courses/materials/${encodeURIComponent(courseId)}/${meeting}`;
 
   return (
     <ClientPageWrapper>
@@ -44,7 +54,7 @@ export default async function CourseMaterialPublicPage({
           {material.overview && (
             <p className="mt-4 leading-relaxed text-muted-foreground">{material.overview}</p>
           )}
-          {released && material.materialUrl && (
+          {released && material.materialUrl && entitled && (
             <a
               href={material.materialUrl}
               target="_blank"
@@ -54,6 +64,22 @@ export default async function CourseMaterialPublicPage({
               <Icons.externalLink className="h-4 w-4" />
               Buka Materi
             </a>
+          )}
+          {released && material.materialUrl && !entitled && (
+            <div className="mt-6">
+              <a
+                href={`/api/auth/google/login?redirect_to=${encodeURIComponent(currentPath)}`}
+                className={cn(buttonVariants(), "gap-2 rounded-lg")}
+              >
+                <Icons.user className="h-4 w-4" />
+                {user ? "Ganti Akun untuk Mengakses Materi" : "Login untuk Mengakses Materi"}
+              </a>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {user
+                  ? `Akun ${user.email} tidak memiliki akses. Gunakan akun @if.itera.ac.id.`
+                  : "Materi hanya dapat diakses dengan akun @if.itera.ac.id."}
+              </p>
+            </div>
           )}
         </header>
 

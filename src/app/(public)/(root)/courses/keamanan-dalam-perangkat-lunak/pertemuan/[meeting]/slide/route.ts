@@ -1,11 +1,13 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import type { NextRequest } from "next/server";
 
 import {
   formatManagedReleaseAt,
   getManagedSoftwareSecurityMeetings,
   isManagedMeetingReleased,
 } from "@/lib/managed-software-security";
+import { canBypassReleaseGate, canDownloadMaterials, getCurrentUser } from "@/lib/userSession";
 
 const MATERIALS_DIR = path.join(process.cwd(), "materials", "software-security");
 
@@ -13,7 +15,22 @@ type SlideRouteContext = {
   params: Promise<{ meeting: string }>;
 };
 
-export async function GET(_request: Request, { params }: SlideRouteContext) {
+export async function GET(request: NextRequest, { params }: SlideRouteContext) {
+  const user = await getCurrentUser();
+  if (!user) {
+    const loginUrl = new URL("/api/auth/google/login", request.url);
+    loginUrl.searchParams.set(
+      "redirect_to",
+      `${request.nextUrl.pathname}${request.nextUrl.search}`,
+    );
+    return Response.redirect(loginUrl, 307);
+  }
+  if (!canDownloadMaterials(user)) {
+    return new Response("Materi hanya dapat diunduh dengan akun @if.itera.ac.id.", {
+      status: 403,
+    });
+  }
+
   const { meeting: meetingParam } = await params;
   const meetings = await getManagedSoftwareSecurityMeetings();
   const meeting = meetings.find((item) => item.number === Number(meetingParam));
@@ -22,7 +39,7 @@ export async function GET(_request: Request, { params }: SlideRouteContext) {
     return new Response("Materi tidak ditemukan.", { status: 404 });
   }
 
-  if (!isManagedMeetingReleased(meeting)) {
+  if (!isManagedMeetingReleased(meeting) && !canBypassReleaseGate(user)) {
     return new Response(
       `Materi Pertemuan ${meeting.number} belum dibuka. Materi akan tersedia mulai ${formatManagedReleaseAt(meeting)}.`,
       { status: 403 },

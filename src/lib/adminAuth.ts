@@ -1,6 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import type { NextResponse } from "next/server";
 import { ADMIN_COOKIE } from "./adminCookie";
 
 export { ADMIN_COOKIE };
@@ -35,4 +36,35 @@ export async function requireAdminUser(): Promise<AdminUser> {
   const user = await getAdminUser();
   if (!user) redirect("/login-admin-ifa");
   return user;
+}
+
+function readJwtExpirySeconds(token: string): number | null {
+  try {
+    const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64").toString("utf-8"));
+    if (typeof payload.exp !== "number") return null;
+    return Math.max(60, payload.exp - Math.floor(Date.now() / 1000));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Sets the admin session cookie from a backend-issued JWT. Shared by the
+ * password login route and the "Login dengan Google" callback so both stay
+ * identical. SameSite=Lax (not Strict) is required here: the Google path sets
+ * this cookie on the response that redirects back from the OAuth callback,
+ * and a Strict cookie is not reliably sent on the follow-up navigation to
+ * /admin-ifa because the browser still considers that redirect chain
+ * cross-site (it passed through accounts.google.com). CSRF protection for
+ * mutations comes from isTrustedMutation()'s Origin/Referer check, not from
+ * this attribute.
+ */
+export function setAdminSessionCookie(response: NextResponse, accessToken: string): void {
+  response.cookies.set(ADMIN_COOKIE, accessToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: readJwtExpirySeconds(accessToken) ?? 60 * 60 * 2,
+  });
 }

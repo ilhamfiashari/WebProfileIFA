@@ -1,18 +1,8 @@
-import { ADMIN_COOKIE } from "@/lib/adminAuth";
+import { setAdminSessionCookie } from "@/lib/adminAuth";
 import { isTrustedMutation } from "@/lib/sameOrigin";
 import { type NextRequest, NextResponse } from "next/server";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
-
-function readJwtExpirySeconds(token: string): number | null {
-  try {
-    const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64").toString("utf-8"));
-    if (typeof payload.exp !== "number") return null;
-    return Math.max(60, payload.exp - Math.floor(Date.now() / 1000));
-  } catch {
-    return null;
-  }
-}
 
 export async function POST(request: NextRequest) {
   if (!isTrustedMutation(request)) {
@@ -46,14 +36,6 @@ export async function POST(request: NextRequest) {
 
   const data = await backendRes.json();
   const response = NextResponse.json({ success: true, username: data.user.username });
-
-  response.cookies.set(ADMIN_COOKIE, data.accessToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/",
-    maxAge: readJwtExpirySeconds(data.accessToken) ?? 60 * 60 * 2,
-  });
-
+  setAdminSessionCookie(response, data.accessToken);
   return response;
 }
