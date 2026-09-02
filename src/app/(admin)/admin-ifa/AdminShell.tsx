@@ -20,7 +20,7 @@ export function AdminShell({ username, children }: { username: string; children:
       <AppSidebar />
       <Backdrop />
       <div
-        className={`min-w-0 flex-1 overflow-x-hidden transition-all duration-300 ease-in-out ${mainContentMargin}`}
+        className={`min-w-0 flex-1 overflow-x-clip transition-all duration-300 ease-in-out ${mainContentMargin}`}
       >
         <AppHeader username={username} />
         <div className="mx-auto w-full min-w-0 max-w-(--breakpoint-2xl) p-4 md:p-6">{children}</div>
