@@ -34,7 +34,7 @@ export const metadata: Metadata = {
 
 function SectionHeading({ title, description }: { title: string; description: string }) {
   return (
-    <div className="mx-auto flex max-w-[58rem] flex-col items-center space-y-4 text-center">
+    <div className="mx-auto flex max-w-232 flex-col items-center space-y-4 text-center">
       <AnimatedText as="h2" className="font-heading text-3xl leading-[1.1] sm:text-3xl md:text-6xl">
         {title}
       </AnimatedText>
@@ -108,7 +108,7 @@ export default async function IndexPage() {
   return (
     <ClientPageWrapper>
       <section className="relative space-y-6 pb-8 pt-6 mb-0 md:pb-12 md:py-20 lg:py-32 h-screen flex items-center">
-        <div className="container flex max-w-[64rem] flex-col items-center gap-4 text-center -mt-20">
+        <div className="container flex max-w-256 flex-col items-center gap-4 text-center -mt-20">
           <Image
             src="/images/logo.png"
             height={400}
@@ -132,7 +132,7 @@ export default async function IndexPage() {
           >
             Informatics Lecturer
           </AnimatedText>
-          <div className="mt-4 max-w-[42rem] text-center">
+          <div className="mt-4 max-w-168 text-center">
             <p className="leading-normal text-muted-foreground text-sm sm:text-base">
               Informatics lecturer at Institut Teknologi Sumatera (ITERA), working on cybersecurity,
               IoT, and web/mobile development.

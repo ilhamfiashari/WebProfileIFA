@@ -86,7 +86,7 @@ export default async function AdminDashboardPage() {
   const publishedProjects = projects.filter((p) => p.published).length;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 max-w-full flex-col gap-6">
       <div>
         <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">Dashboard</h1>
         <p className="text-sm text-gray-500 dark:text-gray-400">Overview of your site content.</p>

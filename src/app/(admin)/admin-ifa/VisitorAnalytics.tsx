@@ -2,10 +2,10 @@
 
 import type { VisitorAnalytics as VisitorAnalyticsData } from "@/lib/adminApi";
 import {
+  type AdminSortOption,
   AdminTableEmptyRow,
   AdminTablePagination,
   AdminTableToolbar,
-  type AdminSortOption,
   useAdminTable,
 } from "./_shared/AdminTableTools";
 
@@ -88,7 +88,7 @@ export function VisitorAnalytics({ data }: { data: VisitorAnalyticsData | null }
   const maxVisits = Math.max(1, ...data.daily.map((item) => item.visits));
 
   return (
-    <section id="visitor-analytics" className="space-y-6">
+    <section id="visitor-analytics" className="min-w-0 max-w-full space-y-6">
       <div>
         <h2 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
           Analitik pengunjung
@@ -121,15 +121,15 @@ export function VisitorAnalytics({ data }: { data: VisitorAnalyticsData | null }
         />
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
-        <div className="min-w-0 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3 md:p-6">
+      <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+        <div className="w-full min-w-0 max-w-full overflow-hidden rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3 md:p-6">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">
               Grafik kunjungan
             </h3>
             <span className="text-xs text-gray-400">{data.periodDays} hari terakhir</span>
           </div>
-          <div className="overflow-x-auto pb-2">
+          <div className="w-full max-w-full overflow-x-auto pb-2">
             <div className="flex h-64 min-w-180 items-end gap-1.5 border-b border-gray-200 pt-6 dark:border-gray-800">
               {data.daily.map((item, index) => {
                 const height = item.visits === 0 ? 2 : Math.max(8, (item.visits / maxVisits) * 100);
@@ -156,7 +156,7 @@ export function VisitorAnalytics({ data }: { data: VisitorAnalyticsData | null }
           </div>
         </div>
 
-        <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3 md:p-6">
+        <div className="w-full min-w-0 max-w-full overflow-hidden rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3 md:p-6">
           <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">
             Halaman teratas
           </h3>
@@ -165,9 +165,12 @@ export function VisitorAnalytics({ data }: { data: VisitorAnalyticsData | null }
           ) : (
             <div className="mt-4 space-y-3">
               {data.topPages.map((item) => (
-                <div key={item.path} className="flex items-center justify-between gap-4 text-sm">
+                <div
+                  key={item.path}
+                  className="flex min-w-0 items-center justify-between gap-4 text-sm"
+                >
                   <span
-                    className="min-w-0 truncate text-gray-600 dark:text-gray-300"
+                    className="block min-w-0 flex-1 truncate text-gray-600 dark:text-gray-300"
                     title={item.path}
                   >
                     {item.path}

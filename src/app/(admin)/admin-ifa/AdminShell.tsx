@@ -1,10 +1,10 @@
 "use client";
 
-import { ReactNode } from "react";
 import { useSidebar } from "@/context/SidebarContext";
 import AppHeader from "@/layout/AppHeader";
 import AppSidebar from "@/layout/AppSidebar";
 import Backdrop from "@/layout/Backdrop";
+import type { ReactNode } from "react";
 
 export function AdminShell({ username, children }: { username: string; children: ReactNode }) {
   const { isExpanded, isHovered, isMobileOpen } = useSidebar();
@@ -19,9 +19,11 @@ export function AdminShell({ username, children }: { username: string; children:
     <div className="min-h-screen w-full bg-gray-50 dark:bg-gray-900 xl:flex">
       <AppSidebar />
       <Backdrop />
-      <div className={`flex-1 transition-all duration-300 ease-in-out ${mainContentMargin}`}>
+      <div
+        className={`min-w-0 flex-1 overflow-x-hidden transition-all duration-300 ease-in-out ${mainContentMargin}`}
+      >
         <AppHeader username={username} />
-        <div className="mx-auto max-w-(--breakpoint-2xl) p-4 md:p-6">{children}</div>
+        <div className="mx-auto w-full min-w-0 max-w-(--breakpoint-2xl) p-4 md:p-6">{children}</div>
       </div>
     </div>
   );
