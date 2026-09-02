@@ -123,10 +123,10 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
                   href={loginHref}
                   className={cn(
                     buttonVariants({ size: "lg", variant: "outline" }),
-                    "gap-2 rounded-xl",
+                    "h-auto gap-2 rounded-xl whitespace-normal text-center",
                   )}
                 >
-                  <Icons.user className="h-4 w-4" />
+                  <Icons.user className="h-4 w-4 shrink-0" />
                   {user ? "Ganti Akun untuk Mengakses Materi" : "Login untuk Mengakses Materi"}
                 </a>
               ) : released && meeting.materialUrl ? (

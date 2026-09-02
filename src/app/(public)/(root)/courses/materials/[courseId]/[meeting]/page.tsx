@@ -69,9 +69,9 @@ export default async function CourseMaterialPublicPage({
             <div className="mt-6">
               <a
                 href={`/api/auth/google/login?redirect_to=${encodeURIComponent(currentPath)}`}
-                className={cn(buttonVariants(), "gap-2 rounded-lg")}
+                className={cn(buttonVariants(), "h-auto gap-2 rounded-lg whitespace-normal text-center")}
               >
-                <Icons.user className="h-4 w-4" />
+                <Icons.user className="h-4 w-4 shrink-0" />
                 {user ? "Ganti Akun untuk Mengakses Materi" : "Login untuk Mengakses Materi"}
               </a>
               <p className="mt-2 text-sm text-muted-foreground">
