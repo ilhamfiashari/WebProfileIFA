@@ -9,8 +9,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
   return (
     <div className="flex min-h-screen flex-col">
       <VisitorTracker />
-      <header className="sticky top-0 z-50 w-full">
-        <div className="absolute inset-0 -z-10 border-b border-border/60 bg-background/95 shadow-sm backdrop-blur supports-backdrop-filter:bg-background/80" />
+      <header className="sticky top-0 z-50 w-full border-b border-border/60 bg-background shadow-sm">
         <div className="container flex h-20 items-center justify-between py-6">
           <MainNav items={routesConfig.mainNav} moreItems={routesConfig.moreNav}>
             <div className="flex items-center gap-3">
