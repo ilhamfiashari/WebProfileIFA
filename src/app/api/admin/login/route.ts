@@ -1,5 +1,10 @@
 import { setAdminSessionCookie } from "@/lib/adminAuth";
 import { isTrustedMutation } from "@/lib/sameOrigin";
+import {
+  USER_SESSION_COOKIE,
+  USER_SESSION_MAX_AGE_SECONDS,
+  signUserSession,
+} from "@/lib/userSession";
 import { type NextRequest, NextResponse } from "next/server";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
@@ -37,5 +42,22 @@ export async function POST(request: NextRequest) {
   const data = await backendRes.json();
   const response = NextResponse.json({ success: true, username: data.user.username });
   setAdminSessionCookie(response, data.accessToken);
+
+  // The admin panel and the public site share one identity: signing into
+  // the admin panel also signs in the public session (gated course material
+  // uses ADMIN_EMAIL, the single admin account's known address), so it
+  // never needs a second login for the same person.
+  const adminEmail = process.env.ADMIN_EMAIL?.trim();
+  if (adminEmail) {
+    const sessionToken = await signUserSession({ email: adminEmail });
+    response.cookies.set(USER_SESSION_COOKIE, sessionToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: USER_SESSION_MAX_AGE_SECONDS,
+    });
+  }
+
   return response;
 }
