@@ -8,6 +8,7 @@ import {
   DocsIcon,
   FolderIcon,
   GridIcon,
+  GroupIcon,
   HorizontaLDots,
   ListIcon,
   PageIcon,
@@ -37,6 +38,7 @@ const navItems: NavItem[] = [
   { icon: <CalenderIcon />, name: "Schedule", path: "/admin-ifa/schedule" },
   { icon: <CheckCircleIcon />, name: "Certifications", path: "/admin-ifa/certifications" },
   { icon: <ChatIcon />, name: "Messages", path: "/admin-ifa/messages" },
+  { icon: <GroupIcon />, name: "Site Users", path: "/admin-ifa/site-users" },
   { icon: <UserCircleIcon />, name: "Settings", path: "/admin-ifa/settings" },
 ];
 

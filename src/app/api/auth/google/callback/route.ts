@@ -1,4 +1,5 @@
 import { setAdminSessionCookie } from "@/lib/adminAuth";
+import { getClientIp } from "@/lib/clientIp";
 import {
   type GoogleProfile,
   OAUTH_STATE_COOKIE,
@@ -7,6 +8,7 @@ import {
   verifyOAuthState,
 } from "@/lib/googleOAuth";
 import { getPublicOrigin } from "@/lib/sameOrigin";
+import { trackSiteUserLogin } from "@/lib/siteUserTracking";
 import {
   USER_SESSION_COOKIE,
   USER_SESSION_MAX_AGE_SECONDS,
@@ -27,7 +29,12 @@ function clearOAuthStateCookie(response: NextResponse) {
 // The admin panel and the public site share one identity: signing into
 // either one signs in the other, so gated course material and admin access
 // never need a second login for the same Google account.
-async function setUserSessionCookie(response: NextResponse, profile: GoogleProfile) {
+async function setUserSessionCookie(
+  response: NextResponse,
+  profile: GoogleProfile,
+  idToken: string,
+  clientIp: string | undefined,
+) {
   const sessionToken = await signUserSession({
     email: profile.email,
     name: profile.name,
@@ -40,6 +47,7 @@ async function setUserSessionCookie(response: NextResponse, profile: GoogleProfi
     path: "/",
     maxAge: USER_SESSION_MAX_AGE_SECONDS,
   });
+  trackSiteUserLogin(idToken, clientIp);
 }
 
 export async function GET(request: NextRequest) {
@@ -107,13 +115,13 @@ export async function GET(request: NextRequest) {
       NextResponse.redirect(new URL(state.redirectTo, publicOrigin)),
     );
     setAdminSessionCookie(response, data.accessToken);
-    await setUserSessionCookie(response, profile);
+    await setUserSessionCookie(response, profile, idToken, getClientIp(request));
     return response;
   }
 
   const response = clearOAuthStateCookie(
     NextResponse.redirect(new URL(state.redirectTo, publicOrigin)),
   );
-  await setUserSessionCookie(response, profile);
+  await setUserSessionCookie(response, profile, idToken, getClientIp(request));
   return response;
 }

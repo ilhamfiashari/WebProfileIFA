@@ -184,6 +184,29 @@ export type VisitorAnalytics = {
   }>;
 };
 
+export type SiteUser = {
+  id: string;
+  email: string;
+  name: string | null;
+  picture: string | null;
+  loginCount: number;
+  firstLoginAt: string;
+  lastLoginAt: string;
+  lastLogoutAt: string | null;
+  lastIp: string | null;
+  lastCountryCode: string | null;
+  lastCountry: string | null;
+  lastRegion: string | null;
+  lastCity: string | null;
+  lastTimezone: string | null;
+};
+
+export type SiteUsersSummary = {
+  totalUsers: number;
+  newUsersToday: number;
+  newUsersThisWeek: number;
+};
+
 async function adminGet<T>(token: string, path: string): Promise<T | null> {
   const res = await fetch(`${API_URL}${path}`, {
     headers: { Authorization: `Bearer ${token}` },
@@ -279,4 +302,12 @@ export function getScheduleActivityAny(token: string, id: string) {
 
 export function getVisitorAnalytics(token: string, days = 30, limit = 25) {
   return adminGet<VisitorAnalytics>(token, `/visitors/admin/analytics?days=${days}&limit=${limit}`);
+}
+
+export function listSiteUsers(token: string) {
+  return adminGet<SiteUser[]>(token, "/site-users").then((r) => r ?? []);
+}
+
+export function getSiteUsersSummary(token: string) {
+  return adminGet<SiteUsersSummary>(token, "/site-users/summary");
 }

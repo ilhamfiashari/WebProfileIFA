@@ -1,18 +1,7 @@
+import { getClientIp } from "@/lib/clientIp";
 import { type NextRequest, NextResponse } from "next/server";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
-
-function getClientIp(request: NextRequest) {
-  const realIp = request.headers.get("x-real-ip")?.trim();
-  if (realIp) return realIp;
-
-  const forwarded = request.headers.get("x-forwarded-for");
-  return forwarded
-    ?.split(",")
-    .map((value) => value.trim())
-    .filter(Boolean)
-    .at(-1);
-}
 
 export async function POST(request: NextRequest) {
   const payload = await request.json().catch(() => null);

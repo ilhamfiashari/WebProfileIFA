@@ -10,6 +10,7 @@ import {
   listAllSkills,
   listMessages,
   getVisitorAnalytics,
+  getSiteUsersSummary,
 } from "@/lib/adminApi";
 import {
   DocsIcon,
@@ -21,6 +22,7 @@ import {
   FolderIcon,
   CheckCircleIcon,
   GroupIcon,
+  UserCircleIcon,
 } from "@/icons";
 import { VisitorAnalytics } from "./VisitorAnalytics";
 
@@ -66,6 +68,7 @@ export default async function AdminDashboardPage() {
     certifications,
     messages,
     visitorAnalytics,
+    siteUsersSummary,
   ] = await Promise.all([
     listAllPosts(token!),
     listAllProjects(token!),
@@ -76,6 +79,7 @@ export default async function AdminDashboardPage() {
     listAllCertifications(token!),
     listMessages(token!),
     getVisitorAnalytics(token!),
+    getSiteUsersSummary(token!),
   ]);
 
   const publishedPosts = posts.filter((p) => p.published).length;
@@ -109,6 +113,13 @@ export default async function AdminDashboardPage() {
           sub={`${publishedProjects} published, ${projects.length - publishedProjects} draft`}
           href="/admin-ifa/projects"
           icon={<BoxCubeIcon className="text-gray-800 size-6 dark:text-white/90" />}
+        />
+        <StatCard
+          label="Site users"
+          value={siteUsersSummary?.totalUsers ?? 0}
+          sub={`${siteUsersSummary?.newUsersThisWeek ?? 0} baru minggu ini, ${siteUsersSummary?.newUsersToday ?? 0} baru hari ini`}
+          href="/admin-ifa/site-users"
+          icon={<UserCircleIcon className="text-gray-800 size-6 dark:text-white/90" />}
         />
         <StatCard
           label="Contact messages"
