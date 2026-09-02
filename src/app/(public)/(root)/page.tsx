@@ -110,11 +110,11 @@ export default async function IndexPage() {
       <section className="relative space-y-6 pb-8 pt-6 mb-0 md:pb-12 md:py-20 lg:py-32 h-screen flex items-center">
         <div className="container flex max-w-[64rem] flex-col items-center gap-4 text-center -mt-20">
           <Image
-            src="/images/ilham.JPG"
-            height={100}
-            width={100}
+            src="/images/logo.png"
+            height={400}
+            width={965}
             sizes="100vw"
-            className="aspect-square rounded-full mb-0 h-auto object-cover md:mb-2 w-[60%] max-w-[16rem] border-8 border-primary"
+            className="mb-0 h-auto w-[70%] max-w-md md:mb-2"
             alt="Ilham Firman Ashari"
             priority
           />
