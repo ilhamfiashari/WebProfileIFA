@@ -6,6 +6,7 @@ import {
   verifyGoogleIdToken,
   verifyOAuthState,
 } from "@/lib/googleOAuth";
+import { getPublicOrigin } from "@/lib/sameOrigin";
 import {
   USER_SESSION_COOKIE,
   USER_SESSION_MAX_AGE_SECONDS,
@@ -30,8 +31,9 @@ export async function GET(request: NextRequest) {
   const oauthError = searchParams.get("error");
   const stateCookie = request.cookies.get(OAUTH_STATE_COOKIE)?.value;
 
+  const publicOrigin = getPublicOrigin(request);
   const redirectTo = (path: string) =>
-    clearOAuthStateCookie(NextResponse.redirect(new URL(path, request.url)));
+    clearOAuthStateCookie(NextResponse.redirect(new URL(path, publicOrigin)));
 
   if (oauthError || !code || !stateParam) {
     return redirectTo("/?login_error=google");
@@ -84,7 +86,7 @@ export async function GET(request: NextRequest) {
 
     const data = await backendRes.json();
     const response = clearOAuthStateCookie(
-      NextResponse.redirect(new URL(state.redirectTo, request.url)),
+      NextResponse.redirect(new URL(state.redirectTo, publicOrigin)),
     );
     setAdminSessionCookie(response, data.accessToken);
     return response;
@@ -97,7 +99,7 @@ export async function GET(request: NextRequest) {
   });
 
   const response = clearOAuthStateCookie(
-    NextResponse.redirect(new URL(state.redirectTo, request.url)),
+    NextResponse.redirect(new URL(state.redirectTo, publicOrigin)),
   );
   response.cookies.set(USER_SESSION_COOKIE, sessionToken, {
     httpOnly: true,
