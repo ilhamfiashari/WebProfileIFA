@@ -1,7 +1,15 @@
 import GridShape from "@/components/common/GridShape";
 import Image from "next/image";
+import { Norican } from "next/font/google";
 import { Suspense } from "react";
 import { LoginForm } from "./LoginForm";
+
+const norican = Norican({
+  weight: ["400"],
+  style: ["normal"],
+  subsets: ["latin"],
+  display: "swap",
+});
 
 export const metadata = {
   title: "Admin sign in",
@@ -14,6 +22,19 @@ export default function LoginAdminPage() {
       <div className="relative flex h-screen w-full flex-col justify-center lg:flex-row lg:justify-normal">
         <div className="flex w-full flex-col justify-center px-6 py-10 lg:w-1/2 lg:py-0">
           <div className="mx-auto w-full max-w-md">
+            <div className="mb-8 flex flex-col items-center gap-2 lg:hidden">
+              <Image
+                src="/images/ilham.JPG"
+                alt="Ilham Firman Ashari"
+                width={64}
+                height={64}
+                className="h-16 w-16 rounded-2xl object-cover shadow-sm"
+                priority
+              />
+              <span className={`${norican.className} text-2xl text-gray-800 dark:text-white`}>
+                Ilham Firman Ashari
+              </span>
+            </div>
             <Suspense fallback={null}>
               <LoginForm />
             </Suspense>
