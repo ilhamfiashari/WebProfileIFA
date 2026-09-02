@@ -1,6 +1,9 @@
 import GridShape from "@/components/common/GridShape";
+import { getAdminUser } from "@/lib/adminAuth";
+import { getCurrentUser, isSuperAdminEmail } from "@/lib/userSession";
 import Image from "next/image";
 import { Norican } from "next/font/google";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { LoginForm } from "./LoginForm";
 
@@ -16,7 +19,18 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function LoginAdminPage() {
+export default async function LoginAdminPage() {
+  // Already have a valid admin session — go straight in.
+  const adminUser = await getAdminUser();
+  if (adminUser) redirect("/admin-ifa");
+
+  // Already signed into the public site as the admin's own account (same
+  // Google identity, already verified) — offer a one-click shortcut instead
+  // of making them type credentials or pick their Google account again.
+  const currentUser = await getCurrentUser();
+  const continueAsAdminEmail =
+    currentUser && isSuperAdminEmail(currentUser.email) ? currentUser.email : null;
+
   return (
     <div className="relative z-1 w-full bg-white dark:bg-gray-900">
       <div className="relative flex h-screen w-full flex-col justify-center lg:flex-row lg:justify-normal">
@@ -36,7 +50,7 @@ export default function LoginAdminPage() {
               </span>
             </div>
             <Suspense fallback={null}>
-              <LoginForm />
+              <LoginForm continueAsAdminEmail={continueAsAdminEmail} />
             </Suspense>
           </div>
         </div>

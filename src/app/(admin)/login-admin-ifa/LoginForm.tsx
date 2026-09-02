@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
-export function LoginForm() {
+export function LoginForm({ continueAsAdminEmail }: { continueAsAdminEmail?: string | null }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const googleDenied = searchParams.get("error") === "google_denied";
@@ -51,6 +51,29 @@ export function LoginForm() {
         </h1>
         <p className="text-sm text-gray-500 dark:text-gray-400">Restricted area.</p>
       </div>
+      {continueAsAdminEmail && (
+        <>
+          <div className="mb-5 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 dark:border-brand-800 dark:bg-brand-500/10">
+            <p className="mb-3 text-sm text-gray-600 dark:text-gray-300">
+              Sudah login sebagai{" "}
+              <span className="font-medium text-gray-800 dark:text-white">
+                {continueAsAdminEmail}
+              </span>
+            </p>
+            <a
+              href="/api/auth/google/login?intent=admin&redirect_to=/admin-ifa"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 py-3 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600"
+            >
+              Lanjut sebagai admin
+            </a>
+          </div>
+          <div className="mb-5 flex items-center gap-3">
+            <span className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
+            <span className="text-xs text-gray-400">atau</span>
+            <span className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
+          </div>
+        </>
+      )}
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         <div>
           <Label htmlFor="admin-username">Username</Label>
