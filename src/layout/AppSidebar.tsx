@@ -12,6 +12,7 @@ import {
   HorizontaLDots,
   ListIcon,
   PageIcon,
+  PlugInIcon,
   TaskIcon,
   UserCircleIcon,
 } from "@/icons";
@@ -40,6 +41,7 @@ const navItems: NavItem[] = [
   { icon: <ChatIcon />, name: "Messages", path: "/admin-ifa/messages" },
   { icon: <GroupIcon />, name: "Site Users", path: "/admin-ifa/site-users" },
   { icon: <UserCircleIcon />, name: "Settings", path: "/admin-ifa/settings" },
+  { icon: <PlugInIcon />, name: "Site Settings", path: "/admin-ifa/site-settings" },
 ];
 
 const AppSidebar: React.FC = () => {
