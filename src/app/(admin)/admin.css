@@ -495,7 +495,7 @@ span.flatpickr-weekday,
   @apply max-w-full overflow-x-auto custom-scrollbar;
 }
 .fc-dayGridMonth-view.fc-view.fc-daygrid {
-  @apply min-w-[718px];
+  @apply min-w-179.5;
 }
 .fc .fc-scrollgrid-section > * {
   border-right-width: 0;
