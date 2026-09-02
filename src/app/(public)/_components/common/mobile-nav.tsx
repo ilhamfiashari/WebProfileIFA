@@ -20,11 +20,10 @@ interface NavItem {
 
 interface MobileNavProps {
   items: NavItem[];
-  children?: React.ReactNode;
   onClose: () => void;
 }
 
-export function MobileNav({ items, children, onClose }: MobileNavProps) {
+export function MobileNav({ items, onClose }: MobileNavProps) {
   return (
     <div
       className={cn(
@@ -52,7 +51,6 @@ export function MobileNav({ items, children, onClose }: MobileNavProps) {
             </Link>
           ))}
         </nav>
-        {children ? <div className="pt-2">{children}</div> : null}
       </div>
     </div>
   );

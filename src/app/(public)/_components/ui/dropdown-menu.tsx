@@ -6,7 +6,16 @@ import { Check, ChevronRight, Circle } from "lucide-react";
 
 import { cn } from "../../_lib/utils";
 
-const DropdownMenu = DropdownMenuPrimitive.Root;
+// modal defaults to false: Radix's modal mode locks <body> scroll by toggling
+// its overflow, which resets the sticky header's "stuck" browser state on
+// every open/close (it only recomputes on the next scroll event). None of
+// this site's dropdowns are true modals, so non-modal avoids that entirely.
+const DropdownMenu = ({
+  modal = false,
+  ...props
+}: React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Root>) => (
+  <DropdownMenuPrimitive.Root modal={modal} {...props} />
+);
 const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
 const DropdownMenuGroup = DropdownMenuPrimitive.Group;
 const DropdownMenuPortal = DropdownMenuPrimitive.Portal;

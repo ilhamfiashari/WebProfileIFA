@@ -33,7 +33,6 @@ interface NavItem {
 interface MainNavProps {
   items?: NavItem[];
   moreItems?: NavItem[];
-  children?: React.ReactNode;
 }
 
 const navItemVariants = {
@@ -49,7 +48,7 @@ const navItemVariants = {
   }),
 };
 
-export function MainNav({ items, moreItems, children }: MainNavProps) {
+export function MainNav({ items, moreItems }: MainNavProps) {
   const segment = useSelectedLayoutSegment();
   const [showMobileMenu, setShowMobileMenu] = React.useState<boolean>(false);
   const pathname = usePathname();
@@ -99,7 +98,7 @@ export function MainNav({ items, moreItems, children }: MainNavProps) {
               animate="visible"
               variants={navItemVariants}
             >
-              <DropdownMenu modal={false}>
+              <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
@@ -134,9 +133,7 @@ export function MainNav({ items, moreItems, children }: MainNavProps) {
         <span className="font-bold">Menu</span>
       </motion.button>
       {showMobileMenu && allItems.length > 0 && (
-        <MobileNav items={allItems} onClose={() => setShowMobileMenu(false)}>
-          {children}
-        </MobileNav>
+        <MobileNav items={allItems} onClose={() => setShowMobileMenu(false)} />
       )}
     </div>
   );

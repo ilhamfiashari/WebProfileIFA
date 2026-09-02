@@ -11,12 +11,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
       <VisitorTracker />
       <header className="sticky top-0 z-50 w-full border-b border-border/60 bg-background shadow-sm">
         <div className="container flex h-20 items-center justify-between py-6">
-          <MainNav items={routesConfig.mainNav} moreItems={routesConfig.moreNav}>
-            <div className="flex items-center gap-3">
-              <ModeToggle />
-              <UserAuthMenu />
-            </div>
-          </MainNav>
+          <MainNav items={routesConfig.mainNav} moreItems={routesConfig.moreNav} />
           <nav className="flex items-center gap-5">
             <UserAuthMenu />
             <ModeToggle />
