@@ -295,8 +295,7 @@ export default function MonthlyCalendar({
                       return (
                         <div
                           key={event.id}
-                          className={`truncate rounded-md border px-1.5 py-1 text-[11px] font-semibold ${styles.pill}`}
-                          title={event.title}
+                          className={`wrap-break-word rounded-md border px-1.5 py-1 text-[11px] font-semibold leading-snug ${styles.pill}`}
                         >
                           {event.title}
                         </div>
