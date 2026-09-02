@@ -3,7 +3,13 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { getPublicCalendarEvents } from "@/lib/google-calendar";
-import { getCertifications, getCourses, getEducation, getSkills } from "@/utils/api";
+import {
+  getCertifications,
+  getCourses,
+  getEducation,
+  getScheduleEvents,
+  getSkills,
+} from "@/utils/api";
 import BlogCard from "../_components/blogs/blog-card";
 import MonthlyCalendar from "../_components/calendar/monthly-calendar";
 import { AnimatedSection } from "../_components/common/animated-section";
@@ -69,14 +75,19 @@ function currentJakartaMonth() {
 
 export default async function IndexPage() {
   const calendarMonth = currentJakartaMonth();
-  const [featuredBlogs, education, skills, courses, certifications, calendar] = await Promise.all([
-    getFeaturedBlogs(),
-    getEducation(),
-    getSkills(),
-    getCourses(),
-    getCertifications(),
-    getPublicCalendarEvents(calendarMonth.year, calendarMonth.month),
-  ]);
+  const [featuredBlogs, education, skills, courses, certifications, calendar, scheduleResult] =
+    await Promise.all([
+      getFeaturedBlogs(),
+      getEducation(),
+      getSkills(),
+      getCourses(),
+      getCertifications(),
+      getPublicCalendarEvents(calendarMonth.year, calendarMonth.month),
+      getScheduleEvents(calendarMonth.year, calendarMonth.month),
+    ]);
+  const calendarEvents = [...calendar.events, ...scheduleResult.events].sort((a, b) =>
+    a.start.localeCompare(b.start),
+  );
   const featuredSkills = skills
     .slice()
     .sort((a, b) => b.rating - a.rating)
@@ -223,7 +234,7 @@ export default async function IndexPage() {
         <MonthlyCalendar
           year={calendarMonth.year}
           month={calendarMonth.month}
-          events={calendar.events}
+          events={calendarEvents}
           currentMonthKey={`${calendarMonth.year}-${String(calendarMonth.month).padStart(2, "0")}`}
           connected={calendar.status === "ready"}
         />
