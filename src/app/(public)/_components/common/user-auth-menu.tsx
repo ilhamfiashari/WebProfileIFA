@@ -48,6 +48,8 @@ export function UserAuthMenu() {
   }, []);
 
   const handleLogout = async () => {
+    if (!window.confirm("Log out of your account?")) return;
+
     setLoggingOut(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });

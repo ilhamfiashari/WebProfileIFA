@@ -12,6 +12,8 @@ export default function UserDropdown({ username }: { username: string }) {
   const [loggingOut, setLoggingOut] = useState(false);
 
   const handleLogout = async () => {
+    if (!window.confirm("Sign out of the admin panel?")) return;
+
     setLoggingOut(true);
     await fetch("/api/admin/logout", { method: "POST" });
     router.replace("/login-admin-ifa");
