@@ -99,7 +99,7 @@ export function MainNav({ items, moreItems, children }: MainNavProps) {
               animate="visible"
               variants={navItemVariants}
             >
-              <DropdownMenu>
+              <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
