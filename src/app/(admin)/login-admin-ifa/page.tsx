@@ -11,8 +11,8 @@ export const metadata = {
 export default function LoginAdminPage() {
   return (
     <div className="relative z-1 w-full bg-white dark:bg-gray-900">
-      <div className="relative flex h-screen w-full flex-col lg:flex-row">
-        <div className="flex w-full flex-col justify-center px-6 lg:w-1/2">
+      <div className="relative flex h-screen w-full flex-col justify-center lg:flex-row lg:justify-normal">
+        <div className="flex w-full flex-col justify-center px-6 py-10 lg:w-1/2 lg:py-0">
           <div className="mx-auto w-full max-w-md">
             <Suspense fallback={null}>
               <LoginForm />
