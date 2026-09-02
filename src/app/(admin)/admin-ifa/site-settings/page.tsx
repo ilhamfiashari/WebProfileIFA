@@ -13,11 +13,11 @@ export default async function SiteSettingsPage() {
         <p className="text-sm font-medium text-gray-800 dark:text-white/90">Logo</p>
         <div className="flex items-center gap-6 rounded-lg border border-dashed border-gray-200 p-6 dark:border-gray-700">
           <Image
-            src="/images/ilham.JPG"
-            alt="Ilham Firman Ashari"
-            width={48}
-            height={48}
-            className="h-12 w-12 rounded-lg object-cover"
+            src="/images/logo.png"
+            alt="IFA"
+            width={965}
+            height={400}
+            className="h-12 w-auto"
           />
         </div>
         <p className="text-sm text-gray-500 dark:text-gray-400">

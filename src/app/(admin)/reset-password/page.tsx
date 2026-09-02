@@ -21,11 +21,11 @@ export default function ResetPasswordPage() {
             <GridShape />
             <div className="flex max-w-xs flex-col items-center">
               <Image
-                src="/images/ilham.JPG"
-                alt="Ilham Firman Ashari"
-                width={56}
-                height={56}
-                className="mb-4 h-14 w-14 rounded-2xl object-cover"
+                src="/images/logo.png"
+                alt="IFA"
+                width={965}
+                height={400}
+                className="mb-4 h-10 w-auto"
                 priority
               />
               <p className="text-center text-gray-400 dark:text-white/60">

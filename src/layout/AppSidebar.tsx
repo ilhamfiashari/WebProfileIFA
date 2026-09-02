@@ -64,17 +64,28 @@ const AppSidebar: React.FC = () => {
     >
       <div className={`py-8 flex ${!showLabels ? "lg:justify-center" : "justify-start"}`}>
         <Link href="/admin-ifa" className="flex items-center gap-2">
-          <Image
-            src="/images/ilham.JPG"
-            alt="Ilham Firman Ashari"
-            width={36}
-            height={36}
-            className="h-9 w-9 rounded-lg object-cover"
-          />
-          {showLabels && (
-            <span className="text-base font-semibold text-gray-800 dark:text-white/90">
-              Admin panel
-            </span>
+          {showLabels ? (
+            <>
+              <Image
+                src="/images/logo.png"
+                alt="IFA"
+                width={965}
+                height={400}
+                className="h-8 w-auto"
+                priority
+              />
+              <span className="text-base font-semibold text-gray-800 dark:text-white/90">
+                Admin panel
+              </span>
+            </>
+          ) : (
+            <Image
+              src="/images/ilham.JPG"
+              alt="IFA"
+              width={36}
+              height={36}
+              className="h-9 w-9 rounded-lg object-cover"
+            />
           )}
         </Link>
       </div>

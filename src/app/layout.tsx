@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   icons: {
-    icon: [{ url: "/images/ilham.JPG", type: "image/jpeg" }],
-    shortcut: "/images/ilham.JPG",
-    apple: "/images/ilham.JPG",
+    icon: [{ url: "/images/logo-square.png", type: "image/png" }],
+    shortcut: "/images/logo-square.png",
+    apple: "/images/logo-square.png",
   },
 };
 

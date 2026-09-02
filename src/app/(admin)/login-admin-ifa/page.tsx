@@ -38,11 +38,11 @@ export default async function LoginAdminPage() {
           <div className="mx-auto w-full max-w-md">
             <div className="mb-8 flex flex-col items-center gap-2 lg:hidden">
               <Image
-                src="/images/ilham.JPG"
-                alt="Ilham Firman Ashari"
-                width={64}
-                height={64}
-                className="h-16 w-16 rounded-2xl object-cover shadow-sm"
+                src="/images/logo.png"
+                alt="IFA"
+                width={965}
+                height={400}
+                className="h-12 w-auto"
                 priority
               />
               <span className={`${norican.className} text-2xl text-gray-800 dark:text-white`}>
@@ -59,11 +59,11 @@ export default async function LoginAdminPage() {
             <GridShape />
             <div className="flex max-w-xs flex-col items-center">
               <Image
-                src="/images/ilham.JPG"
-                alt="Ilham Firman Ashari"
-                width={56}
-                height={56}
-                className="mb-4 h-14 w-14 rounded-2xl object-cover"
+                src="/images/logo.png"
+                alt="IFA"
+                width={965}
+                height={400}
+                className="mb-4 h-10 w-auto"
                 priority
               />
               <p className="text-center text-gray-400 dark:text-white/60">
