@@ -1,0 +1,36 @@
+import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import type { Request } from 'express';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { SiteUserLoginDto } from './dto/site-user-login.dto';
+import { SiteUserLogoutDto } from './dto/site-user-logout.dto';
+import { SiteUsersService } from './site-users.service';
+
+@Controller('site-users')
+export class SiteUsersController {
+  constructor(private readonly service: SiteUsersService) {}
+
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Post('login')
+  login(@Req() request: Request, @Body() dto: SiteUserLoginDto) {
+    return this.service.recordLogin({ idToken: dto.idToken, ipAddress: request.ip });
+  }
+
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Post('logout')
+  logout(@Body() dto: SiteUserLogoutDto) {
+    return this.service.recordLogout(dto.email);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get()
+  list() {
+    return this.service.list();
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('summary')
+  summary() {
+    return this.service.summary();
+  }
+}

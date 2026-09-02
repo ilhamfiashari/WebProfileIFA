@@ -15,6 +15,8 @@ function getGoogleJwks() {
 export type GoogleIdentity = {
   email: string;
   emailVerified: boolean;
+  name?: string;
+  picture?: string;
 };
 
 /**
@@ -40,5 +42,10 @@ export async function verifyGoogleIdToken(
     throw new Error('Google token did not include an email claim');
   }
 
-  return { email, emailVerified: payload.email_verified === true };
+  return {
+    email,
+    emailVerified: payload.email_verified === true,
+    name: typeof payload.name === 'string' ? payload.name : undefined,
+    picture: typeof payload.picture === 'string' ? payload.picture : undefined,
+  };
 }
