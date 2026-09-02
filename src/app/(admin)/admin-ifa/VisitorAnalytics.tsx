@@ -122,7 +122,7 @@ export function VisitorAnalytics({ data }: { data: VisitorAnalyticsData | null }
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
-        <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3 md:p-6">
+        <div className="min-w-0 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3 md:p-6">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">
               Grafik kunjungan
