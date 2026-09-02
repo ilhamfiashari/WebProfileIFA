@@ -59,7 +59,7 @@ export function UserAuthMenu() {
   };
 
   if (!loaded) {
-    return <div className="h-9 w-[88px]" aria-hidden="true" />;
+    return <div className="h-9 w-22" aria-hidden="true" />;
   }
 
   if (!user) {
@@ -83,7 +83,7 @@ export function UserAuthMenu() {
           className="flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent"
         >
           <Icons.user className="h-4 w-4" />
-          <span className="max-w-[9rem] truncate">{user.name || user.email}</span>
+          <span className="max-w-36 truncate">{user.name || user.email}</span>
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
