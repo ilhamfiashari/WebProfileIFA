@@ -47,10 +47,11 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
   const current = currentJakartaMonth();
   const { month: monthParam } = await searchParams;
   const selected = selectedMonth(monthParam, current);
-  const [calendar, scheduleEvents] = await Promise.all([
+  const [calendar, scheduleResult] = await Promise.all([
     getPublicCalendarEvents(selected.year, selected.month),
     getScheduleEvents(selected.year, selected.month),
   ]);
+  const scheduleEvents = scheduleResult.events;
   const events = [...calendar.events, ...scheduleEvents].sort((a, b) =>
     a.start.localeCompare(b.start),
   );
@@ -69,23 +70,16 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
             events={events}
             currentMonthKey={monthKey(current.year, current.month)}
           />
-        ) : calendar.status === "not-configured" ? (
-          <MonthlyCalendar
-            key={`${selected.year}-${selected.month}-schedule`}
-            year={selected.year}
-            month={selected.month}
-            events={scheduleEvents}
-            currentMonthKey={monthKey(current.year, current.month)}
-            connected={false}
-          />
         ) : (
           <div className="space-y-4">
-            {calendar.status === "error" && (
+            {(calendar.status === "error" || scheduleResult.failed) && (
               <div className="flex items-start gap-3 rounded-xl border border-amber-300/50 bg-amber-100/50 p-4 text-sm text-amber-950 dark:bg-amber-950/20 dark:text-amber-100">
                 <Icons.warning className="mt-0.5 h-4 w-4 shrink-0" />
                 <p>
-                  Daftar aktivitas belum dapat dimuat melalui API. Tampilan Google Calendar tetap
-                  tersedia sebagai fallback.
+                  Daftar aktivitas belum dapat dimuat. Coba muat ulang halaman
+                  {calendar.calendarId
+                    ? " — tampilan Google Calendar tetap tersedia sebagai fallback."
+                    : "."}
                 </p>
               </div>
             )}

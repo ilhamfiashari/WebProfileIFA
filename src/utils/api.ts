@@ -295,23 +295,35 @@ function monthBoundary(year: number, month: number) {
   return `${value.getUTCFullYear()}-${String(value.getUTCMonth() + 1).padStart(2, "0")}-01`;
 }
 
+export type ScheduleEventsResult = {
+  events: PublicCalendarEvent[];
+  // apiFetch returns null both when the backend call fails and when it
+  // succeeds with no matching events — distinguish those here so the
+  // calendar page doesn't show "no activities" when the fetch actually
+  // failed (e.g. a deploy restart mid-request).
+  failed: boolean;
+};
+
 export async function getScheduleEvents(
   year: number,
   month: number,
-): Promise<PublicCalendarEvent[]> {
+): Promise<ScheduleEventsResult> {
   const from = monthBoundary(year, month);
   const to = monthBoundary(year, month + 1);
   const data = await apiFetch<ApiScheduleEvent[]>(
     `/schedule-activities?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
   );
-  return (data || []).map((event) => ({
-    id: event.id,
-    title: event.title,
-    category: event.category,
-    className: event.className || undefined,
-    location: event.location || undefined,
-    start: event.start,
-    end: event.end,
-    allDay: event.allDay,
-  }));
+  return {
+    events: (data || []).map((event) => ({
+      id: event.id,
+      title: event.title,
+      category: event.category,
+      className: event.className || undefined,
+      location: event.location || undefined,
+      start: event.start,
+      end: event.end,
+      allDay: event.allDay,
+    })),
+    failed: data === null,
+  };
 }
