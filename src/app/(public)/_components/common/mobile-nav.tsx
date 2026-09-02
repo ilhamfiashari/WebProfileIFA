@@ -2,7 +2,6 @@ import { Norican } from "next/font/google";
 import Link from "next/link";
 import * as React from "react";
 
-import { useLockBody } from "../../_hooks/use-lock-body";
 import { siteConfig } from "../../_config/site";
 import { cn } from "../../_lib/utils";
 
@@ -22,16 +21,18 @@ interface NavItem {
 interface MobileNavProps {
   items: NavItem[];
   children?: React.ReactNode;
+  onClose: () => void;
 }
 
-export function MobileNav({ items, children }: MobileNavProps) {
-  useLockBody();
-
+export function MobileNav({ items, children, onClose }: MobileNavProps) {
   return (
     <div
       className={cn(
         "fixed inset-0 top-12 z-50 grid h-[calc(100vh-4rem)] grid-flow-row auto-rows-max overflow-auto p-6 pb-32 shadow-md animate-in slide-in-from-top-10 md:hidden",
       )}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
     >
       <div className="relative z-20 grid gap-6 rounded-md bg-popover p-4 text-popover-foreground shadow-md">
         <Link href="/" className="flex items-center space-x-2">

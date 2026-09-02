@@ -133,7 +133,11 @@ export function MainNav({ items, moreItems, children }: MainNavProps) {
         {showMobileMenu ? <Icons.close /> : <Icons.menu />}
         <span className="font-bold">Menu</span>
       </motion.button>
-      {showMobileMenu && allItems.length > 0 && <MobileNav items={allItems}>{children}</MobileNav>}
+      {showMobileMenu && allItems.length > 0 && (
+        <MobileNav items={allItems} onClose={() => setShowMobileMenu(false)}>
+          {children}
+        </MobileNav>
+      )}
     </div>
   );
 }
