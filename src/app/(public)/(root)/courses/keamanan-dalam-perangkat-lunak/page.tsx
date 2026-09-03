@@ -6,7 +6,7 @@ import {
   getManagedSoftwareSecurityMeetings,
   isManagedMeetingReleased,
 } from "@/lib/managed-software-security";
-import { getCurrentUser } from "@/lib/userSession";
+import { canDownloadMaterials, getCurrentUser } from "@/lib/userSession";
 import { AnimatedSection } from "../../../_components/common/animated-section";
 import { ClientPageWrapper } from "../../../_components/common/client-page-wrapper";
 import { EnrolKeyDialog } from "../../../_components/common/enrol-key-dialog";
@@ -31,6 +31,7 @@ export default async function SoftwareSecurityCoursePage() {
     getManagedSoftwareSecurityMeetings(),
     getCurrentUser(),
   ]);
+  const entitled = canDownloadMaterials(user);
   const loginHref = `/api/auth/google/login?redirect_to=${encodeURIComponent(
     "/courses/keamanan-dalam-perangkat-lunak",
   )}`;
@@ -89,18 +90,18 @@ export default async function SoftwareSecurityCoursePage() {
                 <Icons.download className="h-4 w-4" />
                 Unduh Deskripsi 16 Pertemuan
               </a>
-              {user ? (
+              {entitled ? (
                 <EnrolKeyDialog enrolKey={ENROL_KEY} />
               ) : (
                 <a
                   href={loginHref}
                   className={cn(
                     buttonVariants({ variant: "outline", size: "lg" }),
-                    "gap-2 rounded-xl",
+                    "h-auto gap-2 rounded-xl whitespace-normal text-center",
                   )}
                 >
-                  <Icons.key className="h-4 w-4" />
-                  Lihat Enrol Key LMS
+                  <Icons.key className="h-4 w-4 shrink-0" />
+                  {user ? "Ganti Akun untuk Melihat Enrol Key" : "Lihat Enrol Key LMS"}
                 </a>
               )}
               <Link
@@ -114,6 +115,14 @@ export default async function SoftwareSecurityCoursePage() {
                 Kembali
               </Link>
             </div>
+            {!entitled && (
+              <p className="mt-4 flex items-start gap-2 text-sm text-muted-foreground">
+                <Icons.user className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                {user
+                  ? `Akun ${user.email} tidak memiliki akses. Gunakan akun @if.itera.ac.id atau @student.itera.ac.id.`
+                  : "Deskripsi lengkap dan enrol key LMS hanya dapat diakses dengan akun @if.itera.ac.id atau @student.itera.ac.id."}
+              </p>
+            )}
           </header>
         </AnimatedSection>
 
