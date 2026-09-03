@@ -17,6 +17,7 @@ import { ScheduleActivitiesModule } from './schedule-activities/schedule-activit
 import { VisitorsModule } from './visitors/visitors.module';
 import { CourseMaterialsModule } from './course-materials/course-materials.module';
 import { SiteUsersModule } from './site-users/site-users.module';
+import { UploadsModule } from './uploads/uploads.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { SiteUsersModule } from './site-users/site-users.module';
     VisitorsModule,
     CourseMaterialsModule,
     SiteUsersModule,
+    UploadsModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
