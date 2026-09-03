@@ -104,6 +104,18 @@ export default async function SoftwareSecurityCoursePage() {
                   {user ? "Ganti Akun untuk Melihat Enrol Key" : "Lihat Enrol Key LMS"}
                 </a>
               )}
+              <a
+                href="https://kuliah2.itera.ac.id/course/view.php?id=951"
+                target="_blank"
+                rel="noreferrer"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "lg" }),
+                  "gap-2 rounded-xl",
+                )}
+              >
+                <Icons.externalLink className="h-4 w-4" />
+                Join LMS
+              </a>
               <Link
                 href="/courses"
                 className={cn(
