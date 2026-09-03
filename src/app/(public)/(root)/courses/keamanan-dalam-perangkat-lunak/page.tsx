@@ -6,13 +6,15 @@ import {
   getManagedSoftwareSecurityMeetings,
   isManagedMeetingReleased,
 } from "@/lib/managed-software-security";
+import { getCurrentUser } from "@/lib/userSession";
 import { AnimatedSection } from "../../../_components/common/animated-section";
 import { ClientPageWrapper } from "../../../_components/common/client-page-wrapper";
+import { EnrolKeyDialog } from "../../../_components/common/enrol-key-dialog";
 import { Icons } from "../../../_components/common/icons";
 import { buttonVariants } from "../../../_components/ui/button";
 import { cn } from "../../../_lib/utils";
 
-export const revalidate = 60;
+const ENROL_KEY = "SS-IFA-G26";
 
 export const metadata: Metadata = {
   title: "Materi Keamanan dalam Perangkat Lunak",
@@ -20,8 +22,18 @@ export const metadata: Metadata = {
     "Rencana materi Keamanan dalam Perangkat Lunak untuk 16 pertemuan, lengkap dengan slide dan deskripsi tiap pertemuan.",
 };
 
+// Reads the visitor's session to decide whether to show the enrol key, so
+// this page can no longer be statically generated/ISR'd — Next.js renders
+// it dynamically per-request once a dynamic function (getCurrentUser) is used.
+
 export default async function SoftwareSecurityCoursePage() {
-  const meetings = await getManagedSoftwareSecurityMeetings();
+  const [meetings, user] = await Promise.all([
+    getManagedSoftwareSecurityMeetings(),
+    getCurrentUser(),
+  ]);
+  const loginHref = `/api/auth/google/login?redirect_to=${encodeURIComponent(
+    "/courses/keamanan-dalam-perangkat-lunak",
+  )}`;
   return (
     <ClientPageWrapper>
       <main className="teaching-history-page mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
@@ -77,6 +89,20 @@ export default async function SoftwareSecurityCoursePage() {
                 <Icons.download className="h-4 w-4" />
                 Unduh Deskripsi 16 Pertemuan
               </a>
+              {user ? (
+                <EnrolKeyDialog enrolKey={ENROL_KEY} />
+              ) : (
+                <a
+                  href={loginHref}
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "lg" }),
+                    "gap-2 rounded-xl",
+                  )}
+                >
+                  <Icons.key className="h-4 w-4" />
+                  Lihat Enrol Key LMS
+                </a>
+              )}
               <Link
                 href="/courses"
                 className={cn(
