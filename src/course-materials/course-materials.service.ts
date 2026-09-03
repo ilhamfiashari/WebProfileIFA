@@ -3,10 +3,16 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { writeFileSync } from 'fs';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCourseMaterialDto } from './dto/create-course-material.dto';
 import { UpdateCourseMaterialDto } from './dto/update-course-material.dto';
+import {
+  courseMaterialFilePath,
+  deleteCourseMaterialFile,
+  ensureCourseMaterialsUploadDir,
+} from './course-material-storage';
 
 @Injectable()
 export class CourseMaterialsService {
@@ -65,7 +71,27 @@ export class CourseMaterialsService {
 
   async remove(id: string) {
     await this.findOneAny(id);
+    deleteCourseMaterialFile(id);
     return this.prisma.courseMaterial.delete({ where: { id } });
+  }
+
+  async saveFile(id: string, file: Express.Multer.File) {
+    await this.findOneAny(id);
+    ensureCourseMaterialsUploadDir();
+    writeFileSync(courseMaterialFilePath(id), file.buffer);
+    return this.prisma.courseMaterial.update({
+      where: { id },
+      data: { materialUrl: `/courses/materials/file/${id}` },
+    });
+  }
+
+  async removeFile(id: string) {
+    await this.findOneAny(id);
+    deleteCourseMaterialFile(id);
+    return this.prisma.courseMaterial.update({
+      where: { id },
+      data: { materialUrl: null },
+    });
   }
 
   private async ensureCourse(courseId: string) {
@@ -92,7 +118,6 @@ export class CourseMaterialsService {
       assessment: clean(dto.assessment),
       readingScope: clean(dto.readingScope) || null,
       references: clean(dto.references),
-      materialUrl: clean(dto.materialUrl) || null,
       releaseAt: dto.releaseAt ? new Date(dto.releaseAt) : undefined,
     };
   }

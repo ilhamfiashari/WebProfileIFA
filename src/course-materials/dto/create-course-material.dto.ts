@@ -4,7 +4,6 @@ import {
   IsInt,
   IsOptional,
   IsString,
-  Matches,
   Max,
   MaxLength,
   Min,
@@ -67,14 +66,6 @@ export class CreateCourseMaterialDto {
   @IsString()
   @MaxLength(8000)
   references?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(1000)
-  @Matches(/^(https:\/\/|\/(?!\/))/, {
-    message: 'materialUrl must use https:// or start with /',
-  })
-  materialUrl?: string;
 
   @IsOptional()
   @IsDateString()

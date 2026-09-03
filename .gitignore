@@ -7,3 +7,7 @@ dist
 /generated/prisma
 prisma/dev.db
 prisma/dev.db-journal
+
+# Uploaded course material files persist on disk across deploys (git pull
+# never touches untracked paths), same as prisma/dev.db above.
+/uploads
