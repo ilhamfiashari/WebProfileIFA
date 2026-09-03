@@ -89,11 +89,11 @@ export function UserAuthMenu() {
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuLabel className="max-w-[16rem] truncate font-normal text-muted-foreground">
+        <DropdownMenuLabel className="max-w-64 truncate font-normal text-muted-foreground">
           {user.email}
         </DropdownMenuLabel>
         {!user.canDownloadMaterials && (
-          <DropdownMenuLabel className="max-w-[16rem] whitespace-normal text-xs font-normal text-muted-foreground">
+          <DropdownMenuLabel className="max-w-64 whitespace-normal text-xs font-normal text-muted-foreground">
             Gunakan akun @if.itera.ac.id atau @student.itera.ac.id untuk mengunduh materi.
           </DropdownMenuLabel>
         )}
