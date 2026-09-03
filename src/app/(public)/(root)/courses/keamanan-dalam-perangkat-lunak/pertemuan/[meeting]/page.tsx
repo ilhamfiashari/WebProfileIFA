@@ -172,8 +172,8 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
               <p className="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
                 <Icons.user className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                 {user
-                  ? `Akun ${user.email} tidak memiliki akses. Gunakan akun @if.itera.ac.id.`
-                  : "Login dengan akun @if.itera.ac.id untuk mengakses materi dan slide."}
+                  ? `Akun ${user.email} tidak memiliki akses. Gunakan akun @if.itera.ac.id atau @student.itera.ac.id.`
+                  : "Login dengan akun @if.itera.ac.id atau @student.itera.ac.id untuk mengakses materi dan slide."}
               </p>
             )}
             {entitled && !released && (

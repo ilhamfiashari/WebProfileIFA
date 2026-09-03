@@ -94,7 +94,7 @@ export function UserAuthMenu() {
         </DropdownMenuLabel>
         {!user.canDownloadMaterials && (
           <DropdownMenuLabel className="max-w-[16rem] whitespace-normal text-xs font-normal text-muted-foreground">
-            Gunakan akun @if.itera.ac.id untuk mengunduh materi.
+            Gunakan akun @if.itera.ac.id atau @student.itera.ac.id untuk mengunduh materi.
           </DropdownMenuLabel>
         )}
         <DropdownMenuSeparator />

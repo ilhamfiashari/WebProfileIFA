@@ -60,11 +60,20 @@ export function isSuperAdminEmail(email: string): boolean {
   return email.trim().toLowerCase() === configured;
 }
 
+const DEFAULT_ALLOWED_MATERIAL_EMAIL_DOMAINS = ["if.itera.ac.id", "student.itera.ac.id"];
+
+// Comma-separated in the env var so ops can add/remove domains without a
+// code change, e.g. ALLOWED_MATERIAL_EMAIL_DOMAIN=if.itera.ac.id,student.itera.ac.id
 export function isAllowedMaterialDomain(email: string): boolean {
-  const domain = (process.env.ALLOWED_MATERIAL_EMAIL_DOMAIN || "if.itera.ac.id")
-    .trim()
-    .toLowerCase();
-  return email.trim().toLowerCase().endsWith(`@${domain}`);
+  const configured = process.env.ALLOWED_MATERIAL_EMAIL_DOMAIN;
+  const domains = configured
+    ? configured
+        .split(",")
+        .map((domain) => domain.trim().toLowerCase())
+        .filter(Boolean)
+    : DEFAULT_ALLOWED_MATERIAL_EMAIL_DOMAINS;
+  const normalizedEmail = email.trim().toLowerCase();
+  return domains.some((domain) => normalizedEmail.endsWith(`@${domain}`));
 }
 
 /** Released materials: student-domain accounts and the superadmin. */

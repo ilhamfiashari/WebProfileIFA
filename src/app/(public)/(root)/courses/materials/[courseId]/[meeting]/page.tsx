@@ -76,8 +76,8 @@ export default async function CourseMaterialPublicPage({
               </a>
               <p className="mt-2 text-sm text-muted-foreground">
                 {user
-                  ? `Akun ${user.email} tidak memiliki akses. Gunakan akun @if.itera.ac.id.`
-                  : "Materi hanya dapat diakses dengan akun @if.itera.ac.id."}
+                  ? `Akun ${user.email} tidak memiliki akses. Gunakan akun @if.itera.ac.id atau @student.itera.ac.id.`
+                  : "Materi hanya dapat diakses dengan akun @if.itera.ac.id atau @student.itera.ac.id."}
               </p>
             </div>
           )}
