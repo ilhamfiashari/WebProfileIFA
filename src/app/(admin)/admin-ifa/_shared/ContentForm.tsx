@@ -1,5 +1,6 @@
 "use client";
 
+import ImageUploadField from "@/components/form/ImageUploadField";
 import Label from "@/components/form/Label";
 import Input from "@/components/form/input/InputField";
 import TextArea from "@/components/form/input/TextArea";
@@ -204,16 +205,12 @@ export function ContentForm({
           </div>
         </>
       )}
-      <div>
-        <Label htmlFor="content-image">Cover image URL</Label>
-        <Input
-          id="content-image"
-          name="image"
-          placeholder="https://…"
-          value={values.image}
-          onChange={(e) => set("image", e.target.value)}
-        />
-      </div>
+      <ImageUploadField
+        id="content-image"
+        label="Cover image"
+        value={values.image}
+        onChange={(url) => set("image", url)}
+      />
       <div>
         <Label htmlFor="content-body">Content (Markdown)</Label>
         <TextArea rows={14} value={values.content} onChange={(value) => set("content", value)} />

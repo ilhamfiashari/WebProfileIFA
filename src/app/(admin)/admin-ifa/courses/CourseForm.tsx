@@ -1,5 +1,6 @@
 "use client";
 
+import ImageUploadField from "@/components/form/ImageUploadField";
 import Label from "@/components/form/Label";
 import Input from "@/components/form/input/InputField";
 import TextArea from "@/components/form/input/TextArea";
@@ -134,15 +135,12 @@ export function CourseForm({ id, initial }: { id?: string; initial?: Partial<Val
           onChange={(value) => set("description", value)}
         />
       </div>
-      <div>
-        <Label htmlFor="image">Image path (optional)</Label>
-        <Input
-          id="image"
-          placeholder="e.g. /images/courses/operating-systems.webp"
-          value={values.image}
-          onChange={(e) => set("image", e.target.value)}
-        />
-      </div>
+      <ImageUploadField
+        id="image"
+        label="Image (optional)"
+        value={values.image}
+        onChange={(url) => set("image", url)}
+      />
       <div>
         <Label htmlFor="order">Display order</Label>
         <Input

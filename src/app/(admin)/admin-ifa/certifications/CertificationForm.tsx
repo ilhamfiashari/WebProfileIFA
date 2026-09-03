@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import ImageUploadField from "@/components/form/ImageUploadField";
 import Label from "@/components/form/Label";
 import Input from "@/components/form/input/InputField";
 import Switch from "@/components/form/switch/Switch";
@@ -127,15 +128,12 @@ export function CertificationForm({ id, initial }: { id?: string; initial?: Part
           onChange={(e) => set("credentialUrl", e.target.value)}
         />
       </div>
-      <div>
-        <Label htmlFor="image">Image URL (optional)</Label>
-        <Input
-          id="image"
-          placeholder="https://…"
-          value={values.image}
-          onChange={(e) => set("image", e.target.value)}
-        />
-      </div>
+      <ImageUploadField
+        id="image"
+        label="Image (optional)"
+        value={values.image}
+        onChange={(url) => set("image", url)}
+      />
       <div>
         <Label htmlFor="order">Display order</Label>
         <Input

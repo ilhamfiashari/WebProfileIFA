@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import ImageUploadField from "@/components/form/ImageUploadField";
 import Label from "@/components/form/Label";
 import Input from "@/components/form/input/InputField";
 import TextArea from "@/components/form/input/TextArea";
@@ -179,15 +180,12 @@ export function ExperienceForm({ id, initial }: { id?: string; initial?: Partial
           onChange={(e) => set("companyUrl", e.target.value)}
         />
       </div>
-      <div>
-        <Label htmlFor="logo">Logo URL (optional)</Label>
-        <Input
-          id="logo"
-          placeholder="https://…"
-          value={values.logo}
-          onChange={(e) => set("logo", e.target.value)}
-        />
-      </div>
+      <ImageUploadField
+        id="logo"
+        label="Logo (optional)"
+        value={values.logo}
+        onChange={(url) => set("logo", url)}
+      />
       <div>
         <Label htmlFor="order">Display order</Label>
         <Input
