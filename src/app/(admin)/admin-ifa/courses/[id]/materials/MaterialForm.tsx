@@ -7,7 +7,9 @@ import Switch from "@/components/form/switch/Switch";
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
+
+const MAX_MATERIAL_FILE_BYTES = 3 * 1024 * 1024;
 
 export type MaterialFormValues = {
   meetingNumber: string;
@@ -43,6 +45,10 @@ const EMPTY: MaterialFormValues = {
   published: true,
 };
 
+function formatFileSize(bytes: number) {
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
 export function MaterialForm({
   courseId,
   materialId,
@@ -55,14 +61,45 @@ export function MaterialForm({
   const router = useRouter();
   const isEdit = Boolean(materialId);
   const [values, setValues] = useState<MaterialFormValues>({ ...EMPTY, ...initial });
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [removeExistingFile, setRemoveExistingFile] = useState(false);
+  const [fileError, setFileError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const set = <K extends keyof MaterialFormValues>(key: K, value: MaterialFormValues[K]) =>
     setValues((current) => ({ ...current, [key]: value }));
 
   const backUrl = `/admin-ifa/courses/${encodeURIComponent(courseId)}/materials`;
+  const hasExistingFile = Boolean(values.materialUrl) && !removeExistingFile;
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (file.type !== "application/pdf") {
+      setFileError("File harus berformat PDF.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > MAX_MATERIAL_FILE_BYTES) {
+      setFileError(`Ukuran file maksimal 3 MB (file ini ${formatFileSize(file.size)}).`);
+      event.target.value = "";
+      return;
+    }
+
+    setFileError("");
+    setSelectedFile(file);
+    setRemoveExistingFile(false);
+  };
+
+  const clearSelectedFile = () => {
+    setSelectedFile(null);
+    setFileError("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -82,7 +119,6 @@ export function MaterialForm({
       assessment: values.assessment,
       readingScope: values.readingScope || undefined,
       references: values.references,
-      materialUrl: values.materialUrl || undefined,
       releaseAt: values.releaseAt ? new Date(values.releaseAt).toISOString() : undefined,
       published: values.published,
     };
@@ -96,11 +132,33 @@ export function MaterialForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
+      const data = await response.json().catch(() => null);
       if (!response.ok) {
-        const data = await response.json().catch(() => null);
         const message = Array.isArray(data?.message) ? data.message.join(". ") : data?.message;
         throw new Error(message || "Materi gagal disimpan");
       }
+
+      const savedId: string = materialId || data.id;
+
+      if (selectedFile) {
+        const fileFormData = new FormData();
+        fileFormData.append("file", selectedFile);
+        const fileResponse = await fetch(
+          `/api/admin/course-materials/${encodeURIComponent(savedId)}/file`,
+          { method: "POST", body: fileFormData },
+        );
+        if (!fileResponse.ok) {
+          const fileData = await fileResponse.json().catch(() => null);
+          throw new Error(
+            `Materi tersimpan, tapi file PDF gagal diunggah: ${fileData?.message || "coba lagi."}`,
+          );
+        }
+      } else if (removeExistingFile) {
+        await fetch(`/api/admin/course-materials/${encodeURIComponent(savedId)}/file`, {
+          method: "DELETE",
+        });
+      }
+
       router.push(backUrl);
       router.refresh();
     } catch (caught) {
@@ -239,14 +297,72 @@ export function MaterialForm({
         />
       </div>
       <div>
-        <Label htmlFor="materialUrl">Tautan materi / file</Label>
-        <Input
-          id="materialUrl"
-          value={values.materialUrl}
-          onChange={(event) => set("materialUrl", event.target.value)}
-          placeholder="https://... atau /courses/.../slide"
-          hint="Gunakan HTTPS untuk sumber eksternal atau path yang diawali /."
-        />
+        <Label htmlFor="materialFile">Materi (PDF)</Label>
+
+        {hasExistingFile && !selectedFile && (
+          <div className="mb-2 flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-800 dark:bg-white/5">
+            <a
+              href={values.materialUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="text-sm font-medium text-brand-500 hover:text-brand-600"
+            >
+              Lihat file yang sudah diunggah
+            </a>
+            <button
+              type="button"
+              onClick={() => setRemoveExistingFile(true)}
+              className="text-sm font-medium text-error-500 hover:text-error-600"
+            >
+              Hapus file
+            </button>
+          </div>
+        )}
+
+        {removeExistingFile && !selectedFile && (
+          <div className="mb-2 flex items-center justify-between gap-3 rounded-lg border border-dashed border-error-300 bg-error-50 px-3 py-2 text-sm text-error-600 dark:border-error-800 dark:bg-error-500/10">
+            <span>File akan dihapus saat disimpan.</span>
+            <button
+              type="button"
+              onClick={() => setRemoveExistingFile(false)}
+              className="font-medium underline"
+            >
+              Batalkan
+            </button>
+          </div>
+        )}
+
+        {selectedFile ? (
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-800">
+            <span className="truncate text-sm text-gray-700 dark:text-gray-300">
+              {selectedFile.name} ({formatFileSize(selectedFile.size)})
+            </span>
+            <button
+              type="button"
+              onClick={clearSelectedFile}
+              className="shrink-0 text-sm font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+            >
+              Batal
+            </button>
+          </div>
+        ) : (
+          <input
+            ref={fileInputRef}
+            id="materialFile"
+            type="file"
+            accept="application/pdf"
+            onChange={handleFileChange}
+            className="block w-full rounded-lg border border-gray-200 text-sm text-gray-500 file:mr-4 file:rounded-lg file:border-0 file:bg-brand-50 file:px-4 file:py-2.5 file:text-sm file:font-medium file:text-brand-500 hover:file:bg-brand-100 dark:border-gray-800 dark:text-gray-400 dark:file:bg-brand-500/10 dark:file:text-brand-400"
+          />
+        )}
+
+        {fileError ? (
+          <p className="mt-1 text-sm text-error-500">{fileError}</p>
+        ) : (
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            File PDF, maksimal 3 MB.
+          </p>
+        )}
       </div>
 
       <Switch
