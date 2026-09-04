@@ -17,11 +17,7 @@ describe('AuthService security', () => {
   };
   const jwt = { signAsync: jest.fn() };
   const mailer = { sendResetLink: jest.fn() };
-  const service = new AuthService(
-    prisma as never,
-    jwt as never,
-    mailer as never,
-  );
+  const service = new AuthService(prisma as never, jwt as never, mailer);
 
   beforeEach(() => {
     jest.clearAllMocks();

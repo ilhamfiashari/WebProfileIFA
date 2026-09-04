@@ -61,7 +61,8 @@ export class UploadsController {
       throw new NotFoundException('Image not found');
     }
     res.set({
-      'Content-Type': contentTypeForFilename(filename) || 'application/octet-stream',
+      'Content-Type':
+        contentTypeForFilename(filename) || 'application/octet-stream',
       // Filenames are random UUIDs and never reused, so a cached response
       // for one is valid forever.
       'Cache-Control': 'public, max-age=31536000, immutable',

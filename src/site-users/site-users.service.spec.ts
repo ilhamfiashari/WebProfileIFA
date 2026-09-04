@@ -33,7 +33,10 @@ describe('SiteUsersService', () => {
   });
 
   it('rejects a verified token whose email is not marked verified by Google', async () => {
-    mockedVerify.mockResolvedValue({ email: 'x@example.com', emailVerified: false });
+    mockedVerify.mockResolvedValue({
+      email: 'x@example.com',
+      emailVerified: false,
+    });
 
     const result = await service.recordLogin({ idToken: 'token' });
 
@@ -81,7 +84,10 @@ describe('SiteUsersService', () => {
   });
 
   it('does not attempt a geo lookup for a private IP', async () => {
-    mockedVerify.mockResolvedValue({ email: 'x@example.com', emailVerified: true });
+    mockedVerify.mockResolvedValue({
+      email: 'x@example.com',
+      emailVerified: true,
+    });
 
     await service.recordLogin({ idToken: 'token', ipAddress: '127.0.0.1' });
 

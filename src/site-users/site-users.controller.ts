@@ -13,7 +13,10 @@ export class SiteUsersController {
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Post('login')
   login(@Req() request: Request, @Body() dto: SiteUserLoginDto) {
-    return this.service.recordLogin({ idToken: dto.idToken, ipAddress: request.ip });
+    return this.service.recordLogin({
+      idToken: dto.idToken,
+      ipAddress: request.ip,
+    });
   }
 
   @Throttle({ default: { limit: 30, ttl: 60_000 } })

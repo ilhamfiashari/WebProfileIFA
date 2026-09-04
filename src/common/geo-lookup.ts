@@ -96,10 +96,9 @@ export async function fetchGeoLocation(
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 2500);
   try {
-    const baseUrl = (process.env.GEOIP_LOOKUP_URL || 'https://ipwho.is').replace(
-      /\/$/,
-      '',
-    );
+    const baseUrl = (
+      process.env.GEOIP_LOOKUP_URL || 'https://ipwho.is'
+    ).replace(/\/$/, '');
     const url = new URL(`${baseUrl}/${encodeURIComponent(ipAddress)}`);
     url.searchParams.set(
       'fields',

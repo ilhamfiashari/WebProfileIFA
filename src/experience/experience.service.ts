@@ -52,7 +52,11 @@ export class ExperienceService {
         ...dto,
         startDate: dto.startDate ? new Date(dto.startDate) : undefined,
         endDate:
-          dto.endDate === undefined ? undefined : dto.endDate ? new Date(dto.endDate) : null,
+          dto.endDate === undefined
+            ? undefined
+            : dto.endDate
+              ? new Date(dto.endDate)
+              : null,
       },
     });
   }

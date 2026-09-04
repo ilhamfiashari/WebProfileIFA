@@ -115,8 +115,12 @@ export class SiteUsersService {
 
     const [totalUsers, newUsersToday, newUsersThisWeek] = await Promise.all([
       this.prisma.siteUser.count(),
-      this.prisma.siteUser.count({ where: { firstLoginAt: { gte: todayStart } } }),
-      this.prisma.siteUser.count({ where: { firstLoginAt: { gte: weekStart } } }),
+      this.prisma.siteUser.count({
+        where: { firstLoginAt: { gte: todayStart } },
+      }),
+      this.prisma.siteUser.count({
+        where: { firstLoginAt: { gte: weekStart } },
+      }),
     ]);
 
     return { totalUsers, newUsersToday, newUsersThisWeek };

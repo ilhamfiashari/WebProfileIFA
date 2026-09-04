@@ -17,7 +17,9 @@ export class ContactService {
   }
 
   async remove(id: string) {
-    const message = await this.prisma.contactMessage.findUnique({ where: { id } });
+    const message = await this.prisma.contactMessage.findUnique({
+      where: { id },
+    });
     if (!message) throw new NotFoundException('Message not found');
     return this.prisma.contactMessage.delete({ where: { id } });
   }
