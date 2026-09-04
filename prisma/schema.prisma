@@ -152,6 +152,19 @@ model ScheduleActivity {
   published       Boolean  @default(true)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+
+  exceptions ScheduleException[]
+}
+
+model ScheduleException {
+  id                 String   @id @default(cuid())
+  scheduleActivityId String
+  date               DateTime
+  createdAt          DateTime @default(now())
+
+  scheduleActivity ScheduleActivity @relation(fields: [scheduleActivityId], references: [id], onDelete: Cascade)
+
+  @@unique([scheduleActivityId, date])
 }
 
 model ContactMessage {

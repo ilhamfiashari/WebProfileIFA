@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CreateScheduleActivityDto } from './dto/create-schedule-activity.dto';
+import { CreateScheduleExceptionDto } from './dto/create-schedule-exception.dto';
 import { ScheduleRangeDto } from './dto/schedule-range.dto';
 import { UpdateScheduleActivityDto } from './dto/update-schedule-activity.dto';
 import { ScheduleActivitiesService } from './schedule-activities.service';
@@ -52,5 +53,17 @@ export class ScheduleActivitiesController {
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.service.remove(id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post(':id/exceptions')
+  addException(@Param('id') id: string, @Body() dto: CreateScheduleExceptionDto) {
+    return this.service.addException(id, dto.date);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete(':id/exceptions/:date')
+  removeException(@Param('id') id: string, @Param('date') date: string) {
+    return this.service.removeException(id, date);
   }
 }

@@ -51,6 +51,7 @@ export class ScheduleActivitiesService {
   async findOneAny(id: string) {
     const item = await this.prisma.scheduleActivity.findUnique({
       where: { id },
+      include: { exceptions: true },
     });
     if (!item)
       throw new NotFoundException(`Schedule activity "${id}" not found`);
@@ -65,11 +66,31 @@ export class ScheduleActivitiesService {
     const activities = await this.prisma.scheduleActivity.findMany({
       where: { published: true, startDate: { lt: to } },
       orderBy: [{ order: 'asc' }, { startTime: 'asc' }],
+      include: { exceptions: true },
     });
 
     return activities.flatMap((activity) =>
       this.expandOccurrences(activity, from, to),
     );
+  }
+
+  async addException(activityId: string, date: string) {
+    await this.findOneAny(activityId);
+    const day = dateAtUtcMidnight(date);
+    return this.prisma.scheduleException.upsert({
+      where: {
+        scheduleActivityId_date: { scheduleActivityId: activityId, date: day },
+      },
+      create: { scheduleActivityId: activityId, date: day },
+      update: {},
+    });
+  }
+
+  async removeException(activityId: string, date: string) {
+    await this.prisma.scheduleException.deleteMany({
+      where: { scheduleActivityId: activityId, date: dateAtUtcMidnight(date) },
+    });
+    return { success: true };
   }
 
   create(dto: CreateScheduleActivityDto) {
@@ -119,10 +140,17 @@ export class ScheduleActivitiesService {
     }
   }
 
-  private expandOccurrences(activity: ScheduleActivity, from: Date, to: Date) {
+  private expandOccurrences(
+    activity: ScheduleActivity & { exceptions: { date: Date }[] },
+    from: Date,
+    to: Date,
+  ) {
     const anchor = dateAtUtcMidnight(activity.startDate);
     const offset = (activity.dayOfWeek - isoDayOfWeek(anchor) + 7) % 7;
     const firstOccurrence = new Date(anchor.getTime() + offset * DAY_MS);
+    const excludedDates = new Set(
+      activity.exceptions.map((exception) => dateKey(exception.date)),
+    );
     const events: ScheduleOccurrence[] = [];
 
     for (let week = 0; week < activity.recurrenceWeeks; week += 1) {
@@ -132,6 +160,8 @@ export class ScheduleActivitiesService {
       if (occurrence < from || occurrence >= to) continue;
 
       const occurrenceDate = dateKey(occurrence);
+      if (excludedDates.has(occurrenceDate)) continue;
+
       events.push({
         id: `${activity.id}-${occurrenceDate}`,
         activityId: activity.id,
