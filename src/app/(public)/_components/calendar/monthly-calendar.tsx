@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import type { PublicCalendarEvent } from "@/lib/google-calendar";
@@ -16,6 +17,24 @@ const CATEGORY_LEGEND = [
   { label: "Bimbingan", category: "Bimbingan" },
   { label: "Seminar TA", category: "Seminar TA" },
 ];
+
+const ACTIVITY_CATEGORIES = [
+  "Perkuliahan",
+  "Praktikum",
+  "Rapat",
+  "Bimbingan",
+  "Seminar TA",
+  "Lainnya",
+];
+
+const EMPTY_NEW_ACTIVITY = {
+  title: "",
+  category: "Bimbingan",
+  startTime: "09:00",
+  endTime: "10:00",
+  className: "",
+  location: "",
+};
 
 const CATEGORY_STYLES = {
   lecture: {
@@ -64,6 +83,7 @@ type MonthlyCalendarProps = {
   events: PublicCalendarEvent[];
   currentMonthKey: string;
   connected?: boolean;
+  isAdmin?: boolean;
 };
 
 function monthKey(year: number, month: number) {
@@ -114,6 +134,12 @@ function formatAgendaDate(dateKey: string) {
   }).format(new Date(Date.UTC(year, month - 1, day)));
 }
 
+function isoDayOfWeek(dateKey: string) {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  const jsDay = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  return jsDay === 0 ? 7 : jsDay;
+}
+
 function currentJakartaDateKey() {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: TIME_ZONE,
@@ -133,9 +159,77 @@ export default function MonthlyCalendar({
   events,
   currentMonthKey,
   connected = true,
+  isAdmin = false,
 }: MonthlyCalendarProps) {
+  const router = useRouter();
   const [agendaPage, setAgendaPage] = useState(1);
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newActivity, setNewActivity] = useState(EMPTY_NEW_ACTIVITY);
+  const [addingActivity, setAddingActivity] = useState(false);
+  const [addError, setAddError] = useState("");
+
+  const handleCancelOccurrence = async (activityId: string, dateKey: string) => {
+    if (!window.confirm(`Batalkan kegiatan ini pada tanggal ${dateKey}?`)) return;
+    setCancellingId(activityId);
+    try {
+      const response = await fetch(`/api/admin/schedule/${activityId}/exceptions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date: dateKey }),
+      });
+      if (!response.ok) throw new Error();
+      router.refresh();
+    } catch {
+      window.alert("Gagal membatalkan kegiatan. Coba lagi.");
+    } finally {
+      setCancellingId(null);
+    }
+  };
+
+  const handleAddActivity = async (dateKey: string) => {
+    if (!newActivity.title.trim()) {
+      setAddError("Judul kegiatan wajib diisi.");
+      return;
+    }
+    if (newActivity.startTime >= newActivity.endTime) {
+      setAddError("Waktu selesai harus setelah waktu mulai.");
+      return;
+    }
+    setAddError("");
+    setAddingActivity(true);
+    try {
+      const response = await fetch("/api/admin/schedule", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: newActivity.title.trim(),
+          category: newActivity.category,
+          dayOfWeek: isoDayOfWeek(dateKey),
+          startTime: newActivity.startTime,
+          endTime: newActivity.endTime,
+          className: newActivity.className.trim() || undefined,
+          location: newActivity.location.trim() || undefined,
+          startDate: dateKey,
+          recurrenceWeeks: 1,
+          order: 0,
+          published: true,
+        }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.message || "Kegiatan gagal ditambahkan.");
+      }
+      setNewActivity(EMPTY_NEW_ACTIVITY);
+      setShowAddForm(false);
+      router.refresh();
+    } catch (caught) {
+      setAddError(caught instanceof Error ? caught.message : "Kegiatan gagal ditambahkan.");
+    } finally {
+      setAddingActivity(false);
+    }
+  };
   const selectedMonthKey = monthKey(year, month);
   const previousMonth = adjacentMonth(year, month, -1);
   const nextMonth = adjacentMonth(year, month, 1);
@@ -175,6 +269,13 @@ export default function MonthlyCalendar({
   );
   const todayKey = currentJakartaDateKey();
   const selectedDateEvents = selectedDateKey ? eventsByDate.get(selectedDateKey) || [] : [];
+
+  const selectDate = (key: string) => {
+    setSelectedDateKey((current) => (current === key ? null : key));
+    setShowAddForm(false);
+    setNewActivity(EMPTY_NEW_ACTIVITY);
+    setAddError("");
+  };
 
   return (
     <div className="space-y-6">
@@ -252,6 +353,7 @@ export default function MonthlyCalendar({
               const key = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
               const dayEvents = eventsByDate.get(key) || [];
               const isToday = key === todayKey;
+              const isClickable = dayEvents.length > 0 || isAdmin;
 
               const isSelected = key === selectedDateKey;
 
@@ -259,15 +361,17 @@ export default function MonthlyCalendar({
                 <button
                   type="button"
                   key={key}
-                  onClick={() => setSelectedDateKey(key)}
-                  disabled={dayEvents.length === 0}
+                  onClick={() => selectDate(key)}
+                  disabled={!isClickable}
                   aria-label={
                     dayEvents.length > 0
                       ? `Lihat ${dayEvents.length} kegiatan pada ${formatAgendaDate(key)}`
-                      : undefined
+                      : isAdmin
+                        ? `Tambah kegiatan pada ${formatAgendaDate(key)}`
+                        : undefined
                   }
                   className={`min-h-20 border-b border-r border-border p-1.5 text-left transition-colors sm:min-h-29 sm:p-2 ${
-                    dayEvents.length > 0
+                    isClickable
                       ? "cursor-pointer hover:bg-muted/50 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-primary"
                       : "cursor-default"
                   } ${isSelected ? "bg-primary/5 outline-2 outline-primary outline-inset" : ""}`}
@@ -312,7 +416,7 @@ export default function MonthlyCalendar({
             })}
           </div>
 
-          {selectedDateKey && selectedDateEvents.length > 0 && (
+          {selectedDateKey && (selectedDateEvents.length > 0 || isAdmin) && (
             <section className="border-t border-border bg-muted/15 p-4 sm:p-5" aria-live="polite">
               <div className="flex items-center justify-between gap-3">
                 <div>
@@ -325,12 +429,18 @@ export default function MonthlyCalendar({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setSelectedDateKey(null)}
+                  onClick={() => selectDate(selectedDateKey)}
                   className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
                   Tutup
                 </button>
               </div>
+
+              {selectedDateEvents.length === 0 && (
+                <p className="mt-4 text-sm text-muted-foreground">
+                  Belum ada kegiatan pada tanggal ini.
+                </p>
+              )}
 
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 {selectedDateEvents.map((event) => {
@@ -364,10 +474,167 @@ export default function MonthlyCalendar({
                           <span>{event.location}</span>
                         </p>
                       )}
+                      {isAdmin && event.activityId && (
+                        <button
+                          type="button"
+                          onClick={() => handleCancelOccurrence(event.activityId!, selectedDateKey)}
+                          disabled={cancellingId === event.activityId}
+                          className="mt-3 rounded-lg border border-red-300 px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950/30"
+                        >
+                          {cancellingId === event.activityId
+                            ? "Membatalkan…"
+                            : "Batalkan tanggal ini"}
+                        </button>
+                      )}
                     </article>
                   );
                 })}
               </div>
+
+              {isAdmin && (
+                <div className="mt-4 border-t border-border pt-4">
+                  {!showAddForm ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowAddForm(true)}
+                      className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted"
+                    >
+                      + Tambah aktivitas
+                    </button>
+                  ) : (
+                    <div className="flex flex-col gap-3 rounded-xl border border-border bg-background p-4">
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                          Judul kegiatan
+                        </label>
+                        <input
+                          type="text"
+                          value={newActivity.title}
+                          onChange={(event) =>
+                            setNewActivity((current) => ({ ...current, title: event.target.value }))
+                          }
+                          className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+                          placeholder="Contoh: Bimbingan Mahasiswa"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                            Kategori
+                          </label>
+                          <select
+                            value={newActivity.category}
+                            onChange={(event) =>
+                              setNewActivity((current) => ({
+                                ...current,
+                                category: event.target.value,
+                              }))
+                            }
+                            className="h-9 w-full rounded-lg border border-border bg-background px-2 text-sm text-foreground"
+                          >
+                            {ACTIVITY_CATEGORIES.map((category) => (
+                              <option key={category} value={category}>
+                                {category}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                              Mulai
+                            </label>
+                            <input
+                              type="time"
+                              value={newActivity.startTime}
+                              onChange={(event) =>
+                                setNewActivity((current) => ({
+                                  ...current,
+                                  startTime: event.target.value,
+                                }))
+                              }
+                              className="h-9 w-full rounded-lg border border-border bg-background px-2 text-sm text-foreground"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                              Selesai
+                            </label>
+                            <input
+                              type="time"
+                              value={newActivity.endTime}
+                              onChange={(event) =>
+                                setNewActivity((current) => ({
+                                  ...current,
+                                  endTime: event.target.value,
+                                }))
+                              }
+                              className="h-9 w-full rounded-lg border border-border bg-background px-2 text-sm text-foreground"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                            Kelas (opsional)
+                          </label>
+                          <input
+                            type="text"
+                            value={newActivity.className}
+                            onChange={(event) =>
+                              setNewActivity((current) => ({
+                                ...current,
+                                className: event.target.value,
+                              }))
+                            }
+                            className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                            Ruangan (opsional)
+                          </label>
+                          <input
+                            type="text"
+                            value={newActivity.location}
+                            onChange={(event) =>
+                              setNewActivity((current) => ({
+                                ...current,
+                                location: event.target.value,
+                              }))
+                            }
+                            className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+                          />
+                        </div>
+                      </div>
+
+                      {addError && <p className="text-xs text-red-600">{addError}</p>}
+
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleAddActivity(selectedDateKey)}
+                          disabled={addingActivity}
+                          className={buttonVariants({ size: "sm" })}
+                        >
+                          {addingActivity ? "Menyimpan…" : "Simpan kegiatan"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowAddForm(false);
+                            setAddError("");
+                          }}
+                          className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted"
+                        >
+                          Batal
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </section>
           )}
         </section>

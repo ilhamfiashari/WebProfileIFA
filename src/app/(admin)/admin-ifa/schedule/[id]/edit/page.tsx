@@ -34,6 +34,7 @@ export default async function EditScheduleActivityPage({
           order: String(item.order),
           published: item.published,
         }}
+        exceptionDates={(item.exceptions ?? []).map((exception) => exception.date.slice(0, 10))}
       />
     </div>
   );

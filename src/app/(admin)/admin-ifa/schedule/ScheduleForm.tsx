@@ -37,13 +37,25 @@ const EMPTY: Values = {
   published: true,
 };
 
-export function ScheduleForm({ id, initial }: { id?: string; initial?: Partial<Values> }) {
+export function ScheduleForm({
+  id,
+  initial,
+  exceptionDates: initialExceptionDates,
+}: {
+  id?: string;
+  initial?: Partial<Values>;
+  exceptionDates?: string[];
+}) {
   const router = useRouter();
   const isEdit = Boolean(id);
   const [values, setValues] = useState<Values>({ ...EMPTY, ...initial });
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
+  const [exceptionDates, setExceptionDates] = useState<string[]>(initialExceptionDates ?? []);
+  const [newExceptionDate, setNewExceptionDate] = useState("");
+  const [exceptionError, setExceptionError] = useState("");
+  const [savingException, setSavingException] = useState(false);
 
   const set = <K extends keyof Values>(key: K, value: Values[K]) =>
     setValues((current) => ({ ...current, [key]: value }));
@@ -99,6 +111,45 @@ export function ScheduleForm({ id, initial }: { id?: string; initial?: Partial<V
     } catch {
       setError("Kegiatan gagal dihapus.");
       setDeleting(false);
+    }
+  };
+
+  const handleAddException = async () => {
+    if (!id || !newExceptionDate) return;
+    setExceptionError("");
+    setSavingException(true);
+    try {
+      const response = await fetch(`/api/admin/schedule/${encodeURIComponent(id)}/exceptions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date: newExceptionDate }),
+      });
+      if (!response.ok) throw new Error();
+      setExceptionDates((current) =>
+        current.includes(newExceptionDate) ? current : [...current, newExceptionDate].sort(),
+      );
+      setNewExceptionDate("");
+      router.refresh();
+    } catch {
+      setExceptionError("Tanggal gagal ditambahkan.");
+    } finally {
+      setSavingException(false);
+    }
+  };
+
+  const handleRemoveException = async (date: string) => {
+    if (!id) return;
+    setExceptionError("");
+    try {
+      const response = await fetch(
+        `/api/admin/schedule/${encodeURIComponent(id)}/exceptions/${encodeURIComponent(date)}`,
+        { method: "DELETE" },
+      );
+      if (!response.ok) throw new Error();
+      setExceptionDates((current) => current.filter((item) => item !== date));
+      router.refresh();
+    } catch {
+      setExceptionError("Tanggal gagal dihapus.");
     }
   };
 
@@ -234,6 +285,59 @@ export function ScheduleForm({ id, initial }: { id?: string; initial?: Partial<V
         defaultChecked={values.published}
         onChange={(checked) => set("published", checked)}
       />
+
+      {isEdit && (
+        <div className="flex flex-col gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-800">
+          <div>
+            <Label>Tanggal dikecualikan</Label>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Kegiatan tidak akan muncul di kalender pada tanggal-tanggal ini, meski jatuh pada
+              hari yang berulang.
+            </p>
+          </div>
+
+          {exceptionDates.length > 0 && (
+            <ul className="flex flex-wrap gap-2">
+              {exceptionDates.map((date) => (
+                <li
+                  key={date}
+                  className="flex items-center gap-2 rounded-full border border-gray-300 bg-gray-50 px-3 py-1 text-xs text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+                >
+                  {date}
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveException(date)}
+                    className="font-semibold text-red-600 hover:text-red-700"
+                    aria-label={`Hapus pengecualian tanggal ${date}`}
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="flex items-end gap-2">
+            <div className="flex-1">
+              <Input
+                type="date"
+                value={newExceptionDate}
+                onChange={(event) => setNewExceptionDate(event.target.value)}
+              />
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              loading={savingException}
+              onClick={handleAddException}
+            >
+              Tambah
+            </Button>
+          </div>
+          {exceptionError && <p className="text-xs text-red-600">{exceptionError}</p>}
+        </div>
+      )}
 
       {error && <Alert variant="error" title="Gagal menyimpan" message={error} />}
 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 
+import { getAdminUser } from "@/lib/adminAuth";
 import { getPublicCalendarEvents } from "@/lib/google-calendar";
 import {
   getCertifications,
@@ -75,16 +76,25 @@ function currentJakartaMonth() {
 
 export default async function IndexPage() {
   const calendarMonth = currentJakartaMonth();
-  const [featuredBlogs, education, skills, courses, certifications, calendar, scheduleResult] =
-    await Promise.all([
-      getFeaturedBlogs(),
-      getEducation(),
-      getSkills(),
-      getCourses(),
-      getCertifications(),
-      getPublicCalendarEvents(calendarMonth.year, calendarMonth.month),
-      getScheduleEvents(calendarMonth.year, calendarMonth.month),
-    ]);
+  const [
+    featuredBlogs,
+    education,
+    skills,
+    courses,
+    certifications,
+    calendar,
+    scheduleResult,
+    adminUser,
+  ] = await Promise.all([
+    getFeaturedBlogs(),
+    getEducation(),
+    getSkills(),
+    getCourses(),
+    getCertifications(),
+    getPublicCalendarEvents(calendarMonth.year, calendarMonth.month),
+    getScheduleEvents(calendarMonth.year, calendarMonth.month),
+    getAdminUser(),
+  ]);
   const calendarEvents = [...calendar.events, ...scheduleResult.events].sort((a, b) =>
     a.start.localeCompare(b.start),
   );
@@ -237,6 +247,7 @@ export default async function IndexPage() {
           events={calendarEvents}
           currentMonthKey={`${calendarMonth.year}-${String(calendarMonth.month).padStart(2, "0")}`}
           connected={calendar.status === "ready"}
+          isAdmin={Boolean(adminUser)}
         />
         <AnimatedText delay={0.4} className="flex justify-center">
           <Link href="/calendar">

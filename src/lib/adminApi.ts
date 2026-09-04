@@ -138,6 +138,7 @@ export type AdminScheduleActivity = {
   published: boolean;
   createdAt: string;
   updatedAt: string;
+  exceptions?: { id: string; date: string }[];
 };
 
 export type ContactMessage = {

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { getAdminUser } from "@/lib/adminAuth";
 import { getPublicCalendarEvents } from "@/lib/google-calendar";
 import { getScheduleEvents } from "@/utils/api";
 import MonthlyCalendar from "../../_components/calendar/monthly-calendar";
@@ -47,10 +48,12 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
   const current = currentJakartaMonth();
   const { month: monthParam } = await searchParams;
   const selected = selectedMonth(monthParam, current);
-  const [calendar, scheduleResult] = await Promise.all([
+  const [calendar, scheduleResult, adminUser] = await Promise.all([
     getPublicCalendarEvents(selected.year, selected.month),
     getScheduleEvents(selected.year, selected.month),
+    getAdminUser(),
   ]);
+  const isAdmin = Boolean(adminUser);
   const scheduleEvents = scheduleResult.events;
   const events = [...calendar.events, ...scheduleEvents].sort((a, b) =>
     a.start.localeCompare(b.start),
@@ -69,6 +72,7 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
             month={selected.month}
             events={events}
             currentMonthKey={monthKey(current.year, current.month)}
+            isAdmin={isAdmin}
           />
         ) : (
           <div className="space-y-4">
@@ -90,6 +94,7 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
               events={scheduleEvents}
               currentMonthKey={monthKey(current.year, current.month)}
               connected={false}
+              isAdmin={isAdmin}
             />
             {calendar.calendarId && <GoogleCalendarEmbed calendarId={calendar.calendarId} />}
             {calendar.status === "embed-only" && (

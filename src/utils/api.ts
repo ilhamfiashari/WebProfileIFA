@@ -316,6 +316,7 @@ export async function getScheduleEvents(
   return {
     events: (data || []).map((event) => ({
       id: event.id,
+      activityId: event.activityId,
       title: event.title,
       category: event.category,
       className: event.className || undefined,
