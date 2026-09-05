@@ -18,6 +18,14 @@ import { type NextRequest, NextResponse } from "next/server";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
 
+// Same value the backend checks in loginWithGoogle — comparing it here first
+// lets every non-owner public login skip the extra backend round-trip
+// entirely instead of paying its latency just to be told "no".
+function isOwnerEmail(email: string) {
+  const configuredEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  return Boolean(configuredEmail) && email.trim().toLowerCase() === configuredEmail;
+}
+
 function clearOAuthStateCookie(response: NextResponse) {
   response.cookies.set(OAUTH_STATE_COOKIE, "", {
     path: "/api/auth/google",
@@ -135,7 +143,10 @@ export async function GET(request: NextRequest) {
   await setUserSessionCookie(response, profile, idToken, getClientIp(request));
   // Best-effort: if this Google account happens to be the site owner's
   // (ADMIN_EMAIL), also grant an admin session so they don't need a
-  // separate trip through /login-admin-ifa. No-op for everyone else.
-  await tryGrantAdminSession(response, idToken);
+  // separate trip through /login-admin-ifa. Gated on the email match so
+  // every other @if.itera.ac.id login skips this round-trip entirely.
+  if (isOwnerEmail(profile.email)) {
+    await tryGrantAdminSession(response, idToken);
+  }
   return response;
 }
