@@ -27,7 +27,16 @@ const ACTIVITY_CATEGORIES = [
   "Lainnya",
 ];
 
-const EMPTY_NEW_ACTIVITY = {
+type ActivityFields = {
+  title: string;
+  category: string;
+  startTime: string;
+  endTime: string;
+  className: string;
+  location: string;
+};
+
+const EMPTY_NEW_ACTIVITY: ActivityFields = {
   title: "",
   category: "Bimbingan",
   startTime: "09:00",
@@ -35,6 +44,124 @@ const EMPTY_NEW_ACTIVITY = {
   className: "",
   location: "",
 };
+
+function ActivityFieldsForm({
+  values,
+  onChange,
+  error,
+  onSubmit,
+  onCancel,
+  submitting,
+  submitLabel,
+}: {
+  values: ActivityFields;
+  onChange: (values: ActivityFields) => void;
+  error: string;
+  onSubmit: () => void;
+  onCancel: () => void;
+  submitting: boolean;
+  submitLabel: string;
+}) {
+  const set = <K extends keyof ActivityFields>(key: K, value: string) =>
+    onChange({ ...values, [key]: value });
+
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-border bg-background p-4">
+      <div>
+        <label className="mb-1 block text-xs font-medium text-muted-foreground">
+          Judul kegiatan
+        </label>
+        <input
+          type="text"
+          value={values.title}
+          onChange={(event) => set("title", event.target.value)}
+          className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+          placeholder="Contoh: Bimbingan Mahasiswa"
+        />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="mb-1 block text-xs font-medium text-muted-foreground">Kategori</label>
+          <select
+            value={values.category}
+            onChange={(event) => set("category", event.target.value)}
+            className="h-9 w-full rounded-lg border border-border bg-background px-2 text-sm text-foreground"
+          >
+            {ACTIVITY_CATEGORIES.map((category) => (
+              <option key={category} value={category}>
+                {category}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-muted-foreground">Mulai</label>
+            <input
+              type="time"
+              value={values.startTime}
+              onChange={(event) => set("startTime", event.target.value)}
+              className="h-9 w-full rounded-lg border border-border bg-background px-2 text-sm text-foreground"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-muted-foreground">Selesai</label>
+            <input
+              type="time"
+              value={values.endTime}
+              onChange={(event) => set("endTime", event.target.value)}
+              className="h-9 w-full rounded-lg border border-border bg-background px-2 text-sm text-foreground"
+            />
+          </div>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+            Kelas (opsional)
+          </label>
+          <input
+            type="text"
+            value={values.className}
+            onChange={(event) => set("className", event.target.value)}
+            className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+          />
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+            Ruangan (opsional)
+          </label>
+          <input
+            type="text"
+            value={values.location}
+            onChange={(event) => set("location", event.target.value)}
+            className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+          />
+        </div>
+      </div>
+
+      {error && <p className="text-xs text-red-600">{error}</p>}
+
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={onSubmit}
+          disabled={submitting}
+          className={buttonVariants({ size: "sm" })}
+        >
+          {submitting ? "Menyimpan…" : submitLabel}
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted"
+        >
+          Batal
+        </button>
+      </div>
+    </div>
+  );
+}
 
 const CATEGORY_STYLES = {
   lecture: {
@@ -124,6 +251,16 @@ function formatTime(event: PublicCalendarEvent) {
   return `${formatter.format(new Date(event.start))}–${formatter.format(new Date(event.end))} WIB`;
 }
 
+function jakartaTimeValue(value: string) {
+  const formatter = new Intl.DateTimeFormat("en-GB", {
+    timeZone: TIME_ZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  return formatter.format(new Date(value));
+}
+
 function formatAgendaDate(dateKey: string) {
   const [year, month, day] = dateKey.split("-").map(Number);
   return new Intl.DateTimeFormat("id-ID", {
@@ -169,6 +306,10 @@ export default function MonthlyCalendar({
   const [newActivity, setNewActivity] = useState(EMPTY_NEW_ACTIVITY);
   const [addingActivity, setAddingActivity] = useState(false);
   const [addError, setAddError] = useState("");
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
+  const [editValues, setEditValues] = useState(EMPTY_NEW_ACTIVITY);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState("");
 
   const handleCancelOccurrence = async (activityId: string, dateKey: string) => {
     if (!window.confirm(`Batalkan kegiatan ini pada tanggal ${dateKey}?`)) return;
@@ -230,6 +371,63 @@ export default function MonthlyCalendar({
       setAddingActivity(false);
     }
   };
+
+  const startEditing = (event: PublicCalendarEvent) => {
+    setEditingEventId(event.id);
+    setEditError("");
+    setEditValues({
+      title: event.title,
+      category: event.category || "Lainnya",
+      startTime: jakartaTimeValue(event.start),
+      endTime: jakartaTimeValue(event.end),
+      className: event.className || "",
+      location: event.location || "",
+    });
+  };
+
+  const handleSaveEdit = async (activityId: string, dateKey: string) => {
+    if (!editValues.title.trim()) {
+      setEditError("Judul kegiatan wajib diisi.");
+      return;
+    }
+    if (editValues.startTime >= editValues.endTime) {
+      setEditError("Waktu selesai harus setelah waktu mulai.");
+      return;
+    }
+    setEditError("");
+    setSavingEdit(true);
+    try {
+      // POSTs to the same per-date exceptions endpoint as "Batalkan tanggal
+      // ini" — sending override fields here (instead of just a date) tells
+      // the backend to keep the occurrence but swap in these values, so
+      // only this date changes and the rest of the recurring series is
+      // untouched.
+      const response = await fetch(`/api/admin/schedule/${activityId}/exceptions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          date: dateKey,
+          title: editValues.title.trim(),
+          category: editValues.category,
+          startTime: editValues.startTime,
+          endTime: editValues.endTime,
+          className: editValues.className.trim() || undefined,
+          location: editValues.location.trim() || undefined,
+        }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.message || "Perubahan gagal disimpan.");
+      }
+      setEditingEventId(null);
+      router.refresh();
+    } catch (caught) {
+      setEditError(caught instanceof Error ? caught.message : "Perubahan gagal disimpan.");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   const selectedMonthKey = monthKey(year, month);
   const previousMonth = adjacentMonth(year, month, -1);
   const nextMonth = adjacentMonth(year, month, 1);
@@ -275,6 +473,8 @@ export default function MonthlyCalendar({
     setShowAddForm(false);
     setNewActivity(EMPTY_NEW_ACTIVITY);
     setAddError("");
+    setEditingEventId(null);
+    setEditError("");
   };
 
   return (
@@ -445,6 +645,27 @@ export default function MonthlyCalendar({
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 {selectedDateEvents.map((event) => {
                   const styles = categoryStyle(event.category);
+
+                  if (editingEventId === event.id) {
+                    return (
+                      <div key={event.id} className="sm:col-span-2">
+                        <p className="mb-2 text-xs text-muted-foreground">
+                          Perubahan ini hanya berlaku untuk tanggal {selectedDateKey} — tanggal lain
+                          pada jadwal berulang ini tidak ikut berubah.
+                        </p>
+                        <ActivityFieldsForm
+                          values={editValues}
+                          onChange={setEditValues}
+                          error={editError}
+                          submitting={savingEdit}
+                          submitLabel="Simpan perubahan"
+                          onSubmit={() => handleSaveEdit(event.activityId!, selectedDateKey)}
+                          onCancel={() => setEditingEventId(null)}
+                        />
+                      </div>
+                    );
+                  }
+
                   return (
                     <article key={event.id} className={`rounded-xl border p-4 ${styles.card}`}>
                       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -475,16 +696,25 @@ export default function MonthlyCalendar({
                         </p>
                       )}
                       {isAdmin && event.activityId && (
-                        <button
-                          type="button"
-                          onClick={() => handleCancelOccurrence(event.activityId!, selectedDateKey)}
-                          disabled={cancellingId === event.activityId}
-                          className="mt-3 rounded-lg border border-red-300 px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950/30"
-                        >
-                          {cancellingId === event.activityId
-                            ? "Membatalkan…"
-                            : "Batalkan tanggal ini"}
-                        </button>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => startEditing(event)}
+                            className="rounded-lg border border-border px-2.5 py-1 text-[11px] font-semibold text-foreground hover:bg-muted"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleCancelOccurrence(event.activityId!, selectedDateKey)}
+                            disabled={cancellingId === event.activityId}
+                            className="rounded-lg border border-red-300 px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950/30"
+                          >
+                            {cancellingId === event.activityId
+                              ? "Membatalkan…"
+                              : "Batalkan tanggal ini"}
+                          </button>
+                        </div>
                       )}
                     </article>
                   );
@@ -502,136 +732,18 @@ export default function MonthlyCalendar({
                       + Tambah aktivitas
                     </button>
                   ) : (
-                    <div className="flex flex-col gap-3 rounded-xl border border-border bg-background p-4">
-                      <div>
-                        <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                          Judul kegiatan
-                        </label>
-                        <input
-                          type="text"
-                          value={newActivity.title}
-                          onChange={(event) =>
-                            setNewActivity((current) => ({ ...current, title: event.target.value }))
-                          }
-                          className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
-                          placeholder="Contoh: Bimbingan Mahasiswa"
-                        />
-                      </div>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                            Kategori
-                          </label>
-                          <select
-                            value={newActivity.category}
-                            onChange={(event) =>
-                              setNewActivity((current) => ({
-                                ...current,
-                                category: event.target.value,
-                              }))
-                            }
-                            className="h-9 w-full rounded-lg border border-border bg-background px-2 text-sm text-foreground"
-                          >
-                            {ACTIVITY_CATEGORIES.map((category) => (
-                              <option key={category} value={category}>
-                                {category}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
-                          <div>
-                            <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                              Mulai
-                            </label>
-                            <input
-                              type="time"
-                              value={newActivity.startTime}
-                              onChange={(event) =>
-                                setNewActivity((current) => ({
-                                  ...current,
-                                  startTime: event.target.value,
-                                }))
-                              }
-                              className="h-9 w-full rounded-lg border border-border bg-background px-2 text-sm text-foreground"
-                            />
-                          </div>
-                          <div>
-                            <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                              Selesai
-                            </label>
-                            <input
-                              type="time"
-                              value={newActivity.endTime}
-                              onChange={(event) =>
-                                setNewActivity((current) => ({
-                                  ...current,
-                                  endTime: event.target.value,
-                                }))
-                              }
-                              className="h-9 w-full rounded-lg border border-border bg-background px-2 text-sm text-foreground"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                            Kelas (opsional)
-                          </label>
-                          <input
-                            type="text"
-                            value={newActivity.className}
-                            onChange={(event) =>
-                              setNewActivity((current) => ({
-                                ...current,
-                                className: event.target.value,
-                              }))
-                            }
-                            className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
-                          />
-                        </div>
-                        <div>
-                          <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                            Ruangan (opsional)
-                          </label>
-                          <input
-                            type="text"
-                            value={newActivity.location}
-                            onChange={(event) =>
-                              setNewActivity((current) => ({
-                                ...current,
-                                location: event.target.value,
-                              }))
-                            }
-                            className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
-                          />
-                        </div>
-                      </div>
-
-                      {addError && <p className="text-xs text-red-600">{addError}</p>}
-
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleAddActivity(selectedDateKey)}
-                          disabled={addingActivity}
-                          className={buttonVariants({ size: "sm" })}
-                        >
-                          {addingActivity ? "Menyimpan…" : "Simpan kegiatan"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowAddForm(false);
-                            setAddError("");
-                          }}
-                          className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted"
-                        >
-                          Batal
-                        </button>
-                      </div>
-                    </div>
+                    <ActivityFieldsForm
+                      values={newActivity}
+                      onChange={setNewActivity}
+                      error={addError}
+                      submitting={addingActivity}
+                      submitLabel="Simpan kegiatan"
+                      onSubmit={() => handleAddActivity(selectedDateKey)}
+                      onCancel={() => {
+                        setShowAddForm(false);
+                        setAddError("");
+                      }}
+                    />
                   )}
                 </div>
               )}
