@@ -58,7 +58,7 @@ export class ScheduleActivitiesController {
   @UseGuards(JwtAuthGuard)
   @Post(':id/exceptions')
   addException(@Param('id') id: string, @Body() dto: CreateScheduleExceptionDto) {
-    return this.service.addException(id, dto.date);
+    return this.service.addException(id, dto);
   }
 
   @UseGuards(JwtAuthGuard)

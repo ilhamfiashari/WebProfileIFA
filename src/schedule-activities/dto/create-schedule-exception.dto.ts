@@ -1,6 +1,34 @@
-import { Matches } from 'class-validator';
+import { IsIn, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { SCHEDULE_CATEGORIES } from './create-schedule-activity.dto';
 
 export class CreateScheduleExceptionDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   date: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  title?: string;
+
+  @IsOptional()
+  @IsIn(SCHEDULE_CATEGORIES)
+  category?: string;
+
+  @IsOptional()
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  startTime?: string;
+
+  @IsOptional()
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  endTime?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  className?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  location?: string;
 }

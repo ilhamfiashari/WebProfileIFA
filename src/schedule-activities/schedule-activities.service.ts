@@ -3,9 +3,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { ScheduleActivity } from '@prisma/client';
+import type { ScheduleActivity, ScheduleException } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateScheduleActivityDto } from './dto/create-schedule-activity.dto';
+import { CreateScheduleExceptionDto } from './dto/create-schedule-exception.dto';
 import { UpdateScheduleActivityDto } from './dto/update-schedule-activity.dto';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -74,15 +75,47 @@ export class ScheduleActivitiesService {
     );
   }
 
-  async addException(activityId: string, date: string) {
+  async addException(activityId: string, dto: CreateScheduleExceptionDto) {
     await this.findOneAny(activityId);
-    const day = dateAtUtcMidnight(date);
+    const day = dateAtUtcMidnight(dto.date);
+    // Presence of any override field means "change this date only"; with
+    // none given it's a plain cancellation of that single occurrence.
+    const hasOverride = [
+      dto.title,
+      dto.category,
+      dto.startTime,
+      dto.endTime,
+      dto.className,
+      dto.location,
+    ].some((value) => value !== undefined);
+    const overrideFields = {
+      title: dto.title,
+      category: dto.category,
+      startTime: dto.startTime,
+      endTime: dto.endTime,
+      className: dto.className,
+      location: dto.location,
+    };
+
     return this.prisma.scheduleException.upsert({
       where: {
         scheduleActivityId_date: { scheduleActivityId: activityId, date: day },
       },
-      create: { scheduleActivityId: activityId, date: day },
-      update: {},
+      create: {
+        scheduleActivityId: activityId,
+        date: day,
+        cancelled: !hasOverride,
+        ...overrideFields,
+      },
+      update: {
+        cancelled: !hasOverride,
+        title: overrideFields.title ?? null,
+        category: overrideFields.category ?? null,
+        startTime: overrideFields.startTime ?? null,
+        endTime: overrideFields.endTime ?? null,
+        className: overrideFields.className ?? null,
+        location: overrideFields.location ?? null,
+      },
     });
   }
 
@@ -141,15 +174,15 @@ export class ScheduleActivitiesService {
   }
 
   private expandOccurrences(
-    activity: ScheduleActivity & { exceptions: { date: Date }[] },
+    activity: ScheduleActivity & { exceptions: ScheduleException[] },
     from: Date,
     to: Date,
   ) {
     const anchor = dateAtUtcMidnight(activity.startDate);
     const offset = (activity.dayOfWeek - isoDayOfWeek(anchor) + 7) % 7;
     const firstOccurrence = new Date(anchor.getTime() + offset * DAY_MS);
-    const excludedDates = new Set(
-      activity.exceptions.map((exception) => dateKey(exception.date)),
+    const exceptionsByDate = new Map(
+      activity.exceptions.map((exception) => [dateKey(exception.date), exception]),
     );
     const events: ScheduleOccurrence[] = [];
 
@@ -160,17 +193,18 @@ export class ScheduleActivitiesService {
       if (occurrence < from || occurrence >= to) continue;
 
       const occurrenceDate = dateKey(occurrence);
-      if (excludedDates.has(occurrenceDate)) continue;
+      const exception = exceptionsByDate.get(occurrenceDate);
+      if (exception?.cancelled) continue;
 
       events.push({
         id: `${activity.id}-${occurrenceDate}`,
         activityId: activity.id,
-        title: activity.title,
-        category: activity.category,
-        className: activity.className,
-        location: activity.location,
-        start: `${occurrenceDate}T${activity.startTime}:00+07:00`,
-        end: `${occurrenceDate}T${activity.endTime}:00+07:00`,
+        title: exception?.title ?? activity.title,
+        category: exception?.category ?? activity.category,
+        className: exception?.className ?? activity.className,
+        location: exception?.location ?? activity.location,
+        start: `${occurrenceDate}T${exception?.startTime ?? activity.startTime}:00+07:00`,
+        end: `${occurrenceDate}T${exception?.endTime ?? activity.endTime}:00+07:00`,
         allDay: false,
       });
     }

@@ -160,6 +160,13 @@ model ScheduleException {
   id                 String   @id @default(cuid())
   scheduleActivityId String
   date               DateTime
+  cancelled          Boolean  @default(true)
+  title              String?
+  category           String?
+  startTime          String?
+  endTime            String?
+  className          String?
+  location           String?
   createdAt          DateTime @default(now())
 
   scheduleActivity ScheduleActivity @relation(fields: [scheduleActivityId], references: [id], onDelete: Cascade)
