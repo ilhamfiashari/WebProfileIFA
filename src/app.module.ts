@@ -18,6 +18,7 @@ import { VisitorsModule } from './visitors/visitors.module';
 import { CourseMaterialsModule } from './course-materials/course-materials.module';
 import { SiteUsersModule } from './site-users/site-users.module';
 import { UploadsModule } from './uploads/uploads.module';
+import { ThesisStudentsModule } from './thesis-students/thesis-students.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { UploadsModule } from './uploads/uploads.module';
     CourseMaterialsModule,
     SiteUsersModule,
     UploadsModule,
+    ThesisStudentsModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

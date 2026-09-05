@@ -9,10 +9,13 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CreateScheduleActivityDto } from './dto/create-schedule-activity.dto';
+import { CreateScheduleBookingDto } from './dto/create-schedule-booking.dto';
 import { CreateScheduleExceptionDto } from './dto/create-schedule-exception.dto';
 import { ScheduleRangeDto } from './dto/schedule-range.dto';
+import { SelfBookScheduleDto } from './dto/self-book-schedule.dto';
 import { UpdateScheduleActivityDto } from './dto/update-schedule-activity.dto';
 import { ScheduleActivitiesService } from './schedule-activities.service';
 
@@ -65,5 +68,55 @@ export class ScheduleActivitiesController {
   @Delete(':id/exceptions/:date')
   removeException(@Param('id') id: string, @Param('date') date: string) {
     return this.service.removeException(id, date);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get(':id/bookings')
+  listBookings(@Param('id') id: string, @Query('date') date: string) {
+    return this.service.listBookings(id, date);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get(':id/bookings/all')
+  listAllBookingsForActivity(@Param('id') id: string) {
+    return this.service.listAllBookingsForActivity(id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post(':id/bookings')
+  addBooking(@Param('id') id: string, @Body() dto: CreateScheduleBookingDto) {
+    return this.service.addBooking(id, dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete(':id/bookings/:bookingId')
+  removeBooking(
+    @Param('id') id: string,
+    @Param('bookingId') bookingId: string,
+  ) {
+    return this.service.removeBooking(id, bookingId);
+  }
+
+  // Public: called only by our own Next.js server, which has already
+  // verified the caller's identity via its own site-user session cookie.
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post(':id/self-booking')
+  selfBook(@Param('id') id: string, @Body() dto: SelfBookScheduleDto) {
+    return this.service.selfBook(id, dto.date, dto.email);
+  }
+
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('self-bookings')
+  listMyBookings(@Query('email') email: string) {
+    return this.service.listMyBookings(email);
+  }
+
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Delete('self-booking/:bookingId')
+  cancelMyBooking(
+    @Param('bookingId') bookingId: string,
+    @Query('email') email: string,
+  ) {
+    return this.service.selfCancelBooking(bookingId, email);
   }
 }

@@ -64,4 +64,9 @@ export class CreateScheduleActivityDto {
   @IsOptional()
   @IsBoolean()
   published?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  quota?: number;
 }

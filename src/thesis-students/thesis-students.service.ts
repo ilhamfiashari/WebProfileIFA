@@ -1,0 +1,964 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { extname } from 'path';
+import { writeFileSync } from 'fs';
+import ExcelJS from 'exceljs';
+import { PrismaService } from '../prisma/prisma.service';
+import {
+  CreateThesisDocumentDto,
+  THESIS_DOCUMENT_CATEGORIES,
+} from './dto/create-thesis-document.dto';
+import { CreateThesisProgressDto } from './dto/create-thesis-progress.dto';
+import { CreateThesisStudentDto } from './dto/create-thesis-student.dto';
+import { ReviewThesisProgressDto } from './dto/review-thesis-progress.dto';
+import { UpdateMyThesisProfileDto } from './dto/update-my-thesis-profile.dto';
+import { UpdateThesisProgressDto } from './dto/update-thesis-progress.dto';
+import { UpdateThesisStudentDto } from './dto/update-thesis-student.dto';
+import {
+  deleteThesisProgressFile,
+  ensureThesisProgressUploadDir,
+  extensionForProgressMimetype,
+  thesisProgressFilePath,
+} from './thesis-progress-storage';
+import { ThesisNotificationMailer } from './thesis-notification-mailer';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+// "Perlu Follow-up" fires only when ALL three hold: no bimbingan recorded in
+// the last 2 months, fewer than 2 bimbingan sessions ever, and progress is
+// still at (or below) Bab I — matching what actually needs a lecturer's
+// attention rather than flagging anyone merely a bit behind.
+const NO_PROGRESS_WINDOW_DAYS = 60;
+const NO_PROGRESS_MAX_COUNT = 2;
+const NO_PROGRESS_MAX_PERCENT = 20;
+const NEW_DOCUMENT_WINDOW_DAYS = 7;
+
+const CHAPTER_WEIGHT = new Map<string, number>(
+  THESIS_DOCUMENT_CATEGORIES.map((category, index) => [category, (index + 1) * 20]),
+);
+
+// 60% (Bab III approved) means the student has covered enough ground to
+// propose; 100% (Bab V approved) means the thesis itself is finished.
+// Everything else is an in-progress label so the dashboard never shows a
+// bare percentage with no context.
+function stageLabel(percent: number): string {
+  if (percent >= 100) return 'Siap Sidang Akhir';
+  if (percent >= 60) return 'Siap Seminar Proposal';
+  if (percent > 0) return 'Sedang Bimbingan';
+  return 'Belum Mulai Bimbingan';
+}
+
+// Self-booking trusts the email a student logs in with, so before that
+// trust is extended the email must plausibly belong to that exact student:
+// an ITERA student address containing their own NIM. Only enforced when an
+// admin is actively setting/changing an email (see create/update below) —
+// never retroactively against emails already stored before this rule
+// existed.
+function isValidStudentEmail(email: string, nim: string): boolean {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized.endsWith('@student.itera.ac.id')) return false;
+  const localPart = normalized.split('@')[0];
+  return localPart.includes(nim);
+}
+
+function assertValidStudentEmail(email: string, nim: string): void {
+  if (!isValidStudentEmail(email, nim)) {
+    throw new BadRequestException(
+      `Email mahasiswa harus mengandung NIM (${nim}) dan diakhiri "@student.itera.ac.id".`,
+    );
+  }
+}
+
+function isUniqueConstraintError(error: unknown): boolean {
+  return (
+    !!error &&
+    typeof error === 'object' &&
+    'code' in error &&
+    (error as { code: unknown }).code === 'P2002'
+  );
+}
+
+export type ImportSummary = {
+  created: number;
+  skipped: number;
+  errors: string[];
+};
+
+function cellToString(value: ExcelJS.CellValue): string {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'object') {
+    if ('richText' in value) {
+      return value.richText.map((part) => part.text).join('');
+    }
+    if ('text' in value) return String(value.text);
+    if ('result' in value) return String(value.result ?? '');
+    return '';
+  }
+  return String(value).trim();
+}
+
+@Injectable()
+export class ThesisStudentsService {
+  constructor(
+    private prisma: PrismaService,
+    private mailer: ThesisNotificationMailer,
+  ) {}
+
+  findAll() {
+    return this.prisma.thesisStudent.findMany({
+      orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
+    });
+  }
+
+  async findOneAny(id: string) {
+    const item = await this.prisma.thesisStudent.findUnique({ where: { id } });
+    if (!item) throw new NotFoundException(`Thesis student "${id}" not found`);
+    return item;
+  }
+
+  async findByEmail(email: string | undefined) {
+    if (!email || !email.trim()) {
+      throw new BadRequestException('Email tidak ditemukan pada sesi login.');
+    }
+    const normalizedEmail = email.trim().toLowerCase();
+    const item = await this.prisma.thesisStudent.findUnique({
+      where: { email: normalizedEmail },
+    });
+    if (!item) {
+      throw new BadRequestException(
+        'Email kamu belum terdaftar sebagai mahasiswa bimbingan. Hubungi dosen pembimbing untuk didaftarkan terlebih dahulu.',
+      );
+    }
+    return item;
+  }
+
+  async updateMyProfile(dto: UpdateMyThesisProfileDto) {
+    const student = await this.findByEmail(dto.email);
+    return this.prisma.thesisStudent.update({
+      where: { id: student.id },
+      data: {
+        name: dto.name === undefined ? undefined : dto.name.trim() || null,
+        thesisTitle: dto.thesisTitle === undefined ? undefined : dto.thesisTitle.trim() || null,
+      },
+    });
+  }
+
+  create(dto: CreateThesisStudentDto) {
+    const nim = dto.nim.trim();
+    const email = dto.email?.trim().toLowerCase() || null;
+    if (email) {
+      assertValidStudentEmail(email, nim);
+    }
+    return this.prisma.thesisStudent.create({
+      data: {
+        ...dto,
+        nim,
+        name: dto.name?.trim() || null,
+        email,
+        thesisTitle: dto.thesisTitle?.trim() || null,
+        proposalSeminarDate: dto.proposalSeminarDate
+          ? new Date(`${dto.proposalSeminarDate}T00:00:00.000Z`)
+          : undefined,
+        finalExamDate: dto.finalExamDate
+          ? new Date(`${dto.finalExamDate}T00:00:00.000Z`)
+          : undefined,
+      },
+    });
+  }
+
+  async update(id: string, dto: UpdateThesisStudentDto) {
+    const existing = await this.findOneAny(id);
+    const nim = dto.nim?.trim() ?? existing.nim;
+    const email = dto.email === undefined ? undefined : dto.email.trim().toLowerCase() || null;
+    // Only validate when the email is actually being changed to something
+    // new — resubmitting a student's existing (possibly grandfathered,
+    // pre-rule) email while editing unrelated fields must keep working.
+    if (email && email !== existing.email) {
+      assertValidStudentEmail(email, nim);
+    }
+    return this.prisma.thesisStudent.update({
+      where: { id },
+      data: {
+        ...dto,
+        nim: dto.nim?.trim(),
+        name: dto.name === undefined ? undefined : dto.name.trim() || null,
+        email,
+        thesisTitle:
+          dto.thesisTitle === undefined ? undefined : dto.thesisTitle.trim() || null,
+        proposalSeminarDate:
+          dto.proposalSeminarDate === undefined
+            ? undefined
+            : dto.proposalSeminarDate
+              ? new Date(`${dto.proposalSeminarDate}T00:00:00.000Z`)
+              : null,
+        finalExamDate:
+          dto.finalExamDate === undefined
+            ? undefined
+            : dto.finalExamDate
+              ? new Date(`${dto.finalExamDate}T00:00:00.000Z`)
+              : null,
+      },
+    });
+  }
+
+  async remove(id: string) {
+    await this.findOneAny(id);
+    return this.prisma.thesisStudent.delete({ where: { id } });
+  }
+
+  async importFromExcel(buffer: Buffer): Promise<ImportSummary> {
+    const workbook = new ExcelJS.Workbook();
+    try {
+      await workbook.xlsx.load(buffer as never);
+    } catch {
+      throw new BadRequestException('File Excel tidak valid atau rusak.');
+    }
+
+    const worksheet = workbook.worksheets[0];
+    if (!worksheet) {
+      throw new BadRequestException('File Excel tidak memiliki sheet data.');
+    }
+
+    const columnIndex = new Map<string, number>();
+    worksheet.getRow(1).eachCell((cell, colNumber) => {
+      const key = cellToString(cell.value).toLowerCase();
+      if (key) columnIndex.set(key, colNumber);
+    });
+
+    const nimCol = columnIndex.get('nim');
+    if (!nimCol) {
+      throw new BadRequestException(
+        'Kolom "NIM" tidak ditemukan. Gunakan template yang disediakan.',
+      );
+    }
+    const nameCol = columnIndex.get('nama');
+    const titleCol = columnIndex.get('judul ta');
+    const emailCol = columnIndex.get('email');
+
+    const summary: ImportSummary = { created: 0, skipped: 0, errors: [] };
+
+    for (let rowNumber = 2; rowNumber <= worksheet.rowCount; rowNumber += 1) {
+      const row = worksheet.getRow(rowNumber);
+      if (row.cellCount === 0) continue;
+
+      const nim = cellToString(row.getCell(nimCol).value);
+      if (!nim) {
+        summary.skipped += 1;
+        summary.errors.push(`Baris ${rowNumber}: NIM kosong, dilewati.`);
+        continue;
+      }
+      if (!/^\d+$/.test(nim)) {
+        summary.skipped += 1;
+        summary.errors.push(`Baris ${rowNumber}: NIM harus berupa angka, dilewati.`);
+        continue;
+      }
+
+      const name = nameCol ? cellToString(row.getCell(nameCol).value) : '';
+      const thesisTitle = titleCol ? cellToString(row.getCell(titleCol).value) : '';
+      let email = emailCol ? cellToString(row.getCell(emailCol).value).toLowerCase() : '';
+      if (email && !isValidStudentEmail(email, nim)) {
+        // Don't fail the whole row over a bad email — import the student
+        // without one and let the admin fix/add it later via edit, where
+        // the same rule is enforced.
+        summary.errors.push(
+          `Baris ${rowNumber}: email "${email}" tidak sesuai format (harus mengandung NIM dan diakhiri @student.itera.ac.id), dilewati untuk baris ini.`,
+        );
+        email = '';
+      }
+
+      try {
+        const existing = await this.prisma.thesisStudent.findUnique({ where: { nim } });
+        if (existing) {
+          // Never overwrite an existing student's data via import — admin
+          // edits (title, milestones, notes, etc.) must not be clobbered
+          // by a stale or partial spreadsheet re-upload.
+          summary.skipped += 1;
+          summary.errors.push(`Baris ${rowNumber}: NIM ${nim} sudah terdaftar, data lama tidak ditimpa.`);
+        } else {
+          await this.prisma.thesisStudent.create({
+            data: {
+              nim,
+              name: name || null,
+              thesisTitle: thesisTitle || null,
+              email: email || null,
+            },
+          });
+          summary.created += 1;
+        }
+      } catch {
+        summary.skipped += 1;
+        summary.errors.push(`Baris ${rowNumber}: gagal disimpan (NIM ${nim}).`);
+      }
+    }
+
+    return summary;
+  }
+
+  /** Includes each entry's linked chapter (via its document, if any) so the
+   * riwayat UI can show "this session was about Bab II" alongside the date
+   * and status — a session can be about zero or one chapter in practice. */
+  listProgress(thesisStudentId: string) {
+    return this.prisma.thesisProgress
+      .findMany({
+        where: { thesisStudentId },
+        orderBy: { date: 'desc' },
+        include: { documents: { select: { category: true } } },
+      })
+      .then((rows) =>
+        rows.map(({ documents, ...progress }) => ({
+          ...progress,
+          category: documents[0]?.category ?? null,
+        })),
+      );
+  }
+
+  /** Same percent/stageLabel computation as the admin dashboard, scoped to
+   * one student — used by the student's own dashboard ("Tahap Saat Ini"). */
+  async getMyInsight(student: { id: string; createdAt: Date }) {
+    const [entries, documents] = await Promise.all([
+      this.prisma.thesisProgress.findMany({
+        where: { thesisStudentId: student.id },
+        orderBy: { date: 'desc' },
+      }),
+      this.prisma.thesisDocument.findMany({ where: { thesisStudentId: student.id } }),
+    ]);
+    const insight = this.computeStudentInsight(student, entries, documents, new Date());
+    return { percent: insight.percent, phase: insight.phase, stageLabel: insight.stageLabel };
+  }
+
+  async getProgressAny(id: string) {
+    const item = await this.prisma.thesisProgress.findUnique({ where: { id } });
+    if (!item) throw new NotFoundException(`Thesis progress "${id}" not found`);
+    return item;
+  }
+
+  /** A progress entry may only be recorded for a date the student has
+   * actually booked a bimbingan session on — otherwise a student could
+   * log "progress" without ever having had a bimbingan, which is exactly
+   * what this is meant to prevent. */
+  private async requireBookedDate(thesisStudentId: string, date: string) {
+    const day = new Date(`${date}T00:00:00.000Z`);
+    const booking = await this.prisma.scheduleBooking.findFirst({
+      where: { thesisStudentId, date: day },
+    });
+    if (!booking) {
+      throw new BadRequestException(
+        'Tanggal ini belum terdaftar sebagai jadwal bimbingan. Daftar jadwal bimbingan terlebih dahulu di halaman Jadwal Bimbingan.',
+      );
+    }
+  }
+
+  async addProgress(thesisStudentId: string, dto: CreateThesisProgressDto) {
+    await this.requireBookedDate(thesisStudentId, dto.date);
+    try {
+      const progress = await this.prisma.thesisProgress.create({
+        data: {
+          thesisStudentId,
+          date: new Date(`${dto.date}T00:00:00.000Z`),
+          notes: dto.notes?.trim() || null,
+          driveLink: dto.driveLink?.trim() || null,
+        },
+      });
+      // Fire-and-forget: the mailer never throws (it catches internally),
+      // but this is wrapped anyway so a submission never waits on SMTP.
+      void this.sendNewProgressNotification(thesisStudentId, progress).catch(() => {});
+      return progress;
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        throw new BadRequestException(
+          'Sudah ada progress yang tercatat untuk tanggal ini. Edit entri yang sudah ada.',
+        );
+      }
+      throw error;
+    }
+  }
+
+  private async sendNewProgressNotification(
+    thesisStudentId: string,
+    progress: { date: Date; notes: string | null },
+  ) {
+    const student = await this.prisma.thesisStudent.findUnique({ where: { id: thesisStudentId } });
+    if (!student) return;
+    await this.mailer.notifyAdminNewProgress({
+      studentName: student.name || student.nim,
+      nim: student.nim,
+      date: progress.date.toISOString().slice(0, 10),
+      notes: progress.notes,
+    });
+  }
+
+  /** Verifies `progressId` belongs to the student matching `email`, throwing
+   * NotFoundException otherwise — used to guard update/delete so one
+   * student can never touch another's progress entries. */
+  private async requireOwnProgress(progressId: string, email: string) {
+    const [progress, student] = await Promise.all([
+      this.getProgressAny(progressId),
+      this.findByEmail(email),
+    ]);
+    if (progress.thesisStudentId !== student.id) {
+      throw new NotFoundException(`Thesis progress "${progressId}" not found`);
+    }
+    return progress;
+  }
+
+  /** Once a dosen has left a note on an entry, it becomes a fixed record
+   * of what was reviewed — a student can no longer edit or delete it. A
+   * correction goes into a new entry at the next bimbingan session instead. */
+  private requireNotReviewed(progress: { dosenNotes: string | null }) {
+    if (progress.dosenNotes) {
+      throw new BadRequestException(
+        'Progress ini sudah diberi catatan dosen dan tidak bisa diubah atau dihapus lagi.',
+      );
+    }
+  }
+
+  async updateProgress(
+    progressId: string,
+    dto: UpdateThesisProgressDto,
+    file?: Express.Multer.File,
+  ) {
+    const current = await this.requireOwnProgress(progressId, dto.email);
+    this.requireNotReviewed(current);
+
+    const currentDateKey = current.date.toISOString().slice(0, 10);
+    if (dto.date && dto.date !== currentDateKey) {
+      await this.requireBookedDate(current.thesisStudentId, dto.date);
+    }
+
+    if (file) {
+      await this.saveProgressFile(progressId, file);
+    } else if (dto.removeFile === 'true' && current.fileName) {
+      deleteThesisProgressFile(progressId, extname(current.fileName));
+      await this.prisma.thesisProgress.update({
+        where: { id: progressId },
+        data: { fileName: null },
+      });
+    }
+
+    try {
+      return await this.prisma.thesisProgress.update({
+        where: { id: progressId },
+        data: {
+          date: dto.date ? new Date(`${dto.date}T00:00:00.000Z`) : undefined,
+          notes: dto.notes === undefined ? undefined : dto.notes.trim() || null,
+          driveLink: dto.driveLink === undefined ? undefined : dto.driveLink.trim() || null,
+        },
+      });
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        throw new BadRequestException(
+          'Sudah ada progress yang tercatat untuk tanggal ini. Pilih tanggal lain.',
+        );
+      }
+      throw error;
+    }
+  }
+
+  async removeProgress(progressId: string, email: string) {
+    const progress = await this.requireOwnProgress(progressId, email);
+    this.requireNotReviewed(progress);
+    if (progress.fileName) {
+      deleteThesisProgressFile(progressId, extname(progress.fileName));
+    }
+    await this.prisma.thesisProgress.delete({ where: { id: progressId } });
+    return { success: true };
+  }
+
+  async saveProgressFile(progressId: string, file: Express.Multer.File) {
+    const extension = extensionForProgressMimetype(file.mimetype);
+    if (!extension) {
+      throw new BadRequestException('Tipe file tidak didukung. Gunakan PDF atau DOCX.');
+    }
+
+    const existing = await this.prisma.thesisProgress.findUnique({
+      where: { id: progressId },
+      select: { fileName: true },
+    });
+    if (existing?.fileName) {
+      deleteThesisProgressFile(progressId, extname(existing.fileName));
+    }
+
+    ensureThesisProgressUploadDir();
+    writeFileSync(thesisProgressFilePath(progressId, extension), file.buffer);
+
+    const baseName =
+      file.originalname.replace(/\.[^./\\]+$/, '').trim() || 'berkas';
+    const displayName = `${baseName}${extension}`;
+
+    return this.prisma.thesisProgress.update({
+      where: { id: progressId },
+      data: { fileName: displayName },
+    });
+  }
+
+  progressFilePath(progress: { id: string; fileName: string | null }): string {
+    if (!progress.fileName) {
+      throw new NotFoundException('Progress entry has no attached file');
+    }
+    return thesisProgressFilePath(progress.id, extname(progress.fileName));
+  }
+
+  /** Admin-only: dosen sets a status + optional note on a student's
+   * progress entry. No ownership check — the caller is already gated by
+   * JwtAuthGuard on the controller route. */
+  async reviewProgress(progressId: string, dto: ReviewThesisProgressDto) {
+    await this.getProgressAny(progressId);
+    const updated = await this.prisma.thesisProgress.update({
+      where: { id: progressId },
+      data: {
+        status: dto.status,
+        dosenNotes: dto.dosenNotes === undefined ? undefined : dto.dosenNotes.trim() || null,
+      },
+    });
+    void this.sendReviewNotification(updated).catch(() => {});
+    return updated;
+  }
+
+  private async sendReviewNotification(progress: {
+    thesisStudentId: string;
+    date: Date;
+    status: string;
+    dosenNotes: string | null;
+  }) {
+    const student = await this.prisma.thesisStudent.findUnique({
+      where: { id: progress.thesisStudentId },
+    });
+    if (!student?.email) return;
+    await this.mailer.notifyStudentReviewed({
+      to: student.email,
+      studentName: student.name || student.nim,
+      date: progress.date.toISOString().slice(0, 10),
+      status: progress.status,
+      dosenNotes: progress.dosenNotes,
+    });
+  }
+
+  listDocuments(thesisStudentId: string) {
+    return this.prisma.thesisDocument.findMany({
+      where: { thesisStudentId },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async getDocumentAny(id: string) {
+    const item = await this.prisma.thesisDocument.findUnique({ where: { id } });
+    if (!item) throw new NotFoundException(`Thesis document "${id}" not found`);
+    return item;
+  }
+
+  private async requireOwnDocument(documentId: string, email: string) {
+    const [document, student] = await Promise.all([
+      this.getDocumentAny(documentId),
+      this.findByEmail(email),
+    ]);
+    if (document.thesisStudentId !== student.id) {
+      throw new NotFoundException(`Thesis document "${documentId}" not found`);
+    }
+    return document;
+  }
+
+  async addDocument(thesisStudentId: string, dto: CreateThesisDocumentDto) {
+    let thesisProgressId: string | null = null;
+    if (dto.progressId) {
+      // Only link to a progress entry that actually belongs to this
+      // student — otherwise a document could be pinned to someone else's
+      // session and count toward the wrong person's approved chapters.
+      const progress = await this.prisma.thesisProgress.findUnique({
+        where: { id: dto.progressId },
+        select: { thesisStudentId: true },
+      });
+      if (progress?.thesisStudentId === thesisStudentId) {
+        thesisProgressId = dto.progressId;
+      }
+    }
+
+    return this.prisma.thesisDocument.create({
+      data: {
+        thesisStudentId,
+        thesisProgressId,
+        category: dto.category,
+        title: dto.title?.trim() || null,
+        driveLink: dto.driveLink.trim(),
+      },
+    });
+  }
+
+  async removeDocument(documentId: string, email: string) {
+    const document = await this.requireOwnDocument(documentId, email);
+    // Once a document is tied to a recorded bimbingan session it's part of
+    // the official history that percent/phase is computed from — letting a
+    // student pull it back out afterward would let them erase that record.
+    if (document.thesisProgressId) {
+      throw new BadRequestException(
+        'Dokumen ini sudah tercatat sebagai bagian dari riwayat bimbingan dan tidak bisa dihapus lagi.',
+      );
+    }
+    await this.prisma.thesisDocument.delete({ where: { id: documentId } });
+    return { success: true };
+  }
+
+  /**
+   * Shared per-student computation used by both the dashboard summary and
+   * the full roster table, so "phase/percent/needs-attention" is defined
+   * in exactly one place.
+   */
+  private computeStudentInsight(
+    student: { id: string; createdAt: Date },
+    entries: { id: string; date: Date; status: string; notes: string | null }[],
+    documents: { category: string; thesisProgressId: string | null }[],
+    now: Date,
+  ) {
+    // A chapter only counts once the bimbingan session it was submitted
+    // with has actually been approved — an attached link by itself isn't
+    // enough, since the dosen may still ask for revisions.
+    const approvedProgressIds = new Set(
+      entries.filter((entry) => entry.status === 'Disetujui').map((entry) => entry.id),
+    );
+
+    // Each approved chapter is worth 20% on its own — not "reached chapter
+    // N implies N*20%". A student with only Bab II approved (Bab I still
+    // "Perlu Revisi") is at 20%, not 40%: only the distinct set of actually
+    // *approved* chapters counts, regardless of chapter order.
+    let phase: string | null = null;
+    let highestApprovedWeight = 0;
+    const approvedCategories = new Set<string>();
+    for (const document of documents) {
+      if (!document.thesisProgressId || !approvedProgressIds.has(document.thesisProgressId)) {
+        continue;
+      }
+      const weight = CHAPTER_WEIGHT.get(document.category);
+      if (weight === undefined) continue;
+      approvedCategories.add(document.category);
+      if (weight > highestApprovedWeight) {
+        highestApprovedWeight = weight;
+        phase = document.category;
+      }
+    }
+    const percent = Math.min(100, approvedCategories.size * 20);
+
+    const latest = entries[0];
+    const daysSinceLast = latest
+      ? Math.floor((now.getTime() - latest.date.getTime()) / DAY_MS)
+      : Math.floor((now.getTime() - student.createdAt.getTime()) / DAY_MS);
+
+    let attentionStatus: string | null = null;
+    let attentionNote: string | null = null;
+
+    if (latest?.status === 'Perlu Revisi') {
+      attentionStatus = 'Revisi';
+      attentionNote = latest.notes || 'Perlu revisi';
+    } else if (
+      daysSinceLast > NO_PROGRESS_WINDOW_DAYS &&
+      entries.length < NO_PROGRESS_MAX_COUNT &&
+      percent <= NO_PROGRESS_MAX_PERCENT
+    ) {
+      attentionStatus = 'Terlambat';
+      const monthsSince = Math.floor(daysSinceLast / 30);
+      attentionNote = `${latest ? `Belum bimbingan > ${monthsSince} bulan` : 'Belum pernah bimbingan'}, baru ${entries.length}x, masih ${phase ?? 'belum ada dokumen'}`;
+    }
+
+    return {
+      phase,
+      percent,
+      stageLabel: stageLabel(percent),
+      bimbinganCount: entries.length,
+      daysSinceLast,
+      attentionStatus,
+      attentionNote,
+    };
+  }
+
+  /**
+   * Full roster annotated with the same progress signals as the dashboard
+   * — used by the "Daftar Mahasiswa" table so it can be searched and
+   * sorted by bimbingan count / phase / attention status, not just name.
+   */
+  async findAllWithProgress() {
+    const now = new Date();
+    const [students, allProgress, allDocuments] = await Promise.all([
+      this.prisma.thesisStudent.findMany({ orderBy: { order: 'asc' } }),
+      this.prisma.thesisProgress.findMany({ orderBy: { date: 'desc' } }),
+      this.prisma.thesisDocument.findMany(),
+    ]);
+
+    const progressByStudent = new Map<string, typeof allProgress>();
+    for (const entry of allProgress) {
+      const list = progressByStudent.get(entry.thesisStudentId) ?? [];
+      list.push(entry);
+      progressByStudent.set(entry.thesisStudentId, list);
+    }
+    const documentsByStudent = new Map<string, typeof allDocuments>();
+    for (const document of allDocuments) {
+      const list = documentsByStudent.get(document.thesisStudentId) ?? [];
+      list.push(document);
+      documentsByStudent.set(document.thesisStudentId, list);
+    }
+
+    return students.map((student) => {
+      const insight = this.computeStudentInsight(
+        student,
+        progressByStudent.get(student.id) ?? [],
+        documentsByStudent.get(student.id) ?? [],
+        now,
+      );
+      return {
+        ...student,
+        bimbinganCount: insight.bimbinganCount,
+        phase: insight.phase,
+        percent: insight.percent,
+        stageLabel: insight.stageLabel,
+        needsAttention: Boolean(insight.attentionStatus),
+        attentionStatus: insight.attentionStatus,
+        attentionNote: insight.attentionNote,
+      };
+    });
+  }
+
+  /** Counts backing the two header notification bells: new self-booked
+   * bimbingan requests (last 7 days, mirroring the "new document" window
+   * used elsewhere), and progress entries still awaiting a dosen's review. */
+  async getNotifications() {
+    const windowStart = new Date(Date.now() - NEW_DOCUMENT_WINDOW_DAYS * DAY_MS);
+    const bookingWhere = {
+      createdAt: { gte: windowStart },
+      scheduleActivity: { category: 'Bimbingan' },
+    };
+    const reviewWhere = { status: 'Menunggu' };
+    const displayName = (student: { name: string | null; nim: string }) =>
+      student.name || student.nim;
+
+    const [bookingRequestsCount, pendingReviewCount, bookings, pendingProgress] =
+      await Promise.all([
+        this.prisma.scheduleBooking.count({ where: bookingWhere }),
+        this.prisma.thesisProgress.count({ where: reviewWhere }),
+        this.prisma.scheduleBooking.findMany({
+          where: bookingWhere,
+          include: { thesisStudent: true, scheduleActivity: true },
+          orderBy: { createdAt: 'desc' },
+          take: 8,
+        }),
+        this.prisma.thesisProgress.findMany({
+          where: reviewWhere,
+          include: { thesisStudent: true },
+          orderBy: { date: 'desc' },
+          take: 8,
+        }),
+      ]);
+
+    return {
+      bookingRequestsCount,
+      pendingReviewCount,
+      bookingRequests: bookings.map((booking) => ({
+        id: booking.id,
+        studentId: booking.thesisStudentId,
+        studentName: displayName(booking.thesisStudent),
+        date: booking.date.toISOString().slice(0, 10),
+        activityId: booking.scheduleActivityId,
+        activityTitle: booking.scheduleActivity.title,
+        location: booking.scheduleActivity.location,
+        createdAt: booking.createdAt,
+      })),
+      pendingReviews: pendingProgress.map((progress) => ({
+        id: progress.id,
+        studentId: progress.thesisStudentId,
+        studentName: displayName(progress.thesisStudent),
+        date: progress.date.toISOString().slice(0, 10),
+        notes: progress.notes,
+      })),
+    };
+  }
+
+  /** Student-facing counterpart: recent dosen reviews (a note and/or status
+   * change) on this student's own progress entries. */
+  async getMyNotifications(email: string) {
+    const student = await this.findByEmail(email);
+    const windowStart = new Date(Date.now() - NEW_DOCUMENT_WINDOW_DAYS * DAY_MS);
+    const reviewed = await this.prisma.thesisProgress.findMany({
+      where: {
+        thesisStudentId: student.id,
+        status: { not: 'Menunggu' },
+        updatedAt: { gte: windowStart },
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: 8,
+    });
+    return {
+      count: reviewed.length,
+      items: reviewed.map((entry) => ({
+        id: entry.id,
+        date: entry.date.toISOString().slice(0, 10),
+        status: entry.status,
+        dosenNotes: entry.dosenNotes,
+        updatedAt: entry.updatedAt,
+      })),
+    };
+  }
+
+  /**
+   * Admin dashboard aggregate: everything the "Bimbingan" overview page
+   * needs in one call, computed from data that already exists (no fields
+   * invented for this view). Phase/progress is derived from two real
+   * signals — how many bimbingan sessions are on record, and the highest
+   * thesis chapter a student has an uploaded document for (Bab I..V) —
+   * rather than a single opaque score.
+   */
+  async getDashboardSummary() {
+    const now = new Date();
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+
+    const [students, allProgress, allDocuments, monthBookings, recentBookings] =
+      await Promise.all([
+        this.prisma.thesisStudent.findMany({ orderBy: { order: 'asc' } }),
+        this.prisma.thesisProgress.findMany({ orderBy: { date: 'desc' } }),
+        this.prisma.thesisDocument.findMany({ orderBy: { createdAt: 'desc' } }),
+        this.prisma.scheduleBooking.findMany({
+          where: { date: { gte: monthStart, lt: monthEnd } },
+          include: { thesisStudent: true, scheduleActivity: { include: { exceptions: true } } },
+        }),
+        this.prisma.scheduleBooking.findMany({
+          include: { thesisStudent: true },
+          orderBy: { createdAt: 'desc' },
+          take: 10,
+        }),
+      ]);
+
+    const displayName = (student: { name: string | null; nim: string }) =>
+      student.name || student.nim;
+    const studentsById = new Map(students.map((student) => [student.id, student]));
+
+    const progressByStudent = new Map<string, typeof allProgress>();
+    for (const entry of allProgress) {
+      const list = progressByStudent.get(entry.thesisStudentId) ?? [];
+      list.push(entry);
+      progressByStudent.set(entry.thesisStudentId, list);
+    }
+    const documentsByStudent = new Map<string, typeof allDocuments>();
+    for (const document of allDocuments) {
+      const list = documentsByStudent.get(document.thesisStudentId) ?? [];
+      list.push(document);
+      documentsByStudent.set(document.thesisStudentId, list);
+    }
+
+    const monthSchedule = monthBookings
+      .map((booking) => {
+        const activity = booking.scheduleActivity;
+        const exception = activity.exceptions.find(
+          (item) => item.date.getTime() === booking.date.getTime(),
+        );
+        const latestProgress = progressByStudent.get(booking.thesisStudentId)?.[0];
+        return {
+          bookingId: booking.id,
+          date: booking.date.toISOString().slice(0, 10),
+          startTime: exception?.startTime ?? activity.startTime,
+          endTime: exception?.endTime ?? activity.endTime,
+          studentName: displayName(booking.thesisStudent),
+          topic: latestProgress?.notes || null,
+        };
+      })
+      .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
+
+    const followUp: { studentId: string; studentName: string; status: string; note: string }[] =
+      [];
+    const progress: {
+      studentId: string;
+      studentName: string;
+      phase: string | null;
+      bimbinganCount: number;
+      percent: number;
+      stageLabel: string;
+    }[] = [];
+    let readyForDefenseCount = 0;
+
+    for (const student of students) {
+      const entries = progressByStudent.get(student.id) ?? [];
+      const documents = documentsByStudent.get(student.id) ?? [];
+      const insight = this.computeStudentInsight(student, entries, documents, now);
+
+      if (insight.percent >= 100) readyForDefenseCount += 1;
+
+      progress.push({
+        studentId: student.id,
+        studentName: displayName(student),
+        phase: insight.phase,
+        bimbinganCount: insight.bimbinganCount,
+        percent: insight.percent,
+        stageLabel: insight.stageLabel,
+      });
+
+      if (insight.attentionStatus) {
+        followUp.push({
+          studentId: student.id,
+          studentName: displayName(student),
+          status: insight.attentionStatus,
+          note: insight.attentionNote!,
+        });
+      }
+    }
+
+    progress.sort((a, b) => b.bimbinganCount - a.bimbinganCount || b.percent - a.percent);
+
+    type ActivityItem = {
+      type: 'progress' | 'completed' | 'document' | 'booking';
+      studentName: string;
+      message: string;
+      at: Date;
+    };
+    const activity: ActivityItem[] = [];
+    for (const entry of allProgress.slice(0, 10)) {
+      const student = studentsById.get(entry.thesisStudentId);
+      if (!student) continue;
+      activity.push({
+        type: entry.status === 'Disetujui' ? 'completed' : 'progress',
+        studentName: displayName(student),
+        message: entry.notes ? `Mencatat progress: ${entry.notes}` : 'Mencatat progress bimbingan',
+        at: entry.createdAt,
+      });
+    }
+    for (const document of allDocuments.slice(0, 10)) {
+      const student = studentsById.get(document.thesisStudentId);
+      if (!student) continue;
+      activity.push({
+        type: 'document',
+        studentName: displayName(student),
+        message: `Menambahkan dokumen ${document.category}${document.title ? ` - ${document.title}` : ''}`,
+        at: document.createdAt,
+      });
+    }
+    for (const booking of recentBookings) {
+      activity.push({
+        type: 'booking',
+        studentName: displayName(booking.thesisStudent),
+        message: 'Memesan jadwal bimbingan',
+        at: booking.createdAt,
+      });
+    }
+    activity.sort((a, b) => b.at.getTime() - a.at.getTime());
+
+    const newDocumentsCount = allDocuments.filter(
+      (document) => now.getTime() - document.createdAt.getTime() <= NEW_DOCUMENT_WINDOW_DAYS * DAY_MS,
+    ).length;
+
+    const recentDocuments = allDocuments.slice(0, 8).map((document) => {
+      const student = studentsById.get(document.thesisStudentId);
+      return {
+        studentName: student ? displayName(student) : '-',
+        category: document.category,
+        title: document.title,
+        driveLink: document.driveLink,
+        date: document.createdAt,
+      };
+    });
+
+    return {
+      totalStudents: students.length,
+      monthScheduleCount: monthSchedule.length,
+      followUpCount: followUp.length,
+      newDocumentsCount,
+      readyForDefenseCount,
+      monthSchedule: monthSchedule.slice(0, 8),
+      followUp: followUp.slice(0, 10),
+      recentActivity: activity.slice(0, 10),
+      progress: progress.slice(0, 8),
+      recentDocuments,
+    };
+  }
+}

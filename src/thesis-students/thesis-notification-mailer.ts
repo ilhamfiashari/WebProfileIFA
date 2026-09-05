@@ -1,0 +1,140 @@
+import { Injectable, Logger } from '@nestjs/common';
+import nodemailer from 'nodemailer';
+
+function requiredEnvironment(name: string): string {
+  const value = process.env[name]?.trim();
+  if (!value) {
+    throw new Error(`${name} environment variable is not set`);
+  }
+  return value;
+}
+
+// Same FRONTEND_URL used for the admin password-reset link — points at
+// localhost in dev, the real domain in production.
+function dashboardUrl(): string | null {
+  const baseUrl = process.env.FRONTEND_URL?.trim();
+  if (!baseUrl) return null;
+  try {
+    return new URL('/dashboard-mahasiswa', baseUrl).toString();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Best-effort email notifications for the bimbingan flow. Every public
+ * method swallows its own errors (logging instead) so a flaky SMTP server
+ * can never block a student's progress submission or a dosen's review —
+ * callers are free to fire-and-forget these without a try/catch.
+ */
+@Injectable()
+export class ThesisNotificationMailer {
+  private readonly logger = new Logger(ThesisNotificationMailer.name);
+
+  private transporter() {
+    const host = requiredEnvironment('SMTP_HOST');
+    const port = Number(requiredEnvironment('SMTP_PORT'));
+    const username = requiredEnvironment('SMTP_USER');
+    const password = requiredEnvironment('SMTP_PASSWORD');
+    return nodemailer.createTransport({
+      host,
+      port,
+      secure: process.env.SMTP_SECURE === 'true' || port === 465,
+      auth: { user: username, pass: password },
+      tls: { minVersion: 'TLSv1.2' },
+      disableFileAccess: true,
+      disableUrlAccess: true,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
+    });
+  }
+
+  async notifyAdminNewProgress(params: {
+    studentName: string;
+    nim: string;
+    date: string;
+    notes: string | null;
+  }): Promise<void> {
+    const to = process.env.ADMIN_EMAIL?.trim();
+    if (!to) return;
+    try {
+      const from = requiredEnvironment('SMTP_FROM');
+      await this.transporter().sendMail({
+        from,
+        to,
+        subject: `Riwayat bimbingan baru dari ${params.studentName}`,
+        text: [
+          `${params.studentName} (${params.nim}) baru saja mencatat progress bimbingan.`,
+          '',
+          `Tanggal: ${params.date}`,
+          params.notes ? `Catatan mahasiswa: ${params.notes}` : '',
+          '',
+          'Buka panel admin untuk meninjau dan memberi catatan.',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        html: `
+          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            <h2 style="margin-bottom:8px">Riwayat bimbingan baru</h2>
+            <p><strong>${params.studentName}</strong> (${params.nim}) baru saja mencatat progress bimbingan.</p>
+            <p style="margin:4px 0"><strong>Tanggal:</strong> ${params.date}</p>
+            ${params.notes ? `<p style="margin:4px 0"><strong>Catatan mahasiswa:</strong> ${params.notes}</p>` : ''}
+            <p>Buka panel admin untuk meninjau dan memberi catatan.</p>
+          </div>
+        `,
+      });
+    } catch (error) {
+      this.logger.warn(`Failed to send new-progress notification: ${(error as Error).message}`);
+    }
+  }
+
+  async notifyStudentReviewed(params: {
+    to: string;
+    studentName: string;
+    date: string;
+    status: string;
+    dosenNotes: string | null;
+  }): Promise<void> {
+    try {
+      const from = requiredEnvironment('SMTP_FROM');
+      const url = dashboardUrl();
+      await this.transporter().sendMail({
+        from,
+        to: params.to,
+        subject: `Catatan dosen untuk bimbingan ${params.date}`,
+        text: [
+          `Halo ${params.studentName},`,
+          '',
+          `Dosen pembimbing telah meninjau progress bimbingan tanggal ${params.date}.`,
+          `Status: ${params.status}`,
+          params.dosenNotes ? `Catatan dosen: ${params.dosenNotes}` : '',
+          '',
+          url ? `Buka Dashboard Mahasiswa untuk melihat detailnya: ${url}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        html: `
+          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            <h2 style="margin-bottom:8px">Catatan dosen untuk bimbingan kamu</h2>
+            <p>Halo ${params.studentName},</p>
+            <p>Dosen pembimbing telah meninjau progress bimbingan tanggal <strong>${params.date}</strong>.</p>
+            <p style="margin:4px 0"><strong>Status:</strong> ${params.status}</p>
+            ${params.dosenNotes ? `<p style="margin:4px 0"><strong>Catatan dosen:</strong> ${params.dosenNotes}</p>` : ''}
+            ${
+              url
+                ? `<p style="margin:24px 0">
+                    <a href="${url}" style="background:#101828;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">
+                      Buka Dashboard Mahasiswa
+                    </a>
+                  </p>`
+                : ''
+            }
+          </div>
+        `,
+      });
+    } catch (error) {
+      this.logger.warn(`Failed to send review notification: ${(error as Error).message}`);
+    }
+  }
+}

@@ -137,6 +137,60 @@ model Certification {
   updatedAt     DateTime @updatedAt
 }
 
+model ThesisStudent {
+  id          String   @id @default(cuid())
+  nim         String   @unique
+  name        String?
+  email       String?  @unique
+  thesisTitle String?
+  scheme      String?  @default("Reguler")
+  status      String   @default("Berjalan")
+  notes       String?
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  proposalSeminarDone Boolean   @default(false)
+  proposalSeminarDate DateTime?
+  finalExamDone       Boolean   @default(false)
+  finalExamDate       DateTime?
+
+  bookings        ScheduleBooking[]
+  progressEntries ThesisProgress[]
+  documents       ThesisDocument[]
+}
+
+model ThesisProgress {
+  id              String   @id @default(cuid())
+  thesisStudentId String
+  date            DateTime
+  notes           String?
+  driveLink       String?
+  fileName        String?
+  dosenNotes      String?
+  status          String   @default("Menunggu")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  thesisStudent ThesisStudent   @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
+  documents     ThesisDocument[]
+
+  @@unique([thesisStudentId, date])
+}
+
+model ThesisDocument {
+  id              String   @id @default(cuid())
+  thesisStudentId String
+  thesisProgressId String?
+  category        String
+  title           String?
+  driveLink       String
+  createdAt       DateTime @default(now())
+
+  thesisStudent  ThesisStudent   @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
+  thesisProgress ThesisProgress? @relation(fields: [thesisProgressId], references: [id], onDelete: SetNull)
+}
+
 model ScheduleActivity {
   id              String   @id @default(cuid())
   title           String
@@ -150,10 +204,12 @@ model ScheduleActivity {
   recurrenceWeeks Int      @default(16)
   order           Int      @default(0)
   published       Boolean  @default(true)
+  quota           Int?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
   exceptions ScheduleException[]
+  bookings   ScheduleBooking[]
 }
 
 model ScheduleException {
@@ -167,11 +223,25 @@ model ScheduleException {
   endTime            String?
   className          String?
   location           String?
+  quota              Int?
   createdAt          DateTime @default(now())
 
   scheduleActivity ScheduleActivity @relation(fields: [scheduleActivityId], references: [id], onDelete: Cascade)
 
   @@unique([scheduleActivityId, date])
+}
+
+model ScheduleBooking {
+  id                 String   @id @default(cuid())
+  scheduleActivityId String
+  date               DateTime
+  thesisStudentId    String
+  createdAt          DateTime @default(now())
+
+  scheduleActivity ScheduleActivity @relation(fields: [scheduleActivityId], references: [id], onDelete: Cascade)
+  thesisStudent    ThesisStudent    @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
+
+  @@unique([scheduleActivityId, date, thesisStudentId])
 }
 
 model ContactMessage {

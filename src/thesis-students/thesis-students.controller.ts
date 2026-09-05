@@ -1,0 +1,254 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  NotFoundException,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Res,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
+import { existsSync, createReadStream } from 'fs';
+import type { Response } from 'express';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { CreateThesisDocumentDto } from './dto/create-thesis-document.dto';
+import { CreateThesisProgressDto } from './dto/create-thesis-progress.dto';
+import { CreateThesisStudentDto } from './dto/create-thesis-student.dto';
+import { ReviewThesisProgressDto } from './dto/review-thesis-progress.dto';
+import { UpdateMyThesisProfileDto } from './dto/update-my-thesis-profile.dto';
+import { UpdateThesisProgressDto } from './dto/update-thesis-progress.dto';
+import { UpdateThesisStudentDto } from './dto/update-thesis-student.dto';
+import { extensionForProgressMimetype } from './thesis-progress-storage';
+import { ThesisStudentsService } from './thesis-students.service';
+
+const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+const MAX_PROGRESS_FILE_BYTES = 1024 * 1024;
+
+@Controller('thesis-students')
+export class ThesisStudentsController {
+  constructor(private readonly service: ThesisStudentsService) {}
+
+  // ---- Public "me" routes: student self-service, gated by email match ----
+  // Not guarded by JwtAuthGuard — same trust model as the course-material
+  // file route (see course-materials.controller.ts): the backend only
+  // binds to 127.0.0.1, so these are only ever reached by our own Next.js
+  // server, which has already verified the caller's identity via its own
+  // site-user session cookie before forwarding the email here. Declared
+  // before the `:id` admin routes below so "me" isn't swallowed by them.
+
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('me')
+  async findMe(@Query('email') email: string) {
+    const student = await this.service.findByEmail(email);
+    const insight = await this.service.getMyInsight(student);
+    return {
+      nim: student.nim,
+      name: student.name,
+      thesisTitle: student.thesisTitle,
+      scheme: student.scheme,
+      status: student.status,
+      proposalSeminarDone: student.proposalSeminarDone,
+      proposalSeminarDate: student.proposalSeminarDate,
+      finalExamDone: student.finalExamDone,
+      finalExamDate: student.finalExamDate,
+      percent: insight.percent,
+      phase: insight.phase,
+      stageLabel: insight.stageLabel,
+    };
+  }
+
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Patch('me')
+  updateMe(@Body() dto: UpdateMyThesisProfileDto) {
+    return this.service.updateMyProfile(dto);
+  }
+
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('me/progress')
+  async listMyProgress(@Query('email') email: string) {
+    const student = await this.service.findByEmail(email);
+    return this.service.listProgress(student.id);
+  }
+
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post('me/progress')
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_PROGRESS_FILE_BYTES } }),
+  )
+  async addMyProgress(
+    @Body() dto: CreateThesisProgressDto,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    if (!dto.driveLink && !file) {
+      throw new BadRequestException('Lampirkan file atau isi link Google Drive.');
+    }
+    // Validate the file *before* creating any row — otherwise a rejected
+    // upload leaves behind an empty progress entry with no file and no
+    // link, which then also blocks a real retry on the same date via the
+    // one-entry-per-date constraint.
+    if (file && !extensionForProgressMimetype(file.mimetype)) {
+      throw new BadRequestException('Tipe file tidak didukung. Gunakan PDF atau DOCX.');
+    }
+    const student = await this.service.findByEmail(dto.email);
+    const progress = await this.service.addProgress(student.id, dto);
+    if (file) {
+      return this.service.saveProgressFile(progress.id, file);
+    }
+    return progress;
+  }
+
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Patch('me/progress/:progressId')
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_PROGRESS_FILE_BYTES } }),
+  )
+  updateMyProgress(
+    @Param('progressId') progressId: string,
+    @Body() dto: UpdateThesisProgressDto,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    return this.service.updateProgress(progressId, dto, file);
+  }
+
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Delete('me/progress/:progressId')
+  removeMyProgress(
+    @Param('progressId') progressId: string,
+    @Query('email') email: string,
+  ) {
+    return this.service.removeProgress(progressId, email);
+  }
+
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Get('me/progress/:progressId/file')
+  async getMyProgressFile(@Param('progressId') progressId: string, @Res() res: Response) {
+    const progress = await this.service.getProgressAny(progressId);
+    const path = this.service.progressFilePath(progress);
+    if (!existsSync(path)) {
+      throw new NotFoundException('File not found');
+    }
+    res.set({
+      'Content-Disposition': `attachment; filename="${progress.fileName}"`,
+    });
+    createReadStream(path).pipe(res);
+  }
+
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('me/documents')
+  async listMyDocuments(@Query('email') email: string) {
+    const student = await this.service.findByEmail(email);
+    return this.service.listDocuments(student.id);
+  }
+
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post('me/documents')
+  async addMyDocument(@Body() dto: CreateThesisDocumentDto) {
+    const student = await this.service.findByEmail(dto.email);
+    return this.service.addDocument(student.id, dto);
+  }
+
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Delete('me/documents/:documentId')
+  removeMyDocument(
+    @Param('documentId') documentId: string,
+    @Query('email') email: string,
+  ) {
+    return this.service.removeDocument(documentId, email);
+  }
+
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('me/notifications')
+  getMyNotifications(@Query('email') email: string) {
+    return this.service.getMyNotifications(email);
+  }
+
+  // ---- Admin CRUD ----
+
+  @UseGuards(JwtAuthGuard)
+  @Get('dashboard/summary')
+  getDashboardSummary() {
+    return this.service.getDashboardSummary();
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('admin/with-progress')
+  findAllWithProgress() {
+    return this.service.findAllWithProgress();
+  }
+
+  // Lightweight counts for the header notification bells — kept separate
+  // from the full dashboard summary above so every admin page can poll it
+  // cheaply, not just the Bimbingan dashboard.
+  @UseGuards(JwtAuthGuard)
+  @Get('notifications-summary')
+  getNotificationsSummary() {
+    return this.service.getNotifications();
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get()
+  findAll() {
+    return this.service.findAll();
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get(':id')
+  findOneAny(@Param('id') id: string) {
+    return this.service.findOneAny(id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post()
+  create(@Body() dto: CreateThesisStudentDto) {
+    return this.service.create(dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch(':id')
+  update(@Param('id') id: string, @Body() dto: UpdateThesisStudentDto) {
+    return this.service.update(id, dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete(':id')
+  remove(@Param('id') id: string) {
+    return this.service.remove(id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get(':id/progress')
+  listProgressForAdmin(@Param('id') id: string) {
+    return this.service.listProgress(id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('progress/:progressId/review')
+  reviewProgress(
+    @Param('progressId') progressId: string,
+    @Body() dto: ReviewThesisProgressDto,
+  ) {
+    return this.service.reviewProgress(progressId, dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get(':id/documents')
+  listDocumentsForAdmin(@Param('id') id: string) {
+    return this.service.listDocuments(id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('import')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_IMPORT_BYTES } }))
+  importExcel(@UploadedFile() file?: Express.Multer.File) {
+    if (!file) throw new BadRequestException('No file uploaded');
+    return this.service.importFromExcel(file.buffer);
+  }
+}

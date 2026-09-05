@@ -3,13 +3,19 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { ScheduleActivity, ScheduleException } from '@prisma/client';
+import type {
+  ScheduleActivity,
+  ScheduleBooking,
+  ScheduleException,
+} from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateScheduleActivityDto } from './dto/create-schedule-activity.dto';
+import { CreateScheduleBookingDto } from './dto/create-schedule-booking.dto';
 import { CreateScheduleExceptionDto } from './dto/create-schedule-exception.dto';
 import { UpdateScheduleActivityDto } from './dto/update-schedule-activity.dto';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const SELF_BOOK_WINDOW_DAYS = 7;
 
 type ScheduleOccurrence = {
   id: string;
@@ -21,6 +27,8 @@ type ScheduleOccurrence = {
   start: string;
   end: string;
   allDay: false;
+  quota: number | null;
+  bookedCount: number;
 };
 
 function dateAtUtcMidnight(value: string | Date) {
@@ -39,6 +47,13 @@ function dateKey(date: Date) {
   return date.toISOString().slice(0, 10);
 }
 
+function effectiveQuota(
+  activity: Pick<ScheduleActivity, 'quota'>,
+  exception: Pick<ScheduleException, 'quota'> | undefined,
+) {
+  return exception?.quota ?? activity.quota;
+}
+
 @Injectable()
 export class ScheduleActivitiesService {
   constructor(private prisma: PrismaService) {}
@@ -52,7 +67,7 @@ export class ScheduleActivitiesService {
   async findOneAny(id: string) {
     const item = await this.prisma.scheduleActivity.findUnique({
       where: { id },
-      include: { exceptions: true },
+      include: { exceptions: true, bookings: true },
     });
     if (!item)
       throw new NotFoundException(`Schedule activity "${id}" not found`);
@@ -67,7 +82,7 @@ export class ScheduleActivitiesService {
     const activities = await this.prisma.scheduleActivity.findMany({
       where: { published: true, startDate: { lt: to } },
       orderBy: [{ order: 'asc' }, { startTime: 'asc' }],
-      include: { exceptions: true },
+      include: { exceptions: true, bookings: true },
     });
 
     return activities.flatMap((activity) =>
@@ -87,6 +102,7 @@ export class ScheduleActivitiesService {
       dto.endTime,
       dto.className,
       dto.location,
+      dto.quota,
     ].some((value) => value !== undefined);
     const overrideFields = {
       title: dto.title,
@@ -95,6 +111,7 @@ export class ScheduleActivitiesService {
       endTime: dto.endTime,
       className: dto.className,
       location: dto.location,
+      quota: dto.quota,
     };
 
     return this.prisma.scheduleException.upsert({
@@ -115,6 +132,7 @@ export class ScheduleActivitiesService {
         endTime: overrideFields.endTime ?? null,
         className: overrideFields.className ?? null,
         location: overrideFields.location ?? null,
+        quota: overrideFields.quota ?? null,
       },
     });
   }
@@ -123,6 +141,181 @@ export class ScheduleActivitiesService {
     await this.prisma.scheduleException.deleteMany({
       where: { scheduleActivityId: activityId, date: dateAtUtcMidnight(date) },
     });
+    return { success: true };
+  }
+
+  listBookings(activityId: string, date: string) {
+    return this.prisma.scheduleBooking.findMany({
+      where: { scheduleActivityId: activityId, date: dateAtUtcMidnight(date) },
+      include: { thesisStudent: true },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  /** All bookings across every occurrence of this activity — who's
+   * registered and for which date, not scoped to a single day. */
+  listAllBookingsForActivity(activityId: string) {
+    return this.prisma.scheduleBooking.findMany({
+      where: { scheduleActivityId: activityId },
+      include: { thesisStudent: true },
+      orderBy: { date: 'asc' },
+    });
+  }
+
+  async addBooking(activityId: string, dto: CreateScheduleBookingDto) {
+    const activity = await this.findOneAny(activityId);
+    const day = dateAtUtcMidnight(dto.date);
+    const dayKeyStr = dateKey(day);
+
+    const exception = activity.exceptions.find(
+      (item) => dateKey(item.date) === dayKeyStr,
+    );
+    if (exception?.cancelled) {
+      throw new BadRequestException('Tanggal ini sedang dibatalkan');
+    }
+
+    const quota = effectiveQuota(activity, exception);
+    if (quota !== null) {
+      const bookedCount = activity.bookings.filter(
+        (booking) => dateKey(booking.date) === dayKeyStr,
+      ).length;
+      if (bookedCount >= quota) {
+        throw new BadRequestException('Kuota sudah penuh');
+      }
+    }
+
+    try {
+      return await this.prisma.scheduleBooking.create({
+        data: {
+          scheduleActivityId: activityId,
+          date: day,
+          thesisStudentId: dto.thesisStudentId,
+        },
+        include: { thesisStudent: true },
+      });
+    } catch (error) {
+      if (
+        error &&
+        typeof error === 'object' &&
+        'code' in error &&
+        error.code === 'P2002'
+      ) {
+        throw new BadRequestException(
+          'Mahasiswa ini sudah terdaftar pada tanggal ini',
+        );
+      }
+      throw error;
+    }
+  }
+
+  async removeBooking(activityId: string, bookingId: string) {
+    await this.prisma.scheduleBooking.deleteMany({
+      where: { id: bookingId, scheduleActivityId: activityId },
+    });
+    return { success: true };
+  }
+
+  /**
+   * Public self-service booking: the caller has already been verified as
+   * the owner of `email` by the Next.js layer (which independently signs
+   * and checks its own site-user session cookie) — the backend cannot
+   * re-verify this against Google since the original id_token no longer
+   * exists by the time a booking happens. What the backend *does* enforce
+   * is that the email belongs to a thesis student the admin has already
+   * registered; unregistered emails are rejected rather than auto-enrolled.
+   */
+  async selfBook(activityId: string, date: string, email: string) {
+    const normalizedEmail = email.trim().toLowerCase();
+    const student = await this.prisma.thesisStudent.findUnique({
+      where: { email: normalizedEmail },
+    });
+    if (!student) {
+      throw new BadRequestException(
+        'Email kamu belum terdaftar sebagai mahasiswa bimbingan. Hubungi dosen pembimbing untuk didaftarkan terlebih dahulu.',
+      );
+    }
+
+    const day = dateAtUtcMidnight(date);
+    const today = dateAtUtcMidnight(new Date());
+    if (day < today) {
+      throw new BadRequestException('Tidak bisa mendaftar untuk tanggal yang sudah lewat.');
+    }
+    if (day.getTime() > today.getTime() + SELF_BOOK_WINDOW_DAYS * DAY_MS) {
+      throw new BadRequestException(
+        `Pendaftaran hanya bisa untuk ${SELF_BOOK_WINDOW_DAYS} hari ke depan.`,
+      );
+    }
+
+    return this.addBooking(activityId, {
+      date,
+      thesisStudentId: student.id,
+    });
+  }
+
+  /** Public self-service: student's own upcoming/past bookings, resolved by
+   * the same email-match trust model as selfBook(). */
+  async listMyBookings(email: string) {
+    const normalizedEmail = email.trim().toLowerCase();
+    const student = await this.prisma.thesisStudent.findUnique({
+      where: { email: normalizedEmail },
+    });
+    if (!student) {
+      throw new BadRequestException(
+        'Email kamu belum terdaftar sebagai mahasiswa bimbingan.',
+      );
+    }
+
+    const bookings = await this.prisma.scheduleBooking.findMany({
+      where: { thesisStudentId: student.id },
+      include: { scheduleActivity: { include: { exceptions: true } } },
+      orderBy: { date: 'asc' },
+    });
+
+    return bookings.map((booking) => {
+      const activity = booking.scheduleActivity;
+      const bookingDateKey = dateKey(booking.date);
+      const exception = activity.exceptions.find(
+        (item) => dateKey(item.date) === bookingDateKey,
+      );
+      return {
+        bookingId: booking.id,
+        activityId: activity.id,
+        date: bookingDateKey,
+        title: exception?.title ?? activity.title,
+        startTime: exception?.startTime ?? activity.startTime,
+        endTime: exception?.endTime ?? activity.endTime,
+        location: exception?.location ?? activity.location,
+        className: exception?.className ?? activity.className,
+      };
+    });
+  }
+
+  /** Public self-service cancellation: ownership is verified by matching
+   * the booking's thesisStudentId against the student resolved from
+   * `email`, mirroring requireOwnProgress() in thesis-students.service.ts. */
+  async selfCancelBooking(bookingId: string, email: string) {
+    const normalizedEmail = email.trim().toLowerCase();
+    const [booking, student] = await Promise.all([
+      this.prisma.scheduleBooking.findUnique({ where: { id: bookingId } }),
+      this.prisma.thesisStudent.findUnique({ where: { email: normalizedEmail } }),
+    ]);
+    if (!booking || !student || booking.thesisStudentId !== student.id) {
+      throw new NotFoundException(`Booking "${bookingId}" not found`);
+    }
+
+    // Once progress has been recorded for this date, the session already
+    // happened and was documented — cancelling would let a student erase
+    // the booking behind a submitted report.
+    const progress = await this.prisma.thesisProgress.findUnique({
+      where: { thesisStudentId_date: { thesisStudentId: student.id, date: booking.date } },
+    });
+    if (progress) {
+      throw new BadRequestException(
+        'Tidak bisa membatalkan jadwal yang progressnya sudah dicatat.',
+      );
+    }
+
+    await this.prisma.scheduleBooking.delete({ where: { id: bookingId } });
     return { success: true };
   }
 
@@ -174,7 +367,10 @@ export class ScheduleActivitiesService {
   }
 
   private expandOccurrences(
-    activity: ScheduleActivity & { exceptions: ScheduleException[] },
+    activity: ScheduleActivity & {
+      exceptions: ScheduleException[];
+      bookings: ScheduleBooking[];
+    },
     from: Date,
     to: Date,
   ) {
@@ -184,6 +380,11 @@ export class ScheduleActivitiesService {
     const exceptionsByDate = new Map(
       activity.exceptions.map((exception) => [dateKey(exception.date), exception]),
     );
+    const bookedCountByDate = new Map<string, number>();
+    for (const booking of activity.bookings) {
+      const key = dateKey(booking.date);
+      bookedCountByDate.set(key, (bookedCountByDate.get(key) ?? 0) + 1);
+    }
     const events: ScheduleOccurrence[] = [];
 
     for (let week = 0; week < activity.recurrenceWeeks; week += 1) {
@@ -206,6 +407,8 @@ export class ScheduleActivitiesService {
         start: `${occurrenceDate}T${exception?.startTime ?? activity.startTime}:00+07:00`,
         end: `${occurrenceDate}T${exception?.endTime ?? activity.endTime}:00+07:00`,
         allDay: false,
+        quota: effectiveQuota(activity, exception),
+        bookedCount: bookedCountByDate.get(occurrenceDate) ?? 0,
       });
     }
 

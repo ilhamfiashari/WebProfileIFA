@@ -1,0 +1,779 @@
+import { BadRequestException } from '@nestjs/common';
+import ExcelJS from 'exceljs';
+import { ThesisStudentsService } from './thesis-students.service';
+
+async function buildWorkbookBuffer(
+  rows: string[][],
+  headers: string[] = ['NIM', 'NAMA', 'Judul TA'],
+) {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('Mahasiswa');
+  sheet.addRow(headers);
+  for (const row of rows) sheet.addRow(row);
+  return Buffer.from(await workbook.xlsx.writeBuffer());
+}
+
+describe('ThesisStudentsService', () => {
+  const prisma = {
+    thesisStudent: {
+      findUnique: jest.fn(),
+      findMany: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+    },
+    thesisProgress: {
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    },
+    scheduleBooking: {
+      findFirst: jest.fn(),
+    },
+    thesisDocument: {
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    },
+  };
+  const mailer = {
+    notifyAdminNewProgress: jest.fn().mockResolvedValue(undefined),
+    notifyStudentReviewed: jest.fn().mockResolvedValue(undefined),
+  };
+  const service = new ThesisStudentsService(prisma as never, mailer as never);
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it('creates new students from valid rows', async () => {
+    prisma.thesisStudent.findUnique.mockResolvedValue(null);
+    const buffer = await buildWorkbookBuffer([
+      ['12345', 'Budi', 'Sistem Deteksi X'],
+      ['67890', '', ''],
+    ]);
+
+    const summary = await service.importFromExcel(buffer);
+
+    expect(summary).toEqual({ created: 2, skipped: 0, errors: [] });
+    expect(prisma.thesisStudent.create).toHaveBeenCalledWith({
+      data: { nim: '12345', name: 'Budi', thesisTitle: 'Sistem Deteksi X', email: null },
+    });
+    expect(prisma.thesisStudent.create).toHaveBeenCalledWith({
+      data: { nim: '67890', name: null, thesisTitle: null, email: null },
+    });
+  });
+
+  it('imports the email column when present, normalized to lowercase', async () => {
+    prisma.thesisStudent.findUnique.mockResolvedValue(null);
+    const buffer = await buildWorkbookBuffer(
+      [['12345', 'Budi', 'Budi.12345@Student.itera.ac.id', 'Sistem Deteksi X']],
+      ['NIM', 'NAMA', 'Email', 'Judul TA'],
+    );
+
+    await service.importFromExcel(buffer);
+
+    expect(prisma.thesisStudent.create).toHaveBeenCalledWith({
+      data: {
+        nim: '12345',
+        name: 'Budi',
+        thesisTitle: 'Sistem Deteksi X',
+        email: 'budi.12345@student.itera.ac.id',
+      },
+    });
+  });
+
+  it('imports the student without an email when the email fails the NIM/domain rule, without skipping the row', async () => {
+    prisma.thesisStudent.findUnique.mockResolvedValue(null);
+    const buffer = await buildWorkbookBuffer(
+      [['12345', 'Budi', 'budi@example.com', 'Sistem Deteksi X']],
+      ['NIM', 'NAMA', 'Email', 'Judul TA'],
+    );
+
+    const summary = await service.importFromExcel(buffer);
+
+    expect(summary.created).toBe(1);
+    expect(summary.errors[0]).toMatch(/tidak sesuai format/);
+    expect(prisma.thesisStudent.create).toHaveBeenCalledWith({
+      data: {
+        nim: '12345',
+        name: 'Budi',
+        thesisTitle: 'Sistem Deteksi X',
+        email: null,
+      },
+    });
+  });
+
+  it('skips rows with an empty NIM and records the reason', async () => {
+    prisma.thesisStudent.findUnique.mockResolvedValue(null);
+    const buffer = await buildWorkbookBuffer([
+      ['', 'Tanpa NIM', 'Judul'],
+      ['111', 'Ada NIM', 'Judul lain'],
+    ]);
+
+    const summary = await service.importFromExcel(buffer);
+
+    expect(summary.created).toBe(1);
+    expect(summary.skipped).toBe(1);
+    expect(summary.errors[0]).toContain('Baris 2');
+  });
+
+  it('skips rows with a non-numeric NIM and records the reason', async () => {
+    prisma.thesisStudent.findUnique.mockResolvedValue(null);
+    const buffer = await buildWorkbookBuffer([
+      ['TEST-ABC', 'Bukan Angka', 'Judul'],
+      ['222', 'Ada NIM', 'Judul lain'],
+    ]);
+
+    const summary = await service.importFromExcel(buffer);
+
+    expect(summary.created).toBe(1);
+    expect(summary.skipped).toBe(1);
+    expect(summary.errors[0]).toContain('harus berupa angka');
+  });
+
+  it('never overwrites an existing student — skips instead, even with new values in the row', async () => {
+    prisma.thesisStudent.findUnique.mockResolvedValue({
+      id: 'x1',
+      nim: '999',
+      name: 'Nama Lama',
+      thesisTitle: 'Judul Lama',
+    });
+    const buffer = await buildWorkbookBuffer([['999', 'Nama Baru', 'Judul Baru']]);
+
+    const summary = await service.importFromExcel(buffer);
+
+    expect(summary.created).toBe(0);
+    expect(summary.skipped).toBe(1);
+    expect(summary.errors[0]).toContain('sudah terdaftar');
+    expect(prisma.thesisStudent.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects a workbook missing the NIM column', async () => {
+    const buffer = await buildWorkbookBuffer([['Budi', 'Judul']], ['Nama', 'Judul TA']);
+
+    await expect(service.importFromExcel(buffer)).rejects.toThrow(BadRequestException);
+  });
+
+  it('finds a student by normalized email', async () => {
+    prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'x1', email: 'budi@example.com' });
+
+    const found = await service.findByEmail(' Budi@Example.com ');
+
+    expect(prisma.thesisStudent.findUnique).toHaveBeenCalledWith({
+      where: { email: 'budi@example.com' },
+    });
+    expect(found.id).toBe('x1');
+  });
+
+  it('rejects findByEmail for an unregistered email', async () => {
+    prisma.thesisStudent.findUnique.mockResolvedValue(null);
+
+    await expect(service.findByEmail('unknown@example.com')).rejects.toThrow(BadRequestException);
+  });
+
+  it('lets a student update only their own name and thesis title', async () => {
+    prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'x1', email: 'budi@example.com' });
+    prisma.thesisStudent.update.mockResolvedValue({ id: 'x1' });
+
+    await service.updateMyProfile({
+      email: 'budi@example.com',
+      name: '  Budi Baru  ',
+      thesisTitle: '  Judul Baru  ',
+    });
+
+    expect(prisma.thesisStudent.update).toHaveBeenCalledWith({
+      where: { id: 'x1' },
+      data: { name: 'Budi Baru', thesisTitle: 'Judul Baru' },
+    });
+  });
+
+  it('creates a progress entry tied to the student', async () => {
+    prisma.scheduleBooking.findFirst.mockResolvedValue({ id: 'booking-1' });
+    prisma.thesisProgress.create.mockResolvedValue({ id: 'p1' });
+
+    await service.addProgress('x1', {
+      email: 'budi@example.com',
+      date: '2026-09-16',
+      notes: '  Sudah bab 1  ',
+      driveLink: 'https://drive.google.com/file/x',
+    });
+
+    expect(prisma.thesisProgress.create).toHaveBeenCalledWith({
+      data: {
+        thesisStudentId: 'x1',
+        date: new Date('2026-09-16T00:00:00.000Z'),
+        notes: 'Sudah bab 1',
+        driveLink: 'https://drive.google.com/file/x',
+      },
+    });
+  });
+
+  it('notifies the admin by email when a student adds progress', async () => {
+    prisma.scheduleBooking.findFirst.mockResolvedValue({ id: 'booking-1' });
+    prisma.thesisProgress.create.mockResolvedValue({
+      id: 'p1',
+      date: new Date('2026-09-16T00:00:00.000Z'),
+      notes: 'Sudah bab 1',
+    });
+    prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'x1', name: 'Budi', nim: '12345' });
+
+    await service.addProgress('x1', {
+      email: 'budi@example.com',
+      date: '2026-09-16',
+      notes: 'Sudah bab 1',
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(mailer.notifyAdminNewProgress).toHaveBeenCalledWith({
+      studentName: 'Budi',
+      nim: '12345',
+      date: '2026-09-16',
+      notes: 'Sudah bab 1',
+    });
+  });
+
+  it('lists progress entries ordered by most recent date first', async () => {
+    prisma.thesisProgress.findMany.mockResolvedValue([]);
+
+    await service.listProgress('x1');
+
+    expect(prisma.thesisProgress.findMany).toHaveBeenCalledWith({
+      where: { thesisStudentId: 'x1' },
+      orderBy: { date: 'desc' },
+      include: { documents: { select: { category: true } } },
+    });
+  });
+
+  it('flattens the linked document into a category field on each progress entry', async () => {
+    prisma.thesisProgress.findMany.mockResolvedValue([
+      {
+        id: 'p1',
+        date: new Date('2026-09-09'),
+        status: 'Disetujui',
+        documents: [{ category: 'Bab II - Tinjauan Pustaka' }],
+      },
+      { id: 'p2', date: new Date('2026-09-07'), status: 'Perlu Revisi', documents: [] },
+    ]);
+
+    const result = await service.listProgress('x1');
+
+    expect(result).toEqual([
+      { id: 'p1', date: new Date('2026-09-09'), status: 'Disetujui', category: 'Bab II - Tinjauan Pustaka' },
+      { id: 'p2', date: new Date('2026-09-07'), status: 'Perlu Revisi', category: null },
+    ]);
+  });
+
+  it('rejects a second progress entry on a date that already has one', async () => {
+    prisma.scheduleBooking.findFirst.mockResolvedValue({ id: 'booking-1' });
+    prisma.thesisProgress.create.mockRejectedValue({ code: 'P2002' });
+
+    await expect(
+      service.addProgress('x1', { email: 'budi@example.com', date: '2026-09-16' }),
+    ).rejects.toThrow('Sudah ada progress');
+  });
+
+  it('rejects adding progress for a date with no bimbingan booking', async () => {
+    prisma.scheduleBooking.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.addProgress('x1', { email: 'budi@example.com', date: '2026-09-16' }),
+    ).rejects.toThrow('belum terdaftar sebagai jadwal bimbingan');
+    expect(prisma.thesisProgress.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects updating or deleting a progress entry owned by another student', async () => {
+    prisma.thesisProgress.findUnique.mockResolvedValue({
+      id: 'p1',
+      thesisStudentId: 'someone-else',
+      fileName: null,
+    });
+    prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'x1', email: 'budi@example.com' });
+
+    await expect(
+      service.updateProgress('p1', { email: 'budi@example.com', notes: 'edit' }),
+    ).rejects.toThrow(/not found/i);
+    await expect(service.removeProgress('p1', 'budi@example.com')).rejects.toThrow(/not found/i);
+    expect(prisma.thesisProgress.update).not.toHaveBeenCalled();
+    expect(prisma.thesisProgress.delete).not.toHaveBeenCalled();
+  });
+
+  it('updates a progress entry owned by the requesting student', async () => {
+    prisma.thesisProgress.findUnique.mockResolvedValue({
+      id: 'p1',
+      thesisStudentId: 'x1',
+      date: new Date('2026-09-16T00:00:00.000Z'),
+      fileName: null,
+    });
+    prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'x1', email: 'budi@example.com' });
+    prisma.thesisProgress.update.mockResolvedValue({ id: 'p1', notes: 'edit' });
+
+    await service.updateProgress('p1', { email: 'budi@example.com', notes: '  edit  ' });
+
+    expect(prisma.thesisProgress.update).toHaveBeenCalledWith({
+      where: { id: 'p1' },
+      data: { date: undefined, notes: 'edit', driveLink: undefined },
+    });
+    expect(prisma.scheduleBooking.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('rejects updating a progress entry that already has a dosen note', async () => {
+    prisma.thesisProgress.findUnique.mockResolvedValue({
+      id: 'p1',
+      thesisStudentId: 'x1',
+      date: new Date('2026-09-16T00:00:00.000Z'),
+      dosenNotes: 'Perbaiki bab 2',
+      fileName: null,
+    });
+    prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'x1', email: 'budi@example.com' });
+
+    await expect(
+      service.updateProgress('p1', { email: 'budi@example.com', notes: 'edit' }),
+    ).rejects.toThrow('sudah diberi catatan dosen');
+    expect(prisma.thesisProgress.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects deleting a progress entry that already has a dosen note', async () => {
+    prisma.thesisProgress.findUnique.mockResolvedValue({
+      id: 'p1',
+      thesisStudentId: 'x1',
+      dosenNotes: 'Perbaiki bab 2',
+      fileName: null,
+    });
+    prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'x1', email: 'budi@example.com' });
+
+    await expect(service.removeProgress('p1', 'budi@example.com')).rejects.toThrow(
+      'sudah diberi catatan dosen',
+    );
+    expect(prisma.thesisProgress.delete).not.toHaveBeenCalled();
+  });
+
+  it('rejects moving a progress entry to a date with no bimbingan booking', async () => {
+    prisma.thesisProgress.findUnique.mockResolvedValue({
+      id: 'p1',
+      thesisStudentId: 'x1',
+      date: new Date('2026-09-16T00:00:00.000Z'),
+      fileName: null,
+    });
+    prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'x1', email: 'budi@example.com' });
+    prisma.scheduleBooking.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.updateProgress('p1', { email: 'budi@example.com', date: '2026-09-20' }),
+    ).rejects.toThrow('belum terdaftar sebagai jadwal bimbingan');
+    expect(prisma.thesisProgress.update).not.toHaveBeenCalled();
+  });
+
+  it('allows moving a progress entry to another date that is booked', async () => {
+    prisma.thesisProgress.findUnique.mockResolvedValue({
+      id: 'p1',
+      thesisStudentId: 'x1',
+      date: new Date('2026-09-16T00:00:00.000Z'),
+      fileName: null,
+    });
+    prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'x1', email: 'budi@example.com' });
+    prisma.scheduleBooking.findFirst.mockResolvedValue({ id: 'booking-2' });
+    prisma.thesisProgress.update.mockResolvedValue({ id: 'p1' });
+
+    await service.updateProgress('p1', { email: 'budi@example.com', date: '2026-09-20' });
+
+    expect(prisma.thesisProgress.update).toHaveBeenCalledWith({
+      where: { id: 'p1' },
+      data: { date: new Date('2026-09-20T00:00:00.000Z'), notes: undefined, driveLink: undefined },
+    });
+  });
+
+  it('deletes a progress entry owned by the requesting student', async () => {
+    prisma.thesisProgress.findUnique.mockResolvedValue({
+      id: 'p1',
+      thesisStudentId: 'x1',
+      fileName: null,
+    });
+    prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'x1', email: 'budi@example.com' });
+
+    await service.removeProgress('p1', 'budi@example.com');
+
+    expect(prisma.thesisProgress.delete).toHaveBeenCalledWith({ where: { id: 'p1' } });
+  });
+
+  it('sets milestone dates when creating a student', async () => {
+    prisma.thesisStudent.create.mockResolvedValue({ id: 'x1' });
+
+    await service.create({
+      nim: '12345',
+      proposalSeminarDone: true,
+      proposalSeminarDate: '2026-08-01',
+    } as never);
+
+    expect(prisma.thesisStudent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        proposalSeminarDone: true,
+        proposalSeminarDate: new Date('2026-08-01T00:00:00.000Z'),
+      }),
+    });
+  });
+
+  it('rejects creating a student whose email does not contain the NIM or the right domain', () => {
+    expect(() => service.create({ nim: '12345', email: 'budi@gmail.com' } as never)).toThrow(
+      BadRequestException,
+    );
+    expect(prisma.thesisStudent.create).not.toHaveBeenCalled();
+  });
+
+  it('creates a student whose email contains the NIM and ends with @student.itera.ac.id', async () => {
+    prisma.thesisStudent.create.mockResolvedValue({ id: 'x1' });
+
+    await service.create({
+      nim: '12345',
+      email: 'Budi.12345@Student.Itera.Ac.Id',
+    } as never);
+
+    expect(prisma.thesisStudent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ email: 'budi.12345@student.itera.ac.id' }),
+    });
+  });
+
+  it('rejects changing a student email to one that fails the NIM/domain rule', async () => {
+    prisma.thesisStudent.findUnique.mockResolvedValue({
+      id: 'x1',
+      nim: '12345',
+      email: 'old@student.itera.ac.id',
+    });
+
+    await expect(
+      service.update('x1', { email: 'budi@gmail.com' } as never),
+    ).rejects.toThrow(BadRequestException);
+    expect(prisma.thesisStudent.update).not.toHaveBeenCalled();
+  });
+
+  it('allows resubmitting an existing (grandfathered) non-conforming email unchanged on update', async () => {
+    prisma.thesisStudent.findUnique.mockResolvedValue({
+      id: 'x1',
+      nim: '12345',
+      email: 'legacy@gmail.com',
+    });
+    prisma.thesisStudent.update.mockResolvedValue({ id: 'x1' });
+
+    await service.update('x1', { email: 'legacy@gmail.com', notes: 'catatan baru' } as never);
+
+    expect(prisma.thesisStudent.update).toHaveBeenCalledWith({
+      where: { id: 'x1' },
+      data: expect.objectContaining({ email: 'legacy@gmail.com', notes: 'catatan baru' }),
+    });
+  });
+
+  it('clears a milestone date when explicitly set to an empty value', async () => {
+    prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'x1' });
+    prisma.thesisStudent.update.mockResolvedValue({ id: 'x1' });
+
+    await service.update('x1', { finalExamDate: '' } as never);
+
+    expect(prisma.thesisStudent.update).toHaveBeenCalledWith({
+      where: { id: 'x1' },
+      data: expect.objectContaining({ finalExamDate: null }),
+    });
+  });
+
+  it('lets admin set a status and note on a progress entry', async () => {
+    prisma.thesisProgress.findUnique.mockResolvedValue({ id: 'p1', thesisStudentId: 'x1' });
+    prisma.thesisProgress.update.mockResolvedValue({ id: 'p1', status: 'Disetujui' });
+
+    await service.reviewProgress('p1', { status: 'Disetujui', dosenNotes: '  Bagus  ' });
+
+    expect(prisma.thesisProgress.update).toHaveBeenCalledWith({
+      where: { id: 'p1' },
+      data: { status: 'Disetujui', dosenNotes: 'Bagus' },
+    });
+  });
+
+  it('notifies the student by email when a dosen reviews their progress', async () => {
+    prisma.thesisProgress.findUnique.mockResolvedValue({ id: 'p1', thesisStudentId: 'x1' });
+    prisma.thesisProgress.update.mockResolvedValue({
+      id: 'p1',
+      thesisStudentId: 'x1',
+      date: new Date('2026-09-16T00:00:00.000Z'),
+      status: 'Disetujui',
+      dosenNotes: 'Bagus',
+    });
+    prisma.thesisStudent.findUnique.mockResolvedValue({
+      id: 'x1',
+      name: 'Budi',
+      nim: '12345',
+      email: 'budi@student.itera.ac.id',
+    });
+
+    await service.reviewProgress('p1', { status: 'Disetujui', dosenNotes: 'Bagus' });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(mailer.notifyStudentReviewed).toHaveBeenCalledWith({
+      to: 'budi@student.itera.ac.id',
+      studentName: 'Budi',
+      date: '2026-09-16',
+      status: 'Disetujui',
+      dosenNotes: 'Bagus',
+    });
+  });
+
+  it('skips the review email when the student has no email on file', async () => {
+    prisma.thesisProgress.findUnique.mockResolvedValue({ id: 'p1', thesisStudentId: 'x1' });
+    prisma.thesisProgress.update.mockResolvedValue({
+      id: 'p1',
+      thesisStudentId: 'x1',
+      date: new Date('2026-09-16T00:00:00.000Z'),
+      status: 'Disetujui',
+      dosenNotes: 'Bagus',
+    });
+    prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'x1', name: 'Budi', nim: '12345', email: null });
+
+    await service.reviewProgress('p1', { status: 'Disetujui', dosenNotes: 'Bagus' });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(mailer.notifyStudentReviewed).not.toHaveBeenCalled();
+  });
+
+  it('creates a document entry tied to the student', async () => {
+    prisma.thesisDocument.create.mockResolvedValue({ id: 'd1' });
+
+    await service.addDocument('x1', {
+      email: 'budi@example.com',
+      category: 'Bab I - Pendahuluan',
+      title: 'Draft awal',
+      driveLink: 'https://drive.google.com/file/x',
+    });
+
+    expect(prisma.thesisDocument.create).toHaveBeenCalledWith({
+      data: {
+        thesisStudentId: 'x1',
+        thesisProgressId: null,
+        category: 'Bab I - Pendahuluan',
+        title: 'Draft awal',
+        driveLink: 'https://drive.google.com/file/x',
+      },
+    });
+  });
+
+  it('links a document to the given progress entry when it belongs to the same student', async () => {
+    prisma.thesisProgress.findUnique.mockResolvedValue({ thesisStudentId: 'x1' });
+    prisma.thesisDocument.create.mockResolvedValue({ id: 'd1' });
+
+    await service.addDocument('x1', {
+      email: 'budi@example.com',
+      category: 'Bab I - Pendahuluan',
+      driveLink: 'https://drive.google.com/file/x',
+      progressId: 'p1',
+    } as never);
+
+    expect(prisma.thesisDocument.create).toHaveBeenCalledWith({
+      data: {
+        thesisStudentId: 'x1',
+        thesisProgressId: 'p1',
+        category: 'Bab I - Pendahuluan',
+        title: null,
+        driveLink: 'https://drive.google.com/file/x',
+      },
+    });
+  });
+
+  it("does not link a document to a progress entry owned by someone else", async () => {
+    prisma.thesisProgress.findUnique.mockResolvedValue({ thesisStudentId: 'someone-else' });
+    prisma.thesisDocument.create.mockResolvedValue({ id: 'd1' });
+
+    await service.addDocument('x1', {
+      email: 'budi@example.com',
+      category: 'Bab I - Pendahuluan',
+      driveLink: 'https://drive.google.com/file/x',
+      progressId: 'p1',
+    } as never);
+
+    expect(prisma.thesisDocument.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ thesisProgressId: null }),
+    });
+  });
+
+  it('rejects deleting a document owned by another student', async () => {
+    prisma.thesisDocument.findUnique.mockResolvedValue({
+      id: 'd1',
+      thesisStudentId: 'someone-else',
+      fileName: null,
+    });
+    prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'x1', email: 'budi@example.com' });
+
+    await expect(service.removeDocument('d1', 'budi@example.com')).rejects.toThrow(/not found/i);
+    expect(prisma.thesisDocument.delete).not.toHaveBeenCalled();
+  });
+
+  it('deletes a document owned by the requesting student', async () => {
+    prisma.thesisDocument.findUnique.mockResolvedValue({
+      id: 'd1',
+      thesisStudentId: 'x1',
+      fileName: null,
+    });
+    prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'x1', email: 'budi@example.com' });
+
+    await service.removeDocument('d1', 'budi@example.com');
+
+    expect(prisma.thesisDocument.delete).toHaveBeenCalledWith({ where: { id: 'd1' } });
+  });
+
+  it('rejects deleting a document already linked to a recorded progress entry', async () => {
+    prisma.thesisDocument.findUnique.mockResolvedValue({
+      id: 'd1',
+      thesisStudentId: 'x1',
+      thesisProgressId: 'p1',
+    });
+    prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'x1', email: 'budi@example.com' });
+
+    await expect(service.removeDocument('d1', 'budi@example.com')).rejects.toThrow(
+      /tidak bisa dihapus/,
+    );
+    expect(prisma.thesisDocument.delete).not.toHaveBeenCalled();
+  });
+
+  describe('findAllWithProgress', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const now = Date.now();
+    const daysAgo = (days: number) => new Date(now - days * DAY_MS);
+
+    it('flags a student whose latest progress is marked Perlu Revisi', async () => {
+      prisma.thesisStudent.findMany.mockResolvedValue([
+        { id: 's1', nim: '1', name: 'Budi', createdAt: daysAgo(100) },
+      ]);
+      prisma.thesisProgress.findMany.mockResolvedValue([
+        { thesisStudentId: 's1', date: daysAgo(5), status: 'Perlu Revisi', notes: 'Perbaiki bab 2' },
+      ]);
+      prisma.thesisDocument.findMany.mockResolvedValue([]);
+
+      const [result] = await service.findAllWithProgress();
+
+      expect(result.needsAttention).toBe(true);
+      expect(result.attentionStatus).toBe('Revisi');
+      expect(result.attentionNote).toBe('Perbaiki bab 2');
+    });
+
+    it('flags a student stuck at Bab I with fewer than 2 sessions and no activity in 2 months', async () => {
+      prisma.thesisStudent.findMany.mockResolvedValue([
+        { id: 's2', nim: '2', name: 'Citra', createdAt: daysAgo(100) },
+      ]);
+      prisma.thesisProgress.findMany.mockResolvedValue([
+        { id: 'p2', thesisStudentId: 's2', date: daysAgo(70), status: 'Disetujui', notes: null },
+      ]);
+      prisma.thesisDocument.findMany.mockResolvedValue([
+        { thesisStudentId: 's2', category: 'Bab I - Pendahuluan', thesisProgressId: 'p2' },
+      ]);
+
+      const [result] = await service.findAllWithProgress();
+
+      expect(result.percent).toBe(20);
+      expect(result.bimbinganCount).toBe(1);
+      expect(result.needsAttention).toBe(true);
+      expect(result.attentionStatus).toBe('Terlambat');
+    });
+
+    it('does not flag a student with 2+ sessions even if stale and still at Bab I', async () => {
+      prisma.thesisStudent.findMany.mockResolvedValue([
+        { id: 's3', nim: '3', name: 'Dedi', createdAt: daysAgo(100) },
+      ]);
+      prisma.thesisProgress.findMany.mockResolvedValue([
+        { thesisStudentId: 's3', date: daysAgo(70), status: 'Menunggu', notes: null },
+        { thesisStudentId: 's3', date: daysAgo(80), status: 'Menunggu', notes: null },
+      ]);
+      prisma.thesisDocument.findMany.mockResolvedValue([
+        { thesisStudentId: 's3', category: 'Bab I - Pendahuluan' },
+      ]);
+
+      const [result] = await service.findAllWithProgress();
+
+      expect(result.needsAttention).toBe(false);
+    });
+
+    it('counts only distinct approved chapters, not the highest chapter reached', async () => {
+      // Only Bab II is approved here (Bab I was never submitted/approved) —
+      // percent must be 20% (one chapter approved), not 40% as it would be
+      // under a "reached chapter 2" sequential assumption.
+      prisma.thesisStudent.findMany.mockResolvedValue([
+        { id: 's4', nim: '4', name: 'Eka', createdAt: daysAgo(10) },
+      ]);
+      prisma.thesisProgress.findMany.mockResolvedValue([
+        { id: 'p4', thesisStudentId: 's4', date: daysAgo(2), status: 'Disetujui', notes: null },
+        { id: 'p4b', thesisStudentId: 's4', date: daysAgo(5), status: 'Disetujui', notes: null },
+      ]);
+      prisma.thesisDocument.findMany.mockResolvedValue([
+        { thesisStudentId: 's4', category: 'Bab II - Tinjauan Pustaka', thesisProgressId: 'p4' },
+      ]);
+
+      const [result] = await service.findAllWithProgress();
+
+      expect(result.percent).toBe(20);
+      expect(result.needsAttention).toBe(false);
+    });
+
+    it('does not double-count when the same chapter is approved more than once', async () => {
+      prisma.thesisStudent.findMany.mockResolvedValue([
+        { id: 's5', nim: '5', name: 'Fajar', createdAt: daysAgo(10) },
+      ]);
+      prisma.thesisProgress.findMany.mockResolvedValue([
+        { id: 'p5a', thesisStudentId: 's5', date: daysAgo(5), status: 'Disetujui', notes: null },
+        { id: 'p5b', thesisStudentId: 's5', date: daysAgo(2), status: 'Disetujui', notes: null },
+      ]);
+      prisma.thesisDocument.findMany.mockResolvedValue([
+        { thesisStudentId: 's5', category: 'Bab I - Pendahuluan', thesisProgressId: 'p5a' },
+        { thesisStudentId: 's5', category: 'Bab I - Pendahuluan', thesisProgressId: 'p5b' },
+      ]);
+
+      const [result] = await service.findAllWithProgress();
+
+      expect(result.percent).toBe(20);
+    });
+
+    it('sums 20% per distinct approved chapter when a student has multiple approved', async () => {
+      prisma.thesisStudent.findMany.mockResolvedValue([
+        { id: 's6', nim: '6', name: 'Gita', createdAt: daysAgo(10) },
+      ]);
+      prisma.thesisProgress.findMany.mockResolvedValue([
+        { id: 'p6a', thesisStudentId: 's6', date: daysAgo(5), status: 'Disetujui', notes: null },
+        { id: 'p6b', thesisStudentId: 's6', date: daysAgo(2), status: 'Perlu Revisi', notes: null },
+        { id: 'p6c', thesisStudentId: 's6', date: daysAgo(1), status: 'Disetujui', notes: null },
+      ]);
+      prisma.thesisDocument.findMany.mockResolvedValue([
+        { thesisStudentId: 's6', category: 'Bab I - Pendahuluan', thesisProgressId: 'p6a' },
+        { thesisStudentId: 's6', category: 'Bab II - Tinjauan Pustaka', thesisProgressId: 'p6b' },
+        { thesisStudentId: 's6', category: 'Bab III - Metodologi', thesisProgressId: 'p6c' },
+      ]);
+
+      const [result] = await service.findAllWithProgress();
+
+      // Bab I approved (+20) and Bab III approved (+20) = 40%; Bab II is
+      // still "Perlu Revisi" so it contributes nothing despite existing.
+      expect(result.percent).toBe(40);
+    });
+
+    it('does not flag a student who had bimbingan recently', async () => {
+      prisma.thesisStudent.findMany.mockResolvedValue([
+        { id: 's5', nim: '5', name: 'Fani', createdAt: daysAgo(100) },
+      ]);
+      prisma.thesisProgress.findMany.mockResolvedValue([
+        { thesisStudentId: 's5', date: daysAgo(10), status: 'Menunggu', notes: null },
+      ]);
+      prisma.thesisDocument.findMany.mockResolvedValue([]);
+
+      const [result] = await service.findAllWithProgress();
+
+      expect(result.needsAttention).toBe(false);
+    });
+
+    it('flags a student with zero progress entries registered more than 2 months ago', async () => {
+      prisma.thesisStudent.findMany.mockResolvedValue([
+        { id: 's6', nim: '6', name: 'Gilang', createdAt: daysAgo(90) },
+      ]);
+      prisma.thesisProgress.findMany.mockResolvedValue([]);
+      prisma.thesisDocument.findMany.mockResolvedValue([]);
+
+      const [result] = await service.findAllWithProgress();
+
+      expect(result.bimbinganCount).toBe(0);
+      expect(result.needsAttention).toBe(true);
+      expect(result.attentionStatus).toBe('Terlambat');
+    });
+  });
+});
