@@ -1,0 +1,177 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import type { AdminThesisProgress } from "@/lib/adminApi";
+
+const STATUSES = ["Menunggu", "Disetujui", "Perlu Revisi"] as const;
+
+const STATUS_BADGE: Record<string, string> = {
+  Disetujui: "bg-success-50 text-success-600 dark:bg-success-500/15 dark:text-success-400",
+  "Perlu Revisi": "bg-warning-50 text-warning-600 dark:bg-warning-500/15 dark:text-warning-400",
+  Menunggu: "bg-gray-100 text-gray-600 dark:bg-white/5 dark:text-gray-400",
+};
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(value));
+}
+
+function SessionReport({ entry, sessionNumber }: { entry: AdminThesisProgress; sessionNumber: number }) {
+  const router = useRouter();
+  const [status, setStatus] = useState(entry.status);
+  const [dosenNotes, setDosenNotes] = useState(entry.dosenNotes || "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  const dirty = status !== entry.status || dosenNotes !== (entry.dosenNotes || "");
+
+  const handleSave = async () => {
+    setSaving(true);
+    setError("");
+    setSaved(false);
+    try {
+      const response = await fetch(`/api/admin/thesis-students/progress/${entry.id}/review`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status, dosenNotes: dosenNotes.trim() || undefined }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.message || "Gagal menyimpan review.");
+      }
+      setSaved(true);
+      router.refresh();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Gagal menyimpan review.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="rounded-lg border border-gray-200 p-4 dark:border-gray-800">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-brand-500">
+            Bimbingan {sessionNumber}
+          </p>
+          <p className="mt-0.5 text-base font-semibold text-gray-800 dark:text-white/90">
+            {formatDate(entry.date)}
+          </p>
+          {entry.category && (
+            <p className="mt-0.5 text-xs font-medium text-gray-500 dark:text-gray-400">
+              {entry.category}
+            </p>
+          )}
+          {entry.notes && <p className="mt-1 text-sm text-gray-500">{entry.notes}</p>}
+          <div className="mt-2 flex flex-wrap gap-3 text-xs">
+            {entry.fileName && (
+              <a
+                href={`/api/admin/thesis-students/progress/${entry.id}/file`}
+                className="font-semibold text-brand-500 hover:underline"
+              >
+                {entry.fileName}
+              </a>
+            )}
+            {entry.driveLink && (
+              <a
+                href={entry.driveLink}
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold text-brand-500 hover:underline"
+              >
+                Link Google Drive
+              </a>
+            )}
+          </div>
+        </div>
+        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_BADGE[entry.status] ?? ""}`}>
+          {entry.status}
+        </span>
+      </div>
+
+      <div className="mt-4 grid gap-3 border-t border-gray-100 pt-4 dark:border-gray-800 sm:grid-cols-[160px_1fr]">
+        <div>
+          <label className="mb-1 block text-xs font-medium text-gray-500">Status review</label>
+          <select
+            value={status}
+            onChange={(event) => setStatus(event.target.value)}
+            className="h-9 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+          >
+            {STATUSES.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-gray-500">Catatan dosen</label>
+          <textarea
+            value={dosenNotes}
+            onChange={(event) => setDosenNotes(event.target.value)}
+            rows={2}
+            placeholder="Catatan dosen untuk sesi ini..."
+            className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+          />
+        </div>
+      </div>
+      <div className="mt-2 flex items-center gap-3">
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={!dirty || saving}
+          className="rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
+        >
+          {saving ? "Menyimpan…" : "Simpan review"}
+        </button>
+        {saved && !dirty && <span className="text-xs text-emerald-600">Tersimpan.</span>}
+        {error && <span className="text-xs text-red-600">{error}</span>}
+      </div>
+    </div>
+  );
+}
+
+export function ProgressReviewTable({ items }: { items: AdminThesisProgress[] }) {
+  // Oldest first, so "Bimbingan 1" really is the first session and the tab
+  // order reads chronologically left to right.
+  const ordered = [...items].sort((a, b) => a.date.localeCompare(b.date));
+  const [activeIndex, setActiveIndex] = useState(ordered.length - 1);
+
+  if (ordered.length === 0) {
+    return <p className="mt-3 text-sm text-gray-500">Belum ada progress yang dikirim mahasiswa.</p>;
+  }
+
+  const active = ordered[Math.min(activeIndex, ordered.length - 1)];
+
+  return (
+    <div className="mt-4">
+      <div className="flex flex-wrap gap-2 border-b border-gray-200 pb-3 dark:border-gray-800">
+        {ordered.map((entry, index) => (
+          <button
+            key={entry.id}
+            type="button"
+            onClick={() => setActiveIndex(index)}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+              index === activeIndex
+                ? "bg-brand-500 text-white"
+                : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10"
+            }`}
+          >
+            Bimbingan {index + 1}
+          </button>
+        ))}
+      </div>
+      <div className="mt-4">
+        <SessionReport entry={active} sessionNumber={activeIndex + 1} />
+      </div>
+    </div>
+  );
+}

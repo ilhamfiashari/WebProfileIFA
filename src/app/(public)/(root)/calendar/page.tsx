@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 
-import { getAdminUser } from "@/lib/adminAuth";
+import { getAdminToken, getAdminUser } from "@/lib/adminAuth";
+import { listAllThesisStudents } from "@/lib/adminApi";
 import { getPublicCalendarEvents } from "@/lib/google-calendar";
-import { getScheduleEvents } from "@/utils/api";
+import { getCurrentUser } from "@/lib/userSession";
+import { getMyBookings, getMyThesisProfile, getMyThesisProgress, getScheduleEvents } from "@/utils/api";
 import MonthlyCalendar from "../../_components/calendar/monthly-calendar";
 import { Icons } from "../../_components/common/icons";
 import PageContainer from "../../_components/common/page-container";
@@ -48,12 +50,25 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
   const current = currentJakartaMonth();
   const { month: monthParam } = await searchParams;
   const selected = selectedMonth(monthParam, current);
-  const [calendar, scheduleResult, adminUser] = await Promise.all([
+  const [calendar, scheduleResult, adminUser, adminToken, currentUser] = await Promise.all([
     getPublicCalendarEvents(selected.year, selected.month),
     getScheduleEvents(selected.year, selected.month),
     getAdminUser(),
+    getAdminToken(),
+    getCurrentUser(),
   ]);
   const isAdmin = Boolean(adminUser);
+  const thesisStudents = isAdmin && adminToken ? await listAllThesisStudents(adminToken) : [];
+  const currentUserEmail = currentUser?.email ?? null;
+  const isThesisStudent =
+    !isAdmin && currentUserEmail
+      ? (await getMyThesisProfile(currentUserEmail)).profile !== null
+      : false;
+  const myBookings = !isAdmin && currentUserEmail ? await getMyBookings(currentUserEmail) : [];
+  const myProgressDates =
+    !isAdmin && currentUserEmail
+      ? (await getMyThesisProgress(currentUserEmail)).map((entry) => entry.date.slice(0, 10))
+      : [];
   const scheduleEvents = scheduleResult.events;
   const events = [...calendar.events, ...scheduleEvents].sort((a, b) =>
     a.start.localeCompare(b.start),
@@ -73,6 +88,11 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
             events={events}
             currentMonthKey={monthKey(current.year, current.month)}
             isAdmin={isAdmin}
+            thesisStudents={thesisStudents}
+            currentUserEmail={currentUserEmail}
+            isThesisStudent={isThesisStudent}
+            myBookings={myBookings}
+            myProgressDates={myProgressDates}
           />
         ) : (
           <div className="space-y-4">
@@ -95,6 +115,11 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
               currentMonthKey={monthKey(current.year, current.month)}
               connected={false}
               isAdmin={isAdmin}
+              thesisStudents={thesisStudents}
+              currentUserEmail={currentUserEmail}
+              isThesisStudent={isThesisStudent}
+              myBookings={myBookings}
+              myProgressDates={myProgressDates}
             />
             {calendar.calendarId && <GoogleCalendarEmbed calendarId={calendar.calendarId} />}
             {calendar.status === "embed-only" && (

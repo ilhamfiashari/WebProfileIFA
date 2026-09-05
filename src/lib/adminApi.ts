@@ -123,6 +123,24 @@ export type AdminCertification = {
   updatedAt: string;
 };
 
+export type AdminThesisStudent = {
+  id: string;
+  nim: string;
+  name: string | null;
+  email: string | null;
+  thesisTitle: string | null;
+  scheme: string | null;
+  status: string;
+  notes: string | null;
+  order: number;
+  proposalSeminarDone: boolean;
+  proposalSeminarDate: string | null;
+  finalExamDone: boolean;
+  finalExamDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type AdminScheduleActivity = {
   id: string;
   title: string;
@@ -136,6 +154,7 @@ export type AdminScheduleActivity = {
   recurrenceWeeks: number;
   order: number;
   published: boolean;
+  quota: number | null;
   createdAt: string;
   updatedAt: string;
   exceptions?: { id: string; date: string }[];
@@ -288,6 +307,106 @@ export function getCertificationAny(token: string, id: string) {
   return adminGet<AdminCertification>(token, `/certifications/admin/${encodeURIComponent(id)}`);
 }
 
+export function listAllThesisStudents(token: string) {
+  return adminGet<AdminThesisStudent[]>(token, "/thesis-students").then((r) => r ?? []);
+}
+
+export type AdminThesisStudentWithProgress = AdminThesisStudent & {
+  bimbinganCount: number;
+  phase: string | null;
+  percent: number;
+  stageLabel: string;
+  needsAttention: boolean;
+  attentionStatus: string | null;
+  attentionNote: string | null;
+};
+
+export function listThesisStudentsWithProgress(token: string) {
+  return adminGet<AdminThesisStudentWithProgress[]>(
+    token,
+    "/thesis-students/admin/with-progress",
+  ).then((r) => r ?? []);
+}
+
+export function getThesisStudentAny(token: string, id: string) {
+  return adminGet<AdminThesisStudent>(token, `/thesis-students/${encodeURIComponent(id)}`);
+}
+
+export type AdminThesisProgress = {
+  id: string;
+  date: string;
+  notes: string | null;
+  driveLink: string | null;
+  fileName: string | null;
+  dosenNotes: string | null;
+  status: string;
+  category: string | null;
+};
+
+export type AdminThesisDocument = {
+  id: string;
+  category: string;
+  title: string | null;
+  driveLink: string;
+  createdAt: string;
+};
+
+export function listThesisProgressForAdmin(token: string, studentId: string) {
+  return adminGet<AdminThesisProgress[]>(
+    token,
+    `/thesis-students/${encodeURIComponent(studentId)}/progress`,
+  ).then((r) => r ?? []);
+}
+
+export type ThesisDashboardSummary = {
+  totalStudents: number;
+  monthScheduleCount: number;
+  followUpCount: number;
+  newDocumentsCount: number;
+  readyForDefenseCount: number;
+  monthSchedule: {
+    bookingId: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    studentName: string;
+    topic: string | null;
+  }[];
+  followUp: { studentId: string; studentName: string; status: string; note: string }[];
+  recentActivity: {
+    type: "progress" | "completed" | "document" | "booking";
+    studentName: string;
+    message: string;
+    at: string;
+  }[];
+  progress: {
+    studentId: string;
+    studentName: string;
+    phase: string | null;
+    bimbinganCount: number;
+    percent: number;
+    stageLabel: string;
+  }[];
+  recentDocuments: {
+    studentName: string;
+    category: string;
+    title: string | null;
+    driveLink: string;
+    date: string;
+  }[];
+};
+
+export function getThesisDashboardSummary(token: string) {
+  return adminGet<ThesisDashboardSummary>(token, "/thesis-students/dashboard/summary");
+}
+
+export function listThesisDocumentsForAdmin(token: string, studentId: string) {
+  return adminGet<AdminThesisDocument[]>(
+    token,
+    `/thesis-students/${encodeURIComponent(studentId)}/documents`,
+  ).then((r) => r ?? []);
+}
+
 export function listAllScheduleActivities(token: string) {
   return adminGet<AdminScheduleActivity[]>(token, "/schedule-activities/admin/all").then(
     (result) => result ?? [],
@@ -299,6 +418,19 @@ export function getScheduleActivityAny(token: string, id: string) {
     token,
     `/schedule-activities/admin/${encodeURIComponent(id)}`,
   );
+}
+
+export type AdminScheduleBookingEntry = {
+  id: string;
+  date: string;
+  thesisStudent: { id: string; nim: string; name: string | null; email: string | null };
+};
+
+export function listActivityBookings(token: string, activityId: string) {
+  return adminGet<AdminScheduleBookingEntry[]>(
+    token,
+    `/schedule-activities/${encodeURIComponent(activityId)}/bookings/all`,
+  ).then((r) => r ?? []);
 }
 
 export function getVisitorAnalytics(token: string, days = 30, limit = 25) {

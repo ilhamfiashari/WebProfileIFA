@@ -1,0 +1,76 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { getCurrentUser } from "@/lib/userSession";
+import { getMyThesisProfile } from "@/utils/api";
+import { Icons } from "../_components/common/icons";
+import { buttonVariants } from "../_components/ui/button";
+import { AuthGateShell } from "./_components/AuthGateShell";
+import { DashboardShell } from "./_components/DashboardShell";
+
+export const metadata: Metadata = {
+  title: "Monitoring Bimbingan IFA",
+  robots: { index: false, follow: false },
+};
+
+export default async function DashboardMahasiswaLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    return (
+      <AuthGateShell>
+        <div className="mb-8">
+          <h1 className="font-heading text-2xl text-foreground">Monitoring Bimbingan IFA</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Login dengan akun Gmail kamu untuk membuka dashboard bimbingan tugas akhir.
+          </p>
+        </div>
+        <a
+          href={`/api/auth/google/login?redirect_to=${encodeURIComponent("/dashboard-mahasiswa")}`}
+          className={`flex w-full items-center justify-center gap-2 ${buttonVariants({})}`}
+        >
+          <Icons.gmail className="h-4 w-4" />
+          Login dengan Gmail
+        </a>
+      </AuthGateShell>
+    );
+  }
+
+  const { profile, error } = await getMyThesisProfile(user.email);
+  if (!profile) {
+    return (
+      <AuthGateShell>
+        <div className="mb-6">
+          <h1 className="font-heading text-2xl text-foreground">Monitoring Bimbingan IFA</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Masuk sebagai <span className="font-medium text-foreground">{user.email}</span>
+          </p>
+        </div>
+        <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600 dark:border-red-900 dark:bg-red-950">
+          {error || "Email kamu belum terdaftar sebagai mahasiswa bimbingan. Hubungi dosen pembimbing untuk didaftarkan terlebih dahulu."}
+        </p>
+        <Link
+          href="/"
+          className="mt-4 inline-block text-sm font-semibold text-primary hover:underline"
+        >
+          ← Kembali ke situs
+        </Link>
+      </AuthGateShell>
+    );
+  }
+
+  return (
+    <DashboardShell
+      user={{
+        name: profile.name || profile.nim,
+        email: user.email,
+        picture: user.picture,
+      }}
+    >
+      {children}
+    </DashboardShell>
+  );
+}

@@ -8,4 +8,5 @@ export type ValidPages =
   | "courses"
   | "calendar"
   | "contact"
-  | "blogs";
+  | "blogs"
+  | "bimbinganSaya";

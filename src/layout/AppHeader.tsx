@@ -1,5 +1,6 @@
 "use client";
 import { ThemeToggleButton } from "@/components/common/ThemeToggleButton";
+import { NotificationBells } from "@/components/header/NotificationBells";
 import UserDropdown from "@/components/header/UserDropdown";
 import { useSidebar } from "@/context/SidebarContext";
 import React from "react";
@@ -44,6 +45,7 @@ const AppHeader: React.FC<{ username: string }> = ({ username }) => {
           )}
         </button>
         <div className="flex items-center gap-4">
+          <NotificationBells />
           <ThemeToggleButton />
           <UserDropdown username={username} />
         </div>

@@ -21,15 +21,15 @@ export const routesConfig = {
       href: "/projects",
     },
     {
-      title: "Experience",
-      href: "/experience",
-    },
-    {
       title: "Blogs",
       href: "/blogs",
     },
   ],
   moreNav: [
+    {
+      title: "Experience",
+      href: "/experience",
+    },
     {
       title: "Certifications",
       href: "/certifications",

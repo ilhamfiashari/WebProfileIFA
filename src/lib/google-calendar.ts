@@ -33,6 +33,8 @@ export type PublicCalendarEvent = {
   start: string;
   end: string;
   allDay: boolean;
+  quota?: number | null;
+  bookedCount?: number;
 };
 
 export type PublicCalendarResult = {

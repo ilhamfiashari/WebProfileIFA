@@ -21,6 +21,7 @@ type Values = {
   recurrenceWeeks: string;
   order: string;
   published: boolean;
+  quota: string;
 };
 
 const EMPTY: Values = {
@@ -35,6 +36,7 @@ const EMPTY: Values = {
   recurrenceWeeks: "16",
   order: "0",
   published: true,
+  quota: "",
 };
 
 export function ScheduleForm({
@@ -77,6 +79,7 @@ export function ScheduleForm({
       recurrenceWeeks: Number(values.recurrenceWeeks),
       order: Number(values.order) || 0,
       published: values.published,
+      quota: values.quota.trim() ? Number(values.quota) : undefined,
     };
 
     try {
@@ -269,14 +272,27 @@ export function ScheduleForm({
           />
         </div>
       </div>
-      <div>
-        <Label htmlFor="order">Urutan tampilan</Label>
-        <Input
-          id="order"
-          type="number"
-          value={values.order}
-          onChange={(event) => set("order", event.target.value)}
-        />
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div>
+          <Label htmlFor="order">Urutan tampilan</Label>
+          <Input
+            id="order"
+            type="number"
+            value={values.order}
+            onChange={(event) => set("order", event.target.value)}
+          />
+        </div>
+        <div>
+          <Label htmlFor="quota">Kuota bimbingan (opsional)</Label>
+          <Input
+            id="quota"
+            type="number"
+            min="0"
+            value={values.quota}
+            onChange={(event) => set("quota", event.target.value)}
+            hint="Kosongkan untuk tanpa batas. Berlaku sebagai kuota mingguan default."
+          />
+        </div>
       </div>
 
       <Switch

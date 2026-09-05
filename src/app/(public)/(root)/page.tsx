@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 
-import { getAdminUser } from "@/lib/adminAuth";
+import { getAdminToken, getAdminUser } from "@/lib/adminAuth";
+import { listAllThesisStudents } from "@/lib/adminApi";
 import { getPublicCalendarEvents } from "@/lib/google-calendar";
+import { getCurrentUser } from "@/lib/userSession";
 import {
   getCertifications,
   getCourses,
   getEducation,
+  getMyThesisProfile,
   getScheduleEvents,
   getSkills,
 } from "@/utils/api";
@@ -85,6 +88,8 @@ export default async function IndexPage() {
     calendar,
     scheduleResult,
     adminUser,
+    adminToken,
+    currentUser,
   ] = await Promise.all([
     getFeaturedBlogs(),
     getEducation(),
@@ -94,7 +99,14 @@ export default async function IndexPage() {
     getPublicCalendarEvents(calendarMonth.year, calendarMonth.month),
     getScheduleEvents(calendarMonth.year, calendarMonth.month),
     getAdminUser(),
+    getAdminToken(),
+    getCurrentUser(),
   ]);
+  const thesisStudents = adminUser && adminToken ? await listAllThesisStudents(adminToken) : [];
+  const isThesisStudent =
+    !adminUser && currentUser?.email
+      ? (await getMyThesisProfile(currentUser.email)).profile !== null
+      : false;
   const calendarEvents = [...calendar.events, ...scheduleResult.events].sort((a, b) =>
     a.start.localeCompare(b.start),
   );
@@ -248,6 +260,9 @@ export default async function IndexPage() {
           currentMonthKey={`${calendarMonth.year}-${String(calendarMonth.month).padStart(2, "0")}`}
           connected={calendar.status === "ready"}
           isAdmin={Boolean(adminUser)}
+          thesisStudents={thesisStudents}
+          currentUserEmail={currentUser?.email ?? null}
+          isThesisStudent={isThesisStudent}
         />
         <AnimatedText delay={0.4} className="flex justify-center">
           <Link href="/calendar">
@@ -291,31 +306,12 @@ export default async function IndexPage() {
         </AnimatedSection>
       </AnimatedSection>
 
-      {/* 6. Experience */}
+      {/* 6. Blogs */}
       <AnimatedSection
         direction="up"
         className="container space-y-6 bg-muted py-10 my-14"
-        id="experience"
+        id="blogs"
       >
-        <SectionHeading
-          title={pagesConfig.experience.title}
-          description={pagesConfig.experience.description}
-        />
-        <AnimatedSection delay={0.2} direction="up">
-          <div className="mx-auto flex max-w-xl flex-col items-center gap-3 rounded-2xl border border-border bg-background px-6 py-12 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-              <Icons.work className="h-6 w-6" />
-            </div>
-            <h3 className="text-2xl font-bold text-foreground">Coming Soon</h3>
-            <p className="text-muted-foreground">
-              Experience details are being prepared and will be available soon.
-            </p>
-          </div>
-        </AnimatedSection>
-      </AnimatedSection>
-
-      {/* 7. Blogs */}
-      <AnimatedSection direction="up" className="container space-y-6 py-10 my-14" id="blogs">
         <SectionHeading
           title={pagesConfig.blogs.title}
           description={pagesConfig.blogs.description}
@@ -335,6 +331,25 @@ export default async function IndexPage() {
           </div>
         )}
         <ViewAllButton href="/blogs" />
+      </AnimatedSection>
+
+      {/* 7. Experience */}
+      <AnimatedSection direction="up" className="container space-y-6 py-10 my-14" id="experience">
+        <SectionHeading
+          title={pagesConfig.experience.title}
+          description={pagesConfig.experience.description}
+        />
+        <AnimatedSection delay={0.2} direction="up">
+          <div className="mx-auto flex max-w-xl flex-col items-center gap-3 rounded-2xl border border-border bg-background px-6 py-12 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <Icons.work className="h-6 w-6" />
+            </div>
+            <h3 className="text-2xl font-bold text-foreground">Coming Soon</h3>
+            <p className="text-muted-foreground">
+              Experience details are being prepared and will be available soon.
+            </p>
+          </div>
+        </AnimatedSection>
       </AnimatedSection>
 
       {/* 8. Certifications */}

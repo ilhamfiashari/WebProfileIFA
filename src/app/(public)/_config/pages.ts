@@ -94,4 +94,12 @@ export const pagesConfig: PagesConfig = {
       description: "Ilham Firman Ashari's monthly professional activities and public schedule.",
     },
   },
+  bimbinganSaya: {
+    title: "Progress Bimbingan",
+    description: "Pantau dan catat progress bimbingan tugas akhir kamu.",
+    metadata: {
+      title: "Progress Bimbingan",
+      description: "Halaman progress bimbingan tugas akhir mahasiswa.",
+    },
+  },
 };

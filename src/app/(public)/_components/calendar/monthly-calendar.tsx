@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { PublicCalendarEvent } from "@/lib/google-calendar";
 import { Icons } from "../common/icons";
@@ -13,10 +13,13 @@ const WEEKDAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 const AGENDA_PAGE_SIZE = 6;
 const CATEGORY_LEGEND = [
   { label: "Kuliah", category: "Perkuliahan" },
+  { label: "Praktikum", category: "Praktikum" },
   { label: "Rapat", category: "Rapat" },
   { label: "Bimbingan", category: "Bimbingan" },
   { label: "Seminar TA", category: "Seminar TA" },
 ];
+
+const FILTERABLE_CATEGORIES = new Set(CATEGORY_LEGEND.map((item) => item.category));
 
 const ACTIVITY_CATEGORIES = [
   "Perkuliahan",
@@ -34,6 +37,7 @@ type ActivityFields = {
   endTime: string;
   className: string;
   location: string;
+  quota: string;
 };
 
 const EMPTY_NEW_ACTIVITY: ActivityFields = {
@@ -43,6 +47,18 @@ const EMPTY_NEW_ACTIVITY: ActivityFields = {
   endTime: "10:00",
   className: "",
   location: "",
+  quota: "",
+};
+
+type CalendarThesisStudent = {
+  id: string;
+  nim: string;
+  name: string | null;
+};
+
+type CalendarBooking = {
+  id: string;
+  thesisStudent: CalendarThesisStudent;
 };
 
 function ActivityFieldsForm({
@@ -139,6 +155,18 @@ function ActivityFieldsForm({
           />
         </div>
       </div>
+      <div>
+        <label className="mb-1 block text-xs font-medium text-muted-foreground">
+          Kuota bimbingan (opsional, kosongkan = tanpa batas)
+        </label>
+        <input
+          type="number"
+          min="0"
+          value={values.quota}
+          onChange={(event) => set("quota", event.target.value)}
+          className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+        />
+      </div>
 
       {error && <p className="text-xs text-red-600">{error}</p>}
 
@@ -204,6 +232,8 @@ function categoryStyle(category?: string) {
   return CATEGORY_STYLES.default;
 }
 
+type MyBookingSummary = { bookingId: string; activityId: string; date: string };
+
 type MonthlyCalendarProps = {
   year: number;
   month: number;
@@ -211,7 +241,15 @@ type MonthlyCalendarProps = {
   currentMonthKey: string;
   connected?: boolean;
   isAdmin?: boolean;
+  thesisStudents?: CalendarThesisStudent[];
+  currentUserEmail?: string | null;
+  isThesisStudent?: boolean;
+  myBookings?: MyBookingSummary[];
+  myProgressDates?: string[];
 };
+
+const SELF_BOOK_WINDOW_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function monthKey(year: number, month: number) {
   const value = new Date(Date.UTC(year, month - 1, 1));
@@ -297,8 +335,17 @@ export default function MonthlyCalendar({
   currentMonthKey,
   connected = true,
   isAdmin = false,
+  thesisStudents = [],
+  currentUserEmail = null,
+  isThesisStudent = false,
+  myBookings = [],
+  myProgressDates = [],
 }: MonthlyCalendarProps) {
   const router = useRouter();
+  const myBookingByActivityDate = new Map(
+    myBookings.map((booking) => [`${booking.activityId}_${booking.date}`, booking.bookingId]),
+  );
+  const myProgressDateSet = new Set(myProgressDates);
   const [agendaPage, setAgendaPage] = useState(1);
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
@@ -310,6 +357,37 @@ export default function MonthlyCalendar({
   const [editValues, setEditValues] = useState(EMPTY_NEW_ACTIVITY);
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState("");
+  const [bookingsByEventId, setBookingsByEventId] = useState<Record<string, CalendarBooking[]>>(
+    {},
+  );
+  const [loadingBookingsFor, setLoadingBookingsFor] = useState<Record<string, boolean>>({});
+  const [bookingSelection, setBookingSelection] = useState<Record<string, string>>({});
+  const [bookingActionFor, setBookingActionFor] = useState<string | null>(null);
+  const [bookingErrorFor, setBookingErrorFor] = useState<Record<string, string>>({});
+  const [selfBookState, setSelfBookState] = useState<
+    Record<string, { status: "loading" | "error" | "success"; message?: string }>
+  >({});
+  const [quotaDraft, setQuotaDraft] = useState<Record<string, string>>({});
+  const [savingQuotaFor, setSavingQuotaFor] = useState<string | null>(null);
+  const [quotaErrorFor, setQuotaErrorFor] = useState<Record<string, string>>({});
+  const [activeCategories, setActiveCategories] = useState<Set<string>>(
+    () => new Set(CATEGORY_LEGEND.map((item) => item.category)),
+  );
+
+  const toggleCategory = (category: string) => {
+    setActiveCategories((current) => {
+      const next = new Set(current);
+      if (next.has(category)) next.delete(category);
+      else next.add(category);
+      return next;
+    });
+  };
+
+  // Only events whose category has a filter pill can be hidden — anything
+  // else (no category, or one outside the legend) always stays visible so
+  // there's no way to silently lose data with no toggle to bring it back.
+  const isEventVisible = (event: PublicCalendarEvent) =>
+    !event.category || !FILTERABLE_CATEGORIES.has(event.category) || activeCategories.has(event.category);
 
   const handleCancelOccurrence = async (activityId: string, dateKey: string) => {
     if (!window.confirm(`Batalkan kegiatan ini pada tanggal ${dateKey}?`)) return;
@@ -356,6 +434,7 @@ export default function MonthlyCalendar({
           recurrenceWeeks: 1,
           order: 0,
           published: true,
+          quota: newActivity.quota.trim() ? Number(newActivity.quota) : undefined,
         }),
       });
       if (!response.ok) {
@@ -382,6 +461,7 @@ export default function MonthlyCalendar({
       endTime: jakartaTimeValue(event.end),
       className: event.className || "",
       location: event.location || "",
+      quota: event.quota === null || event.quota === undefined ? "" : String(event.quota),
     });
   };
 
@@ -413,6 +493,7 @@ export default function MonthlyCalendar({
           endTime: editValues.endTime,
           className: editValues.className.trim() || undefined,
           location: editValues.location.trim() || undefined,
+          quota: editValues.quota.trim() ? Number(editValues.quota) : undefined,
         }),
       });
       if (!response.ok) {
@@ -425,6 +506,153 @@ export default function MonthlyCalendar({
       setEditError(caught instanceof Error ? caught.message : "Perubahan gagal disimpan.");
     } finally {
       setSavingEdit(false);
+    }
+  };
+
+  // Quick quota edit from the bookings panel. This still goes through the
+  // per-date exceptions endpoint (same as "Edit"), so it must resend the
+  // event's current effective title/time/etc. alongside the new quota —
+  // otherwise the upsert would blank out any existing override on this date
+  // for those fields, since the backend treats the whole override as one
+  // unit rather than a partial patch.
+  const handleSaveQuota = async (event: PublicCalendarEvent) => {
+    if (!event.activityId || !selectedDateKey) return;
+    const raw = quotaDraft[event.id];
+    const quota = raw === undefined ? (event.quota ?? "") : raw;
+    setSavingQuotaFor(event.id);
+    setQuotaErrorFor((current) => ({ ...current, [event.id]: "" }));
+    try {
+      const response = await fetch(`/api/admin/schedule/${event.activityId}/exceptions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          date: selectedDateKey,
+          title: event.title,
+          category: event.category,
+          startTime: jakartaTimeValue(event.start),
+          endTime: jakartaTimeValue(event.end),
+          className: event.className || undefined,
+          location: event.location || undefined,
+          quota: String(quota).trim() ? Number(quota) : undefined,
+        }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.message || "Kuota gagal disimpan.");
+      }
+      router.refresh();
+    } catch (caught) {
+      setQuotaErrorFor((current) => ({
+        ...current,
+        [event.id]: caught instanceof Error ? caught.message : "Kuota gagal disimpan.",
+      }));
+    } finally {
+      setSavingQuotaFor(null);
+    }
+  };
+
+  const handleAddBooking = async (event: PublicCalendarEvent) => {
+    const thesisStudentId = bookingSelection[event.id];
+    if (!thesisStudentId || !event.activityId || !selectedDateKey) return;
+    setBookingActionFor(event.id);
+    setBookingErrorFor((current) => ({ ...current, [event.id]: "" }));
+    try {
+      const response = await fetch(`/api/admin/schedule/${event.activityId}/bookings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date: selectedDateKey, thesisStudentId }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(data?.message || "Gagal menambahkan mahasiswa.");
+      setBookingsByEventId((current) => ({
+        ...current,
+        [event.id]: [...(current[event.id] || []), data as CalendarBooking],
+      }));
+      setBookingSelection((current) => ({ ...current, [event.id]: "" }));
+      router.refresh();
+    } catch (caught) {
+      setBookingErrorFor((current) => ({
+        ...current,
+        [event.id]: caught instanceof Error ? caught.message : "Gagal menambahkan mahasiswa.",
+      }));
+    } finally {
+      setBookingActionFor(null);
+    }
+  };
+
+  const handleRemoveBooking = async (event: PublicCalendarEvent, booking: CalendarBooking) => {
+    if (!event.activityId) return;
+    setBookingActionFor(booking.id);
+    try {
+      const response = await fetch(
+        `/api/admin/schedule/${event.activityId}/bookings/${booking.id}`,
+        { method: "DELETE" },
+      );
+      if (!response.ok) throw new Error();
+      setBookingsByEventId((current) => ({
+        ...current,
+        [event.id]: (current[event.id] || []).filter((item) => item.id !== booking.id),
+      }));
+      router.refresh();
+    } catch {
+      window.alert("Gagal menghapus mahasiswa dari sesi ini.");
+    } finally {
+      setBookingActionFor(null);
+    }
+  };
+
+  const handleSelfBook = async (event: PublicCalendarEvent) => {
+    if (!event.activityId || !selectedDateKey) return;
+    setSelfBookState((current) => ({ ...current, [event.id]: { status: "loading" } }));
+    try {
+      const response = await fetch(`/api/schedule/${event.activityId}/self-booking`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date: selectedDateKey }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(data?.message || "Gagal mendaftar. Coba lagi.");
+      }
+      setSelfBookState((current) => ({
+        ...current,
+        [event.id]: { status: "success", message: "Kamu terdaftar untuk sesi ini." },
+      }));
+      // Send them straight to the dashboard instead of leaving them on the
+      // calendar — the dashboard is where they'll actually track this
+      // booking (Jadwal Saya), so there's no reason to stay here.
+      router.push("/dashboard-mahasiswa");
+    } catch (caught) {
+      setSelfBookState((current) => ({
+        ...current,
+        [event.id]: {
+          status: "error",
+          message: caught instanceof Error ? caught.message : "Gagal mendaftar. Coba lagi.",
+        },
+      }));
+    }
+  };
+
+  const handleCancelBooking = async (bookingId: string, eventId: string) => {
+    if (!window.confirm("Batalkan jadwal bimbingan ini?")) return;
+    setSelfBookState((current) => ({ ...current, [eventId]: { status: "loading" } }));
+    try {
+      const response = await fetch(`/api/schedule/self-booking/${bookingId}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.message || "Gagal membatalkan. Coba lagi.");
+      }
+      router.refresh();
+    } catch (caught) {
+      setSelfBookState((current) => ({
+        ...current,
+        [eventId]: {
+          status: "error",
+          message: caught instanceof Error ? caught.message : "Gagal membatalkan. Coba lagi.",
+        },
+      }));
     }
   };
 
@@ -441,18 +669,20 @@ export default function MonthlyCalendar({
   const totalCells = Math.ceil((leadingDays + daysInMonth) / 7) * 7;
   const cells = Array.from({ length: totalCells }, (_, index) => index - leadingDays + 1);
 
+  const visibleEvents = events.filter(isEventVisible);
+
   const eventsByDate = new Map<string, PublicCalendarEvent[]>();
-  for (const event of events) {
+  for (const event of visibleEvents) {
     const key = jakartaDateKey(event.start, event.allDay);
     const current = eventsByDate.get(key) || [];
     current.push(event);
     eventsByDate.set(key, current);
   }
 
-  const totalAgendaPages = Math.max(1, Math.ceil(events.length / AGENDA_PAGE_SIZE));
+  const totalAgendaPages = Math.max(1, Math.ceil(visibleEvents.length / AGENDA_PAGE_SIZE));
   const currentAgendaPage = Math.min(agendaPage, totalAgendaPages);
   const agendaStart = (currentAgendaPage - 1) * AGENDA_PAGE_SIZE;
-  const agendaEvents = [...events]
+  const agendaEvents = [...visibleEvents]
     .sort((a, b) => a.start.localeCompare(b.start))
     .slice(agendaStart, agendaStart + AGENDA_PAGE_SIZE);
   const agendaEventsByDate = new Map<string, PublicCalendarEvent[]>();
@@ -467,6 +697,29 @@ export default function MonthlyCalendar({
   );
   const todayKey = currentJakartaDateKey();
   const selectedDateEvents = selectedDateKey ? eventsByDate.get(selectedDateKey) || [] : [];
+
+  useEffect(() => {
+    if (!isAdmin || !selectedDateKey) return;
+    const relevant = selectedDateEvents.filter(
+      (event) => event.category === "Bimbingan" && event.activityId,
+    );
+    for (const event of relevant) {
+      if (bookingsByEventId[event.id] !== undefined) continue;
+      setLoadingBookingsFor((current) => ({ ...current, [event.id]: true }));
+      fetch(`/api/admin/schedule/${event.activityId}/bookings?date=${selectedDateKey}`)
+        .then((response) => (response.ok ? response.json() : []))
+        .then((data: CalendarBooking[]) => {
+          setBookingsByEventId((current) => ({ ...current, [event.id]: data }));
+        })
+        .catch(() => {
+          setBookingsByEventId((current) => ({ ...current, [event.id]: [] }));
+        })
+        .finally(() => {
+          setLoadingBookingsFor((current) => ({ ...current, [event.id]: false }));
+        });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedDateKey, isAdmin, events]);
 
   const selectDate = (key: string) => {
     setSelectedDateKey((current) => (current === key ? null : key));
@@ -488,15 +741,25 @@ export default function MonthlyCalendar({
             {connected ? "Terhubung ke Google Calendar" : "Jadwal kegiatan rutin"}
           </div>
           <h2 className="mt-1 font-heading text-2xl capitalize text-foreground">{monthLabel}</h2>
-          <div className="mt-3 flex flex-wrap gap-2" aria-label="Legenda kategori kegiatan">
-            {CATEGORY_LEGEND.map((item) => (
-              <span
-                key={item.category}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${categoryStyle(item.category).badge}`}
-              >
-                {item.label}
-              </span>
-            ))}
+          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filter kategori kegiatan">
+            {CATEGORY_LEGEND.map((item) => {
+              const isActive = activeCategories.has(item.category);
+              return (
+                <button
+                  key={item.category}
+                  type="button"
+                  onClick={() => toggleCategory(item.category)}
+                  aria-pressed={isActive}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-opacity ${
+                    isActive
+                      ? categoryStyle(item.category).badge
+                      : "bg-muted text-muted-foreground opacity-60 hover:opacity-80"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -570,7 +833,7 @@ export default function MonthlyCalendar({
                         ? `Tambah kegiatan pada ${formatAgendaDate(key)}`
                         : undefined
                   }
-                  className={`min-h-20 border-b border-r border-border p-1.5 text-left transition-colors sm:min-h-29 sm:p-2 ${
+                  className={`min-h-20 border-b border-r border-border p-1.5 text-left transition-colors sm:min-h-36 sm:p-2 ${
                     isClickable
                       ? "cursor-pointer hover:bg-muted/50 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-primary"
                       : "cursor-default"
@@ -594,7 +857,7 @@ export default function MonthlyCalendar({
                   </div>
 
                   <div className="mt-1 hidden space-y-1 sm:block">
-                    {dayEvents.slice(0, 2).map((event) => {
+                    {dayEvents.slice(0, 3).map((event) => {
                       const styles = categoryStyle(event.category);
                       return (
                         <div
@@ -605,9 +868,9 @@ export default function MonthlyCalendar({
                         </div>
                       );
                     })}
-                    {dayEvents.length > 2 && (
+                    {dayEvents.length > 3 && (
                       <p className="px-1 text-[10px] font-medium text-muted-foreground">
-                        +{dayEvents.length - 2} aktivitas
+                        +{dayEvents.length - 3} aktivitas
                       </p>
                     )}
                   </div>
@@ -716,6 +979,235 @@ export default function MonthlyCalendar({
                           </button>
                         </div>
                       )}
+                      {isAdmin && event.activityId && event.category === "Bimbingan" && (
+                        <div className="mt-3 border-t border-border/60 pt-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-foreground">
+                              Terisi: {event.bookedCount ?? 0}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <label className="text-xs text-muted-foreground">Kuota</label>
+                              <input
+                                type="number"
+                                min="0"
+                                value={quotaDraft[event.id] ?? (event.quota ?? "")}
+                                onChange={(changeEvent) =>
+                                  setQuotaDraft((current) => ({
+                                    ...current,
+                                    [event.id]: changeEvent.target.value,
+                                  }))
+                                }
+                                placeholder="∞"
+                                className="h-7 w-16 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleSaveQuota(event)}
+                                disabled={savingQuotaFor === event.id}
+                                className="rounded-lg border border-border px-2 py-1 text-[11px] font-semibold text-foreground hover:bg-muted disabled:opacity-50"
+                              >
+                                {savingQuotaFor === event.id ? "Menyimpan…" : "Simpan"}
+                              </button>
+                            </div>
+                          </div>
+                          {quotaErrorFor[event.id] && (
+                            <p className="mt-1 text-xs text-red-600">{quotaErrorFor[event.id]}</p>
+                          )}
+                          {loadingBookingsFor[event.id] ? (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              Memuat mahasiswa…
+                            </p>
+                          ) : (
+                            <ul className="mt-1 space-y-1">
+                              {(bookingsByEventId[event.id] || []).map((booking) => (
+                                <li
+                                  key={booking.id}
+                                  className="flex items-center justify-between gap-2 text-xs text-foreground"
+                                >
+                                  <span>
+                                    {booking.thesisStudent.name || booking.thesisStudent.nim}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveBooking(event, booking)}
+                                    disabled={bookingActionFor === booking.id}
+                                    className="font-semibold text-red-600 hover:underline disabled:opacity-50"
+                                  >
+                                    Hapus
+                                  </button>
+                                </li>
+                              ))}
+                              {(bookingsByEventId[event.id] || []).length === 0 && (
+                                <li className="text-xs text-muted-foreground">
+                                  Belum ada mahasiswa terdaftar.
+                                </li>
+                              )}
+                            </ul>
+                          )}
+                          <div className="mt-2 flex items-center gap-2">
+                            <select
+                              value={bookingSelection[event.id] || ""}
+                              onChange={(changeEvent) =>
+                                setBookingSelection((current) => ({
+                                  ...current,
+                                  [event.id]: changeEvent.target.value,
+                                }))
+                              }
+                              className="h-8 flex-1 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+                            >
+                              <option value="">Pilih mahasiswa…</option>
+                              {thesisStudents
+                                .filter(
+                                  (student) =>
+                                    !(bookingsByEventId[event.id] || []).some(
+                                      (booking) => booking.thesisStudent.id === student.id,
+                                    ),
+                                )
+                                .map((student) => (
+                                  <option key={student.id} value={student.id}>
+                                    {student.name || student.nim}
+                                  </option>
+                                ))}
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => handleAddBooking(event)}
+                              disabled={!bookingSelection[event.id] || bookingActionFor === event.id}
+                              className="rounded-lg border border-border px-2 py-1 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50"
+                            >
+                              Tambah
+                            </button>
+                          </div>
+                          {bookingErrorFor[event.id] && (
+                            <p className="mt-1 text-xs text-red-600">
+                              {bookingErrorFor[event.id]}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                      {!isAdmin &&
+                        event.category === "Bimbingan" &&
+                        event.activityId &&
+                        (!currentUserEmail || isThesisStudent) && (
+                        <div className="mt-3 border-t border-border/60 pt-3">
+                          {(event.quota ?? null) !== null && (
+                            <p className="text-xs font-semibold text-foreground">
+                              Kuota: {event.bookedCount ?? 0}/{event.quota}
+                            </p>
+                          )}
+                          {(() => {
+                            const existingBookingId = selectedDateKey
+                              ? myBookingByActivityDate.get(`${event.activityId}_${selectedDateKey}`)
+                              : undefined;
+                            const today = currentJakartaDateKey();
+                            const isPast = Boolean(selectedDateKey && selectedDateKey < today);
+                            const daysAhead = selectedDateKey
+                              ? Math.round(
+                                  (new Date(`${selectedDateKey}T00:00:00Z`).getTime() -
+                                    new Date(`${today}T00:00:00Z`).getTime()) /
+                                    DAY_MS,
+                                )
+                              : 0;
+                            const tooFarAhead = daysAhead > SELF_BOOK_WINDOW_DAYS;
+
+                            if (!currentUserEmail) {
+                              return (
+                                <a
+                                  href={`/api/auth/google/login?redirect_to=${encodeURIComponent("/calendar")}`}
+                                  className={`mt-2 gap-2 ${buttonVariants({ variant: "outline", size: "sm" })}`}
+                                >
+                                  <Icons.gmail className="h-4 w-4" />
+                                  Login untuk daftar bimbingan
+                                </a>
+                              );
+                            }
+
+                            if (existingBookingId || selfBookState[event.id]?.status === "success") {
+                              return (
+                                <div className="mt-2">
+                                  <p className="text-xs font-semibold text-emerald-600">
+                                    {selfBookState[event.id]?.message || "Kamu terdaftar untuk sesi ini."}
+                                  </p>
+                                  {existingBookingId &&
+                                    (selectedDateKey && myProgressDateSet.has(selectedDateKey) ? (
+                                      <p className="mt-2 text-xs text-muted-foreground">
+                                        Progress sudah dicatat untuk tanggal ini.
+                                      </p>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleCancelBooking(existingBookingId, event.id)}
+                                        disabled={selfBookState[event.id]?.status === "loading"}
+                                        className="mt-2 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:hover:bg-red-950"
+                                      >
+                                        {selfBookState[event.id]?.status === "loading"
+                                          ? "Membatalkan…"
+                                          : "Batalkan"}
+                                      </button>
+                                    ))}
+                                  {selfBookState[event.id]?.status === "error" && (
+                                    <p className="mt-1 text-xs text-red-600">
+                                      {selfBookState[event.id]?.message}
+                                    </p>
+                                  )}
+                                </div>
+                              );
+                            }
+
+                            if (isPast) {
+                              return (
+                                <p className="mt-2 text-xs font-semibold text-muted-foreground">
+                                  Tanggal ini sudah lewat.
+                                </p>
+                              );
+                            }
+
+                            if (tooFarAhead) {
+                              return (
+                                <p className="mt-2 text-xs font-semibold text-muted-foreground">
+                                  Pendaftaran hanya bisa untuk {SELF_BOOK_WINDOW_DAYS} hari ke depan.
+                                </p>
+                              );
+                            }
+
+                            if (
+                              event.quota !== null &&
+                              event.quota !== undefined &&
+                              (event.bookedCount ?? 0) >= event.quota
+                            ) {
+                              return <p className="mt-2 text-xs font-semibold text-red-600">Kuota penuh</p>;
+                            }
+
+                            return (
+                              <div className="mt-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleSelfBook(event)}
+                                  disabled={selfBookState[event.id]?.status === "loading"}
+                                  className={buttonVariants({ size: "sm" })}
+                                >
+                                  {selfBookState[event.id]?.status === "loading"
+                                    ? "Mendaftar…"
+                                    : "Daftar bimbingan tanggal ini"}
+                                </button>
+                                {selfBookState[event.id]?.status === "error" && (
+                                  <p className="mt-1 text-xs text-red-600">
+                                    {selfBookState[event.id]?.message}
+                                  </p>
+                                )}
+                              </div>
+                            );
+                          })()}
+                          {currentUserEmail && (
+                            <Link
+                              href="/dashboard-mahasiswa"
+                              className="mt-3 inline-block text-xs font-semibold text-primary hover:underline"
+                            >
+                              Dashboard Mahasiswa →
+                            </Link>
+                          )}
+                        </div>
+                      )}
                     </article>
                   );
                 })}
@@ -758,7 +1250,7 @@ export default function MonthlyCalendar({
                 Agenda Bulanan
               </p>
               <h2 className="mt-1 font-heading text-xl text-foreground">
-                {events.length} Aktivitas
+                {visibleEvents.length} Aktivitas
               </h2>
             </div>
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -766,11 +1258,17 @@ export default function MonthlyCalendar({
             </div>
           </div>
 
-          {events.length === 0 ? (
+          {visibleEvents.length === 0 ? (
             <div className="mt-8 rounded-xl border border-dashed border-border p-6 text-center">
-              <p className="text-sm font-medium text-foreground">Belum ada aktivitas bulan ini</p>
+              <p className="text-sm font-medium text-foreground">
+                {events.length === 0
+                  ? "Belum ada aktivitas bulan ini"
+                  : "Tidak ada aktivitas yang cocok dengan filter"}
+              </p>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                Tambahkan kegiatan melalui dashboard admin atau Google Calendar.
+                {events.length === 0
+                  ? "Tambahkan kegiatan melalui dashboard admin atau Google Calendar."
+                  : "Aktifkan kembali kategori di atas untuk melihat aktivitas lainnya."}
               </p>
             </div>
           ) : (

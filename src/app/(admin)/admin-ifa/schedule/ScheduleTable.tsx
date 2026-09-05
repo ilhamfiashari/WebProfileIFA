@@ -3,6 +3,7 @@
 import Badge from "@/components/ui/badge/Badge";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { PencilIcon, TrashBinIcon } from "@/icons";
+import { Eye } from "lucide-react";
 import type { AdminScheduleActivity } from "@/lib/adminApi";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -143,6 +144,13 @@ export function ScheduleTable({ items }: { items: AdminScheduleActivity[] }) {
                 </TableCell>
                 <TableCell className="px-5 py-4">
                   <div className="flex items-center justify-end gap-1">
+                    <Link
+                      href={`/admin-ifa/schedule/${encodeURIComponent(item.id)}/bookings`}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"
+                      title="Lihat mahasiswa terdaftar"
+                    >
+                      <Eye className="h-4 w-4" strokeWidth={1.75} />
+                    </Link>
                     <Link
                       href={`/admin-ifa/schedule/${encodeURIComponent(item.id)}/edit`}
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"

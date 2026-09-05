@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
 
@@ -20,6 +21,7 @@ type CurrentUser = {
   name?: string;
   picture?: string;
   canDownloadMaterials: boolean;
+  isThesisStudent: boolean;
 } | null;
 
 export function UserAuthMenu() {
@@ -78,30 +80,52 @@ export function UserAuthMenu() {
   }
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent"
+    <div className="flex items-center gap-2">
+      {/* Standalone button only on md+: on mobile it collides with the
+          hamburger's "Menu" label in the same fixed-height header row, so
+          it moves inside the dropdown below instead. Only shown to emails
+          actually registered as a bimbingan student. */}
+      {user.isThesisStudent && (
+        <Link
+          href="/dashboard-mahasiswa"
+          className={cn(
+            buttonVariants({ variant: "outline", size: "sm" }),
+            "hidden rounded-lg md:inline-flex",
+          )}
         >
-          <Icons.user className="h-4 w-4" />
-          <span className="max-w-36 truncate">{user.name || user.email}</span>
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuLabel className="max-w-64 truncate font-normal text-muted-foreground">
-          {user.email}
-        </DropdownMenuLabel>
-        {!user.canDownloadMaterials && (
-          <DropdownMenuLabel className="max-w-64 whitespace-normal text-xs font-normal text-muted-foreground">
-            Gunakan akun @if.itera.ac.id atau @student.itera.ac.id untuk mengunduh materi.
+          Dashboard Mahasiswa
+        </Link>
+      )}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className="flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent"
+          >
+            <Icons.user className="h-4 w-4" />
+            <span className="max-w-36 truncate">{user.name || user.email}</span>
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuLabel className="max-w-64 truncate font-normal text-muted-foreground">
+            {user.email}
           </DropdownMenuLabel>
-        )}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={handleLogout} disabled={loggingOut}>
-          {loggingOut ? "Logging out..." : "Logout"}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          {!user.canDownloadMaterials && (
+            <DropdownMenuLabel className="max-w-64 whitespace-normal text-xs font-normal text-muted-foreground">
+              Gunakan akun @if.itera.ac.id atau @student.itera.ac.id untuk mengunduh materi.
+            </DropdownMenuLabel>
+          )}
+          <DropdownMenuSeparator />
+          {user.isThesisStudent && (
+            <DropdownMenuItem asChild className="md:hidden">
+              <Link href="/dashboard-mahasiswa">Dashboard Mahasiswa</Link>
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem onSelect={handleLogout} disabled={loggingOut}>
+            {loggingOut ? "Logging out..." : "Logout"}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }

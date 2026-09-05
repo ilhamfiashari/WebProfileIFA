@@ -1,0 +1,299 @@
+"use client";
+
+import Alert from "@/components/ui/alert/Alert";
+import Badge from "@/components/ui/badge/Badge";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { PencilIcon, TrashBinIcon } from "@/icons";
+import { Eye } from "lucide-react";
+import type { AdminThesisStudentWithProgress } from "@/lib/adminApi";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+import {
+  AdminTableEmptyRow,
+  AdminTablePagination,
+  AdminTableToolbar,
+  type AdminSortOption,
+  useAdminTable,
+} from "../_shared/AdminTableTools";
+
+type ImportSummary = {
+  created: number;
+  skipped: number;
+  errors: string[];
+};
+
+const SORTS: AdminSortOption<AdminThesisStudentWithProgress>[] = [
+  {
+    value: "name-asc",
+    label: "Nama A–Z",
+    compare: (a, b) => (a.name || a.nim).localeCompare(b.name || b.nim, "id-ID"),
+  },
+  {
+    value: "nim",
+    label: "NIM",
+    compare: (a, b) => a.nim.localeCompare(b.nim),
+  },
+  {
+    value: "status",
+    label: "Status",
+    compare: (a, b) => a.status.localeCompare(b.status, "id-ID"),
+  },
+  {
+    value: "attention",
+    label: "Perlu Perhatian dulu",
+    compare: (a, b) => Number(b.needsAttention) - Number(a.needsAttention),
+  },
+  {
+    value: "bimbingan-desc",
+    label: "Bimbingan terbanyak",
+    compare: (a, b) => b.bimbinganCount - a.bimbinganCount,
+  },
+  {
+    value: "bimbingan-asc",
+    label: "Bimbingan tersedikit",
+    compare: (a, b) => a.bimbinganCount - b.bimbinganCount,
+  },
+  {
+    value: "progress-desc",
+    label: "Progress tertinggi",
+    compare: (a, b) => b.percent - a.percent,
+  },
+  {
+    value: "progress-asc",
+    label: "Progress terendah",
+    compare: (a, b) => a.percent - b.percent,
+  },
+];
+
+const thesisStudentSearchText = (item: AdminThesisStudentWithProgress) =>
+  [item.nim, item.name, item.email, item.thesisTitle, item.status, item.phase].filter(Boolean).join(" ");
+
+function statusBadgeColor(status: string) {
+  if (status === "Selesai") return "success" as const;
+  if (status === "Berhenti") return "error" as const;
+  return "primary" as const;
+}
+
+export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithProgress[] }) {
+  const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importSummary, setImportSummary] = useState<ImportSummary | null>(null);
+  const [importError, setImportError] = useState("");
+  const table = useAdminTable({
+    items,
+    searchText: thesisStudentSearchText,
+    sortOptions: SORTS,
+    initialSort: "name-asc",
+  });
+
+  const handleDelete = async (item: AdminThesisStudentWithProgress) => {
+    if (!window.confirm(`Hapus data mahasiswa "${item.name || item.nim}"?`)) return;
+    setBusyId(item.id);
+    try {
+      const response = await fetch(`/api/admin/thesis-students/${encodeURIComponent(item.id)}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) throw new Error();
+      router.refresh();
+    } catch {
+      window.alert("Data gagal dihapus. Silakan coba lagi.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleImportClick = () => fileInputRef.current?.click();
+
+  const handleImportFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setImporting(true);
+    setImportError("");
+    setImportSummary(null);
+    try {
+      const formData = new FormData();
+      formData.set("file", file);
+      const response = await fetch("/api/admin/thesis-students/import", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(data?.message || "Import gagal.");
+      }
+      setImportSummary(data as ImportSummary);
+      router.refresh();
+    } catch (caught) {
+      setImportError(caught instanceof Error ? caught.message : "Import gagal.");
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/3">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".xlsx"
+          className="hidden"
+          onChange={handleImportFile}
+        />
+        <button
+          type="button"
+          onClick={handleImportClick}
+          disabled={importing}
+          className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
+        >
+          {importing ? "Mengimpor…" : "Import Excel"}
+        </button>
+        <a
+          href="/templates/mahasiswa-bimbingan-template.xlsx"
+          download
+          className="text-sm font-medium text-brand-500 hover:underline"
+        >
+          Unduh template
+        </a>
+        <span className="text-xs text-gray-500 dark:text-gray-400">
+          Kolom: NIM (wajib), NAMA (opsional), Email (opsional, isi supaya mahasiswa bisa daftar
+          kuota sendiri), Judul TA (opsional)
+        </span>
+      </div>
+
+      {importError && <Alert variant="error" title="Import gagal" message={importError} />}
+
+      {importSummary && (
+        <Alert
+          variant={importSummary.errors.length > 0 ? "warning" : "success"}
+          title="Import selesai"
+          message={`${importSummary.created} ditambahkan, ${importSummary.skipped} dilewati (NIM yang sudah ada tidak ditimpa).`}
+        />
+      )}
+      {importSummary && importSummary.errors.length > 0 && (
+        <ul className="list-disc space-y-1 rounded-xl border border-warning-500/30 bg-warning-50 p-4 pl-8 text-xs text-gray-700 dark:bg-warning-500/10 dark:text-gray-300">
+          {importSummary.errors.map((error) => (
+            <li key={error}>{error}</li>
+          ))}
+        </ul>
+      )}
+
+      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
+        <AdminTableToolbar
+          state={table}
+          sortOptions={SORTS}
+          placeholder="Cari NIM, nama, atau judul TA..."
+        />
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader className="border-b border-gray-100 dark:border-gray-800">
+              <TableRow>
+                <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
+                  Mahasiswa
+                </TableCell>
+                <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
+                  Judul TA
+                </TableCell>
+                <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
+                  Progress
+                </TableCell>
+                <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
+                  Status
+                </TableCell>
+                <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
+                  Perlu Perhatian
+                </TableCell>
+                <TableCell isHeader className="px-5 py-3">
+                  <span className="sr-only">Aksi</span>
+                </TableCell>
+              </TableRow>
+            </TableHeader>
+            <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
+              {table.visibleItems.length === 0 && (
+                <AdminTableEmptyRow colSpan={6} filtered={Boolean(table.query)} />
+              )}
+              {table.visibleItems.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell className="px-5 py-4">
+                    <p className="text-sm font-medium text-gray-800 dark:text-white/90">
+                      {item.name || "(nama belum diisi)"}
+                    </p>
+                    <p className="text-xs text-gray-500">{item.nim}</p>
+                    {item.email && <p className="text-xs text-gray-400">{item.email}</p>}
+                  </TableCell>
+                  <TableCell className="px-5 py-4 text-sm text-gray-600 dark:text-gray-300">
+                    {item.thesisTitle || "-"}
+                    {item.scheme && (
+                      <p className="mt-1 text-xs text-gray-400">{item.scheme}</p>
+                    )}
+                  </TableCell>
+                  <TableCell className="px-5 py-4">
+                    <p className="text-xs text-gray-500">
+                      {item.phase || "Belum ada dokumen"} · {item.bimbinganCount}x bimbingan
+                    </p>
+                    <div className="mt-1.5 h-1.5 w-32 overflow-hidden rounded-full bg-gray-100 dark:bg-white/5">
+                      <div
+                        className={`h-full rounded-full ${item.percent >= 100 ? "bg-success-500" : "bg-brand-500"}`}
+                        style={{ width: `${item.percent}%` }}
+                      />
+                    </div>
+                  </TableCell>
+                  <TableCell className="px-5 py-4">
+                    <Badge size="sm" color={statusBadgeColor(item.status)}>
+                      {item.status}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="px-5 py-4">
+                    {item.needsAttention ? (
+                      <Badge size="sm" color="error">
+                        {item.attentionStatus}
+                      </Badge>
+                    ) : (
+                      <span className="text-xs text-gray-400">-</span>
+                    )}
+                    {item.attentionNote && (
+                      <p className="mt-1 max-w-40 text-xs text-gray-400">{item.attentionNote}</p>
+                    )}
+                  </TableCell>
+                  <TableCell className="px-5 py-4">
+                    <div className="flex items-center justify-end gap-1">
+                      <Link
+                        href={`/admin-ifa/bimbingan/${encodeURIComponent(item.id)}/riwayat`}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"
+                        title="Lihat progress"
+                      >
+                        <Eye className="h-4 w-4" strokeWidth={1.75} />
+                      </Link>
+                      <Link
+                        href={`/admin-ifa/bimbingan/${encodeURIComponent(item.id)}/edit`}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"
+                        title="Edit"
+                      >
+                        <PencilIcon className="size-4" />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(item)}
+                        disabled={busyId === item.id}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-error-50 hover:text-error-500 disabled:opacity-50"
+                        title="Hapus"
+                      >
+                        <TrashBinIcon className="size-4" />
+                      </button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+        <AdminTablePagination state={table} />
+      </div>
+    </div>
+  );
+}

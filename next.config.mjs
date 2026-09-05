@@ -7,7 +7,8 @@ const csp = [
   // here rather than a brittle partial implementation.
   `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
+  // Google's own avatar CDN, for OAuth profile photos (student/admin login).
+  "img-src 'self' data: https://lh3.googleusercontent.com",
   "font-src 'self' data:",
   "connect-src 'self'",
   // Public pages embed Google Calendar and the office location from Google Maps.

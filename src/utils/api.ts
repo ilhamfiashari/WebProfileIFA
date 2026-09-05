@@ -122,6 +122,8 @@ type ApiScheduleEvent = {
   start: string;
   end: string;
   allDay: false;
+  quota: number | null;
+  bookedCount: number;
 };
 
 export type EducationEntry = ApiEducation;
@@ -321,10 +323,118 @@ export async function getScheduleEvents(
       category: event.category,
       className: event.className || undefined,
       location: event.location || undefined,
+      quota: event.quota,
+      bookedCount: event.bookedCount,
       start: event.start,
       end: event.end,
       allDay: event.allDay,
     })),
     failed: data === null,
   };
+}
+
+export type MyThesisProfile = {
+  nim: string;
+  name: string | null;
+  thesisTitle: string | null;
+  scheme: string | null;
+  status: string;
+  proposalSeminarDone: boolean;
+  proposalSeminarDate: string | null;
+  finalExamDone: boolean;
+  finalExamDate: string | null;
+  percent: number;
+  phase: string | null;
+  stageLabel: string;
+};
+
+export type MyThesisProgress = {
+  id: string;
+  date: string;
+  notes: string | null;
+  driveLink: string | null;
+  fileName: string | null;
+  dosenNotes: string | null;
+  status: string;
+  category: string | null;
+};
+
+export type MyThesisDocument = {
+  id: string;
+  category: string;
+  title: string | null;
+  driveLink: string;
+  createdAt: string;
+  thesisProgressId: string | null;
+};
+
+export type MyBooking = {
+  bookingId: string;
+  activityId: string;
+  date: string;
+  title: string;
+  startTime: string;
+  endTime: string;
+  location: string | null;
+  className: string | null;
+};
+
+export async function getMyThesisProfile(
+  email: string,
+): Promise<{ profile: MyThesisProfile | null; error: string | null }> {
+  try {
+    const res = await fetch(`${API_URL}/thesis-students/me?email=${encodeURIComponent(email)}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      return { profile: null, error: data?.message || "Gagal memuat profil bimbingan." };
+    }
+    return { profile: (await res.json()) as MyThesisProfile, error: null };
+  } catch (error) {
+    console.error("Failed to fetch thesis profile:", error);
+    return { profile: null, error: "Tidak bisa terhubung ke server." };
+  }
+}
+
+export async function getMyThesisProgress(email: string): Promise<MyThesisProgress[]> {
+  try {
+    const res = await fetch(
+      `${API_URL}/thesis-students/me/progress?email=${encodeURIComponent(email)}`,
+      { cache: "no-store" },
+    );
+    if (!res.ok) return [];
+    return (await res.json()) as MyThesisProgress[];
+  } catch (error) {
+    console.error("Failed to fetch thesis progress:", error);
+    return [];
+  }
+}
+
+export async function getMyDocuments(email: string): Promise<MyThesisDocument[]> {
+  try {
+    const res = await fetch(
+      `${API_URL}/thesis-students/me/documents?email=${encodeURIComponent(email)}`,
+      { cache: "no-store" },
+    );
+    if (!res.ok) return [];
+    return (await res.json()) as MyThesisDocument[];
+  } catch (error) {
+    console.error("Failed to fetch thesis documents:", error);
+    return [];
+  }
+}
+
+export async function getMyBookings(email: string): Promise<MyBooking[]> {
+  try {
+    const res = await fetch(
+      `${API_URL}/schedule-activities/self-bookings?email=${encodeURIComponent(email)}`,
+      { cache: "no-store" },
+    );
+    if (!res.ok) return [];
+    return (await res.json()) as MyBooking[];
+  } catch (error) {
+    console.error("Failed to fetch my bookings:", error);
+    return [];
+  }
 }

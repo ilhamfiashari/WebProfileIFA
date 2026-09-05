@@ -1,0 +1,326 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+
+import type { MyThesisProgress } from "@/utils/api";
+import { buttonVariants } from "../../_components/ui/button";
+
+const MAX_FILE_BYTES = 1024 * 1024;
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(value));
+}
+
+function StatusBadge({ status }: { status: string }) {
+  const styles: Record<string, string> = {
+    Disetujui: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400",
+    "Perlu Revisi": "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400",
+    Menunggu: "bg-muted text-muted-foreground",
+  };
+  return (
+    <span
+      className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+        styles[status] || styles.Menunggu
+      }`}
+    >
+      {status}
+    </span>
+  );
+}
+
+export function ThesisProgressList({
+  items,
+  bookedDates,
+}: {
+  items: MyThesisProgress[];
+  bookedDates: string[];
+}) {
+  const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [errorFor, setErrorFor] = useState<Record<string, string>>({});
+  const [successFor, setSuccessFor] = useState<Record<string, boolean>>({});
+  const [editDate, setEditDate] = useState("");
+  const [editNotes, setEditNotes] = useState("");
+  const [editDriveLink, setEditDriveLink] = useState("");
+  const [removeExistingFile, setRemoveExistingFile] = useState(false);
+
+  // Oldest first, so "Bimbingan 1" really is the first session and the
+  // tabs read chronologically left to right.
+  const ordered = [...items].sort((a, b) => a.date.localeCompare(b.date));
+  const [activeIndex, setActiveIndex] = useState(ordered.length - 1);
+
+  if (ordered.length === 0) {
+    return <p className="mt-3 text-sm text-muted-foreground">Belum ada progress tercatat.</p>;
+  }
+
+  const entry = ordered[Math.min(activeIndex, ordered.length - 1)];
+
+  const startEdit = (target: MyThesisProgress) => {
+    setEditingId(target.id);
+    setEditDate(target.date.slice(0, 10));
+    setEditNotes(target.notes || "");
+    setEditDriveLink(target.driveLink || "");
+    setRemoveExistingFile(false);
+    setErrorFor((current) => ({ ...current, [target.id]: "" }));
+  };
+
+  const handleUpdate = async (target: MyThesisProgress) => {
+    const file = fileInputRef.current?.files?.[0];
+    if (file && file.size > MAX_FILE_BYTES) {
+      setErrorFor((current) => ({ ...current, [target.id]: "Ukuran file maksimal 1MB." }));
+      return;
+    }
+
+    setBusyId(target.id);
+    setErrorFor((current) => ({ ...current, [target.id]: "" }));
+    try {
+      const formData = new FormData();
+      formData.set("date", editDate);
+      formData.set("notes", editNotes.trim());
+      if (editDriveLink.trim()) formData.set("driveLink", editDriveLink.trim());
+      if (removeExistingFile) formData.set("removeFile", "true");
+      if (file) formData.set("file", file);
+
+      const response = await fetch(`/api/thesis-progress/${target.id}`, {
+        method: "PATCH",
+        body: formData,
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(data?.message || "Progress gagal diperbarui.");
+      }
+
+      setEditingId(null);
+      setSuccessFor((current) => ({ ...current, [target.id]: true }));
+      router.refresh();
+    } catch (caught) {
+      setErrorFor((current) => ({
+        ...current,
+        [target.id]: caught instanceof Error ? caught.message : "Progress gagal diperbarui.",
+      }));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDelete = async (target: MyThesisProgress) => {
+    if (!window.confirm("Hapus progress ini? Tindakan ini tidak bisa dibatalkan.")) return;
+    setBusyId(target.id);
+    try {
+      const response = await fetch(`/api/thesis-progress/${target.id}`, { method: "DELETE" });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.message || "Progress gagal dihapus.");
+      }
+      setActiveIndex((current) => Math.max(0, current - 1));
+      router.refresh();
+    } catch (caught) {
+      setErrorFor((current) => ({
+        ...current,
+        [target.id]: caught instanceof Error ? caught.message : "Progress gagal dihapus.",
+      }));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <div className="mt-4">
+      <div className="flex flex-wrap gap-2 border-b border-border pb-3">
+        {ordered.map((item, index) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setActiveIndex(index)}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+              index === activeIndex
+                ? "bg-primary text-primary-foreground"
+                : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"
+            }`}
+          >
+            Bimbingan {index + 1}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-4 rounded-xl border border-border p-4">
+        {editingId === entry.id ? (
+          <div className="flex flex-col gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Tanggal bimbingan
+                </label>
+                <select
+                  value={editDate}
+                  onChange={(event) => setEditDate(event.target.value)}
+                  className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+                >
+                  {bookedDates
+                    .filter(
+                      (bookedDate) =>
+                        bookedDate === entry.date.slice(0, 10) ||
+                        !items.some(
+                          (other) => other.id !== entry.id && other.date.slice(0, 10) === bookedDate,
+                        ),
+                    )
+                    .map((bookedDate) => (
+                      <option key={bookedDate} value={bookedDate}>
+                        {formatDate(bookedDate)}
+                      </option>
+                    ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Link Google Drive
+                </label>
+                <input
+                  type="url"
+                  value={editDriveLink}
+                  onChange={(event) => setEditDriveLink(event.target.value)}
+                  placeholder="https://drive.google.com/..."
+                  className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                Topik / catatan
+              </label>
+              <textarea
+                value={editNotes}
+                onChange={(event) => setEditNotes(event.target.value)}
+                rows={3}
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                {entry.fileName
+                  ? `File saat ini: ${entry.fileName} — unggah baru untuk mengganti`
+                  : "File (PDF atau DOCX, maks 1MB)"}
+              </label>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".pdf,.docx"
+                className="block w-full text-sm text-foreground"
+              />
+              {entry.fileName && (
+                <label className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    checked={removeExistingFile}
+                    onChange={(event) => setRemoveExistingFile(event.target.checked)}
+                  />
+                  Hapus file yang sudah ada
+                </label>
+              )}
+            </div>
+            {errorFor[entry.id] && <p className="text-xs text-red-600">{errorFor[entry.id]}</p>}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => handleUpdate(entry)}
+                disabled={busyId === entry.id}
+                className={buttonVariants({ size: "sm" })}
+              >
+                {busyId === entry.id ? "Menyimpan…" : "Simpan perubahan"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditingId(null)}
+                className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted"
+              >
+                Batal
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+                  Bimbingan {activeIndex + 1}
+                </p>
+                <div className="mt-0.5 flex items-center gap-2">
+                  <p className="text-sm font-semibold text-foreground">{formatDate(entry.date)}</p>
+                  <StatusBadge status={entry.status} />
+                </div>
+                {entry.category && (
+                  <p className="mt-1 text-xs font-medium text-muted-foreground">{entry.category}</p>
+                )}
+              </div>
+              <div className="flex shrink-0 gap-3">
+                {entry.dosenNotes ? (
+                  <span className="text-xs text-muted-foreground">Sudah direview</span>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => startEdit(entry)}
+                      className="text-xs font-semibold text-foreground hover:underline"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(entry)}
+                      disabled={busyId === entry.id}
+                      className="text-xs font-semibold text-red-600 hover:underline disabled:opacity-50"
+                    >
+                      {busyId === entry.id ? "Menghapus…" : "Hapus"}
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+            {entry.notes && <p className="mt-2 text-sm text-muted-foreground">{entry.notes}</p>}
+            <div className="mt-2 flex flex-wrap gap-3 text-xs">
+              {entry.fileName && (
+                <a
+                  href={`/api/thesis-progress/${entry.id}/file`}
+                  className="font-semibold text-primary hover:underline"
+                >
+                  {entry.fileName}
+                </a>
+              )}
+              {entry.driveLink && (
+                <a
+                  href={entry.driveLink}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-primary hover:underline"
+                >
+                  Link Google Drive
+                </a>
+              )}
+            </div>
+            {entry.dosenNotes && (
+              <div className="mt-2 rounded-lg bg-muted/60 p-2 text-xs text-muted-foreground">
+                <span className="font-semibold text-foreground">Catatan dosen: </span>
+                {entry.dosenNotes}
+              </div>
+            )}
+            {successFor[entry.id] && (
+              <p className="mt-2 text-xs font-semibold text-emerald-600">
+                Progress berhasil diperbarui.
+              </p>
+            )}
+            {errorFor[entry.id] && <p className="mt-2 text-xs text-red-600">{errorFor[entry.id]}</p>}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

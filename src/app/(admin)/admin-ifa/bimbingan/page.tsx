@@ -1,0 +1,367 @@
+import { getThesisDashboardSummary } from "@/lib/adminApi";
+import { getAdminToken } from "@/lib/adminAuth";
+import {
+  AlertTriangle,
+  CalendarClock,
+  CheckCircle2,
+  Clock,
+  FileText,
+  Users,
+} from "lucide-react";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { ImportStudentsCard } from "./ImportStudentsCard";
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(value));
+}
+
+function timeAgo(value: string) {
+  const diffMs = Date.now() - new Date(value).getTime();
+  const minutes = Math.floor(diffMs / 60_000);
+  if (minutes < 1) return "Baru saja";
+  if (minutes < 60) return `${minutes} menit lalu`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} jam lalu`;
+  const days = Math.floor(hours / 24);
+  return `${days} hari lalu`;
+}
+
+function StatCard({
+  icon: Icon,
+  label,
+  value,
+  hint,
+  tone,
+}: {
+  icon: React.ElementType;
+  label: string;
+  value: number;
+  hint: string;
+  tone: "brand" | "blue" | "error" | "warning" | "success";
+}) {
+  const tones = {
+    brand: "bg-brand-50 text-brand-500 dark:bg-brand-500/15 dark:text-brand-400",
+    blue: "bg-blue-light-50 text-blue-light-600 dark:bg-blue-light-500/15 dark:text-blue-light-400",
+    error: "bg-error-50 text-error-500 dark:bg-error-500/15 dark:text-error-400",
+    warning: "bg-warning-50 text-warning-600 dark:bg-warning-500/15 dark:text-warning-400",
+    success: "bg-success-50 text-success-600 dark:bg-success-500/15 dark:text-success-400",
+  } as const;
+
+  return (
+    <div className="flex items-center gap-4 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
+      <span
+        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${tones[tone]}`}
+      >
+        <Icon className="h-6 w-6" strokeWidth={1.75} />
+      </span>
+      <div className="min-w-0">
+        <p className="text-2xl font-bold text-gray-800 dark:text-white/90">{value}</p>
+        <p className="truncate text-sm font-medium text-gray-700 dark:text-gray-300">{label}</p>
+        <p className="truncate text-xs text-gray-400">{hint}</p>
+      </div>
+    </div>
+  );
+}
+
+function CardShell({
+  title,
+  icon: Icon,
+  iconClassName,
+  action,
+  children,
+}: {
+  title: string;
+  icon: React.ElementType;
+  iconClassName?: string;
+  action?: { href: string; label: string };
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white/90">
+          <Icon className={`h-4 w-4 shrink-0 ${iconClassName ?? "text-brand-500"}`} strokeWidth={2} />
+          <span className="truncate">{title}</span>
+        </h2>
+        {action && (
+          <Link
+            href={action.href}
+            className="shrink-0 text-xs font-medium text-brand-500 hover:underline"
+          >
+            {action.label} →
+          </Link>
+        )}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+const FOLLOWUP_BADGE: Record<string, string> = {
+  Terlambat: "bg-error-50 text-error-600 dark:bg-error-500/15 dark:text-error-400",
+  Revisi: "bg-warning-50 text-warning-600 dark:bg-warning-500/15 dark:text-warning-400",
+  "Tidak Aktif": "bg-gray-100 text-gray-600 dark:bg-white/5 dark:text-gray-400",
+};
+
+const ACTIVITY_ICON: Record<string, { icon: React.ElementType; className: string }> = {
+  document: { icon: FileText, className: "text-brand-500" },
+  booking: { icon: CalendarClock, className: "text-warning-500" },
+  progress: { icon: Clock, className: "text-blue-light-500" },
+  completed: { icon: CheckCircle2, className: "text-success-500" },
+};
+
+export default async function AdminBimbinganPage() {
+  const token = await getAdminToken();
+  if (!token) redirect("/login-admin-ifa");
+  const summary = await getThesisDashboardSummary(token);
+  if (!summary) {
+    return (
+      <p className="text-sm text-gray-500 dark:text-gray-400">
+        Data ringkasan bimbingan tidak dapat dimuat.
+      </p>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
+            Bimbingan Tugas Akhir
+          </h1>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            Ringkasan progress mahasiswa, jadwal bimbingan, dan aktivitas terbaru.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/admin-ifa/schedule"
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
+          >
+            Atur jadwal bimbingan
+          </Link>
+          <Link
+            href="/admin-ifa/bimbingan/mahasiswa"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-brand-600"
+          >
+            Kelola mahasiswa
+          </Link>
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <StatCard
+          icon={Users}
+          label="Total Mahasiswa"
+          value={summary.totalStudents}
+          hint="mahasiswa bimbingan"
+          tone="brand"
+        />
+        <StatCard
+          icon={CalendarClock}
+          label="Jadwal Bulan Ini"
+          value={summary.monthScheduleCount}
+          hint="sesi bimbingan"
+          tone="blue"
+        />
+        <StatCard
+          icon={AlertTriangle}
+          label="Perlu Follow-up"
+          value={summary.followUpCount}
+          hint="mahasiswa"
+          tone="error"
+        />
+        <StatCard
+          icon={FileText}
+          label="Dokumen Baru"
+          value={summary.newDocumentsCount}
+          hint="dalam 7 hari terakhir"
+          tone="warning"
+        />
+        <StatCard
+          icon={CheckCircle2}
+          label="Siap Sidang"
+          value={summary.readyForDefenseCount}
+          hint="mahasiswa (Bab V selesai)"
+          tone="success"
+        />
+      </div>
+
+      <CardShell
+        title="Jadwal Bimbingan Bulan Ini"
+        icon={CalendarClock}
+        action={{ href: "/admin-ifa/schedule?category=Bimbingan", label: "Atur Jadwal" }}
+      >
+        {summary.monthSchedule.length === 0 ? (
+          <p className="py-6 text-center text-sm text-gray-400">Tidak ada jadwal bimbingan bulan ini.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-400 dark:border-gray-800">
+                  <th className="py-2 pr-4 font-medium">Tanggal</th>
+                  <th className="py-2 pr-4 font-medium">Waktu</th>
+                  <th className="py-2 pr-4 font-medium">Mahasiswa</th>
+                  <th className="py-2 font-medium">Topik</th>
+                </tr>
+              </thead>
+              <tbody>
+                {summary.monthSchedule.map((item, index) => (
+                  <tr
+                    key={item.bookingId}
+                    className={`border-b border-gray-100 last:border-0 dark:border-gray-800 ${
+                      index % 2 === 1 ? "bg-gray-50 dark:bg-white/3" : ""
+                    }`}
+                  >
+                    <td className="whitespace-nowrap py-2.5 pr-4 text-gray-500">{formatDate(item.date)}</td>
+                    <td className="whitespace-nowrap py-2.5 pr-4 text-gray-500">
+                      {item.startTime} - {item.endTime}
+                    </td>
+                    <td className="py-2.5 pr-4 font-medium text-gray-800 dark:text-white/90">
+                      {item.studentName}
+                    </td>
+                    <td className="py-2.5 text-gray-500">{item.topic || "-"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </CardShell>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <CardShell
+          title="Mahasiswa Perlu Perhatian"
+          icon={AlertTriangle}
+          iconClassName="text-error-500"
+          action={{ href: "/admin-ifa/bimbingan/mahasiswa", label: "Lihat Semua" }}
+        >
+          {summary.followUp.length === 0 ? (
+            <p className="py-6 text-center text-sm text-gray-400">Semua mahasiswa aktif bimbingan.</p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-gray-100 dark:divide-gray-800">
+              {summary.followUp.map((item) => (
+                <li key={item.studentId} className="flex items-start justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-gray-800 dark:text-white/90">
+                      {item.studentName}
+                    </p>
+                    <p className="truncate text-xs text-gray-500">{item.note}</p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${FOLLOWUP_BADGE[item.status] ?? ""}`}
+                  >
+                    {item.status}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardShell>
+
+        <CardShell title="Aktivitas Terbaru" icon={Clock}>
+          {summary.recentActivity.length === 0 ? (
+            <p className="py-6 text-center text-sm text-gray-400">Belum ada aktivitas.</p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {summary.recentActivity.map((item, index) => {
+                const activityIcon = ACTIVITY_ICON[item.type] ?? ACTIVITY_ICON.progress;
+                const ActivityIcon = activityIcon.icon;
+                return (
+                  <li key={index} className="flex items-start gap-3">
+                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gray-100 dark:bg-white/5">
+                      <ActivityIcon className={`h-4 w-4 ${activityIcon.className}`} strokeWidth={2} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-gray-800 dark:text-white/90">
+                        {item.studentName}
+                      </p>
+                      <p className="truncate text-xs text-gray-500">{item.message}</p>
+                    </div>
+                    <span className="shrink-0 text-xs text-gray-400">{timeAgo(item.at)}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </CardShell>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <CardShell
+          title="Progress Mahasiswa"
+          icon={Users}
+          action={{ href: "/admin-ifa/bimbingan/mahasiswa", label: "Lihat Semua" }}
+        >
+          {summary.progress.length === 0 ? (
+            <p className="py-6 text-center text-sm text-gray-400">Belum ada data progress.</p>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {summary.progress.map((item) => (
+                <div key={item.studentId}>
+                  <p className="truncate text-sm font-medium text-gray-800 dark:text-white/90">
+                    {item.studentName}
+                  </p>
+                  <p className="mt-0.5 truncate text-xs text-gray-400">
+                    {item.phase || "Belum ada dokumen"} · {item.bimbinganCount}x bimbingan
+                  </p>
+                  <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-white/5">
+                    <div
+                      className={`h-full rounded-full ${item.percent >= 100 ? "bg-success-500" : "bg-brand-500"}`}
+                      style={{ width: `${item.percent}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardShell>
+
+        <CardShell
+          title="Link Terbaru"
+          icon={FileText}
+          action={{ href: "/admin-ifa/bimbingan/mahasiswa", label: "Lihat Semua" }}
+        >
+          {summary.recentDocuments.length === 0 ? (
+            <p className="py-6 text-center text-sm text-gray-400">Belum ada link dokumen.</p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-gray-100 dark:divide-gray-800">
+              {summary.recentDocuments.map((document, index) => (
+                <li key={index} className="py-2.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-gray-800 dark:text-white/90">
+                        {document.studentName}
+                      </p>
+                      <p className="truncate text-xs text-gray-500">
+                        {document.category}
+                        {document.title ? ` - ${document.title}` : ""}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-xs text-gray-400">{formatDate(document.date)}</span>
+                  </div>
+                  <a
+                    href={document.driveLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-1 inline-block text-xs font-medium text-brand-500 hover:underline"
+                  >
+                    Buka Drive →
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardShell>
+
+        <ImportStudentsCard />
+      </div>
+    </div>
+  );
+}

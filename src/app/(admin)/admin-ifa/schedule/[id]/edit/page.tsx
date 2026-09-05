@@ -33,6 +33,7 @@ export default async function EditScheduleActivityPage({
           recurrenceWeeks: String(item.recurrenceWeeks),
           order: String(item.order),
           published: item.published,
+          quota: item.quota === null || item.quota === undefined ? "" : String(item.quota),
         }}
         exceptionDates={(item.exceptions ?? []).map((exception) => exception.date.slice(0, 10))}
       />

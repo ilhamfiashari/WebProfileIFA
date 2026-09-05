@@ -1,0 +1,238 @@
+"use client";
+
+import { BellRing, ClipboardCheck } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Dropdown } from "@/components/ui/dropdown/Dropdown";
+
+type BookingRequest = {
+  id: string;
+  studentId: string;
+  studentName: string;
+  date: string;
+  activityId: string;
+  activityTitle: string;
+  location: string | null;
+};
+
+type PendingReview = {
+  id: string;
+  studentId: string;
+  studentName: string;
+  date: string;
+  notes: string | null;
+};
+
+type NotificationsSummary = {
+  bookingRequestsCount: number;
+  pendingReviewCount: number;
+  bookingRequests: BookingRequest[];
+  pendingReviews: PendingReview[];
+};
+
+const POLL_INTERVAL_MS = 60_000;
+const SEEN_BOOKINGS_KEY = "admin-notif-seen-bookings";
+const SEEN_REVIEWS_KEY = "admin-notif-seen-reviews";
+
+function loadSeenIds(key: string): Set<string> {
+  try {
+    const raw = localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveSeenIds(key: string, ids: Set<string>) {
+  try {
+    // Cap so this can never grow unbounded across months of use.
+    localStorage.setItem(key, JSON.stringify(Array.from(ids).slice(-200)));
+  } catch {
+    // Private-mode/blocked storage — the badge just won't remember "seen".
+  }
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(value));
+}
+
+function Badge({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-none text-white">
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
+const bellButtonClass =
+  "dropdown-toggle relative flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-white";
+
+export function NotificationBells() {
+  const [summary, setSummary] = useState<NotificationsSummary | null>(null);
+  const [openBookings, setOpenBookings] = useState(false);
+  const [openReviews, setOpenReviews] = useState(false);
+  const [seenBookingIds, setSeenBookingIds] = useState<Set<string>>(new Set());
+  const [seenReviewIds, setSeenReviewIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    // localStorage isn't available during SSR, so seed these client-side.
+    setSeenBookingIds(loadSeenIds(SEEN_BOOKINGS_KEY));
+    setSeenReviewIds(loadSeenIds(SEEN_REVIEWS_KEY));
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const response = await fetch("/api/admin/thesis-students/notifications-summary", {
+          cache: "no-store",
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!cancelled) setSummary(data);
+      } catch {
+        // Silently skip — the bells just stay at their last known state.
+      }
+    };
+    load();
+    const interval = setInterval(load, POLL_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, []);
+
+  const bookingRequests = summary?.bookingRequests ?? [];
+  const pendingReviews = summary?.pendingReviews ?? [];
+  const unseenBookings = bookingRequests.filter((item) => !seenBookingIds.has(item.id)).length;
+  const unseenReviews = pendingReviews.filter((item) => !seenReviewIds.has(item.id)).length;
+
+  const toggleBookings = () => {
+    const opening = !openBookings;
+    setOpenBookings(opening);
+    setOpenReviews(false);
+    if (opening && bookingRequests.length > 0) {
+      const next = new Set(seenBookingIds);
+      bookingRequests.forEach((item) => next.add(item.id));
+      setSeenBookingIds(next);
+      saveSeenIds(SEEN_BOOKINGS_KEY, next);
+    }
+  };
+
+  const toggleReviews = () => {
+    const opening = !openReviews;
+    setOpenReviews(opening);
+    setOpenBookings(false);
+    if (opening && pendingReviews.length > 0) {
+      const next = new Set(seenReviewIds);
+      pendingReviews.forEach((item) => next.add(item.id));
+      setSeenReviewIds(next);
+      saveSeenIds(SEEN_REVIEWS_KEY, next);
+    }
+  };
+
+  return (
+    <div className="flex items-center gap-1">
+      <div className="relative">
+        <button
+          type="button"
+          onClick={toggleBookings}
+          aria-label={`Permintaan bimbingan dari mahasiswa (${unseenBookings} baru)`}
+          title="Permintaan bimbingan dari mahasiswa"
+          className={bellButtonClass}
+        >
+          <BellRing className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.75} />
+          <Badge count={unseenBookings} />
+        </button>
+        <Dropdown isOpen={openBookings} onClose={() => setOpenBookings(false)} className="w-80 p-2">
+          <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800">
+            <p className="text-sm font-medium text-gray-800 dark:text-white/90">
+              Permintaan bimbingan
+            </p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">7 hari terakhir</p>
+          </div>
+          <ul className="flex max-h-80 flex-col gap-0.5 overflow-y-auto pt-2">
+            {bookingRequests.length === 0 ? (
+              <li className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
+                Belum ada permintaan baru.
+              </li>
+            ) : (
+              bookingRequests.map((item) => (
+                <li key={item.id}>
+                  <Link
+                    href={`/admin-ifa/schedule/${item.activityId}/bookings`}
+                    onClick={() => setOpenBookings(false)}
+                    className="flex flex-col gap-0.5 rounded-lg px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-white/5"
+                  >
+                    <span className="font-medium text-gray-800 dark:text-white/90">
+                      {item.studentName}
+                    </span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">
+                      {item.activityTitle} · {formatDate(item.date)}
+                      {item.location ? ` · ${item.location}` : ""}
+                    </span>
+                  </Link>
+                </li>
+              ))
+            )}
+          </ul>
+        </Dropdown>
+      </div>
+
+      <div className="relative">
+        <button
+          type="button"
+          onClick={toggleReviews}
+          aria-label={`Progress menunggu catatan dosen (${unseenReviews})`}
+          title="Progress menunggu catatan dosen"
+          className={bellButtonClass}
+        >
+          <ClipboardCheck className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.75} />
+          <Badge count={unseenReviews} />
+        </button>
+        <Dropdown isOpen={openReviews} onClose={() => setOpenReviews(false)} className="w-80 p-2">
+          <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800">
+            <p className="text-sm font-medium text-gray-800 dark:text-white/90">
+              Menunggu catatan dosen
+            </p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Progress yang belum direview
+            </p>
+          </div>
+          <ul className="flex max-h-80 flex-col gap-0.5 overflow-y-auto pt-2">
+            {pendingReviews.length === 0 ? (
+              <li className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
+                Tidak ada progress menunggu review.
+              </li>
+            ) : (
+              pendingReviews.map((item) => (
+                <li key={item.id}>
+                  <Link
+                    href={`/admin-ifa/bimbingan/${item.studentId}/riwayat`}
+                    onClick={() => setOpenReviews(false)}
+                    className="flex flex-col gap-0.5 rounded-lg px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-white/5"
+                  >
+                    <span className="font-medium text-gray-800 dark:text-white/90">
+                      {item.studentName}
+                    </span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">
+                      {formatDate(item.date)}
+                      {item.notes ? ` · ${item.notes}` : ""}
+                    </span>
+                  </Link>
+                </li>
+              ))
+            )}
+          </ul>
+        </Dropdown>
+      </div>
+    </div>
+  );
+}

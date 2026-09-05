@@ -1,0 +1,135 @@
+"use client";
+
+import { Bell } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../../_components/ui/dropdown-menu";
+
+type NotificationItem = {
+  id: string;
+  date: string;
+  status: string;
+  dosenNotes: string | null;
+};
+
+const POLL_INTERVAL_MS = 60_000;
+const SEEN_KEY = "student-notif-seen-reviews";
+
+function loadSeenIds(): Set<string> {
+  try {
+    const raw = localStorage.getItem(SEEN_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveSeenIds(ids: Set<string>) {
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify(Array.from(ids).slice(-200)));
+  } catch {
+    // Private-mode/blocked storage — the badge just won't remember "seen".
+  }
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(value));
+}
+
+export function NotificationBell() {
+  const [items, setItems] = useState<NotificationItem[]>([]);
+  const [seenIds, setSeenIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    setSeenIds(loadSeenIds());
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const response = await fetch("/api/thesis-progress/notifications", { cache: "no-store" });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!cancelled) setItems(data?.items ?? []);
+      } catch {
+        // Silently skip — the bell just stays at its last known state.
+      }
+    };
+    load();
+    const interval = setInterval(load, POLL_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, []);
+
+  const unseenCount = items.filter((item) => !seenIds.has(item.id)).length;
+
+  const handleOpenChange = (open: boolean) => {
+    if (open && items.length > 0) {
+      const next = new Set(seenIds);
+      items.forEach((item) => next.add(item.id));
+      setSeenIds(next);
+      saveSeenIds(next);
+    }
+  };
+
+  return (
+    <DropdownMenu onOpenChange={handleOpenChange}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={`Catatan dosen (${unseenCount} baru)`}
+          className="relative flex h-10 w-10 items-center justify-center rounded-lg border border-border text-foreground"
+        >
+          <Bell className="h-4 w-4" />
+          {unseenCount > 0 && (
+            <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-none text-white">
+              {unseenCount > 99 ? "99+" : unseenCount}
+            </span>
+          )}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-72">
+        <DropdownMenuLabel className="font-normal text-muted-foreground">
+          Catatan dosen terbaru
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {items.length === 0 ? (
+          <p className="px-2 py-3 text-center text-sm text-muted-foreground">
+            Belum ada catatan baru.
+          </p>
+        ) : (
+          items.map((item) => (
+            <DropdownMenuItem key={item.id} asChild>
+              <Link href="/dashboard-mahasiswa/riwayat" className="flex flex-col items-start gap-0.5">
+                <span className="text-sm font-medium">
+                  {formatDate(item.date)} · {item.status}
+                </span>
+                {item.dosenNotes && (
+                  <span className="line-clamp-2 text-xs text-muted-foreground">
+                    {item.dosenNotes}
+                  </span>
+                )}
+              </Link>
+            </DropdownMenuItem>
+          ))
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

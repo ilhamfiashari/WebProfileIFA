@@ -12,19 +12,12 @@ import { trackSiteUserLogin } from "@/lib/siteUserTracking";
 import {
   USER_SESSION_COOKIE,
   USER_SESSION_MAX_AGE_SECONDS,
+  isSuperAdminEmail,
   signUserSession,
 } from "@/lib/userSession";
 import { type NextRequest, NextResponse } from "next/server";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
-
-// Same value the backend checks in loginWithGoogle — comparing it here first
-// lets every non-owner public login skip the extra backend round-trip
-// entirely instead of paying its latency just to be told "no".
-function isOwnerEmail(email: string) {
-  const configuredEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
-  return Boolean(configuredEmail) && email.trim().toLowerCase() === configuredEmail;
-}
 
 function clearOAuthStateCookie(response: NextResponse) {
   response.cookies.set(OAUTH_STATE_COOKIE, "", {
@@ -56,6 +49,23 @@ async function setUserSessionCookie(
     maxAge: USER_SESSION_MAX_AGE_SECONDS,
   });
   trackSiteUserLogin(idToken, clientIp);
+}
+
+// A registered thesis student always lands on their dashboard after login,
+// regardless of where the login link was clicked from (calendar widget,
+// course-material gate, etc.) — the dashboard is the one place that shows
+// everything (jadwal, dokumen, riwayat), so there's no reason to send them
+// back to the calendar just because that's where they happened to log in.
+async function resolveRedirectDestination(email: string, fallback: string): Promise<string> {
+  try {
+    const res = await fetch(`${API_URL}/thesis-students/me?email=${encodeURIComponent(email)}`, {
+      cache: "no-store",
+    });
+    return res.ok ? "/dashboard-mahasiswa" : fallback;
+  } catch (error) {
+    console.error("Failed to check thesis-student registration during login:", error);
+    return fallback;
+  }
 }
 
 // Backend independently re-verifies the id_token and only issues a session
@@ -137,15 +147,19 @@ export async function GET(request: NextRequest) {
     return response;
   }
 
+  const destination = await resolveRedirectDestination(profile.email, state.redirectTo);
   const response = clearOAuthStateCookie(
-    NextResponse.redirect(new URL(state.redirectTo, publicOrigin)),
+    NextResponse.redirect(new URL(destination, publicOrigin)),
   );
   await setUserSessionCookie(response, profile, idToken, getClientIp(request));
-  // Best-effort: if this Google account happens to be the site owner's
-  // (ADMIN_EMAIL), also grant an admin session so they don't need a
-  // separate trip through /login-admin-ifa. Gated on the email match so
-  // every other @if.itera.ac.id login skips this round-trip entirely.
-  if (isOwnerEmail(profile.email)) {
+  // Best-effort: if this Google account is the site owner's, also grant an
+  // admin session so they don't need a separate trip through
+  // /login-admin-ifa. isSuperAdminEmail is the frontend's own check
+  // (already used for the material-download gate) — reusing it here, rather
+  // than re-reading ADMIN_EMAIL (a backend-only env var the frontend
+  // process never had), is what actually lets every other login skip this
+  // round-trip instead of silently never granting admin to anyone.
+  if (isSuperAdminEmail(profile.email)) {
     await tryGrantAdminSession(response, idToken);
   }
   return response;
