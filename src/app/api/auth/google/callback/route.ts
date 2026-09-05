@@ -50,6 +50,30 @@ async function setUserSessionCookie(
   trackSiteUserLogin(idToken, clientIp);
 }
 
+// Backend independently re-verifies the id_token and only issues a session
+// if the email matches ADMIN_EMAIL, so this is safe to attempt for every
+// public login — it's a silent no-op for anyone but the site owner.
+async function tryGrantAdminSession(
+  response: NextResponse,
+  idToken: string,
+): Promise<boolean> {
+  try {
+    const backendRes = await fetch(`${API_URL}/auth/admin-google-login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idToken }),
+    });
+    if (!backendRes.ok) return false;
+
+    const data = await backendRes.json();
+    setAdminSessionCookie(response, data.accessToken);
+    return true;
+  } catch (error) {
+    console.error("Failed to reach backend admin-google-login endpoint:", error);
+    return false;
+  }
+}
+
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
   const code = searchParams.get("code");
@@ -94,27 +118,13 @@ export async function GET(request: NextRequest) {
   }
 
   if (state.intent === "admin") {
-    let backendRes: Response;
-    try {
-      backendRes = await fetch(`${API_URL}/auth/admin-google-login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idToken }),
-      });
-    } catch (error) {
-      console.error("Failed to reach backend admin-google-login endpoint:", error);
-      return redirectTo(deniedDestination);
-    }
-
-    if (!backendRes.ok) {
-      return redirectTo(deniedDestination);
-    }
-
-    const data = await backendRes.json();
     const response = clearOAuthStateCookie(
       NextResponse.redirect(new URL(state.redirectTo, publicOrigin)),
     );
-    setAdminSessionCookie(response, data.accessToken);
+    const grantedAdmin = await tryGrantAdminSession(response, idToken);
+    if (!grantedAdmin) {
+      return redirectTo(deniedDestination);
+    }
     await setUserSessionCookie(response, profile, idToken, getClientIp(request));
     return response;
   }
@@ -123,5 +133,9 @@ export async function GET(request: NextRequest) {
     NextResponse.redirect(new URL(state.redirectTo, publicOrigin)),
   );
   await setUserSessionCookie(response, profile, idToken, getClientIp(request));
+  // Best-effort: if this Google account happens to be the site owner's
+  // (ADMIN_EMAIL), also grant an admin session so they don't need a
+  // separate trip through /login-admin-ifa. No-op for everyone else.
+  await tryGrantAdminSession(response, idToken);
   return response;
 }
