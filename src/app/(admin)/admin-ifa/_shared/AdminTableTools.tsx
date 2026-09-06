@@ -74,7 +74,7 @@ export function AdminTableToolbar<T>({
   placeholder?: string;
 }) {
   return (
-    <div className="grid gap-3 border-b border-gray-200 p-4 dark:border-gray-800 sm:grid-cols-[minmax(0,1fr)_13rem_8rem]">
+    <div className="grid grid-cols-1 gap-3 border-b border-gray-200 p-4 dark:border-gray-800 sm:grid-cols-[minmax(0,1fr)_13rem_8rem]">
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
         <input
@@ -100,7 +100,7 @@ export function AdminTableToolbar<T>({
         value={state.sort}
         onChange={(event) => state.setSort(event.target.value)}
         aria-label="Urutkan data"
-        className="h-10 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-700 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+        className="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-700 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
       >
         {sortOptions.map((option) => (
           <option key={option.value} value={option.value}>
@@ -112,7 +112,7 @@ export function AdminTableToolbar<T>({
         value={state.pageSize}
         onChange={(event) => state.setPageSize(Number(event.target.value))}
         aria-label="Jumlah data per halaman"
-        className="h-10 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-700 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+        className="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-700 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
       >
         <option value="5">5 / halaman</option>
         <option value="10">10 / halaman</option>
