@@ -12,6 +12,7 @@ import { siteConfig } from "../../../_config/site";
 import { getBlogPost } from "../../../_lib/blogs";
 import { cn } from "../../../_lib/utils";
 import { CustomMDX } from "@/components/mdx";
+import { assertMenuVisible } from "@/lib/menuGuard";
 
 interface BlogPostPageProps {
   params: Promise<{ slug: string }>;
@@ -47,6 +48,7 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
 }
 
 export default async function BlogPostPage({ params }: BlogPostPageProps) {
+  await assertMenuVisible("blogs");
   const { slug } = await params;
   const post = await getBlogPost(slug);
 

@@ -1,18 +1,19 @@
 # WebProfileIFA — Frontend
 
-Personal portfolio website for Ilham Firman Ashari, Informatics lecturer at Institut Teknologi Sumatera (ITERA). Built with Next.js (App Router), with dynamic content served by a companion [NestJS backend](../WebProfileIFA-Backend) via SQLite/Prisma, plus a password/Google-authenticated admin panel for managing that content.
+Personal portfolio website for Ilham Firman Ashari, Informatics lecturer at Institut Teknologi Sumatera (ITERA). Built with Next.js (App Router), with dynamic content served by a companion [NestJS backend](../WebProfileIFA-Backend) via SQLite/Prisma, a Google-authenticated thesis-supervision (bimbingan) portal for his advisees, and a password/Google-authenticated admin panel for managing all of it.
 
 ## Stack
 
-- **Framework:** Next.js 16 (App Router, Turbopack)
-- **Styling:** Tailwind CSS v4, `next-themes` (7-theme switcher: light/dark/retro/cyberpunk/paper/aurora/synthwave)
-- **UI primitives:** Radix UI (dialog, dropdown menu, tabs, toast, tooltip, accordion) + shadcn-style components, `framer-motion` for page/section transitions
+- **Framework:** Next.js 16 (App Router, Turbopack). Route interception/redirects run in `src/proxy.ts` — Next 16's renamed `middleware.ts` (same API, new file/export name).
+- **Styling:** Tailwind CSS v4, with two independent hand-rolled theme systems (not the `next-themes` package) — the public site (`(public)/public.css`) and the admin panel (`(admin)/admin.css`) each expose their own light/dark/retro/cyberpunk/paper/aurora/synthwave switcher, sharing the theme *names* but not the CSS variables, so each side can be reskinned independently
+- **UI primitives:** Radix UI (dialog, dropdown menu, tabs, toast, tooltip, accordion) + shadcn-style components on the public site, a separate TailAdmin-based component set (`src/components/ui`) on the admin side; `framer-motion` for page/section transitions
 - **Forms:** `react-hook-form` + `zod`
-- **Content:** Blog posts, projects, courses & materials, education, skills, experience, certifications, and the class schedule are all fetched from the NestJS backend
+- **Content:** Blog posts, projects, courses & materials, education, skills, experience, certifications, and the class/bimbingan schedule are all fetched from the NestJS backend
 - **Markdown:** blog/project content rendered via `react-markdown` + `remark-gfm`
 - **Auth (admin panel):** JWT issued by the backend, stored as an httpOnly cookie, forwarded through Next.js route handlers (BFF pattern) — the token never reaches client-side JS. Password login and "Sign in with Google" are both supported.
-- **Auth (public site):** optional "Sign in with Google" for visitors, used to gate downloadable course materials and the LMS enrol key to campus email accounts — the rest of the site needs no account
+- **Auth (public site & bimbingan portal):** "Sign in with Google" for visitors — signs into a `jose`-signed, sliding-expiry session cookie (renewed on every request in `proxy.ts`), used to gate downloadable course materials/LMS enrol key to campus email accounts, and to authenticate thesis advisees into `/dashboard-mahasiswa` (jadwal self-booking, riwayat bimbingan, progress notifications). The rest of the public site needs no account.
 - **File uploads:** course-material PDFs and content images (PNG/JPG) are uploaded through the admin panel and proxied to the backend; images are served back through a public route, PDFs through an account-gated one
+- **Site settings:** which public nav sections are shown is admin-controlled (Site Settings → Menu Publik) and enforced server-side — a hidden section's page calls a shared `assertMenuVisible()` guard and 404s if visited directly by URL, not just unlinked from the nav
 
 ## Project structure
 
@@ -20,10 +21,12 @@ Personal portfolio website for Ilham Firman Ashari, Informatics lecturer at Inst
 src/app/
   (public)/          # Public-facing site (home, courses, blog, projects, experience, education, skills, calendar, certifications, contact)
     (root)/           # Route pages, sharing the nav/footer shell
+    dashboard-mahasiswa/ # Thesis-advisee portal: jadwal self-booking, riwayat bimbingan, progress dashboard
+    announcement-web/  # One-time mandatory read-through gate shown before a student's first dashboard visit
     _components/       # Page-local components (not routable)
-    _config/            # Site config: routes, page copy, socials
+    _config/            # Site config: routes (with per-item visibility key), page copy, socials
     _lib/, _hooks/       # Page-local utilities and hooks
-  (admin)/            # Admin panel (CRUD for all content types, contact messages, site users, settings)
+  (admin)/            # Admin panel (CRUD for all content types, bimbingan roster/schedule, contact messages, site users, site settings)
   api/                # Route handlers: the admin BFF proxy, public contact form, Google OAuth, uploaded-file serving
 ```
 

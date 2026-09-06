@@ -1,9 +1,13 @@
 import Image from "next/image";
 
-import { requireAdminUser } from "@/lib/adminAuth";
+import { getAdminToken, requireAdminUser } from "@/lib/adminAuth";
+import { getMenuVisibility } from "@/lib/adminApi";
+import { MenuVisibilityCard } from "./MenuVisibilityCard";
 
 export default async function SiteSettingsPage() {
   await requireAdminUser();
+  const token = await getAdminToken();
+  const visibility = token ? await getMenuVisibility(token) : {};
 
   return (
     <div className="flex flex-col gap-6">
@@ -20,10 +24,9 @@ export default async function SiteSettingsPage() {
             className="h-12 w-auto"
           />
         </div>
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          More site-wide settings will land here.
-        </p>
       </div>
+
+      <MenuVisibilityCard initial={visibility} />
     </div>
   );
 }

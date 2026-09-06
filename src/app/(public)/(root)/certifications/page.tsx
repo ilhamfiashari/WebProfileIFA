@@ -5,6 +5,7 @@ import { Icons } from "../../_components/common/icons";
 import PageContainer from "../../_components/common/page-container";
 import { pagesConfig } from "../../_config/pages";
 import { getCertifications } from "@/utils/api";
+import { assertMenuVisible } from "@/lib/menuGuard";
 
 export const metadata: Metadata = {
   title: pagesConfig.certifications.metadata.title,
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function CertificationsPage() {
+  await assertMenuVisible("certifications");
   const certifications = await getCertifications();
 
   return (

@@ -134,6 +134,37 @@
 
   --color-theme-purple-500: #7a5af8;
 
+  /*
+    A handful of components under app/(public)/_components are reused
+    inside admin pages (e.g. the shared calendar) and style themselves
+    with shadcn-style tokens (bg-background, text-foreground, bg-primary,
+    ...) rather than TailAdmin's gray/brand scale. admin.css never defined
+    those tokens, so they silently resolved to nothing (transparent
+    backgrounds, default black text — see the "Simpan perubahan" button
+    that had no visible box). Alias them onto the equivalent TailAdmin
+    tokens above so they render, and stay theme-aware for free since
+    those are already overridden per theme further down.
+  */
+  --color-background: var(--color-gray-50);
+  --color-foreground: var(--color-gray-900);
+  --color-card: var(--color-white);
+  --color-card-foreground: var(--color-gray-900);
+  --color-popover: var(--color-white);
+  --color-popover-foreground: var(--color-gray-900);
+  --color-primary: var(--color-brand-500);
+  --color-primary-foreground: var(--color-white);
+  --color-secondary: var(--color-gray-100);
+  --color-secondary-foreground: var(--color-gray-900);
+  --color-muted: var(--color-gray-100);
+  --color-muted-foreground: var(--color-gray-500);
+  --color-accent: var(--color-gray-100);
+  --color-accent-foreground: var(--color-gray-900);
+  --color-destructive: var(--color-error-500);
+  --color-destructive-foreground: var(--color-white);
+  --color-border: var(--color-gray-200);
+  --color-input: var(--color-gray-300);
+  --color-ring: var(--color-brand-500);
+
   --shadow-theme-md:
     0px 4px 8px -2px rgba(16, 24, 40, 0.1),
     0px 2px 4px -2px rgba(16, 24, 40, 0.06);
@@ -165,6 +196,161 @@
   --z-index-9999: 9999;
   --z-index-99999: 99999;
   --z-index-999999: 999999;
+}
+
+/*
+  Extra themes (beyond light/dark) reuse the same neutral + brand color
+  tokens above but repoint them at each theme's own surface/ink/accent
+  hues, derived from the matching theme in app/(public)/public.css. Because
+  every admin component already references these tokens (bg-white,
+  text-gray-800, bg-brand-500, ...), overriding them here re-themes the
+  whole admin UI without touching each component. Status colors
+  (success/warning/error/orange) are deliberately left un-themed since
+  they carry semantic meaning that must stay recognizable.
+*/
+.retro {
+  --color-white: hsl(39 60% 85%);
+  --color-black: hsl(20 80% 20%);
+  --color-gray-25: hsl(39 70% 90%);
+  --color-gray-50: hsl(39 70% 88%);
+  --color-gray-100: hsl(38 71% 86%);
+  --color-gray-200: hsl(37 71% 82%);
+  --color-gray-300: hsl(35 72% 76%);
+  --color-gray-400: hsl(32 74% 64%);
+  --color-gray-500: hsl(29 75% 53%);
+  --color-gray-600: hsl(26 77% 44%);
+  --color-gray-700: hsl(24 78% 36%);
+  --color-gray-800: hsl(22 79% 28%);
+  --color-gray-900: hsl(21 80% 23%);
+  --color-gray-950: hsl(20 80% 20%);
+  --color-brand-25: hsl(20 78% 96%);
+  --color-brand-50: hsl(20 78% 92%);
+  --color-brand-100: hsl(20 78% 86%);
+  --color-brand-200: hsl(20 78% 76%);
+  --color-brand-300: hsl(20 78% 64%);
+  --color-brand-400: hsl(20 78% 52%);
+  --color-brand-500: hsl(20 78% 44%);
+  --color-brand-600: hsl(20 78% 38%);
+  --color-brand-700: hsl(20 78% 32%);
+  --color-brand-800: hsl(20 78% 26%);
+  --color-brand-900: hsl(20 78% 20%);
+  --color-brand-950: hsl(20 78% 12%);
+}
+
+.cyberpunk {
+  --color-white: hsl(235 80% 12%);
+  --color-black: hsl(180 100% 75%);
+  --color-gray-25: hsl(235 85% 8%);
+  --color-gray-50: hsl(234 85% 9%);
+  --color-gray-100: hsl(232 86% 12%);
+  --color-gray-200: hsl(229 87% 15%);
+  --color-gray-300: hsl(224 88% 21%);
+  --color-gray-400: hsl(214 91% 33%);
+  --color-gray-500: hsl(206 93% 43%);
+  --color-gray-600: hsl(199 95% 52%);
+  --color-gray-700: hsl(193 97% 60%);
+  --color-gray-800: hsl(187 98% 67%);
+  --color-gray-900: hsl(182 99% 72%);
+  --color-gray-950: hsl(180 100% 75%);
+  --color-brand-25: hsl(326 92% 96%);
+  --color-brand-50: hsl(326 92% 92%);
+  --color-brand-100: hsl(326 92% 86%);
+  --color-brand-200: hsl(326 92% 76%);
+  --color-brand-300: hsl(326 92% 64%);
+  --color-brand-400: hsl(326 92% 52%);
+  --color-brand-500: hsl(326 92% 44%);
+  --color-brand-600: hsl(326 92% 38%);
+  --color-brand-700: hsl(326 92% 32%);
+  --color-brand-800: hsl(326 92% 26%);
+  --color-brand-900: hsl(326 92% 20%);
+  --color-brand-950: hsl(326 92% 12%);
+}
+
+.aurora {
+  --color-white: hsl(220 35% 15%);
+  --color-black: hsl(160 100% 90%);
+  --color-gray-25: hsl(220 40% 10%);
+  --color-gray-50: hsl(219 41% 12%);
+  --color-gray-100: hsl(217 43% 14%);
+  --color-gray-200: hsl(213 47% 19%);
+  --color-gray-300: hsl(208 52% 26%);
+  --color-gray-400: hsl(198 62% 40%);
+  --color-gray-500: hsl(188 72% 52%);
+  --color-gray-600: hsl(180 80% 63%);
+  --color-gray-700: hsl(174 86% 72%);
+  --color-gray-800: hsl(167 93% 80%);
+  --color-gray-900: hsl(163 97% 86%);
+  --color-gray-950: hsl(160 100% 90%);
+  --color-brand-25: hsl(160 85% 96%);
+  --color-brand-50: hsl(160 85% 92%);
+  --color-brand-100: hsl(160 85% 86%);
+  --color-brand-200: hsl(160 85% 76%);
+  --color-brand-300: hsl(160 85% 64%);
+  --color-brand-400: hsl(160 85% 52%);
+  --color-brand-500: hsl(160 85% 44%);
+  --color-brand-600: hsl(160 85% 38%);
+  --color-brand-700: hsl(160 85% 32%);
+  --color-brand-800: hsl(160 85% 26%);
+  --color-brand-900: hsl(160 85% 20%);
+  --color-brand-950: hsl(160 85% 12%);
+}
+
+.synthwave {
+  --color-white: hsl(260 15% 15%);
+  --color-black: hsl(330 100% 90%);
+  --color-gray-25: hsl(260 15% 10%);
+  --color-gray-50: hsl(262 17% 12%);
+  --color-gray-100: hsl(264 20% 14%);
+  --color-gray-200: hsl(268 24% 19%);
+  --color-gray-300: hsl(274 32% 26%);
+  --color-gray-400: hsl(286 47% 40%);
+  --color-gray-500: hsl(297 60% 52%);
+  --color-gray-600: hsl(306 71% 63%);
+  --color-gray-700: hsl(314 80% 72%);
+  --color-gray-800: hsl(322 90% 80%);
+  --color-gray-900: hsl(327 96% 86%);
+  --color-gray-950: hsl(330 100% 90%);
+  --color-brand-25: hsl(300 92% 96%);
+  --color-brand-50: hsl(300 92% 92%);
+  --color-brand-100: hsl(300 92% 86%);
+  --color-brand-200: hsl(300 92% 76%);
+  --color-brand-300: hsl(300 92% 64%);
+  --color-brand-400: hsl(300 92% 52%);
+  --color-brand-500: hsl(300 92% 44%);
+  --color-brand-600: hsl(300 92% 38%);
+  --color-brand-700: hsl(300 92% 32%);
+  --color-brand-800: hsl(300 92% 26%);
+  --color-brand-900: hsl(300 92% 20%);
+  --color-brand-950: hsl(300 92% 12%);
+}
+
+.paper {
+  --color-white: hsl(35 25% 92%);
+  --color-black: hsl(25 50% 20%);
+  --color-gray-25: hsl(40 30% 95%);
+  --color-gray-50: hsl(40 30% 93%);
+  --color-gray-100: hsl(39 31% 91%);
+  --color-gray-200: hsl(38 32% 87%);
+  --color-gray-300: hsl(37 34% 80%);
+  --color-gray-400: hsl(34 37% 67%);
+  --color-gray-500: hsl(32 41% 55%);
+  --color-gray-600: hsl(30 43% 46%);
+  --color-gray-700: hsl(28 45% 37%);
+  --color-gray-800: hsl(27 48% 29%);
+  --color-gray-900: hsl(26 49% 23%);
+  --color-gray-950: hsl(25 50% 20%);
+  --color-brand-25: hsl(25 85% 96%);
+  --color-brand-50: hsl(25 85% 92%);
+  --color-brand-100: hsl(25 85% 86%);
+  --color-brand-200: hsl(25 85% 76%);
+  --color-brand-300: hsl(25 85% 64%);
+  --color-brand-400: hsl(25 85% 52%);
+  --color-brand-500: hsl(25 85% 44%);
+  --color-brand-600: hsl(25 85% 38%);
+  --color-brand-700: hsl(25 85% 32%);
+  --color-brand-800: hsl(25 85% 26%);
+  --color-brand-900: hsl(25 85% 20%);
+  --color-brand-950: hsl(25 85% 12%);
 }
 
 /*

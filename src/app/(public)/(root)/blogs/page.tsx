@@ -6,6 +6,7 @@ import PageContainer from "../../_components/common/page-container";
 import { pagesConfig } from "../../_config/pages";
 import { siteConfig } from "../../_config/site";
 import { getAllBlogsMeta } from "../../_lib/blogs";
+import { assertMenuVisible } from "@/lib/menuGuard";
 
 export const metadata: Metadata = {
   title: pagesConfig.blogs.metadata.title,
@@ -23,6 +24,7 @@ export const metadata: Metadata = {
 };
 
 export default async function BlogsPage() {
+  await assertMenuVisible("blogs");
   const blogs = await getAllBlogsMeta();
 
   return (

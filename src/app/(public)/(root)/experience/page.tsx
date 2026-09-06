@@ -4,6 +4,7 @@ import { Icons } from "../../_components/common/icons";
 import PageContainer from "../../_components/common/page-container";
 import { pagesConfig } from "../../_config/pages";
 import { siteConfig } from "../../_config/site";
+import { assertMenuVisible } from "@/lib/menuGuard";
 
 export const metadata: Metadata = {
   title: pagesConfig.experience.metadata.title,
@@ -13,7 +14,8 @@ export const metadata: Metadata = {
   },
 };
 
-export default function ExperiencePage() {
+export default async function ExperiencePage() {
+  await assertMenuVisible("experience");
   return (
     <PageContainer
       title={pagesConfig.experience.title}

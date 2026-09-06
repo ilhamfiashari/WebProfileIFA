@@ -6,6 +6,8 @@ import {
   CheckCircle2,
   Clock,
   FileText,
+  GraduationCap,
+  ScrollText,
   Users,
 } from "lucide-react";
 import Link from "next/link";
@@ -43,7 +45,7 @@ function StatCard({
   label: string;
   value: number;
   hint: string;
-  tone: "brand" | "blue" | "error" | "warning" | "success";
+  tone: "brand" | "blue" | "error" | "warning" | "success" | "indigo" | "fuchsia";
 }) {
   const tones = {
     brand: "bg-brand-50 text-brand-500 dark:bg-brand-500/15 dark:text-brand-400",
@@ -51,10 +53,12 @@ function StatCard({
     error: "bg-error-50 text-error-500 dark:bg-error-500/15 dark:text-error-400",
     warning: "bg-warning-50 text-warning-600 dark:bg-warning-500/15 dark:text-warning-400",
     success: "bg-success-50 text-success-600 dark:bg-success-500/15 dark:text-success-400",
+    indigo: "bg-indigo-100 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400",
+    fuchsia: "bg-fuchsia-100 text-fuchsia-600 dark:bg-fuchsia-950 dark:text-fuchsia-400",
   } as const;
 
   return (
-    <div className="flex items-center gap-4 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
+    <div className="flex h-full items-start gap-4 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
       <span
         className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${tones[tone]}`}
       >
@@ -62,8 +66,8 @@ function StatCard({
       </span>
       <div className="min-w-0">
         <p className="text-2xl font-bold text-gray-800 dark:text-white/90">{value}</p>
-        <p className="truncate text-sm font-medium text-gray-700 dark:text-gray-300">{label}</p>
-        <p className="truncate text-xs text-gray-400">{hint}</p>
+        <p className="wrap-break-word text-sm font-medium text-gray-700 dark:text-gray-300">{label}</p>
+        <p className="wrap-break-word text-xs text-gray-400">{hint}</p>
       </div>
     </div>
   );
@@ -155,7 +159,7 @@ export default async function AdminBimbinganPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard
           icon={Users}
           label="Total Mahasiswa"
@@ -185,11 +189,18 @@ export default async function AdminBimbinganPage() {
           tone="warning"
         />
         <StatCard
-          icon={CheckCircle2}
-          label="Siap Sidang"
+          icon={ScrollText}
+          label="Siap Seminar Proposal"
+          value={summary.readyForProposalCount}
+          hint="mahasiswa (Bab I-III selesai)"
+          tone="indigo"
+        />
+        <StatCard
+          icon={GraduationCap}
+          label="Siap Sidang Akhir"
           value={summary.readyForDefenseCount}
-          hint="mahasiswa (Bab V selesai)"
-          tone="success"
+          hint="mahasiswa (Bab I-V selesai)"
+          tone="fuchsia"
         />
       </div>
 

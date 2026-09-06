@@ -4,6 +4,7 @@ import { getCourses } from "@/utils/api";
 import PageContainer from "../../_components/common/page-container";
 import CoursesList from "../../_components/courses/courses-list";
 import { pagesConfig } from "../../_config/pages";
+import { assertMenuVisible } from "@/lib/menuGuard";
 
 export const metadata: Metadata = {
   title: pagesConfig.courses.metadata.title,
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function CoursesPage() {
+  await assertMenuVisible("courses");
   const courses = await getCourses();
   const featuredCourseName = "keamanan dalam perangkat lunak";
   const orderedCourses = courses.slice().sort((a, b) => {

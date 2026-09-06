@@ -214,7 +214,7 @@ export function ThesisProgressList({
                 ref={fileInputRef}
                 type="file"
                 accept=".pdf,.docx"
-                className="block w-full text-sm text-foreground"
+                className="block w-full text-sm text-foreground file:mr-3 file:rounded-lg file:border file:border-border file:bg-muted file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-foreground hover:file:bg-accent"
               />
               {entry.fileName && (
                 <label className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">

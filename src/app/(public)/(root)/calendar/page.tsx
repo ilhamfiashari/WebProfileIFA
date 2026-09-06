@@ -9,6 +9,7 @@ import MonthlyCalendar from "../../_components/calendar/monthly-calendar";
 import { Icons } from "../../_components/common/icons";
 import PageContainer from "../../_components/common/page-container";
 import { pagesConfig } from "../../_config/pages";
+import { assertMenuVisible } from "@/lib/menuGuard";
 
 export const metadata: Metadata = {
   title: pagesConfig.calendar.metadata.title,
@@ -47,6 +48,7 @@ function monthKey(year: number, month: number) {
 }
 
 export default async function CalendarPage({ searchParams }: CalendarPageProps) {
+  await assertMenuVisible("calendar");
   const current = currentJakartaMonth();
   const { month: monthParam } = await searchParams;
   const selected = selectedMonth(monthParam, current);

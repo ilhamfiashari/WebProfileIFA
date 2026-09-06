@@ -10,6 +10,7 @@ import {
   getCertifications,
   getCourses,
   getEducation,
+  getMenuVisibility,
   getMyThesisProfile,
   getScheduleEvents,
   getSkills,
@@ -23,6 +24,7 @@ import { Icons } from "../_components/common/icons";
 import CourseCard from "../_components/courses/course-card";
 import SkillsCard from "../_components/skills/skills-card";
 import { Button, buttonVariants } from "../_components/ui/button";
+import { isMenuVisible } from "../_config/routes";
 import { pagesConfig } from "../_config/pages";
 import { siteConfig } from "../_config/site";
 import { getFeaturedBlogs } from "../_lib/blogs";
@@ -90,6 +92,7 @@ export default async function IndexPage() {
     adminUser,
     adminToken,
     currentUser,
+    visibility,
   ] = await Promise.all([
     getFeaturedBlogs(),
     getEducation(),
@@ -101,6 +104,7 @@ export default async function IndexPage() {
     getAdminUser(),
     getAdminToken(),
     getCurrentUser(),
+    getMenuVisibility(),
   ]);
   const thesisStudents = adminUser && adminToken ? await listAllThesisStudents(adminToken) : [];
   const isThesisStudent =
@@ -162,24 +166,28 @@ export default async function IndexPage() {
           </div>
 
           <div className="flex flex-col mt-10 items-center justify-center sm:flex-row sm:space-x-4 gap-3">
-            <AnimatedText delay={0.6}>
-              <Link
-                href="/contact"
-                className={cn(buttonVariants({ size: "lg" }))}
-                aria-label="Contact Ilham Firman Ashari"
-              >
-                <Icons.contact className="w-4 h-4 mr-2" /> Contact
-              </Link>
-            </AnimatedText>
-            <AnimatedText delay={0.8}>
-              <Link
-                href="/projects"
-                className={cn(buttonVariants({ variant: "outline", size: "lg" }))}
-                aria-label="View projects"
-              >
-                <Icons.work className="w-4 h-4 mr-2" /> Projects
-              </Link>
-            </AnimatedText>
+            {isMenuVisible(visibility, "contact") && (
+              <AnimatedText delay={0.6}>
+                <Link
+                  href="/contact"
+                  className={cn(buttonVariants({ size: "lg" }))}
+                  aria-label="Contact Ilham Firman Ashari"
+                >
+                  <Icons.contact className="w-4 h-4 mr-2" /> Contact
+                </Link>
+              </AnimatedText>
+            )}
+            {isMenuVisible(visibility, "projects") && (
+              <AnimatedText delay={0.8}>
+                <Link
+                  href="/projects"
+                  className={cn(buttonVariants({ variant: "outline", size: "lg" }))}
+                  aria-label="View projects"
+                >
+                  <Icons.work className="w-4 h-4 mr-2" /> Projects
+                </Link>
+              </AnimatedText>
+            )}
           </div>
           <AnimatedText delay={1.2} className="absolute inset-x-0 bottom-6 flex justify-center">
             <Icons.chevronDown className="h-6 w-6" />
@@ -188,221 +196,239 @@ export default async function IndexPage() {
       </section>
 
       {/* 1. Education */}
-      <AnimatedSection
-        direction="up"
-        className="container space-y-6 py-10 mt-6 mb-14"
-        id="education"
-      >
-        <SectionHeading
-          title={pagesConfig.education.title}
-          description={pagesConfig.education.description}
-        />
-        <div className="mx-auto max-w-2xl space-y-4">
-          {education.map((item, index) => (
-            <AnimatedSection key={item.id} delay={0.1 * (index + 1)} direction="up">
-              <div className="flex items-start gap-4 p-4 sm:p-6 bg-background border border-border rounded-lg">
-                <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-lg border border-border bg-primary/10 text-primary">
-                  <Icons.education className="h-5 w-5 sm:h-6 sm:w-6" />
+      {isMenuVisible(visibility, "education") && (
+        <AnimatedSection
+          direction="up"
+          className="container space-y-6 py-10 mt-6 mb-14"
+          id="education"
+        >
+          <SectionHeading
+            title={pagesConfig.education.title}
+            description={pagesConfig.education.description}
+          />
+          <div className="mx-auto max-w-2xl space-y-4">
+            {education.map((item, index) => (
+              <AnimatedSection key={item.id} delay={0.1 * (index + 1)} direction="up">
+                <div className="flex items-start gap-4 p-4 sm:p-6 bg-background border border-border rounded-lg">
+                  <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-lg border border-border bg-primary/10 text-primary">
+                    <Icons.education className="h-5 w-5 sm:h-6 sm:w-6" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-base sm:text-lg font-bold text-foreground">
+                      {item.institution}
+                    </h3>
+                    <p className="text-sm font-medium text-muted-foreground">
+                      {item.degree} — {item.field}
+                    </p>
+                    <p className="text-sm text-muted-foreground">{item.location}</p>
+                  </div>
                 </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-base sm:text-lg font-bold text-foreground">
-                    {item.institution}
-                  </h3>
-                  <p className="text-sm font-medium text-muted-foreground">
-                    {item.degree} — {item.field}
-                  </p>
-                  <p className="text-sm text-muted-foreground">{item.location}</p>
-                </div>
-              </div>
-            </AnimatedSection>
-          ))}
-        </div>
-        <ViewAllButton href="/education" />
-      </AnimatedSection>
+              </AnimatedSection>
+            ))}
+          </div>
+          <ViewAllButton href="/education" />
+        </AnimatedSection>
+      )}
 
       {/* 2. Course */}
-      <AnimatedSection
-        direction="up"
-        className="container space-y-6 bg-muted py-10 my-14"
-        id="courses"
-      >
-        <SectionHeading
-          title={pagesConfig.courses.title}
-          description={pagesConfig.courses.description}
-        />
-        {featuredCourses.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-6 text-center">
-            <Icons.course className="h-8 w-8 mb-3 text-muted-foreground" />
-            <p className="text-muted-foreground text-sm">Course list coming soon.</p>
-          </div>
-        ) : (
-          <div className="mx-auto grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {featuredCourses.map((course, index) => (
-              <AnimatedSection key={course.id} delay={0.1 * (index + 1)} direction="up">
-                <CourseCard course={course} />
-              </AnimatedSection>
-            ))}
-          </div>
-        )}
-        <ViewAllButton href="/courses" />
-      </AnimatedSection>
+      {isMenuVisible(visibility, "courses") && (
+        <AnimatedSection
+          direction="up"
+          className="container space-y-6 bg-muted py-10 my-14"
+          id="courses"
+        >
+          <SectionHeading
+            title={pagesConfig.courses.title}
+            description={pagesConfig.courses.description}
+          />
+          {featuredCourses.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-6 text-center">
+              <Icons.course className="h-8 w-8 mb-3 text-muted-foreground" />
+              <p className="text-muted-foreground text-sm">Course list coming soon.</p>
+            </div>
+          ) : (
+            <div className="mx-auto grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {featuredCourses.map((course, index) => (
+                <AnimatedSection key={course.id} delay={0.1 * (index + 1)} direction="up">
+                  <CourseCard course={course} />
+                </AnimatedSection>
+              ))}
+            </div>
+          )}
+          <ViewAllButton href="/courses" />
+        </AnimatedSection>
+      )}
 
       {/* 3. Calendar */}
-      <AnimatedSection direction="up" className="container space-y-6 py-10 my-14" id="calendar">
-        <SectionHeading
-          title={pagesConfig.calendar.title}
-          description={pagesConfig.calendar.description}
-        />
-        <MonthlyCalendar
-          year={calendarMonth.year}
-          month={calendarMonth.month}
-          events={calendarEvents}
-          currentMonthKey={`${calendarMonth.year}-${String(calendarMonth.month).padStart(2, "0")}`}
-          connected={calendar.status === "ready"}
-          isAdmin={Boolean(adminUser)}
-          thesisStudents={thesisStudents}
-          currentUserEmail={currentUser?.email ?? null}
-          isThesisStudent={isThesisStudent}
-        />
-        <AnimatedText delay={0.4} className="flex justify-center">
-          <Link href="/calendar">
-            <Button variant="outline" className="rounded-xl">
-              <Icons.calendar className="mr-2 h-4 w-4" /> View Calendar
-            </Button>
-          </Link>
-        </AnimatedText>
-      </AnimatedSection>
+      {isMenuVisible(visibility, "calendar") && (
+        <AnimatedSection direction="up" className="container space-y-6 py-10 my-14" id="calendar">
+          <SectionHeading
+            title={pagesConfig.calendar.title}
+            description={pagesConfig.calendar.description}
+          />
+          <MonthlyCalendar
+            year={calendarMonth.year}
+            month={calendarMonth.month}
+            events={calendarEvents}
+            currentMonthKey={`${calendarMonth.year}-${String(calendarMonth.month).padStart(2, "0")}`}
+            connected={calendar.status === "ready"}
+            isAdmin={Boolean(adminUser)}
+            thesisStudents={thesisStudents}
+            currentUserEmail={currentUser?.email ?? null}
+            isThesisStudent={isThesisStudent}
+          />
+          <AnimatedText delay={0.4} className="flex justify-center">
+            <Link href="/calendar">
+              <Button variant="outline" className="rounded-xl">
+                <Icons.calendar className="mr-2 h-4 w-4" /> View Calendar
+              </Button>
+            </Link>
+          </AnimatedText>
+        </AnimatedSection>
+      )}
 
       {/* 4. Skills */}
-      <AnimatedSection
-        direction="up"
-        className="container space-y-6 bg-muted py-10 my-14"
-        id="skills"
-      >
-        <SectionHeading
-          title={pagesConfig.skills.title}
-          description={pagesConfig.skills.description}
-        />
-        <SkillsCard skills={featuredSkills} />
-        <ViewAllButton href="/skills" />
-      </AnimatedSection>
+      {isMenuVisible(visibility, "skills") && (
+        <AnimatedSection
+          direction="up"
+          className="container space-y-6 bg-muted py-10 my-14"
+          id="skills"
+        >
+          <SectionHeading
+            title={pagesConfig.skills.title}
+            description={pagesConfig.skills.description}
+          />
+          <SkillsCard skills={featuredSkills} />
+          <ViewAllButton href="/skills" />
+        </AnimatedSection>
+      )}
 
       {/* 5. Projects */}
-      <AnimatedSection direction="up" className="container space-y-6 py-10 my-14" id="projects">
-        <SectionHeading
-          title={pagesConfig.projects.title}
-          description={pagesConfig.projects.description}
-        />
-        <AnimatedSection delay={0.2} direction="up">
-          <div className="mx-auto flex max-w-xl flex-col items-center gap-3 rounded-2xl border border-border bg-background px-6 py-12 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-              <Icons.work className="h-6 w-6" />
+      {isMenuVisible(visibility, "projects") && (
+        <AnimatedSection direction="up" className="container space-y-6 py-10 my-14" id="projects">
+          <SectionHeading
+            title={pagesConfig.projects.title}
+            description={pagesConfig.projects.description}
+          />
+          <AnimatedSection delay={0.2} direction="up">
+            <div className="mx-auto flex max-w-xl flex-col items-center gap-3 rounded-2xl border border-border bg-background px-6 py-12 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <Icons.work className="h-6 w-6" />
+              </div>
+              <h3 className="text-2xl font-bold text-foreground">Coming Soon</h3>
+              <p className="text-muted-foreground">
+                Project details are being prepared and will be available soon.
+              </p>
             </div>
-            <h3 className="text-2xl font-bold text-foreground">Coming Soon</h3>
-            <p className="text-muted-foreground">
-              Project details are being prepared and will be available soon.
-            </p>
-          </div>
+          </AnimatedSection>
         </AnimatedSection>
-      </AnimatedSection>
+      )}
 
       {/* 6. Blogs */}
-      <AnimatedSection
-        direction="up"
-        className="container space-y-6 bg-muted py-10 my-14"
-        id="blogs"
-      >
-        <SectionHeading
-          title={pagesConfig.blogs.title}
-          description={pagesConfig.blogs.description}
-        />
-        {featuredBlogs.length > 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 w-full items-stretch">
-            {featuredBlogs.map((blog, index) => (
-              <AnimatedSection
-                key={blog.slug}
-                delay={0.1 * (index + 1)}
-                direction="up"
-                className="h-full w-full min-w-0"
-              >
-                <BlogCard blog={blog} />
-              </AnimatedSection>
-            ))}
-          </div>
-        )}
-        <ViewAllButton href="/blogs" />
-      </AnimatedSection>
+      {isMenuVisible(visibility, "blogs") && (
+        <AnimatedSection
+          direction="up"
+          className="container space-y-6 bg-muted py-10 my-14"
+          id="blogs"
+        >
+          <SectionHeading
+            title={pagesConfig.blogs.title}
+            description={pagesConfig.blogs.description}
+          />
+          {featuredBlogs.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 w-full items-stretch">
+              {featuredBlogs.map((blog, index) => (
+                <AnimatedSection
+                  key={blog.slug}
+                  delay={0.1 * (index + 1)}
+                  direction="up"
+                  className="h-full w-full min-w-0"
+                >
+                  <BlogCard blog={blog} />
+                </AnimatedSection>
+              ))}
+            </div>
+          )}
+          <ViewAllButton href="/blogs" />
+        </AnimatedSection>
+      )}
 
       {/* 7. Experience */}
-      <AnimatedSection direction="up" className="container space-y-6 py-10 my-14" id="experience">
-        <SectionHeading
-          title={pagesConfig.experience.title}
-          description={pagesConfig.experience.description}
-        />
-        <AnimatedSection delay={0.2} direction="up">
-          <div className="mx-auto flex max-w-xl flex-col items-center gap-3 rounded-2xl border border-border bg-background px-6 py-12 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-              <Icons.work className="h-6 w-6" />
+      {isMenuVisible(visibility, "experience") && (
+        <AnimatedSection direction="up" className="container space-y-6 py-10 my-14" id="experience">
+          <SectionHeading
+            title={pagesConfig.experience.title}
+            description={pagesConfig.experience.description}
+          />
+          <AnimatedSection delay={0.2} direction="up">
+            <div className="mx-auto flex max-w-xl flex-col items-center gap-3 rounded-2xl border border-border bg-background px-6 py-12 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <Icons.work className="h-6 w-6" />
+              </div>
+              <h3 className="text-2xl font-bold text-foreground">Coming Soon</h3>
+              <p className="text-muted-foreground">
+                Experience details are being prepared and will be available soon.
+              </p>
             </div>
-            <h3 className="text-2xl font-bold text-foreground">Coming Soon</h3>
-            <p className="text-muted-foreground">
-              Experience details are being prepared and will be available soon.
-            </p>
-          </div>
+          </AnimatedSection>
         </AnimatedSection>
-      </AnimatedSection>
+      )}
 
       {/* 8. Certifications */}
-      <AnimatedSection
-        direction="up"
-        className="container space-y-6 bg-muted py-10 my-14"
-        id="certifications"
-      >
-        <SectionHeading
-          title={pagesConfig.certifications.title}
-          description={pagesConfig.certifications.description}
-        />
-        {certifications.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-6 text-center">
-            <Icons.certificate className="h-8 w-8 mb-3 text-muted-foreground" />
-            <p className="text-muted-foreground text-sm">Certifications coming soon.</p>
-          </div>
-        ) : (
-          <div className="mx-auto grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {certifications.slice(0, 3).map((cert, index) => (
-              <AnimatedSection key={cert.id} delay={0.1 * (index + 1)} direction="up">
-                <div className="p-6 h-full bg-background border border-border rounded-lg flex flex-col gap-2">
-                  <Icons.certificate className="h-6 w-6 text-primary" />
-                  <h3 className="font-bold text-foreground">{cert.name}</h3>
-                  <p className="text-sm text-muted-foreground">
-                    {cert.issuer} · {cert.issueDate}
-                  </p>
-                </div>
-              </AnimatedSection>
-            ))}
-          </div>
-        )}
-        <ViewAllButton href="/certifications" />
-      </AnimatedSection>
+      {isMenuVisible(visibility, "certifications") && (
+        <AnimatedSection
+          direction="up"
+          className="container space-y-6 bg-muted py-10 my-14"
+          id="certifications"
+        >
+          <SectionHeading
+            title={pagesConfig.certifications.title}
+            description={pagesConfig.certifications.description}
+          />
+          {certifications.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-6 text-center">
+              <Icons.certificate className="h-8 w-8 mb-3 text-muted-foreground" />
+              <p className="text-muted-foreground text-sm">Certifications coming soon.</p>
+            </div>
+          ) : (
+            <div className="mx-auto grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {certifications.slice(0, 3).map((cert, index) => (
+                <AnimatedSection key={cert.id} delay={0.1 * (index + 1)} direction="up">
+                  <div className="p-6 h-full bg-background border border-border rounded-lg flex flex-col gap-2">
+                    <Icons.certificate className="h-6 w-6 text-primary" />
+                    <h3 className="font-bold text-foreground">{cert.name}</h3>
+                    <p className="text-sm text-muted-foreground">
+                      {cert.issuer} · {cert.issueDate}
+                    </p>
+                  </div>
+                </AnimatedSection>
+              ))}
+            </div>
+          )}
+          <ViewAllButton href="/certifications" />
+        </AnimatedSection>
+      )}
 
       {/* 9. Contact */}
-      <AnimatedSection
-        direction="up"
-        className="container space-y-6 py-14 my-14 text-center"
-        id="contact"
-      >
-        <SectionHeading
-          title={pagesConfig.contact.title}
-          description={pagesConfig.contact.description}
-        />
-        <AnimatedText delay={0.3} className="flex justify-center">
-          <Link href="/contact">
-            <Button className="rounded-xl">
-              <Icons.contact className="mr-2 h-4 w-4" /> Get in Touch
-            </Button>
-          </Link>
-        </AnimatedText>
-      </AnimatedSection>
+      {isMenuVisible(visibility, "contact") && (
+        <AnimatedSection
+          direction="up"
+          className="container space-y-6 py-14 my-14 text-center"
+          id="contact"
+        >
+          <SectionHeading
+            title={pagesConfig.contact.title}
+            description={pagesConfig.contact.description}
+          />
+          <AnimatedText delay={0.3} className="flex justify-center">
+            <Link href="/contact">
+              <Button className="rounded-xl">
+                <Icons.contact className="mr-2 h-4 w-4" /> Get in Touch
+              </Button>
+            </Link>
+          </AnimatedText>
+        </AnimatedSection>
+      )}
     </ClientPageWrapper>
   );
 }

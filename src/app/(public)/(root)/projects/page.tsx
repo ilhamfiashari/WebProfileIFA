@@ -3,13 +3,15 @@ import type { Metadata } from "next";
 import { Icons } from "../../_components/common/icons";
 import PageContainer from "../../_components/common/page-container";
 import { pagesConfig } from "../../_config/pages";
+import { assertMenuVisible } from "@/lib/menuGuard";
 
 export const metadata: Metadata = {
   title: pagesConfig.projects.metadata.title,
   description: pagesConfig.projects.metadata.description,
 };
 
-export default function ProjectsPage() {
+export default async function ProjectsPage() {
+  await assertMenuVisible("projects");
   return (
     <PageContainer
       title={pagesConfig.projects.title}

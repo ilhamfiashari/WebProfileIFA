@@ -308,6 +308,15 @@ export type ScheduleEventsResult = {
   failed: boolean;
 };
 
+/** Which public nav sections are currently visible/reachable — keys match
+ * routesConfig's `key` field and the backend's MENU_KEYS. Missing/failed
+ * fetch defaults every key to visible so a backend hiccup never hides the
+ * whole site. */
+export async function getMenuVisibility(): Promise<Record<string, boolean>> {
+  const data = await apiFetch<Record<string, boolean>>("/site-settings/menu-visibility");
+  return data || {};
+}
+
 export async function getScheduleEvents(
   year: number,
   month: number,

@@ -381,6 +381,7 @@ export type ThesisDashboardSummary = {
   followUpCount: number;
   newDocumentsCount: number;
   readyForDefenseCount: number;
+  readyForProposalCount: number;
   weekSchedule: {
     bookingId: string;
     date: string;
@@ -460,4 +461,10 @@ export function listSiteUsers(token: string) {
 
 export function getSiteUsersSummary(token: string) {
   return adminGet<SiteUsersSummary>(token, "/site-users/summary");
+}
+
+export function getMenuVisibility(token: string) {
+  return adminGet<Record<string, boolean>>(token, "/site-settings/menu-visibility").then(
+    (r) => r ?? {},
+  );
 }

@@ -4,13 +4,15 @@ import PageContainer from "../../_components/common/page-container";
 import { Icons } from "../../_components/common/icons";
 import { ContactForm } from "../../_components/forms/contact-form";
 import { pagesConfig } from "../../_config/pages";
+import { assertMenuVisible } from "@/lib/menuGuard";
 
 export const metadata: Metadata = {
   title: pagesConfig.contact.metadata.title,
   description: pagesConfig.contact.metadata.description,
 };
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  await assertMenuVisible("contact");
   return (
     <PageContainer title={pagesConfig.contact.title} description={pagesConfig.contact.description}>
       <section className="mx-auto grid max-w-6xl overflow-hidden rounded-2xl border border-border bg-background shadow-sm lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)]">
@@ -44,7 +46,7 @@ export default function ContactPage() {
           </div>
         </div>
 
-        <div className="relative min-h-[360px] bg-muted lg:min-h-[500px]">
+        <div className="relative min-h-90 bg-muted lg:min-h-125">
           <iframe
             title="Lokasi Gedung D Institut Teknologi Sumatera"
             src="https://www.google.com/maps?q=Gedung+D+ITERA&output=embed"
