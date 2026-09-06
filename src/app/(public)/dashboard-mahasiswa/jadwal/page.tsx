@@ -99,6 +99,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
 
   const bookedDates = new Set(bookings.map((booking) => booking.date));
   const bookingIdByDate = new Map(bookings.map((booking) => [booking.date, booking.bookingId]));
+  const bookingOrderByDate = new Map(bookings.map((booking) => [booking.date, booking.order]));
   const prev = shiftMonth(selected.year, selected.month, -1);
   const next = shiftMonth(selected.year, selected.month, 1);
   const tabHref = (value: string) => `?tab=${value}&month=${monthKey(selected.year, selected.month)}`;
@@ -188,6 +189,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                   <th className="px-4 py-3">Tanggal</th>
                   <th className="px-4 py-3">Waktu</th>
                   <th className="px-4 py-3">Kuota</th>
+                  <th className="px-4 py-3">Urutan</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Aksi</th>
                 </tr>
@@ -195,7 +197,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
               <tbody>
                 {bimbinganEvents.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
+                    <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
                       Tidak ada jadwal bimbingan bulan ini.
                     </td>
                   </tr>
@@ -207,6 +209,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                     const full = event.quota != null && bookedCount >= event.quota;
                     const alreadyBooked = bookedDates.has(dateKey);
                     const bookingId = bookingIdByDate.get(dateKey);
+                    const bookingOrder = bookingOrderByDate.get(dateKey);
                     const isPast = dateKey < todayKey;
                     const daysAhead = Math.round(
                       (new Date(`${dateKey}T00:00:00Z`).getTime() -
@@ -223,6 +226,19 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                         <td className="px-4 py-3 text-muted-foreground">{timeLabel}</td>
                         <td className="px-4 py-3 text-muted-foreground">
                           {bookedCount}/{event.quota}
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground">
+                          {alreadyBooked && bookingOrder != null ? (
+                            <span className="font-medium text-foreground">
+                              Ke-{bookingOrder} dari {event.quota}
+                            </span>
+                          ) : full || isPast || tooFarAhead ? (
+                            "-"
+                          ) : (
+                            <span className="italic">
+                              Ke-{bookedCount + 1} dari {event.quota} kalau pilih sekarang
+                            </span>
+                          )}
                         </td>
                         <td className="px-4 py-3">
                           {alreadyBooked ? (

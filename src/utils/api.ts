@@ -392,6 +392,8 @@ export type MyBooking = {
   location: string | null;
   className: string | null;
   noShowAt: string | null;
+  order: number;
+  quota: number | null;
 };
 
 export async function getMyThesisProfile(
