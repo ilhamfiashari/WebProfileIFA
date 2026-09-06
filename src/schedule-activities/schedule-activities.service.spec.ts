@@ -10,10 +10,13 @@ describe('ScheduleActivitiesService', () => {
     },
     scheduleBooking: {
       findMany: jest.fn(),
+      findFirst: jest.fn(),
       findUnique: jest.fn(),
       create: jest.fn(),
       delete: jest.fn(),
       deleteMany: jest.fn(),
+      count: jest.fn(),
+      updateMany: jest.fn(),
     },
     thesisStudent: {
       findUnique: jest.fn(),
@@ -24,7 +27,13 @@ describe('ScheduleActivitiesService', () => {
   };
   const service = new ScheduleActivitiesService(prisma as never);
 
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    // Sensible defaults for the no-show-lockout and weekly-limit checks in
+    // selfBook() — tests that care override these explicitly.
+    prisma.scheduleBooking.findFirst.mockResolvedValue(null);
+    prisma.scheduleBooking.count.mockResolvedValue(0);
+  });
 
   it('expands a Wednesday activity into exactly 16 weekly occurrences', async () => {
     prisma.scheduleActivity.findMany.mockResolvedValue([
@@ -351,6 +360,189 @@ describe('ScheduleActivitiesService', () => {
       service.selfBook('schedule-bimbingan-senin', '2026-09-07', 'siswa@example.com'),
     ).rejects.toThrow('Kuota sudah penuh');
     expect(prisma.scheduleBooking.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects self-booking a date already auto-cancelled for a no-show', async () => {
+    prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'student-9' });
+    prisma.scheduleActivity.findUnique.mockResolvedValue({ category: 'Bimbingan' });
+    prisma.scheduleBooking.findFirst.mockResolvedValue({ id: 'old-booking', noShowAt: new Date() });
+
+    await expect(
+      service.selfBook('schedule-bimbingan-senin', '2026-09-07', 'siswa@example.com'),
+    ).rejects.toThrow('sudah otomatis dibatalkan');
+    expect(prisma.scheduleBooking.create).not.toHaveBeenCalled();
+  });
+
+  it('does not apply the no-show lockout to a Seminar TA slot', async () => {
+    prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'student-9' });
+    prisma.scheduleActivity.findUnique.mockResolvedValue({
+      id: 'schedule-seminar',
+      category: 'Seminar TA',
+      quota: null,
+      exceptions: [],
+      bookings: [],
+    });
+    prisma.scheduleBooking.findFirst.mockResolvedValue({ id: 'old-booking', noShowAt: new Date() });
+    prisma.scheduleBooking.create.mockResolvedValue({ id: 'booking-seminar' });
+
+    await service.selfBook('schedule-seminar', '2026-09-07', 'siswa@example.com');
+
+    expect(prisma.scheduleBooking.create).toHaveBeenCalled();
+  });
+
+  it('does not apply the weekly limit to a Seminar TA slot', async () => {
+    prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'student-9' });
+    prisma.scheduleActivity.findUnique.mockResolvedValue({
+      id: 'schedule-seminar',
+      category: 'Seminar TA',
+      quota: null,
+      exceptions: [],
+      bookings: [],
+    });
+    prisma.scheduleBooking.count.mockResolvedValue(5); // already well past the Bimbingan-only limit
+    prisma.scheduleBooking.create.mockResolvedValue({ id: 'booking-seminar' });
+
+    await service.selfBook('schedule-seminar', '2026-09-07', 'siswa@example.com');
+
+    expect(prisma.scheduleBooking.create).toHaveBeenCalled();
+  });
+
+  it('rejects self-booking a 3rd slot within the same week', async () => {
+    prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'student-9' });
+    prisma.scheduleActivity.findUnique.mockResolvedValue({ category: 'Bimbingan' });
+    prisma.scheduleBooking.count.mockResolvedValue(2);
+
+    await expect(
+      service.selfBook('schedule-bimbingan-senin', '2026-09-07', 'siswa@example.com'),
+    ).rejects.toThrow('Maksimal 2 kali pemilihan jadwal');
+    expect(prisma.scheduleBooking.create).not.toHaveBeenCalled();
+  });
+
+  it('allows a 2nd self-booking within the same week', async () => {
+    prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'student-9' });
+    prisma.scheduleBooking.count.mockResolvedValue(1);
+    prisma.scheduleActivity.findUnique.mockResolvedValue({
+      id: 'schedule-bimbingan-senin',
+      category: 'Bimbingan',
+      quota: null,
+      exceptions: [],
+      bookings: [],
+    });
+    prisma.scheduleBooking.create.mockResolvedValue({ id: 'booking-9' });
+
+    await service.selfBook('schedule-bimbingan-senin', '2026-09-07', 'siswa@example.com');
+
+    expect(prisma.scheduleBooking.create).toHaveBeenCalled();
+  });
+
+  it('does not count a no-show booking toward the effective quota', async () => {
+    prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'student-9' });
+    prisma.scheduleActivity.findUnique.mockResolvedValue({
+      id: 'schedule-bimbingan-senin',
+      category: 'Bimbingan',
+      quota: 1,
+      exceptions: [],
+      bookings: [
+        { date: new Date('2026-09-07T00:00:00.000Z'), noShowAt: new Date('2026-09-07T05:00:00.000Z') },
+      ],
+    });
+    prisma.scheduleBooking.create.mockResolvedValue({ id: 'booking-9' });
+
+    await service.selfBook('schedule-bimbingan-senin', '2026-09-07', 'siswa@example.com');
+
+    expect(prisma.scheduleBooking.create).toHaveBeenCalled();
+  });
+
+  it('rejects cancelling a booking that has already been auto-cancelled as a no-show', async () => {
+    prisma.scheduleBooking.findUnique.mockResolvedValue({
+      id: 'booking-9',
+      thesisStudentId: 'student-9',
+      date: new Date('2026-09-07T00:00:00.000Z'),
+      noShowAt: new Date(),
+    });
+    prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'student-9', email: 'siswa@example.com' });
+
+    await expect(service.selfCancelBooking('booking-9', 'siswa@example.com')).rejects.toThrow(
+      'sudah otomatis dibatalkan',
+    );
+    expect(prisma.scheduleBooking.delete).not.toHaveBeenCalled();
+  });
+
+  describe('cancelOverdueNoShowBookings', () => {
+    it('marks a booking as no-show once past the 1-hour deadline with no riwayat', async () => {
+      prisma.scheduleBooking.findMany.mockResolvedValue([
+        {
+          id: 'booking-1',
+          thesisStudentId: 'student-1',
+          date: new Date('2020-01-06T00:00:00.000Z'),
+          scheduleActivity: { startTime: '09:00', exceptions: [] },
+        },
+      ]);
+      prisma.thesisProgress.findUnique.mockResolvedValue(null);
+
+      const count = await service.cancelOverdueNoShowBookings();
+
+      expect(count).toBe(1);
+      expect(prisma.scheduleBooking.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['booking-1'] } },
+        data: { noShowAt: expect.any(Date) },
+      });
+    });
+
+    it('does not mark a booking whose session is still more than 1 hour away', async () => {
+      const farFuture = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+      const dateKey = farFuture.toISOString().slice(0, 10);
+      prisma.scheduleBooking.findMany.mockResolvedValue([
+        {
+          id: 'booking-2',
+          thesisStudentId: 'student-2',
+          date: new Date(`${dateKey}T00:00:00.000Z`),
+          scheduleActivity: { startTime: '23:59', exceptions: [] },
+        },
+      ]);
+
+      const count = await service.cancelOverdueNoShowBookings();
+
+      expect(count).toBe(0);
+      expect(prisma.scheduleBooking.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('does not mark a booking that already has riwayat recorded', async () => {
+      prisma.scheduleBooking.findMany.mockResolvedValue([
+        {
+          id: 'booking-3',
+          thesisStudentId: 'student-3',
+          date: new Date('2020-01-06T00:00:00.000Z'),
+          scheduleActivity: { startTime: '09:00', exceptions: [] },
+        },
+      ]);
+      prisma.thesisProgress.findUnique.mockResolvedValue({ id: 'progress-3' });
+
+      const count = await service.cancelOverdueNoShowBookings();
+
+      expect(count).toBe(0);
+      expect(prisma.scheduleBooking.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('does not mark a booking whose occurrence was cancelled by an admin exception', async () => {
+      prisma.scheduleBooking.findMany.mockResolvedValue([
+        {
+          id: 'booking-4',
+          thesisStudentId: 'student-4',
+          date: new Date('2020-01-06T00:00:00.000Z'),
+          scheduleActivity: {
+            startTime: '09:00',
+            exceptions: [{ date: new Date('2020-01-06T00:00:00.000Z'), cancelled: true }],
+          },
+        },
+      ]);
+
+      const count = await service.cancelOverdueNoShowBookings();
+
+      expect(count).toBe(0);
+      expect(prisma.scheduleBooking.updateMany).not.toHaveBeenCalled();
+      expect(prisma.thesisProgress.findUnique).not.toHaveBeenCalled();
+    });
   });
 
   it('rejects a schedule whose end time is not after its start time', async () => {

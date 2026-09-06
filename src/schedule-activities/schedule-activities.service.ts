@@ -1,8 +1,10 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import type {
   ScheduleActivity,
   ScheduleBooking,
@@ -15,7 +17,17 @@ import { CreateScheduleExceptionDto } from './dto/create-schedule-exception.dto'
 import { UpdateScheduleActivityDto } from './dto/update-schedule-activity.dto';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
 const SELF_BOOK_WINDOW_DAYS = 7;
+// A student gets at most this many self-booked slots within the same
+// Monday-Sunday week — counts every row that still exists (active or
+// no-show), so a self-cancelled slot (deleted outright) frees the quota
+// back up but an auto-cancelled no-show does not.
+const SELF_BOOK_WEEKLY_LIMIT = 2;
+// If no riwayat has been submitted for the date by this many hours before
+// the session's start, the booking is auto-cancelled and that date is
+// locked out from further self-booking/progress for this student.
+const NO_SHOW_DEADLINE_HOURS = 1;
 
 type ScheduleOccurrence = {
   id: string;
@@ -54,9 +66,95 @@ function effectiveQuota(
   return exception?.quota ?? activity.quota;
 }
 
+function effectiveStartTime(
+  activity: Pick<ScheduleActivity, 'startTime'>,
+  exception: Pick<ScheduleException, 'startTime'> | undefined,
+) {
+  return exception?.startTime ?? activity.startTime;
+}
+
+/** The occurrence's real wall-clock start, as a UTC instant — bookings
+ * store the calendar date at UTC midnight, but the activity's time-of-day
+ * is a WIB (+07:00) wall-clock string, so the two must be combined here
+ * rather than compared separately. */
+function occurrenceStartInstant(day: Date, startTime: string) {
+  return new Date(`${dateKey(day)}T${startTime}:00+07:00`);
+}
+
+/** Monday 00:00 (UTC) through the following Monday 00:00 (UTC, exclusive)
+ * containing `day` — `day` is already normalized to UTC midnight. */
+function weekRange(day: Date) {
+  const dow = isoDayOfWeek(day);
+  const start = new Date(day.getTime() - (dow - 1) * DAY_MS);
+  const end = new Date(start.getTime() + 7 * DAY_MS);
+  return { start, end };
+}
+
 @Injectable()
 export class ScheduleActivitiesService {
+  private readonly logger = new Logger(ScheduleActivitiesService.name);
+
   constructor(private prisma: PrismaService) {}
+
+  @Cron(CronExpression.EVERY_5_MINUTES)
+  async autoCancelNoShowBookings() {
+    try {
+      const cancelled = await this.cancelOverdueNoShowBookings();
+      if (cancelled > 0) {
+        this.logger.log(`Auto-cancelled ${cancelled} booking(s) with no riwayat submitted in time.`);
+      }
+    } catch (error) {
+      this.logger.error('Failed to run no-show auto-cancel sweep', error as Error);
+    }
+  }
+
+  /** Marks (never deletes) any Bimbingan booking whose session starts
+   * within NO_SHOW_DEADLINE_HOURS and has no riwayat recorded for that date
+   * yet. Scoped to Bimbingan only — a Seminar TA slot is a one-off defense
+   * with no riwayat concept, so it's never eligible for this. Marking
+   * rather than deleting keeps the unique constraint in place so the same
+   * date can't just be re-booked to dodge the deadline. */
+  async cancelOverdueNoShowBookings(): Promise<number> {
+    const now = new Date();
+    const candidates = await this.prisma.scheduleBooking.findMany({
+      where: { noShowAt: null, scheduleActivity: { category: 'Bimbingan' } },
+      include: { scheduleActivity: { include: { exceptions: true } } },
+    });
+
+    const dueIds: string[] = [];
+    for (const booking of candidates) {
+      const activity = booking.scheduleActivity;
+      const bookingDateKey = dateKey(booking.date);
+      const exception = activity.exceptions.find(
+        (item) => dateKey(item.date) === bookingDateKey,
+      );
+      if (exception?.cancelled) continue; // admin already cancelled this occurrence
+
+      const startTime = effectiveStartTime(activity, exception);
+      const deadline = new Date(
+        occurrenceStartInstant(booking.date, startTime).getTime() -
+          NO_SHOW_DEADLINE_HOURS * HOUR_MS,
+      );
+      if (now < deadline) continue;
+
+      const progress = await this.prisma.thesisProgress.findUnique({
+        where: {
+          thesisStudentId_date: { thesisStudentId: booking.thesisStudentId, date: booking.date },
+        },
+      });
+      if (progress) continue;
+
+      dueIds.push(booking.id);
+    }
+
+    if (dueIds.length > 0) {
+      await this.prisma.scheduleBooking.updateMany({
+        where: { id: { in: dueIds } },
+        data: { noShowAt: now },
+      });
+    }
+    return dueIds.length;
+  }
 
   findAll() {
     return this.prisma.scheduleActivity.findMany({
@@ -177,7 +275,7 @@ export class ScheduleActivitiesService {
     const quota = effectiveQuota(activity, exception);
     if (quota !== null) {
       const bookedCount = activity.bookings.filter(
-        (booking) => dateKey(booking.date) === dayKeyStr,
+        (booking) => dateKey(booking.date) === dayKeyStr && !booking.noShowAt,
       ).length;
       if (bookedCount >= quota) {
         throw new BadRequestException('Kuota sudah penuh');
@@ -246,6 +344,52 @@ export class ScheduleActivitiesService {
       );
     }
 
+    const activity = await this.prisma.scheduleActivity.findUnique({
+      where: { id: activityId },
+      select: { category: true },
+    });
+    if (!activity) {
+      throw new NotFoundException(`Schedule activity "${activityId}" not found`);
+    }
+
+    // The no-show auto-cancel and weekly-cadence limit exist specifically
+    // for routine Bimbingan sessions, which require a riwayat submission
+    // every time — a Seminar TA slot is a one-off defense with no riwayat
+    // concept, so neither rule makes sense to apply to it.
+    if (activity.category === 'Bimbingan') {
+      // Once a Bimbingan slot on this date has already been auto-cancelled
+      // for not submitting riwayat in time, that date is locked out for the
+      // rest of the day — re-booking would just let a student dodge the
+      // consequence by trying again.
+      const noShowThisDate = await this.prisma.scheduleBooking.findFirst({
+        where: {
+          thesisStudentId: student.id,
+          date: day,
+          noShowAt: { not: null },
+          scheduleActivity: { category: 'Bimbingan' },
+        },
+      });
+      if (noShowThisDate) {
+        throw new BadRequestException(
+          'Jadwal bimbingan pada tanggal ini sudah otomatis dibatalkan karena riwayat tidak diisi tepat waktu. Pilih tanggal lain.',
+        );
+      }
+
+      const { start: weekStart, end: weekEnd } = weekRange(day);
+      const weeklyCount = await this.prisma.scheduleBooking.count({
+        where: {
+          thesisStudentId: student.id,
+          date: { gte: weekStart, lt: weekEnd },
+          scheduleActivity: { category: 'Bimbingan' },
+        },
+      });
+      if (weeklyCount >= SELF_BOOK_WEEKLY_LIMIT) {
+        throw new BadRequestException(
+          `Maksimal ${SELF_BOOK_WEEKLY_LIMIT} kali pemilihan jadwal bimbingan dalam 1 minggu yang sama.`,
+        );
+      }
+    }
+
     return this.addBooking(activityId, {
       date,
       thesisStudentId: student.id,
@@ -286,6 +430,7 @@ export class ScheduleActivitiesService {
         endTime: exception?.endTime ?? activity.endTime,
         location: exception?.location ?? activity.location,
         className: exception?.className ?? activity.className,
+        noShowAt: booking.noShowAt ? booking.noShowAt.toISOString() : null,
       };
     });
   }
@@ -301,6 +446,12 @@ export class ScheduleActivitiesService {
     ]);
     if (!booking || !student || booking.thesisStudentId !== student.id) {
       throw new NotFoundException(`Booking "${bookingId}" not found`);
+    }
+
+    if (booking.noShowAt) {
+      throw new BadRequestException(
+        'Jadwal ini sudah otomatis dibatalkan dan tidak perlu dibatalkan lagi.',
+      );
     }
 
     // Once progress has been recorded for this date, the session already
@@ -382,6 +533,7 @@ export class ScheduleActivitiesService {
     );
     const bookedCountByDate = new Map<string, number>();
     for (const booking of activity.bookings) {
+      if (booking.noShowAt) continue;
       const key = dateKey(booking.date);
       bookedCountByDate.set(key, (bookedCountByDate.get(key) ?? 0) + 1);
     }

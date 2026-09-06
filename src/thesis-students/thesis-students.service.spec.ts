@@ -42,6 +42,7 @@ describe('ThesisStudentsService', () => {
   const mailer = {
     notifyAdminNewProgress: jest.fn().mockResolvedValue(undefined),
     notifyStudentReviewed: jest.fn().mockResolvedValue(undefined),
+    notifyStudentNoActivity: jest.fn().mockResolvedValue(undefined),
   };
   const service = new ThesisStudentsService(prisma as never, mailer as never);
 
@@ -280,6 +281,17 @@ describe('ThesisStudentsService', () => {
     await expect(
       service.addProgress('x1', { email: 'budi@example.com', date: '2026-09-16' }),
     ).rejects.toThrow('belum terdaftar sebagai jadwal bimbingan');
+    expect(prisma.thesisProgress.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects adding progress for a date whose booking was auto-cancelled as a no-show', async () => {
+    prisma.scheduleBooking.findFirst
+      .mockResolvedValueOnce(null) // no active booking
+      .mockResolvedValueOnce({ id: 'booking-1', noShowAt: new Date() }); // but a no-show one exists
+
+    await expect(
+      service.addProgress('x1', { email: 'budi@example.com', date: '2026-09-16' }),
+    ).rejects.toThrow('sudah otomatis dibatalkan');
     expect(prisma.thesisProgress.create).not.toHaveBeenCalled();
   });
 
@@ -774,6 +786,62 @@ describe('ThesisStudentsService', () => {
       expect(result.bimbinganCount).toBe(0);
       expect(result.needsAttention).toBe(true);
       expect(result.attentionStatus).toBe('Terlambat');
+    });
+  });
+
+  describe('checkAndSendNoActivityReminders', () => {
+    it('emails and marks a student with zero progress registered over 8 weeks ago', async () => {
+      const importedAt = new Date(Date.now() - 70 * 24 * 60 * 60 * 1000);
+      prisma.thesisStudent.findMany.mockResolvedValue([
+        {
+          id: 's1',
+          nim: '1',
+          name: 'Budi',
+          email: 'budi@student.itera.ac.id',
+          createdAt: importedAt,
+        },
+      ]);
+
+      const count = await service.checkAndSendNoActivityReminders();
+
+      expect(count).toBe(1);
+      expect(mailer.notifyStudentNoActivity).toHaveBeenCalledWith({
+        to: 'budi@student.itera.ac.id',
+        studentName: 'Budi',
+        weeksSinceImport: 10,
+      });
+      expect(prisma.thesisStudent.update).toHaveBeenCalledWith({
+        where: { id: 's1' },
+        data: { lastNoActivityReminderAt: expect.any(Date) },
+      });
+    });
+
+    it('excludes students who already have at least one progress entry', async () => {
+      // The `progressEntries: { none: {} }` filter is what does this in
+      // real Prisma — this test locks in that the query is actually built
+      // with that filter, since a mocked findMany can't enforce it itself.
+      await service.checkAndSendNoActivityReminders();
+
+      expect(prisma.thesisStudent.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ progressEntries: { none: {} } }),
+        }),
+      );
+    });
+
+    it('queries for students never reminded or last reminded over 7 days ago', async () => {
+      // The `OR` clause is what Prisma uses to exclude a student who was
+      // already emailed within the last 7 days — assert it's built with
+      // the right shape rather than re-implementing Prisma's filtering.
+      prisma.thesisStudent.findMany.mockResolvedValue([]);
+
+      await service.checkAndSendNoActivityReminders();
+
+      const callArgs = prisma.thesisStudent.findMany.mock.calls[0][0];
+      expect(callArgs.where.OR).toEqual([
+        { lastNoActivityReminderAt: null },
+        { lastNoActivityReminderAt: { lte: expect.any(Date) } },
+      ]);
     });
   });
 });

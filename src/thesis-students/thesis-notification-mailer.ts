@@ -11,11 +11,11 @@ function requiredEnvironment(name: string): string {
 
 // Same FRONTEND_URL used for the admin password-reset link — points at
 // localhost in dev, the real domain in production.
-function dashboardUrl(): string | null {
+function dashboardUrl(path = '/dashboard-mahasiswa'): string | null {
   const baseUrl = process.env.FRONTEND_URL?.trim();
   if (!baseUrl) return null;
   try {
-    return new URL('/dashboard-mahasiswa', baseUrl).toString();
+    return new URL(path, baseUrl).toString();
   } catch {
     return null;
   }
@@ -135,6 +135,51 @@ export class ThesisNotificationMailer {
       });
     } catch (error) {
       this.logger.warn(`Failed to send review notification: ${(error as Error).message}`);
+    }
+  }
+
+  async notifyStudentNoActivity(params: {
+    to: string;
+    studentName: string;
+    weeksSinceImport: number;
+  }): Promise<void> {
+    try {
+      const from = requiredEnvironment('SMTP_FROM');
+      const url = dashboardUrl('/dashboard-mahasiswa/jadwal');
+      await this.transporter().sendMail({
+        from,
+        to: params.to,
+        subject: 'Pengingat: belum ada bimbingan tercatat',
+        text: [
+          `Halo ${params.studentName},`,
+          '',
+          `Sudah ${params.weeksSinceImport} minggu sejak kamu terdaftar sebagai mahasiswa bimbingan, tapi belum ada riwayat bimbingan yang tercatat.`,
+          'Segera daftarkan jadwal bimbingan dan temui dosen pembimbing.',
+          '',
+          url ? `Daftar jadwal bimbingan di sini: ${url}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        html: `
+          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            <h2 style="margin-bottom:8px">Belum ada bimbingan tercatat</h2>
+            <p>Halo ${params.studentName},</p>
+            <p>Sudah <strong>${params.weeksSinceImport} minggu</strong> sejak kamu terdaftar sebagai mahasiswa bimbingan, tapi belum ada riwayat bimbingan yang tercatat.</p>
+            <p>Segera daftarkan jadwal bimbingan dan temui dosen pembimbing.</p>
+            ${
+              url
+                ? `<p style="margin:24px 0">
+                    <a href="${url}" style="background:#101828;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">
+                      Daftar Jadwal Bimbingan
+                    </a>
+                  </p>`
+                : ''
+            }
+          </div>
+        `,
+      });
+    } catch (error) {
+      this.logger.warn(`Failed to send no-activity reminder: ${(error as Error).message}`);
     }
   }
 }

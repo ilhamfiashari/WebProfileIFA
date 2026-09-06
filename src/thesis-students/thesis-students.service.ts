@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import { extname } from 'path';
 import { writeFileSync } from 'fs';
 import ExcelJS from 'exceljs';
@@ -30,6 +31,11 @@ const NO_PROGRESS_WINDOW_DAYS = 60;
 const NO_PROGRESS_MAX_COUNT = 2;
 const NO_PROGRESS_MAX_PERCENT = 20;
 const NEW_DOCUMENT_WINDOW_DAYS = 7;
+// A student who's had zero bimbingan at all 8 weeks after being
+// registered/imported gets a reminder email, repeated every 7 days
+// thereafter until they finally submit their first progress entry.
+const NO_ACTIVITY_REMINDER_WEEKS = 8;
+const NO_ACTIVITY_REMINDER_REPEAT_DAYS = 7;
 
 const CHAPTER_WEIGHT = new Map<string, number>(
   THESIS_DOCUMENT_CATEGORIES.map((category, index) => [category, (index + 1) * 20]),
@@ -97,10 +103,66 @@ function cellToString(value: ExcelJS.CellValue): string {
 
 @Injectable()
 export class ThesisStudentsService {
+  private readonly logger = new Logger(ThesisStudentsService.name);
+
   constructor(
     private prisma: PrismaService,
     private mailer: ThesisNotificationMailer,
   ) {}
+
+  @Cron(CronExpression.EVERY_DAY_AT_8AM)
+  async sendNoActivityReminders() {
+    try {
+      const sent = await this.checkAndSendNoActivityReminders();
+      if (sent > 0) {
+        this.logger.log(`Sent ${sent} no-activity reminder email(s).`);
+      }
+    } catch (error) {
+      this.logger.error('Failed to run no-activity reminder sweep', error as Error);
+    }
+  }
+
+  /** Students registered at least NO_ACTIVITY_REMINDER_WEEKS ago who have
+   * never once submitted a progress entry get a reminder email, repeated
+   * every NO_ACTIVITY_REMINDER_REPEAT_DAYS until their first ThesisProgress
+   * row exists — at which point the `progressEntries: { none: {} }` filter
+   * excludes them and reminders stop on their own, no extra bookkeeping. */
+  async checkAndSendNoActivityReminders(): Promise<number> {
+    const now = new Date();
+    const importCutoff = new Date(now.getTime() - NO_ACTIVITY_REMINDER_WEEKS * 7 * DAY_MS);
+    const reminderCutoff = new Date(now.getTime() - NO_ACTIVITY_REMINDER_REPEAT_DAYS * DAY_MS);
+
+    const candidates = await this.prisma.thesisStudent.findMany({
+      where: {
+        createdAt: { lte: importCutoff },
+        email: { not: null },
+        progressEntries: { none: {} },
+        OR: [
+          { lastNoActivityReminderAt: null },
+          { lastNoActivityReminderAt: { lte: reminderCutoff } },
+        ],
+      },
+    });
+
+    let sent = 0;
+    for (const student of candidates) {
+      if (!student.email) continue;
+      const weeksSinceImport = Math.floor(
+        (now.getTime() - student.createdAt.getTime()) / (7 * DAY_MS),
+      );
+      await this.mailer.notifyStudentNoActivity({
+        to: student.email,
+        studentName: student.name || student.nim,
+        weeksSinceImport,
+      });
+      await this.prisma.thesisStudent.update({
+        where: { id: student.id },
+        data: { lastNoActivityReminderAt: now },
+      });
+      sent += 1;
+    }
+    return sent;
+  }
 
   findAll() {
     return this.prisma.thesisStudent.findMany({
@@ -337,13 +399,23 @@ export class ThesisStudentsService {
   private async requireBookedDate(thesisStudentId: string, date: string) {
     const day = new Date(`${date}T00:00:00.000Z`);
     const booking = await this.prisma.scheduleBooking.findFirst({
-      where: { thesisStudentId, date: day },
+      where: { thesisStudentId, date: day, noShowAt: null },
     });
-    if (!booking) {
+    if (booking) return;
+
+    // A no-show booking still exists as a row (it's marked, not deleted) —
+    // distinguish "you missed the deadline" from "you never booked at all".
+    const noShow = await this.prisma.scheduleBooking.findFirst({
+      where: { thesisStudentId, date: day, noShowAt: { not: null } },
+    });
+    if (noShow) {
       throw new BadRequestException(
-        'Tanggal ini belum terdaftar sebagai jadwal bimbingan. Daftar jadwal bimbingan terlebih dahulu di halaman Jadwal Bimbingan.',
+        'Jadwal bimbingan pada tanggal ini sudah otomatis dibatalkan karena riwayat tidak diisi tepat waktu (maksimal 1 jam sebelum jadwal).',
       );
     }
+    throw new BadRequestException(
+      'Tanggal ini belum terdaftar sebagai jadwal bimbingan. Daftar jadwal bimbingan terlebih dahulu di halaman Jadwal Bimbingan.',
+    );
   }
 
   async addProgress(thesisStudentId: string, dto: CreateThesisProgressDto) {
@@ -802,16 +874,23 @@ export class ThesisStudentsService {
    */
   async getDashboardSummary() {
     const now = new Date();
-    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+    // A rolling 7-day window from today — not the calendar (Mon-Sun) week,
+    // which would go blank on a Sunday even with a full week of bookings
+    // starting the very next day. A date that's already passed has no
+    // reason to still occupy this widget, and the range recomputes fresh on
+    // every call, so it naturally advances day by day on its own.
+    const todayMidnight = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    );
+    const weekEnd = new Date(todayMidnight.getTime() + 7 * DAY_MS);
 
-    const [students, allProgress, allDocuments, monthBookings, recentBookings] =
+    const [students, allProgress, allDocuments, weekBookings, recentBookings] =
       await Promise.all([
         this.prisma.thesisStudent.findMany({ orderBy: { order: 'asc' } }),
         this.prisma.thesisProgress.findMany({ orderBy: { date: 'desc' } }),
         this.prisma.thesisDocument.findMany({ orderBy: { createdAt: 'desc' } }),
         this.prisma.scheduleBooking.findMany({
-          where: { date: { gte: monthStart, lt: monthEnd } },
+          where: { date: { gte: todayMidnight, lt: weekEnd } },
           include: { thesisStudent: true, scheduleActivity: { include: { exceptions: true } } },
         }),
         this.prisma.scheduleBooking.findMany({
@@ -838,7 +917,7 @@ export class ThesisStudentsService {
       documentsByStudent.set(document.thesisStudentId, list);
     }
 
-    const monthSchedule = monthBookings
+    const weekSchedule = weekBookings
       .map((booking) => {
         const activity = booking.scheduleActivity;
         const exception = activity.exceptions.find(
@@ -950,11 +1029,11 @@ export class ThesisStudentsService {
 
     return {
       totalStudents: students.length,
-      monthScheduleCount: monthSchedule.length,
+      weekScheduleCount: weekSchedule.length,
       followUpCount: followUp.length,
       newDocumentsCount,
       readyForDefenseCount,
-      monthSchedule: monthSchedule.slice(0, 8),
+      weekSchedule,
       followUp: followUp.slice(0, 10),
       recentActivity: activity.slice(0, 10),
       progress: progress.slice(0, 8),

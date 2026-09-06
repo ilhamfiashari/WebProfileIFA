@@ -155,6 +155,8 @@ model ThesisStudent {
   finalExamDone       Boolean   @default(false)
   finalExamDate       DateTime?
 
+  lastNoActivityReminderAt DateTime?
+
   bookings        ScheduleBooking[]
   progressEntries ThesisProgress[]
   documents       ThesisDocument[]
@@ -232,11 +234,12 @@ model ScheduleException {
 }
 
 model ScheduleBooking {
-  id                 String   @id @default(cuid())
+  id                 String    @id @default(cuid())
   scheduleActivityId String
   date               DateTime
   thesisStudentId    String
-  createdAt          DateTime @default(now())
+  noShowAt           DateTime?
+  createdAt          DateTime  @default(now())
 
   scheduleActivity ScheduleActivity @relation(fields: [scheduleActivityId], references: [id], onDelete: Cascade)
   thesisStudent    ThesisStudent    @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
@@ -250,6 +253,17 @@ model ContactMessage {
   email     String
   message   String
   createdAt DateTime @default(now())
+}
+
+model FeedbackReport {
+  id             String   @id @default(cuid())
+  studentEmail   String
+  studentName    String?
+  type           String
+  message        String
+  screenshotName String?
+  status         String   @default("Baru")
+  createdAt      DateTime @default(now())
 }
 
 model VisitorVisit {

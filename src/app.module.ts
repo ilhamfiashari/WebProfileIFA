@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
+import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -19,10 +20,12 @@ import { CourseMaterialsModule } from './course-materials/course-materials.modul
 import { SiteUsersModule } from './site-users/site-users.module';
 import { UploadsModule } from './uploads/uploads.module';
 import { ThesisStudentsModule } from './thesis-students/thesis-students.module';
+import { FeedbackReportsModule } from './feedback-reports/feedback-reports.module';
 
 @Module({
   imports: [
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
+    ScheduleModule.forRoot(),
     PrismaModule,
     AuthModule,
     PostsModule,
@@ -39,6 +42,7 @@ import { ThesisStudentsModule } from './thesis-students/thesis-students.module';
     SiteUsersModule,
     UploadsModule,
     ThesisStudentsModule,
+    FeedbackReportsModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
