@@ -1,6 +1,7 @@
 "use client";
 import { useSidebar } from "@/context/SidebarContext";
 import {
+  AlertIcon,
   BoxCubeIcon,
   CalenderIcon,
   ChatIcon,
@@ -41,6 +42,7 @@ const navItems: NavItem[] = [
   { icon: <CalenderIcon />, name: "Schedule", path: "/admin-ifa/schedule" },
   { icon: <CheckCircleIcon />, name: "Certifications", path: "/admin-ifa/certifications" },
   { icon: <ChatIcon />, name: "Messages", path: "/admin-ifa/messages" },
+  { icon: <AlertIcon />, name: "Laporan", path: "/admin-ifa/laporan" },
   { icon: <GroupIcon />, name: "Site Users", path: "/admin-ifa/site-users" },
   { icon: <UserCircleIcon />, name: "Settings", path: "/admin-ifa/settings" },
   { icon: <PlugInIcon />, name: "Site Settings", path: "/admin-ifa/site-settings" },

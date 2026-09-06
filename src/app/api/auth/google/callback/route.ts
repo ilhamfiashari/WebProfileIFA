@@ -147,7 +147,15 @@ export async function GET(request: NextRequest) {
     return response;
   }
 
-  const destination = await resolveRedirectDestination(profile.email, state.redirectTo);
+  // The site owner's own account always lands on the admin dashboard,
+  // regardless of which public login link was clicked — there's no reason
+  // to send them to the student dashboard flow or back to wherever they
+  // started, since the admin session below makes /admin-ifa the actually
+  // useful destination.
+  const isOwnerAccount = isSuperAdminEmail(profile.email);
+  const destination = isOwnerAccount
+    ? "/admin-ifa"
+    : await resolveRedirectDestination(profile.email, state.redirectTo);
   const response = clearOAuthStateCookie(
     NextResponse.redirect(new URL(destination, publicOrigin)),
   );
@@ -159,7 +167,7 @@ export async function GET(request: NextRequest) {
   // than re-reading ADMIN_EMAIL (a backend-only env var the frontend
   // process never had), is what actually lets every other login skip this
   // round-trip instead of silently never granting admin to anyone.
-  if (isSuperAdminEmail(profile.email)) {
+  if (isOwnerAccount) {
     await tryGrantAdminSession(response, idToken);
   }
   return response;

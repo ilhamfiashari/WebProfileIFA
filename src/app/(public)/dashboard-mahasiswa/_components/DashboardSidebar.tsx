@@ -2,7 +2,9 @@
 
 import { useSidebar } from "@/context/SidebarContext";
 import {
+  BookOpen,
   CalendarClock,
+  Flag,
   History,
   LayoutDashboard,
   MoreHorizontal,
@@ -16,6 +18,8 @@ export const NAV_ITEMS = [
   { href: "/dashboard-mahasiswa/jadwal", label: "Jadwal Bimbingan", icon: CalendarClock },
   { href: "/dashboard-mahasiswa/riwayat", label: "Riwayat Bimbingan", icon: History },
   { href: "/dashboard-mahasiswa/profil", label: "Profil", icon: UserCircle },
+  { href: "/dashboard-mahasiswa/lapor", label: "Lapor Saran/Bug", icon: Flag },
+  { href: "/dashboard-mahasiswa/panduan", label: "Panduan", icon: BookOpen },
 ];
 
 function initials(name: string) {

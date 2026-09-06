@@ -256,6 +256,21 @@ export function listMessages(token: string) {
   return adminGet<ContactMessage[]>(token, "/contact").then((r) => r ?? []);
 }
 
+export type AdminFeedbackReport = {
+  id: string;
+  studentEmail: string;
+  studentName: string | null;
+  type: string;
+  message: string;
+  screenshotName: string | null;
+  status: string;
+  createdAt: string;
+};
+
+export function listFeedbackReports(token: string) {
+  return adminGet<AdminFeedbackReport[]>(token, "/feedback-reports").then((r) => r ?? []);
+}
+
 export function listAllEducation(token: string) {
   return adminGet<AdminEducation[]>(token, "/education/admin/all").then((r) => r ?? []);
 }
@@ -360,11 +375,11 @@ export function listThesisProgressForAdmin(token: string, studentId: string) {
 
 export type ThesisDashboardSummary = {
   totalStudents: number;
-  monthScheduleCount: number;
+  weekScheduleCount: number;
   followUpCount: number;
   newDocumentsCount: number;
   readyForDefenseCount: number;
-  monthSchedule: {
+  weekSchedule: {
     bookingId: string;
     date: string;
     startTime: string;

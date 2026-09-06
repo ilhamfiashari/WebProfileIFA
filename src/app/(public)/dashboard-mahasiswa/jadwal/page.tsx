@@ -1,4 +1,4 @@
-import { CalendarClock, ChevronLeft, ChevronRight } from "lucide-react";
+import { AlertTriangle, CalendarClock, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/userSession";
 import { getMyBookings, getMyThesisProgress, getScheduleEvents } from "@/utils/api";
@@ -104,8 +104,12 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
   const tabHref = (value: string) => `?tab=${value}&month=${monthKey(selected.year, selected.month)}`;
 
   const todayKey = new Date().toISOString().slice(0, 10);
-  const upcomingBookings = bookings.filter((booking) => booking.date >= todayKey);
-  const pastBookings = bookings
+  const activeBookings = bookings.filter((booking) => !booking.noShowAt);
+  const noShowBookings = bookings
+    .filter((booking) => booking.noShowAt)
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const upcomingBookings = activeBookings.filter((booking) => booking.date >= todayKey);
+  const pastBookings = activeBookings
     .filter((booking) => booking.date < todayKey)
     .sort((a, b) => b.date.localeCompare(a.date));
 
@@ -116,6 +120,20 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
         <p className="text-sm text-muted-foreground">
           Pilih jadwal yang tersedia dengan dosen dan waktu yang disediakan.
         </p>
+      </div>
+
+      <div className="flex gap-3 rounded-xl border border-amber-300/50 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+        <ul className="list-disc space-y-1 pl-4">
+          <li>
+            Jika sudah memilih jadwal tapi belum mengisi Riwayat Bimbingan hingga{" "}
+            <strong>1 jam sebelum jadwal dimulai</strong>, jadwal otomatis dibatalkan dan kamu
+            tidak bisa mengisi riwayat lagi untuk tanggal itu.
+          </li>
+          <li>
+            Maksimal <strong>2 kali pemilihan jadwal</strong> dalam 1 minggu yang sama.
+          </li>
+        </ul>
       </div>
 
       <div className="flex gap-2 border-b border-border">
@@ -290,6 +308,42 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
               </table>
             </div>
           </div>
+
+          {noShowBookings.length > 0 && (
+            <div>
+              <h2 className="mb-2 text-sm font-semibold text-foreground">
+                Dibatalkan Otomatis
+              </h2>
+              <p className="mb-2 text-xs text-muted-foreground">
+                Riwayat bimbingan tidak diisi sebelum batas waktu (1 jam sebelum jadwal).
+              </p>
+              <div className="overflow-x-auto rounded-2xl border border-border bg-background shadow-sm">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                      <th className="px-4 py-3">Tanggal</th>
+                      <th className="px-4 py-3">Waktu</th>
+                      <th className="px-4 py-3">Lokasi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {noShowBookings.map((booking, index) => (
+                      <tr
+                        key={booking.bookingId}
+                        className={`border-b border-border text-muted-foreground last:border-0 ${index % 2 === 1 ? "bg-muted/20" : ""}`}
+                      >
+                        <td className="px-4 py-3">{formatDate(booking.date)}</td>
+                        <td className="px-4 py-3">
+                          {booking.startTime} - {booking.endTime}
+                        </td>
+                        <td className="px-4 py-3">{booking.location || "-"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
 
           <div>
             <h2 className="mb-2 text-sm font-semibold text-foreground">Riwayat Jadwal</h2>

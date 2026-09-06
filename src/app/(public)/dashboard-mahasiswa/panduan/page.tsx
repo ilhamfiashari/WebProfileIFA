@@ -1,0 +1,165 @@
+import {
+  Bell,
+  Calendar,
+  CalendarClock,
+  ChevronRight,
+  GraduationCap,
+  Mail,
+  MousePointerClick,
+  ScrollText,
+  TrendingUp,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import Link from "next/link";
+
+type Step = {
+  icon: LucideIcon;
+  title: string;
+  description: React.ReactNode;
+  tone: string;
+};
+
+const STEPS: Step[] = [
+  {
+    icon: Calendar,
+    title: "Login & cek jadwal",
+    description: (
+      <>
+        Buka{" "}
+        <a
+          href="https://ilhamfirmanashari.my.id/dashboard-mahasiswa"
+          className="font-semibold text-primary hover:underline"
+        >
+          Dashboard Mahasiswa
+        </a>{" "}
+        lalu login dengan akun Gmail yang sudah didaftarkan dosen pembimbing — jadwal dan kalender
+        dosen pembimbing langsung tampil di sana. Belum bisa login? Hubungi dosen pembimbing untuk
+        didaftarkan terlebih dahulu.
+      </>
+    ),
+    tone: "bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400",
+  },
+  {
+    icon: MousePointerClick,
+    title: "Pilih jadwal bimbingan",
+    description: (
+      <>
+        Pilih slot yang tersedia di kalender dashboard atau menu{" "}
+        <Link href="/dashboard-mahasiswa/jadwal" className="font-semibold text-primary hover:underline">
+          Jadwal Bimbingan
+        </Link>
+        .{" "}
+        <span className="font-semibold text-amber-600 dark:text-amber-400">Penting:</span> kalau
+        sudah memilih jadwal tapi belum mengisi Riwayat Bimbingan hingga{" "}
+        <strong>1 jam sebelum jadwal dimulai</strong>, jadwal otomatis dibatalkan dan kamu tidak
+        bisa mengisi jadwal itu lagi di hari yang sama.
+      </>
+    ),
+    tone: "bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400",
+  },
+  {
+    icon: CalendarClock,
+    title: "Jadwal dibuka mingguan",
+    description:
+      "Jadwal bimbingan yang tampil hanya untuk 7 hari ke depan dari hari ini (contoh: hari ini 6 September, maka jadwal terbuka sampai 13 September).",
+    tone: "bg-cyan-100 text-cyan-600 dark:bg-cyan-950 dark:text-cyan-400",
+  },
+  {
+    icon: TrendingUp,
+    title: "Isi riwayat, progress bertambah",
+    description:
+      "Progress TA naik 20% setiap Bab (I-V) yang statusnya sudah disetujui dosen pembimbing — bukan sekadar diunggah.",
+    tone: "bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400",
+  },
+  {
+    icon: Bell,
+    title: "Notifikasi catatan dosen",
+    description:
+      "Kalau dosen pembimbing sudah memberikan catatan, kamu akan lihat notifikasi di dashboard (ikon lonceng) dan juga menerima email.",
+    tone: "bg-orange-100 text-orange-600 dark:bg-orange-950 dark:text-orange-400",
+  },
+  {
+    icon: ScrollText,
+    title: "Siap Seminar Proposal",
+    description: "Tercapai setelah Bab I, Bab II, dan Bab III disetujui (60%).",
+    tone: "bg-indigo-100 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400",
+  },
+  {
+    icon: GraduationCap,
+    title: "Siap Sidang Akhir",
+    description: "Tercapai setelah Bab IV dan Bab V juga disetujui (100%).",
+    tone: "bg-fuchsia-100 text-fuchsia-600 dark:bg-fuchsia-950 dark:text-fuchsia-400",
+  },
+  {
+    icon: Mail,
+    title: "Reminder otomatis",
+    description:
+      "Kalau lebih dari 8 minggu sejak terdaftar belum pernah melaporkan progress sama sekali, sistem akan mengirim email pengingat otomatis — berulang setiap minggu sampai kamu mulai bimbingan.",
+    tone: "bg-rose-100 text-rose-600 dark:bg-rose-950 dark:text-rose-400",
+  },
+];
+
+export default function PanduanPage() {
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="font-heading text-2xl text-foreground">
+          Panduan Mekanisme Bimbingan
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Alur singkat cara kerja bimbingan tugas akhir semester ini — dari memilih jadwal sampai
+          progress TA kamu.
+        </p>
+      </div>
+
+      <div className="overflow-x-auto rounded-2xl border border-border bg-muted/30 p-4 sm:p-5">
+        <div className="flex min-w-max items-center gap-1.5 sm:gap-2">
+          {STEPS.map((step, index) => {
+            const Icon = step.icon;
+            return (
+              <div key={step.title} className="flex items-center gap-1.5 sm:gap-2">
+                <div className="flex w-20 flex-col items-center gap-1.5 text-center sm:w-24">
+                  <span
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full sm:h-12 sm:w-12 ${step.tone}`}
+                  >
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <p className="text-[11px] font-medium leading-tight text-foreground">
+                    {step.title}
+                  </p>
+                </div>
+                {index < STEPS.length - 1 && (
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <ol className="relative flex flex-col gap-6 border-l-2 border-dashed border-border pl-8 sm:pl-10">
+        {STEPS.map((step, index) => {
+          const Icon = step.icon;
+          return (
+            <li key={step.title} className="relative">
+              <span
+                className={`absolute -left-12.5 top-0 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ring-4 ring-background sm:-left-14.5 sm:h-10 sm:w-10 ${step.tone}`}
+              >
+                {index + 1}
+              </span>
+              <div className="rounded-2xl border border-border bg-background p-4 shadow-sm sm:p-5">
+                <div className="flex items-center gap-2">
+                  <Icon className="h-4 w-4 shrink-0 text-primary" />
+                  <h2 className="font-heading text-base text-foreground">{step.title}</h2>
+                </div>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                  {step.description}
+                </p>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}

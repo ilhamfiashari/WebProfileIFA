@@ -21,6 +21,11 @@ const CATEGORY_LEGEND = [
 
 const FILTERABLE_CATEGORIES = new Set(CATEGORY_LEGEND.map((item) => item.category));
 
+// Categories a student can self-book directly from the calendar — Bimbingan
+// (routine supervision) and Seminar TA (proposal/final defense sessions)
+// both work the same way: pick a published slot, register, submit riwayat.
+const SELF_BOOKABLE_CATEGORIES = new Set(["Bimbingan", "Seminar TA"]);
+
 const ACTIVITY_CATEGORIES = [
   "Perkuliahan",
   "Praktikum",
@@ -246,6 +251,10 @@ type MonthlyCalendarProps = {
   isThesisStudent?: boolean;
   myBookings?: MyBookingSummary[];
   myProgressDates?: string[];
+  // When the calendar is already embedded inside the dashboard itself
+  // (dashboard-mahasiswa's own page), a "go to Dashboard Mahasiswa" link
+  // is circular — hide it there; the public /calendar page still wants it.
+  hideDashboardLink?: boolean;
 };
 
 const SELF_BOOK_WINDOW_DAYS = 7;
@@ -340,6 +349,7 @@ export default function MonthlyCalendar({
   isThesisStudent = false,
   myBookings = [],
   myProgressDates = [],
+  hideDashboardLink = false,
 }: MonthlyCalendarProps) {
   const router = useRouter();
   const myBookingByActivityDate = new Map(
@@ -701,7 +711,7 @@ export default function MonthlyCalendar({
   useEffect(() => {
     if (!isAdmin || !selectedDateKey) return;
     const relevant = selectedDateEvents.filter(
-      (event) => event.category === "Bimbingan" && event.activityId,
+      (event) => SELF_BOOKABLE_CATEGORIES.has(event.category ?? "") && event.activityId,
     );
     for (const event of relevant) {
       if (bookingsByEventId[event.id] !== undefined) continue;
@@ -979,7 +989,7 @@ export default function MonthlyCalendar({
                           </button>
                         </div>
                       )}
-                      {isAdmin && event.activityId && event.category === "Bimbingan" && (
+                      {isAdmin && event.activityId && SELF_BOOKABLE_CATEGORIES.has(event.category ?? "") && (
                         <div className="mt-3 border-t border-border/60 pt-3">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-semibold text-foreground">
@@ -1086,7 +1096,7 @@ export default function MonthlyCalendar({
                         </div>
                       )}
                       {!isAdmin &&
-                        event.category === "Bimbingan" &&
+                        SELF_BOOKABLE_CATEGORIES.has(event.category ?? "") &&
                         event.activityId &&
                         (!currentUserEmail || isThesisStudent) && (
                         <div className="mt-3 border-t border-border/60 pt-3">
@@ -1117,7 +1127,7 @@ export default function MonthlyCalendar({
                                   className={`mt-2 gap-2 ${buttonVariants({ variant: "outline", size: "sm" })}`}
                                 >
                                   <Icons.gmail className="h-4 w-4" />
-                                  Login untuk daftar bimbingan
+                                  Login untuk daftar
                                 </a>
                               );
                             }
@@ -1188,7 +1198,7 @@ export default function MonthlyCalendar({
                                 >
                                   {selfBookState[event.id]?.status === "loading"
                                     ? "Mendaftar…"
-                                    : "Daftar bimbingan tanggal ini"}
+                                    : "Daftar tanggal ini"}
                                 </button>
                                 {selfBookState[event.id]?.status === "error" && (
                                   <p className="mt-1 text-xs text-red-600">
@@ -1198,7 +1208,7 @@ export default function MonthlyCalendar({
                               </div>
                             );
                           })()}
-                          {currentUserEmail && (
+                          {currentUserEmail && !hideDashboardLink && (
                             <Link
                               href="/dashboard-mahasiswa"
                               className="mt-3 inline-block text-xs font-semibold text-primary hover:underline"

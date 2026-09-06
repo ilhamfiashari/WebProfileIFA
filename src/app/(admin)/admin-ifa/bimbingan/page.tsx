@@ -165,8 +165,8 @@ export default async function AdminBimbinganPage() {
         />
         <StatCard
           icon={CalendarClock}
-          label="Jadwal Bulan Ini"
-          value={summary.monthScheduleCount}
+          label="Jadwal Minggu Ini"
+          value={summary.weekScheduleCount}
           hint="sesi bimbingan"
           tone="blue"
         />
@@ -194,12 +194,12 @@ export default async function AdminBimbinganPage() {
       </div>
 
       <CardShell
-        title="Jadwal Bimbingan Bulan Ini"
+        title="Jadwal Bimbingan Minggu Ini"
         icon={CalendarClock}
         action={{ href: "/admin-ifa/schedule?category=Bimbingan", label: "Atur Jadwal" }}
       >
-        {summary.monthSchedule.length === 0 ? (
-          <p className="py-6 text-center text-sm text-gray-400">Tidak ada jadwal bimbingan bulan ini.</p>
+        {summary.weekSchedule.length === 0 ? (
+          <p className="py-6 text-center text-sm text-gray-400">Tidak ada jadwal bimbingan sisa minggu ini.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -212,7 +212,7 @@ export default async function AdminBimbinganPage() {
                 </tr>
               </thead>
               <tbody>
-                {summary.monthSchedule.map((item, index) => (
+                {summary.weekSchedule.map((item, index) => (
                   <tr
                     key={item.bookingId}
                     className={`border-b border-gray-100 last:border-0 dark:border-gray-800 ${
@@ -237,31 +237,31 @@ export default async function AdminBimbinganPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <CardShell
-          title="Mahasiswa Perlu Perhatian"
-          icon={AlertTriangle}
-          iconClassName="text-error-500"
+          title="Progress Mahasiswa"
+          icon={Users}
           action={{ href: "/admin-ifa/bimbingan/mahasiswa", label: "Lihat Semua" }}
         >
-          {summary.followUp.length === 0 ? (
-            <p className="py-6 text-center text-sm text-gray-400">Semua mahasiswa aktif bimbingan.</p>
+          {summary.progress.length === 0 ? (
+            <p className="py-6 text-center text-sm text-gray-400">Belum ada data progress.</p>
           ) : (
-            <ul className="flex flex-col divide-y divide-gray-100 dark:divide-gray-800">
-              {summary.followUp.map((item) => (
-                <li key={item.studentId} className="flex items-start justify-between gap-3 py-2.5">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-gray-800 dark:text-white/90">
-                      {item.studentName}
-                    </p>
-                    <p className="truncate text-xs text-gray-500">{item.note}</p>
+            <div className="flex flex-col gap-4">
+              {summary.progress.map((item) => (
+                <div key={item.studentId}>
+                  <p className="truncate text-sm font-medium text-gray-800 dark:text-white/90">
+                    {item.studentName}
+                  </p>
+                  <p className="mt-0.5 truncate text-xs text-gray-400">
+                    {item.phase || "Belum ada dokumen"} · {item.bimbinganCount}x bimbingan
+                  </p>
+                  <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-white/5">
+                    <div
+                      className={`h-full rounded-full ${item.percent >= 100 ? "bg-success-500" : "bg-brand-500"}`}
+                      style={{ width: `${item.percent}%` }}
+                    />
                   </div>
-                  <span
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${FOLLOWUP_BADGE[item.status] ?? ""}`}
-                  >
-                    {item.status}
-                  </span>
-                </li>
+                </div>
               ))}
-            </ul>
+            </div>
           )}
         </CardShell>
 
@@ -295,31 +295,31 @@ export default async function AdminBimbinganPage() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <CardShell
-          title="Progress Mahasiswa"
-          icon={Users}
+          title="Mahasiswa Perlu Perhatian"
+          icon={AlertTriangle}
+          iconClassName="text-error-500"
           action={{ href: "/admin-ifa/bimbingan/mahasiswa", label: "Lihat Semua" }}
         >
-          {summary.progress.length === 0 ? (
-            <p className="py-6 text-center text-sm text-gray-400">Belum ada data progress.</p>
+          {summary.followUp.length === 0 ? (
+            <p className="py-6 text-center text-sm text-gray-400">Semua mahasiswa aktif bimbingan.</p>
           ) : (
-            <div className="flex flex-col gap-4">
-              {summary.progress.map((item) => (
-                <div key={item.studentId}>
-                  <p className="truncate text-sm font-medium text-gray-800 dark:text-white/90">
-                    {item.studentName}
-                  </p>
-                  <p className="mt-0.5 truncate text-xs text-gray-400">
-                    {item.phase || "Belum ada dokumen"} · {item.bimbinganCount}x bimbingan
-                  </p>
-                  <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-white/5">
-                    <div
-                      className={`h-full rounded-full ${item.percent >= 100 ? "bg-success-500" : "bg-brand-500"}`}
-                      style={{ width: `${item.percent}%` }}
-                    />
+            <ul className="flex flex-col divide-y divide-gray-100 dark:divide-gray-800">
+              {summary.followUp.map((item) => (
+                <li key={item.studentId} className="flex items-start justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-gray-800 dark:text-white/90">
+                      {item.studentName}
+                    </p>
+                    <p className="truncate text-xs text-gray-500">{item.note}</p>
                   </div>
-                </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${FOLLOWUP_BADGE[item.status] ?? ""}`}
+                  >
+                    {item.status}
+                  </span>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </CardShell>
 
