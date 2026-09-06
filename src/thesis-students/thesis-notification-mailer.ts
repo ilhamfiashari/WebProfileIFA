@@ -17,6 +17,19 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+// "2026-09-08" -> "Selasa, 8 September 2026" — every reminder/cancellation
+// email below states the day name, not just the ISO date, since students
+// read these as a schedule to act on, not a log entry.
+function formatDayLabel(dateKeyValue: string): string {
+  return new Intl.DateTimeFormat('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${dateKeyValue}T00:00:00.000Z`));
+}
+
 function requiredEnvironment(name: string): string {
   const value = process.env[name]?.trim();
   if (!value) {
@@ -255,7 +268,9 @@ export class ThesisNotificationMailer {
     }
   }
 
-  /** H-1: riwayat already filled in — a plain heads-up that the session is close. */
+  /** H-1: riwayat already filled in — a heads-up that the session is close,
+   * with the day, room, and the chapter to bring so it's actionable rather
+   * than just a "see you soon". */
   async notifyStudentSessionReminder(params: {
     to: string;
     studentName: string;
@@ -263,10 +278,12 @@ export class ThesisNotificationMailer {
     startTime: string;
     endTime: string;
     location: string | null;
+    nextChapter: string | null;
   }): Promise<void> {
     try {
       const from = requiredEnvironment('SMTP_FROM');
       const url = dashboardUrl('/dashboard-mahasiswa/jadwal');
+      const dayLabel = formatDayLabel(params.date);
       await this.transporter().sendMail({
         from,
         to: params.to,
@@ -274,8 +291,11 @@ export class ThesisNotificationMailer {
         text: [
           `Halo ${params.studentName},`,
           '',
-          `Jadwal bimbinganmu tanggal ${params.date} pukul ${params.startTime}-${params.endTime} akan dimulai dalam 1 jam.`,
-          params.location ? `Lokasi: ${params.location}` : '',
+          `Jadwal bimbinganmu ${dayLabel} pukul ${params.startTime}-${params.endTime} akan dimulai dalam 1 jam.`,
+          params.location ? `Ruangan: ${params.location}` : '',
+          params.nextChapter
+            ? `Bab yang perlu disiapkan: ${params.nextChapter}`
+            : '',
           'Riwayat Bimbingan untuk tanggal ini sudah kamu isi — sampai jumpa di sesi bimbingan!',
           '',
           url ? `Lihat jadwalmu: ${url}` : '',
@@ -286,8 +306,9 @@ export class ThesisNotificationMailer {
           <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
             <h2 style="margin-bottom:8px">Bimbingan kamu dimulai 1 jam lagi</h2>
             <p>Halo ${escapeHtml(params.studentName)},</p>
-            <p>Jadwal bimbinganmu tanggal <strong>${params.date}</strong> pukul <strong>${params.startTime}-${params.endTime}</strong> akan dimulai dalam 1 jam.</p>
-            ${params.location ? `<p style="margin:4px 0"><strong>Lokasi:</strong> ${escapeHtml(params.location)}</p>` : ''}
+            <p>Jadwal bimbinganmu <strong>${dayLabel}</strong> pukul <strong>${params.startTime}-${params.endTime}</strong> akan dimulai dalam 1 jam.</p>
+            ${params.location ? `<p style="margin:4px 0"><strong>Ruangan:</strong> ${escapeHtml(params.location)}</p>` : ''}
+            ${params.nextChapter ? `<p style="margin:4px 0"><strong>Bab yang perlu disiapkan:</strong> ${escapeHtml(params.nextChapter)}</p>` : ''}
             <p>Riwayat Bimbingan untuk tanggal ini sudah kamu isi — sampai jumpa di sesi bimbingan!</p>
             ${
               url
@@ -304,6 +325,68 @@ export class ThesisNotificationMailer {
     } catch (error) {
       this.logger.warn(
         `Failed to send session reminder: ${(error as Error).message}`,
+      );
+    }
+  }
+
+  /** Sent once cancelOverdueNoShowBookings marks a booking as a no-show —
+   * the student never submitted Riwayat Bimbingan by the deadline (1 hour
+   * before the session), so the booking is void and the slot is freed up
+   * for someone else. */
+  async notifyStudentBookingCancelled(params: {
+    to: string;
+    studentName: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    location: string | null;
+  }): Promise<void> {
+    try {
+      const from = requiredEnvironment('SMTP_FROM');
+      const url = dashboardUrl('/dashboard-mahasiswa/jadwal');
+      const dayLabel = formatDayLabel(params.date);
+      await this.transporter().sendMail({
+        from,
+        to: params.to,
+        subject: 'Jadwal bimbingan dibatalkan otomatis',
+        text: [
+          `Halo ${params.studentName},`,
+          '',
+          'Kamu tidak submit Riwayat Bimbingan sampai batas waktu yang ditentukan (1 jam sebelum jadwal dimulai), jadi kamu tidak terdaftar lagi untuk bimbingan di jadwal berikut:',
+          '',
+          `Hari/Tanggal: ${dayLabel}`,
+          `Waktu: ${params.startTime}-${params.endTime}`,
+          params.location ? `Ruangan: ${params.location}` : '',
+          '',
+          'Silakan daftar ulang untuk jadwal bimbingan lain yang masih tersedia.',
+          url ? `Daftar jadwal bimbingan di sini: ${url}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        html: `
+          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            <h2 style="margin-bottom:8px">Jadwal bimbingan dibatalkan otomatis</h2>
+            <p>Halo ${escapeHtml(params.studentName)},</p>
+            <p>Kamu tidak submit Riwayat Bimbingan sampai batas waktu yang ditentukan (1 jam sebelum jadwal dimulai), jadi kamu <strong>tidak terdaftar lagi</strong> untuk bimbingan di jadwal berikut:</p>
+            <p style="margin:4px 0"><strong>Hari/Tanggal:</strong> ${dayLabel}</p>
+            <p style="margin:4px 0"><strong>Waktu:</strong> ${params.startTime}-${params.endTime}</p>
+            ${params.location ? `<p style="margin:4px 0"><strong>Ruangan:</strong> ${escapeHtml(params.location)}</p>` : ''}
+            <p>Silakan daftar ulang untuk jadwal bimbingan lain yang masih tersedia.</p>
+            ${
+              url
+                ? `<p style="margin:24px 0">
+                    <a href="${url}" style="background:#101828;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">
+                      Daftar Jadwal Bimbingan
+                    </a>
+                  </p>`
+                : ''
+            }
+          </div>
+        `,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Failed to send booking-cancelled notification: ${(error as Error).message}`,
       );
     }
   }

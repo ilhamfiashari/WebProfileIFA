@@ -12,6 +12,7 @@ import type {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ThesisNotificationMailer } from '../thesis-students/thesis-notification-mailer';
+import { ThesisStudentsService } from '../thesis-students/thesis-students.service';
 import { CreateScheduleActivityDto } from './dto/create-schedule-activity.dto';
 import { CreateScheduleBookingDto } from './dto/create-schedule-booking.dto';
 import { CreateScheduleExceptionDto } from './dto/create-schedule-exception.dto';
@@ -106,6 +107,7 @@ export class ScheduleActivitiesService {
   constructor(
     private prisma: PrismaService,
     private mailer: ThesisNotificationMailer,
+    private thesisStudentsService: ThesisStudentsService,
   ) {}
 
   // 09:00 WIB daily (WIB = UTC+7, so 02:00 UTC).
@@ -188,10 +190,21 @@ export class ScheduleActivitiesService {
     const now = new Date();
     const candidates = await this.prisma.scheduleBooking.findMany({
       where: { noShowAt: null, scheduleActivity: { category: 'Bimbingan' } },
-      include: { scheduleActivity: { include: { exceptions: true } } },
+      include: {
+        scheduleActivity: { include: { exceptions: true } },
+        thesisStudent: true,
+      },
     });
 
-    const dueIds: string[] = [];
+    const due: {
+      bookingId: string;
+      email: string | null;
+      studentName: string;
+      date: string;
+      startTime: string;
+      endTime: string;
+      location: string | null;
+    }[] = [];
     for (const booking of candidates) {
       const activity = booking.scheduleActivity;
       const bookingDateKey = dateKey(booking.date);
@@ -217,16 +230,37 @@ export class ScheduleActivitiesService {
       });
       if (progress) continue;
 
-      dueIds.push(booking.id);
-    }
-
-    if (dueIds.length > 0) {
-      await this.prisma.scheduleBooking.updateMany({
-        where: { id: { in: dueIds } },
-        data: { noShowAt: now },
+      due.push({
+        bookingId: booking.id,
+        email: booking.thesisStudent.email,
+        studentName: booking.thesisStudent.name || booking.thesisStudent.nim,
+        date: bookingDateKey,
+        startTime,
+        endTime: exception?.endTime ?? activity.endTime,
+        location: exception?.location ?? activity.location,
       });
     }
-    return dueIds.length;
+
+    if (due.length > 0) {
+      await this.prisma.scheduleBooking.updateMany({
+        where: { id: { in: due.map((item) => item.bookingId) } },
+        data: { noShowAt: now },
+      });
+      for (const item of due) {
+        if (!item.email) continue;
+        void this.mailer
+          .notifyStudentBookingCancelled({
+            to: item.email,
+            studentName: item.studentName,
+            date: item.date,
+            startTime: item.startTime,
+            endTime: item.endTime,
+            location: item.location,
+          })
+          .catch(() => {});
+      }
+    }
+    return due.length;
   }
 
   @Cron(CronExpression.EVERY_5_MINUTES)
@@ -369,6 +403,10 @@ export class ScheduleActivitiesService {
       });
       if (!progress) continue;
 
+      const nextChapter = await this.thesisStudentsService.getNextChapterToPrepare(
+        booking.thesisStudentId,
+      );
+
       await this.mailer.notifyStudentSessionReminder({
         to: student.email,
         studentName: student.name || student.nim,
@@ -376,6 +414,7 @@ export class ScheduleActivitiesService {
         startTime,
         endTime: exception?.endTime ?? activity.endTime,
         location: exception?.location ?? activity.location,
+        nextChapter,
       });
       await this.prisma.scheduleBooking.update({
         where: { id: booking.id },

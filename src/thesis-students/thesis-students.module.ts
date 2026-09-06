@@ -6,6 +6,6 @@ import { ThesisNotificationMailer } from './thesis-notification-mailer';
 @Module({
   controllers: [ThesisStudentsController],
   providers: [ThesisStudentsService, ThesisNotificationMailer],
-  exports: [ThesisNotificationMailer],
+  exports: [ThesisNotificationMailer, ThesisStudentsService],
 })
 export class ThesisStudentsModule {}

@@ -28,9 +28,13 @@ describe('ScheduleActivitiesService', () => {
   const mailer = {
     notifyAdminMissingQuota: jest.fn().mockResolvedValue(undefined),
   };
+  const thesisStudentsService = {
+    getNextChapterToPrepare: jest.fn().mockResolvedValue(null),
+  };
   const service = new ScheduleActivitiesService(
     prisma as never,
     mailer as never,
+    thesisStudentsService as never,
   );
 
   beforeEach(() => {
@@ -580,6 +584,7 @@ describe('ScheduleActivitiesService', () => {
           thesisStudentId: 'student-1',
           date: new Date('2020-01-06T00:00:00.000Z'),
           scheduleActivity: { startTime: '09:00', exceptions: [] },
+          thesisStudent: { name: 'Student One', nim: '123', email: null },
         },
       ]);
       prisma.thesisProgress.findUnique.mockResolvedValue(null);

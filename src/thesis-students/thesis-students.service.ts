@@ -916,6 +916,43 @@ export class ThesisStudentsService {
     };
   }
 
+  /** The chapter a student should bring to their *next* bimbingan — one
+   * past the highest chapter already approved, or Bab I if none is
+   * approved yet, or null once every chapter is approved. Used by the
+   * schedule-activities H-1 session reminder so the email can tell a
+   * student what to prepare, not just when. */
+  async getNextChapterToPrepare(
+    thesisStudentId: string,
+  ): Promise<string | null> {
+    const [approvedProgress, documents] = await Promise.all([
+      this.prisma.thesisProgress.findMany({
+        where: { thesisStudentId, status: 'Disetujui' },
+        select: { id: true },
+      }),
+      this.prisma.thesisDocument.findMany({
+        where: { thesisStudentId },
+        select: { category: true, thesisProgressId: true },
+      }),
+    ]);
+    const approvedIds = new Set(approvedProgress.map((entry) => entry.id));
+
+    let highestApprovedIndex = -1;
+    for (const document of documents) {
+      if (
+        !document.thesisProgressId ||
+        !approvedIds.has(document.thesisProgressId)
+      ) {
+        continue;
+      }
+      const index = THESIS_DOCUMENT_CATEGORIES.indexOf(
+        document.category as (typeof THESIS_DOCUMENT_CATEGORIES)[number],
+      );
+      if (index > highestApprovedIndex) highestApprovedIndex = index;
+    }
+
+    return THESIS_DOCUMENT_CATEGORIES[highestApprovedIndex + 1] ?? null;
+  }
+
   /**
    * Full roster annotated with the same progress signals as the dashboard
    * — used by the "Daftar Mahasiswa" table so it can be searched and
