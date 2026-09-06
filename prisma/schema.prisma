@@ -142,6 +142,7 @@ model ThesisStudent {
   nim         String   @unique
   name        String?
   email       String?  @unique
+  phone       String?
   thesisTitle String?
   scheme      String?  @default("Reguler")
   status      String   @default("Berjalan")
@@ -156,6 +157,7 @@ model ThesisStudent {
   finalExamDate       DateTime?
 
   lastNoActivityReminderAt DateTime?
+  announcementAckAt        DateTime?
 
   bookings        ScheduleBooking[]
   progressEntries ThesisProgress[]

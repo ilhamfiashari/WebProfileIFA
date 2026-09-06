@@ -37,7 +37,10 @@ describe('FeedbackReportsService', () => {
 
   it('saves an attached screenshot after creating the report', async () => {
     prisma.feedbackReport.create.mockResolvedValue({ id: 'r1' });
-    prisma.feedbackReport.update.mockResolvedValue({ id: 'r1', screenshotName: 'screenshot.png' });
+    prisma.feedbackReport.update.mockResolvedValue({
+      id: 'r1',
+      screenshotName: 'screenshot.png',
+    });
 
     const result = await service.create(
       { email: 'budi@example.com', type: 'Bug', message: 'Ada error' } as never,
@@ -56,7 +59,11 @@ describe('FeedbackReportsService', () => {
 
     await expect(
       service.create(
-        { email: 'budi@example.com', type: 'Bug', message: 'Ada error' } as never,
+        {
+          email: 'budi@example.com',
+          type: 'Bug',
+          message: 'Ada error',
+        } as never,
         { mimetype: 'application/pdf', buffer: Buffer.from('fake') } as never,
       ),
     ).rejects.toThrow('PNG, JPG, atau WEBP');
@@ -66,13 +73,18 @@ describe('FeedbackReportsService', () => {
   it('throws NotFoundException when updating the status of a missing report', async () => {
     prisma.feedbackReport.findUnique.mockResolvedValue(null);
 
-    await expect(service.updateStatus('missing', 'Selesai')).rejects.toThrow(NotFoundException);
+    await expect(service.updateStatus('missing', 'Selesai')).rejects.toThrow(
+      NotFoundException,
+    );
     expect(prisma.feedbackReport.update).not.toHaveBeenCalled();
   });
 
   it('updates the status of an existing report', async () => {
     prisma.feedbackReport.findUnique.mockResolvedValue({ id: 'r1' });
-    prisma.feedbackReport.update.mockResolvedValue({ id: 'r1', status: 'Selesai' });
+    prisma.feedbackReport.update.mockResolvedValue({
+      id: 'r1',
+      status: 'Selesai',
+    });
 
     await service.updateStatus('r1', 'Selesai');
 
@@ -98,6 +110,8 @@ describe('FeedbackReportsService', () => {
 
     await service.remove('r1');
 
-    expect(prisma.feedbackReport.delete).toHaveBeenCalledWith({ where: { id: 'r1' } });
+    expect(prisma.feedbackReport.delete).toHaveBeenCalledWith({
+      where: { id: 'r1' },
+    });
   });
 });

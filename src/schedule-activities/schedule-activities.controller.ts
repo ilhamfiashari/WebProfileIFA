@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -7,8 +8,11 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CreateScheduleActivityDto } from './dto/create-schedule-activity.dto';
@@ -18,10 +22,29 @@ import { ScheduleRangeDto } from './dto/schedule-range.dto';
 import { SelfBookScheduleDto } from './dto/self-book-schedule.dto';
 import { UpdateScheduleActivityDto } from './dto/update-schedule-activity.dto';
 import { ScheduleActivitiesService } from './schedule-activities.service';
+import { SeminarScheduleImportService } from './seminar-schedule-import.service';
+
+const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 
 @Controller('schedule-activities')
 export class ScheduleActivitiesController {
-  constructor(private readonly service: ScheduleActivitiesService) {}
+  constructor(
+    private readonly service: ScheduleActivitiesService,
+    private readonly seminarImport: SeminarScheduleImportService,
+  ) {}
+
+  @UseGuards(JwtAuthGuard)
+  @Post('import-seminar')
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_IMPORT_BYTES } }),
+  )
+  importSeminarSchedule(
+    @Body('initials') initials?: string,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    if (!file) throw new BadRequestException('No file uploaded');
+    return this.seminarImport.importFromExcel(file.buffer, initials ?? 'IFA');
+  }
 
   @Get()
   findPublishedOccurrences(@Query() range: ScheduleRangeDto) {
@@ -60,7 +83,10 @@ export class ScheduleActivitiesController {
 
   @UseGuards(JwtAuthGuard)
   @Post(':id/exceptions')
-  addException(@Param('id') id: string, @Body() dto: CreateScheduleExceptionDto) {
+  addException(
+    @Param('id') id: string,
+    @Body() dto: CreateScheduleExceptionDto,
+  ) {
     return this.service.addException(id, dto);
   }
 

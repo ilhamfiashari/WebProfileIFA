@@ -1,4 +1,12 @@
-import { IsIn, IsInt, IsOptional, IsString, Matches, MaxLength, Min } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { SCHEDULE_CATEGORIES } from './create-schedule-activity.dto';
 
 export class CreateScheduleExceptionDto {

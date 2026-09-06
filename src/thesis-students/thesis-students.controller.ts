@@ -19,6 +19,7 @@ import { Throttle } from '@nestjs/throttler';
 import { existsSync, createReadStream } from 'fs';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { AcknowledgeAnnouncementDto } from './dto/acknowledge-announcement.dto';
 import { CreateThesisDocumentDto } from './dto/create-thesis-document.dto';
 import { CreateThesisProgressDto } from './dto/create-thesis-progress.dto';
 import { CreateThesisStudentDto } from './dto/create-thesis-student.dto';
@@ -52,6 +53,8 @@ export class ThesisStudentsController {
     return {
       nim: student.nim,
       name: student.name,
+      email: student.email,
+      phone: student.phone,
       thesisTitle: student.thesisTitle,
       scheme: student.scheme,
       status: student.status,
@@ -62,6 +65,7 @@ export class ThesisStudentsController {
       percent: insight.percent,
       phase: insight.phase,
       stageLabel: insight.stageLabel,
+      hasSeenAnnouncement: student.announcementAckAt !== null,
     };
   }
 
@@ -69,6 +73,12 @@ export class ThesisStudentsController {
   @Patch('me')
   updateMe(@Body() dto: UpdateMyThesisProfileDto) {
     return this.service.updateMyProfile(dto);
+  }
+
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post('me/announcement-ack')
+  acknowledgeAnnouncement(@Body() dto: AcknowledgeAnnouncementDto) {
+    return this.service.acknowledgeAnnouncement(dto.email);
   }
 
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
@@ -88,14 +98,18 @@ export class ThesisStudentsController {
     @UploadedFile() file?: Express.Multer.File,
   ) {
     if (!dto.driveLink && !file) {
-      throw new BadRequestException('Lampirkan file atau isi link Google Drive.');
+      throw new BadRequestException(
+        'Lampirkan file atau isi link Google Drive.',
+      );
     }
     // Validate the file *before* creating any row — otherwise a rejected
     // upload leaves behind an empty progress entry with no file and no
     // link, which then also blocks a real retry on the same date via the
     // one-entry-per-date constraint.
     if (file && !extensionForProgressMimetype(file.mimetype)) {
-      throw new BadRequestException('Tipe file tidak didukung. Gunakan PDF atau DOCX.');
+      throw new BadRequestException(
+        'Tipe file tidak didukung. Gunakan PDF atau DOCX.',
+      );
     }
     const student = await this.service.findByEmail(dto.email);
     const progress = await this.service.addProgress(student.id, dto);
@@ -127,10 +141,37 @@ export class ThesisStudentsController {
     return this.service.removeProgress(progressId, email);
   }
 
+  // Scoped to the caller's own entry: without the ownership check any
+  // logged-in visitor who learned an id could pull down another student's
+  // draft. The admin has a separate, JWT-guarded route below.
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @Get('me/progress/:progressId/file')
-  async getMyProgressFile(@Param('progressId') progressId: string, @Res() res: Response) {
+  async getMyProgressFile(
+    @Param('progressId') progressId: string,
+    @Query('email') email: string,
+    @Res() res: Response,
+  ) {
+    const progress = await this.service.getOwnProgressForDownload(
+      progressId,
+      email,
+    );
+    this.streamProgressFile(progress, res);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('progress/:progressId/file')
+  async getProgressFileForAdmin(
+    @Param('progressId') progressId: string,
+    @Res() res: Response,
+  ) {
     const progress = await this.service.getProgressAny(progressId);
+    this.streamProgressFile(progress, res);
+  }
+
+  private streamProgressFile(
+    progress: { fileName: string | null; id: string },
+    res: Response,
+  ) {
     const path = this.service.progressFilePath(progress);
     if (!existsSync(path)) {
       throw new NotFoundException('File not found');
@@ -245,8 +286,16 @@ export class ThesisStudentsController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Post(':id/reset-announcement')
+  resetAnnouncementAck(@Param('id') id: string) {
+    return this.service.resetAnnouncementAck(id);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Post('import')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_IMPORT_BYTES } }))
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_IMPORT_BYTES } }),
+  )
   importExcel(@UploadedFile() file?: Express.Multer.File) {
     if (!file) throw new BadRequestException('No file uploaded');
     return this.service.importFromExcel(file.buffer);

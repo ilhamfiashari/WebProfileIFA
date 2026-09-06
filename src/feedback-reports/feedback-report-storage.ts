@@ -16,7 +16,9 @@ const EXTENSION_BY_MIMETYPE: Record<string, string> = {
   'image/webp': '.webp',
 };
 
-export function extensionForScreenshotMimetype(mimetype: string): string | null {
+export function extensionForScreenshotMimetype(
+  mimetype: string,
+): string | null {
   return EXTENSION_BY_MIMETYPE[mimetype] ?? null;
 }
 
@@ -26,11 +28,17 @@ export function ensureFeedbackReportUploadDir(): void {
   }
 }
 
-export function feedbackReportFilePath(reportId: string, extension: string): string {
+export function feedbackReportFilePath(
+  reportId: string,
+  extension: string,
+): string {
   return join(FEEDBACK_REPORT_UPLOAD_DIR, `${reportId}${extension}`);
 }
 
-export function deleteFeedbackReportFile(reportId: string, extension: string): void {
+export function deleteFeedbackReportFile(
+  reportId: string,
+  extension: string,
+): void {
   const path = feedbackReportFilePath(reportId, extension);
   if (existsSync(path)) unlinkSync(path);
 }

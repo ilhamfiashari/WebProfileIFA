@@ -16,4 +16,9 @@ export class UpdateMyThesisProfileDto {
   @IsString()
   @MaxLength(300)
   thesisTitle?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  phone?: string;
 }

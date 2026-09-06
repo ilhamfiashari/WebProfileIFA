@@ -1,4 +1,11 @@
-import { IsEmail, IsIn, IsOptional, IsString, IsUrl, MaxLength } from 'class-validator';
+import {
+  IsEmail,
+  IsIn,
+  IsOptional,
+  IsString,
+  IsUrl,
+  MaxLength,
+} from 'class-validator';
 
 // Only the standard thesis chapters — progress percentage is derived
 // directly from this list (Bab I = 20% ... Bab V = 100%), so a category

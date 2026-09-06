@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { extname } from 'path';
 import { writeFileSync } from 'fs';
 import { PrismaService } from '../prisma/prisma.service';
@@ -32,7 +36,9 @@ export class FeedbackReportsService {
   async saveScreenshot(reportId: string, file: Express.Multer.File) {
     const extension = extensionForScreenshotMimetype(file.mimetype);
     if (!extension) {
-      throw new BadRequestException('Tipe file tidak didukung. Gunakan PNG, JPG, atau WEBP.');
+      throw new BadRequestException(
+        'Tipe file tidak didukung. Gunakan PNG, JPG, atau WEBP.',
+      );
     }
 
     ensureFeedbackReportUploadDir();
@@ -45,7 +51,9 @@ export class FeedbackReportsService {
   }
 
   findAll() {
-    return this.prisma.feedbackReport.findMany({ orderBy: { createdAt: 'desc' } });
+    return this.prisma.feedbackReport.findMany({
+      orderBy: { createdAt: 'desc' },
+    });
   }
 
   async findOneAny(id: string) {
@@ -56,10 +64,16 @@ export class FeedbackReportsService {
 
   async updateStatus(id: string, status: string) {
     await this.findOneAny(id);
-    return this.prisma.feedbackReport.update({ where: { id }, data: { status } });
+    return this.prisma.feedbackReport.update({
+      where: { id },
+      data: { status },
+    });
   }
 
-  screenshotFilePath(report: { id: string; screenshotName: string | null }): string | null {
+  screenshotFilePath(report: {
+    id: string;
+    screenshotName: string | null;
+  }): string | null {
     if (!report.screenshotName) return null;
     return feedbackReportFilePath(report.id, extname(report.screenshotName));
   }

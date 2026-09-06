@@ -41,13 +41,19 @@ export class FeedbackReportsController {
   // caller's identity via its own site-user session cookie.
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post()
-  @UseInterceptors(FileInterceptor('screenshot', { limits: { fileSize: MAX_SCREENSHOT_BYTES } }))
+  @UseInterceptors(
+    FileInterceptor('screenshot', {
+      limits: { fileSize: MAX_SCREENSHOT_BYTES },
+    }),
+  )
   create(
     @Body() dto: CreateFeedbackReportDto,
     @UploadedFile() file?: Express.Multer.File,
   ) {
     if (file && !extensionForScreenshotMimetype(file.mimetype)) {
-      throw new BadRequestException('Tipe file tidak didukung. Gunakan PNG, JPG, atau WEBP.');
+      throw new BadRequestException(
+        'Tipe file tidak didukung. Gunakan PNG, JPG, atau WEBP.',
+      );
     }
     return this.service.create(dto, file);
   }
@@ -79,7 +85,8 @@ export class FeedbackReportsController {
       throw new NotFoundException('Screenshot not found');
     }
     res.set({
-      'Content-Type': MIME_TYPE_BY_EXTENSION[extname(path)] ?? 'application/octet-stream',
+      'Content-Type':
+        MIME_TYPE_BY_EXTENSION[extname(path)] ?? 'application/octet-stream',
       'Content-Disposition': `inline; filename="${report.screenshotName}"`,
     });
     createReadStream(path).pipe(res);

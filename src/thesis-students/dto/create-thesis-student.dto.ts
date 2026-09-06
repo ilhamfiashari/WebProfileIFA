@@ -37,6 +37,11 @@ export class CreateThesisStudentDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(30)
+  phone?: string;
+
+  @IsOptional()
+  @IsString()
   @MaxLength(300)
   thesisTitle?: string;
 

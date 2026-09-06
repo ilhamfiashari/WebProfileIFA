@@ -11,6 +11,7 @@ import type {
   ScheduleException,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { ThesisNotificationMailer } from '../thesis-students/thesis-notification-mailer';
 import { CreateScheduleActivityDto } from './dto/create-schedule-activity.dto';
 import { CreateScheduleBookingDto } from './dto/create-schedule-booking.dto';
 import { CreateScheduleExceptionDto } from './dto/create-schedule-exception.dto';
@@ -19,6 +20,10 @@ import { UpdateScheduleActivityDto } from './dto/update-schedule-activity.dto';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 const SELF_BOOK_WINDOW_DAYS = 7;
+// How many days ahead the missing-quota reminder checks — "H-2" per the
+// admin's own request, so a Bimbingan slot with no quota set still has 2
+// days of runway to get fixed before students would expect to book it.
+const MISSING_QUOTA_LOOKAHEAD_DAYS = 2;
 // A student gets at most this many self-booked slots within the same
 // Monday-Sunday week — counts every row that still exists (active or
 // no-show), so a self-cancelled slot (deleted outright) frees the quota
@@ -43,7 +48,7 @@ type ScheduleOccurrence = {
   bookedCount: number;
 };
 
-function dateAtUtcMidnight(value: string | Date) {
+export function dateAtUtcMidnight(value: string | Date) {
   const dateKey =
     typeof value === 'string'
       ? value.slice(0, 10)
@@ -51,11 +56,11 @@ function dateAtUtcMidnight(value: string | Date) {
   return new Date(`${dateKey}T00:00:00.000Z`);
 }
 
-function isoDayOfWeek(date: Date) {
+export function isoDayOfWeek(date: Date) {
   return date.getUTCDay() === 0 ? 7 : date.getUTCDay();
 }
 
-function dateKey(date: Date) {
+export function dateKey(date: Date) {
   return date.toISOString().slice(0, 10);
 }
 
@@ -94,17 +99,78 @@ function weekRange(day: Date) {
 export class ScheduleActivitiesService {
   private readonly logger = new Logger(ScheduleActivitiesService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private mailer: ThesisNotificationMailer,
+  ) {}
+
+  // 09:00 WIB daily (WIB = UTC+7, so 02:00 UTC).
+  @Cron('0 2 * * *')
+  async remindMissingQuota() {
+    try {
+      const sent = await this.checkAndSendMissingQuotaReminder();
+      if (sent) {
+        this.logger.log(
+          'Sent missing-quota reminder for an H-2 Bimbingan slot.',
+        );
+      }
+    } catch (error) {
+      this.logger.error(
+        'Failed to run missing-quota reminder sweep',
+        error as Error,
+      );
+    }
+  }
+
+  /** If any Bimbingan occurrence exactly MISSING_QUOTA_LOOKAHEAD_DAYS from
+   * now still has no quota set, email the admin once with the full list for
+   * that date — students can't self-book an unlimited-quota Bimbingan slot
+   * in practice, so this is effectively "not ready yet". */
+  async checkAndSendMissingQuotaReminder(): Promise<boolean> {
+    const now = new Date();
+    const todayMidnight = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    );
+    const targetDate = new Date(
+      todayMidnight.getTime() + MISSING_QUOTA_LOOKAHEAD_DAYS * DAY_MS,
+    );
+    const targetDateKey = dateKey(targetDate);
+    const rangeEnd = new Date(targetDate.getTime() + DAY_MS);
+
+    const occurrences = await this.findPublishedOccurrences(
+      targetDateKey,
+      dateKey(rangeEnd),
+    );
+    const missingQuota = occurrences.filter(
+      (event) => event.category === 'Bimbingan' && event.quota === null,
+    );
+    if (missingQuota.length === 0) return false;
+
+    await this.mailer.notifyAdminMissingQuota({
+      date: targetDateKey,
+      activities: missingQuota.map((event) => ({
+        title: event.title,
+        startTime: event.start.slice(11, 16),
+        endTime: event.end.slice(11, 16),
+      })),
+    });
+    return true;
+  }
 
   @Cron(CronExpression.EVERY_5_MINUTES)
   async autoCancelNoShowBookings() {
     try {
       const cancelled = await this.cancelOverdueNoShowBookings();
       if (cancelled > 0) {
-        this.logger.log(`Auto-cancelled ${cancelled} booking(s) with no riwayat submitted in time.`);
+        this.logger.log(
+          `Auto-cancelled ${cancelled} booking(s) with no riwayat submitted in time.`,
+        );
       }
     } catch (error) {
-      this.logger.error('Failed to run no-show auto-cancel sweep', error as Error);
+      this.logger.error(
+        'Failed to run no-show auto-cancel sweep',
+        error as Error,
+      );
     }
   }
 
@@ -139,7 +205,10 @@ export class ScheduleActivitiesService {
 
       const progress = await this.prisma.thesisProgress.findUnique({
         where: {
-          thesisStudentId_date: { thesisStudentId: booking.thesisStudentId, date: booking.date },
+          thesisStudentId_date: {
+            thesisStudentId: booking.thesisStudentId,
+            date: booking.date,
+          },
         },
       });
       if (progress) continue;
@@ -336,7 +405,9 @@ export class ScheduleActivitiesService {
     const day = dateAtUtcMidnight(date);
     const today = dateAtUtcMidnight(new Date());
     if (day < today) {
-      throw new BadRequestException('Tidak bisa mendaftar untuk tanggal yang sudah lewat.');
+      throw new BadRequestException(
+        'Tidak bisa mendaftar untuk tanggal yang sudah lewat.',
+      );
     }
     if (day.getTime() > today.getTime() + SELF_BOOK_WINDOW_DAYS * DAY_MS) {
       throw new BadRequestException(
@@ -346,48 +417,69 @@ export class ScheduleActivitiesService {
 
     const activity = await this.prisma.scheduleActivity.findUnique({
       where: { id: activityId },
-      select: { category: true },
+      include: { exceptions: true },
     });
     if (!activity) {
-      throw new NotFoundException(`Schedule activity "${activityId}" not found`);
+      throw new NotFoundException(
+        `Schedule activity "${activityId}" not found`,
+      );
     }
 
-    // The no-show auto-cancel and weekly-cadence limit exist specifically
-    // for routine Bimbingan sessions, which require a riwayat submission
-    // every time — a Seminar TA slot is a one-off defense with no riwayat
-    // concept, so neither rule makes sense to apply to it.
-    if (activity.category === 'Bimbingan') {
-      // Once a Bimbingan slot on this date has already been auto-cancelled
-      // for not submitting riwayat in time, that date is locked out for the
-      // rest of the day — re-booking would just let a student dodge the
-      // consequence by trying again.
-      const noShowThisDate = await this.prisma.scheduleBooking.findFirst({
-        where: {
-          thesisStudentId: student.id,
-          date: day,
-          noShowAt: { not: null },
-          scheduleActivity: { category: 'Bimbingan' },
-        },
-      });
-      if (noShowThisDate) {
-        throw new BadRequestException(
-          'Jadwal bimbingan pada tanggal ini sudah otomatis dibatalkan karena riwayat tidak diisi tepat waktu. Pilih tanggal lain.',
-        );
-      }
+    // Self-booking only exists for routine Bimbingan sessions. Seminar TA
+    // slots are fixed committee assignments the admin sets up directly (see
+    // canAssignOwnStudent in the calendar UI) — a student never registers
+    // themselves onto one, so this is rejected here too, not just hidden
+    // from the widget.
+    if (activity.category !== 'Bimbingan') {
+      throw new BadRequestException(
+        'Pendaftaran mandiri hanya tersedia untuk jadwal Bimbingan.',
+      );
+    }
 
-      const { start: weekStart, end: weekEnd } = weekRange(day);
-      const weeklyCount = await this.prisma.scheduleBooking.count({
-        where: {
-          thesisStudentId: student.id,
-          date: { gte: weekStart, lt: weekEnd },
-          scheduleActivity: { category: 'Bimbingan' },
-        },
-      });
-      if (weeklyCount >= SELF_BOOK_WEEKLY_LIMIT) {
-        throw new BadRequestException(
-          `Maksimal ${SELF_BOOK_WEEKLY_LIMIT} kali pemilihan jadwal bimbingan dalam 1 minggu yang sama.`,
-        );
-      }
+    // A Bimbingan slot with no quota configured isn't actually open yet —
+    // the admin hasn't confirmed it. Self-booking must stay blocked until
+    // a quota is set (the H-2 reminder above nudges the admin to do so);
+    // this mirrors the "Jadwal Tersedia" list, which already hides these.
+    const dayKeyStr = dateKey(day);
+    const exception = activity.exceptions.find(
+      (item) => dateKey(item.date) === dayKeyStr,
+    );
+    if (effectiveQuota(activity, exception) === null) {
+      throw new BadRequestException(
+        'Kuota bimbingan untuk tanggal ini belum diatur dosen pembimbing. Coba lagi nanti atau konfirmasi langsung via WhatsApp.',
+      );
+    }
+
+    // Once a Bimbingan slot on this date has already been auto-cancelled
+    // for not submitting riwayat in time, that date is locked out for the
+    // rest of the day — re-booking would just let a student dodge the
+    // consequence by trying again.
+    const noShowThisDate = await this.prisma.scheduleBooking.findFirst({
+      where: {
+        thesisStudentId: student.id,
+        date: day,
+        noShowAt: { not: null },
+        scheduleActivity: { category: 'Bimbingan' },
+      },
+    });
+    if (noShowThisDate) {
+      throw new BadRequestException(
+        'Jadwal bimbingan pada tanggal ini sudah otomatis dibatalkan karena riwayat tidak diisi tepat waktu. Pilih tanggal lain.',
+      );
+    }
+
+    const { start: weekStart, end: weekEnd } = weekRange(day);
+    const weeklyCount = await this.prisma.scheduleBooking.count({
+      where: {
+        thesisStudentId: student.id,
+        date: { gte: weekStart, lt: weekEnd },
+        scheduleActivity: { category: 'Bimbingan' },
+      },
+    });
+    if (weeklyCount >= SELF_BOOK_WEEKLY_LIMIT) {
+      throw new BadRequestException(
+        `Maksimal ${SELF_BOOK_WEEKLY_LIMIT} kali pemilihan jadwal bimbingan dalam 1 minggu yang sama.`,
+      );
     }
 
     return this.addBooking(activityId, {
@@ -442,7 +534,9 @@ export class ScheduleActivitiesService {
     const normalizedEmail = email.trim().toLowerCase();
     const [booking, student] = await Promise.all([
       this.prisma.scheduleBooking.findUnique({ where: { id: bookingId } }),
-      this.prisma.thesisStudent.findUnique({ where: { email: normalizedEmail } }),
+      this.prisma.thesisStudent.findUnique({
+        where: { email: normalizedEmail },
+      }),
     ]);
     if (!booking || !student || booking.thesisStudentId !== student.id) {
       throw new NotFoundException(`Booking "${bookingId}" not found`);
@@ -458,7 +552,12 @@ export class ScheduleActivitiesService {
     // happened and was documented — cancelling would let a student erase
     // the booking behind a submitted report.
     const progress = await this.prisma.thesisProgress.findUnique({
-      where: { thesisStudentId_date: { thesisStudentId: student.id, date: booking.date } },
+      where: {
+        thesisStudentId_date: {
+          thesisStudentId: student.id,
+          date: booking.date,
+        },
+      },
     });
     if (progress) {
       throw new BadRequestException(
@@ -529,7 +628,10 @@ export class ScheduleActivitiesService {
     const offset = (activity.dayOfWeek - isoDayOfWeek(anchor) + 7) % 7;
     const firstOccurrence = new Date(anchor.getTime() + offset * DAY_MS);
     const exceptionsByDate = new Map(
-      activity.exceptions.map((exception) => [dateKey(exception.date), exception]),
+      activity.exceptions.map((exception) => [
+        dateKey(exception.date),
+        exception,
+      ]),
     );
     const bookedCountByDate = new Map<string, number>();
     for (const booking of activity.bookings) {

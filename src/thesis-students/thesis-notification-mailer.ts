@@ -85,7 +85,9 @@ export class ThesisNotificationMailer {
         `,
       });
     } catch (error) {
-      this.logger.warn(`Failed to send new-progress notification: ${(error as Error).message}`);
+      this.logger.warn(
+        `Failed to send new-progress notification: ${(error as Error).message}`,
+      );
     }
   }
 
@@ -134,7 +136,9 @@ export class ThesisNotificationMailer {
         `,
       });
     } catch (error) {
-      this.logger.warn(`Failed to send review notification: ${(error as Error).message}`);
+      this.logger.warn(
+        `Failed to send review notification: ${(error as Error).message}`,
+      );
     }
   }
 
@@ -179,7 +183,67 @@ export class ThesisNotificationMailer {
         `,
       });
     } catch (error) {
-      this.logger.warn(`Failed to send no-activity reminder: ${(error as Error).message}`);
+      this.logger.warn(
+        `Failed to send no-activity reminder: ${(error as Error).message}`,
+      );
+    }
+  }
+
+  async notifyAdminMissingQuota(params: {
+    date: string;
+    activities: { title: string; startTime: string; endTime: string }[];
+  }): Promise<void> {
+    const to = process.env.ADMIN_EMAIL?.trim();
+    if (!to) return;
+    try {
+      const from = requiredEnvironment('SMTP_FROM');
+      const url = dashboardUrl('/admin-ifa/schedule?category=Bimbingan');
+      const list = params.activities.map(
+        (activity) =>
+          `- ${activity.title} (${activity.startTime}-${activity.endTime})`,
+      );
+      const listHtml = params.activities
+        .map(
+          (activity) =>
+            `<li>${activity.title} (${activity.startTime}-${activity.endTime})</li>`,
+        )
+        .join('');
+      await this.transporter().sendMail({
+        from,
+        to,
+        subject: `Kuota bimbingan belum diatur untuk ${params.date} (H-2)`,
+        text: [
+          `Jadwal bimbingan tanggal ${params.date} (2 hari lagi) masih belum ada kuota:`,
+          '',
+          ...list,
+          '',
+          'Mahasiswa belum bisa mendaftar sampai kuota diatur. Segera atur kuotanya.',
+          url ? `Atur di sini: ${url}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        html: `
+          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            <h2 style="margin-bottom:8px">Kuota bimbingan belum diatur</h2>
+            <p>Jadwal bimbingan tanggal <strong>${params.date}</strong> (2 hari lagi) masih belum ada kuota:</p>
+            <ul>${listHtml}</ul>
+            <p>Mahasiswa belum bisa mendaftar sampai kuota diatur. Segera atur kuotanya.</p>
+            ${
+              url
+                ? `<p style="margin:24px 0">
+                    <a href="${url}" style="background:#101828;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">
+                      Atur Kuota Bimbingan
+                    </a>
+                  </p>`
+                : ''
+            }
+          </div>
+        `,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Failed to send missing-quota reminder: ${(error as Error).message}`,
+      );
     }
   }
 }
