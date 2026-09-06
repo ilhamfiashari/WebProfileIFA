@@ -1,3 +1,10 @@
+import { clientIpHeaders } from "@/lib/clientIp";
+import {
+  UPLOAD_LIMITS,
+  isWithinLimit,
+  rejectOversizedBody,
+  tooLargeResponse,
+} from "@/lib/requestLimits";
 import { isTrustedMutation } from "@/lib/sameOrigin";
 import { getCurrentUser } from "@/lib/userSession";
 import { type NextRequest, NextResponse } from "next/server";
@@ -14,6 +21,9 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   if (!isTrustedMutation(request)) {
     return NextResponse.json({ message: "Forbidden" }, { status: 403 });
   }
+
+  const oversized = rejectOversizedBody(request, UPLOAD_LIMITS.progressFile);
+  if (oversized) return oversized;
 
   const user = await getCurrentUser();
   if (!user) {
@@ -37,6 +47,9 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   if (removeFile) outgoing.set("removeFile", "true");
   const file = incoming.get("file");
   if (file instanceof Blob) {
+    if (!isWithinLimit(file, UPLOAD_LIMITS.progressFile)) {
+      return tooLargeResponse(UPLOAD_LIMITS.progressFile);
+    }
     outgoing.set("file", file, (file as File).name ?? "berkas");
   }
 
@@ -44,6 +57,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   try {
     res = await fetch(`${API_URL}/thesis-students/me/progress/${encodeURIComponent(id)}`, {
       method: "PATCH",
+      headers: clientIpHeaders(request),
       body: outgoing,
       cache: "no-store",
     });

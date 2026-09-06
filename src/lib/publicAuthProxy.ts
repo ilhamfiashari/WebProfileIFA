@@ -1,5 +1,6 @@
 import "server-only";
 import { type NextRequest, NextResponse } from "next/server";
+import { clientIpHeaders } from "./clientIp";
 import { isTrustedMutation } from "./sameOrigin";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
@@ -23,9 +24,7 @@ export async function proxyPublicAuthRequest(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        ...(request.headers.get("x-real-ip")
-          ? { "X-Forwarded-For": request.headers.get("x-real-ip") as string }
-          : {}),
+        ...clientIpHeaders(request),
       },
       body: JSON.stringify(body),
       cache: "no-store",

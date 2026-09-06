@@ -1,3 +1,4 @@
+import { clientIpHeaders } from "@/lib/clientIp";
 import { isTrustedMutation } from "@/lib/sameOrigin";
 import { getCurrentUser } from "@/lib/userSession";
 import { type NextRequest, NextResponse } from "next/server";
@@ -30,7 +31,7 @@ export async function PATCH(request: NextRequest) {
   try {
     res = await fetch(`${API_URL}/thesis-students/me`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...clientIpHeaders(request) },
       body: JSON.stringify({ ...body, email: user.email }),
       cache: "no-store",
     });

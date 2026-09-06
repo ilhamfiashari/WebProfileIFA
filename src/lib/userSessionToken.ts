@@ -72,7 +72,11 @@ export async function signUserSessionToken(
 export async function verifyUserSessionToken(token: string): Promise<VerifiedSession | null> {
   try {
     // jwtVerify enforces `exp`, which is what makes the idle window bite.
-    const { payload } = await jwtVerify(token, getSecretKey());
+    // Pinning the algorithm keeps the accepted set from ever widening past
+    // the one we sign with.
+    const { payload } = await jwtVerify(token, getSecretKey(), {
+      algorithms: ["HS256"],
+    });
     if (typeof payload.email !== "string") return null;
 
     const nowSeconds = Math.floor(Date.now() / 1000);

@@ -1,4 +1,5 @@
 import { setAdminSessionCookie } from "@/lib/adminAuth";
+import { clientIpHeaders } from "@/lib/clientIp";
 import { isTrustedMutation } from "@/lib/sameOrigin";
 import {
   USER_SESSION_COOKIE,
@@ -23,7 +24,9 @@ export async function POST(request: NextRequest) {
   try {
     backendRes = await fetch(`${API_URL}/auth/login`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      // Without the caller's IP the backend throttles every login attempt on
+      // earth into one 5-per-minute bucket keyed to this server.
+      headers: { "Content-Type": "application/json", ...clientIpHeaders(request) },
       body: JSON.stringify({ username: body.username, password: body.password }),
     });
   } catch (error) {

@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 
 import type { MyThesisProgress } from "@/utils/api";
 import { buttonVariants } from "../../_components/ui/button";
+import { StatusBadge } from "../_components/StatusBadge";
 
 const MAX_FILE_BYTES = 1024 * 1024;
 
@@ -16,23 +17,6 @@ function formatDate(value: string) {
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(value));
-}
-
-function StatusBadge({ status }: { status: string }) {
-  const styles: Record<string, string> = {
-    Disetujui: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400",
-    "Perlu Revisi": "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400",
-    Menunggu: "bg-muted text-muted-foreground",
-  };
-  return (
-    <span
-      className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-        styles[status] || styles.Menunggu
-      }`}
-    >
-      {status}
-    </span>
-  );
 }
 
 export function ThesisProgressList({

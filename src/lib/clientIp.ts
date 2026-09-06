@@ -13,3 +13,20 @@ export function getClientIp(request: NextRequest): string | undefined {
     .filter(Boolean)
     .at(-1);
 }
+
+/**
+ * Headers to attach to every backend call made on a visitor's behalf.
+ *
+ * Without this the backend sees 127.0.0.1 for everyone — this Next.js server
+ * is its only client — so its per-IP throttles (login attempts, self-booking,
+ * bug reports, progress writes) collapse into a single bucket shared by the
+ * whole internet. That is both a weaker brute-force defence and a trivial
+ * denial of service: one visitor burning the limit locks out everybody else.
+ * Forwarding the real IP is what makes those limits per-visitor, which is how
+ * they were written. The backend runs with `trust proxy: 1`, so it reads the
+ * last entry here as the client address.
+ */
+export function clientIpHeaders(request: NextRequest): Record<string, string> {
+  const ip = getClientIp(request);
+  return ip ? { "X-Forwarded-For": ip } : {};
+}

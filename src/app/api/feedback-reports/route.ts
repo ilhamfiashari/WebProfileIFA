@@ -1,3 +1,10 @@
+import { clientIpHeaders } from "@/lib/clientIp";
+import {
+  UPLOAD_LIMITS,
+  isWithinLimit,
+  rejectOversizedBody,
+  tooLargeResponse,
+} from "@/lib/requestLimits";
 import { isTrustedMutation } from "@/lib/sameOrigin";
 import { getCurrentUser } from "@/lib/userSession";
 import { type NextRequest, NextResponse } from "next/server";
@@ -12,6 +19,9 @@ export async function POST(request: NextRequest) {
   if (!isTrustedMutation(request)) {
     return NextResponse.json({ message: "Forbidden" }, { status: 403 });
   }
+
+  const oversized = rejectOversizedBody(request, UPLOAD_LIMITS.feedbackScreenshot);
+  if (oversized) return oversized;
 
   const user = await getCurrentUser();
   if (!user) {
@@ -29,6 +39,9 @@ export async function POST(request: NextRequest) {
   outgoing.set("message", String(incoming.get("message") ?? ""));
   const screenshot = incoming.get("screenshot");
   if (screenshot instanceof Blob) {
+    if (!isWithinLimit(screenshot, UPLOAD_LIMITS.feedbackScreenshot)) {
+      return tooLargeResponse(UPLOAD_LIMITS.feedbackScreenshot);
+    }
     outgoing.set("screenshot", screenshot, (screenshot as File).name ?? "screenshot");
   }
 
@@ -36,6 +49,7 @@ export async function POST(request: NextRequest) {
   try {
     res = await fetch(`${API_URL}/feedback-reports`, {
       method: "POST",
+      headers: clientIpHeaders(request),
       body: outgoing,
       cache: "no-store",
     });

@@ -16,7 +16,7 @@ export default function UserDropdown({ username }: { username: string }) {
 
     setLoggingOut(true);
     await fetch("/api/admin/logout", { method: "POST" });
-    router.replace("/login-admin-ifa");
+    router.replace("/");
     router.refresh();
   };
 

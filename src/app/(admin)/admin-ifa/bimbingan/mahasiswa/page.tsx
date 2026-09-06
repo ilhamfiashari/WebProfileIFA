@@ -1,14 +1,50 @@
 import { PlusIcon } from "@/icons";
 import { listThesisStudentsWithProgress } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
+import { AlertTriangle, CheckCircle2, Clock, Users } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ThesisStudentsTable } from "../ThesisStudentsTable";
+
+function StatChip({
+  icon: Icon,
+  label,
+  value,
+  tone,
+}: {
+  icon: React.ElementType;
+  label: string;
+  value: number;
+  tone: "brand" | "success" | "error" | "warning";
+}) {
+  const tones = {
+    brand: "bg-brand-50 text-brand-500 dark:bg-brand-500/15 dark:text-brand-400",
+    success: "bg-success-50 text-success-600 dark:bg-success-500/15 dark:text-success-400",
+    error: "bg-error-50 text-error-500 dark:bg-error-500/15 dark:text-error-400",
+    warning: "bg-warning-50 text-warning-600 dark:bg-warning-500/15 dark:text-warning-400",
+  } as const;
+
+  return (
+    <div className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 dark:border-gray-800 dark:bg-white/3">
+      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${tones[tone]}`}>
+        <Icon className="h-4.5 w-4.5" strokeWidth={1.75} />
+      </span>
+      <div>
+        <p className="text-lg font-bold text-gray-800 dark:text-white/90">{value}</p>
+        <p className="text-xs text-gray-500 dark:text-gray-400">{label}</p>
+      </div>
+    </div>
+  );
+}
 
 export default async function AdminBimbinganMahasiswaPage() {
   const token = await getAdminToken();
   if (!token) redirect("/login-admin-ifa");
   const items = await listThesisStudentsWithProgress(token);
+
+  const activeCount = items.filter((item) => item.status === "Berjalan").length;
+  const doneCount = items.filter((item) => item.status === "Selesai").length;
+  const needsAttentionCount = items.filter((item) => item.needsAttention).length;
 
   return (
     <div className="flex flex-col gap-6">
@@ -40,6 +76,14 @@ export default async function AdminBimbinganMahasiswaPage() {
           </Link>
         </div>
       </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatChip icon={Users} label="Total mahasiswa" value={items.length} tone="brand" />
+        <StatChip icon={Clock} label="Sedang berjalan" value={activeCount} tone="warning" />
+        <StatChip icon={AlertTriangle} label="Perlu perhatian" value={needsAttentionCount} tone="error" />
+        <StatChip icon={CheckCircle2} label="Selesai bimbingan" value={doneCount} tone="success" />
+      </div>
+
       <ThesisStudentsTable items={items} />
     </div>
   );

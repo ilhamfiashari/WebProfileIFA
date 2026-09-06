@@ -2,6 +2,7 @@ import { getThesisDashboardSummary } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
 import {
   AlertTriangle,
+  BellRing,
   CalendarClock,
   CheckCircle2,
   Clock,
@@ -12,15 +13,21 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BimbinganActivityChart } from "./BimbinganActivityChart";
 import { ImportStudentsCard } from "./ImportStudentsCard";
+import { ProgressStageBars } from "./ProgressStageBars";
 
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat("id-ID", {
+  const weekday = new Intl.DateTimeFormat("id-ID", { weekday: "short", timeZone: "UTC" }).format(
+    new Date(value),
+  );
+  const full = new Intl.DateTimeFormat("id-ID", {
     day: "numeric",
     month: "short",
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(value));
+  return `${weekday}, ${full}`;
 }
 
 function timeAgo(value: string) {
@@ -215,32 +222,47 @@ export default async function AdminBimbinganPage({
         />
       </div>
 
+      <div className="grid gap-4 lg:grid-cols-2">
+        <CardShell title="Aktivitas Bimbingan (6 Bulan Terakhir)" icon={CalendarClock}>
+          <BimbinganActivityChart data={summary.monthlyActivity} />
+        </CardShell>
+
+        <CardShell title="Status Progress TA" icon={BellRing}>
+          <ProgressStageBars data={summary.progressByStage} />
+        </CardShell>
+      </div>
+
       <CardShell
         title="Jadwal Bimbingan Minggu Ini"
         icon={CalendarClock}
-        action={{ href: "/admin-ifa/schedule?category=Bimbingan", label: "Atur Jadwal" }}
+        action={{ href: "/admin-ifa/bimbingan/jadwal", label: "Lihat Semua Jadwal" }}
       >
-        <div className="mb-3 flex gap-2">
-          <Link
-            href="/admin-ifa/bimbingan"
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-              !showTodayOnly
-                ? "bg-brand-500 text-white"
-                : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10"
-            }`}
-          >
-            Semua
-          </Link>
-          <Link
-            href="/admin-ifa/bimbingan?jadwal=hari-ini"
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-              showTodayOnly
-                ? "bg-brand-500 text-white"
-                : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10"
-            }`}
-          >
-            Hari Ini
-          </Link>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex gap-2">
+            <Link
+              href="/admin-ifa/bimbingan"
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                !showTodayOnly
+                  ? "bg-brand-500 text-white"
+                  : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10"
+              }`}
+            >
+              Semua
+            </Link>
+            <Link
+              href="/admin-ifa/bimbingan?jadwal=hari-ini"
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                showTodayOnly
+                  ? "bg-brand-500 text-white"
+                  : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10"
+              }`}
+            >
+              Hari Ini
+            </Link>
+          </div>
+          <p className="text-xs text-gray-400">
+            {weekSchedule.length} sesi {showTodayOnly ? "hari ini" : "sisa minggu ini"}
+          </p>
         </div>
         {weekSchedule.length === 0 ? (
           <p className="py-6 text-center text-sm text-gray-400">
@@ -267,10 +289,23 @@ export default async function AdminBimbinganPage({
                   <tr
                     key={item.bookingId}
                     className={`border-b border-gray-100 last:border-0 dark:border-gray-800 ${
-                      index % 2 === 1 ? "bg-gray-50 dark:bg-white/3" : ""
+                      item.date === todayKey
+                        ? "bg-brand-50/60 dark:bg-brand-500/10"
+                        : index % 2 === 1
+                          ? "bg-gray-50 dark:bg-white/3"
+                          : ""
                     }`}
                   >
-                    <td className="whitespace-nowrap py-2.5 pr-4 text-gray-500">{formatDate(item.date)}</td>
+                    <td className="whitespace-nowrap py-2.5 pr-4 text-gray-500">
+                      <div className="flex items-center gap-2">
+                        <span>{formatDate(item.date)}</span>
+                        {item.date === todayKey && (
+                          <span className="rounded-full bg-brand-500 px-2 py-0.5 text-[10px] font-semibold text-white">
+                            Hari ini
+                          </span>
+                        )}
+                      </div>
+                    </td>
                     <td className="whitespace-nowrap py-2.5 pr-4 text-gray-500">
                       {item.startTime} - {item.endTime}
                     </td>
@@ -332,7 +367,11 @@ export default async function AdminBimbinganPage({
           )}
         </CardShell>
 
-        <CardShell title="Aktivitas Terbaru" icon={Clock}>
+        <CardShell
+          title="Aktivitas Terbaru"
+          icon={Clock}
+          action={{ href: "/admin-ifa/bimbingan/aktivitas", label: "Lihat Semua" }}
+        >
           {summary.recentActivity.length === 0 ? (
             <p className="py-6 text-center text-sm text-gray-400">Belum ada aktivitas.</p>
           ) : (

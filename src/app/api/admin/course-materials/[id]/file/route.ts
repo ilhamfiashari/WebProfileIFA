@@ -1,3 +1,10 @@
+import { clientIpHeaders } from "@/lib/clientIp";
+import {
+  UPLOAD_LIMITS,
+  isWithinLimit,
+  rejectOversizedBody,
+  tooLargeResponse,
+} from "@/lib/requestLimits";
 import { getAdminToken } from "@/lib/adminAuth";
 import { isTrustedMutation } from "@/lib/sameOrigin";
 import { type NextRequest, NextResponse } from "next/server";
@@ -11,6 +18,9 @@ async function forward(request: NextRequest, id: string, init: RequestInit) {
     return NextResponse.json({ message: "Forbidden" }, { status: 403 });
   }
 
+  const oversized = rejectOversizedBody(request, UPLOAD_LIMITS.courseMaterial);
+  if (oversized) return oversized;
+
   const token = await getAdminToken();
   if (!token) {
     return NextResponse.json({ message: "Not authenticated" }, { status: 401 });
@@ -20,7 +30,7 @@ async function forward(request: NextRequest, id: string, init: RequestInit) {
   try {
     res = await fetch(`${API_URL}/course-materials/${encodeURIComponent(id)}/file`, {
       ...init,
-      headers: { ...init.headers, Authorization: `Bearer ${token}` },
+      headers: { ...init.headers, Authorization: `Bearer ${token}`, ...clientIpHeaders(request) },
       cache: "no-store",
     });
   } catch (error) {
@@ -44,6 +54,9 @@ export async function POST(request: NextRequest, { params }: Params) {
   const file = incoming.get("file");
   if (!(file instanceof Blob)) {
     return NextResponse.json({ message: "No file uploaded" }, { status: 400 });
+  }
+  if (!isWithinLimit(file, UPLOAD_LIMITS.courseMaterial)) {
+    return tooLargeResponse(UPLOAD_LIMITS.courseMaterial);
   }
 
   const outgoing = new FormData();

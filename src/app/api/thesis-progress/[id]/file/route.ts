@@ -1,3 +1,4 @@
+import { clientIpHeaders } from "@/lib/clientIp";
 import { getCurrentUser } from "@/lib/userSession";
 import { type NextRequest, NextResponse } from "next/server";
 
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest, { params }: Params) {
   try {
     res = await fetch(
       `${API_URL}/thesis-students/me/progress/${encodeURIComponent(id)}/file?email=${encodeURIComponent(user.email)}`,
-      { cache: "no-store" },
+      { headers: clientIpHeaders(request), cache: "no-store" },
     );
   } catch (error) {
     console.error("Thesis progress file proxy failed:", error);

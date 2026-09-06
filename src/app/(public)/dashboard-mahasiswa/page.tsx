@@ -1,10 +1,23 @@
-import { BookOpen, CalendarClock, CheckCircle2, ClipboardList, TrendingUp } from "lucide-react";
+import {
+  BookOpen,
+  CalendarClock,
+  CheckCircle2,
+  Clock,
+  ClipboardList,
+  Download,
+  Eye,
+  FileText,
+  MapPin,
+  TrendingUp,
+  UploadCloud,
+} from "lucide-react";
 import Link from "next/link";
 import { getPublicCalendarEvents } from "@/lib/google-calendar";
 import { getCurrentUser } from "@/lib/userSession";
 import { getMyBookings, getMyThesisProfile, getMyThesisProgress, getScheduleEvents } from "@/utils/api";
 import MonthlyCalendar from "../_components/calendar/monthly-calendar";
 import { CancelBookingButton } from "./_components/CancelBookingButton";
+import { PROGRESS_STATUS_STYLES, StatusBadge } from "./_components/StatusBadge";
 
 type PageProps = {
   searchParams: Promise<{ month?: string }>;
@@ -34,14 +47,29 @@ function monthKey(year: number, month: number) {
   return `${year}-${String(month).padStart(2, "0")}`;
 }
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("id-ID", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(value));
+function formatDateTile(value: string) {
+  const date = new Date(value);
+  return {
+    weekday: new Intl.DateTimeFormat("id-ID", { weekday: "long", timeZone: "UTC" }).format(date),
+    day: new Intl.DateTimeFormat("id-ID", { day: "numeric", timeZone: "UTC" }).format(date),
+    monthYear: new Intl.DateTimeFormat("id-ID", {
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(date),
+  };
+}
+
+function formatNoteDate(value: string) {
+  const date = new Date(value);
+  return {
+    dayMonth: new Intl.DateTimeFormat("id-ID", {
+      day: "2-digit",
+      month: "short",
+      timeZone: "UTC",
+    }).format(date),
+    year: new Intl.DateTimeFormat("id-ID", { year: "numeric", timeZone: "UTC" }).format(date),
+  };
 }
 
 function StatCard({
@@ -91,6 +119,10 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
   const recentProgress = progress.slice(0, 3);
   const progressDates = new Set(progress.map((entry) => entry.date.slice(0, 10)));
   const nextBookingHasProgress = nextBooking ? progressDates.has(nextBooking.date) : false;
+  const nextBookingProgress = nextBooking
+    ? progress.find((entry) => entry.date.slice(0, 10) === nextBooking.date)
+    : undefined;
+  const nextBookingTile = nextBooking ? formatDateTile(nextBooking.date) : null;
 
   const scheduleEvents = scheduleResult.events;
   const calendarEvents =
@@ -141,27 +173,115 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
-          <div className="flex items-center gap-2">
-            <CalendarClock className="h-4 w-4 text-primary" />
-            <h2 className="font-heading text-lg text-foreground">Jadwal Bimbingan Berikutnya</h2>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <CalendarClock className="h-4 w-4 text-primary" />
+              <h2 className="font-heading text-lg text-foreground">Jadwal Bimbingan Berikutnya</h2>
+            </div>
+            <Link
+              href="/dashboard-mahasiswa/jadwal"
+              className="shrink-0 text-xs font-semibold text-primary hover:underline"
+            >
+              Lihat Semua Jadwal →
+            </Link>
           </div>
-          {nextBooking ? (
-            <div className="mt-3 flex items-start justify-between gap-3">
-              <div>
-                <p className="text-sm font-semibold text-foreground">{formatDate(nextBooking.date)}</p>
-                <p className="text-sm text-muted-foreground">
-                  {nextBooking.startTime} - {nextBooking.endTime}
-                </p>
-                {nextBooking.location && (
-                  <p className="text-xs text-muted-foreground">{nextBooking.location}</p>
+
+          {nextBooking && nextBookingTile ? (
+            <>
+              <div className="mt-3 rounded-xl bg-primary/5 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex gap-4">
+                    <div className="flex w-20 shrink-0 flex-col items-center justify-center rounded-lg border border-border bg-background py-2 text-center">
+                      <p className="text-xs font-semibold text-primary">{nextBookingTile.weekday}</p>
+                      <p className="text-2xl font-bold leading-tight text-foreground">
+                        {nextBookingTile.day}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">{nextBookingTile.monthYear}</p>
+                    </div>
+                    <div className="flex flex-col justify-center gap-1.5 text-sm text-foreground">
+                      <span className="flex items-center gap-2">
+                        <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                        {nextBooking.startTime} - {nextBooking.endTime} WIB
+                      </span>
+                      {nextBooking.location && (
+                        <span className="flex items-center gap-2">
+                          <MapPin className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                          {nextBooking.location}
+                        </span>
+                      )}
+                      <span className="flex items-center gap-2">
+                        <BookOpen className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                        {nextBooking.title}
+                      </span>
+                    </div>
+                  </div>
+                  <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Terjadwal
+                  </span>
+                </div>
+
+                {nextBookingProgress?.fileName && (
+                  <div className="mt-4 border-t border-border pt-3">
+                    <p className="mb-2 text-xs font-semibold text-foreground">
+                      Dokumen untuk sesi ini
+                    </p>
+                    <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background p-3">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <FileText className="h-5 w-5 shrink-0 text-red-500" />
+                        <p className="truncate text-sm font-medium text-foreground">
+                          {nextBookingProgress.fileName}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 gap-2">
+                        <a
+                          href={`/api/thesis-progress/${nextBookingProgress.id}/file`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/5"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          Lihat
+                        </a>
+                        <a
+                          href={`/api/thesis-progress/${nextBookingProgress.id}/file`}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          Download
+                        </a>
+                      </div>
+                    </div>
+                  </div>
                 )}
               </div>
-              {nextBookingHasProgress ? (
-                <span className="shrink-0 text-xs text-muted-foreground">Progress tercatat</span>
-              ) : (
-                <CancelBookingButton bookingId={nextBooking.bookingId} />
-              )}
-            </div>
+
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <Link
+                  href="/dashboard-mahasiswa/riwayat"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/5"
+                >
+                  <CalendarClock className="h-3.5 w-3.5" />
+                  Lihat Detail
+                </Link>
+                {nextBookingHasProgress ? (
+                  <span className="text-xs text-muted-foreground">
+                    Progress sudah tercatat untuk sesi ini.
+                  </span>
+                ) : (
+                  <>
+                    <Link
+                      href="/dashboard-mahasiswa/riwayat"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/5"
+                    >
+                      <UploadCloud className="h-3.5 w-3.5" />
+                      Upload Dokumen Baru
+                    </Link>
+                    <CancelBookingButton bookingId={nextBooking.bookingId} label="Batalkan Jadwal" />
+                  </>
+                )}
+              </div>
+            </>
           ) : (
             <p className="mt-3 text-sm text-muted-foreground">
               Belum ada jadwal terdaftar.{" "}
@@ -173,28 +293,49 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
         </div>
 
         <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
-          <div className="flex items-center gap-2">
-            <ClipboardList className="h-4 w-4 text-primary" />
-            <h2 className="font-heading text-lg text-foreground">Catatan Terbaru</h2>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ClipboardList className="h-4 w-4 text-primary" />
+              <h2 className="font-heading text-lg text-foreground">Catatan Terbaru</h2>
+            </div>
+            <Link
+              href="/dashboard-mahasiswa/riwayat"
+              className="shrink-0 text-xs font-semibold text-primary hover:underline"
+            >
+              Lihat Semua Riwayat →
+            </Link>
           </div>
           {recentProgress.length === 0 ? (
             <p className="mt-3 text-sm text-muted-foreground">Belum ada progress tercatat.</p>
           ) : (
-            <ul className="mt-3 flex flex-col gap-3">
-              {recentProgress.map((entry) => (
-                <li key={entry.id} className="border-b border-border pb-2 text-sm last:border-0 last:pb-0">
-                  <p className="font-semibold text-foreground">{formatDate(entry.date)}</p>
-                  {entry.notes && <p className="text-muted-foreground">{entry.notes}</p>}
-                </li>
-              ))}
+            <ul className="mt-3 flex flex-col gap-4">
+              {recentProgress.map((entry) => {
+                const noteDate = formatNoteDate(entry.date);
+                const dotClass =
+                  (PROGRESS_STATUS_STYLES[entry.status] ?? PROGRESS_STATUS_STYLES.Menunggu).dot;
+                return (
+                  <li key={entry.id} className="flex gap-3 text-sm">
+                    <div className="w-12 shrink-0 text-center">
+                      <p className="font-semibold text-foreground">{noteDate.dayMonth}</p>
+                      <p className="text-xs text-muted-foreground">{noteDate.year}</p>
+                    </div>
+                    <div className="min-w-0 flex-1 border-l border-border pl-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} />
+                        <p className="font-semibold text-foreground">
+                          {entry.category || "Catatan Bimbingan"}
+                        </p>
+                        <StatusBadge status={entry.status} />
+                      </div>
+                      {entry.notes && (
+                        <p className="mt-1 text-muted-foreground">{entry.notes}</p>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           )}
-          <Link
-            href="/dashboard-mahasiswa/riwayat"
-            className="mt-3 inline-block text-xs font-semibold text-primary hover:underline"
-          >
-            Lihat semua riwayat →
-          </Link>
         </div>
       </div>
 

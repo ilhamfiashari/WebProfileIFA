@@ -375,6 +375,26 @@ export function listThesisProgressForAdmin(token: string, studentId: string) {
   ).then((r) => r ?? []);
 }
 
+export type AdminBimbinganBooking = {
+  bookingId: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  studentName: string;
+  topic: string | null;
+  chapter: string | null;
+  progressSubmitted: boolean;
+  order: number;
+  quota: number | null;
+};
+
+export type AdminActivityItem = {
+  type: "progress" | "completed" | "document" | "booking";
+  studentName: string;
+  message: string;
+  at: string;
+};
+
 export type ThesisDashboardSummary = {
   totalStudents: number;
   weekScheduleCount: number;
@@ -382,25 +402,9 @@ export type ThesisDashboardSummary = {
   newDocumentsCount: number;
   readyForDefenseCount: number;
   readyForProposalCount: number;
-  weekSchedule: {
-    bookingId: string;
-    date: string;
-    startTime: string;
-    endTime: string;
-    studentName: string;
-    topic: string | null;
-    chapter: string | null;
-    progressSubmitted: boolean;
-    order: number;
-    quota: number | null;
-  }[];
+  weekSchedule: AdminBimbinganBooking[];
   followUp: { studentId: string; studentName: string; status: string; note: string }[];
-  recentActivity: {
-    type: "progress" | "completed" | "document" | "booking";
-    studentName: string;
-    message: string;
-    at: string;
-  }[];
+  recentActivity: AdminActivityItem[];
   progress: {
     studentId: string;
     studentName: string;
@@ -416,10 +420,24 @@ export type ThesisDashboardSummary = {
     driveLink: string;
     date: string;
   }[];
+  monthlyActivity: { month: string; label: string; selesai: number; menunggu: number }[];
+  progressByStage: { stage: string; count: number }[];
 };
 
 export function getThesisDashboardSummary(token: string) {
   return adminGet<ThesisDashboardSummary>(token, "/thesis-students/dashboard/summary");
+}
+
+export function listAllThesisBookings(token: string) {
+  return adminGet<AdminBimbinganBooking[]>(token, "/thesis-students/dashboard/bookings").then(
+    (r) => r ?? [],
+  );
+}
+
+export function listAllThesisActivity(token: string) {
+  return adminGet<AdminActivityItem[]>(token, "/thesis-students/dashboard/activity").then(
+    (r) => r ?? [],
+  );
 }
 
 export function listThesisDocumentsForAdmin(token: string, studentId: string) {

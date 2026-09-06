@@ -1,0 +1,62 @@
+import "server-only";
+import { type NextRequest, NextResponse } from "next/server";
+
+/**
+ * Upload ceilings, mirroring what the backend's multer interceptors enforce.
+ *
+ * The backend limit alone isn't enough: these routes call `request.formData()`,
+ * which buffers the whole body into this Next.js process *before* a single
+ * byte is forwarded. A caller who sends a multi-gigabyte part therefore
+ * exhausts our memory whatever multer would have said about it. Rejecting on
+ * Content-Length first means an oversized upload costs us a header parse.
+ */
+export const UPLOAD_LIMITS = {
+  /** thesis progress attachment (PDF/DOCX) */
+  progressFile: 1024 * 1024,
+  /** bug-report screenshot */
+  feedbackScreenshot: 500 * 1024,
+  /** .xlsx imports (students, seminar schedule) */
+  excelImport: 2 * 1024 * 1024,
+  /** course material PDF */
+  courseMaterial: 3 * 1024 * 1024,
+  /** admin content image */
+  image: 1024 * 1024,
+} as const;
+
+/**
+ * A little headroom over the file limit for the multipart envelope itself —
+ * boundaries, part headers, and the other text fields travelling alongside.
+ */
+const MULTIPART_OVERHEAD_BYTES = 64 * 1024;
+
+/**
+ * Returns a 413 response when the declared body is too large, or null when the
+ * request may proceed. A missing/garbled Content-Length returns null: chunked
+ * uploads are still bounded by the post-parse `isWithinLimit` check below and
+ * by the backend's own multer limit.
+ */
+export function rejectOversizedBody(
+  request: NextRequest,
+  maxBytes: number,
+): NextResponse | null {
+  const declared = Number(request.headers.get("content-length"));
+  if (!Number.isFinite(declared) || declared <= 0) return null;
+  if (declared <= maxBytes + MULTIPART_OVERHEAD_BYTES) return null;
+
+  return NextResponse.json(
+    { message: `Ukuran file melebihi batas ${Math.round(maxBytes / 1024)}KB.` },
+    { status: 413 },
+  );
+}
+
+/** Second gate, applied to the parsed part, for requests that arrived chunked. */
+export function isWithinLimit(file: Blob, maxBytes: number): boolean {
+  return file.size <= maxBytes;
+}
+
+export function tooLargeResponse(maxBytes: number): NextResponse {
+  return NextResponse.json(
+    { message: `Ukuran file melebihi batas ${Math.round(maxBytes / 1024)}KB.` },
+    { status: 413 },
+  );
+}

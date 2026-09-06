@@ -1,3 +1,4 @@
+import { clientIpHeaders } from "@/lib/clientIp";
 import { isTrustedMutation } from "@/lib/sameOrigin";
 import { getCurrentUser } from "@/lib/userSession";
 import { type NextRequest, NextResponse } from "next/server";
@@ -24,7 +25,7 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   try {
     res = await fetch(
       `${API_URL}/thesis-students/me/documents/${encodeURIComponent(id)}?email=${encodeURIComponent(user.email)}`,
-      { method: "DELETE", cache: "no-store" },
+      { method: "DELETE", headers: clientIpHeaders(request), cache: "no-store" },
     );
   } catch (error) {
     console.error("Thesis document delete proxy failed:", error);

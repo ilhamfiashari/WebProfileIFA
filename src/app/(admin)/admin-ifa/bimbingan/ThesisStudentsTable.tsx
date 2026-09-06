@@ -5,7 +5,7 @@ import Badge from "@/components/ui/badge/Badge";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { PencilIcon, TrashBinIcon } from "@/icons";
 import type { AdminThesisStudentWithProgress } from "@/lib/adminApi";
-import { Eye, RotateCcw } from "lucide-react";
+import { Eye, RotateCcw, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -85,6 +85,7 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
   const [importing, setImporting] = useState(false);
   const [importSummary, setImportSummary] = useState<ImportSummary | null>(null);
   const [importError, setImportError] = useState("");
+  const [showImport, setShowImport] = useState(false);
   const table = useAdminTable({
     items,
     searchText: thesisStudentSearchText,
@@ -163,34 +164,47 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/3">
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".xlsx"
-          className="hidden"
-          onChange={handleImportFile}
-        />
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".xlsx"
+        className="hidden"
+        onChange={handleImportFile}
+      />
+      <div>
         <button
           type="button"
-          onClick={handleImportClick}
-          disabled={importing}
-          className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
+          onClick={() => setShowImport((value) => !value)}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-500 hover:underline"
         >
-          {importing ? "Mengimpor…" : "Import Excel"}
+          <Upload className="size-3.5" />
+          {showImport ? "Sembunyikan import Excel" : "Import data dari Excel"}
         </button>
-        <a
-          href="/templates/mahasiswa-bimbingan-template.xlsx"
-          download
-          className="text-sm font-medium text-brand-500 hover:underline"
-        >
-          Unduh template
-        </a>
-        <span className="text-xs text-gray-500 dark:text-gray-400">
-          Kolom: NIM (wajib), NAMA (opsional), Email (opsional, isi supaya mahasiswa bisa daftar
-          kuota sendiri), Judul TA (opsional)
-        </span>
       </div>
+
+      {showImport && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/3">
+          <button
+            type="button"
+            onClick={handleImportClick}
+            disabled={importing}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
+          >
+            {importing ? "Mengimpor…" : "Pilih File Excel"}
+          </button>
+          <a
+            href="/templates/mahasiswa-bimbingan-template.xlsx"
+            download
+            className="text-sm font-medium text-brand-500 hover:underline"
+          >
+            Unduh template
+          </a>
+          <span className="text-xs text-gray-500 dark:text-gray-400">
+            Kolom: NIM (wajib), NAMA (opsional), Email (opsional, isi supaya mahasiswa bisa daftar
+            kuota sendiri), Judul TA (opsional)
+          </span>
+        </div>
+      )}
 
       {importError && <Alert variant="error" title="Import gagal" message={importError} />}
 

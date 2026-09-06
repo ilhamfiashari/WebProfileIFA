@@ -1,3 +1,10 @@
+import { clientIpHeaders } from "@/lib/clientIp";
+import {
+  UPLOAD_LIMITS,
+  isWithinLimit,
+  rejectOversizedBody,
+  tooLargeResponse,
+} from "@/lib/requestLimits";
 import { getAdminToken } from "@/lib/adminAuth";
 import { isTrustedMutation } from "@/lib/sameOrigin";
 import { type NextRequest, NextResponse } from "next/server";
@@ -11,6 +18,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: "Forbidden" }, { status: 403 });
   }
 
+  const oversized = rejectOversizedBody(request, UPLOAD_LIMITS.excelImport);
+  if (oversized) return oversized;
+
   const token = await getAdminToken();
   if (!token) {
     return NextResponse.json({ message: "Not authenticated" }, { status: 401 });
@@ -21,6 +31,9 @@ export async function POST(request: NextRequest) {
   if (!(file instanceof Blob)) {
     return NextResponse.json({ message: "No file uploaded" }, { status: 400 });
   }
+  if (!isWithinLimit(file, UPLOAD_LIMITS.excelImport)) {
+    return tooLargeResponse(UPLOAD_LIMITS.excelImport);
+  }
 
   const outgoing = new FormData();
   outgoing.set("file", file, (file as File).name ?? "mahasiswa-bimbingan.xlsx");
@@ -29,7 +42,7 @@ export async function POST(request: NextRequest) {
   try {
     res = await fetch(`${API_URL}/thesis-students/import`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${token}`, ...clientIpHeaders(request) },
       body: outgoing,
       cache: "no-store",
     });

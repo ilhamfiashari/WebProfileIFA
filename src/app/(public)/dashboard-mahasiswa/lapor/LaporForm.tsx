@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { buttonVariants } from "../../_components/ui/button";
 
-const MAX_SCREENSHOT_BYTES = 3 * 1024 * 1024;
+const MAX_SCREENSHOT_BYTES = 500 * 1024;
 const REPORT_TYPES = ["Saran Fitur", "Bug"] as const;
 
 export function LaporForm() {
@@ -23,7 +23,7 @@ export function LaporForm() {
     }
     const file = fileInputRef.current?.files?.[0];
     if (file && file.size > MAX_SCREENSHOT_BYTES) {
-      setError("Ukuran screenshot maksimal 3MB.");
+      setError("Ukuran screenshot maksimal 500KB.");
       return;
     }
     setSubmitting(true);
@@ -89,7 +89,7 @@ export function LaporForm() {
       </div>
       <div>
         <label className="mb-1 block text-xs font-medium text-muted-foreground">
-          Screenshot bug (opsional) — PNG/JPG/WEBP, maks 3MB
+          Screenshot bug (opsional) — PNG/JPG/WEBP, maks 500KB
         </label>
         <input
           ref={fileInputRef}

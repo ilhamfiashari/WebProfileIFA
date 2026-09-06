@@ -1,3 +1,10 @@
+import { clientIpHeaders } from "@/lib/clientIp";
+import {
+  UPLOAD_LIMITS,
+  isWithinLimit,
+  rejectOversizedBody,
+  tooLargeResponse,
+} from "@/lib/requestLimits";
 import { isTrustedMutation } from "@/lib/sameOrigin";
 import { getCurrentUser } from "@/lib/userSession";
 import { type NextRequest, NextResponse } from "next/server";
@@ -13,6 +20,9 @@ export async function POST(request: NextRequest) {
   if (!isTrustedMutation(request)) {
     return NextResponse.json({ message: "Forbidden" }, { status: 403 });
   }
+
+  const oversized = rejectOversizedBody(request, UPLOAD_LIMITS.progressFile);
+  if (oversized) return oversized;
 
   const user = await getCurrentUser();
   if (!user) {
@@ -32,6 +42,9 @@ export async function POST(request: NextRequest) {
   if (typeof driveLink === "string" && driveLink.trim()) outgoing.set("driveLink", driveLink);
   const file = incoming.get("file");
   if (file instanceof Blob) {
+    if (!isWithinLimit(file, UPLOAD_LIMITS.progressFile)) {
+      return tooLargeResponse(UPLOAD_LIMITS.progressFile);
+    }
     outgoing.set("file", file, (file as File).name ?? "berkas");
   }
 
@@ -39,6 +52,7 @@ export async function POST(request: NextRequest) {
   try {
     res = await fetch(`${API_URL}/thesis-students/me/progress`, {
       method: "POST",
+      headers: clientIpHeaders(request),
       body: outgoing,
       cache: "no-store",
     });
