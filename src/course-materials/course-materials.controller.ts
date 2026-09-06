@@ -18,6 +18,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { existsSync, createReadStream } from 'fs';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { assertMatchingSignature } from '../common/upload-safety';
 import { CourseMaterialsService } from './course-materials.service';
 import { CreateCourseMaterialDto } from './dto/create-course-material.dto';
 import { UpdateCourseMaterialDto } from './dto/update-course-material.dto';
@@ -77,6 +78,7 @@ export class CourseMaterialsController {
     if (file.mimetype !== 'application/pdf') {
       throw new BadRequestException('Only PDF files are accepted');
     }
+    assertMatchingSignature(file, 'File content is not a valid PDF');
     return this.service.saveFile(id, file);
   }
 

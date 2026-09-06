@@ -19,6 +19,11 @@ import { Throttle } from '@nestjs/throttler';
 import { existsSync, createReadStream } from 'fs';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import {
+  assertMatchingSignature,
+  assertXlsxArchive,
+  contentDispositionHeader,
+} from '../common/upload-safety';
 import { AcknowledgeAnnouncementDto } from './dto/acknowledge-announcement.dto';
 import { CreateThesisDocumentDto } from './dto/create-thesis-document.dto';
 import { CreateThesisProgressDto } from './dto/create-thesis-progress.dto';
@@ -111,6 +116,14 @@ export class ThesisStudentsController {
         'Tipe file tidak didukung. Gunakan PDF atau DOCX.',
       );
     }
+    // The declared mimetype above is client-supplied; this checks the bytes
+    // themselves match it before anything is written to disk.
+    if (file) {
+      assertMatchingSignature(
+        file,
+        'Isi file tidak cocok dengan tipe PDF atau DOCX.',
+      );
+    }
     const student = await this.service.findByEmail(dto.email);
     const progress = await this.service.addProgress(student.id, dto);
     if (file) {
@@ -177,7 +190,13 @@ export class ThesisStudentsController {
       throw new NotFoundException('File not found');
     }
     res.set({
-      'Content-Disposition': `attachment; filename="${progress.fileName}"`,
+      // Built through the RFC 5987 helper: fileName ultimately comes from a
+      // client-supplied `originalname`, so it must never be interpolated
+      // into the header raw.
+      'Content-Disposition': contentDispositionHeader(
+        'attachment',
+        progress.fileName ?? 'berkas',
+      ),
     });
     createReadStream(path).pipe(res);
   }
@@ -217,6 +236,18 @@ export class ThesisStudentsController {
   @Get('dashboard/summary')
   getDashboardSummary() {
     return this.service.getDashboardSummary();
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('dashboard/bookings')
+  getAllBookings() {
+    return this.service.getAllBookings();
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('dashboard/activity')
+  getAllActivity() {
+    return this.service.getAllActivity();
   }
 
   @UseGuards(JwtAuthGuard)
@@ -298,6 +329,7 @@ export class ThesisStudentsController {
   )
   importExcel(@UploadedFile() file?: Express.Multer.File) {
     if (!file) throw new BadRequestException('No file uploaded');
+    assertXlsxArchive(file);
     return this.service.importFromExcel(file.buffer);
   }
 }

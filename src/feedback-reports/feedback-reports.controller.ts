@@ -19,12 +19,13 @@ import { existsSync, createReadStream } from 'fs';
 import { extname } from 'path';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { assertMatchingSignature } from '../common/upload-safety';
 import { CreateFeedbackReportDto } from './dto/create-feedback-report.dto';
 import { UpdateFeedbackReportDto } from './dto/update-feedback-report.dto';
 import { extensionForScreenshotMimetype } from './feedback-report-storage';
 import { FeedbackReportsService } from './feedback-reports.service';
 
-const MAX_SCREENSHOT_BYTES = 3 * 1024 * 1024;
+const MAX_SCREENSHOT_BYTES = 500 * 1024;
 const MIME_TYPE_BY_EXTENSION: Record<string, string> = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -53,6 +54,14 @@ export class FeedbackReportsController {
     if (file && !extensionForScreenshotMimetype(file.mimetype)) {
       throw new BadRequestException(
         'Tipe file tidak didukung. Gunakan PNG, JPG, atau WEBP.',
+      );
+    }
+    // Anyone with a site session can reach this route, so don't take the
+    // client's word for the type — the bytes have to match it too.
+    if (file) {
+      assertMatchingSignature(
+        file,
+        'Isi file tidak cocok dengan tipe PNG, JPG, atau WEBP.',
       );
     }
     return this.service.create(dto, file);

@@ -8,6 +8,10 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { extname } from 'path';
 import { writeFileSync } from 'fs';
 import ExcelJS from 'exceljs';
+import {
+  assertMatchingSignature,
+  sanitizeUploadFilename,
+} from '../common/upload-safety';
 import { normalizeXlsxBuffer } from '../common/xlsx-compat';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -57,6 +61,29 @@ const CHAPTER_WEIGHT = new Map<string, number>(
 // propose; 100% (Bab V approved) means the thesis itself is finished.
 // Everything else is an in-progress label so the dashboard never shows a
 // bare percentage with no context.
+const STAGE_ORDER = [
+  'Belum Mulai Bimbingan',
+  'Sedang Bimbingan',
+  'Siap Seminar Proposal',
+  'Siap Sidang Akhir',
+] as const;
+
+const MONTH_LABELS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+const MONTHLY_ACTIVITY_MONTHS = 6;
+
 function stageLabel(percent: number): string {
   if (percent >= 100) return 'Siap Sidang Akhir';
   if (percent >= 60) return 'Siap Seminar Proposal';
@@ -703,6 +730,13 @@ export class ThesisStudentsService {
         'Tipe file tidak didukung. Gunakan PDF atau DOCX.',
       );
     }
+    // Covers the PATCH path too, which reaches here without the controller's
+    // own pre-check: the bytes must actually be a PDF/DOCX, not just be
+    // labelled as one.
+    assertMatchingSignature(
+      file,
+      'Isi file tidak cocok dengan tipe PDF atau DOCX.',
+    );
 
     const existing = await this.prisma.thesisProgress.findUnique({
       where: { id: progressId },
@@ -715,8 +749,12 @@ export class ThesisStudentsService {
     ensureThesisProgressUploadDir();
     writeFileSync(thesisProgressFilePath(progressId, extension), file.buffer);
 
-    const baseName =
-      file.originalname.replace(/\.[^./\\]+$/, '').trim() || 'berkas';
+    // Stored as-is in the DB and echoed back in Content-Disposition on
+    // download, so strip path separators, quotes and control characters
+    // before it ever gets that far.
+    const baseName = sanitizeUploadFilename(
+      file.originalname.replace(/\.[^./\\]+$/, ''),
+    );
     const displayName = `${baseName}${extension}`;
 
     return this.prisma.thesisProgress.update({
@@ -1088,6 +1126,233 @@ export class ThesisStudentsService {
   }
 
   /**
+   * Shared by getDashboardSummary (7-day window) and getAllBookings
+   * (unbounded) — turns raw bookings + progress + documents into the
+   * "Urutan"/"Topik"/"Bab"/"Riwayat" row shape the Bimbingan schedule
+   * tables render, including registration order among students sharing
+   * the same slot (activity + date): first to self-book is #1, mirroring
+   * the "Urutan" column students see on their own Jadwal Tersedia table.
+   */
+  private buildScheduleItems(
+    bookings: {
+      id: string;
+      date: Date;
+      thesisStudentId: string;
+      scheduleActivityId: string;
+      createdAt: Date;
+      thesisStudent: { name: string | null; nim: string };
+      scheduleActivity: {
+        startTime: string;
+        endTime: string;
+        quota: number | null;
+        exceptions: {
+          date: Date;
+          startTime: string | null;
+          endTime: string | null;
+          quota: number | null;
+        }[];
+      };
+    }[],
+    allProgress: {
+      id: string;
+      thesisStudentId: string;
+      date: Date;
+      notes: string | null;
+    }[],
+    allDocuments: { thesisProgressId: string | null; category: string }[],
+  ) {
+    const displayName = (student: { name: string | null; nim: string }) =>
+      student.name || student.nim;
+
+    const progressByStudent = new Map<string, typeof allProgress>();
+    for (const entry of allProgress) {
+      const list = progressByStudent.get(entry.thesisStudentId) ?? [];
+      list.push(entry);
+      progressByStudent.set(entry.thesisStudentId, list);
+    }
+    const documentsByProgressId = new Map<string, typeof allDocuments>();
+    for (const document of allDocuments) {
+      if (!document.thesisProgressId) continue;
+      const list = documentsByProgressId.get(document.thesisProgressId) ?? [];
+      list.push(document);
+      documentsByProgressId.set(document.thesisProgressId, list);
+    }
+
+    const orderByBookingId = new Map<string, number>();
+    const slotGroups = new Map<string, typeof bookings>();
+    for (const booking of bookings) {
+      const key = `${booking.scheduleActivityId}_${booking.date.getTime()}`;
+      const list = slotGroups.get(key) ?? [];
+      list.push(booking);
+      slotGroups.set(key, list);
+    }
+    for (const group of slotGroups.values()) {
+      group
+        .slice()
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+        .forEach((booking, index) =>
+          orderByBookingId.set(booking.id, index + 1),
+        );
+    }
+
+    return bookings
+      .map((booking) => {
+        const activity = booking.scheduleActivity;
+        const exception = activity.exceptions.find(
+          (item) => item.date.getTime() === booking.date.getTime(),
+        );
+        // The progress entry for this exact booked date, if the student has
+        // filled it in — not just their most recent one, so "topic"/"Bab"
+        // and the submitted flag actually describe this session.
+        const sessionProgress = progressByStudent
+          .get(booking.thesisStudentId)
+          ?.find((entry) => entry.date.getTime() === booking.date.getTime());
+        const chapterDocument = sessionProgress
+          ? documentsByProgressId.get(sessionProgress.id)?.[0]
+          : undefined;
+        return {
+          bookingId: booking.id,
+          date: booking.date.toISOString().slice(0, 10),
+          startTime: exception?.startTime ?? activity.startTime,
+          endTime: exception?.endTime ?? activity.endTime,
+          studentName: displayName(booking.thesisStudent),
+          topic: sessionProgress?.notes || null,
+          chapter: chapterDocument?.category ?? null,
+          progressSubmitted: Boolean(sessionProgress),
+          order: orderByBookingId.get(booking.id) ?? 1,
+          quota: exception?.quota ?? activity.quota,
+        };
+      })
+      .sort(
+        (a, b) =>
+          a.date.localeCompare(b.date) ||
+          a.startTime.localeCompare(b.startTime),
+      );
+  }
+
+  /**
+   * Shared by getDashboardSummary (top 10) and getAllActivity (larger feed)
+   * — merges progress entries, document uploads, and booking creations into
+   * one reverse-chronological timeline of "who did what, when".
+   */
+  private buildActivityFeed(
+    studentsById: Map<string, { name: string | null; nim: string }>,
+    allProgress: {
+      thesisStudentId: string;
+      status: string;
+      notes: string | null;
+      createdAt: Date;
+    }[],
+    allDocuments: {
+      thesisStudentId: string;
+      category: string;
+      title: string | null;
+      createdAt: Date;
+    }[],
+    bookings: {
+      thesisStudent: { name: string | null; nim: string };
+      createdAt: Date;
+    }[],
+    limit: number,
+  ) {
+    const displayName = (student: { name: string | null; nim: string }) =>
+      student.name || student.nim;
+
+    type ActivityItem = {
+      type: 'progress' | 'completed' | 'document' | 'booking';
+      studentName: string;
+      message: string;
+      at: Date;
+    };
+    const activity: ActivityItem[] = [];
+    for (const entry of allProgress.slice(0, limit)) {
+      const student = studentsById.get(entry.thesisStudentId);
+      if (!student) continue;
+      activity.push({
+        type: entry.status === 'Disetujui' ? 'completed' : 'progress',
+        studentName: displayName(student),
+        message: entry.notes
+          ? `Mencatat progress: ${entry.notes}`
+          : 'Mencatat progress bimbingan',
+        at: entry.createdAt,
+      });
+    }
+    for (const document of allDocuments.slice(0, limit)) {
+      const student = studentsById.get(document.thesisStudentId);
+      if (!student) continue;
+      activity.push({
+        type: 'document',
+        studentName: displayName(student),
+        message: `Menambahkan dokumen ${document.category}${document.title ? ` - ${document.title}` : ''}`,
+        at: document.createdAt,
+      });
+    }
+    for (const booking of bookings.slice(0, limit)) {
+      activity.push({
+        type: 'booking',
+        studentName: displayName(booking.thesisStudent),
+        message: 'Memesan jadwal bimbingan',
+        at: booking.createdAt,
+      });
+    }
+    activity.sort((a, b) => b.at.getTime() - a.at.getTime());
+    return activity.slice(0, limit);
+  }
+
+  /**
+   * Full recent-activity feed for the "Lihat Semua Aktivitas" admin page —
+   * same shape as the dashboard's `recentActivity`, just not capped to 10.
+   */
+  async getAllActivity() {
+    const limit = 300;
+    const [students, allProgress, allDocuments, bookings] = await Promise.all([
+      this.prisma.thesisStudent.findMany(),
+      this.prisma.thesisProgress.findMany({
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+      }),
+      this.prisma.thesisDocument.findMany({
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+      }),
+      this.prisma.scheduleBooking.findMany({
+        include: { thesisStudent: true },
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+      }),
+    ]);
+    const studentsById = new Map(
+      students.map((student) => [student.id, student]),
+    );
+    return this.buildActivityFeed(
+      studentsById,
+      allProgress,
+      allDocuments,
+      bookings,
+      limit,
+    );
+  }
+
+  /**
+   * Every bimbingan booking ever made (past and future), for the "Lihat
+   * Semua Jadwal Bimbingan" admin page — same row shape as the dashboard's
+   * `weekSchedule`, just without the 7-day window.
+   */
+  async getAllBookings() {
+    const [bookings, allProgress, allDocuments] = await Promise.all([
+      this.prisma.scheduleBooking.findMany({
+        include: {
+          thesisStudent: true,
+          scheduleActivity: { include: { exceptions: true } },
+        },
+      }),
+      this.prisma.thesisProgress.findMany(),
+      this.prisma.thesisDocument.findMany(),
+    ]);
+    return this.buildScheduleItems(bookings, allProgress, allDocuments);
+  }
+
+  /**
    * Admin dashboard aggregate: everything the "Bimbingan" overview page
    * needs in one call, computed from data that already exists (no fields
    * invented for this view). Phase/progress is derived from two real
@@ -1153,59 +1418,11 @@ export class ThesisStudentsService {
       }
     }
 
-    // Registration order among students sharing the same slot (activity +
-    // date) — first to self-book is #1, mirroring the "Urutan" column
-    // students see on their own Jadwal Tersedia table.
-    const orderByBookingId = new Map<string, number>();
-    const slotGroups = new Map<string, typeof weekBookings>();
-    for (const booking of weekBookings) {
-      const key = `${booking.scheduleActivityId}_${booking.date.getTime()}`;
-      const list = slotGroups.get(key) ?? [];
-      list.push(booking);
-      slotGroups.set(key, list);
-    }
-    for (const group of slotGroups.values()) {
-      group
-        .slice()
-        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
-        .forEach((booking, index) =>
-          orderByBookingId.set(booking.id, index + 1),
-        );
-    }
-
-    const weekSchedule = weekBookings
-      .map((booking) => {
-        const activity = booking.scheduleActivity;
-        const exception = activity.exceptions.find(
-          (item) => item.date.getTime() === booking.date.getTime(),
-        );
-        // The progress entry for this exact booked date, if the student has
-        // filled it in — not just their most recent one, so "topic"/"Bab"
-        // and the submitted flag actually describe this session.
-        const sessionProgress = progressByStudent
-          .get(booking.thesisStudentId)
-          ?.find((entry) => entry.date.getTime() === booking.date.getTime());
-        const chapterDocument = sessionProgress
-          ? documentsByProgressId.get(sessionProgress.id)?.[0]
-          : undefined;
-        return {
-          bookingId: booking.id,
-          date: booking.date.toISOString().slice(0, 10),
-          startTime: exception?.startTime ?? activity.startTime,
-          endTime: exception?.endTime ?? activity.endTime,
-          studentName: displayName(booking.thesisStudent),
-          topic: sessionProgress?.notes || null,
-          chapter: chapterDocument?.category ?? null,
-          progressSubmitted: Boolean(sessionProgress),
-          order: orderByBookingId.get(booking.id) ?? 1,
-          quota: exception?.quota ?? activity.quota,
-        };
-      })
-      .sort(
-        (a, b) =>
-          a.date.localeCompare(b.date) ||
-          a.startTime.localeCompare(b.startTime),
-      );
+    const weekSchedule = this.buildScheduleItems(
+      weekBookings,
+      allProgress,
+      allDocuments,
+    );
 
     const followUp: {
       studentId: string;
@@ -1223,6 +1440,7 @@ export class ThesisStudentsService {
     }[] = [];
     let readyForDefenseCount = 0;
     let readyForProposalCount = 0;
+    const stageCounts = new Map<string, number>();
 
     for (const student of students) {
       const entries = progressByStudent.get(student.id) ?? [];
@@ -1237,6 +1455,10 @@ export class ThesisStudentsService {
       if (insight.percent >= 100) readyForDefenseCount += 1;
       if (insight.stageLabel === 'Siap Seminar Proposal')
         readyForProposalCount += 1;
+      stageCounts.set(
+        insight.stageLabel,
+        (stageCounts.get(insight.stageLabel) ?? 0) + 1,
+      );
 
       progress.push({
         studentId: student.id,
@@ -1261,44 +1483,47 @@ export class ThesisStudentsService {
       (a, b) => b.bimbinganCount - a.bimbinganCount || b.percent - a.percent,
     );
 
-    type ActivityItem = {
-      type: 'progress' | 'completed' | 'document' | 'booking';
-      studentName: string;
-      message: string;
-      at: Date;
-    };
-    const activity: ActivityItem[] = [];
-    for (const entry of allProgress.slice(0, 10)) {
-      const student = studentsById.get(entry.thesisStudentId);
-      if (!student) continue;
-      activity.push({
-        type: entry.status === 'Disetujui' ? 'completed' : 'progress',
-        studentName: displayName(student),
-        message: entry.notes
-          ? `Mencatat progress: ${entry.notes}`
-          : 'Mencatat progress bimbingan',
-        at: entry.createdAt,
-      });
+    const activity = this.buildActivityFeed(
+      studentsById,
+      allProgress,
+      allDocuments,
+      recentBookings,
+      10,
+    );
+
+    const progressByStage = STAGE_ORDER.map((stage) => ({
+      stage,
+      count: stageCounts.get(stage) ?? 0,
+    }));
+
+    // Reviewed ("selesai") vs still awaiting a lecturer's call ("menunggu")
+    // bimbingan sessions per month, for the last MONTHLY_ACTIVITY_MONTHS
+    // months including the current one.
+    const monthKey = (date: Date) =>
+      `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+    const monthlyBuckets = new Map<
+      string,
+      { selesai: number; menunggu: number }
+    >();
+    for (let i = MONTHLY_ACTIVITY_MONTHS - 1; i >= 0; i--) {
+      const monthDate = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1),
+      );
+      monthlyBuckets.set(monthKey(monthDate), { selesai: 0, menunggu: 0 });
     }
-    for (const document of allDocuments.slice(0, 10)) {
-      const student = studentsById.get(document.thesisStudentId);
-      if (!student) continue;
-      activity.push({
-        type: 'document',
-        studentName: displayName(student),
-        message: `Menambahkan dokumen ${document.category}${document.title ? ` - ${document.title}` : ''}`,
-        at: document.createdAt,
-      });
+    for (const entry of allProgress) {
+      const bucket = monthlyBuckets.get(monthKey(entry.date));
+      if (!bucket) continue;
+      if (entry.status === 'Menunggu') bucket.menunggu += 1;
+      else bucket.selesai += 1;
     }
-    for (const booking of recentBookings) {
-      activity.push({
-        type: 'booking',
-        studentName: displayName(booking.thesisStudent),
-        message: 'Memesan jadwal bimbingan',
-        at: booking.createdAt,
-      });
-    }
-    activity.sort((a, b) => b.at.getTime() - a.at.getTime());
+    const monthlyActivity = [...monthlyBuckets.entries()].map(
+      ([key, counts]) => ({
+        month: key,
+        label: MONTH_LABELS[Number(key.split('-')[1]) - 1],
+        ...counts,
+      }),
+    );
 
     const newDocumentsCount = allDocuments.filter(
       (document) =>
@@ -1326,9 +1551,11 @@ export class ThesisStudentsService {
       readyForProposalCount,
       weekSchedule,
       followUp: followUp.slice(0, 10),
-      recentActivity: activity.slice(0, 10),
+      recentActivity: activity,
       progress: progress.slice(0, 8),
       recentDocuments,
+      monthlyActivity,
+      progressByStage,
     };
   }
 }

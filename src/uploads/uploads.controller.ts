@@ -15,6 +15,7 @@ import { randomUUID } from 'crypto';
 import { existsSync, createReadStream, writeFileSync } from 'fs';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { assertMatchingSignature } from '../common/upload-safety';
 import {
   contentTypeForFilename,
   ensureImageUploadDir,
@@ -39,6 +40,7 @@ export class UploadsController {
     if (!extension) {
       throw new BadRequestException('Only PNG and JPG images are accepted');
     }
+    assertMatchingSignature(file, 'File content is not a valid PNG or JPG');
 
     ensureImageUploadDir();
     const filename = `${randomUUID()}${extension}`;
