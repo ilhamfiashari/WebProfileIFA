@@ -1,6 +1,22 @@
 import { Injectable, Logger } from '@nestjs/common';
 import nodemailer from 'nodemailer';
 
+// Names, progress notes, and dosen notes are all free text a student or
+// admin controls (see CreateThesisStudentDto / UpdateMyThesisProfileDto /
+// CreateThesisProgressDto), interpolated straight into these HTML emails —
+// without this, an HTML/script payload in one of those fields would render
+// in the recipient's mail client (most commonly the admin's own inbox, via
+// notifyAdminNewProgress). The plain-text `text:` bodies need no escaping;
+// only ever call this for values that land inside `html:`.
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function requiredEnvironment(name: string): string {
   const value = process.env[name]?.trim();
   if (!value) {
@@ -77,9 +93,9 @@ export class ThesisNotificationMailer {
         html: `
           <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
             <h2 style="margin-bottom:8px">Riwayat bimbingan baru</h2>
-            <p><strong>${params.studentName}</strong> (${params.nim}) baru saja mencatat progress bimbingan.</p>
+            <p><strong>${escapeHtml(params.studentName)}</strong> (${params.nim}) baru saja mencatat progress bimbingan.</p>
             <p style="margin:4px 0"><strong>Tanggal:</strong> ${params.date}</p>
-            ${params.notes ? `<p style="margin:4px 0"><strong>Catatan mahasiswa:</strong> ${params.notes}</p>` : ''}
+            ${params.notes ? `<p style="margin:4px 0"><strong>Catatan mahasiswa:</strong> ${escapeHtml(params.notes)}</p>` : ''}
             <p>Buka panel admin untuk meninjau dan memberi catatan.</p>
           </div>
         `,
@@ -119,10 +135,10 @@ export class ThesisNotificationMailer {
         html: `
           <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
             <h2 style="margin-bottom:8px">Catatan dosen untuk bimbingan kamu</h2>
-            <p>Halo ${params.studentName},</p>
+            <p>Halo ${escapeHtml(params.studentName)},</p>
             <p>Dosen pembimbing telah meninjau progress bimbingan tanggal <strong>${params.date}</strong>.</p>
             <p style="margin:4px 0"><strong>Status:</strong> ${params.status}</p>
-            ${params.dosenNotes ? `<p style="margin:4px 0"><strong>Catatan dosen:</strong> ${params.dosenNotes}</p>` : ''}
+            ${params.dosenNotes ? `<p style="margin:4px 0"><strong>Catatan dosen:</strong> ${escapeHtml(params.dosenNotes)}</p>` : ''}
             ${
               url
                 ? `<p style="margin:24px 0">
@@ -167,7 +183,7 @@ export class ThesisNotificationMailer {
         html: `
           <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
             <h2 style="margin-bottom:8px">Belum ada bimbingan tercatat</h2>
-            <p>Halo ${params.studentName},</p>
+            <p>Halo ${escapeHtml(params.studentName)},</p>
             <p>Sudah <strong>${params.weeksSinceImport} minggu</strong> sejak kamu terdaftar sebagai mahasiswa bimbingan, tapi belum ada riwayat bimbingan yang tercatat.</p>
             <p>Segera daftarkan jadwal bimbingan dan temui dosen pembimbing.</p>
             ${
@@ -189,6 +205,109 @@ export class ThesisNotificationMailer {
     }
   }
 
+  /** H-2: riwayat not yet filled in for today's booking. */
+  async notifyStudentFillReminder(params: {
+    to: string;
+    studentName: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+  }): Promise<void> {
+    try {
+      const from = requiredEnvironment('SMTP_FROM');
+      const url = dashboardUrl('/dashboard-mahasiswa/riwayat');
+      await this.transporter().sendMail({
+        from,
+        to: params.to,
+        subject: 'Pengingat: isi Riwayat Bimbingan sebelum jadwal kamu',
+        text: [
+          `Halo ${params.studentName},`,
+          '',
+          `Jadwal bimbinganmu tanggal ${params.date} pukul ${params.startTime}-${params.endTime} tinggal 2 jam lagi, tapi kamu belum mengisi Riwayat Bimbingan untuk tanggal ini.`,
+          'Segera isi sebelum 1 jam sebelum jadwal dimulai — kalau tidak, jadwal ini otomatis dianggap tidak diikuti dan tidak bisa didaftar ulang untuk tanggal yang sama.',
+          '',
+          url ? `Isi Riwayat Bimbingan di sini: ${url}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        html: `
+          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            <h2 style="margin-bottom:8px">Belum mengisi Riwayat Bimbingan</h2>
+            <p>Halo ${escapeHtml(params.studentName)},</p>
+            <p>Jadwal bimbinganmu tanggal <strong>${params.date}</strong> pukul <strong>${params.startTime}-${params.endTime}</strong> tinggal 2 jam lagi, tapi kamu belum mengisi Riwayat Bimbingan untuk tanggal ini.</p>
+            <p>Segera isi sebelum <strong>1 jam sebelum jadwal dimulai</strong> — kalau tidak, jadwal ini otomatis dianggap tidak diikuti dan tidak bisa didaftar ulang untuk tanggal yang sama.</p>
+            ${
+              url
+                ? `<p style="margin:24px 0">
+                    <a href="${url}" style="background:#101828;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">
+                      Isi Riwayat Bimbingan
+                    </a>
+                  </p>`
+                : ''
+            }
+          </div>
+        `,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Failed to send fill-riwayat reminder: ${(error as Error).message}`,
+      );
+    }
+  }
+
+  /** H-1: riwayat already filled in — a plain heads-up that the session is close. */
+  async notifyStudentSessionReminder(params: {
+    to: string;
+    studentName: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    location: string | null;
+  }): Promise<void> {
+    try {
+      const from = requiredEnvironment('SMTP_FROM');
+      const url = dashboardUrl('/dashboard-mahasiswa/jadwal');
+      await this.transporter().sendMail({
+        from,
+        to: params.to,
+        subject: 'Pengingat: bimbingan kamu dimulai 1 jam lagi',
+        text: [
+          `Halo ${params.studentName},`,
+          '',
+          `Jadwal bimbinganmu tanggal ${params.date} pukul ${params.startTime}-${params.endTime} akan dimulai dalam 1 jam.`,
+          params.location ? `Lokasi: ${params.location}` : '',
+          'Riwayat Bimbingan untuk tanggal ini sudah kamu isi — sampai jumpa di sesi bimbingan!',
+          '',
+          url ? `Lihat jadwalmu: ${url}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        html: `
+          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            <h2 style="margin-bottom:8px">Bimbingan kamu dimulai 1 jam lagi</h2>
+            <p>Halo ${escapeHtml(params.studentName)},</p>
+            <p>Jadwal bimbinganmu tanggal <strong>${params.date}</strong> pukul <strong>${params.startTime}-${params.endTime}</strong> akan dimulai dalam 1 jam.</p>
+            ${params.location ? `<p style="margin:4px 0"><strong>Lokasi:</strong> ${escapeHtml(params.location)}</p>` : ''}
+            <p>Riwayat Bimbingan untuk tanggal ini sudah kamu isi — sampai jumpa di sesi bimbingan!</p>
+            ${
+              url
+                ? `<p style="margin:24px 0">
+                    <a href="${url}" style="background:#101828;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">
+                      Lihat Jadwal
+                    </a>
+                  </p>`
+                : ''
+            }
+          </div>
+        `,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Failed to send session reminder: ${(error as Error).message}`,
+      );
+    }
+  }
+
   async notifyAdminMissingQuota(params: {
     date: string;
     activities: { title: string; startTime: string; endTime: string }[];
@@ -205,7 +324,7 @@ export class ThesisNotificationMailer {
       const listHtml = params.activities
         .map(
           (activity) =>
-            `<li>${activity.title} (${activity.startTime}-${activity.endTime})</li>`,
+            `<li>${escapeHtml(activity.title)} (${activity.startTime}-${activity.endTime})</li>`,
         )
         .join('');
       await this.transporter().sendMail({

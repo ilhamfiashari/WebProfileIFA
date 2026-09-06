@@ -1147,6 +1147,7 @@ export class ThesisStudentsService {
       stageLabel: string;
     }[] = [];
     let readyForDefenseCount = 0;
+    let readyForProposalCount = 0;
 
     for (const student of students) {
       const entries = progressByStudent.get(student.id) ?? [];
@@ -1159,6 +1160,8 @@ export class ThesisStudentsService {
       );
 
       if (insight.percent >= 100) readyForDefenseCount += 1;
+      if (insight.stageLabel === 'Siap Seminar Proposal')
+        readyForProposalCount += 1;
 
       progress.push({
         studentId: student.id,
@@ -1245,6 +1248,7 @@ export class ThesisStudentsService {
       followUpCount: followUp.length,
       newDocumentsCount,
       readyForDefenseCount,
+      readyForProposalCount,
       weekSchedule,
       followUp: followUp.slice(0, 10),
       recentActivity: activity.slice(0, 10),

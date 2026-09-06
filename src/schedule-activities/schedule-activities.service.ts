@@ -33,6 +33,10 @@ const SELF_BOOK_WEEKLY_LIMIT = 2;
 // the session's start, the booking is auto-cancelled and that date is
 // locked out from further self-booking/progress for this student.
 const NO_SHOW_DEADLINE_HOURS = 1;
+// How long before the session the "you haven't filled riwayat yet" email
+// goes out — strictly before NO_SHOW_DEADLINE_HOURS, so a student who reads
+// it still has a full hour of runway before the auto-cancel deadline hits.
+const FILL_REMINDER_HOURS = 2;
 
 type ScheduleOccurrence = {
   id: string;
@@ -223,6 +227,163 @@ export class ScheduleActivitiesService {
       });
     }
     return dueIds.length;
+  }
+
+  @Cron(CronExpression.EVERY_5_MINUTES)
+  async remindStudentsToFillRiwayat() {
+    try {
+      const sent = await this.sendFillRiwayatReminders();
+      if (sent > 0) {
+        this.logger.log(`Sent ${sent} fill-riwayat reminder(s) (H-2).`);
+      }
+    } catch (error) {
+      this.logger.error(
+        'Failed to run fill-riwayat reminder sweep',
+        error as Error,
+      );
+    }
+  }
+
+  /** Emails a student once their booked session is within
+   * FILL_REMINDER_HOURS and no riwayat has been recorded for that date yet
+   * — a nudge before the auto-cancel deadline in cancelOverdueNoShowBookings
+   * actually bites. */
+  async sendFillRiwayatReminders(): Promise<number> {
+    const now = new Date();
+    const candidates = await this.prisma.scheduleBooking.findMany({
+      where: {
+        noShowAt: null,
+        unfilledReminderSentAt: null,
+        scheduleActivity: { category: 'Bimbingan' },
+      },
+      include: {
+        scheduleActivity: { include: { exceptions: true } },
+        thesisStudent: true,
+      },
+    });
+
+    let sentCount = 0;
+    for (const booking of candidates) {
+      const activity = booking.scheduleActivity;
+      const bookingDateKey = dateKey(booking.date);
+      const exception = activity.exceptions.find(
+        (item) => dateKey(item.date) === bookingDateKey,
+      );
+      if (exception?.cancelled) continue;
+
+      const startTime = effectiveStartTime(activity, exception);
+      const sessionStart = occurrenceStartInstant(booking.date, startTime);
+      const reminderAt = new Date(
+        sessionStart.getTime() - FILL_REMINDER_HOURS * HOUR_MS,
+      );
+      if (now < reminderAt || now >= sessionStart) continue;
+
+      const student = booking.thesisStudent;
+      if (!student.email) continue;
+
+      const progress = await this.prisma.thesisProgress.findUnique({
+        where: {
+          thesisStudentId_date: {
+            thesisStudentId: booking.thesisStudentId,
+            date: booking.date,
+          },
+        },
+      });
+      if (progress) continue;
+
+      await this.mailer.notifyStudentFillReminder({
+        to: student.email,
+        studentName: student.name || student.nim,
+        date: bookingDateKey,
+        startTime,
+        endTime: exception?.endTime ?? activity.endTime,
+      });
+      await this.prisma.scheduleBooking.update({
+        where: { id: booking.id },
+        data: { unfilledReminderSentAt: now },
+      });
+      sentCount += 1;
+    }
+    return sentCount;
+  }
+
+  @Cron(CronExpression.EVERY_5_MINUTES)
+  async remindStudentsSessionReady() {
+    try {
+      const sent = await this.sendSessionReadyReminders();
+      if (sent > 0) {
+        this.logger.log(`Sent ${sent} session-ready reminder(s) (H-1).`);
+      }
+    } catch (error) {
+      this.logger.error(
+        'Failed to run session-ready reminder sweep',
+        error as Error,
+      );
+    }
+  }
+
+  /** Emails a student once their booked session is within
+   * NO_SHOW_DEADLINE_HOURS and riwayat for that date is already recorded —
+   * a plain "you're all set, see you soon" heads-up, distinct from the
+   * auto-cancel warning sent to students who haven't filled it in. */
+  async sendSessionReadyReminders(): Promise<number> {
+    const now = new Date();
+    const candidates = await this.prisma.scheduleBooking.findMany({
+      where: {
+        noShowAt: null,
+        filledReminderSentAt: null,
+        scheduleActivity: { category: 'Bimbingan' },
+      },
+      include: {
+        scheduleActivity: { include: { exceptions: true } },
+        thesisStudent: true,
+      },
+    });
+
+    let sentCount = 0;
+    for (const booking of candidates) {
+      const activity = booking.scheduleActivity;
+      const bookingDateKey = dateKey(booking.date);
+      const exception = activity.exceptions.find(
+        (item) => dateKey(item.date) === bookingDateKey,
+      );
+      if (exception?.cancelled) continue;
+
+      const startTime = effectiveStartTime(activity, exception);
+      const sessionStart = occurrenceStartInstant(booking.date, startTime);
+      const reminderAt = new Date(
+        sessionStart.getTime() - NO_SHOW_DEADLINE_HOURS * HOUR_MS,
+      );
+      if (now < reminderAt || now >= sessionStart) continue;
+
+      const student = booking.thesisStudent;
+      if (!student.email) continue;
+
+      const progress = await this.prisma.thesisProgress.findUnique({
+        where: {
+          thesisStudentId_date: {
+            thesisStudentId: booking.thesisStudentId,
+            date: booking.date,
+          },
+        },
+      });
+      if (!progress) continue;
+
+      await this.mailer.notifyStudentSessionReminder({
+        to: student.email,
+        studentName: student.name || student.nim,
+        date: bookingDateKey,
+        startTime,
+        endTime: exception?.endTime ?? activity.endTime,
+        location: exception?.location ?? activity.location,
+      });
+      await this.prisma.scheduleBooking.update({
+        where: { id: booking.id },
+        data: { filledReminderSentAt: now },
+      });
+      sentCount += 1;
+    }
+    return sentCount;
   }
 
   findAll() {

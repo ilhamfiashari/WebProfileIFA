@@ -1,0 +1,3131 @@
+{
+  "info": {
+    "_postman_id": "ea2c4d27-bec4-443f-9ec3-a2ceee573a8a",
+    "name": "WebProfileIFA API",
+    "description": "NestJS backend for Ilham Firman Ashari's portfolio site: public content CRUD, the thesis-supervision (bimbingan) portal, and site administration.\n\n**Setup**\n1. Set the `baseUrl` collection variable (defaults to `http://localhost:3000/api`).\n2. Run `Auth > Login (username/password)` once — it captures the JWT into the `adminToken` collection variable automatically, and every admin-only request in this collection is already configured to send it as a Bearer token.\n3. Requests marked \"(public)\" or without a lock icon need no token — most of those instead take an `email` (student) parameter that stands in for the frontend's own session-cookie check, since this API is never reachable directly from the internet in production (see each module's description).\n\nAngle-bracket path segments like `<studentId>` are placeholders — replace them with a real id from a preceding List/Get response, or turn them into collection/environment variables as you go.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{adminToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000/api",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login (username/password)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Admin password login. On success, saves the accessToken into the `adminToken` collection variable so every other admin-only request in this collection is authenticated automatically.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"change-me\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.accessToken) {",
+                  "    pm.collectionVariables.set('adminToken', json.accessToken);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login with Google (admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/admin-google-login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "admin-google-login"
+              ]
+            },
+            "description": "Only succeeds for the Google account matching ADMIN_EMAIL. Also saves accessToken into `adminToken`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idToken\": \"<google-id-token>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.accessToken) {",
+                  "    pm.collectionVariables.set('adminToken', json.accessToken);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Forgot password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/forgot-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "forgot-password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Reset password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "reset-password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"<43-char-token-from-email-link>\",\n  \"newPassword\": \"a-strong-new-password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Current admin (me)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Change password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/change-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "change-password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"change-me\",\n  \"newPassword\": \"a-strong-new-password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "description": "Admin authentication. Run \"Login\" first — it captures the JWT for every other request in this collection."
+    },
+    {
+      "name": "Posts",
+      "item": [
+        {
+          "name": "List published (public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "List all (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/admin/all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "admin",
+                "all"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get one, any status (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/admin/<slug>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "admin",
+                "<slug>"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get one (public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/<slug>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "<slug>"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slug\": \"contoh-judul-artikel\",\n  \"title\": \"Contoh Judul Artikel\",\n  \"summary\": \"Ringkasan singkat artikel.\",\n  \"content\": \"# Isi artikel dalam Markdown\",\n  \"image\": \"/uploads/image/contoh.png\",\n  \"tag\": \"Tutorial\",\n  \"published\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Update",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/<slug>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "<slug>"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slug\": \"contoh-judul-artikel\",\n  \"title\": \"Contoh Judul Artikel\",\n  \"summary\": \"Ringkasan singkat artikel.\",\n  \"content\": \"# Isi artikel dalam Markdown\",\n  \"image\": \"/uploads/image/contoh.png\",\n  \"tag\": \"Tutorial\",\n  \"published\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/<slug>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "<slug>"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Projects",
+      "item": [
+        {
+          "name": "List published (public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/projects",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "projects"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "List all (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/projects/admin/all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "projects",
+                "admin",
+                "all"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get one, any status (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/projects/admin/<slug>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "projects",
+                "admin",
+                "<slug>"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get one (public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/projects/<slug>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "projects",
+                "<slug>"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/projects",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "projects"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slug\": \"contoh-proyek\",\n  \"title\": \"Contoh Proyek\",\n  \"summary\": \"Ringkasan singkat proyek.\",\n  \"content\": \"# Detail proyek dalam Markdown\",\n  \"image\": \"/uploads/image/contoh.png\",\n  \"link\": \"https://github.com/example/repo\",\n  \"category\": \"Web\",\n  \"published\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Update",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/projects/<slug>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "projects",
+                "<slug>"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slug\": \"contoh-proyek\",\n  \"title\": \"Contoh Proyek\",\n  \"summary\": \"Ringkasan singkat proyek.\",\n  \"content\": \"# Detail proyek dalam Markdown\",\n  \"image\": \"/uploads/image/contoh.png\",\n  \"link\": \"https://github.com/example/repo\",\n  \"category\": \"Web\",\n  \"published\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/projects/<slug>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "projects",
+                "<slug>"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Education",
+      "item": [
+        {
+          "name": "List published (public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/education",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "education"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "List all (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/education/admin/all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "education",
+                "admin",
+                "all"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get one, any status (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/education/admin/<id>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "education",
+                "admin",
+                "<id>"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/education",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "education"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"institution\": \"Institut Teknologi Sumatera\",\n  \"degree\": \"S1\",\n  \"field\": \"Informatika\",\n  \"location\": \"Lampung Selatan, Indonesia\",\n  \"description\": \"Deskripsi singkat.\",\n  \"order\": 1,\n  \"published\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Update",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/education/<id>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "education",
+                "<id>"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"institution\": \"Institut Teknologi Sumatera\",\n  \"degree\": \"S1\",\n  \"field\": \"Informatika\",\n  \"location\": \"Lampung Selatan, Indonesia\",\n  \"description\": \"Deskripsi singkat.\",\n  \"order\": 1,\n  \"published\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/education/<id>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "education",
+                "<id>"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Skills",
+      "item": [
+        {
+          "name": "List published (public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/skills",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "skills"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "List all (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/skills/admin/all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "skills",
+                "admin",
+                "all"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get one, any status (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/skills/admin/<id>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "skills",
+                "admin",
+                "<id>"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/skills",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "skills"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Cybersecurity\",\n  \"description\": \"Keamanan aplikasi dan jaringan.\",\n  \"details\": \"Detail tambahan (opsional).\",\n  \"rating\": 4,\n  \"icon\": \"shield\",\n  \"order\": 1,\n  \"published\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Update",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/skills/<id>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "skills",
+                "<id>"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Cybersecurity\",\n  \"description\": \"Keamanan aplikasi dan jaringan.\",\n  \"details\": \"Detail tambahan (opsional).\",\n  \"rating\": 4,\n  \"icon\": \"shield\",\n  \"order\": 1,\n  \"published\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/skills/<id>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "skills",
+                "<id>"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Experience",
+      "item": [
+        {
+          "name": "List published (public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/experience",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "experience"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "List all (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/experience/admin/all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "experience",
+                "admin",
+                "all"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get one, any status (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/experience/admin/<id>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "experience",
+                "admin",
+                "<id>"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get one (public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/experience/<id>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "experience",
+                "<id>"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/experience",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "experience"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"position\": \"Dosen\",\n  \"company\": \"Institut Teknologi Sumatera\",\n  \"location\": \"Lampung Selatan, Indonesia\",\n  \"startDate\": \"2020-01-01\",\n  \"endDate\": \"\",\n  \"description\": \"Deskripsi pekerjaan.\",\n  \"achievements\": \"Pencapaian selama menjabat.\",\n  \"skills\": \"Cybersecurity, IoT, Web Development\",\n  \"companyUrl\": \"https://itera.ac.id\",\n  \"logo\": \"/uploads/image/itera-logo.png\",\n  \"order\": 1,\n  \"published\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Update",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/experience/<id>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "experience",
+                "<id>"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"position\": \"Dosen\",\n  \"company\": \"Institut Teknologi Sumatera\",\n  \"location\": \"Lampung Selatan, Indonesia\",\n  \"startDate\": \"2020-01-01\",\n  \"endDate\": \"\",\n  \"description\": \"Deskripsi pekerjaan.\",\n  \"achievements\": \"Pencapaian selama menjabat.\",\n  \"skills\": \"Cybersecurity, IoT, Web Development\",\n  \"companyUrl\": \"https://itera.ac.id\",\n  \"logo\": \"/uploads/image/itera-logo.png\",\n  \"order\": 1,\n  \"published\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/experience/<id>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "experience",
+                "<id>"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Courses",
+      "item": [
+        {
+          "name": "List published (public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/courses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "courses"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "List all (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/courses/admin/all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "courses",
+                "admin",
+                "all"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get one, any status (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/courses/admin/<id>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "courses",
+                "admin",
+                "<id>"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/courses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "courses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Keamanan dalam Perangkat Lunak\",\n  \"code\": \"IF3040\",\n  \"semester\": \"Ganjil 2026/2027\",\n  \"institution\": \"Institut Teknologi Sumatera\",\n  \"description\": \"Deskripsi mata kuliah.\",\n  \"image\": \"/uploads/image/course-cover.png\",\n  \"classification\": \"Wajib\",\n  \"order\": 1,\n  \"published\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Update",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/courses/<id>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "courses",
+                "<id>"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Keamanan dalam Perangkat Lunak\",\n  \"code\": \"IF3040\",\n  \"semester\": \"Ganjil 2026/2027\",\n  \"institution\": \"Institut Teknologi Sumatera\",\n  \"description\": \"Deskripsi mata kuliah.\",\n  \"image\": \"/uploads/image/course-cover.png\",\n  \"classification\": \"Wajib\",\n  \"order\": 1,\n  \"published\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/courses/<id>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "courses",
+                "<id>"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Course Materials",
+      "item": [
+        {
+          "name": "List published for a course (public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/course-materials/course/<courseId>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "course-materials",
+                "course",
+                "<courseId>"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "List all (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/course-materials/admin/all?courseId=<courseId>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "course-materials",
+                "admin",
+                "all"
+              ],
+              "query": [
+                {
+                  "key": "courseId",
+                  "value": "<courseId>",
+                  "disabled": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get one (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/course-materials/admin/<materialId>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "course-materials",
+                "admin",
+                "<materialId>"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/course-materials",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "course-materials"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": \"<courseId>\",\n  \"meetingNumber\": 1,\n  \"phase\": \"Pendahuluan\",\n  \"title\": \"Pengantar Keamanan Perangkat Lunak\",\n  \"overview\": \"Ringkasan pertemuan.\",\n  \"objectives\": \"Tujuan pembelajaran.\",\n  \"topics\": \"Topik yang dibahas.\",\n  \"activity\": \"Aktivitas kelas.\",\n  \"deliverable\": \"Yang harus dikumpulkan.\",\n  \"assessment\": \"Cara penilaian.\",\n  \"readingScope\": \"Bab 1-2 buku referensi.\",\n  \"references\": \"Daftar pustaka.\",\n  \"releaseAt\": \"2026-09-01T00:00:00.000Z\",\n  \"published\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Update",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/course-materials/<materialId>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "course-materials",
+                "<materialId>"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Judul pertemuan yang diperbarui\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/course-materials/<materialId>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "course-materials",
+                "<materialId>"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Upload PDF file",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/course-materials/<materialId>/file",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "course-materials",
+                "<materialId>",
+                "file"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "description": "PDF file, max 3 MB",
+                  "src": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete PDF file",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/course-materials/<materialId>/file",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "course-materials",
+                "<materialId>",
+                "file"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Download PDF file",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/course-materials/<materialId>/file",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "course-materials",
+                "<materialId>",
+                "file"
+              ]
+            },
+            "description": "Not JWT-guarded — trust boundary is the loopback-only bind in production; the frontend re-checks the campus-email gate before proxying this.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Certifications",
+      "item": [
+        {
+          "name": "List published (public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/certifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "certifications"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "List all (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/certifications/admin/all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "certifications",
+                "admin",
+                "all"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get one, any status (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/certifications/admin/<id>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "certifications",
+                "admin",
+                "<id>"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/certifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "certifications"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Certified Ethical Hacker\",\n  \"issuer\": \"EC-Council\",\n  \"issueDate\": \"2023-05\",\n  \"credentialUrl\": \"https://example.com/credential\",\n  \"image\": \"/uploads/image/ceh-badge.png\",\n  \"order\": 1,\n  \"published\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Update",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/certifications/<id>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "certifications",
+                "<id>"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Certified Ethical Hacker\",\n  \"issuer\": \"EC-Council\",\n  \"issueDate\": \"2023-05\",\n  \"credentialUrl\": \"https://example.com/credential\",\n  \"image\": \"/uploads/image/ceh-badge.png\",\n  \"order\": 1,\n  \"published\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/certifications/<id>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "certifications",
+                "<id>"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Schedule Activities",
+      "item": [
+        {
+          "name": "List occurrences in a date range (public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/schedule-activities?from=2026-09-01&to=2026-09-30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedule-activities"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-09-01",
+                  "disabled": false
+                },
+                {
+                  "key": "to",
+                  "value": "2026-09-30",
+                  "disabled": false
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "List all (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/schedule-activities/admin/all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedule-activities",
+                "admin",
+                "all"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get one (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/schedule-activities/admin/<activityId>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedule-activities",
+                "admin",
+                "<activityId>"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/schedule-activities",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedule-activities"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Bimbingan Mahasiswa\",\n  \"category\": \"Bimbingan\",\n  \"dayOfWeek\": 5,\n  \"startTime\": \"13:00\",\n  \"endTime\": \"14:00\",\n  \"className\": \"\",\n  \"location\": \"Ruang Dosen\",\n  \"startDate\": \"2026-09-01\",\n  \"recurrenceWeeks\": 16,\n  \"order\": 1,\n  \"published\": true,\n  \"quota\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Update",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/schedule-activities/<activityId>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedule-activities",
+                "<activityId>"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quota\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/schedule-activities/<activityId>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedule-activities",
+                "<activityId>"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Import Seminar TA schedule (Excel)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/schedule-activities/import-seminar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedule-activities",
+                "import-seminar"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "description": "Excel file, max 2 MB",
+                  "src": []
+                },
+                {
+                  "key": "initials",
+                  "value": "IFA",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Add date exception (quota override / cancel)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/schedule-activities/<activityId>/exceptions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedule-activities",
+                "<activityId>",
+                "exceptions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"2026-09-11\",\n  \"quota\": 2,\n  \"startTime\": \"13:00\",\n  \"endTime\": \"14:00\",\n  \"location\": \"Ruang Dosen\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Remove date exception",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/schedule-activities/<activityId>/exceptions/2026-09-11",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedule-activities",
+                "<activityId>",
+                "exceptions",
+                "2026-09-11"
+              ]
+            }
+          }
+        },
+        {
+          "name": "List bookings for a date (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/schedule-activities/<activityId>/bookings?date=2026-09-11",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedule-activities",
+                "<activityId>",
+                "bookings"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "2026-09-11",
+                  "disabled": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List all bookings for activity (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/schedule-activities/<activityId>/bookings/all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedule-activities",
+                "<activityId>",
+                "bookings",
+                "all"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Add booking for a student (admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/schedule-activities/<activityId>/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedule-activities",
+                "<activityId>",
+                "bookings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"2026-09-11\",\n  \"thesisStudentId\": \"<thesisStudentId>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Remove booking (admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/schedule-activities/<activityId>/bookings/<bookingId>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedule-activities",
+                "<activityId>",
+                "bookings",
+                "<bookingId>"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Self-book a slot (student)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/schedule-activities/<activityId>/self-booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedule-activities",
+                "<activityId>",
+                "self-booking"
+              ]
+            },
+            "description": "Not JWT-guarded — reached only through the frontend's own site-user session check (loopback-only bind in production).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"2026-09-11\",\n  \"email\": \"mahasiswa@example.ac.id\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "List my bookings (student)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/schedule-activities/self-bookings?email=mahasiswa@example.ac.id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedule-activities",
+                "self-bookings"
+              ],
+              "query": [
+                {
+                  "key": "email",
+                  "value": "mahasiswa@example.ac.id",
+                  "disabled": false
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Cancel my booking (student)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/schedule-activities/self-booking/<bookingId>?email=mahasiswa@example.ac.id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedule-activities",
+                "self-booking",
+                "<bookingId>"
+              ],
+              "query": [
+                {
+                  "key": "email",
+                  "value": "mahasiswa@example.ac.id",
+                  "disabled": false
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Thesis Students (Bimbingan)",
+      "item": [
+        {
+          "name": "Me (student self-service)",
+          "item": [
+            {
+              "name": "Get my profile",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students/me?email=mahasiswa@example.ac.id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students",
+                    "me"
+                  ],
+                  "query": [
+                    {
+                      "key": "email",
+                      "value": "mahasiswa@example.ac.id",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "Update my profile",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students",
+                    "me"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"mahasiswa@example.ac.id\",\n  \"name\": \"Nama Mahasiswa\",\n  \"thesisTitle\": \"Judul Tugas Akhir\",\n  \"phone\": \"0812xxxxxxx\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "Acknowledge announcement",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students/me/announcement-ack",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students",
+                    "me",
+                    "announcement-ack"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"mahasiswa@example.ac.id\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "List my riwayat bimbingan",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students/me/progress?email=mahasiswa@example.ac.id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students",
+                    "me",
+                    "progress"
+                  ],
+                  "query": [
+                    {
+                      "key": "email",
+                      "value": "mahasiswa@example.ac.id",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "Add a riwayat bimbingan entry",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students/me/progress",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students",
+                    "me",
+                    "progress"
+                  ]
+                },
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "email",
+                      "value": "mahasiswa@example.ac.id",
+                      "type": "text"
+                    },
+                    {
+                      "key": "date",
+                      "value": "2026-09-11",
+                      "type": "text"
+                    },
+                    {
+                      "key": "notes",
+                      "value": "Konsultasi Bab I.",
+                      "type": "text"
+                    },
+                    {
+                      "key": "driveLink",
+                      "value": "",
+                      "type": "text"
+                    },
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "description": "PDF or DOCX, max 1 MB — required if driveLink is empty",
+                      "src": []
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "Update a riwayat bimbingan entry",
+              "request": {
+                "method": "PATCH",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students/me/progress/<progressId>",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students",
+                    "me",
+                    "progress",
+                    "<progressId>"
+                  ]
+                },
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "email",
+                      "value": "mahasiswa@example.ac.id",
+                      "type": "text"
+                    },
+                    {
+                      "key": "notes",
+                      "value": "Catatan yang diperbarui.",
+                      "type": "text"
+                    },
+                    {
+                      "key": "removeFile",
+                      "value": "",
+                      "type": "text"
+                    },
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "Delete a riwayat bimbingan entry",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students/me/progress/<progressId>?email=mahasiswa@example.ac.id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students",
+                    "me",
+                    "progress",
+                    "<progressId>"
+                  ],
+                  "query": [
+                    {
+                      "key": "email",
+                      "value": "mahasiswa@example.ac.id",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "Download my riwayat file",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students/me/progress/<progressId>/file?email=mahasiswa@example.ac.id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students",
+                    "me",
+                    "progress",
+                    "<progressId>",
+                    "file"
+                  ],
+                  "query": [
+                    {
+                      "key": "email",
+                      "value": "mahasiswa@example.ac.id",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "List my documents",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students/me/documents?email=mahasiswa@example.ac.id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students",
+                    "me",
+                    "documents"
+                  ],
+                  "query": [
+                    {
+                      "key": "email",
+                      "value": "mahasiswa@example.ac.id",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "Add a document link",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students/me/documents",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students",
+                    "me",
+                    "documents"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"mahasiswa@example.ac.id\",\n  \"category\": \"Bab I - Pendahuluan\",\n  \"title\": \"Draft Bab 1\",\n  \"driveLink\": \"https://drive.google.com/...\",\n  \"progressId\": \"<progressId>\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "Delete a document link",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students/me/documents/<documentId>?email=mahasiswa@example.ac.id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students",
+                    "me",
+                    "documents",
+                    "<documentId>"
+                  ],
+                  "query": [
+                    {
+                      "key": "email",
+                      "value": "mahasiswa@example.ac.id",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "Get my notifications (dosen catatan)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students/me/notifications?email=mahasiswa@example.ac.id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students",
+                    "me",
+                    "notifications"
+                  ],
+                  "query": [
+                    {
+                      "key": "email",
+                      "value": "mahasiswa@example.ac.id",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            }
+          ],
+          "description": "None of these are JWT-guarded — the trust boundary is the backend's loopback-only bind in production plus the frontend's own site-user session check (see thesis-students.controller.ts). `email` identifies the caller."
+        },
+        {
+          "name": "Admin",
+          "item": [
+            {
+              "name": "Dashboard summary",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students/dashboard/summary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students",
+                    "dashboard",
+                    "summary"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Notifications summary (header bells)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students/notifications-summary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students",
+                    "notifications-summary"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "List roster with progress",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students/admin/with-progress",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students",
+                    "admin",
+                    "with-progress"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "List roster",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Get one student",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students/<studentId>",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students",
+                    "<studentId>"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create student",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nim\": \"12321001\",\n  \"name\": \"Nama Mahasiswa\",\n  \"email\": \"mahasiswa@example.ac.id\",\n  \"phone\": \"0812xxxxxxx\",\n  \"thesisTitle\": \"Judul Tugas Akhir\",\n  \"scheme\": \"Reguler\",\n  \"status\": \"Berjalan\",\n  \"notes\": \"\",\n  \"order\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update student",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students/<studentId>",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students",
+                    "<studentId>"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"Berjalan\",\n  \"proposalSeminarDone\": true,\n  \"proposalSeminarDate\": \"2026-10-01\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Delete student",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students/<studentId>",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students",
+                    "<studentId>"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "List a student's riwayat (admin)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students/<studentId>/progress",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students",
+                    "<studentId>",
+                    "progress"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Review a riwayat entry",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students/progress/<progressId>/review",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students",
+                    "progress",
+                    "<progressId>",
+                    "review"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"Disetujui\",\n  \"dosenNotes\": \"Sudah sesuai, lanjutkan ke bab berikutnya.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "List a student's documents (admin)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students/<studentId>/documents",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students",
+                    "<studentId>",
+                    "documents"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Reset announcement acknowledgement",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students/<studentId>/reset-announcement",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students",
+                    "<studentId>",
+                    "reset-announcement"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Download a riwayat file (admin)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students/progress/<progressId>/file",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students",
+                    "progress",
+                    "<progressId>",
+                    "file"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Import roster (Excel)",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/thesis-students/import",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "thesis-students",
+                    "import"
+                  ]
+                },
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "description": "Excel file, max 2 MB",
+                      "src": []
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Site Settings",
+      "item": [
+        {
+          "name": "Get menu visibility",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/site-settings/menu-visibility",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "site-settings",
+                "menu-visibility"
+              ]
+            },
+            "description": "Public — read by the marketing nav and every guarded page.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Set menu visibility",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/site-settings/menu-visibility",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "site-settings",
+                "menu-visibility"
+              ]
+            },
+            "description": "key must be one of: education, courses, calendar, skills, projects, blogs, experience, certifications, contact.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"key\": \"blogs\",\n  \"visible\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Site Users",
+      "item": [
+        {
+          "name": "Record public login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/site-users/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "site-users",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idToken\": \"<google-id-token>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Record public logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/site-users/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "site-users",
+                "logout"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "List site users (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/site-users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "site-users"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Summary (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/site-users/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "site-users",
+                "summary"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Visitors",
+      "item": [
+        {
+          "name": "Track a page view",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/visitors/track",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "visitors",
+                "track"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"path\": \"/blogs/contoh-artikel\",\n  \"referrer\": \"https://www.google.com/\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Analytics (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/visitors/admin/analytics?days=30&limit=25",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "visitors",
+                "admin",
+                "analytics"
+              ],
+              "query": [
+                {
+                  "key": "days",
+                  "value": "30",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "25",
+                  "disabled": false
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Uploads",
+      "item": [
+        {
+          "name": "Upload an image",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/uploads/image",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "uploads",
+                "image"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "description": "PNG or JPG, max 1 MB",
+                  "src": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get an uploaded image",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/uploads/image/<filename>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "uploads",
+                "image",
+                "<filename>"
+              ]
+            },
+            "description": "Not JWT-guarded — uploaded images are public site content.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Contact",
+      "item": [
+        {
+          "name": "Submit contact form",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contact",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contact"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Nama Pengirim\",\n  \"email\": \"pengirim@example.com\",\n  \"message\": \"Isi pesan.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "List messages (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contact",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contact"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete a message (admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contact/<messageId>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contact",
+                "<messageId>"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Feedback Reports",
+      "item": [
+        {
+          "name": "Submit feedback/bug report",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/feedback-reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "feedback-reports"
+              ]
+            },
+            "description": "Not JWT-guarded — same loopback-only trust model as the other public 'me'-style routes.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "email",
+                  "value": "pengguna@example.com",
+                  "type": "text"
+                },
+                {
+                  "key": "name",
+                  "value": "Nama Pengguna",
+                  "type": "text"
+                },
+                {
+                  "key": "type",
+                  "value": "Bug",
+                  "type": "text"
+                },
+                {
+                  "key": "message",
+                  "value": "Deskripsi masalah yang ditemukan.",
+                  "type": "text"
+                },
+                {
+                  "key": "screenshot",
+                  "type": "file",
+                  "description": "PNG/JPG/WEBP, max 3 MB (optional)",
+                  "src": []
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "List reports (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/feedback-reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "feedback-reports"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update report status (admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/feedback-reports/<reportId>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "feedback-reports",
+                "<reportId>"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Ditinjau\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete a report (admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/feedback-reports/<reportId>",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "feedback-reports",
+                "<reportId>"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get report screenshot (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/feedback-reports/<reportId>/screenshot",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "feedback-reports",
+                "<reportId>",
+                "screenshot"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

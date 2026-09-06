@@ -21,6 +21,7 @@ import { SiteUsersModule } from './site-users/site-users.module';
 import { UploadsModule } from './uploads/uploads.module';
 import { ThesisStudentsModule } from './thesis-students/thesis-students.module';
 import { FeedbackReportsModule } from './feedback-reports/feedback-reports.module';
+import { SiteSettingsModule } from './site-settings/site-settings.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { FeedbackReportsModule } from './feedback-reports/feedback-reports.modul
     UploadsModule,
     ThesisStudentsModule,
     FeedbackReportsModule,
+    SiteSettingsModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

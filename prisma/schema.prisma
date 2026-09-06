@@ -236,17 +236,33 @@ model ScheduleException {
 }
 
 model ScheduleBooking {
-  id                 String    @id @default(cuid())
-  scheduleActivityId String
-  date               DateTime
-  thesisStudentId    String
-  noShowAt           DateTime?
-  createdAt          DateTime  @default(now())
+  id                     String    @id @default(cuid())
+  scheduleActivityId     String
+  date                   DateTime
+  thesisStudentId        String
+  noShowAt               DateTime?
+  // Set once the H-2 "you haven't filled riwayat yet" email has gone out,
+  // so the 5-minute sweep never sends it twice for the same booking.
+  unfilledReminderSentAt DateTime?
+  // Set once the H-1 "riwayat already filled, session starts soon" email
+  // has gone out — same one-shot guard as above.
+  filledReminderSentAt   DateTime?
+  createdAt              DateTime  @default(now())
 
   scheduleActivity ScheduleActivity @relation(fields: [scheduleActivityId], references: [id], onDelete: Cascade)
   thesisStudent    ThesisStudent    @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
 
   @@unique([scheduleActivityId, date, thesisStudentId])
+}
+
+// Controls which public nav sections are shown/reachable. Missing keys
+// default to visible (see SiteSettingsService) — a row only exists once an
+// admin has explicitly hidden or restored that section.
+model SiteMenuVisibility {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  visible   Boolean  @default(true)
+  updatedAt DateTime @updatedAt
 }
 
 model ContactMessage {
