@@ -120,7 +120,11 @@ const ACTIVITY_ICON: Record<string, { icon: React.ElementType; className: string
   completed: { icon: CheckCircle2, className: "text-success-500" },
 };
 
-export default async function AdminBimbinganPage() {
+export default async function AdminBimbinganPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ jadwal?: string }>;
+}) {
   const token = await getAdminToken();
   if (!token) redirect("/login-admin-ifa");
   const summary = await getThesisDashboardSummary(token);
@@ -131,6 +135,13 @@ export default async function AdminBimbinganPage() {
       </p>
     );
   }
+
+  const { jadwal: jadwalFilter } = await searchParams;
+  const showTodayOnly = jadwalFilter === "hari-ini";
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const weekSchedule = showTodayOnly
+    ? summary.weekSchedule.filter((item) => item.date === todayKey)
+    : summary.weekSchedule;
 
   return (
     <div className="flex flex-col gap-6">
@@ -209,8 +220,34 @@ export default async function AdminBimbinganPage() {
         icon={CalendarClock}
         action={{ href: "/admin-ifa/schedule?category=Bimbingan", label: "Atur Jadwal" }}
       >
-        {summary.weekSchedule.length === 0 ? (
-          <p className="py-6 text-center text-sm text-gray-400">Tidak ada jadwal bimbingan sisa minggu ini.</p>
+        <div className="mb-3 flex gap-2">
+          <Link
+            href="/admin-ifa/bimbingan"
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+              !showTodayOnly
+                ? "bg-brand-500 text-white"
+                : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10"
+            }`}
+          >
+            Semua
+          </Link>
+          <Link
+            href="/admin-ifa/bimbingan?jadwal=hari-ini"
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+              showTodayOnly
+                ? "bg-brand-500 text-white"
+                : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10"
+            }`}
+          >
+            Hari Ini
+          </Link>
+        </div>
+        {weekSchedule.length === 0 ? (
+          <p className="py-6 text-center text-sm text-gray-400">
+            {showTodayOnly
+              ? "Tidak ada jadwal bimbingan hari ini."
+              : "Tidak ada jadwal bimbingan sisa minggu ini."}
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -219,11 +256,14 @@ export default async function AdminBimbinganPage() {
                   <th className="py-2 pr-4 font-medium">Tanggal</th>
                   <th className="py-2 pr-4 font-medium">Waktu</th>
                   <th className="py-2 pr-4 font-medium">Mahasiswa</th>
-                  <th className="py-2 font-medium">Topik</th>
+                  <th className="py-2 pr-4 font-medium">Urutan</th>
+                  <th className="py-2 pr-4 font-medium">Topik</th>
+                  <th className="py-2 pr-4 font-medium">Bab</th>
+                  <th className="py-2 font-medium">Riwayat</th>
                 </tr>
               </thead>
               <tbody>
-                {summary.weekSchedule.map((item, index) => (
+                {weekSchedule.map((item, index) => (
                   <tr
                     key={item.bookingId}
                     className={`border-b border-gray-100 last:border-0 dark:border-gray-800 ${
@@ -237,7 +277,23 @@ export default async function AdminBimbinganPage() {
                     <td className="py-2.5 pr-4 font-medium text-gray-800 dark:text-white/90">
                       {item.studentName}
                     </td>
-                    <td className="py-2.5 text-gray-500">{item.topic || "-"}</td>
+                    <td className="whitespace-nowrap py-2.5 pr-4 text-gray-500">
+                      Ke-{item.order}
+                      {item.quota != null ? ` dari ${item.quota}` : ""}
+                    </td>
+                    <td className="py-2.5 pr-4 text-gray-500">{item.topic || "-"}</td>
+                    <td className="whitespace-nowrap py-2.5 pr-4 text-gray-500">{item.chapter || "-"}</td>
+                    <td className="whitespace-nowrap py-2.5">
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                          item.progressSubmitted
+                            ? "bg-success-50 text-success-600 dark:bg-success-500/15 dark:text-success-400"
+                            : "bg-warning-50 text-warning-600 dark:bg-warning-500/15 dark:text-warning-400"
+                        }`}
+                      >
+                        {item.progressSubmitted ? "Sudah" : "Belum"}
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>

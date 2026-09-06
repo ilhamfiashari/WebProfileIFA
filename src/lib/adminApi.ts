@@ -389,6 +389,10 @@ export type ThesisDashboardSummary = {
     endTime: string;
     studentName: string;
     topic: string | null;
+    chapter: string | null;
+    progressSubmitted: boolean;
+    order: number;
+    quota: number | null;
   }[];
   followUp: { studentId: string; studentName: string; status: string; note: string }[];
   recentActivity: {
