@@ -668,24 +668,41 @@ export class ScheduleActivitiesService {
       orderBy: { date: 'asc' },
     });
 
-    return bookings.map((booking) => {
-      const activity = booking.scheduleActivity;
-      const bookingDateKey = dateKey(booking.date);
-      const exception = activity.exceptions.find(
-        (item) => dateKey(item.date) === bookingDateKey,
-      );
-      return {
-        bookingId: booking.id,
-        activityId: activity.id,
-        date: bookingDateKey,
-        title: exception?.title ?? activity.title,
-        startTime: exception?.startTime ?? activity.startTime,
-        endTime: exception?.endTime ?? activity.endTime,
-        location: exception?.location ?? activity.location,
-        className: exception?.className ?? activity.className,
-        noShowAt: booking.noShowAt ? booking.noShowAt.toISOString() : null,
-      };
-    });
+    return Promise.all(
+      bookings.map(async (booking) => {
+        const activity = booking.scheduleActivity;
+        const bookingDateKey = dateKey(booking.date);
+        const exception = activity.exceptions.find(
+          (item) => dateKey(item.date) === bookingDateKey,
+        );
+
+        // Registration order among everyone who booked this same
+        // date/slot — first to self-book (earliest createdAt) is #1, so
+        // "siapa yang pilih duluan" is answered by counting how many
+        // bookings on this slot were made before this one.
+        const earlierCount = await this.prisma.scheduleBooking.count({
+          where: {
+            scheduleActivityId: activity.id,
+            date: booking.date,
+            createdAt: { lt: booking.createdAt },
+          },
+        });
+
+        return {
+          bookingId: booking.id,
+          activityId: activity.id,
+          date: bookingDateKey,
+          title: exception?.title ?? activity.title,
+          startTime: exception?.startTime ?? activity.startTime,
+          endTime: exception?.endTime ?? activity.endTime,
+          location: exception?.location ?? activity.location,
+          className: exception?.className ?? activity.className,
+          noShowAt: booking.noShowAt ? booking.noShowAt.toISOString() : null,
+          order: earlierCount + 1,
+          quota: effectiveQuota(activity, exception),
+        };
+      }),
+    );
   }
 
   /** Public self-service cancellation: ownership is verified by matching
