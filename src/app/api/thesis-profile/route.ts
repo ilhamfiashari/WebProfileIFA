@@ -4,9 +4,10 @@ import { type NextRequest, NextResponse } from "next/server";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
 
-// Lets a student edit their own name and proposed thesis title. Every
-// other field (NIM, email, scheme, status, milestones) stays admin-only —
-// see UpdateMyThesisProfileDto on the backend for the enforced allow-list.
+// Lets a student edit their own name, proposed thesis title, and phone
+// number. Every other field (NIM, email, scheme, status, milestones) stays
+// admin-only — see UpdateMyThesisProfileDto on the backend for the
+// enforced allow-list.
 export async function PATCH(request: NextRequest) {
   if (!isTrustedMutation(request)) {
     return NextResponse.json({ message: "Forbidden" }, { status: 403 });

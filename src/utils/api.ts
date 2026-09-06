@@ -1,4 +1,5 @@
 import type { PublicCalendarEvent } from "@/lib/google-calendar";
+import { unstable_rethrow } from "next/navigation";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
 
@@ -153,6 +154,7 @@ async function apiFetch<T>(path: string): Promise<T | null> {
     if (!res.ok) return null;
     return (await res.json()) as T;
   } catch (error) {
+    unstable_rethrow(error);
     console.error(`Failed to fetch ${API_URL}${path}:`, error);
     return null;
   }
@@ -336,6 +338,8 @@ export async function getScheduleEvents(
 export type MyThesisProfile = {
   nim: string;
   name: string | null;
+  email: string | null;
+  phone: string | null;
   thesisTitle: string | null;
   scheme: string | null;
   status: string;
@@ -346,6 +350,7 @@ export type MyThesisProfile = {
   percent: number;
   phase: string | null;
   stageLabel: string;
+  hasSeenAnnouncement: boolean;
 };
 
 export type MyThesisProgress = {

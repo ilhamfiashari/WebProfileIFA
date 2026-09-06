@@ -2,6 +2,7 @@ import {
   Bell,
   Calendar,
   CalendarClock,
+  Check,
   ChevronRight,
   GraduationCap,
   Mail,
@@ -10,12 +11,14 @@ import {
   TrendingUp,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 
 type Step = {
   icon: LucideIcon;
   title: string;
   description: React.ReactNode;
+  image?: { src: string; width: number; height: number; alt: string; caption: string };
   tone: string;
 };
 
@@ -45,16 +48,44 @@ const STEPS: Step[] = [
     description: (
       <>
         Pilih slot yang tersedia di kalender dashboard atau menu{" "}
-        <Link href="/dashboard-mahasiswa/jadwal" className="font-semibold text-primary hover:underline">
+        <Link
+          href="/dashboard-mahasiswa/jadwal"
+          className="font-semibold text-primary hover:underline"
+        >
           Jadwal Bimbingan
         </Link>
-        .{" "}
-        <span className="font-semibold text-amber-600 dark:text-amber-400">Penting:</span> kalau
+        . <span className="font-semibold text-amber-600 dark:text-amber-400">Penting:</span> kalau
         sudah memilih jadwal tapi belum mengisi Riwayat Bimbingan hingga{" "}
         <strong>1 jam sebelum jadwal dimulai</strong>, jadwal otomatis dibatalkan dan kamu tidak
         bisa mengisi jadwal itu lagi di hari yang sama.
+        <br />
+        <br />
+        Kalau dosen pembimbing belum mengatur kuota untuk jadwal bimbingan di hari yang ditetapkan,
+        ada kemungkinan jadwalnya belum fix dan kamu belum bisa memilih tanggal tersebut.
+        Alternatif: konfirmasi langsung ke dosen pembimbing lewat WhatsApp.
+        <br />
+        <br />
+        <span className="font-semibold text-amber-600 dark:text-amber-400">Catatan:</span> untuk
+        alasan kegiatan urgent / dadakan, jadwal bimbingan yang sudah kamu pilih dapat dibatalkan
+        oleh dosen pembimbing.
+        <br />
+        <br />
+        Tips: kalau tulisan{" "}
+        <span className="inline-flex items-center gap-1 font-semibold">
+          Bimbingan Mahasiswa
+          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+        </span>{" "}
+        di kalender sudah ada tanda centang, artinya kuota untuk tanggal itu sudah diatur dan siap
+        dipilih.
       </>
     ),
+    image: {
+      src: "/images/guide/kalender-kuota-bimbingan.png",
+      width: 512,
+      height: 550,
+      alt: "Contoh tampilan kalender: tanggal 16 dengan Bimbingan Mahasiswa bertanda centang (kuota sudah diatur), tanggal 11 dan 18 belum ada tanda centang",
+      caption: "Tanggal 16 sudah ada tanda centang (kuota siap) — tanggal 11 dan 18 belum.",
+    },
     tone: "bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400",
   },
   {
@@ -103,9 +134,7 @@ export default function PanduanPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="font-heading text-2xl text-foreground">
-          Panduan Mekanisme Bimbingan
-        </h1>
+        <h1 className="font-heading text-2xl text-foreground">Panduan Mekanisme Bimbingan</h1>
         <p className="text-sm text-muted-foreground">
           Alur singkat cara kerja bimbingan tugas akhir semester ini — dari memilih jadwal sampai
           progress TA kamu.
@@ -155,6 +184,20 @@ export default function PanduanPage() {
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                   {step.description}
                 </p>
+                {step.image && (
+                  <figure className="mt-4">
+                    <Image
+                      src={step.image.src}
+                      alt={step.image.alt}
+                      width={step.image.width}
+                      height={step.image.height}
+                      className="w-full max-w-md rounded-xl border border-border"
+                    />
+                    <figcaption className="mt-1.5 text-xs text-muted-foreground">
+                      {step.image.caption}
+                    </figcaption>
+                  </figure>
+                )}
               </div>
             </li>
           );

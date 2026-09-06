@@ -5,10 +5,9 @@ const API_URL = process.env.API_URL || "http://localhost:3000/api";
 
 type Params = { params: Promise<{ progressId: string }> };
 
-// The backend route this proxies has no auth of its own (see
-// getMyProgressFile in thesis-students.controller.ts) — same trust model
-// as course-material downloads. The admin gate here is enforced by this
-// Next.js route itself, checking for a valid admin session cookie.
+// Uses the JWT-guarded admin download route, so the dosen can fetch any
+// student's file while the student-facing route stays scoped to its own
+// owner. The backend re-checks the bearer token independently.
 export async function GET(request: NextRequest, { params }: Params) {
   const token = await getAdminToken();
   if (!token) {
@@ -18,9 +17,13 @@ export async function GET(request: NextRequest, { params }: Params) {
   const { progressId } = await params;
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/thesis-students/me/progress/${encodeURIComponent(progressId)}/file`, {
-      cache: "no-store",
-    });
+    res = await fetch(
+      `${API_URL}/thesis-students/progress/${encodeURIComponent(progressId)}/file`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
   } catch (error) {
     console.error("Admin thesis progress file proxy failed:", error);
     return NextResponse.json({ message: "Could not reach the server" }, { status: 502 });

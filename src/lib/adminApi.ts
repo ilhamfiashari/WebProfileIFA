@@ -128,6 +128,7 @@ export type AdminThesisStudent = {
   nim: string;
   name: string | null;
   email: string | null;
+  phone: string | null;
   thesisTitle: string | null;
   scheme: string | null;
   status: string;
@@ -137,6 +138,7 @@ export type AdminThesisStudent = {
   proposalSeminarDate: string | null;
   finalExamDone: boolean;
   finalExamDate: string | null;
+  announcementAckAt: string | null;
   createdAt: string;
   updatedAt: string;
 };

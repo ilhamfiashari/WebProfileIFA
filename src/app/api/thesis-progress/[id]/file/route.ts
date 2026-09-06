@@ -5,13 +5,10 @@ const API_URL = process.env.API_URL || "http://localhost:3000/api";
 
 type Params = { params: Promise<{ id: string }> };
 
-// Any logged-in site user can fetch any progress file by its id — there is
-// no per-file ownership check here or on the backend. That mirrors the
-// course-material download route: these files aren't secret once a real
-// login is required, and the id itself isn't guessable/enumerable in
-// practice (cuid). Tightening this to "only the entry's own student" would
-// mean threading the owner's email through and comparing it, which isn't
-// worth it for a lecturer-and-a-handful-of-students file share.
+// A student may only download their own progress file: the session's email
+// is forwarded and the backend refuses an entry that belongs to anyone else,
+// so knowing (or guessing) an id is not enough. The dosen uses the separate
+// admin-guarded route instead.
 export async function GET(request: NextRequest, { params }: Params) {
   const user = await getCurrentUser();
   if (!user) {
@@ -21,9 +18,10 @@ export async function GET(request: NextRequest, { params }: Params) {
   const { id } = await params;
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/thesis-students/me/progress/${encodeURIComponent(id)}/file`, {
-      cache: "no-store",
-    });
+    res = await fetch(
+      `${API_URL}/thesis-students/me/progress/${encodeURIComponent(id)}/file?email=${encodeURIComponent(user.email)}`,
+      { cache: "no-store" },
+    );
   } catch (error) {
     console.error("Thesis progress file proxy failed:", error);
     return NextResponse.json({ message: "Could not reach the server" }, { status: 502 });

@@ -14,6 +14,7 @@ type Values = {
   nim: string;
   name: string;
   email: string;
+  phone: string;
   thesisTitle: string;
   scheme: Scheme;
   status: Status;
@@ -28,6 +29,7 @@ const EMPTY: Values = {
   nim: "",
   name: "",
   email: "",
+  phone: "",
   thesisTitle: "",
   scheme: "Reguler",
   status: "Berjalan",
@@ -58,12 +60,15 @@ export function ThesisStudentForm({ id, initial }: { id?: string; initial?: Part
       nim: values.nim,
       name: values.name || undefined,
       email: values.email || undefined,
+      phone: values.phone || undefined,
       thesisTitle: values.thesisTitle || undefined,
       scheme: values.scheme,
       status: values.status,
       notes: values.notes || undefined,
       proposalSeminarDone: values.proposalSeminarDone,
-      proposalSeminarDate: values.proposalSeminarDone ? values.proposalSeminarDate || undefined : "",
+      proposalSeminarDate: values.proposalSeminarDone
+        ? values.proposalSeminarDate || undefined
+        : "",
       finalExamDone: values.finalExamDone,
       finalExamDate: values.finalExamDone ? values.finalExamDate || undefined : "",
     };
@@ -144,13 +149,26 @@ export function ThesisStudentForm({ id, initial }: { id?: string; initial?: Part
         />
       </div>
       <div>
-        <Label htmlFor="email">Email (opsional, untuk mahasiswa daftar kuota sendiri)</Label>
+        <Label htmlFor="email">
+          Email (opsional — kosongkan, akan terisi otomatis saat login pertama)
+        </Label>
         <Input
           id="email"
           type="email"
           value={values.email}
           onChange={(event) => set("email", event.target.value)}
-          placeholder="nama@if.itera.ac.id"
+          placeholder="nama.NIM@student.itera.ac.id"
+          hint="Kalau kosong, email mahasiswa yang mengandung NIM ini akan tertaut otomatis saat mereka login pertama kali."
+        />
+      </div>
+      <div>
+        <Label htmlFor="phone">No HP (opsional)</Label>
+        <Input
+          id="phone"
+          type="tel"
+          value={values.phone}
+          onChange={(event) => set("phone", event.target.value)}
+          placeholder="081234567890"
         />
       </div>
       <div className="grid gap-5 sm:grid-cols-2">

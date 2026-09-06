@@ -22,6 +22,7 @@ type CurrentUser = {
   picture?: string;
   canDownloadMaterials: boolean;
   isThesisStudent: boolean;
+  isSiteOwner: boolean;
 } | null;
 
 export function UserAuthMenu() {
@@ -85,6 +86,17 @@ export function UserAuthMenu() {
           hamburger's "Menu" label in the same fixed-height header row, so
           it moves inside the dropdown below instead. Only shown to emails
           actually registered as a bimbingan student. */}
+      {user.isSiteOwner && (
+        <Link
+          href="/admin-ifa"
+          className={cn(
+            buttonVariants({ variant: "outline", size: "sm" }),
+            "hidden rounded-lg md:inline-flex",
+          )}
+        >
+          Dashboard Admin
+        </Link>
+      )}
       {user.isThesisStudent && (
         <Link
           href="/dashboard-mahasiswa"
@@ -116,6 +128,11 @@ export function UserAuthMenu() {
             </DropdownMenuLabel>
           )}
           <DropdownMenuSeparator />
+          {user.isSiteOwner && (
+            <DropdownMenuItem asChild className="md:hidden">
+              <Link href="/admin-ifa">Dashboard Admin</Link>
+            </DropdownMenuItem>
+          )}
           {user.isThesisStudent && (
             <DropdownMenuItem asChild className="md:hidden">
               <Link href="/dashboard-mahasiswa">Dashboard Mahasiswa</Link>

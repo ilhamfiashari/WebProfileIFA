@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import type { PublicCalendarEvent } from "@/lib/google-calendar";
 import { Icons } from "../common/icons";
@@ -21,10 +21,22 @@ const CATEGORY_LEGEND = [
 
 const FILTERABLE_CATEGORIES = new Set(CATEGORY_LEGEND.map((item) => item.category));
 
-// Categories a student can self-book directly from the calendar — Bimbingan
-// (routine supervision) and Seminar TA (proposal/final defense sessions)
-// both work the same way: pick a published slot, register, submit riwayat.
-const SELF_BOOKABLE_CATEGORIES = new Set(["Bimbingan", "Seminar TA"]);
+// Only Bimbingan (routine supervision) is a self-book category. Seminar TA
+// slots are fixed committee assignments (see canAssignOwnStudent below) —
+// students never register themselves onto one, in either calendar.
+const SELF_BOOKABLE_CATEGORIES = new Set(["Bimbingan"]);
+
+// The admin's own-student roster only makes sense when the dosen is the
+// pembimbing for that slot — as penguji they're examining someone else's
+// advisee, not one of their own, so there's no student of theirs to log.
+// Imported entries carry the role in the title ("Seminar TA (Penguji)");
+// anything else (Bimbingan, a plain admin-created Seminar TA slot) keeps
+// the roster as before.
+function canAssignOwnStudent(event: Pick<PublicCalendarEvent, "category" | "title">) {
+  if (event.category === "Bimbingan") return true;
+  if (event.category === "Seminar TA") return !event.title.includes("(Penguji)");
+  return false;
+}
 
 const ACTIVITY_CATEGORIES = [
   "Perkuliahan",
@@ -83,16 +95,22 @@ function ActivityFieldsForm({
   submitting: boolean;
   submitLabel: string;
 }) {
+  const fieldIdPrefix = useId();
+  const fieldId = (name: string) => `${fieldIdPrefix}-${name}`;
   const set = <K extends keyof ActivityFields>(key: K, value: string) =>
     onChange({ ...values, [key]: value });
 
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-border bg-background p-4">
       <div>
-        <label className="mb-1 block text-xs font-medium text-muted-foreground">
+        <label
+          htmlFor={fieldId("title")}
+          className="mb-1 block text-xs font-medium text-muted-foreground"
+        >
           Judul kegiatan
         </label>
         <input
+          id={fieldId("title")}
           type="text"
           value={values.title}
           onChange={(event) => set("title", event.target.value)}
@@ -102,8 +120,14 @@ function ActivityFieldsForm({
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">Kategori</label>
+          <label
+            htmlFor={fieldId("category")}
+            className="mb-1 block text-xs font-medium text-muted-foreground"
+          >
+            Kategori
+          </label>
           <select
+            id={fieldId("category")}
             value={values.category}
             onChange={(event) => set("category", event.target.value)}
             className="h-9 w-full rounded-lg border border-border bg-background px-2 text-sm text-foreground"
@@ -117,8 +141,14 @@ function ActivityFieldsForm({
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">Mulai</label>
+            <label
+              htmlFor={fieldId("start-time")}
+              className="mb-1 block text-xs font-medium text-muted-foreground"
+            >
+              Mulai
+            </label>
             <input
+              id={fieldId("start-time")}
               type="time"
               value={values.startTime}
               onChange={(event) => set("startTime", event.target.value)}
@@ -126,8 +156,14 @@ function ActivityFieldsForm({
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">Selesai</label>
+            <label
+              htmlFor={fieldId("end-time")}
+              className="mb-1 block text-xs font-medium text-muted-foreground"
+            >
+              Selesai
+            </label>
             <input
+              id={fieldId("end-time")}
               type="time"
               value={values.endTime}
               onChange={(event) => set("endTime", event.target.value)}
@@ -138,10 +174,14 @@ function ActivityFieldsForm({
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+          <label
+            htmlFor={fieldId("class-name")}
+            className="mb-1 block text-xs font-medium text-muted-foreground"
+          >
             Kelas (opsional)
           </label>
           <input
+            id={fieldId("class-name")}
             type="text"
             value={values.className}
             onChange={(event) => set("className", event.target.value)}
@@ -149,10 +189,14 @@ function ActivityFieldsForm({
           />
         </div>
         <div>
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+          <label
+            htmlFor={fieldId("location")}
+            className="mb-1 block text-xs font-medium text-muted-foreground"
+          >
             Ruangan (opsional)
           </label>
           <input
+            id={fieldId("location")}
             type="text"
             value={values.location}
             onChange={(event) => set("location", event.target.value)}
@@ -161,10 +205,14 @@ function ActivityFieldsForm({
         </div>
       </div>
       <div>
-        <label className="mb-1 block text-xs font-medium text-muted-foreground">
+        <label
+          htmlFor={fieldId("quota")}
+          className="mb-1 block text-xs font-medium text-muted-foreground"
+        >
           Kuota bimbingan (opsional, kosongkan = tanpa batas)
         </label>
         <input
+          id={fieldId("quota")}
           type="number"
           min="0"
           value={values.quota}
@@ -235,6 +283,34 @@ function categoryStyle(category?: string) {
   if (category === "Bimbingan") return CATEGORY_STYLES.guidance;
   if (category === "Seminar TA") return CATEGORY_STYLES.seminar;
   return CATEGORY_STYLES.default;
+}
+
+// Plain colored outline icons kept fading into the category pill's own
+// background (a green check on the orange Bimbingan pill was barely
+// legible). A solid badge is legible against every pill color.
+// Rendered as a normal inline element (not a flex item) so it flows with
+// the title text like a glyph — sitting flush after the last word even
+// when the title itself wraps onto multiple lines, instead of floating
+// centered against the whole wrapped block.
+function QuotaSetBadge({ size = "h-3.5 w-3.5" }: { size?: string }) {
+  return (
+    <span
+      className={`ml-1 inline-flex ${size} shrink-0 translate-y-0.5 items-center justify-center rounded-full bg-emerald-600 align-middle ring-1 ring-white dark:ring-gray-900`}
+      title="Kuota sudah diatur"
+      aria-label="Kuota sudah diatur"
+    >
+      <Icons.check className="h-[70%] w-[70%] stroke-[3.5] text-white" />
+    </span>
+  );
+}
+
+function ConflictBadge({ size = "h-3.5 w-3.5" }: { size?: string }) {
+  return (
+    <Icons.warning
+      className={`ml-1 inline shrink-0 translate-y-0.5 align-middle ${size} text-red-600`}
+      aria-label="Jadwal bentrok"
+    />
+  );
 }
 
 type MyBookingSummary = { bookingId: string; activityId: string; date: string };
@@ -318,6 +394,45 @@ function formatAgendaDate(dateKey: string) {
   }).format(new Date(Date.UTC(year, month - 1, day)));
 }
 
+/** Maps each event id to the titles of the events it overlaps in time on the
+ * same day. Everything on this calendar belongs to the same lecturer, so any
+ * overlap is a real double-booking — most importantly an imported Seminar TA
+ * defense landing on top of a Bimbingan slot. */
+function findConflictsByEventId(events: PublicCalendarEvent[]) {
+  const byDate = new Map<string, PublicCalendarEvent[]>();
+  for (const event of events) {
+    if (event.allDay) continue;
+    const key = jakartaDateKey(event.start, event.allDay);
+    const current = byDate.get(key) || [];
+    current.push(event);
+    byDate.set(key, current);
+  }
+
+  const conflicts = new Map<string, string[]>();
+  const record = (event: PublicCalendarEvent, other: PublicCalendarEvent) => {
+    const current = conflicts.get(event.id) || [];
+    current.push(other.title);
+    conflicts.set(event.id, current);
+  };
+
+  for (const dayEvents of byDate.values()) {
+    for (let i = 0; i < dayEvents.length; i += 1) {
+      for (let j = i + 1; j < dayEvents.length; j += 1) {
+        const a = dayEvents[i];
+        const b = dayEvents[j];
+        if (
+          jakartaTimeValue(a.start) < jakartaTimeValue(b.end) &&
+          jakartaTimeValue(b.start) < jakartaTimeValue(a.end)
+        ) {
+          record(a, b);
+          record(b, a);
+        }
+      }
+    }
+  }
+  return conflicts;
+}
+
 function isoDayOfWeek(dateKey: string) {
   const [year, month, day] = dateKey.split("-").map(Number);
   const jsDay = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
@@ -367,9 +482,7 @@ export default function MonthlyCalendar({
   const [editValues, setEditValues] = useState(EMPTY_NEW_ACTIVITY);
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState("");
-  const [bookingsByEventId, setBookingsByEventId] = useState<Record<string, CalendarBooking[]>>(
-    {},
-  );
+  const [bookingsByEventId, setBookingsByEventId] = useState<Record<string, CalendarBooking[]>>({});
   const [loadingBookingsFor, setLoadingBookingsFor] = useState<Record<string, boolean>>({});
   const [bookingSelection, setBookingSelection] = useState<Record<string, string>>({});
   const [bookingActionFor, setBookingActionFor] = useState<string | null>(null);
@@ -397,7 +510,9 @@ export default function MonthlyCalendar({
   // else (no category, or one outside the legend) always stays visible so
   // there's no way to silently lose data with no toggle to bring it back.
   const isEventVisible = (event: PublicCalendarEvent) =>
-    !event.category || !FILTERABLE_CATEGORIES.has(event.category) || activeCategories.has(event.category);
+    !event.category ||
+    !FILTERABLE_CATEGORIES.has(event.category) ||
+    activeCategories.has(event.category);
 
   const handleCancelOccurrence = async (activityId: string, dateKey: string) => {
     if (!window.confirm(`Batalkan kegiatan ini pada tanggal ${dateKey}?`)) return;
@@ -680,6 +795,9 @@ export default function MonthlyCalendar({
   const cells = Array.from({ length: totalCells }, (_, index) => index - leadingDays + 1);
 
   const visibleEvents = events.filter(isEventVisible);
+  // Built from every event, not just the visible ones — a clash doesn't stop
+  // being a clash because its category filter is switched off.
+  const conflictsByEventId = findConflictsByEventId(events);
 
   const eventsByDate = new Map<string, PublicCalendarEvent[]>();
   for (const event of visibleEvents) {
@@ -708,10 +826,11 @@ export default function MonthlyCalendar({
   const todayKey = currentJakartaDateKey();
   const selectedDateEvents = selectedDateKey ? eventsByDate.get(selectedDateKey) || [] : [];
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: booking results are cached by event occurrence; re-running for each cache write would duplicate in-flight requests
   useEffect(() => {
     if (!isAdmin || !selectedDateKey) return;
     const relevant = selectedDateEvents.filter(
-      (event) => SELF_BOOKABLE_CATEGORIES.has(event.category ?? "") && event.activityId,
+      (event) => canAssignOwnStudent(event) && event.activityId,
     );
     for (const event of relevant) {
       if (bookingsByEventId[event.id] !== undefined) continue;
@@ -751,7 +870,7 @@ export default function MonthlyCalendar({
             {connected ? "Terhubung ke Google Calendar" : "Jadwal kegiatan rutin"}
           </div>
           <h2 className="mt-1 font-heading text-2xl capitalize text-foreground">{monthLabel}</h2>
-          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filter kategori kegiatan">
+          <fieldset className="mt-3 flex flex-wrap gap-2" aria-label="Filter kategori kegiatan">
             {CATEGORY_LEGEND.map((item) => {
               const isActive = activeCategories.has(item.category);
               return (
@@ -770,7 +889,7 @@ export default function MonthlyCalendar({
                 </button>
               );
             })}
-          </div>
+          </fieldset>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -874,7 +993,13 @@ export default function MonthlyCalendar({
                           key={event.id}
                           className={`wrap-break-word rounded-md border px-1.5 py-1 text-[11px] font-semibold leading-snug ${styles.pill}`}
                         >
-                          {event.title}
+                          <span>
+                            {event.title}
+                            {event.category === "Bimbingan" && event.quota != null && (
+                              <QuotaSetBadge size="h-3 w-3" />
+                            )}
+                            {conflictsByEventId.has(event.id) && <ConflictBadge size="h-3 w-3" />}
+                          </span>
                         </div>
                       );
                     })}
@@ -918,8 +1043,9 @@ export default function MonthlyCalendar({
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 {selectedDateEvents.map((event) => {
                   const styles = categoryStyle(event.category);
+                  const activityId = event.activityId;
 
-                  if (editingEventId === event.id) {
+                  if (editingEventId === event.id && activityId) {
                     return (
                       <div key={event.id} className="sm:col-span-2">
                         <p className="mb-2 text-xs text-muted-foreground">
@@ -932,7 +1058,7 @@ export default function MonthlyCalendar({
                           error={editError}
                           submitting={savingEdit}
                           submitLabel="Simpan perubahan"
-                          onSubmit={() => handleSaveEdit(event.activityId!, selectedDateKey)}
+                          onSubmit={() => handleSaveEdit(activityId, selectedDateKey)}
                           onCancel={() => setEditingEventId(null)}
                         />
                       </div>
@@ -944,6 +1070,9 @@ export default function MonthlyCalendar({
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <h4 className="font-semibold leading-snug text-foreground">
                           {event.title}
+                          {event.category === "Bimbingan" && event.quota != null && (
+                            <QuotaSetBadge size="h-4 w-4" />
+                          )}
                         </h4>
                         {event.category && (
                           <span
@@ -957,6 +1086,12 @@ export default function MonthlyCalendar({
                         <Icons.clock className="h-4 w-4 shrink-0" />
                         {formatTime(event)}
                       </p>
+                      {conflictsByEventId.has(event.id) && (
+                        <p className="mt-2 flex items-start gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2 py-1.5 text-xs font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+                          <Icons.warning className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                          <span>Bentrok dengan {conflictsByEventId.get(event.id)?.join(", ")}</span>
+                        </p>
+                      )}
                       {event.className && (
                         <p className="mt-1 text-xs text-muted-foreground">
                           Kelas {event.className}
@@ -968,7 +1103,7 @@ export default function MonthlyCalendar({
                           <span>{event.location}</span>
                         </p>
                       )}
-                      {isAdmin && event.activityId && (
+                      {isAdmin && activityId && (
                         <div className="mt-3 flex flex-wrap gap-2">
                           <button
                             type="button"
@@ -979,7 +1114,7 @@ export default function MonthlyCalendar({
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleCancelOccurrence(event.activityId!, selectedDateKey)}
+                            onClick={() => handleCancelOccurrence(activityId, selectedDateKey)}
                             disabled={cancellingId === event.activityId}
                             className="rounded-lg border border-red-300 px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950/30"
                           >
@@ -989,44 +1124,54 @@ export default function MonthlyCalendar({
                           </button>
                         </div>
                       )}
-                      {isAdmin && event.activityId && SELF_BOOKABLE_CATEGORIES.has(event.category ?? "") && (
+                      {isAdmin && activityId && canAssignOwnStudent(event) && (
                         <div className="mt-3 border-t border-border/60 pt-3">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-semibold text-foreground">
                               Terisi: {event.bookedCount ?? 0}
                             </span>
-                            <div className="flex items-center gap-1">
-                              <label className="text-xs text-muted-foreground">Kuota</label>
-                              <input
-                                type="number"
-                                min="0"
-                                value={quotaDraft[event.id] ?? (event.quota ?? "")}
-                                onChange={(changeEvent) =>
-                                  setQuotaDraft((current) => ({
-                                    ...current,
-                                    [event.id]: changeEvent.target.value,
-                                  }))
-                                }
-                                placeholder="∞"
-                                className="h-7 w-16 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => handleSaveQuota(event)}
-                                disabled={savingQuotaFor === event.id}
-                                className="rounded-lg border border-border px-2 py-1 text-[11px] font-semibold text-foreground hover:bg-muted disabled:opacity-50"
-                              >
-                                {savingQuotaFor === event.id ? "Menyimpan…" : "Simpan"}
-                              </button>
-                            </div>
+                            {/* Kuota is a Bimbingan-only concept — a mahasiswa books a
+                                routine slot up to some cap. Seminar TA has no cap: the
+                                admin assigns their own supervised student directly via
+                                the roster below instead. */}
+                            {event.category === "Bimbingan" && (
+                              <div className="flex items-center gap-1">
+                                <label
+                                  htmlFor={`quota-${event.id}`}
+                                  className="text-xs text-muted-foreground"
+                                >
+                                  Kuota
+                                </label>
+                                <input
+                                  id={`quota-${event.id}`}
+                                  type="number"
+                                  min="0"
+                                  value={quotaDraft[event.id] ?? event.quota ?? ""}
+                                  onChange={(changeEvent) =>
+                                    setQuotaDraft((current) => ({
+                                      ...current,
+                                      [event.id]: changeEvent.target.value,
+                                    }))
+                                  }
+                                  placeholder="∞"
+                                  className="h-7 w-16 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleSaveQuota(event)}
+                                  disabled={savingQuotaFor === event.id}
+                                  className="rounded-lg border border-border px-2 py-1 text-[11px] font-semibold text-foreground hover:bg-muted disabled:opacity-50"
+                                >
+                                  {savingQuotaFor === event.id ? "Menyimpan…" : "Simpan"}
+                                </button>
+                              </div>
+                            )}
                           </div>
-                          {quotaErrorFor[event.id] && (
+                          {event.category === "Bimbingan" && quotaErrorFor[event.id] && (
                             <p className="mt-1 text-xs text-red-600">{quotaErrorFor[event.id]}</p>
                           )}
                           {loadingBookingsFor[event.id] ? (
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              Memuat mahasiswa…
-                            </p>
+                            <p className="mt-1 text-xs text-muted-foreground">Memuat mahasiswa…</p>
                           ) : (
                             <ul className="mt-1 space-y-1">
                               {(bookingsByEventId[event.id] || []).map((booking) => (
@@ -1082,16 +1227,16 @@ export default function MonthlyCalendar({
                             <button
                               type="button"
                               onClick={() => handleAddBooking(event)}
-                              disabled={!bookingSelection[event.id] || bookingActionFor === event.id}
+                              disabled={
+                                !bookingSelection[event.id] || bookingActionFor === event.id
+                              }
                               className="rounded-lg border border-border px-2 py-1 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50"
                             >
                               Tambah
                             </button>
                           </div>
                           {bookingErrorFor[event.id] && (
-                            <p className="mt-1 text-xs text-red-600">
-                              {bookingErrorFor[event.id]}
-                            </p>
+                            <p className="mt-1 text-xs text-red-600">{bookingErrorFor[event.id]}</p>
                           )}
                         </div>
                       )}
@@ -1099,62 +1244,132 @@ export default function MonthlyCalendar({
                         SELF_BOOKABLE_CATEGORIES.has(event.category ?? "") &&
                         event.activityId &&
                         (!currentUserEmail || isThesisStudent) && (
-                        <div className="mt-3 border-t border-border/60 pt-3">
-                          {(event.quota ?? null) !== null && (
-                            <p className="text-xs font-semibold text-foreground">
-                              Kuota: {event.bookedCount ?? 0}/{event.quota}
-                            </p>
-                          )}
-                          {(() => {
-                            const existingBookingId = selectedDateKey
-                              ? myBookingByActivityDate.get(`${event.activityId}_${selectedDateKey}`)
-                              : undefined;
-                            const today = currentJakartaDateKey();
-                            const isPast = Boolean(selectedDateKey && selectedDateKey < today);
-                            const daysAhead = selectedDateKey
-                              ? Math.round(
-                                  (new Date(`${selectedDateKey}T00:00:00Z`).getTime() -
-                                    new Date(`${today}T00:00:00Z`).getTime()) /
-                                    DAY_MS,
-                                )
-                              : 0;
-                            const tooFarAhead = daysAhead > SELF_BOOK_WINDOW_DAYS;
+                          <div className="mt-3 border-t border-border/60 pt-3">
+                            {(event.quota ?? null) !== null && (
+                              <p className="text-xs font-semibold text-foreground">
+                                Kuota: {event.bookedCount ?? 0}/{event.quota}
+                              </p>
+                            )}
+                            {(() => {
+                              const existingBookingId = selectedDateKey
+                                ? myBookingByActivityDate.get(
+                                    `${event.activityId}_${selectedDateKey}`,
+                                  )
+                                : undefined;
+                              const today = currentJakartaDateKey();
+                              const isPast = Boolean(selectedDateKey && selectedDateKey < today);
+                              const daysAhead = selectedDateKey
+                                ? Math.round(
+                                    (new Date(`${selectedDateKey}T00:00:00Z`).getTime() -
+                                      new Date(`${today}T00:00:00Z`).getTime()) /
+                                      DAY_MS,
+                                  )
+                                : 0;
+                              const tooFarAhead = daysAhead > SELF_BOOK_WINDOW_DAYS;
 
-                            if (!currentUserEmail) {
-                              return (
-                                <a
-                                  href={`/api/auth/google/login?redirect_to=${encodeURIComponent("/calendar")}`}
-                                  className={`mt-2 gap-2 ${buttonVariants({ variant: "outline", size: "sm" })}`}
-                                >
-                                  <Icons.gmail className="h-4 w-4" />
-                                  Login untuk daftar
-                                </a>
-                              );
-                            }
+                              if (!currentUserEmail) {
+                                return (
+                                  <a
+                                    href={`/api/auth/google/login?redirect_to=${encodeURIComponent("/calendar")}`}
+                                    className={`mt-2 gap-2 ${buttonVariants({ variant: "outline", size: "sm" })}`}
+                                  >
+                                    <Icons.gmail className="h-4 w-4" />
+                                    Login untuk daftar
+                                  </a>
+                                );
+                              }
 
-                            if (existingBookingId || selfBookState[event.id]?.status === "success") {
+                              if (
+                                existingBookingId ||
+                                selfBookState[event.id]?.status === "success"
+                              ) {
+                                return (
+                                  <div className="mt-2">
+                                    <p className="text-xs font-semibold text-emerald-600">
+                                      {selfBookState[event.id]?.message ||
+                                        "Kamu terdaftar untuk sesi ini."}
+                                    </p>
+                                    {existingBookingId &&
+                                      (selectedDateKey && myProgressDateSet.has(selectedDateKey) ? (
+                                        <p className="mt-2 text-xs text-muted-foreground">
+                                          Progress sudah dicatat untuk tanggal ini.
+                                        </p>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleCancelBooking(existingBookingId, event.id)
+                                          }
+                                          disabled={selfBookState[event.id]?.status === "loading"}
+                                          className="mt-2 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:hover:bg-red-950"
+                                        >
+                                          {selfBookState[event.id]?.status === "loading"
+                                            ? "Membatalkan…"
+                                            : "Batalkan"}
+                                        </button>
+                                      ))}
+                                    {selfBookState[event.id]?.status === "error" && (
+                                      <p className="mt-1 text-xs text-red-600">
+                                        {selfBookState[event.id]?.message}
+                                      </p>
+                                    )}
+                                  </div>
+                                );
+                              }
+
+                              if (isPast) {
+                                return (
+                                  <p className="mt-2 text-xs font-semibold text-muted-foreground">
+                                    Tanggal ini sudah lewat.
+                                  </p>
+                                );
+                              }
+
+                              if (tooFarAhead) {
+                                return (
+                                  <p className="mt-2 text-xs font-semibold text-muted-foreground">
+                                    Pendaftaran hanya bisa untuk {SELF_BOOK_WINDOW_DAYS} hari ke
+                                    depan.
+                                  </p>
+                                );
+                              }
+
+                              if (
+                                event.category === "Bimbingan" &&
+                                (event.quota ?? null) === null
+                              ) {
+                                return (
+                                  <p className="mt-2 text-xs font-semibold text-amber-600">
+                                    Kuota bimbingan belum diatur dosen pembimbing untuk tanggal ini.
+                                    Coba lagi nanti atau konfirmasi langsung via WhatsApp.
+                                  </p>
+                                );
+                              }
+
+                              if (
+                                event.quota !== null &&
+                                event.quota !== undefined &&
+                                (event.bookedCount ?? 0) >= event.quota
+                              ) {
+                                return (
+                                  <p className="mt-2 text-xs font-semibold text-red-600">
+                                    Kuota penuh
+                                  </p>
+                                );
+                              }
+
                               return (
                                 <div className="mt-2">
-                                  <p className="text-xs font-semibold text-emerald-600">
-                                    {selfBookState[event.id]?.message || "Kamu terdaftar untuk sesi ini."}
-                                  </p>
-                                  {existingBookingId &&
-                                    (selectedDateKey && myProgressDateSet.has(selectedDateKey) ? (
-                                      <p className="mt-2 text-xs text-muted-foreground">
-                                        Progress sudah dicatat untuk tanggal ini.
-                                      </p>
-                                    ) : (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleCancelBooking(existingBookingId, event.id)}
-                                        disabled={selfBookState[event.id]?.status === "loading"}
-                                        className="mt-2 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:hover:bg-red-950"
-                                      >
-                                        {selfBookState[event.id]?.status === "loading"
-                                          ? "Membatalkan…"
-                                          : "Batalkan"}
-                                      </button>
-                                    ))}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSelfBook(event)}
+                                    disabled={selfBookState[event.id]?.status === "loading"}
+                                    className={buttonVariants({ size: "sm" })}
+                                  >
+                                    {selfBookState[event.id]?.status === "loading"
+                                      ? "Mendaftar…"
+                                      : "Daftar tanggal ini"}
+                                  </button>
                                   {selfBookState[event.id]?.status === "error" && (
                                     <p className="mt-1 text-xs text-red-600">
                                       {selfBookState[event.id]?.message}
@@ -1162,62 +1377,17 @@ export default function MonthlyCalendar({
                                   )}
                                 </div>
                               );
-                            }
-
-                            if (isPast) {
-                              return (
-                                <p className="mt-2 text-xs font-semibold text-muted-foreground">
-                                  Tanggal ini sudah lewat.
-                                </p>
-                              );
-                            }
-
-                            if (tooFarAhead) {
-                              return (
-                                <p className="mt-2 text-xs font-semibold text-muted-foreground">
-                                  Pendaftaran hanya bisa untuk {SELF_BOOK_WINDOW_DAYS} hari ke depan.
-                                </p>
-                              );
-                            }
-
-                            if (
-                              event.quota !== null &&
-                              event.quota !== undefined &&
-                              (event.bookedCount ?? 0) >= event.quota
-                            ) {
-                              return <p className="mt-2 text-xs font-semibold text-red-600">Kuota penuh</p>;
-                            }
-
-                            return (
-                              <div className="mt-2">
-                                <button
-                                  type="button"
-                                  onClick={() => handleSelfBook(event)}
-                                  disabled={selfBookState[event.id]?.status === "loading"}
-                                  className={buttonVariants({ size: "sm" })}
-                                >
-                                  {selfBookState[event.id]?.status === "loading"
-                                    ? "Mendaftar…"
-                                    : "Daftar tanggal ini"}
-                                </button>
-                                {selfBookState[event.id]?.status === "error" && (
-                                  <p className="mt-1 text-xs text-red-600">
-                                    {selfBookState[event.id]?.message}
-                                  </p>
-                                )}
-                              </div>
-                            );
-                          })()}
-                          {currentUserEmail && !hideDashboardLink && (
-                            <Link
-                              href="/dashboard-mahasiswa"
-                              className="mt-3 inline-block text-xs font-semibold text-primary hover:underline"
-                            >
-                              Dashboard Mahasiswa →
-                            </Link>
-                          )}
-                        </div>
-                      )}
+                            })()}
+                            {currentUserEmail && !hideDashboardLink && (
+                              <Link
+                                href="/dashboard-mahasiswa"
+                                className="mt-3 inline-block text-xs font-semibold text-primary hover:underline"
+                              >
+                                Dashboard Mahasiswa →
+                              </Link>
+                            )}
+                          </div>
+                        )}
                     </article>
                   );
                 })}
@@ -1297,6 +1467,10 @@ export default function MonthlyCalendar({
                             <div className="flex flex-wrap items-start justify-between gap-2">
                               <p className="font-semibold leading-snug text-foreground">
                                 {event.title}
+                                {event.category === "Bimbingan" && event.quota != null && (
+                                  <QuotaSetBadge />
+                                )}
+                                {conflictsByEventId.has(event.id) && <ConflictBadge />}
                               </p>
                               {event.category && (
                                 <span

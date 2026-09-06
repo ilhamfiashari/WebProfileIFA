@@ -18,8 +18,8 @@ import {
   UserCircleIcon,
   UserIcon,
 } from "@/icons";
-import Link from "next/link";
 import Image from "next/image";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type React from "react";
 
@@ -34,12 +34,12 @@ const navItems: NavItem[] = [
   { icon: <GridIcon />, name: "Dashboard", path: "/admin-ifa", exact: true },
   { icon: <FolderIcon />, name: "Courses", path: "/admin-ifa/courses" },
   { icon: <UserIcon />, name: "Bimbingan", path: "/admin-ifa/bimbingan" },
+  { icon: <CalenderIcon />, name: "Schedule", path: "/admin-ifa/schedule" },
   { icon: <DocsIcon />, name: "Posts", path: "/admin-ifa/posts" },
   { icon: <BoxCubeIcon />, name: "Projects", path: "/admin-ifa/projects" },
   { icon: <PageIcon />, name: "Education", path: "/admin-ifa/education" },
   { icon: <TaskIcon />, name: "Experience", path: "/admin-ifa/experience" },
   { icon: <ListIcon />, name: "Skills", path: "/admin-ifa/skills" },
-  { icon: <CalenderIcon />, name: "Schedule", path: "/admin-ifa/schedule" },
   { icon: <CheckCircleIcon />, name: "Certifications", path: "/admin-ifa/certifications" },
   { icon: <ChatIcon />, name: "Messages", path: "/admin-ifa/messages" },
   { icon: <AlertIcon />, name: "Laporan", path: "/admin-ifa/laporan" },

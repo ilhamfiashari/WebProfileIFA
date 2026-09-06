@@ -51,7 +51,7 @@ export default async function RiwayatBimbinganPage() {
       <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
         <h2 className="font-heading text-lg text-foreground">Dokumen TA</h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Dokumen yang ditambahkan lewat form "Catat progress baru" di atas.
+          Dokumen yang ditambahkan lewat form “Catat progress baru” di atas.
         </p>
         <DokumenList items={documents} />
       </div>

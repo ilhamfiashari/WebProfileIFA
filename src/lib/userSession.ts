@@ -1,48 +1,25 @@
 import "server-only";
-import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import {
+  type SessionUser,
+  USER_SESSION_COOKIE,
+  USER_SESSION_MAX_AGE_SECONDS,
+  signUserSessionToken,
+  verifyUserSessionToken,
+} from "./userSessionToken";
 
-// Separate cookie namespace from ADMIN_COOKIE (adminCookie.ts) — a public/student
-// session must never be mistakable for an admin panel session.
-export const USER_SESSION_COOKIE =
-  process.env.NODE_ENV === "production" ? "__Host-user_session" : "user_session";
-
-export const USER_SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
-
-export type SessionUser = {
-  email: string;
-  name?: string;
-  picture?: string;
-};
-
-function getSecretKey(): Uint8Array {
-  const secret = process.env.USER_SESSION_SECRET;
-  if (!secret) {
-    throw new Error("USER_SESSION_SECRET environment variable is not set");
-  }
-  return new TextEncoder().encode(secret);
-}
+// Signing/verifying lives in userSessionToken.ts so the middleware can share
+// it (this module can't be imported there — `server-only` and next/headers).
+export { USER_SESSION_COOKIE, USER_SESSION_MAX_AGE_SECONDS };
+export type { SessionUser };
 
 export async function signUserSession(user: SessionUser): Promise<string> {
-  return new SignJWT({ email: user.email, name: user.name, picture: user.picture })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime(`${USER_SESSION_MAX_AGE_SECONDS}s`)
-    .sign(getSecretKey());
+  return signUserSessionToken(user);
 }
 
 export async function verifyUserSession(token: string): Promise<SessionUser | null> {
-  try {
-    const { payload } = await jwtVerify(token, getSecretKey());
-    if (typeof payload.email !== "string") return null;
-    return {
-      email: payload.email,
-      name: typeof payload.name === "string" ? payload.name : undefined,
-      picture: typeof payload.picture === "string" ? payload.picture : undefined,
-    };
-  } catch {
-    return null;
-  }
+  const session = await verifyUserSessionToken(token);
+  return session?.user ?? null;
 }
 
 /** Use in server components / route handlers that need to know the current visitor. */

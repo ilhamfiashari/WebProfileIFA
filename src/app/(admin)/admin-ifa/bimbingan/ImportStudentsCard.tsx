@@ -111,6 +111,10 @@ export function ImportStudentsCard() {
         </a>
         <span>Format: .xlsx (Maks. 2 MB)</span>
       </div>
+      <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+        Kolom: NIM, NAMA, Email, Judul TA, Skema (opsional — Reguler/Capstone). NIM yang duplikat
+        (di file yang sama atau sudah terdaftar) tidak akan dimasukkan.
+      </p>
 
       {error && <Alert variant="error" title="Import gagal" message={error} />}
       {summary && (

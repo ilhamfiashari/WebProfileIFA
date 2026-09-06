@@ -1,4 +1,4 @@
-import { canDownloadMaterials, getCurrentUser } from "@/lib/userSession";
+import { canDownloadMaterials, getCurrentUser, isSuperAdminEmail } from "@/lib/userSession";
 import { getMyThesisProfile } from "@/utils/api";
 import { NextResponse } from "next/server";
 
@@ -20,6 +20,10 @@ export async function GET() {
       picture: user.picture,
       canDownloadMaterials: canDownloadMaterials(user),
       isThesisStudent: profile !== null,
+      // Only the site owner's own account gets the admin shortcut. The link
+      // itself is still guarded server-side by the admin session cookie, so
+      // this flag only decides whether the menu is worth showing.
+      isSiteOwner: isSuperAdminEmail(user.email),
     },
   });
 }

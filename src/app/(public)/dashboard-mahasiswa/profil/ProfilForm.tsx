@@ -1,8 +1,8 @@
 "use client";
 
+import type { MyThesisProfile } from "@/utils/api";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { MyThesisProfile } from "@/utils/api";
 import { buttonVariants } from "../../_components/ui/button";
 
 export function ProfilForm({ profile, email }: { profile: MyThesisProfile; email: string }) {
@@ -10,6 +10,7 @@ export function ProfilForm({ profile, email }: { profile: MyThesisProfile; email
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(profile.name || "");
   const [thesisTitle, setThesisTitle] = useState(profile.thesisTitle || "");
+  const [phone, setPhone] = useState(profile.phone || "");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
@@ -22,7 +23,7 @@ export function ProfilForm({ profile, email }: { profile: MyThesisProfile; email
       const response = await fetch("/api/thesis-profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, thesisTitle }),
+        body: JSON.stringify({ name, thesisTitle, phone }),
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) {
@@ -40,12 +41,21 @@ export function ProfilForm({ profile, email }: { profile: MyThesisProfile; email
 
   if (editing) {
     return (
-      <form onSubmit={handleSubmit} className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+      <form
+        onSubmit={handleSubmit}
+        className="rounded-2xl border border-border bg-background p-5 shadow-sm"
+      >
         <h2 className="font-heading text-lg text-foreground">Edit Profil</h2>
         <div className="mt-4 flex flex-col gap-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">Nama</label>
+            <label
+              htmlFor="profile-name"
+              className="mb-1 block text-xs font-medium text-muted-foreground"
+            >
+              Nama
+            </label>
             <input
+              id="profile-name"
               type="text"
               value={name}
               onChange={(event) => setName(event.target.value)}
@@ -53,14 +63,34 @@ export function ProfilForm({ profile, email }: { profile: MyThesisProfile; email
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">
+            <label
+              htmlFor="profile-thesis-title"
+              className="mb-1 block text-xs font-medium text-muted-foreground"
+            >
               Judul yang diusulkan
             </label>
             <textarea
+              id="profile-thesis-title"
               value={thesisTitle}
               onChange={(event) => setThesisTitle(event.target.value)}
               rows={2}
               className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="profile-phone"
+              className="mb-1 block text-xs font-medium text-muted-foreground"
+            >
+              No HP
+            </label>
+            <input
+              id="profile-phone"
+              type="tel"
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+              placeholder="Contoh: 081234567890"
+              className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
             />
           </div>
         </div>
@@ -93,11 +123,16 @@ export function ProfilForm({ profile, email }: { profile: MyThesisProfile; email
           Edit
         </button>
       </div>
-      {success && <p className="mt-2 text-xs font-semibold text-emerald-600">Profil berhasil diperbarui.</p>}
+      {success && (
+        <p className="mt-2 text-xs font-semibold text-emerald-600">Profil berhasil diperbarui.</p>
+      )}
       <dl className="mt-4 grid gap-4 sm:grid-cols-2">
         <div>
           <dt className="text-xs text-muted-foreground">NIM</dt>
           <dd className="text-sm text-foreground">{profile.nim}</dd>
+          <p className="mt-0.5 text-[11px] text-muted-foreground/70">
+            Tidak dapat diubah — hubungi dosen pembimbing.
+          </p>
         </div>
         <div>
           <dt className="text-xs text-muted-foreground">Nama</dt>
@@ -105,7 +140,14 @@ export function ProfilForm({ profile, email }: { profile: MyThesisProfile; email
         </div>
         <div>
           <dt className="text-xs text-muted-foreground">Email</dt>
-          <dd className="text-sm text-foreground">{email}</dd>
+          <dd className="text-sm text-foreground">{profile.email || email}</dd>
+          <p className="mt-0.5 text-[11px] text-muted-foreground/70">
+            Tidak dapat diubah — hubungi dosen pembimbing.
+          </p>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">No HP</dt>
+          <dd className="text-sm text-foreground">{profile.phone || "Belum diisi"}</dd>
         </div>
         <div>
           <dt className="text-xs text-muted-foreground">Skema</dt>

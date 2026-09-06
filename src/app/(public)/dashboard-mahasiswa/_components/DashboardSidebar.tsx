@@ -104,10 +104,10 @@ export function DashboardSidebar({ studentName }: { studentName: string }) {
         </div>
         {showLabels && (
           <Link
-            href="/calendar"
+            href="/"
             className="mb-6 mt-auto rounded-lg border border-dashed border-border px-3 py-2.5 text-center text-sm text-muted-foreground hover:border-foreground/30 hover:text-foreground"
           >
-            ← Kembali ke situs
+            ← Kembali ke Web Utama
           </Link>
         )}
       </div>

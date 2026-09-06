@@ -100,6 +100,9 @@ export function DashboardHeader({ user }: { user: HeaderUser }) {
             <DropdownMenuItem asChild>
               <Link href="/dashboard-mahasiswa/profil">Profil</Link>
             </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/">← Kembali ke Web Utama</Link>
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={handleLogout} disabled={loggingOut}>
               <LogOut className="mr-2 h-4 w-4" />
               {loggingOut ? "Keluar…" : "Keluar"}

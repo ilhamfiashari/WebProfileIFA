@@ -15,6 +15,7 @@ import {
   isSuperAdminEmail,
   signUserSession,
 } from "@/lib/userSession";
+import { getMyThesisProfile } from "@/utils/api";
 import { type NextRequest, NextResponse } from "next/server";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
@@ -56,25 +57,24 @@ async function setUserSessionCookie(
 // course-material gate, etc.) — the dashboard is the one place that shows
 // everything (jadwal, dokumen, riwayat), so there's no reason to send them
 // back to the calendar just because that's where they happened to log in.
+//
+// The very first time a student ever logs in, they're routed through
+// /announcement-web first instead — it records its own acknowledgement via
+// hasSeenAnnouncement, so every login after that goes straight to the
+// dashboard as before.
 async function resolveRedirectDestination(email: string, fallback: string): Promise<string> {
-  try {
-    const res = await fetch(`${API_URL}/thesis-students/me?email=${encodeURIComponent(email)}`, {
-      cache: "no-store",
-    });
-    return res.ok ? "/dashboard-mahasiswa" : fallback;
-  } catch (error) {
-    console.error("Failed to check thesis-student registration during login:", error);
-    return fallback;
+  const { profile } = await getMyThesisProfile(email);
+  if (!profile) return fallback;
+  if (!profile.hasSeenAnnouncement) {
+    return `/announcement-web?next=${encodeURIComponent("/dashboard-mahasiswa")}`;
   }
+  return "/dashboard-mahasiswa";
 }
 
 // Backend independently re-verifies the id_token and only issues a session
 // if the email matches ADMIN_EMAIL, so this is safe to attempt for every
 // public login — it's a silent no-op for anyone but the site owner.
-async function tryGrantAdminSession(
-  response: NextResponse,
-  idToken: string,
-): Promise<boolean> {
+async function tryGrantAdminSession(response: NextResponse, idToken: string): Promise<boolean> {
   try {
     const backendRes = await fetch(`${API_URL}/auth/admin-google-login`, {
       method: "POST",
@@ -156,9 +156,7 @@ export async function GET(request: NextRequest) {
   const destination = isOwnerAccount
     ? "/admin-ifa"
     : await resolveRedirectDestination(profile.email, state.redirectTo);
-  const response = clearOAuthStateCookie(
-    NextResponse.redirect(new URL(destination, publicOrigin)),
-  );
+  const response = clearOAuthStateCookie(NextResponse.redirect(new URL(destination, publicOrigin)));
   await setUserSessionCookie(response, profile, idToken, getClientIp(request));
   // Best-effort: if this Google account is the site owner's, also grant an
   // admin session so they don't need a separate trip through

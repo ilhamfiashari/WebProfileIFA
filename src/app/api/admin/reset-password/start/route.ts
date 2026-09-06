@@ -1,26 +1,15 @@
-import {
-  RESET_TOKEN_COOKIE,
-  RESET_TOKEN_PATTERN,
-  resetTokenCookieOptions,
-} from "@/lib/resetTokenCookie";
+import { setResetTokenCookie } from "@/lib/resetTokenCookie";
 import { type NextRequest, NextResponse } from "next/server";
 
-export function GET(request: NextRequest) {
-  const token = request.nextUrl.searchParams.get("token") || "";
-  const valid = RESET_TOKEN_PATTERN.test(token);
-  const response = new NextResponse(null, {
-    status: 303,
-    headers: {
-      Location: "/reset-password",
-      "Cache-Control": "no-store",
-    },
-  });
-
-  response.cookies.set(
-    RESET_TOKEN_COOKIE,
-    valid ? token : "",
-    resetTokenCookieOptions(valid ? 30 * 60 : 0),
+// The link in the reset email points here (see createPasswordResetUrl in
+// the backend's auth.service.ts) rather than straight at /reset-password,
+// so the raw token lands in a short-lived httpOnly cookie instead of
+// sitting in the browser's address bar/history on the actual form page.
+export async function GET(request: NextRequest) {
+  const token = request.nextUrl.searchParams.get("token");
+  const response = NextResponse.redirect(
+    new URL(token ? "/reset-password" : "/login-admin-ifa", request.url),
   );
-
+  if (token) setResetTokenCookie(response, token);
   return response;
 }

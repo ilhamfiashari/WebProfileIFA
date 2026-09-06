@@ -21,7 +21,7 @@ export function AuthGateShell({ children }: { children: React.ReactNode }) {
             {children}
           </div>
         </div>
-        <div className="hidden w-full items-center bg-[#161950] lg:grid lg:w-1/2">
+        <div className="hidden w-full items-center bg-brand-950 lg:grid lg:w-1/2">
           <div className="relative z-1 flex items-center justify-center">
             <GridShape />
             <div className="flex max-w-xs flex-col items-center">

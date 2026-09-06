@@ -62,6 +62,8 @@ export function ScheduleForm({
   const set = <K extends keyof Values>(key: K, value: Values[K]) =>
     setValues((current) => ({ ...current, [key]: value }));
 
+  const isBimbingan = values.category === "Bimbingan";
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setSubmitting(true);
@@ -272,7 +274,7 @@ export function ScheduleForm({
           />
         </div>
       </div>
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className={isBimbingan ? "grid gap-5 sm:grid-cols-2" : "grid gap-5"}>
         <div>
           <Label htmlFor="order">Urutan tampilan</Label>
           <Input
@@ -282,17 +284,19 @@ export function ScheduleForm({
             onChange={(event) => set("order", event.target.value)}
           />
         </div>
-        <div>
-          <Label htmlFor="quota">Kuota bimbingan (opsional)</Label>
-          <Input
-            id="quota"
-            type="number"
-            min="0"
-            value={values.quota}
-            onChange={(event) => set("quota", event.target.value)}
-            hint="Kosongkan untuk tanpa batas. Berlaku sebagai kuota mingguan default."
-          />
-        </div>
+        {isBimbingan && (
+          <div>
+            <Label htmlFor="quota">Kuota bimbingan (opsional)</Label>
+            <Input
+              id="quota"
+              type="number"
+              min="0"
+              value={values.quota}
+              onChange={(event) => set("quota", event.target.value)}
+              hint="Kosongkan untuk tanpa batas. Berlaku sebagai kuota mingguan default."
+            />
+          </div>
+        )}
       </div>
 
       <Switch
@@ -307,8 +311,8 @@ export function ScheduleForm({
           <div>
             <Label>Tanggal dikecualikan</Label>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              Kegiatan tidak akan muncul di kalender pada tanggal-tanggal ini, meski jatuh pada
-              hari yang berulang.
+              Kegiatan tidak akan muncul di kalender pada tanggal-tanggal ini, meski jatuh pada hari
+              yang berulang.
             </p>
           </div>
 

@@ -4,16 +4,16 @@ import Alert from "@/components/ui/alert/Alert";
 import Badge from "@/components/ui/badge/Badge";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { PencilIcon, TrashBinIcon } from "@/icons";
-import { Eye } from "lucide-react";
 import type { AdminThesisStudentWithProgress } from "@/lib/adminApi";
+import { Eye, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import {
+  type AdminSortOption,
   AdminTableEmptyRow,
   AdminTablePagination,
   AdminTableToolbar,
-  type AdminSortOption,
   useAdminTable,
 } from "../_shared/AdminTableTools";
 
@@ -67,7 +67,9 @@ const SORTS: AdminSortOption<AdminThesisStudentWithProgress>[] = [
 ];
 
 const thesisStudentSearchText = (item: AdminThesisStudentWithProgress) =>
-  [item.nim, item.name, item.email, item.thesisTitle, item.status, item.phase].filter(Boolean).join(" ");
+  [item.nim, item.name, item.email, item.thesisTitle, item.status, item.phase]
+    .filter(Boolean)
+    .join(" ");
 
 function statusBadgeColor(status: string) {
   if (status === "Selesai") return "success" as const;
@@ -79,6 +81,7 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [resettingId, setResettingId] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [importSummary, setImportSummary] = useState<ImportSummary | null>(null);
   const [importError, setImportError] = useState("");
@@ -102,6 +105,29 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
       window.alert("Data gagal dihapus. Silakan coba lagi.");
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleResetAnnouncement = async (item: AdminThesisStudentWithProgress) => {
+    if (
+      !window.confirm(
+        `Reset status pengumuman untuk "${item.name || item.nim}"? Mahasiswa ini akan diarahkan ke /announcement-web lagi saat login berikutnya.`,
+      )
+    ) {
+      return;
+    }
+    setResettingId(item.id);
+    try {
+      const response = await fetch(
+        `/api/admin/thesis-students/${encodeURIComponent(item.id)}/reset-announcement`,
+        { method: "POST" },
+      );
+      if (!response.ok) throw new Error();
+      router.refresh();
+    } catch {
+      window.alert("Reset gagal. Silakan coba lagi.");
+    } finally {
+      setResettingId(null);
     }
   };
 
@@ -208,6 +234,9 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
                 <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
                   Perlu Perhatian
                 </TableCell>
+                <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
+                  Pengumuman
+                </TableCell>
                 <TableCell isHeader className="px-5 py-3">
                   <span className="sr-only">Aksi</span>
                 </TableCell>
@@ -215,7 +244,7 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
             </TableHeader>
             <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
               {table.visibleItems.length === 0 && (
-                <AdminTableEmptyRow colSpan={6} filtered={Boolean(table.query)} />
+                <AdminTableEmptyRow colSpan={7} filtered={Boolean(table.query)} />
               )}
               {table.visibleItems.map((item) => (
                 <TableRow key={item.id}>
@@ -228,9 +257,7 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
                   </TableCell>
                   <TableCell className="px-5 py-4 text-sm text-gray-600 dark:text-gray-300">
                     {item.thesisTitle || "-"}
-                    {item.scheme && (
-                      <p className="mt-1 text-xs text-gray-400">{item.scheme}</p>
-                    )}
+                    {item.scheme && <p className="mt-1 text-xs text-gray-400">{item.scheme}</p>}
                   </TableCell>
                   <TableCell className="px-5 py-4">
                     <p className="text-xs text-gray-500">
@@ -259,6 +286,24 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
                     {item.attentionNote && (
                       <p className="mt-1 max-w-40 text-xs text-gray-400">{item.attentionNote}</p>
                     )}
+                  </TableCell>
+                  <TableCell className="px-5 py-4">
+                    <div className="flex items-center gap-1.5">
+                      <Badge size="sm" color={item.announcementAckAt ? "success" : "light"}>
+                        {item.announcementAckAt ? "Sudah" : "Belum"}
+                      </Badge>
+                      {item.announcementAckAt && (
+                        <button
+                          type="button"
+                          onClick={() => handleResetAnnouncement(item)}
+                          disabled={resettingId === item.id}
+                          className="flex h-6 w-6 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-gray-600 disabled:opacity-50"
+                          title="Reset — arahkan ke pengumuman lagi saat login berikutnya"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell className="px-5 py-4">
                     <div className="flex items-center justify-end gap-1">

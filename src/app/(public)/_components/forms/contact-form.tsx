@@ -43,7 +43,7 @@ export function ContactForm() {
         setErrorMessage(data?.message || "Failed to send message. Please try again.");
         setStatus("error");
       }
-    } catch (err) {
+    } catch {
       setErrorMessage("Could not reach the server. Please try again later.");
       setStatus("error");
     }

@@ -1,18 +1,33 @@
 import GridShape from "@/components/common/GridShape";
+import { getAdminUser } from "@/lib/adminAuth";
 import Image from "next/image";
+import { redirect } from "next/navigation";
 import { ForgotPasswordForm } from "./ForgotPasswordForm";
 
 export const metadata = {
-  title: "Lupa password admin",
+  title: "Forgot password",
   robots: { index: false, follow: false },
 };
 
-export default function ForgotPasswordPage() {
+export default async function ForgotPasswordPage() {
+  const adminUser = await getAdminUser();
+  if (adminUser) redirect("/admin-ifa");
+
   return (
     <div className="relative z-1 w-full bg-white dark:bg-gray-900">
-      <div className="relative flex h-screen w-full flex-col lg:flex-row">
-        <div className="flex w-full flex-col justify-center px-6 lg:w-1/2">
+      <div className="relative flex h-screen w-full flex-col justify-center lg:flex-row lg:justify-normal">
+        <div className="flex w-full flex-col justify-center px-6 py-10 lg:w-1/2 lg:py-0">
           <div className="mx-auto w-full max-w-md">
+            <div className="mb-8 flex flex-col items-center gap-2 lg:hidden">
+              <Image
+                src="/images/logo.png"
+                alt="IFA"
+                width={965}
+                height={400}
+                className="h-12 w-auto"
+                priority
+              />
+            </div>
             <ForgotPasswordForm />
           </div>
         </div>
@@ -29,7 +44,7 @@ export default function ForgotPasswordPage() {
                 priority
               />
               <p className="text-center text-gray-400 dark:text-white/60">
-                Pemulihan akses admin WebProfileIFA.
+                Content management for the WebProfileIFA site.
               </p>
             </div>
           </div>

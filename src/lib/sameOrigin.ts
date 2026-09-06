@@ -8,6 +8,19 @@ import type { NextRequest } from "next/server";
  * a request (redirects, origin checks) point at the public domain.
  */
 export function getPublicOrigin(request: NextRequest): string {
+  // Prefer the origin we configured ourselves. X-Forwarded-* are attacker-
+  // controllable unless the proxy overwrites them, and this origin is what
+  // isTrustedMutation() compares against — deriving it from a header the
+  // caller can set would let that check be talked into passing.
+  const configuredUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (configuredUrl) {
+    try {
+      return new URL(configuredUrl).origin;
+    } catch {
+      // fall through to the header-derived origin below
+    }
+  }
+
   const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0].trim();
   const forwardedHost =
     request.headers.get("x-forwarded-host")?.split(",")[0].trim() || request.headers.get("host");
