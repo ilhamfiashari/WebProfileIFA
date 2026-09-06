@@ -52,6 +52,7 @@ export function ThesisProgressList({
   const [editNotes, setEditNotes] = useState("");
   const [editDriveLink, setEditDriveLink] = useState("");
   const [removeExistingFile, setRemoveExistingFile] = useState(false);
+  const [selectedFileName, setSelectedFileName] = useState("");
 
   // Oldest first, so "Bimbingan 1" really is the first session and the
   // tabs read chronologically left to right.
@@ -70,6 +71,7 @@ export function ThesisProgressList({
     setEditNotes(target.notes || "");
     setEditDriveLink(target.driveLink || "");
     setRemoveExistingFile(false);
+    setSelectedFileName("");
     setErrorFor((current) => ({ ...current, [target.id]: "" }));
   };
 
@@ -100,6 +102,7 @@ export function ThesisProgressList({
       }
 
       setEditingId(null);
+      setSelectedFileName("");
       setSuccessFor((current) => ({ ...current, [target.id]: true }));
       router.refresh();
     } catch (caught) {
@@ -214,8 +217,24 @@ export function ThesisProgressList({
                 ref={fileInputRef}
                 type="file"
                 accept=".pdf,.docx"
+                onChange={(event) => setSelectedFileName(event.target.files?.[0]?.name ?? "")}
                 className="block w-full text-sm text-foreground file:mr-3 file:rounded-lg file:border file:border-border file:bg-muted file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-foreground hover:file:bg-accent"
               />
+              {selectedFileName && (
+                <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                  {selectedFileName}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (fileInputRef.current) fileInputRef.current.value = "";
+                      setSelectedFileName("");
+                    }}
+                    className="font-semibold text-red-600 hover:underline"
+                  >
+                    Hapus
+                  </button>
+                </p>
+              )}
               {entry.fileName && (
                 <label className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
                   <input

@@ -10,6 +10,7 @@ export function LaporForm() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [type, setType] = useState<(typeof REPORT_TYPES)[number]>("Saran Fitur");
   const [message, setMessage] = useState("");
+  const [selectedFileName, setSelectedFileName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
@@ -42,6 +43,7 @@ export function LaporForm() {
 
       setMessage("");
       if (fileInputRef.current) fileInputRef.current.value = "";
+      setSelectedFileName("");
       setSuccess(true);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Laporan gagal dikirim.");
@@ -93,8 +95,24 @@ export function LaporForm() {
           ref={fileInputRef}
           type="file"
           accept="image/png,image/jpeg,image/webp"
+          onChange={(event) => setSelectedFileName(event.target.files?.[0]?.name ?? "")}
           className="block w-full text-sm text-foreground file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-2 file:text-sm file:font-semibold file:text-primary-foreground hover:file:bg-primary/90"
         />
+        {selectedFileName && (
+          <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+            {selectedFileName}
+            <button
+              type="button"
+              onClick={() => {
+                if (fileInputRef.current) fileInputRef.current.value = "";
+                setSelectedFileName("");
+              }}
+              className="font-semibold text-red-600 hover:underline"
+            >
+              Hapus
+            </button>
+          </p>
+        )}
       </div>
 
       {error && <p className="text-xs text-red-600">{error}</p>}

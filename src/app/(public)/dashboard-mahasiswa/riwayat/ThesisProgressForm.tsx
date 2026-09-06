@@ -43,6 +43,7 @@ export function ThesisProgressForm({ availableBookings }: { availableBookings: A
   const [driveLink, setDriveLink] = useState("");
   const [category, setCategory] = useState(DOCUMENT_CATEGORIES[0]);
   const [docTitle, setDocTitle] = useState("");
+  const [selectedFileName, setSelectedFileName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
@@ -115,6 +116,7 @@ export function ThesisProgressForm({ availableBookings }: { availableBookings: A
       setCategory("");
       setDocTitle("");
       if (fileInputRef.current) fileInputRef.current.value = "";
+      setSelectedFileName("");
       setSuccess(true);
       router.refresh();
     } catch (caught) {
@@ -170,8 +172,24 @@ export function ThesisProgressForm({ availableBookings }: { availableBookings: A
           ref={fileInputRef}
           type="file"
           accept=".pdf,.docx"
+          onChange={(event) => setSelectedFileName(event.target.files?.[0]?.name ?? "")}
           className="block w-full text-sm text-foreground file:mr-3 file:rounded-lg file:border file:border-border file:bg-muted file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-foreground hover:file:bg-accent"
         />
+        {selectedFileName && (
+          <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+            {selectedFileName}
+            <button
+              type="button"
+              onClick={() => {
+                if (fileInputRef.current) fileInputRef.current.value = "";
+                setSelectedFileName("");
+              }}
+              className="font-semibold text-red-600 hover:underline"
+            >
+              Hapus
+            </button>
+          </p>
+        )}
       </div>
 
       <div className="rounded-lg border border-dashed border-border p-3">
