@@ -1102,10 +1102,38 @@ export class ThesisStudentsService {
       progressByStudent.set(entry.thesisStudentId, list);
     }
     const documentsByStudent = new Map<string, typeof allDocuments>();
+    const documentsByProgressId = new Map<string, typeof allDocuments>();
     for (const document of allDocuments) {
       const list = documentsByStudent.get(document.thesisStudentId) ?? [];
       list.push(document);
       documentsByStudent.set(document.thesisStudentId, list);
+
+      if (document.thesisProgressId) {
+        const byProgress =
+          documentsByProgressId.get(document.thesisProgressId) ?? [];
+        byProgress.push(document);
+        documentsByProgressId.set(document.thesisProgressId, byProgress);
+      }
+    }
+
+    // Registration order among students sharing the same slot (activity +
+    // date) — first to self-book is #1, mirroring the "Urutan" column
+    // students see on their own Jadwal Tersedia table.
+    const orderByBookingId = new Map<string, number>();
+    const slotGroups = new Map<string, typeof weekBookings>();
+    for (const booking of weekBookings) {
+      const key = `${booking.scheduleActivityId}_${booking.date.getTime()}`;
+      const list = slotGroups.get(key) ?? [];
+      list.push(booking);
+      slotGroups.set(key, list);
+    }
+    for (const group of slotGroups.values()) {
+      group
+        .slice()
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+        .forEach((booking, index) =>
+          orderByBookingId.set(booking.id, index + 1),
+        );
     }
 
     const weekSchedule = weekBookings
@@ -1114,16 +1142,26 @@ export class ThesisStudentsService {
         const exception = activity.exceptions.find(
           (item) => item.date.getTime() === booking.date.getTime(),
         );
-        const latestProgress = progressByStudent.get(
-          booking.thesisStudentId,
-        )?.[0];
+        // The progress entry for this exact booked date, if the student has
+        // filled it in — not just their most recent one, so "topic"/"Bab"
+        // and the submitted flag actually describe this session.
+        const sessionProgress = progressByStudent
+          .get(booking.thesisStudentId)
+          ?.find((entry) => entry.date.getTime() === booking.date.getTime());
+        const chapterDocument = sessionProgress
+          ? documentsByProgressId.get(sessionProgress.id)?.[0]
+          : undefined;
         return {
           bookingId: booking.id,
           date: booking.date.toISOString().slice(0, 10),
           startTime: exception?.startTime ?? activity.startTime,
           endTime: exception?.endTime ?? activity.endTime,
           studentName: displayName(booking.thesisStudent),
-          topic: latestProgress?.notes || null,
+          topic: sessionProgress?.notes || null,
+          chapter: chapterDocument?.category ?? null,
+          progressSubmitted: Boolean(sessionProgress),
+          order: orderByBookingId.get(booking.id) ?? 1,
+          quota: exception?.quota ?? activity.quota,
         };
       })
       .sort(
