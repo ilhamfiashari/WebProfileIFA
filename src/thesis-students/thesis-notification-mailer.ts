@@ -448,4 +448,227 @@ export class ThesisNotificationMailer {
       );
     }
   }
+
+  async notifyAdminNewRegistrationRequest(params: {
+    nim: string;
+    name: string;
+    email: string;
+    thesisTitle: string;
+  }): Promise<void> {
+    const to = process.env.ADMIN_EMAIL?.trim();
+    if (!to) return;
+    try {
+      const from = requiredEnvironment('SMTP_FROM');
+      const url = dashboardUrl('/admin-ifa/bimbingan/permintaan');
+      await this.transporter().sendMail({
+        from,
+        to,
+        subject: `Permintaan pendaftaran bimbingan baru: ${params.name}`,
+        text: [
+          `${params.name} (${params.nim}, ${params.email}) mengajukan pendaftaran sebagai mahasiswa bimbingan.`,
+          '',
+          `Judul TA: ${params.thesisTitle}`,
+          '',
+          'Buka panel admin untuk menyetujui atau menolak permintaan ini.',
+          url ? url : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        html: `
+          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            <h2 style="margin-bottom:8px">Permintaan pendaftaran bimbingan baru</h2>
+            <p><strong>${escapeHtml(params.name)}</strong> (${escapeHtml(params.nim)}, ${escapeHtml(params.email)}) mengajukan pendaftaran sebagai mahasiswa bimbingan.</p>
+            <p style="margin:4px 0"><strong>Judul TA:</strong> ${escapeHtml(params.thesisTitle)}</p>
+            ${
+              url
+                ? `<p style="margin:24px 0"><a href="${url}" style="background:#101828;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">Tinjau Permintaan</a></p>`
+                : ''
+            }
+          </div>
+        `,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Failed to send new-registration-request notification: ${(error as Error).message}`,
+      );
+    }
+  }
+
+  async notifyStudentRequestApproved(params: {
+    to: string;
+    studentName: string;
+  }): Promise<void> {
+    try {
+      const from = requiredEnvironment('SMTP_FROM');
+      const url = dashboardUrl();
+      await this.transporter().sendMail({
+        from,
+        to: params.to,
+        subject: 'Pendaftaran bimbingan kamu disetujui',
+        text: [
+          `Halo ${params.studentName},`,
+          '',
+          'Permintaan pendaftaranmu sebagai mahasiswa bimbingan telah disetujui dosen pembimbing.',
+          'Kamu sekarang bisa login ke Dashboard Mahasiswa menggunakan akun Gmail ITERA kamu.',
+          '',
+          url ? `Login di sini: ${url}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        html: `
+          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            <h2 style="margin-bottom:8px">Pendaftaran bimbingan kamu disetujui</h2>
+            <p>Halo ${escapeHtml(params.studentName)},</p>
+            <p>Permintaan pendaftaranmu sebagai mahasiswa bimbingan telah <strong>disetujui</strong> dosen pembimbing.</p>
+            <p>Kamu sekarang bisa login ke Dashboard Mahasiswa menggunakan akun Gmail ITERA kamu.</p>
+            ${
+              url
+                ? `<p style="margin:24px 0"><a href="${url}" style="background:#101828;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">Login Sekarang</a></p>`
+                : ''
+            }
+          </div>
+        `,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Failed to send request-approved notification: ${(error as Error).message}`,
+      );
+    }
+  }
+
+  async notifyStudentRequestRejected(params: {
+    to: string;
+    studentName: string;
+    reason: string | null;
+  }): Promise<void> {
+    try {
+      const from = requiredEnvironment('SMTP_FROM');
+      await this.transporter().sendMail({
+        from,
+        to: params.to,
+        subject: 'Pendaftaran bimbingan kamu belum dapat diproses',
+        text: [
+          `Halo ${params.studentName},`,
+          '',
+          'Permintaan pendaftaranmu sebagai mahasiswa bimbingan belum dapat disetujui oleh dosen pembimbing.',
+          params.reason ? `Catatan: ${params.reason}` : '',
+          '',
+          'Hubungi dosen pembimbing untuk informasi lebih lanjut, atau ajukan kembali setelah data diperbaiki.',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        html: `
+          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            <h2 style="margin-bottom:8px">Pendaftaran bimbingan belum dapat diproses</h2>
+            <p>Halo ${escapeHtml(params.studentName)},</p>
+            <p>Permintaan pendaftaranmu sebagai mahasiswa bimbingan belum dapat disetujui oleh dosen pembimbing.</p>
+            ${params.reason ? `<p style="margin:4px 0"><strong>Catatan:</strong> ${escapeHtml(params.reason)}</p>` : ''}
+            <p>Hubungi dosen pembimbing untuk informasi lebih lanjut, atau ajukan kembali setelah data diperbaiki.</p>
+          </div>
+        `,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Failed to send request-rejected notification: ${(error as Error).message}`,
+      );
+    }
+  }
+
+  async notifyAdminNewPlagiarismCheck(params: {
+    nim: string;
+    name: string;
+    email: string;
+    driveFolderLink: string;
+    examDate: string;
+  }): Promise<void> {
+    const to = process.env.ADMIN_EMAIL?.trim();
+    if (!to) return;
+    try {
+      const from = requiredEnvironment('SMTP_FROM');
+      const url = dashboardUrl('/admin-ifa/bimbingan/plagiarisme');
+      await this.transporter().sendMail({
+        from,
+        to,
+        subject: `Pengajuan cek plagiarisme baru: ${params.name}`,
+        text: [
+          `${params.name} (${params.nim}, ${params.email}) mengajukan cek plagiarisme untuk sidang akhir.`,
+          '',
+          `Tanggal sidang akhir: ${params.examDate}`,
+          `Folder Drive: ${params.driveFolderLink}`,
+          '',
+          'Buka panel admin untuk meninjau dokumen BAP dan menandai hasil cek.',
+          url ? url : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        html: `
+          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            <h2 style="margin-bottom:8px">Pengajuan cek plagiarisme baru</h2>
+            <p><strong>${escapeHtml(params.name)}</strong> (${escapeHtml(params.nim)}, ${escapeHtml(params.email)}) mengajukan cek plagiarisme untuk sidang akhir.</p>
+            <p style="margin:4px 0"><strong>Tanggal sidang akhir:</strong> ${escapeHtml(params.examDate)}</p>
+            <p style="margin:4px 0"><strong>Folder Drive:</strong> <a href="${escapeHtml(params.driveFolderLink)}">${escapeHtml(params.driveFolderLink)}</a></p>
+            ${
+              url
+                ? `<p style="margin:24px 0"><a href="${url}" style="background:#101828;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">Tinjau Pengajuan</a></p>`
+                : ''
+            }
+          </div>
+        `,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Failed to send new-plagiarism-check notification: ${(error as Error).message}`,
+      );
+    }
+  }
+
+  async notifyStudentPlagiarismReviewed(params: {
+    to: string;
+    studentName: string;
+    status: string;
+    dosenNotes: string | null;
+  }): Promise<void> {
+    try {
+      const from = requiredEnvironment('SMTP_FROM');
+      const url = dashboardUrl('/dashboard-mahasiswa/plagiarisme');
+      const statusMessage =
+        params.status === 'Disetujui'
+          ? 'Dokumen BAP dan cek plagiarisme kamu sudah disetujui dosen pembimbing.'
+          : params.status === 'Perlu Revisi'
+            ? 'Hasil cek plagiarisme menunjukkan similarity yang perlu direvisi. Silakan perbaiki dan unggah ulang dokumen BAP melalui Dashboard Mahasiswa.'
+            : `Status pengajuan cek plagiarisme kamu diperbarui menjadi "${params.status}".`;
+      await this.transporter().sendMail({
+        from,
+        to: params.to,
+        subject: `Hasil cek plagiarisme kamu: ${params.status}`,
+        text: [
+          `Halo ${params.studentName},`,
+          '',
+          statusMessage,
+          params.dosenNotes ? `Catatan dosen: ${params.dosenNotes}` : '',
+          '',
+          url ? `Buka Dashboard Mahasiswa: ${url}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        html: `
+          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            <h2 style="margin-bottom:8px">Hasil cek plagiarisme kamu: ${escapeHtml(params.status)}</h2>
+            <p>Halo ${escapeHtml(params.studentName)},</p>
+            <p>${statusMessage}</p>
+            ${params.dosenNotes ? `<p style="margin:4px 0"><strong>Catatan dosen:</strong> ${escapeHtml(params.dosenNotes)}</p>` : ''}
+            ${
+              url
+                ? `<p style="margin:24px 0"><a href="${url}" style="background:#101828;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">Buka Dashboard Mahasiswa</a></p>`
+                : ''
+            }
+          </div>
+        `,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Failed to send plagiarism-reviewed notification: ${(error as Error).message}`,
+      );
+    }
+  }
 }

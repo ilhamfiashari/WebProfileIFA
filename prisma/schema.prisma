@@ -162,6 +162,45 @@ model ThesisStudent {
   bookings        ScheduleBooking[]
   progressEntries ThesisProgress[]
   documents       ThesisDocument[]
+
+  plagiarismCheckRequest PlagiarismCheckRequest?
+}
+
+model PlagiarismCheckRequest {
+  id              String    @id @default(cuid())
+  thesisStudentId String    @unique
+  driveFolderLink String
+  examDate        DateTime
+  bapDocumentName String
+  status          String    @default("Menunggu") // "Menunggu" | "Disetujui" | "Perlu Revisi"
+  dosenNotes      String?
+  reviewedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  thesisStudent ThesisStudent @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
+}
+
+model ThesisStudentRequest {
+  id                 String    @id @default(cuid())
+  nim                String
+  name               String
+  email              String
+  thesisTitle        String
+  status             String    @default("Pending") // "Pending" | "Approved" | "Rejected"
+  rejectionReason    String?
+  reviewedAt         DateTime?
+  // Set once approved, to the ThesisStudent row created/reused — lets the
+  // admin UI link request -> student without a second lookup and makes a
+  // repeat approve a clear no-op. Deliberately not a @relation: deleting
+  // the ThesisStudent later must never cascade into or invalidate history.
+  resultingStudentId String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([status])
+  @@index([nim])
+  @@index([email])
 }
 
 model ThesisProgress {

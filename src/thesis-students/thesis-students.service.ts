@@ -23,7 +23,9 @@ import {
   CreateThesisStudentDto,
   THESIS_STUDENT_SCHEMES,
 } from './dto/create-thesis-student.dto';
+import { CreateThesisStudentRequestDto } from './dto/create-thesis-student-request.dto';
 import { ReviewThesisProgressDto } from './dto/review-thesis-progress.dto';
+import { RejectThesisStudentRequestDto } from './dto/review-thesis-student-request.dto';
 import { UpdateMyThesisProfileDto } from './dto/update-my-thesis-profile.dto';
 import { UpdateThesisProgressDto } from './dto/update-thesis-progress.dto';
 import { UpdateThesisStudentDto } from './dto/update-thesis-student.dto';
@@ -340,6 +342,158 @@ export class ThesisStudentsService {
           : undefined,
       },
     });
+  }
+
+  /** Public self-service registration request. The email in `dto` is
+   * validated for shape only by the controller's DTO — its trust comes
+   * from the Next.js BFF having already overwritten it with the caller's
+   * verified Google session email before this ever runs (same trust
+   * boundary as acknowledgeAnnouncement/addMyProgress above). */
+  async submitRequest(dto: CreateThesisStudentRequestDto) {
+    const nim = dto.nim.trim();
+    const name = dto.name.trim();
+    const thesisTitle = dto.thesisTitle.trim();
+    const email = dto.email.trim().toLowerCase();
+
+    assertValidStudentEmail(email, nim);
+
+    // Don't create a duplicate request for someone already registered —
+    // and don't reveal *which* of nim/email matched, just that login
+    // should already work.
+    const existingStudent = await this.prisma.thesisStudent.findFirst({
+      where: { OR: [{ email }, { nim }] },
+    });
+    if (existingStudent) {
+      throw new BadRequestException(
+        'Kamu sudah terdaftar sebagai mahasiswa bimbingan. Silakan login langsung.',
+      );
+    }
+
+    const existingPending = await this.prisma.thesisStudentRequest.findFirst({
+      where: { status: 'Pending', OR: [{ email }, { nim }] },
+    });
+    if (existingPending) {
+      throw new BadRequestException(
+        'Permintaan pendaftaran untuk NIM/email ini sedang diproses. Hubungi dosen pembimbing jika sudah lebih dari beberapa hari.',
+      );
+    }
+
+    const request = await this.prisma.thesisStudentRequest.create({
+      data: { nim, name, email, thesisTitle, status: 'Pending' },
+    });
+
+    void this.mailer
+      .notifyAdminNewRegistrationRequest({ nim, name, email, thesisTitle })
+      .catch(() => {});
+
+    return { success: true, id: request.id };
+  }
+
+  listRequests(status?: string) {
+    return this.prisma.thesisStudentRequest.findMany({
+      where: status ? { status } : undefined,
+      orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+    });
+  }
+
+  private async findRequestPendingOrThrow(id: string) {
+    const request = await this.prisma.thesisStudentRequest.findUnique({
+      where: { id },
+    });
+    if (!request) {
+      throw new NotFoundException(
+        `Permintaan pendaftaran "${id}" tidak ditemukan`,
+      );
+    }
+    if (request.status !== 'Pending') {
+      throw new BadRequestException(
+        'Permintaan ini sudah diproses sebelumnya.',
+      );
+    }
+    return request;
+  }
+
+  /** Approving a request either creates the ThesisStudent row or, if one
+   * already exists for this nim/email (a race between two requests, or the
+   * admin manually adding the student in the meantime), reuses it and only
+   * fills in gaps — the goal ("this student can log in") is already true
+   * either way, so this is treated as success rather than a conflict the
+   * admin has no way to resolve from the UI. */
+  async approveRequest(id: string) {
+    const request = await this.findRequestPendingOrThrow(id);
+
+    let student = await this.prisma.thesisStudent.findFirst({
+      where: { OR: [{ email: request.email }, { nim: request.nim }] },
+    });
+
+    if (!student) {
+      try {
+        student = await this.prisma.thesisStudent.create({
+          data: {
+            nim: request.nim,
+            name: request.name,
+            email: request.email,
+            thesisTitle: request.thesisTitle,
+          },
+        });
+      } catch (error) {
+        if (!isUniqueConstraintError(error)) throw error;
+        student = await this.prisma.thesisStudent.findFirst({
+          where: { OR: [{ email: request.email }, { nim: request.nim }] },
+        });
+      }
+    } else {
+      student = await this.prisma.thesisStudent.update({
+        where: { id: student.id },
+        data: {
+          name: student.name || request.name,
+          email: student.email || request.email,
+          thesisTitle: student.thesisTitle || request.thesisTitle,
+        },
+      });
+    }
+
+    await this.prisma.thesisStudentRequest.update({
+      where: { id: request.id },
+      data: {
+        status: 'Approved',
+        reviewedAt: new Date(),
+        resultingStudentId: student!.id,
+      },
+    });
+
+    void this.mailer
+      .notifyStudentRequestApproved({
+        to: request.email,
+        studentName: request.name,
+      })
+      .catch(() => {});
+
+    return { success: true };
+  }
+
+  async rejectRequest(id: string, dto: RejectThesisStudentRequestDto) {
+    const request = await this.findRequestPendingOrThrow(id);
+    const reason = dto.reason?.trim() || null;
+
+    await this.prisma.thesisStudentRequest.update({
+      where: { id: request.id },
+      data: {
+        status: 'Rejected',
+        reviewedAt: new Date(),
+        rejectionReason: reason,
+      },
+    });
+
+    void this.mailer
+      .notifyStudentRequestRejected({
+        to: request.email,
+        studentName: request.name,
+        reason,
+      })
+      .catch(() => {});
+
+    return { success: true };
   }
 
   async update(id: string, dto: UpdateThesisStudentDto) {

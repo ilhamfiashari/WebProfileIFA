@@ -17,6 +17,14 @@ describe('ThesisStudentsService', () => {
   const prisma = {
     thesisStudent: {
       findUnique: jest.fn(),
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+    },
+    thesisStudentRequest: {
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
       findMany: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
@@ -43,6 +51,9 @@ describe('ThesisStudentsService', () => {
     notifyAdminNewProgress: jest.fn().mockResolvedValue(undefined),
     notifyStudentReviewed: jest.fn().mockResolvedValue(undefined),
     notifyStudentNoActivity: jest.fn().mockResolvedValue(undefined),
+    notifyAdminNewRegistrationRequest: jest.fn().mockResolvedValue(undefined),
+    notifyStudentRequestApproved: jest.fn().mockResolvedValue(undefined),
+    notifyStudentRequestRejected: jest.fn().mockResolvedValue(undefined),
   };
   const service = new ThesisStudentsService(prisma as never, mailer as never);
 
@@ -52,6 +63,11 @@ describe('ThesisStudentsService', () => {
     // to try auto-linking a never-set email — an empty candidate list keeps
     // that fallback a no-op for every test that isn't exercising it.
     prisma.thesisStudent.findMany.mockResolvedValue([]);
+    // Registration-request tests default to "no existing student / no
+    // pending request" so each test only needs to override the one branch
+    // it's exercising.
+    prisma.thesisStudent.findFirst.mockResolvedValue(null);
+    prisma.thesisStudentRequest.findFirst.mockResolvedValue(null);
   });
 
   it('creates new students from valid rows', async () => {
@@ -1223,6 +1239,218 @@ describe('ThesisStudentsService', () => {
         { lastNoActivityReminderAt: null },
         { lastNoActivityReminderAt: { lte: expect.any(Date) } },
       ]);
+    });
+  });
+
+  describe('submitRequest', () => {
+    const dto = {
+      nim: '121140104',
+      name: 'Agus',
+      email: 'agus.121140104@student.itera.ac.id',
+      thesisTitle: 'Sistem Deteksi X',
+    };
+
+    it('rejects an email/NIM that fails the student-email rule', async () => {
+      await expect(
+        service.submitRequest({ ...dto, email: 'agus@gmail.com' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.thesisStudentRequest.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects when the email or NIM already belongs to a registered student', async () => {
+      prisma.thesisStudent.findFirst.mockResolvedValue({ id: 's1' });
+
+      await expect(service.submitRequest(dto)).rejects.toThrow(
+        'Kamu sudah terdaftar sebagai mahasiswa bimbingan. Silakan login langsung.',
+      );
+      expect(prisma.thesisStudentRequest.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects a duplicate submission while one is already pending', async () => {
+      prisma.thesisStudentRequest.findFirst.mockResolvedValue({ id: 'r1' });
+
+      await expect(service.submitRequest(dto)).rejects.toThrow(
+        /sedang diproses/,
+      );
+      expect(prisma.thesisStudentRequest.create).not.toHaveBeenCalled();
+    });
+
+    it('creates a pending request and notifies the admin', async () => {
+      prisma.thesisStudentRequest.create.mockResolvedValue({
+        id: 'req-1',
+        ...dto,
+        status: 'Pending',
+      });
+
+      const result = await service.submitRequest(dto);
+
+      expect(result).toEqual({ success: true, id: 'req-1' });
+      expect(prisma.thesisStudentRequest.create).toHaveBeenCalledWith({
+        data: {
+          nim: dto.nim,
+          name: dto.name,
+          email: dto.email,
+          thesisTitle: dto.thesisTitle,
+          status: 'Pending',
+        },
+      });
+      expect(mailer.notifyAdminNewRegistrationRequest).toHaveBeenCalledWith({
+        nim: dto.nim,
+        name: dto.name,
+        email: dto.email,
+        thesisTitle: dto.thesisTitle,
+      });
+    });
+  });
+
+  describe('approveRequest', () => {
+    const request = {
+      id: 'req-1',
+      nim: '121140104',
+      name: 'Agus',
+      email: 'agus.121140104@student.itera.ac.id',
+      thesisTitle: 'Sistem Deteksi X',
+      status: 'Pending',
+    };
+
+    it('throws if the request does not exist', async () => {
+      prisma.thesisStudentRequest.findUnique.mockResolvedValue(null);
+
+      await expect(service.approveRequest('missing')).rejects.toThrow(
+        'Permintaan pendaftaran "missing" tidak ditemukan',
+      );
+    });
+
+    it('throws if the request was already reviewed', async () => {
+      prisma.thesisStudentRequest.findUnique.mockResolvedValue({
+        ...request,
+        status: 'Approved',
+      });
+
+      await expect(service.approveRequest(request.id)).rejects.toThrow(
+        'Permintaan ini sudah diproses sebelumnya.',
+      );
+    });
+
+    it('creates a new ThesisStudent, marks the request approved, and notifies the student', async () => {
+      prisma.thesisStudentRequest.findUnique.mockResolvedValue(request);
+      prisma.thesisStudent.findFirst.mockResolvedValue(null);
+      prisma.thesisStudent.create.mockResolvedValue({ id: 'stu-1' });
+
+      const result = await service.approveRequest(request.id);
+
+      expect(result).toEqual({ success: true });
+      expect(prisma.thesisStudent.create).toHaveBeenCalledWith({
+        data: {
+          nim: request.nim,
+          name: request.name,
+          email: request.email,
+          thesisTitle: request.thesisTitle,
+        },
+      });
+      expect(prisma.thesisStudentRequest.update).toHaveBeenCalledWith({
+        where: { id: request.id },
+        data: {
+          status: 'Approved',
+          reviewedAt: expect.any(Date),
+          resultingStudentId: 'stu-1',
+        },
+      });
+      expect(mailer.notifyStudentRequestApproved).toHaveBeenCalledWith({
+        to: request.email,
+        studentName: request.name,
+      });
+    });
+
+    it('reuses an already-existing student row instead of erroring (race/duplicate)', async () => {
+      prisma.thesisStudentRequest.findUnique.mockResolvedValue(request);
+      prisma.thesisStudent.findFirst.mockResolvedValue({
+        id: 'stu-existing',
+        name: null,
+        email: request.email,
+        thesisTitle: null,
+      });
+      prisma.thesisStudent.update.mockResolvedValue({ id: 'stu-existing' });
+
+      const result = await service.approveRequest(request.id);
+
+      expect(result).toEqual({ success: true });
+      expect(prisma.thesisStudent.create).not.toHaveBeenCalled();
+      expect(prisma.thesisStudent.update).toHaveBeenCalledWith({
+        where: { id: 'stu-existing' },
+        data: {
+          name: request.name,
+          email: request.email,
+          thesisTitle: request.thesisTitle,
+        },
+      });
+      expect(prisma.thesisStudentRequest.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ resultingStudentId: 'stu-existing' }),
+        }),
+      );
+    });
+  });
+
+  describe('rejectRequest', () => {
+    const request = {
+      id: 'req-1',
+      nim: '121140104',
+      name: 'Agus',
+      email: 'agus.121140104@student.itera.ac.id',
+      thesisTitle: 'Sistem Deteksi X',
+      status: 'Pending',
+    };
+
+    it('marks the request rejected and notifies the student without a reason', async () => {
+      prisma.thesisStudentRequest.findUnique.mockResolvedValue(request);
+
+      const result = await service.rejectRequest(request.id, {});
+
+      expect(result).toEqual({ success: true });
+      expect(prisma.thesisStudentRequest.update).toHaveBeenCalledWith({
+        where: { id: request.id },
+        data: {
+          status: 'Rejected',
+          reviewedAt: expect.any(Date),
+          rejectionReason: null,
+        },
+      });
+      expect(mailer.notifyStudentRequestRejected).toHaveBeenCalledWith({
+        to: request.email,
+        studentName: request.name,
+        reason: null,
+      });
+    });
+
+    it('includes a trimmed rejection reason when provided', async () => {
+      prisma.thesisStudentRequest.findUnique.mockResolvedValue(request);
+
+      await service.rejectRequest(request.id, {
+        reason: '  Data tidak lengkap  ',
+      });
+
+      expect(prisma.thesisStudentRequest.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            rejectionReason: 'Data tidak lengkap',
+          }),
+        }),
+      );
+      expect(mailer.notifyStudentRequestRejected).toHaveBeenCalledWith(
+        expect.objectContaining({ reason: 'Data tidak lengkap' }),
+      );
+    });
+
+    it('throws if the request was already reviewed', async () => {
+      prisma.thesisStudentRequest.findUnique.mockResolvedValue({
+        ...request,
+        status: 'Rejected',
+      });
+
+      await expect(service.rejectRequest(request.id, {})).rejects.toThrow(
+        'Permintaan ini sudah diproses sebelumnya.',
+      );
     });
   });
 });

@@ -22,6 +22,7 @@ import { UploadsModule } from './uploads/uploads.module';
 import { ThesisStudentsModule } from './thesis-students/thesis-students.module';
 import { FeedbackReportsModule } from './feedback-reports/feedback-reports.module';
 import { SiteSettingsModule } from './site-settings/site-settings.module';
+import { PlagiarismChecksModule } from './plagiarism-checks/plagiarism-checks.module';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { SiteSettingsModule } from './site-settings/site-settings.module';
     ThesisStudentsModule,
     FeedbackReportsModule,
     SiteSettingsModule,
+    PlagiarismChecksModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

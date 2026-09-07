@@ -1,0 +1,99 @@
+import {
+  Body,
+  Controller,
+  Get,
+  NotFoundException,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Res,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
+import { existsSync, createReadStream } from 'fs';
+import type { Response } from 'express';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { contentDispositionHeader } from '../common/upload-safety';
+import { ReviewThesisProgressDto } from '../thesis-students/dto/review-thesis-progress.dto';
+import { CreatePlagiarismCheckDto } from './dto/create-plagiarism-check.dto';
+import { plagiarismCheckFilePath } from './plagiarism-check-storage';
+import { PlagiarismChecksService } from './plagiarism-checks.service';
+
+const MAX_BAP_BYTES = 1024 * 1024;
+
+@Controller('plagiarism-checks')
+export class PlagiarismChecksController {
+  constructor(private readonly service: PlagiarismChecksService) {}
+
+  // ---- Public "me" routes: same trust model as thesis-students' "me/*" —
+  // only reachable via the Next.js BFF, which has already verified the
+  // caller's identity and forwards the real email. Declared before the
+  // admin `:id/*` routes below so "me"/"me/file" aren't swallowed by them.
+
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('me')
+  getMine(@Query('email') email: string) {
+    return this.service.getMine(email);
+  }
+
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Get('me/file')
+  async getMyFile(@Query('email') email: string, @Res() res: Response) {
+    const request = await this.service.getOwnFileForDownload(email);
+    this.streamFile(request, res);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('me')
+  @UseInterceptors(
+    FileInterceptor('bapDocument', { limits: { fileSize: MAX_BAP_BYTES } }),
+  )
+  submit(
+    @Body() dto: CreatePlagiarismCheckDto,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    return this.service.submit(dto, file);
+  }
+
+  // ---- Admin ----
+
+  @UseGuards(JwtAuthGuard)
+  @Get()
+  listAll() {
+    return this.service.listAll();
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch(':id/review')
+  review(@Param('id') id: string, @Body() dto: ReviewThesisProgressDto) {
+    return this.service.review(id, dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get(':id/file')
+  async getFileForAdmin(@Param('id') id: string, @Res() res: Response) {
+    const request = await this.service.getFileForAdmin(id);
+    this.streamFile(request, res);
+  }
+
+  private streamFile(
+    request: { id: string; bapDocumentName: string },
+    res: Response,
+  ) {
+    const path = plagiarismCheckFilePath(request.id);
+    if (!existsSync(path)) {
+      throw new NotFoundException('File not found');
+    }
+    res.set({
+      'Content-Disposition': contentDispositionHeader(
+        'attachment',
+        request.bapDocumentName,
+      ),
+    });
+    createReadStream(path).pipe(res);
+  }
+}

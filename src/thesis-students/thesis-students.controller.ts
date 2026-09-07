@@ -28,7 +28,9 @@ import { AcknowledgeAnnouncementDto } from './dto/acknowledge-announcement.dto';
 import { CreateThesisDocumentDto } from './dto/create-thesis-document.dto';
 import { CreateThesisProgressDto } from './dto/create-thesis-progress.dto';
 import { CreateThesisStudentDto } from './dto/create-thesis-student.dto';
+import { CreateThesisStudentRequestDto } from './dto/create-thesis-student-request.dto';
 import { ReviewThesisProgressDto } from './dto/review-thesis-progress.dto';
+import { RejectThesisStudentRequestDto } from './dto/review-thesis-student-request.dto';
 import { UpdateMyThesisProfileDto } from './dto/update-my-thesis-profile.dto';
 import { UpdateThesisProgressDto } from './dto/update-thesis-progress.dto';
 import { UpdateThesisStudentDto } from './dto/update-thesis-student.dto';
@@ -230,7 +232,47 @@ export class ThesisStudentsController {
     return this.service.getMyNotifications(email);
   }
 
+  // Public self-registration request: a not-yet-registered student asks to
+  // become a mahasiswa bimbingan. The email in `dto` is validated for shape
+  // only — by the time it reaches the service it has already been
+  // overwritten by the Next.js proxy with the caller's verified Google
+  // session email (see route.ts), the same trust boundary as
+  // acknowledgeAnnouncement(dto.email) above. Throttled tighter than the
+  // other public routes since it's the one write reachable before any
+  // registration exists and it sends an email — same limit as
+  // ContactController.create().
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('requests')
+  submitRequest(@Body() dto: CreateThesisStudentRequestDto) {
+    return this.service.submitRequest(dto);
+  }
+
   // ---- Admin CRUD ----
+
+  // Declared before findAll()/`:id` below for the same reason as
+  // dashboard/summary, admin/with-progress, notifications-summary: a
+  // generic `@Get(':id')` registered first would otherwise swallow
+  // `/thesis-students/requests` with id="requests".
+  @UseGuards(JwtAuthGuard)
+  @Get('requests')
+  listRequests(@Query('status') status?: string) {
+    return this.service.listRequests(status);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('requests/:id/approve')
+  approveRequest(@Param('id') id: string) {
+    return this.service.approveRequest(id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('requests/:id/reject')
+  rejectRequest(
+    @Param('id') id: string,
+    @Body() dto: RejectThesisStudentRequestDto,
+  ) {
+    return this.service.rejectRequest(id, dto);
+  }
 
   @UseGuards(JwtAuthGuard)
   @Get('dashboard/summary')

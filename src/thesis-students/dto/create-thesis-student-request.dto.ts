@@ -1,0 +1,34 @@
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsString,
+  Matches,
+  MaxLength,
+} from 'class-validator';
+
+export class CreateThesisStudentRequestDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(30)
+  @Matches(/^\d+$/, { message: 'NIM harus berupa angka' })
+  nim: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  name: string;
+
+  // Validated for shape only. By the time this reaches the service it has
+  // already been overwritten by the Next.js proxy with the caller's
+  // verified Google session email — never trust this field's origin, only
+  // its shape. Kept required so a stray direct API caller gets a clean 400
+  // instead of a confusing downstream error.
+  @IsEmail()
+  @MaxLength(200)
+  email: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(300)
+  thesisTitle: string;
+}
