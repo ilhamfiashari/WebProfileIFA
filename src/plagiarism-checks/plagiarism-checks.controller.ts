@@ -34,10 +34,18 @@ export class PlagiarismChecksController {
   // caller's identity and forwards the real email. Declared before the
   // admin `:id/*` routes below so "me"/"me/file" aren't swallowed by them.
 
+  // Full-control @Res() (not passthrough): Nest's default reply pipeline
+  // treats a returned `null`/`undefined` as "no body" and calls
+  // response.end() instead of response.json(), sending an EMPTY body
+  // rather than the JSON literal `null` — this route's whole contract is
+  // "200 + null when the student hasn't submitted one yet", so that empty
+  // body would break every caller's `res.json()`. Writing the response
+  // directly avoids Nest's implicit null-handling entirely.
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Get('me')
-  getMine(@Query('email') email: string) {
-    return this.service.getMine(email);
+  async getMine(@Query('email') email: string, @Res() res: Response) {
+    const request = await this.service.getMine(email);
+    res.json(request);
   }
 
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
