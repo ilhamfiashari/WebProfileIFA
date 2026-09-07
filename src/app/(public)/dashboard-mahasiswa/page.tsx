@@ -8,13 +8,20 @@ import {
   Eye,
   FileText,
   MapPin,
+  ShieldCheck,
   TrendingUp,
   UploadCloud,
 } from "lucide-react";
 import Link from "next/link";
 import { getPublicCalendarEvents } from "@/lib/google-calendar";
 import { getCurrentUser } from "@/lib/userSession";
-import { getMyBookings, getMyThesisProfile, getMyThesisProgress, getScheduleEvents } from "@/utils/api";
+import {
+  getMyBookings,
+  getMyPlagiarismCheck,
+  getMyThesisProfile,
+  getMyThesisProgress,
+  getScheduleEvents,
+} from "@/utils/api";
 import MonthlyCalendar from "../_components/calendar/monthly-calendar";
 import { CancelBookingButton } from "./_components/CancelBookingButton";
 import { PROGRESS_STATUS_STYLES, StatusBadge } from "./_components/StatusBadge";
@@ -72,6 +79,21 @@ function formatNoteDate(value: string) {
   };
 }
 
+const PLAGIARISM_STATUS_DISPLAY: Record<string, { label: string; accent: string }> = {
+  Menunggu: {
+    label: "Menunggu Review",
+    accent: "bg-sky-100 text-sky-600 dark:bg-sky-950 dark:text-sky-400",
+  },
+  "Perlu Revisi": {
+    label: "Perlu Revisi",
+    accent: "bg-rose-100 text-rose-600 dark:bg-rose-950 dark:text-rose-400",
+  },
+  Disetujui: {
+    label: "Disetujui",
+    accent: "bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400",
+  },
+};
+
 function StatCard({
   icon: Icon,
   label,
@@ -104,14 +126,26 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
   const { month: monthParam } = await searchParams;
   const selected = selectedMonth(monthParam, current);
 
-  const [{ profile }, progress, bookings, calendar, scheduleResult] = await Promise.all([
-    getMyThesisProfile(user.email),
-    getMyThesisProgress(user.email),
-    getMyBookings(user.email),
-    getPublicCalendarEvents(selected.year, selected.month),
-    getScheduleEvents(selected.year, selected.month),
-  ]);
+  const [{ profile }, progress, bookings, calendar, scheduleResult, plagiarismCheck] =
+    await Promise.all([
+      getMyThesisProfile(user.email),
+      getMyThesisProgress(user.email),
+      getMyBookings(user.email),
+      getPublicCalendarEvents(selected.year, selected.month),
+      getScheduleEvents(selected.year, selected.month),
+      getMyPlagiarismCheck(user.email),
+    ]);
   if (!profile) return null;
+
+  const plagiarismStatusDisplay = plagiarismCheck
+    ? (PLAGIARISM_STATUS_DISPLAY[plagiarismCheck.status] ?? {
+        label: plagiarismCheck.status,
+        accent: "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400",
+      })
+    : {
+        label: "Belum Diajukan",
+        accent: "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400",
+      };
 
   const today = new Date().toISOString().slice(0, 10);
   const upcoming = bookings.filter((booking) => booking.date >= today).sort((a, b) => a.date.localeCompare(b.date));
@@ -150,7 +184,7 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
         </span>
       </Link>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2">
         <StatCard
           icon={ClipboardList}
           label="Bimbingan Tercatat"
@@ -169,6 +203,14 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
           value={profile.stageLabel}
           accent="bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400"
         />
+        <Link href="/dashboard-mahasiswa/plagiarisme">
+          <StatCard
+            icon={ShieldCheck}
+            label="Status Ajuan Cek Turnitin"
+            value={plagiarismStatusDisplay.label}
+            accent={plagiarismStatusDisplay.accent}
+          />
+        </Link>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">

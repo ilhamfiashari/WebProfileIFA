@@ -13,6 +13,8 @@ import { type NextRequest, NextResponse } from "next/server";
 export const UPLOAD_LIMITS = {
   /** thesis progress attachment (PDF/DOCX) */
   progressFile: 1024 * 1024,
+  /** plagiarism-check BAP document (PDF) */
+  bapDocument: 1024 * 1024,
   /** bug-report screenshot */
   feedbackScreenshot: 500 * 1024,
   /** .xlsx imports (students, seminar schedule) */

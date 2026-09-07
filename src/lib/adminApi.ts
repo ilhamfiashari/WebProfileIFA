@@ -349,6 +349,44 @@ export function getThesisStudentAny(token: string, id: string) {
   return adminGet<AdminThesisStudent>(token, `/thesis-students/${encodeURIComponent(id)}`);
 }
 
+export type AdminThesisStudentRequest = {
+  id: string;
+  nim: string;
+  name: string;
+  email: string;
+  thesisTitle: string;
+  status: "Pending" | "Approved" | "Rejected";
+  rejectionReason: string | null;
+  reviewedAt: string | null;
+  resultingStudentId: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export function listThesisStudentRequests(token: string, status?: string) {
+  const query = status ? `?status=${encodeURIComponent(status)}` : "";
+  return adminGet<AdminThesisStudentRequest[]>(
+    token,
+    `/thesis-students/requests${query}`,
+  ).then((r) => r ?? []);
+}
+
+export type AdminPlagiarismCheck = {
+  id: string;
+  driveFolderLink: string;
+  examDate: string;
+  bapDocumentName: string;
+  status: "Menunggu" | "Disetujui" | "Perlu Revisi";
+  dosenNotes: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+  thesisStudent: { nim: string; name: string | null; email: string | null };
+};
+
+export function listPlagiarismChecks(token: string) {
+  return adminGet<AdminPlagiarismCheck[]>(token, "/plagiarism-checks").then((r) => r ?? []);
+}
+
 export type AdminThesisProgress = {
   id: string;
   date: string;

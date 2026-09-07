@@ -442,6 +442,31 @@ export async function getMyDocuments(email: string): Promise<MyThesisDocument[]>
   }
 }
 
+export type MyPlagiarismCheck = {
+  id: string;
+  driveFolderLink: string;
+  examDate: string;
+  bapDocumentName: string;
+  status: "Menunggu" | "Disetujui" | "Perlu Revisi";
+  dosenNotes: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+};
+
+export async function getMyPlagiarismCheck(email: string): Promise<MyPlagiarismCheck | null> {
+  try {
+    const res = await fetch(
+      `${API_URL}/plagiarism-checks/me?email=${encodeURIComponent(email)}`,
+      { cache: "no-store" },
+    );
+    if (!res.ok) return null;
+    return (await res.json()) as MyPlagiarismCheck | null;
+  } catch (error) {
+    console.error("Failed to fetch plagiarism check:", error);
+    return null;
+  }
+}
+
 export async function getMyBookings(email: string): Promise<MyBooking[]> {
   try {
     const res = await fetch(

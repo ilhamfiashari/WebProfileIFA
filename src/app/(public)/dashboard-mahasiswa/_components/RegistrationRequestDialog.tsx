@@ -1,0 +1,158 @@
+"use client";
+
+import * as Dialog from "@radix-ui/react-dialog";
+import { useState } from "react";
+
+import { cn } from "../../_lib/utils";
+import { Icons } from "../../_components/common/icons";
+import { buttonVariants } from "../../_components/ui/button";
+import { Input } from "../../_components/ui/input";
+import { Label } from "../../_components/ui/label";
+import { Textarea } from "../../_components/ui/textarea";
+
+type Status = "idle" | "submitting" | "success";
+
+export function RegistrationRequestDialog({ email }: { email: string }) {
+  const [open, setOpen] = useState(false);
+  const [status, setStatus] = useState<Status>("idle");
+  const [error, setError] = useState("");
+  const [nim, setNim] = useState("");
+  const [name, setName] = useState("");
+  const [thesisTitle, setThesisTitle] = useState("");
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setStatus("submitting");
+    setError("");
+    try {
+      const res = await fetch("/api/thesis-registration-request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        // Email is intentionally omitted here — the server always uses the
+        // caller's verified session email, never a client-supplied value.
+        body: JSON.stringify({ nim, name, thesisTitle }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.message || "Permintaan gagal dikirim.");
+      }
+      setStatus("success");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Permintaan gagal dikirim.");
+      setStatus("idle");
+    }
+  };
+
+  return (
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) {
+          // Reset so a re-open after a completed/failed submission starts fresh.
+          setStatus("idle");
+          setError("");
+        }
+      }}
+    >
+      <Dialog.Trigger asChild>
+        <button type="button" className={cn(buttonVariants({ variant: "outline" }), "gap-2")}>
+          Ajukan sebagai Mahasiswa Bimbingan
+        </button>
+      </Dialog.Trigger>
+
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border bg-background p-6 shadow-xl duration-200 data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:p-8">
+          <Dialog.Title className="text-xl font-bold text-foreground">
+            Ajukan Pendaftaran Bimbingan
+          </Dialog.Title>
+
+          {status === "success" ? (
+            <>
+              <Dialog.Description className="text-sm leading-relaxed text-muted-foreground">
+                Permintaan pendaftaran kamu sudah dikirim. Kamu akan menerima email jika dosen
+                pembimbing menyetujui atau menolak permintaan ini.
+              </Dialog.Description>
+              <Dialog.Close asChild>
+                <button type="button" className={cn(buttonVariants({}), "w-full")}>
+                  Tutup
+                </button>
+              </Dialog.Close>
+            </>
+          ) : (
+            <form onSubmit={handleSubmit} className="grid gap-4">
+              <Dialog.Description className="text-sm leading-relaxed text-muted-foreground">
+                Isi data berikut untuk mengajukan pendaftaran sebagai mahasiswa bimbingan.
+              </Dialog.Description>
+
+              <div className="grid gap-1.5">
+                <Label htmlFor="registration-email">Email</Label>
+                <Input id="registration-email" value={email} disabled readOnly />
+                <p className="text-xs text-muted-foreground">
+                  Email diambil dari akun Google yang sedang login.
+                </p>
+              </div>
+
+              <div className="grid gap-1.5">
+                <Label htmlFor="registration-nim">NIM</Label>
+                <Input
+                  id="registration-nim"
+                  value={nim}
+                  onChange={(event) => setNim(event.target.value.replace(/\D/g, ""))}
+                  inputMode="numeric"
+                  required
+                  maxLength={30}
+                />
+              </div>
+
+              <div className="grid gap-1.5">
+                <Label htmlFor="registration-name">Nama</Label>
+                <Input
+                  id="registration-name"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  required
+                  maxLength={200}
+                />
+              </div>
+
+              <div className="grid gap-1.5">
+                <Label htmlFor="registration-title">Judul TA</Label>
+                <Textarea
+                  id="registration-title"
+                  value={thesisTitle}
+                  onChange={(event) => setThesisTitle(event.target.value)}
+                  required
+                  maxLength={300}
+                  rows={3}
+                />
+              </div>
+
+              <p className="rounded-lg border border-dashed border-primary/40 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
+                Jika disetujui dosen pembimbing maka kamu dapat melakukan login.
+              </p>
+
+              {error && <p className="text-sm text-red-600">{error}</p>}
+
+              <button
+                type="submit"
+                disabled={status === "submitting"}
+                className={cn(buttonVariants({}), "w-full")}
+              >
+                {status === "submitting" ? "Mengirim…" : "Kirim Permintaan"}
+              </button>
+            </form>
+          )}
+
+          <Dialog.Close
+            className="absolute right-4 top-4 rounded-full p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            aria-label="Close dialog"
+          >
+            <Icons.close className="h-4 w-4" />
+          </Dialog.Close>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

@@ -1,4 +1,8 @@
-import { getThesisDashboardSummary } from "@/lib/adminApi";
+import {
+  getThesisDashboardSummary,
+  listPlagiarismChecks,
+  listThesisStudentRequests,
+} from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
 import {
   AlertTriangle,
@@ -6,9 +10,12 @@ import {
   CalendarClock,
   CheckCircle2,
   Clock,
+  FileCheck2,
   FileText,
   GraduationCap,
   ScrollText,
+  ShieldCheck,
+  UserPlus,
   Users,
 } from "lucide-react";
 import Link from "next/link";
@@ -120,6 +127,14 @@ const FOLLOWUP_BADGE: Record<string, string> = {
   "Tidak Aktif": "bg-gray-100 text-gray-600 dark:bg-white/5 dark:text-gray-400",
 };
 
+const PLAGIARISM_STATUS_BADGE: Record<string, string> = {
+  Disetujui: "bg-success-50 text-success-600 dark:bg-success-500/15 dark:text-success-400",
+  "Perlu Revisi": "bg-warning-50 text-warning-600 dark:bg-warning-500/15 dark:text-warning-400",
+  Menunggu: "bg-gray-100 text-gray-600 dark:bg-white/5 dark:text-gray-400",
+};
+
+const PREVIEW_LIMIT = 5;
+
 const ACTIVITY_ICON: Record<string, { icon: React.ElementType; className: string }> = {
   document: { icon: FileText, className: "text-brand-500" },
   booking: { icon: CalendarClock, className: "text-warning-500" },
@@ -134,7 +149,15 @@ export default async function AdminBimbinganPage({
 }) {
   const token = await getAdminToken();
   if (!token) redirect("/login-admin-ifa");
-  const summary = await getThesisDashboardSummary(token);
+  const [summary, pendingRequests, plagiarismChecks] = await Promise.all([
+    getThesisDashboardSummary(token),
+    listThesisStudentRequests(token, "Pending"),
+    listPlagiarismChecks(token),
+  ]);
+  const unresolvedPlagiarismChecks = plagiarismChecks.filter(
+    (item) => item.status !== "Disetujui",
+  );
+  const pendingPlagiarismCount = unresolvedPlagiarismChecks.length;
   if (!summary) {
     return (
       <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -220,6 +243,33 @@ export default async function AdminBimbinganPage({
           hint="mahasiswa (Bab I-V selesai)"
           tone="fuchsia"
         />
+        <Link href="/admin-ifa/bimbingan/permintaan" className="block">
+          <StatCard
+            icon={UserPlus}
+            label="Permintaan Pendaftaran"
+            value={pendingRequests.length}
+            hint="menunggu persetujuan"
+            tone="warning"
+          />
+        </Link>
+        <Link href="/admin-ifa/bimbingan/plagiarisme" className="block">
+          <StatCard
+            icon={ShieldCheck}
+            label="Cek Plagiarisme"
+            value={pendingPlagiarismCount}
+            hint="belum disetujui"
+            tone="warning"
+          />
+        </Link>
+        <Link href="/admin-ifa/bimbingan/plagiarisme" className="block">
+          <StatCard
+            icon={FileCheck2}
+            label="Total Dokumen BAP"
+            value={plagiarismChecks.length}
+            hint="dokumen terkumpul"
+            tone="success"
+          />
+        </Link>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -399,7 +449,68 @@ export default async function AdminBimbinganPage({
         </CardShell>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <CardShell
+          title="Permintaan Pendaftaran"
+          icon={UserPlus}
+          action={{ href: "/admin-ifa/bimbingan/permintaan", label: "Lihat Semua" }}
+        >
+          {pendingRequests.length === 0 ? (
+            <p className="py-6 text-center text-sm text-gray-400">
+              Tidak ada permintaan pendaftaran baru.
+            </p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-gray-100 dark:divide-gray-800">
+              {pendingRequests.slice(0, PREVIEW_LIMIT).map((item) => (
+                <li key={item.id} className="flex items-start justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-gray-800 dark:text-white/90">
+                      {item.name} <span className="font-normal text-gray-500">({item.nim})</span>
+                    </p>
+                    <p className="truncate text-xs text-gray-500">{item.thesisTitle}</p>
+                  </div>
+                  <span className="shrink-0 text-xs text-gray-400">{timeAgo(item.createdAt)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardShell>
+
+        <CardShell
+          title="Cek Plagiarisme"
+          icon={ShieldCheck}
+          action={{ href: "/admin-ifa/bimbingan/plagiarisme", label: "Lihat Semua" }}
+        >
+          {unresolvedPlagiarismChecks.length === 0 ? (
+            <p className="py-6 text-center text-sm text-gray-400">
+              Tidak ada pengajuan cek plagiarisme yang perlu ditinjau.
+            </p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-gray-100 dark:divide-gray-800">
+              {unresolvedPlagiarismChecks.slice(0, PREVIEW_LIMIT).map((item) => (
+                <li key={item.id} className="flex items-start justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-gray-800 dark:text-white/90">
+                      {item.thesisStudent.name || item.thesisStudent.nim}{" "}
+                      <span className="font-normal text-gray-500">({item.thesisStudent.nim})</span>
+                    </p>
+                    <p className="truncate text-xs text-gray-500">
+                      Sidang akhir {formatDate(item.examDate)}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${PLAGIARISM_STATUS_BADGE[item.status] ?? ""}`}
+                  >
+                    {item.status}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardShell>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
         <CardShell
           title="Mahasiswa Perlu Perhatian"
           icon={AlertTriangle}
@@ -465,8 +576,49 @@ export default async function AdminBimbinganPage({
             </ul>
           )}
         </CardShell>
+      </div>
 
+      <div className="grid gap-4 lg:grid-cols-2">
         <ImportStudentsCard />
+
+        <CardShell
+          title="Dokumen BAP"
+          icon={FileCheck2}
+          action={{ href: "/admin-ifa/bimbingan/plagiarisme", label: "Lihat Semua" }}
+        >
+          {plagiarismChecks.length === 0 ? (
+            <p className="py-6 text-center text-sm text-gray-400">Belum ada dokumen BAP.</p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-gray-100 dark:divide-gray-800">
+              {plagiarismChecks.slice(0, PREVIEW_LIMIT).map((item) => (
+                <li key={item.id} className="py-2.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-gray-800 dark:text-white/90">
+                        {item.thesisStudent.name || item.thesisStudent.nim}{" "}
+                        <span className="font-normal text-gray-500">({item.thesisStudent.nim})</span>
+                      </p>
+                      <p className="truncate text-xs text-gray-500">
+                        Sidang akhir {formatDate(item.examDate)}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${PLAGIARISM_STATUS_BADGE[item.status] ?? ""}`}
+                    >
+                      {item.status}
+                    </span>
+                  </div>
+                  <a
+                    href={`/api/admin/plagiarism-checks/${item.id}/file`}
+                    className="mt-1 inline-block text-xs font-medium text-brand-500 hover:underline"
+                  >
+                    Unduh BAP →
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardShell>
       </div>
     </div>
   );
