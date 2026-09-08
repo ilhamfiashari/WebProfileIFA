@@ -138,6 +138,33 @@ describe('PlagiarismChecksService', () => {
       });
       expect(prisma.plagiarismCheckRequest.create).not.toHaveBeenCalled();
     });
+
+    it('allows a revision without a new file, keeping the stored document and still notifying the admin', async () => {
+      prisma.plagiarismCheckRequest.findUnique.mockResolvedValue({
+        id: 'req-1',
+        status: 'Perlu Revisi',
+        bapDocumentName: 'BAP-lama.pdf',
+      });
+      prisma.plagiarismCheckRequest.update.mockResolvedValue({
+        id: 'req-1',
+        status: 'Menunggu',
+        bapDocumentName: 'BAP-lama.pdf',
+      });
+
+      const result = await service.submit(dto, undefined);
+
+      expect(result.status).toBe('Menunggu');
+      expect(prisma.plagiarismCheckRequest.update).toHaveBeenCalledWith({
+        where: { id: 'req-1' },
+        data: expect.objectContaining({
+          status: 'Menunggu',
+          bapDocumentName: 'BAP-lama.pdf',
+        }),
+      });
+      expect(mailer.notifyAdminNewPlagiarismCheck).toHaveBeenCalledWith(
+        expect.objectContaining({ nim: student.nim }),
+      );
+    });
   });
 
   describe('getOwnFileForDownload', () => {

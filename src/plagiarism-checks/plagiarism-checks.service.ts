@@ -36,16 +36,6 @@ export class PlagiarismChecksService {
   ) {
     const student = await this.thesisStudents.findByEmail(dto.email);
 
-    if (!file) {
-      throw new BadRequestException('Dokumen BAP Sidang Akhir wajib diunggah.');
-    }
-    if (file.mimetype !== 'application/pdf') {
-      throw new BadRequestException('Dokumen BAP harus berupa PDF.');
-    }
-    // The declared mimetype above is client-supplied; this checks the bytes
-    // themselves match it before anything is written to disk.
-    assertMatchingSignature(file, 'Isi file tidak cocok dengan tipe PDF.');
-
     const existing = await this.prisma.plagiarismCheckRequest.findUnique({
       where: { thesisStudentId: student.id },
     });
@@ -55,10 +45,25 @@ export class PlagiarismChecksService {
       );
     }
 
+    // A revision (existing already has a stored BAP) may resubmit with just
+    // an updated Drive link/exam date and keep the file it already has —
+    // only a first-time submission must include one.
+    if (!file && !existing) {
+      throw new BadRequestException('Dokumen BAP Sidang Akhir wajib diunggah.');
+    }
+    if (file) {
+      if (file.mimetype !== 'application/pdf') {
+        throw new BadRequestException('Dokumen BAP harus berupa PDF.');
+      }
+      // The declared mimetype above is client-supplied; this checks the
+      // bytes themselves match it before anything is written to disk.
+      assertMatchingSignature(file, 'Isi file tidak cocok dengan tipe PDF.');
+    }
+
     const data = {
       driveFolderLink: dto.driveFolderLink.trim(),
       examDate: new Date(`${dto.examDate}T00:00:00.000Z`),
-      bapDocumentName: file.originalname,
+      bapDocumentName: file ? file.originalname : existing!.bapDocumentName,
       // Every (re)submission goes back to Menunggu so the dosen reviews the
       // newly uploaded document rather than an old verdict.
       status: 'Menunggu',
@@ -75,8 +80,10 @@ export class PlagiarismChecksService {
           data: { thesisStudentId: student.id, ...data },
         });
 
-    ensurePlagiarismCheckUploadDir();
-    writeFileSync(plagiarismCheckFilePath(request.id), file.buffer);
+    if (file) {
+      ensurePlagiarismCheckUploadDir();
+      writeFileSync(plagiarismCheckFilePath(request.id), file.buffer);
+    }
 
     void this.mailer
       .notifyAdminNewPlagiarismCheck({
