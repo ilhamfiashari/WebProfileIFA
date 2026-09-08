@@ -12,11 +12,23 @@ import {
   DropdownMenuTrigger,
 } from "../../_components/ui/dropdown-menu";
 
+// Every kind here also emails this student (see thesis-notification-mailer.ts)
+// — the bell just surfaces the same events so they don't require checking
+// email to notice.
 type NotificationItem = {
   id: string;
-  date: string;
-  status: string;
-  dosenNotes: string | null;
+  kind:
+    | "progress_reviewed"
+    | "no_activity"
+    | "fill_reminder"
+    | "session_reminder"
+    | "booking_cancelled"
+    | "registration_approved"
+    | "plagiarism_reviewed";
+  title: string;
+  message: string | null;
+  occurredAt: string;
+  link: string;
 };
 
 const POLL_INTERVAL_MS = 60_000;
@@ -106,23 +118,23 @@ export function NotificationBell() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">
         <DropdownMenuLabel className="font-normal text-muted-foreground">
-          Catatan dosen terbaru
+          Notifikasi terbaru
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {items.length === 0 ? (
           <p className="px-2 py-3 text-center text-sm text-muted-foreground">
-            Belum ada catatan baru.
+            Belum ada notifikasi baru.
           </p>
         ) : (
           items.map((item) => (
             <DropdownMenuItem key={item.id} asChild>
-              <Link href="/dashboard-mahasiswa/riwayat" className="flex flex-col items-start gap-0.5">
+              <Link href={item.link} className="flex flex-col items-start gap-0.5">
                 <span className="text-sm font-medium">
-                  {formatDate(item.date)} · {item.status}
+                  {formatDate(item.occurredAt)} · {item.title}
                 </span>
-                {item.dosenNotes && (
+                {item.message && (
                   <span className="line-clamp-2 text-xs text-muted-foreground">
-                    {item.dosenNotes}
+                    {item.message}
                   </span>
                 )}
               </Link>

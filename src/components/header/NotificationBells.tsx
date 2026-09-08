@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, ClipboardCheck } from "lucide-react";
+import { BellRing, ClipboardCheck, Info } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Dropdown } from "@/components/ui/dropdown/Dropdown";
@@ -30,9 +30,46 @@ type NotificationsSummary = {
   pendingReviews: PendingReview[];
 };
 
+type MissingQuotaAlert = {
+  id: string;
+  title: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+};
+
+type PendingRegistrationRequest = {
+  id: string;
+  nim: string;
+  name: string;
+  createdAt: string;
+};
+
+type AdminPlagiarismCheck = {
+  id: string;
+  status: string;
+  createdAt: string;
+  thesisStudent: { nim: string; name: string | null };
+};
+
+// Everything here also fires an email (notifyAdminMissingQuota,
+// notifyAdminNewRegistrationRequest, notifyAdminNewPlagiarismCheck) — this
+// bell surfaces the same three sources so admin doesn't have to be reading
+// email to notice them, unioned into one list since none of them warrants
+// its own dedicated bell icon the way bookings/reviews do.
+type InfoItem = {
+  id: string;
+  kind: "missing_quota" | "registration_request" | "plagiarism_new";
+  title: string;
+  message: string;
+  link: string;
+  occurredAt: string;
+};
+
 const POLL_INTERVAL_MS = 60_000;
 const SEEN_BOOKINGS_KEY = "admin-notif-seen-bookings";
 const SEEN_REVIEWS_KEY = "admin-notif-seen-reviews";
+const SEEN_INFO_KEY = "admin-notif-seen-info";
 
 function loadSeenIds(key: string): Set<string> {
   try {
@@ -76,15 +113,19 @@ const bellButtonClass =
 
 export function NotificationBells() {
   const [summary, setSummary] = useState<NotificationsSummary | null>(null);
+  const [infoItems, setInfoItems] = useState<InfoItem[]>([]);
   const [openBookings, setOpenBookings] = useState(false);
   const [openReviews, setOpenReviews] = useState(false);
+  const [openInfo, setOpenInfo] = useState(false);
   const [seenBookingIds, setSeenBookingIds] = useState<Set<string>>(new Set());
   const [seenReviewIds, setSeenReviewIds] = useState<Set<string>>(new Set());
+  const [seenInfoIds, setSeenInfoIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     // localStorage isn't available during SSR, so seed these client-side.
     setSeenBookingIds(loadSeenIds(SEEN_BOOKINGS_KEY));
     setSeenReviewIds(loadSeenIds(SEEN_REVIEWS_KEY));
+    setSeenInfoIds(loadSeenIds(SEEN_INFO_KEY));
   }, []);
 
   useEffect(() => {
@@ -109,15 +150,79 @@ export function NotificationBells() {
     };
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const [quotaRes, requestsRes, plagiarismRes] = await Promise.all([
+          fetch("/api/admin/schedule-activities/notifications/missing-quota", {
+            cache: "no-store",
+          }),
+          fetch("/api/admin/thesis-students/requests?status=Pending", { cache: "no-store" }),
+          fetch("/api/admin/plagiarism-checks", { cache: "no-store" }),
+        ]);
+        const quota: MissingQuotaAlert[] = quotaRes.ok ? await quotaRes.json() : [];
+        const requests: PendingRegistrationRequest[] = requestsRes.ok
+          ? await requestsRes.json()
+          : [];
+        const plagiarismAll: AdminPlagiarismCheck[] = plagiarismRes.ok
+          ? await plagiarismRes.json()
+          : [];
+        const plagiarism = plagiarismAll.filter((item) => item.status === "Menunggu");
+
+        const items: InfoItem[] = [
+          ...quota.map((item) => ({
+            id: `quota-${item.id}`,
+            kind: "missing_quota" as const,
+            title: "Kuota bimbingan belum diatur",
+            message: `${item.title} · ${formatDate(item.date)} · ${item.startTime}-${item.endTime}`,
+            link: "/admin-ifa/schedule",
+            // No natural timestamp for a live "still missing" state — always
+            // "now" so it never sinks to the bottom of the merged list.
+            occurredAt: new Date().toISOString(),
+          })),
+          ...requests.map((item) => ({
+            id: `request-${item.id}`,
+            kind: "registration_request" as const,
+            title: "Permintaan pendaftaran bimbingan baru",
+            message: `${item.name} (${item.nim})`,
+            link: "/admin-ifa/bimbingan/permintaan",
+            occurredAt: item.createdAt,
+          })),
+          ...plagiarism.map((item) => ({
+            id: `plagiarism-${item.id}`,
+            kind: "plagiarism_new" as const,
+            title: "Pengajuan cek plagiarisme baru",
+            message: item.thesisStudent.name || item.thesisStudent.nim,
+            link: "/admin-ifa/bimbingan/plagiarisme",
+            occurredAt: item.createdAt,
+          })),
+        ].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+
+        if (!cancelled) setInfoItems(items);
+      } catch {
+        // Silently skip — the bell just stays at its last known state.
+      }
+    };
+    load();
+    const interval = setInterval(load, POLL_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, []);
+
   const bookingRequests = summary?.bookingRequests ?? [];
   const pendingReviews = summary?.pendingReviews ?? [];
   const unseenBookings = bookingRequests.filter((item) => !seenBookingIds.has(item.id)).length;
   const unseenReviews = pendingReviews.filter((item) => !seenReviewIds.has(item.id)).length;
+  const unseenInfo = infoItems.filter((item) => !seenInfoIds.has(item.id)).length;
 
   const toggleBookings = () => {
     const opening = !openBookings;
     setOpenBookings(opening);
     setOpenReviews(false);
+    setOpenInfo(false);
     if (opening && bookingRequests.length > 0) {
       const next = new Set(seenBookingIds);
       bookingRequests.forEach((item) => next.add(item.id));
@@ -130,11 +235,25 @@ export function NotificationBells() {
     const opening = !openReviews;
     setOpenReviews(opening);
     setOpenBookings(false);
+    setOpenInfo(false);
     if (opening && pendingReviews.length > 0) {
       const next = new Set(seenReviewIds);
       pendingReviews.forEach((item) => next.add(item.id));
       setSeenReviewIds(next);
       saveSeenIds(SEEN_REVIEWS_KEY, next);
+    }
+  };
+
+  const toggleInfo = () => {
+    const opening = !openInfo;
+    setOpenInfo(opening);
+    setOpenBookings(false);
+    setOpenReviews(false);
+    if (opening && infoItems.length > 0) {
+      const next = new Set(seenInfoIds);
+      infoItems.forEach((item) => next.add(item.id));
+      setSeenInfoIds(next);
+      saveSeenIds(SEEN_INFO_KEY, next);
     }
   };
 
@@ -225,6 +344,51 @@ export function NotificationBells() {
                     <span className="text-xs text-gray-500 dark:text-gray-400">
                       {formatDate(item.date)}
                       {item.notes ? ` · ${item.notes}` : ""}
+                    </span>
+                  </Link>
+                </li>
+              ))
+            )}
+          </ul>
+        </Dropdown>
+      </div>
+
+      <div className="relative">
+        <button
+          type="button"
+          onClick={toggleInfo}
+          aria-label={`Info lainnya (${unseenInfo} baru)`}
+          title="Kuota kosong, permintaan pendaftaran, dan pengajuan plagiarisme baru"
+          className={bellButtonClass}
+        >
+          <Info className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.75} />
+          <Badge count={unseenInfo} />
+        </button>
+        <Dropdown isOpen={openInfo} onClose={() => setOpenInfo(false)} className="w-80 p-2">
+          <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800">
+            <p className="text-sm font-medium text-gray-800 dark:text-white/90">Info lainnya</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Kuota kosong, pendaftaran, dan cek plagiarisme
+            </p>
+          </div>
+          <ul className="flex max-h-80 flex-col gap-0.5 overflow-y-auto pt-2">
+            {infoItems.length === 0 ? (
+              <li className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
+                Tidak ada info baru.
+              </li>
+            ) : (
+              infoItems.map((item) => (
+                <li key={item.id}>
+                  <Link
+                    href={item.link}
+                    onClick={() => setOpenInfo(false)}
+                    className="flex flex-col gap-0.5 rounded-lg px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-white/5"
+                  >
+                    <span className="font-medium text-gray-800 dark:text-white/90">
+                      {item.title}
+                    </span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">
+                      {item.message}
                     </span>
                   </Link>
                 </li>
