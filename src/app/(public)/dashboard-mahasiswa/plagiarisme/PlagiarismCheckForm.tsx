@@ -33,11 +33,11 @@ export function PlagiarismCheckForm({ existing }: { existing: MyPlagiarismCheck 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     const file = fileInputRef.current?.files?.[0];
-    if (!driveFolderLink.trim() || !examDate || !file) {
+    if (!driveFolderLink.trim() || !examDate || (!file && !existing?.bapDocumentName)) {
       setError("Semua field wajib diisi, termasuk dokumen BAP.");
       return;
     }
-    if (file.size > MAX_FILE_BYTES) {
+    if (file && file.size > MAX_FILE_BYTES) {
       setError("Ukuran file BAP maksimal 1MB.");
       return;
     }
@@ -48,7 +48,7 @@ export function PlagiarismCheckForm({ existing }: { existing: MyPlagiarismCheck 
       const formData = new FormData();
       formData.set("driveFolderLink", driveFolderLink.trim());
       formData.set("examDate", examDate);
-      formData.set("bapDocument", file);
+      if (file) formData.set("bapDocument", file);
 
       const response = await fetch("/api/plagiarism-check", { method: "POST", body: formData });
       const data = await response.json().catch(() => null);
@@ -158,6 +158,7 @@ export function PlagiarismCheckForm({ existing }: { existing: MyPlagiarismCheck 
       <div>
         <label className="mb-1 block text-xs font-medium text-muted-foreground">
           Upload Dokumen BAP Sidang Akhir (PDF, maks. 1MB)
+          {existing?.bapDocumentName ? " — opsional, biarkan kosong untuk memakai dokumen yang sudah tersimpan" : ""}
         </label>
         <input
           ref={fileInputRef}
