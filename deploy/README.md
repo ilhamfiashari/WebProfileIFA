@@ -69,7 +69,7 @@ SMTP_PORT="465"
 SMTP_SECURE="true"
 SMTP_USER="admin@example.com"
 SMTP_PASSWORD="use-an-SMTP-credential-or-app-password"
-SMTP_FROM="WebProfileIFA <admin@example.com>"
+SMTP_FROM="Ilham Firman Ashari <admin@example.com>"
 ```
 
 The environment file must remain owned by `root:webprofile` with mode `640`.

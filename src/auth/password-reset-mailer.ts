@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import nodemailer from 'nodemailer';
+import { EMAIL_LOGO_HTML } from './email-branding';
 
 function requiredEnvironment(name: string): string {
   const value = process.env[name]?.trim();
@@ -49,6 +50,7 @@ export class PasswordResetMailer {
       ].join('\n'),
       html: `
         <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+          ${EMAIL_LOGO_HTML}
           <h2 style="margin-bottom:8px">Reset password admin</h2>
           <p>Kami menerima permintaan reset password admin WebProfileIFA.</p>
           <p style="margin:24px 0">

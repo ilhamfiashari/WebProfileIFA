@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import nodemailer from 'nodemailer';
+import { EMAIL_LOGO_HTML } from '../auth/email-branding';
 
 // Names, progress notes, and dosen notes are all free text a student or
 // admin controls (see CreateThesisStudentDto / UpdateMyThesisProfileDto /
@@ -105,6 +106,7 @@ export class ThesisNotificationMailer {
           .join('\n'),
         html: `
           <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            ${EMAIL_LOGO_HTML}
             <h2 style="margin-bottom:8px">Riwayat bimbingan baru</h2>
             <p><strong>${escapeHtml(params.studentName)}</strong> (${params.nim}) baru saja mencatat progress bimbingan.</p>
             <p style="margin:4px 0"><strong>Tanggal:</strong> ${params.date}</p>
@@ -147,6 +149,7 @@ export class ThesisNotificationMailer {
           .join('\n'),
         html: `
           <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            ${EMAIL_LOGO_HTML}
             <h2 style="margin-bottom:8px">Catatan dosen untuk bimbingan kamu</h2>
             <p>Halo ${escapeHtml(params.studentName)},</p>
             <p>Dosen pembimbing telah meninjau progress bimbingan tanggal <strong>${params.date}</strong>.</p>
@@ -195,6 +198,7 @@ export class ThesisNotificationMailer {
           .join('\n'),
         html: `
           <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            ${EMAIL_LOGO_HTML}
             <h2 style="margin-bottom:8px">Belum ada bimbingan tercatat</h2>
             <p>Halo ${escapeHtml(params.studentName)},</p>
             <p>Sudah <strong>${params.weeksSinceImport} minggu</strong> sejak kamu terdaftar sebagai mahasiswa bimbingan, tapi belum ada riwayat bimbingan yang tercatat.</p>
@@ -245,6 +249,7 @@ export class ThesisNotificationMailer {
           .join('\n'),
         html: `
           <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            ${EMAIL_LOGO_HTML}
             <h2 style="margin-bottom:8px">Belum mengisi Riwayat Bimbingan</h2>
             <p>Halo ${escapeHtml(params.studentName)},</p>
             <p>Jadwal bimbinganmu tanggal <strong>${params.date}</strong> pukul <strong>${params.startTime}-${params.endTime}</strong> tinggal 2 jam lagi, tapi kamu belum mengisi Riwayat Bimbingan untuk tanggal ini.</p>
@@ -304,6 +309,7 @@ export class ThesisNotificationMailer {
           .join('\n'),
         html: `
           <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            ${EMAIL_LOGO_HTML}
             <h2 style="margin-bottom:8px">Bimbingan kamu dimulai 1 jam lagi</h2>
             <p>Halo ${escapeHtml(params.studentName)},</p>
             <p>Jadwal bimbinganmu <strong>${dayLabel}</strong> pukul <strong>${params.startTime}-${params.endTime}</strong> akan dimulai dalam 1 jam.</p>
@@ -365,6 +371,7 @@ export class ThesisNotificationMailer {
           .join('\n'),
         html: `
           <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            ${EMAIL_LOGO_HTML}
             <h2 style="margin-bottom:8px">Jadwal bimbingan dibatalkan otomatis</h2>
             <p>Halo ${escapeHtml(params.studentName)},</p>
             <p>Kamu tidak submit Riwayat Bimbingan sampai batas waktu yang ditentukan (1 jam sebelum jadwal dimulai), jadi kamu <strong>tidak terdaftar lagi</strong> untuk bimbingan di jadwal berikut:</p>
@@ -426,6 +433,7 @@ export class ThesisNotificationMailer {
           .join('\n'),
         html: `
           <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            ${EMAIL_LOGO_HTML}
             <h2 style="margin-bottom:8px">Kuota bimbingan belum diatur</h2>
             <p>Jadwal bimbingan tanggal <strong>${params.date}</strong> (2 hari lagi) masih belum ada kuota:</p>
             <ul>${listHtml}</ul>
@@ -476,6 +484,7 @@ export class ThesisNotificationMailer {
           .join('\n'),
         html: `
           <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            ${EMAIL_LOGO_HTML}
             <h2 style="margin-bottom:8px">Permintaan pendaftaran bimbingan baru</h2>
             <p><strong>${escapeHtml(params.name)}</strong> (${escapeHtml(params.nim)}, ${escapeHtml(params.email)}) mengajukan pendaftaran sebagai mahasiswa bimbingan.</p>
             <p style="margin:4px 0"><strong>Judul TA:</strong> ${escapeHtml(params.thesisTitle)}</p>
@@ -517,6 +526,7 @@ export class ThesisNotificationMailer {
           .join('\n'),
         html: `
           <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            ${EMAIL_LOGO_HTML}
             <h2 style="margin-bottom:8px">Pendaftaran bimbingan kamu disetujui</h2>
             <p>Halo ${escapeHtml(params.studentName)},</p>
             <p>Permintaan pendaftaranmu sebagai mahasiswa bimbingan telah <strong>disetujui</strong> dosen pembimbing.</p>
@@ -559,6 +569,7 @@ export class ThesisNotificationMailer {
           .join('\n'),
         html: `
           <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            ${EMAIL_LOGO_HTML}
             <h2 style="margin-bottom:8px">Pendaftaran bimbingan belum dapat diproses</h2>
             <p>Halo ${escapeHtml(params.studentName)},</p>
             <p>Permintaan pendaftaranmu sebagai mahasiswa bimbingan belum dapat disetujui oleh dosen pembimbing.</p>
@@ -603,6 +614,7 @@ export class ThesisNotificationMailer {
           .join('\n'),
         html: `
           <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            ${EMAIL_LOGO_HTML}
             <h2 style="margin-bottom:8px">Pengajuan cek plagiarisme baru</h2>
             <p><strong>${escapeHtml(params.name)}</strong> (${escapeHtml(params.nim)}, ${escapeHtml(params.email)}) mengajukan cek plagiarisme untuk sidang akhir.</p>
             <p style="margin:4px 0"><strong>Tanggal sidang akhir:</strong> ${escapeHtml(params.examDate)}</p>
@@ -653,6 +665,7 @@ export class ThesisNotificationMailer {
           .join('\n'),
         html: `
           <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            ${EMAIL_LOGO_HTML}
             <h2 style="margin-bottom:8px">Hasil cek plagiarisme kamu: ${escapeHtml(params.status)}</h2>
             <p>Halo ${escapeHtml(params.studentName)},</p>
             <p>${statusMessage}</p>
