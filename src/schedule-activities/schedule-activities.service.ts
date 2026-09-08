@@ -128,11 +128,11 @@ export class ScheduleActivitiesService {
     }
   }
 
-  /** If any Bimbingan occurrence exactly MISSING_QUOTA_LOOKAHEAD_DAYS from
-   * now still has no quota set, email the admin once with the full list for
-   * that date — students can't self-book an unlimited-quota Bimbingan slot
-   * in practice, so this is effectively "not ready yet". */
-  async checkAndSendMissingQuotaReminder(): Promise<boolean> {
+  /** Read-only counterpart to checkAndSendMissingQuotaReminder, for the
+   * admin notification bell — same H-2 Bimbingan/no-quota condition,
+   * without sending anything or requiring the daily cron to have actually
+   * fired yet. */
+  async getMissingQuotaAlerts() {
     const now = new Date();
     const todayMidnight = new Date(
       Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
@@ -147,17 +147,31 @@ export class ScheduleActivitiesService {
       targetDateKey,
       dateKey(rangeEnd),
     );
-    const missingQuota = occurrences.filter(
-      (event) => event.category === 'Bimbingan' && event.quota === null,
-    );
+    return occurrences
+      .filter((event) => event.category === 'Bimbingan' && event.quota === null)
+      .map((event) => ({
+        id: event.id,
+        title: event.title,
+        date: targetDateKey,
+        startTime: event.start.slice(11, 16),
+        endTime: event.end.slice(11, 16),
+      }));
+  }
+
+  /** If any Bimbingan occurrence exactly MISSING_QUOTA_LOOKAHEAD_DAYS from
+   * now still has no quota set, email the admin once with the full list for
+   * that date — students can't self-book an unlimited-quota Bimbingan slot
+   * in practice, so this is effectively "not ready yet". */
+  async checkAndSendMissingQuotaReminder(): Promise<boolean> {
+    const missingQuota = await this.getMissingQuotaAlerts();
     if (missingQuota.length === 0) return false;
 
     await this.mailer.notifyAdminMissingQuota({
-      date: targetDateKey,
+      date: missingQuota[0].date,
       activities: missingQuota.map((event) => ({
         title: event.title,
-        startTime: event.start.slice(11, 16),
-        endTime: event.end.slice(11, 16),
+        startTime: event.startTime,
+        endTime: event.endTime,
       })),
     });
     return true;

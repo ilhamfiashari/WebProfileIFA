@@ -1251,32 +1251,151 @@ export class ThesisStudentsService {
     };
   }
 
-  /** Student-facing counterpart: recent dosen reviews (a note and/or status
-   * change) on this student's own progress entries. */
+  /** Student-facing bell: every event that also emails this student —
+   * a dosen review, a no-activity/fill/session reminder, an auto-cancelled
+   * booking, a registration approval, or a plagiarism-check verdict —
+   * unioned into one list so nothing requires checking email to notice. */
   async getMyNotifications(email: string) {
     const student = await this.findByEmail(email);
     const windowStart = new Date(
       Date.now() - NEW_DOCUMENT_WINDOW_DAYS * DAY_MS,
     );
-    const reviewed = await this.prisma.thesisProgress.findMany({
-      where: {
-        thesisStudentId: student.id,
-        status: { not: 'Menunggu' },
-        updatedAt: { gte: windowStart },
-      },
-      orderBy: { updatedAt: 'desc' },
-      take: 8,
-    });
-    return {
-      count: reviewed.length,
-      items: reviewed.map((entry) => ({
-        id: entry.id,
-        date: entry.date.toISOString().slice(0, 10),
-        status: entry.status,
-        dosenNotes: entry.dosenNotes,
-        updatedAt: entry.updatedAt,
+    const dateLabel = (value: Date) => value.toISOString().slice(0, 10);
+
+    const [
+      reviewedProgress,
+      cancelledBookings,
+      fillReminderBookings,
+      sessionReminderBookings,
+      approvedRequests,
+      reviewedPlagiarism,
+    ] = await Promise.all([
+      this.prisma.thesisProgress.findMany({
+        where: {
+          thesisStudentId: student.id,
+          status: { not: 'Menunggu' },
+          updatedAt: { gte: windowStart },
+        },
+        orderBy: { updatedAt: 'desc' },
+        take: 8,
+      }),
+      this.prisma.scheduleBooking.findMany({
+        where: { thesisStudentId: student.id, noShowAt: { gte: windowStart } },
+        include: { scheduleActivity: true },
+        orderBy: { noShowAt: 'desc' },
+        take: 8,
+      }),
+      this.prisma.scheduleBooking.findMany({
+        where: {
+          thesisStudentId: student.id,
+          noShowAt: null,
+          unfilledReminderSentAt: { gte: windowStart },
+        },
+        include: { scheduleActivity: true },
+        orderBy: { unfilledReminderSentAt: 'desc' },
+        take: 8,
+      }),
+      this.prisma.scheduleBooking.findMany({
+        where: {
+          thesisStudentId: student.id,
+          noShowAt: null,
+          filledReminderSentAt: { gte: windowStart },
+        },
+        include: { scheduleActivity: true },
+        orderBy: { filledReminderSentAt: 'desc' },
+        take: 8,
+      }),
+      student.email
+        ? this.prisma.thesisStudentRequest.findMany({
+            where: {
+              email: student.email,
+              status: 'Approved',
+              reviewedAt: { gte: windowStart },
+            },
+            orderBy: { reviewedAt: 'desc' },
+            take: 1,
+          })
+        : Promise.resolve([]),
+      this.prisma.plagiarismCheckRequest.findMany({
+        where: {
+          thesisStudentId: student.id,
+          status: { not: 'Menunggu' },
+          reviewedAt: { gte: windowStart },
+        },
+        orderBy: { reviewedAt: 'desc' },
+        take: 8,
+      }),
+    ]);
+
+    const noActivityItems =
+      student.lastNoActivityReminderAt &&
+      student.lastNoActivityReminderAt >= windowStart
+        ? [
+            {
+              id: `no-activity-${student.id}`,
+              kind: 'no_activity' as const,
+              title: 'Belum ada bimbingan tercatat',
+              message:
+                'Segera daftarkan jadwal bimbingan dan temui dosen pembimbing.',
+              occurredAt: student.lastNoActivityReminderAt.toISOString(),
+              link: '/dashboard-mahasiswa/jadwal',
+            },
+          ]
+        : [];
+
+    const items = [
+      ...reviewedProgress.map((entry) => ({
+        id: `progress-${entry.id}`,
+        kind: 'progress_reviewed' as const,
+        title: `Catatan dosen · ${entry.status}`,
+        message: entry.dosenNotes,
+        occurredAt: entry.updatedAt.toISOString(),
+        link: '/dashboard-mahasiswa/riwayat',
       })),
-    };
+      ...noActivityItems,
+      ...cancelledBookings.map((booking) => ({
+        id: `cancelled-${booking.id}`,
+        kind: 'booking_cancelled' as const,
+        title: 'Jadwal bimbingan dibatalkan otomatis',
+        message: `${booking.scheduleActivity.title} · ${dateLabel(booking.date)}`,
+        occurredAt: booking.noShowAt!.toISOString(),
+        link: '/dashboard-mahasiswa/jadwal',
+      })),
+      ...fillReminderBookings.map((booking) => ({
+        id: `fill-${booking.id}`,
+        kind: 'fill_reminder' as const,
+        title: 'Isi Riwayat Bimbingan sebelum jadwal kamu',
+        message: `${booking.scheduleActivity.title} · ${dateLabel(booking.date)}`,
+        occurredAt: booking.unfilledReminderSentAt!.toISOString(),
+        link: '/dashboard-mahasiswa/riwayat',
+      })),
+      ...sessionReminderBookings.map((booking) => ({
+        id: `session-${booking.id}`,
+        kind: 'session_reminder' as const,
+        title: 'Bimbingan kamu segera dimulai',
+        message: `${booking.scheduleActivity.title} · ${dateLabel(booking.date)}`,
+        occurredAt: booking.filledReminderSentAt!.toISOString(),
+        link: '/dashboard-mahasiswa/jadwal',
+      })),
+      ...approvedRequests.map((request) => ({
+        id: `request-approved-${request.id}`,
+        kind: 'registration_approved' as const,
+        title: 'Pendaftaran bimbingan kamu disetujui',
+        message: 'Kamu sekarang bisa mengakses Dashboard Mahasiswa sepenuhnya.',
+        occurredAt: request.reviewedAt!.toISOString(),
+        link: '/dashboard-mahasiswa',
+      })),
+      ...reviewedPlagiarism.map((check) => ({
+        id: `plagiarism-${check.id}`,
+        kind: 'plagiarism_reviewed' as const,
+        title: `Hasil cek plagiarisme · ${check.status}`,
+        message: check.dosenNotes,
+        occurredAt: check.reviewedAt!.toISOString(),
+        link: '/dashboard-mahasiswa/plagiarisme',
+      })),
+    ].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+
+    return { count: items.length, items };
   }
 
   /**

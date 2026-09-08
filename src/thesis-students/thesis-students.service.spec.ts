@@ -2,6 +2,8 @@ import { BadRequestException } from '@nestjs/common';
 import ExcelJS from 'exceljs';
 import { ThesisStudentsService } from './thesis-students.service';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 async function buildWorkbookBuffer(
   rows: string[][],
   headers: string[] = ['NIM', 'NAMA', 'Judul TA'],
@@ -38,6 +40,10 @@ describe('ThesisStudentsService', () => {
     },
     scheduleBooking: {
       findFirst: jest.fn(),
+      findMany: jest.fn(),
+    },
+    plagiarismCheckRequest: {
+      findMany: jest.fn(),
     },
     thesisDocument: {
       findMany: jest.fn(),
@@ -1451,6 +1457,185 @@ describe('ThesisStudentsService', () => {
       await expect(service.rejectRequest(request.id, {})).rejects.toThrow(
         'Permintaan ini sudah diproses sebelumnya.',
       );
+    });
+  });
+
+  describe('getMyNotifications', () => {
+    const student = {
+      id: 'stu-1',
+      nim: '121140104',
+      name: 'Agus',
+      email: 'agus@student.itera.ac.id',
+      lastNoActivityReminderAt: null as Date | null,
+    };
+
+    beforeEach(() => {
+      prisma.thesisStudent.findUnique.mockResolvedValue(student);
+      prisma.thesisProgress.findMany.mockResolvedValue([]);
+      prisma.scheduleBooking.findMany.mockResolvedValue([]);
+      prisma.thesisStudentRequest.findMany.mockResolvedValue([]);
+      prisma.plagiarismCheckRequest.findMany.mockResolvedValue([]);
+    });
+
+    it('returns an empty list when nothing recent happened', async () => {
+      const result = await service.getMyNotifications(student.email);
+      expect(result).toEqual({ count: 0, items: [] });
+    });
+
+    it('includes a reviewed progress entry', async () => {
+      prisma.thesisProgress.findMany.mockResolvedValue([
+        {
+          id: 'p1',
+          status: 'Selesai',
+          dosenNotes: 'Bagus',
+          updatedAt: new Date(),
+        },
+      ]);
+
+      const result = await service.getMyNotifications(student.email);
+
+      expect(result.count).toBe(1);
+      expect(result.items[0]).toEqual(
+        expect.objectContaining({ id: 'progress-p1', kind: 'progress_reviewed' }),
+      );
+    });
+
+    it('includes a fresh no-activity reminder', async () => {
+      prisma.thesisStudent.findUnique.mockResolvedValue({
+        ...student,
+        lastNoActivityReminderAt: new Date(),
+      });
+
+      const result = await service.getMyNotifications(student.email);
+
+      expect(result.items).toContainEqual(
+        expect.objectContaining({
+          id: `no-activity-${student.id}`,
+          kind: 'no_activity',
+        }),
+      );
+    });
+
+    it('ignores a stale no-activity reminder outside the 7-day window', async () => {
+      prisma.thesisStudent.findUnique.mockResolvedValue({
+        ...student,
+        lastNoActivityReminderAt: new Date(Date.now() - 30 * DAY_MS),
+      });
+
+      const result = await service.getMyNotifications(student.email);
+
+      expect(result.items).toEqual([]);
+    });
+
+    it('includes a cancelled (no-show) booking', async () => {
+      prisma.scheduleBooking.findMany.mockImplementation(({ where }) => {
+        if (where.noShowAt) {
+          return Promise.resolve([
+            {
+              id: 'b1',
+              date: new Date('2026-09-05T00:00:00.000Z'),
+              noShowAt: new Date(),
+              scheduleActivity: { title: 'Bimbingan Mingguan' },
+            },
+          ]);
+        }
+        return Promise.resolve([]);
+      });
+
+      const result = await service.getMyNotifications(student.email);
+
+      expect(result.items).toContainEqual(
+        expect.objectContaining({ id: 'cancelled-b1', kind: 'booking_cancelled' }),
+      );
+    });
+
+    it('includes a fill-riwayat (H-2) reminder', async () => {
+      prisma.scheduleBooking.findMany.mockImplementation(({ where }) => {
+        if (where.unfilledReminderSentAt) {
+          return Promise.resolve([
+            {
+              id: 'b2',
+              date: new Date('2026-09-05T00:00:00.000Z'),
+              unfilledReminderSentAt: new Date(),
+              scheduleActivity: { title: 'Bimbingan Mingguan' },
+            },
+          ]);
+        }
+        return Promise.resolve([]);
+      });
+
+      const result = await service.getMyNotifications(student.email);
+
+      expect(result.items).toContainEqual(
+        expect.objectContaining({ id: 'fill-b2', kind: 'fill_reminder' }),
+      );
+    });
+
+    it('includes a session-ready (H-1) reminder', async () => {
+      prisma.scheduleBooking.findMany.mockImplementation(({ where }) => {
+        if (where.filledReminderSentAt) {
+          return Promise.resolve([
+            {
+              id: 'b3',
+              date: new Date('2026-09-05T00:00:00.000Z'),
+              filledReminderSentAt: new Date(),
+              scheduleActivity: { title: 'Bimbingan Mingguan' },
+            },
+          ]);
+        }
+        return Promise.resolve([]);
+      });
+
+      const result = await service.getMyNotifications(student.email);
+
+      expect(result.items).toContainEqual(
+        expect.objectContaining({ id: 'session-b3', kind: 'session_reminder' }),
+      );
+    });
+
+    it('includes a recently approved registration request', async () => {
+      prisma.thesisStudentRequest.findMany.mockResolvedValue([
+        { id: 'req-1', reviewedAt: new Date() },
+      ]);
+
+      const result = await service.getMyNotifications(student.email);
+
+      expect(result.items).toContainEqual(
+        expect.objectContaining({
+          id: 'request-approved-req-1',
+          kind: 'registration_approved',
+        }),
+      );
+    });
+
+    it('includes a reviewed plagiarism check', async () => {
+      prisma.plagiarismCheckRequest.findMany.mockResolvedValue([
+        { id: 'chk-1', status: 'Disetujui', dosenNotes: null, reviewedAt: new Date() },
+      ]);
+
+      const result = await service.getMyNotifications(student.email);
+
+      expect(result.items).toContainEqual(
+        expect.objectContaining({ id: 'plagiarism-chk-1', kind: 'plagiarism_reviewed' }),
+      );
+    });
+
+    it('sorts every source together, most recent first', async () => {
+      const older = new Date(Date.now() - 2 * DAY_MS);
+      const newer = new Date(Date.now() - 1 * DAY_MS);
+      prisma.thesisProgress.findMany.mockResolvedValue([
+        { id: 'p1', status: 'Selesai', dosenNotes: null, updatedAt: older },
+      ]);
+      prisma.plagiarismCheckRequest.findMany.mockResolvedValue([
+        { id: 'chk-1', status: 'Disetujui', dosenNotes: null, reviewedAt: newer },
+      ]);
+
+      const result = await service.getMyNotifications(student.email);
+
+      expect(result.items.map((item) => item.id)).toEqual([
+        'plagiarism-chk-1',
+        'progress-p1',
+      ]);
     });
   });
 });

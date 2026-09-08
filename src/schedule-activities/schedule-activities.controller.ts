@@ -60,6 +60,12 @@ export class ScheduleActivitiesController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Get('admin/notifications/missing-quota')
+  getMissingQuotaAlerts() {
+    return this.service.getMissingQuotaAlerts();
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Get('admin/:id')
   findOneAny(@Param('id') id: string) {
     return this.service.findOneAny(id);
