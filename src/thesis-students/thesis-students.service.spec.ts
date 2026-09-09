@@ -1496,7 +1496,10 @@ describe('ThesisStudentsService', () => {
 
       expect(result.count).toBe(1);
       expect(result.items[0]).toEqual(
-        expect.objectContaining({ id: 'progress-p1', kind: 'progress_reviewed' }),
+        expect.objectContaining({
+          id: 'progress-p1',
+          kind: 'progress_reviewed',
+        }),
       );
     });
 
@@ -1545,7 +1548,10 @@ describe('ThesisStudentsService', () => {
       const result = await service.getMyNotifications(student.email);
 
       expect(result.items).toContainEqual(
-        expect.objectContaining({ id: 'cancelled-b1', kind: 'booking_cancelled' }),
+        expect.objectContaining({
+          id: 'cancelled-b1',
+          kind: 'booking_cancelled',
+        }),
       );
     });
 
@@ -1610,13 +1616,21 @@ describe('ThesisStudentsService', () => {
 
     it('includes a reviewed plagiarism check', async () => {
       prisma.plagiarismCheckRequest.findMany.mockResolvedValue([
-        { id: 'chk-1', status: 'Disetujui', dosenNotes: null, reviewedAt: new Date() },
+        {
+          id: 'chk-1',
+          status: 'Disetujui',
+          dosenNotes: null,
+          reviewedAt: new Date(),
+        },
       ]);
 
       const result = await service.getMyNotifications(student.email);
 
       expect(result.items).toContainEqual(
-        expect.objectContaining({ id: 'plagiarism-chk-1', kind: 'plagiarism_reviewed' }),
+        expect.objectContaining({
+          id: 'plagiarism-chk-1',
+          kind: 'plagiarism_reviewed',
+        }),
       );
     });
 
@@ -1627,7 +1641,12 @@ describe('ThesisStudentsService', () => {
         { id: 'p1', status: 'Selesai', dosenNotes: null, updatedAt: older },
       ]);
       prisma.plagiarismCheckRequest.findMany.mockResolvedValue([
-        { id: 'chk-1', status: 'Disetujui', dosenNotes: null, reviewedAt: newer },
+        {
+          id: 'chk-1',
+          status: 'Disetujui',
+          dosenNotes: null,
+          reviewedAt: newer,
+        },
       ]);
 
       const result = await service.getMyNotifications(student.email);

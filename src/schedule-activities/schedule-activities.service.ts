@@ -417,9 +417,10 @@ export class ScheduleActivitiesService {
       });
       if (!progress) continue;
 
-      const nextChapter = await this.thesisStudentsService.getNextChapterToPrepare(
-        booking.thesisStudentId,
-      );
+      const nextChapter =
+        await this.thesisStudentsService.getNextChapterToPrepare(
+          booking.thesisStudentId,
+        );
 
       await this.mailer.notifyStudentSessionReminder({
         to: student.email,
