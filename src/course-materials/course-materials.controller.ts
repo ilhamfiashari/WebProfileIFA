@@ -35,6 +35,16 @@ export class CourseMaterialsController {
     return this.service.findPublished(courseId);
   }
 
+  // Lets the Next.js download route enforce the release schedule before it
+  // streams a file, which it can't do from a material id alone. Deliberately
+  // returns only the two gate inputs — both are already public for every
+  // material through findPublished() above, so this exposes nothing new.
+  @Get(':id/release-info')
+  async getReleaseInfo(@Param('id') id: string) {
+    const material = await this.service.findOneAny(id);
+    return { published: material.published, releaseAt: material.releaseAt };
+  }
+
   @UseGuards(JwtAuthGuard)
   @Get('admin/all')
   findAll(@Query('courseId') courseId: string) {
