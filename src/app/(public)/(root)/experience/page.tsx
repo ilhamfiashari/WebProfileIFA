@@ -5,14 +5,17 @@ import PageContainer from "../../_components/common/page-container";
 import { pagesConfig } from "../../_config/pages";
 import { siteConfig } from "../../_config/site";
 import { assertMenuVisible } from "@/lib/menuGuard";
+import { getStaticPageMetadata } from "../../_lib/static-page-metadata";
 
-export const metadata: Metadata = {
-  title: pagesConfig.experience.metadata.title,
-  description: pagesConfig.experience.metadata.description,
-  alternates: {
-    canonical: `${siteConfig.url}/experience`,
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const seo = await getStaticPageMetadata("experience");
+  return {
+    ...seo,
+    alternates: {
+      canonical: `${siteConfig.url}/experience`,
+    },
+  };
+}
 
 export default async function ExperiencePage() {
   await assertMenuVisible("experience");

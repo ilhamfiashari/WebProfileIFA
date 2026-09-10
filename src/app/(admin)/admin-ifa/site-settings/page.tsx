@@ -1,13 +1,15 @@
 import Image from "next/image";
 
 import { getAdminToken, requireAdminUser } from "@/lib/adminAuth";
-import { getMenuVisibility } from "@/lib/adminApi";
+import { getCodeTheme, getMenuVisibility } from "@/lib/adminApi";
+import { CodeThemeCard } from "./CodeThemeCard";
 import { MenuVisibilityCard } from "./MenuVisibilityCard";
 
 export default async function SiteSettingsPage() {
   await requireAdminUser();
   const token = await getAdminToken();
   const visibility = token ? await getMenuVisibility(token) : {};
+  const codeTheme = token ? await getCodeTheme(token) : "github-dark";
 
   return (
     <div className="flex flex-col gap-6">
@@ -27,6 +29,7 @@ export default async function SiteSettingsPage() {
       </div>
 
       <MenuVisibilityCard initial={visibility} />
+      <CodeThemeCard initial={codeTheme} />
     </div>
   );
 }

@@ -5,11 +5,11 @@ import { Icons } from "../../_components/common/icons";
 import { ContactForm } from "../../_components/forms/contact-form";
 import { pagesConfig } from "../../_config/pages";
 import { assertMenuVisible } from "@/lib/menuGuard";
+import { getStaticPageMetadata } from "../../_lib/static-page-metadata";
 
-export const metadata: Metadata = {
-  title: pagesConfig.contact.metadata.title,
-  description: pagesConfig.contact.metadata.description,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return getStaticPageMetadata("contact");
+}
 
 export default async function ContactPage() {
   await assertMenuVisible("contact");

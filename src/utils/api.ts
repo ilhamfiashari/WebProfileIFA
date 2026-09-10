@@ -4,14 +4,31 @@ import { unstable_rethrow } from "next/navigation";
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
 
 type ApiPost = {
+  id: string;
   slug: string;
   title: string;
   summary: string;
   content: string;
   image: string | null;
-  tag: string | null;
+  tags: { name: string; slug: string }[];
+  categories: { name: string; slug: string }[];
+  seoTitle: string | null;
+  metaDescription: string | null;
   publishedAt: string | null;
   createdAt: string;
+  likeCount?: number;
+  likedByMe?: boolean;
+};
+
+export type ApiComment = {
+  id: string;
+  authorName: string | null;
+  authorPicture: string | null;
+  content: string;
+  createdAt: string;
+  // Only populated on top-level comments — nesting never goes past one
+  // level, so an item inside `replies` never has its own `replies`.
+  replies?: ApiComment[];
 };
 
 type ApiProject = {
@@ -30,16 +47,22 @@ export type Entry = {
   slug: string;
   content: string;
   metadata: {
+    postId?: string;
     title: string;
     subtitle?: string;
     publishedAt: string;
     summary: string;
     image?: string;
     images: string[];
-    tag?: string;
+    tags?: string[];
+    categories?: string[];
+    seoTitle?: string;
+    metaDescription?: string;
     team: { name: string; role: string; avatar: string; linkedIn: string }[];
     link?: string;
     category?: string;
+    likeCount?: number;
+    likedByMe?: boolean;
   };
 };
 
@@ -165,13 +188,19 @@ function toPostEntry(post: ApiPost): Entry {
     slug: post.slug,
     content: post.content,
     metadata: {
+      postId: post.id,
       title: post.title,
       publishedAt: post.publishedAt || post.createdAt,
       summary: post.summary,
       image: post.image || "",
       images: post.image ? [post.image] : [],
-      tag: post.tag || "",
+      tags: post.tags.map((t) => t.name),
+      categories: post.categories.map((c) => c.name),
+      seoTitle: post.seoTitle || "",
+      metaDescription: post.metaDescription || "",
       team: [],
+      likeCount: post.likeCount ?? 0,
+      likedByMe: post.likedByMe ?? false,
     },
   };
 }
@@ -198,9 +227,15 @@ export async function getBlogPosts(): Promise<Entry[]> {
   return (data || []).map(toPostEntry);
 }
 
-export async function getBlogPost(slug: string): Promise<Entry | null> {
-  const data = await apiFetch<ApiPost>(`/posts/${slug}`);
+export async function getBlogPost(slug: string, viewerEmail?: string): Promise<Entry | null> {
+  const query = viewerEmail ? `?viewerEmail=${encodeURIComponent(viewerEmail)}` : "";
+  const data = await apiFetch<ApiPost>(`/posts/${slug}${query}`);
   return data ? toPostEntry(data) : null;
+}
+
+export async function getPostComments(postId: string): Promise<ApiComment[]> {
+  const data = await apiFetch<ApiComment[]>(`/comments?postId=${encodeURIComponent(postId)}`);
+  return data || [];
 }
 
 export async function getWorkProjects(): Promise<Entry[]> {
@@ -315,6 +350,21 @@ export type ScheduleEventsResult = {
 export async function getMenuVisibility(): Promise<Record<string, boolean>> {
   const data = await apiFetch<Record<string, boolean>>("/site-settings/menu-visibility");
   return data || {};
+}
+
+/** Which Shiki theme blog code blocks render with — set in Site Settings. */
+export async function getCodeTheme(): Promise<string> {
+  const data = await apiFetch<{ theme: string }>("/site-settings/code-theme");
+  return data?.theme || "github-dark";
+}
+
+export type StaticPageSeoOverride = { pageKey: string; title: string | null; description: string | null };
+
+/** Admin-set title/description overrides for the static marketing pages —
+ * keyed by pagesConfig's page key. Missing entries just mean "no override". */
+export async function getStaticPageSeoOverrides(): Promise<Record<string, StaticPageSeoOverride>> {
+  const data = await apiFetch<StaticPageSeoOverride[]>("/site-settings/static-pages");
+  return Object.fromEntries((data || []).map((row) => [row.pageKey, row]));
 }
 
 export async function getScheduleEvents(

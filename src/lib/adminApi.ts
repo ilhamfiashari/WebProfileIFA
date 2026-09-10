@@ -9,9 +9,13 @@ export type AdminPost = {
   summary: string;
   content: string;
   image: string | null;
-  tag: string | null;
+  tags: { id: string; name: string; slug: string }[];
+  categories: { id: string; name: string; slug: string }[];
+  seoTitle: string | null;
+  metaDescription: string | null;
   published: boolean;
   publishedAt: string | null;
+  scheduledAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -526,5 +530,11 @@ export function getSiteUsersSummary(token: string) {
 export function getMenuVisibility(token: string) {
   return adminGet<Record<string, boolean>>(token, "/site-settings/menu-visibility").then(
     (r) => r ?? {},
+  );
+}
+
+export function getCodeTheme(token: string) {
+  return adminGet<{ theme: string }>(token, "/site-settings/code-theme").then(
+    (r) => r?.theme ?? "github-dark",
   );
 }

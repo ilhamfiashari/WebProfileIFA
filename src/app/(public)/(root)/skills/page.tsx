@@ -5,11 +5,11 @@ import SkillsCard from "../../_components/skills/skills-card";
 import { pagesConfig } from "../../_config/pages";
 import { getSkills } from "@/utils/api";
 import { assertMenuVisible } from "@/lib/menuGuard";
+import { getStaticPageMetadata } from "../../_lib/static-page-metadata";
 
-export const metadata: Metadata = {
-  title: pagesConfig.skills.metadata.title,
-  description: pagesConfig.skills.metadata.description,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return getStaticPageMetadata("skills");
+}
 
 export default async function SkillsPage() {
   await assertMenuVisible("skills");

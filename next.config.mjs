@@ -11,8 +11,9 @@ const csp = [
   "img-src 'self' data: https://lh3.googleusercontent.com",
   "font-src 'self' data:",
   "connect-src 'self'",
-  // Public pages embed Google Calendar and the office location from Google Maps.
-  "frame-src https://calendar.google.com https://www.google.com https://maps.google.com",
+  // Public pages embed Google Calendar, the office location from Google Maps,
+  // and YouTube videos inserted through the blog post editor.
+  "frame-src https://calendar.google.com https://www.google.com https://maps.google.com https://www.youtube-nocookie.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

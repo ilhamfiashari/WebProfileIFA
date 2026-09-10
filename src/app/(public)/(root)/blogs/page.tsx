@@ -6,22 +6,25 @@ import PageContainer from "../../_components/common/page-container";
 import { pagesConfig } from "../../_config/pages";
 import { siteConfig } from "../../_config/site";
 import { getAllBlogsMeta } from "../../_lib/blogs";
+import { getStaticPageMetadata } from "../../_lib/static-page-metadata";
 import { assertMenuVisible } from "@/lib/menuGuard";
 
-export const metadata: Metadata = {
-  title: pagesConfig.blogs.metadata.title,
-  description: pagesConfig.blogs.metadata.description,
-  alternates: {
-    canonical: `${siteConfig.url}/blogs`,
-  },
-  openGraph: {
-    title: `${pagesConfig.blogs.metadata.title} | ${siteConfig.name}`,
-    description: pagesConfig.blogs.metadata.description,
-    url: `${siteConfig.url}/blogs`,
-    siteName: siteConfig.name,
-    type: "website",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const seo = await getStaticPageMetadata("blogs");
+  return {
+    ...seo,
+    alternates: {
+      canonical: `${siteConfig.url}/blogs`,
+    },
+    openGraph: {
+      title: `${seo.title} | ${siteConfig.name}`,
+      description: seo.description,
+      url: `${siteConfig.url}/blogs`,
+      siteName: siteConfig.name,
+      type: "website",
+    },
+  };
+}
 
 export default async function BlogsPage() {
   await assertMenuVisible("blogs");

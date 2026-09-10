@@ -11,8 +11,13 @@ import { buttonVariants } from "../../../_components/ui/button";
 import { siteConfig } from "../../../_config/site";
 import { getBlogPost } from "../../../_lib/blogs";
 import { cn } from "../../../_lib/utils";
-import { CustomMDX } from "@/components/mdx";
+import { CustomMDXStatic } from "@/components/mdx-static";
 import { assertMenuVisible } from "@/lib/menuGuard";
+import { getCurrentUser } from "@/lib/userSession";
+import { getPostComments } from "@/utils/api";
+import { CommentSection } from "./_components/CommentSection";
+import { LikeButton } from "./_components/LikeButton";
+import { ShareButton } from "./_components/ShareButton";
 
 interface BlogPostPageProps {
   params: Promise<{ slug: string }>;
@@ -24,25 +29,27 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
   if (!post) return { title: "Blog Post Not Found" };
 
   const ogImage = post.coverImage ? post.coverImage : siteConfig.ogImage;
+  const title = post.seoTitle || post.title;
+  const description = post.metaDescription || post.description;
 
   return {
-    title: post.title,
-    description: post.description,
+    title,
+    description,
     authors: [{ name: siteConfig.authorName, url: siteConfig.url }],
     keywords: post.tags,
     alternates: {
       canonical: `${siteConfig.url}/blogs/${slug}`,
     },
     openGraph: {
-      title: post.title,
-      description: post.description,
+      title,
+      description,
       url: `${siteConfig.url}/blogs/${slug}`,
       siteName: siteConfig.name,
       type: "article",
       publishedTime: post.date,
       authors: [siteConfig.authorName],
       tags: post.tags,
-      images: [{ url: ogImage, width: 1200, height: 630, alt: post.title }],
+      images: [{ url: ogImage, width: 1200, height: 630, alt: title }],
     },
   };
 }
@@ -50,11 +57,14 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
 export default async function BlogPostPage({ params }: BlogPostPageProps) {
   await assertMenuVisible("blogs");
   const { slug } = await params;
-  const post = await getBlogPost(slug);
+  const user = await getCurrentUser();
+  const post = await getBlogPost(slug, user?.email);
 
   if (!post) {
     notFound();
   }
+
+  const comments = post.postId ? await getPostComments(post.postId) : [];
 
   const formattedDate = new Date(post.date).toLocaleDateString("en-US", {
     month: "long",
@@ -98,6 +108,14 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         <AnimatedSection direction="up">
           <header className="mb-8">
             <div className="flex flex-wrap gap-2 mb-4">
+              {post.categories.map((category) => (
+                <span
+                  key={category}
+                  className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-foreground/10 text-foreground border border-foreground/20"
+                >
+                  {category}
+                </span>
+              ))}
               {post.tags.map((tag) => (
                 <span
                   key={tag}
@@ -150,11 +168,21 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
 
         <AnimatedSection direction="up" delay={0.1}>
           <section className="blog-content">
-            <CustomMDX source={post.content} />
+            <CustomMDXStatic source={post.content} />
           </section>
         </AnimatedSection>
 
-        <AnimatedSection direction="up" delay={0.15} className="mt-16 pt-8 border-t border-border">
+        <AnimatedSection direction="up" delay={0.12} className="mt-10 flex items-center gap-3">
+          <LikeButton
+            slug={slug}
+            initialCount={post.likeCount}
+            initialLiked={post.likedByMe}
+            loggedIn={Boolean(user)}
+          />
+          <ShareButton url={`${siteConfig.url}/blogs/${slug}`} title={post.title} />
+        </AnimatedSection>
+
+        <AnimatedSection direction="up" delay={0.15} className="mt-10 pt-8 border-t border-border">
           <footer className="flex items-center justify-between">
             <Link href="/blogs" className={cn(buttonVariants({ variant: "outline" }), "rounded-lg gap-2")}>
               <Icons.chevronLeft className="w-4 h-4" />
@@ -164,6 +192,10 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
               Written by <span className="font-medium text-foreground">{siteConfig.authorName}</span>
             </div>
           </footer>
+        </AnimatedSection>
+
+        <AnimatedSection direction="up" delay={0.18}>
+          <CommentSection postId={post.postId} initialComments={comments} loggedIn={Boolean(user)} />
         </AnimatedSection>
       </article>
     </ClientPageWrapper>

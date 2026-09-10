@@ -6,12 +6,18 @@ export interface BlogMeta {
   date: string;
   description: string;
   tags: string[];
+  categories: string[];
+  seoTitle?: string;
+  metaDescription?: string;
   coverImage?: string;
   readingTime: number;
 }
 
 export interface BlogPost extends BlogMeta {
   content: string;
+  postId?: string;
+  likeCount: number;
+  likedByMe: boolean;
 }
 
 function estimateReadingTime(content: string): number {
@@ -26,7 +32,10 @@ function toBlogMeta(entry: Entry): BlogMeta {
     title: entry.metadata.title,
     date: entry.metadata.publishedAt,
     description: entry.metadata.summary,
-    tags: entry.metadata.tag ? [entry.metadata.tag] : [],
+    tags: entry.metadata.tags ?? [],
+    categories: entry.metadata.categories ?? [],
+    seoTitle: entry.metadata.seoTitle || undefined,
+    metaDescription: entry.metadata.metaDescription || undefined,
     coverImage: entry.metadata.image,
     readingTime: estimateReadingTime(entry.content),
   };
@@ -37,10 +46,16 @@ export async function getAllBlogsMeta(): Promise<BlogMeta[]> {
   return posts.map(toBlogMeta).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 }
 
-export async function getBlogPost(slug: string): Promise<BlogPost | null> {
-  const entry = await fetchBlogPost(slug);
+export async function getBlogPost(slug: string, viewerEmail?: string): Promise<BlogPost | null> {
+  const entry = await fetchBlogPost(slug, viewerEmail);
   if (!entry) return null;
-  return { ...toBlogMeta(entry), content: entry.content };
+  return {
+    ...toBlogMeta(entry),
+    content: entry.content,
+    postId: entry.metadata.postId,
+    likeCount: entry.metadata.likeCount ?? 0,
+    likedByMe: entry.metadata.likedByMe ?? false,
+  };
 }
 
 export async function getFeaturedBlogs(): Promise<BlogMeta[]> {

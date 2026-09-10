@@ -6,11 +6,11 @@ import PageContainer from "../../_components/common/page-container";
 import { pagesConfig } from "../../_config/pages";
 import { getEducation } from "@/utils/api";
 import { assertMenuVisible } from "@/lib/menuGuard";
+import { getStaticPageMetadata } from "../../_lib/static-page-metadata";
 
-export const metadata: Metadata = {
-  title: pagesConfig.education.metadata.title,
-  description: pagesConfig.education.metadata.description,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return getStaticPageMetadata("education");
+}
 
 export default async function EducationPage() {
   await assertMenuVisible("education");

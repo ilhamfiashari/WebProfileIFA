@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, ClipboardCheck, Info } from "lucide-react";
+import { BellRing, ClipboardCheck, Info, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Dropdown } from "@/components/ui/dropdown/Dropdown";
@@ -66,10 +66,20 @@ type InfoItem = {
   occurredAt: string;
 };
 
+type PendingComment = {
+  id: string;
+  authorName: string | null;
+  authorEmail: string;
+  content: string;
+  createdAt: string;
+  post: { title: string; slug: string };
+};
+
 const POLL_INTERVAL_MS = 60_000;
 const SEEN_BOOKINGS_KEY = "admin-notif-seen-bookings";
 const SEEN_REVIEWS_KEY = "admin-notif-seen-reviews";
 const SEEN_INFO_KEY = "admin-notif-seen-info";
+const SEEN_COMMENTS_KEY = "admin-notif-seen-comments";
 
 function loadSeenIds(key: string): Set<string> {
   try {
@@ -114,18 +124,42 @@ const bellButtonClass =
 export function NotificationBells() {
   const [summary, setSummary] = useState<NotificationsSummary | null>(null);
   const [infoItems, setInfoItems] = useState<InfoItem[]>([]);
+  const [pendingComments, setPendingComments] = useState<PendingComment[]>([]);
   const [openBookings, setOpenBookings] = useState(false);
   const [openReviews, setOpenReviews] = useState(false);
   const [openInfo, setOpenInfo] = useState(false);
+  const [openComments, setOpenComments] = useState(false);
   const [seenBookingIds, setSeenBookingIds] = useState<Set<string>>(new Set());
   const [seenReviewIds, setSeenReviewIds] = useState<Set<string>>(new Set());
   const [seenInfoIds, setSeenInfoIds] = useState<Set<string>>(new Set());
+  const [seenCommentIds, setSeenCommentIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     // localStorage isn't available during SSR, so seed these client-side.
     setSeenBookingIds(loadSeenIds(SEEN_BOOKINGS_KEY));
     setSeenReviewIds(loadSeenIds(SEEN_REVIEWS_KEY));
     setSeenInfoIds(loadSeenIds(SEEN_INFO_KEY));
+    setSeenCommentIds(loadSeenIds(SEEN_COMMENTS_KEY));
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const res = await fetch("/api/admin/comments?status=Pending", { cache: "no-store" });
+        if (!res.ok) return;
+        const data: PendingComment[] = await res.json();
+        if (!cancelled) setPendingComments(data);
+      } catch {
+        // Silently skip — the bell just stays at its last known state.
+      }
+    };
+    load();
+    const interval = setInterval(load, POLL_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
   }, []);
 
   useEffect(() => {
@@ -217,12 +251,14 @@ export function NotificationBells() {
   const unseenBookings = bookingRequests.filter((item) => !seenBookingIds.has(item.id)).length;
   const unseenReviews = pendingReviews.filter((item) => !seenReviewIds.has(item.id)).length;
   const unseenInfo = infoItems.filter((item) => !seenInfoIds.has(item.id)).length;
+  const unseenComments = pendingComments.filter((item) => !seenCommentIds.has(item.id)).length;
 
   const toggleBookings = () => {
     const opening = !openBookings;
     setOpenBookings(opening);
     setOpenReviews(false);
     setOpenInfo(false);
+    setOpenComments(false);
     if (opening && bookingRequests.length > 0) {
       const next = new Set(seenBookingIds);
       bookingRequests.forEach((item) => next.add(item.id));
@@ -236,6 +272,7 @@ export function NotificationBells() {
     setOpenReviews(opening);
     setOpenBookings(false);
     setOpenInfo(false);
+    setOpenComments(false);
     if (opening && pendingReviews.length > 0) {
       const next = new Set(seenReviewIds);
       pendingReviews.forEach((item) => next.add(item.id));
@@ -249,11 +286,26 @@ export function NotificationBells() {
     setOpenInfo(opening);
     setOpenBookings(false);
     setOpenReviews(false);
+    setOpenComments(false);
     if (opening && infoItems.length > 0) {
       const next = new Set(seenInfoIds);
       infoItems.forEach((item) => next.add(item.id));
       setSeenInfoIds(next);
       saveSeenIds(SEEN_INFO_KEY, next);
+    }
+  };
+
+  const toggleComments = () => {
+    const opening = !openComments;
+    setOpenComments(opening);
+    setOpenBookings(false);
+    setOpenReviews(false);
+    setOpenInfo(false);
+    if (opening && pendingComments.length > 0) {
+      const next = new Set(seenCommentIds);
+      pendingComments.forEach((item) => next.add(item.id));
+      setSeenCommentIds(next);
+      saveSeenIds(SEEN_COMMENTS_KEY, next);
     }
   };
 
@@ -390,6 +442,52 @@ export function NotificationBells() {
                     <span className="text-xs text-gray-500 dark:text-gray-400">
                       {item.message}
                     </span>
+                  </Link>
+                </li>
+              ))
+            )}
+          </ul>
+        </Dropdown>
+      </div>
+
+      <div className="relative">
+        <button
+          type="button"
+          onClick={toggleComments}
+          aria-label={`Komentar blog menunggu moderasi (${unseenComments} baru)`}
+          title="Komentar blog menunggu moderasi"
+          className={bellButtonClass}
+        >
+          <MessageSquare className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.75} />
+          <Badge count={unseenComments} />
+        </button>
+        <Dropdown isOpen={openComments} onClose={() => setOpenComments(false)} className="w-80 p-2">
+          <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800">
+            <p className="text-sm font-medium text-gray-800 dark:text-white/90">
+              Komentar menunggu moderasi
+            </p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Komentar blog baru</p>
+          </div>
+          <ul className="flex max-h-80 flex-col gap-0.5 overflow-y-auto pt-2">
+            {pendingComments.length === 0 ? (
+              <li className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
+                Tidak ada komentar menunggu moderasi.
+              </li>
+            ) : (
+              pendingComments.map((item) => (
+                <li key={item.id}>
+                  <Link
+                    href="/admin-ifa/comments"
+                    onClick={() => setOpenComments(false)}
+                    className="flex flex-col gap-0.5 rounded-lg px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-white/5"
+                  >
+                    <span className="font-medium text-gray-800 dark:text-white/90">
+                      {item.authorName || item.authorEmail}
+                    </span>
+                    <span className="line-clamp-1 text-xs text-gray-500 dark:text-gray-400">
+                      {item.content}
+                    </span>
+                    <span className="text-xs text-gray-400">{item.post.title}</span>
                   </Link>
                 </li>
               ))

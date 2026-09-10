@@ -21,7 +21,16 @@ type Item = {
   published: boolean;
   updatedAt: string;
   category?: string | null;
+  scheduledAt?: string | null;
 };
+
+function statusBadge(item: Item) {
+  if (item.published) return { label: "Published", color: "success" as const };
+  if (item.scheduledAt && new Date(item.scheduledAt) > new Date()) {
+    return { label: "Scheduled", color: "info" as const };
+  }
+  return { label: "Draft", color: "warning" as const };
+}
 
 const SORTS: AdminSortOption<Item>[] = [
   {
@@ -123,8 +132,8 @@ export function ContentTable({ kind, items }: { kind: "posts" | "projects"; item
                   )}
                 </TableCell>
                 <TableCell className="px-5 py-4">
-                  <Badge size="sm" color={item.published ? "success" : "warning"}>
-                    {item.published ? "Published" : "Draft"}
+                  <Badge size="sm" color={statusBadge(item).color}>
+                    {statusBadge(item).label}
                   </Badge>
                 </TableCell>
                 <TableCell className="px-5 py-4 text-sm text-gray-500 dark:text-gray-400">

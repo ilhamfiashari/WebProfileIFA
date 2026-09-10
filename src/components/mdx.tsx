@@ -16,6 +16,25 @@ function safeHref(href: string | undefined): string | null {
   }
 }
 
+const YOUTUBE_URL_RE = /^https:\/\/(www\.)?(youtube\.com\/watch\?v=([\w-]+)|youtu\.be\/([\w-]+))/i;
+
+function youtubeEmbedId(href: string): string | null {
+  const match = href.match(YOUTUBE_URL_RE);
+  if (!match) return null;
+  return match[3] || match[4] || null;
+}
+
+function isBareLinkParagraph(children: ReactNode): string | null {
+  const items = React.Children.toArray(children);
+  if (items.length !== 1) return null;
+  const only = items[0];
+  if (!React.isValidElement<{ href?: string; children?: ReactNode }>(only)) return null;
+  if (only.type !== CustomLink) return null;
+  const childText = React.Children.toArray(only.props.children).join("");
+  if (childText !== only.props.href) return null;
+  return only.props.href ?? null;
+}
+
 function CustomLink({ href, children, ...props }: React.ComponentPropsWithoutRef<"a">) {
   const sanitizedHref = safeHref(href);
   if (!sanitizedHref) return <span>{children}</span>;
@@ -30,6 +49,25 @@ function CustomLink({ href, children, ...props }: React.ComponentPropsWithoutRef
       {children}
     </a>
   );
+}
+
+function CustomParagraph({ children, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
+  const bareLink = isBareLinkParagraph(children);
+  const videoId = bareLink ? youtubeEmbedId(bareLink) : null;
+  if (videoId) {
+    return (
+      <span className="relative my-6 block aspect-video w-full overflow-hidden rounded-lg">
+        <iframe
+          src={`https://www.youtube-nocookie.com/embed/${videoId}`}
+          title="YouTube video"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowFullScreen
+          className="absolute inset-0 h-full w-full"
+        />
+      </span>
+    );
+  }
+  return <p {...props}>{children}</p>;
 }
 
 function createImage({ alt, src }: React.ComponentPropsWithoutRef<"img">) {
@@ -70,7 +108,10 @@ function createHeading(as: "h1" | "h2" | "h3" | "h4" | "h5" | "h6") {
   return Heading;
 }
 
-const components: Components = {
+// Exported so the Shiki-highlighted server renderer (mdx-static.tsx) can
+// reuse the exact same link/image/heading/table safety and styling rules —
+// only the code-block rendering differs between the two.
+export const mdxComponents: Components = {
   h1: createHeading("h1"),
   h2: createHeading("h2"),
   h3: createHeading("h3"),
@@ -79,11 +120,24 @@ const components: Components = {
   h6: createHeading("h6"),
   img: createImage,
   a: CustomLink,
+  p: CustomParagraph,
+  table: (props) => (
+    <div className="my-6 overflow-x-auto">
+      <table className="w-full border-collapse text-sm" {...props} />
+    </div>
+  ),
+  th: (props) => (
+    <th
+      className="border border-gray-200 bg-gray-50 px-3 py-2 text-left font-semibold dark:border-gray-800 dark:bg-white/5"
+      {...props}
+    />
+  ),
+  td: (props) => <td className="border border-gray-200 px-3 py-2 dark:border-gray-800" {...props} />,
 };
 
 export function CustomMDX({ source }: { source: string }) {
   return (
-    <Markdown remarkPlugins={[remarkGfm]} skipHtml components={components}>
+    <Markdown remarkPlugins={[remarkGfm]} skipHtml components={mdxComponents}>
       {source}
     </Markdown>
   );

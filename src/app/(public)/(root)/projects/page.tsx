@@ -4,11 +4,11 @@ import { Icons } from "../../_components/common/icons";
 import PageContainer from "../../_components/common/page-container";
 import { pagesConfig } from "../../_config/pages";
 import { assertMenuVisible } from "@/lib/menuGuard";
+import { getStaticPageMetadata } from "../../_lib/static-page-metadata";
 
-export const metadata: Metadata = {
-  title: pagesConfig.projects.metadata.title,
-  description: pagesConfig.projects.metadata.description,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return getStaticPageMetadata("projects");
+}
 
 export default async function ProjectsPage() {
   await assertMenuVisible("projects");

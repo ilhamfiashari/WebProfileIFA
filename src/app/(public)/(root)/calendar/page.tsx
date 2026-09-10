@@ -10,11 +10,11 @@ import { Icons } from "../../_components/common/icons";
 import PageContainer from "../../_components/common/page-container";
 import { pagesConfig } from "../../_config/pages";
 import { assertMenuVisible } from "@/lib/menuGuard";
+import { getStaticPageMetadata } from "../../_lib/static-page-metadata";
 
-export const metadata: Metadata = {
-  title: pagesConfig.calendar.metadata.title,
-  description: pagesConfig.calendar.metadata.description,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return getStaticPageMetadata("calendar");
+}
 
 type CalendarPageProps = {
   searchParams: Promise<{ month?: string }>;

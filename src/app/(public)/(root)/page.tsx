@@ -28,15 +28,18 @@ import { isMenuVisible } from "../_config/routes";
 import { pagesConfig } from "../_config/pages";
 import { siteConfig } from "../_config/site";
 import { getFeaturedBlogs } from "../_lib/blogs";
+import { getStaticPageMetadata } from "../_lib/static-page-metadata";
 import { cn } from "../_lib/utils";
 
-export const metadata: Metadata = {
-  title: pagesConfig.home.metadata.title,
-  description: pagesConfig.home.metadata.description,
-  alternates: {
-    canonical: siteConfig.url,
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const seo = await getStaticPageMetadata("home");
+  return {
+    ...seo,
+    alternates: {
+      canonical: siteConfig.url,
+    },
+  };
+}
 
 function SectionHeading({ title, description }: { title: string; description: string }) {
   return (
