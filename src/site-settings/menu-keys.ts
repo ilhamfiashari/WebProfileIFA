@@ -5,6 +5,7 @@ export const MENU_KEYS = [
   'education',
   'courses',
   'calendar',
+  'supervision',
   'skills',
   'projects',
   'blogs',
