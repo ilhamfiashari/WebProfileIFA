@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { assertMenuVisible } from "@/lib/menuGuard";
 import { getCurrentUser } from "@/lib/userSession";
 import { getMyThesisProfile } from "@/utils/api";
 import { Icons } from "../_components/common/icons";
@@ -18,6 +19,7 @@ export default async function DashboardMahasiswaLayout({
 }: {
   children: React.ReactNode;
 }) {
+  await assertMenuVisible("supervision");
   const user = await getCurrentUser();
 
   if (!user) {

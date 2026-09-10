@@ -18,6 +18,11 @@ export const routesConfig = {
       key: "calendar",
     },
     {
+      title: "Supervision Monitoring",
+      href: "/dashboard-mahasiswa",
+      key: "supervision",
+    },
+    {
       title: "Interest",
       href: "/skills",
       key: "skills",

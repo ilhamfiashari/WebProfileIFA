@@ -10,6 +10,7 @@ const MENU_ITEMS: { key: string; label: string; group: string }[] = [
   { key: "education", label: "Education", group: "Menu utama" },
   { key: "courses", label: "Course", group: "Menu utama" },
   { key: "calendar", label: "Calendar", group: "Menu utama" },
+  { key: "supervision", label: "Supervision Monitoring", group: "Menu utama" },
   { key: "skills", label: "Interest", group: "Menu utama" },
   { key: "projects", label: "Projects", group: "Menu utama" },
   { key: "blogs", label: "Blogs", group: "Menu utama" },
