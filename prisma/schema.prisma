@@ -11,17 +11,78 @@ datasource db {
 }
 
 model Post {
-  id          String    @id @default(cuid())
-  slug        String    @unique
-  title       String
-  summary     String
-  content     String
-  image       String?
-  tag         String?
-  published   Boolean   @default(false)
-  publishedAt DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id              String    @id @default(cuid())
+  slug            String    @unique
+  title           String
+  summary         String
+  content         String
+  image           String?
+  tags            Tag[]
+  categories      Category[]
+  seoTitle        String?
+  metaDescription String?
+  published       Boolean   @default(false)
+  publishedAt     DateTime?
+  // Set when the admin picks "Scheduled" status; the sweep in
+  // PostsService flips published to true once this is due. Left set after
+  // publishing too, so it stays visible as "what was originally scheduled".
+  scheduledAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  comments        Comment[]
+  likes           PostLike[]
+}
+
+model Comment {
+  id            String    @id @default(cuid())
+  postId        String
+  post          Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  // Always a top-level comment's id, never another reply's — the service
+  // flattens reply-to-a-reply onto the original parent, so nesting never
+  // goes past one level (comment -> reply).
+  parentId      String?
+  parent        Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies       Comment[] @relation("CommentReplies")
+  authorEmail   String
+  authorName    String?
+  authorPicture String?
+  content       String
+  status        String    @default("Pending") // "Pending" | "Approved" | "Spam"
+  createdAt     DateTime  @default(now())
+
+  @@index([postId, status])
+  @@index([parentId, status])
+}
+
+model PostLike {
+  id        String   @id @default(cuid())
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userEmail String
+  createdAt DateTime @default(now())
+
+  @@unique([postId, userEmail])
+}
+
+model Category {
+  id          String     @id @default(cuid())
+  name        String
+  slug        String     @unique
+  description String?
+  parentId    String?
+  parent      Category?  @relation("CategoryChildren", fields: [parentId], references: [id], onDelete: SetNull)
+  children    Category[] @relation("CategoryChildren")
+  posts       Post[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Tag {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  posts     Post[]
+  createdAt DateTime @default(now())
 }
 
 model Project {
@@ -33,10 +94,19 @@ model Project {
   image       String?
   link        String?
   category    String?
+  seoTitle        String?
+  metaDescription String?
   published   Boolean   @default(false)
   publishedAt DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+}
+
+model StaticPageSeo {
+  pageKey     String   @id
+  title       String?
+  description String?
+  updatedAt   DateTime @updatedAt
 }
 
 model Education {
@@ -301,6 +371,14 @@ model SiteMenuVisibility {
   id        String   @id @default(cuid())
   key       String   @unique
   visible   Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+}
+
+// Generic single-value site settings (e.g. the blog code-block theme) that
+// don't warrant their own dedicated table.
+model SiteSetting {
+  key       String   @id
+  value     String
   updatedAt DateTime @updatedAt
 }
 

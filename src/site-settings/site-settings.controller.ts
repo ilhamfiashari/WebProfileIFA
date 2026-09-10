@@ -1,6 +1,9 @@
-import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { UpdateCodeThemeDto } from './dto/update-code-theme.dto';
 import { UpdateMenuVisibilityDto } from './dto/update-menu-visibility.dto';
+import { UpdateSeoDefaultsDto } from './dto/update-seo-defaults.dto';
+import { UpdateStaticPageSeoDto } from './dto/update-static-page-seo.dto';
 import { SiteSettingsService } from './site-settings.service';
 
 @Controller('site-settings')
@@ -18,5 +21,51 @@ export class SiteSettingsController {
   @Patch('menu-visibility')
   updateMenuVisibility(@Body() dto: UpdateMenuVisibilityDto) {
     return this.service.setMenuVisibility(dto.key, dto.visible);
+  }
+
+  // Public: the blog post renderer reads this, unauthenticated, to pick
+  // which Shiki theme to highlight code blocks with.
+  @Get('code-theme')
+  async getCodeTheme() {
+    return { theme: await this.service.getCodeTheme() };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('code-theme')
+  async updateCodeTheme(@Body() dto: UpdateCodeThemeDto) {
+    return { theme: await this.service.setCodeTheme(dto.theme) };
+  }
+
+  // Public: the "Template Meta Default" fallback values, read by static page
+  // metadata and (when schemaEnabled) the JSON-LD injected on blog posts.
+  @Get('seo-defaults')
+  getSeoDefaults() {
+    return this.service.getSeoDefaults();
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('seo-defaults')
+  updateSeoDefaults(@Body() dto: UpdateSeoDefaultsDto) {
+    return this.service.setSeoDefaults(dto);
+  }
+
+  // Public: every static page's generateMetadata() reads this to know
+  // whether an admin-set override exists before falling back to pagesConfig.
+  @Get('static-pages')
+  getStaticPageOverrides() {
+    return this.service.getStaticPageOverrides();
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('static-pages/:pageKey')
+  updateStaticPageOverride(
+    @Param('pageKey') pageKey: string,
+    @Body() dto: UpdateStaticPageSeoDto,
+  ) {
+    return this.service.setStaticPageOverride(
+      pageKey,
+      dto.title,
+      dto.description,
+    );
   }
 }

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync } from 'fs';
+import { existsSync, mkdirSync, readdirSync, statSync } from 'fs';
 import { join } from 'path';
 
 // Persists outside `dist/` and outside git (see .gitignore) so uploaded
@@ -41,4 +41,25 @@ export function contentTypeForFilename(filename: string): string | null {
 // plain identifier check is enough to rule out path traversal when serving.
 export function isSafeImageFilename(filename: string): boolean {
   return /^[a-z0-9-]+\.(png|jpe?g)$/i.test(filename);
+}
+
+export type ImageUploadEntry = {
+  filename: string;
+  url: string;
+  uploadedAt: string;
+};
+
+// Powers the admin "Pilih dari Media" picker — a plain directory listing,
+// since uploads are never recorded anywhere else (see IMAGE_UPLOAD_DIR).
+export function listImageUploads(): ImageUploadEntry[] {
+  if (!existsSync(IMAGE_UPLOAD_DIR)) return [];
+
+  return readdirSync(IMAGE_UPLOAD_DIR)
+    .filter(isSafeImageFilename)
+    .map((filename) => ({
+      filename,
+      url: `/uploads/image/${filename}`,
+      uploadedAt: statSync(imageFilePath(filename)).mtime.toISOString(),
+    }))
+    .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
 }

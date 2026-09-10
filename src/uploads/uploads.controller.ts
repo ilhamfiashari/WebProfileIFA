@@ -22,6 +22,7 @@ import {
   extensionForMimetype,
   imageFilePath,
   isSafeImageFilename,
+  listImageUploads,
 } from './image-storage';
 
 const MAX_IMAGE_BYTES = 1024 * 1024;
@@ -47,6 +48,13 @@ export class UploadsController {
     writeFileSync(imageFilePath(filename), file.buffer);
 
     return { url: `/uploads/image/${filename}` };
+  }
+
+  // Admin-only media library listing, backing the "Pilih dari Media" picker.
+  @UseGuards(JwtAuthGuard)
+  @Get('images')
+  listImages() {
+    return listImageUploads();
   }
 
   // Not guarded: uploaded images are public site content (course covers,

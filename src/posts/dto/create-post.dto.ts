@@ -1,5 +1,8 @@
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
+  IsDateString,
   IsOptional,
   IsString,
   Matches,
@@ -34,12 +37,38 @@ export class CreatePostDto {
   @MaxLength(2048)
   image?: string;
 
+  // Free-form tag names, created on the fly if they don't exist yet.
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @MaxLength(100, { each: true })
+  tagNames?: string[];
+
+  // Ids of existing Category rows — picked from a fixed list, not free text.
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  categoryIds?: string[];
+
   @IsOptional()
   @IsString()
-  @MaxLength(100)
-  tag?: string;
+  @MaxLength(60)
+  seoTitle?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  metaDescription?: string;
 
   @IsOptional()
   @IsBoolean()
   published?: boolean;
+
+  // null explicitly clears a previously-set schedule (e.g. switching a post
+  // back to Draft); omitting the field entirely leaves it untouched.
+  @IsOptional()
+  @IsDateString()
+  scheduledAt?: string | null;
 }

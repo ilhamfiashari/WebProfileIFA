@@ -23,6 +23,10 @@ import { ThesisStudentsModule } from './thesis-students/thesis-students.module';
 import { FeedbackReportsModule } from './feedback-reports/feedback-reports.module';
 import { SiteSettingsModule } from './site-settings/site-settings.module';
 import { PlagiarismChecksModule } from './plagiarism-checks/plagiarism-checks.module';
+import { CategoriesModule } from './categories/categories.module';
+import { TagsModule } from './tags/tags.module';
+import { CommentsModule } from './comments/comments.module';
+import { SeoModule } from './seo/seo.module';
 
 @Module({
   imports: [
@@ -47,6 +51,10 @@ import { PlagiarismChecksModule } from './plagiarism-checks/plagiarism-checks.mo
     FeedbackReportsModule,
     SiteSettingsModule,
     PlagiarismChecksModule,
+    CategoriesModule,
+    TagsModule,
+    CommentsModule,
+    SeoModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

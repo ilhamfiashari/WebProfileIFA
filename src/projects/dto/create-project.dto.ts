@@ -47,6 +47,16 @@ export class CreateProjectDto {
   category?: string;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  seoTitle?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  metaDescription?: string;
+
+  @IsOptional()
   @IsBoolean()
   published?: boolean;
 }
