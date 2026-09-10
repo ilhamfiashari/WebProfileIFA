@@ -17,7 +17,7 @@ const AppHeader: React.FC<{ username: string }> = ({ username }) => {
   };
 
   return (
-    <header className="sticky top-0 flex w-full items-center border-b border-gray-200 bg-white z-99999 dark:border-gray-800 dark:bg-gray-900">
+    <header className="sticky top-0 flex h-admin-header w-full items-center border-b border-gray-200 bg-white z-99999 lg:h-auto dark:border-gray-800 dark:bg-gray-900">
       <div className="flex w-full items-center justify-between px-3 py-3 sm:gap-4 lg:px-6 lg:py-4">
         <button
           className="flex items-center justify-center w-10 h-10 text-gray-500 border-gray-200 rounded-lg dark:border-gray-800 dark:text-gray-400 lg:h-11 lg:w-11 lg:border"

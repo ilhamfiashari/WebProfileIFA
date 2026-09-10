@@ -3,6 +3,11 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
+  /* Mobile header height. The mobile sidebar is `fixed` and offsets itself by
+     exactly this much, so both must read the same value — hardcoding it in each
+     place let them drift apart and opened a gap under the header. */
+  --spacing-admin-header: 65px;
+
   --font-*: initial;
   --font-outfit: Outfit, sans-serif;
 
