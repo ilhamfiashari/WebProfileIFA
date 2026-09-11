@@ -53,7 +53,8 @@ export default async function DashboardMahasiswaLayout({
           </p>
         </div>
         <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600 dark:border-red-900 dark:bg-red-950">
-          {error || "Email kamu belum terdaftar sebagai mahasiswa bimbingan. Hubungi dosen pembimbing untuk didaftarkan terlebih dahulu."}
+          {error ||
+            "Email kamu belum terdaftar sebagai mahasiswa bimbingan. Ajukan sebagai mahasiswa bimbingan melalui tombol di bawah ini."}
         </p>
         <div className="mt-4">
           <RegistrationRequestDialog email={user.email} />
