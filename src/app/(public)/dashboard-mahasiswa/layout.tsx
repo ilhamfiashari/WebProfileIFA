@@ -38,6 +38,12 @@ export default async function DashboardMahasiswaLayout({
           <Icons.gmail className="h-4 w-4" />
           Login dengan Gmail
         </a>
+        <Link
+          href="/"
+          className="mt-4 inline-block text-sm font-semibold text-primary hover:underline"
+        >
+          ← Kembali ke situs
+        </Link>
       </AuthGateShell>
     );
   }
