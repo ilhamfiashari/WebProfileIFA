@@ -251,7 +251,7 @@ export class ThesisStudentsService {
     if (linked) return linked;
 
     throw new BadRequestException(
-      'Email kamu belum terdaftar sebagai mahasiswa bimbingan. Hubungi dosen pembimbing untuk didaftarkan terlebih dahulu.',
+      'Email kamu belum terdaftar sebagai mahasiswa bimbingan. Ajukan sebagai mahasiswa bimbingan melalui tombol di bawah ini.',
     );
   }
 
