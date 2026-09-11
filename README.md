@@ -2,7 +2,7 @@
 
 Personal portfolio website for Ilham Firman Ashari, Informatics lecturer at Institut Teknologi Sumatera (ITERA). Built with Next.js (App Router), with dynamic content served by a companion [NestJS backend](../WebProfileIFA-Backend) via SQLite/Prisma, a Google-authenticated thesis-supervision (bimbingan) portal for his advisees, and a password/Google-authenticated admin panel for managing all of it.
 
-## Stack
+## Stack 
 
 - **Framework:** Next.js 16 (App Router, Turbopack). Route interception/redirects run in `src/proxy.ts` — Next 16's renamed `middleware.ts` (same API, new file/export name).
 - **Styling:** Tailwind CSS v4, with two independent hand-rolled theme systems (not the `next-themes` package) - the public site (`(public)/public.css`) and the admin panel (`(admin)/admin.css`) each expose their own light/dark/retro/cyberpunk/paper/aurora/synthwave switcher, sharing the theme *names* but not the CSS variables, so each side can be reskinned independently
