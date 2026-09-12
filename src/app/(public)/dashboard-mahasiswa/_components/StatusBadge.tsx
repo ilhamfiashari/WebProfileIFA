@@ -16,7 +16,7 @@ export const PROGRESS_STATUS_STYLES: Record<string, { badge: string; dot: string
 export function StatusBadge({ status }: { status: string }) {
   const style = PROGRESS_STATUS_STYLES[status] ?? PROGRESS_STATUS_STYLES.Menunggu;
   return (
-    <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${style.badge}`}>
+    <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${style.badge}`}>
       {status}
     </span>
   );
