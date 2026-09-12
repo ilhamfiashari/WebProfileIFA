@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Res,
   UploadedFile,
   UseGuards,
@@ -65,6 +66,32 @@ export class FeedbackReportsController {
       );
     }
     return this.service.create(dto, file);
+  }
+
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('me')
+  getMine(@Query('email') email: string) {
+    return this.service.findByEmail(email);
+  }
+
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Get('me/:id/screenshot')
+  async getMyScreenshot(
+    @Param('id') id: string,
+    @Query('email') email: string,
+    @Res() res: Response,
+  ) {
+    const report = await this.service.findOneForStudent(email, id);
+    const path = this.service.screenshotFilePath(report);
+    if (!path || !existsSync(path)) {
+      throw new NotFoundException('Screenshot not found');
+    }
+    res.set({
+      'Content-Type':
+        MIME_TYPE_BY_EXTENSION[extname(path)] ?? 'application/octet-stream',
+      'Content-Disposition': `inline; filename="${report.screenshotName}"`,
+    });
+    createReadStream(path).pipe(res);
   }
 
   @UseGuards(JwtAuthGuard)

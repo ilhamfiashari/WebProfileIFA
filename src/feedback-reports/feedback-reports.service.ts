@@ -56,9 +56,28 @@ export class FeedbackReportsService {
     });
   }
 
+  findByEmail(email: string) {
+    return this.prisma.feedbackReport.findMany({
+      where: { studentEmail: email.trim().toLowerCase() },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
   async findOneAny(id: string) {
     const item = await this.prisma.feedbackReport.findUnique({ where: { id } });
     if (!item) throw new NotFoundException(`Feedback report "${id}" not found`);
+    return item;
+  }
+
+  /** Ownership-scoped counterpart to findOneAny, for a student viewing
+   * their own report's detail/screenshot — a report that exists but was
+   * filed under a different email 404s the same way a missing id does, so
+   * neither case leaks which one. */
+  async findOneForStudent(email: string, id: string) {
+    const item = await this.findOneAny(id);
+    if (item.studentEmail !== email.trim().toLowerCase()) {
+      throw new NotFoundException(`Feedback report "${id}" not found`);
+    }
     return item;
   }
 
@@ -66,7 +85,7 @@ export class FeedbackReportsService {
     await this.findOneAny(id);
     return this.prisma.feedbackReport.update({
       where: { id },
-      data: { status },
+      data: { status, reviewedAt: new Date() },
     });
   }
 

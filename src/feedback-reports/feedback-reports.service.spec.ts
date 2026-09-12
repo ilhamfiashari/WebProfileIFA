@@ -90,7 +90,7 @@ describe('FeedbackReportsService', () => {
 
     expect(prisma.feedbackReport.update).toHaveBeenCalledWith({
       where: { id: 'r1' },
-      data: { status: 'Selesai' },
+      data: { status: 'Selesai', reviewedAt: expect.any(Date) },
     });
   });
 
@@ -99,6 +99,47 @@ describe('FeedbackReportsService', () => {
 
     expect(prisma.feedbackReport.findMany).toHaveBeenCalledWith({
       orderBy: { createdAt: 'desc' },
+    });
+  });
+
+  it("lists a student's own reports by normalized email, newest first", () => {
+    service.findByEmail(' Budi@Example.com ');
+
+    expect(prisma.feedbackReport.findMany).toHaveBeenCalledWith({
+      where: { studentEmail: 'budi@example.com' },
+      orderBy: { createdAt: 'desc' },
+    });
+  });
+
+  describe('findOneForStudent', () => {
+    it('throws when the report does not exist', async () => {
+      prisma.feedbackReport.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.findOneForStudent('budi@example.com', 'missing'),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('throws the same not-found error when the report belongs to someone else', async () => {
+      prisma.feedbackReport.findUnique.mockResolvedValue({
+        id: 'r1',
+        studentEmail: 'orang.lain@example.com',
+      });
+
+      await expect(
+        service.findOneForStudent('budi@example.com', 'r1'),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('resolves a report owned by the caller', async () => {
+      prisma.feedbackReport.findUnique.mockResolvedValue({
+        id: 'r1',
+        studentEmail: 'budi@example.com',
+      });
+
+      const result = await service.findOneForStudent('budi@example.com', 'r1');
+
+      expect(result.id).toBe('r1');
     });
   });
 

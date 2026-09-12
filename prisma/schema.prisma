@@ -396,14 +396,15 @@ model ContactMessage {
 }
 
 model FeedbackReport {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   studentEmail   String
   studentName    String?
   type           String
   message        String
   screenshotName String?
-  status         String   @default("Baru")
-  createdAt      DateTime @default(now())
+  status         String    @default("Baru")
+  reviewedAt     DateTime?
+  createdAt      DateTime  @default(now())
 }
 
 model VisitorVisit {
