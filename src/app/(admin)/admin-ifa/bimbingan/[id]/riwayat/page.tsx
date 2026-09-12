@@ -6,17 +6,9 @@ import {
 import { getAdminToken } from "@/lib/adminAuth";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { DocumentReviewList } from "./DocumentReviewList";
 import { ProgressReviewTable } from "./ProgressReviewTable";
 import { StudentNotesCard } from "./StudentNotesCard";
-
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(value));
-}
 
 const CHAPTERS = [
   "Bab I - Pendahuluan",
@@ -109,32 +101,10 @@ export default async function ThesisStudentRiwayatPage({
 
       <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
         <h2 className="text-base font-semibold text-gray-800 dark:text-white/90">Dokumen TA</h2>
-        {documents.length === 0 ? (
-          <p className="mt-3 text-sm text-gray-500">Belum ada dokumen diunggah.</p>
-        ) : (
-          <ul className="mt-4 flex flex-col gap-3">
-            {documents.map((document) => (
-              <li
-                key={document.id}
-                className="rounded-lg border border-gray-200 p-3 text-sm dark:border-gray-800"
-              >
-                <p className="text-xs font-semibold uppercase tracking-wide text-brand-500">
-                  {document.category}
-                </p>
-                {document.title && <p className="mt-1 text-gray-800 dark:text-white/90">{document.title}</p>}
-                <a
-                  href={document.driveLink}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-1 inline-block font-medium text-brand-500 hover:underline"
-                >
-                  Buka di Google Drive
-                </a>
-                <p className="mt-1 text-xs text-gray-500">{formatDate(document.createdAt)}</p>
-              </li>
-            ))}
-          </ul>
-        )}
+        <p className="mt-1 text-sm text-gray-500">
+          Beri status dan catatan untuk setiap dokumen yang diunggah mahasiswa.
+        </p>
+        <DocumentReviewList items={documents} />
       </div>
     </div>
   );

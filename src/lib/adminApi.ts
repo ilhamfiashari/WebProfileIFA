@@ -407,6 +407,9 @@ export type AdminThesisDocument = {
   category: string;
   title: string | null;
   driveLink: string;
+  status: string;
+  dosenNotes: string | null;
+  reviewedAt: string | null;
   createdAt: string;
 };
 

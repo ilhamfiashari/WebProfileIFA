@@ -4,6 +4,7 @@ import { useSidebar } from "@/context/SidebarContext";
 import {
   BookOpen,
   CalendarClock,
+  FileText,
   Flag,
   History,
   LayoutDashboard,
@@ -18,9 +19,10 @@ export const NAV_ITEMS = [
   { href: "/dashboard-mahasiswa", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { href: "/dashboard-mahasiswa/jadwal", label: "Jadwal Bimbingan", icon: CalendarClock },
   { href: "/dashboard-mahasiswa/riwayat", label: "Riwayat Bimbingan", icon: History },
+  { href: "/dashboard-mahasiswa/dokumen", label: "Dokumen Tugas Akhir", icon: FileText },
   { href: "/dashboard-mahasiswa/plagiarisme", label: "Cek Plagiarisme", icon: ShieldCheck },
-  { href: "/dashboard-mahasiswa/profil", label: "Profil", icon: UserCircle },
   { href: "/dashboard-mahasiswa/lapor", label: "Lapor Saran/Bug", icon: Flag },
+  { href: "/dashboard-mahasiswa/profil", label: "Profil", icon: UserCircle },
   { href: "/dashboard-mahasiswa/panduan", label: "Panduan", icon: BookOpen },
 ];
 
