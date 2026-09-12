@@ -103,7 +103,12 @@ deploy_backend() {
   install_dependencies "${BACKEND_SOURCE_DIR}"
 
   log "Generating Prisma client and building backend"
-  run_in_directory "${BACKEND_SOURCE_DIR}" ./node_modules/.bin/prisma generate
+  # Same IPv6-route problem install_dependencies already works around for
+  # npm: this host has no working IPv6 route, and prisma generate's own
+  # engine-binary download otherwise races IPv6 first and hangs even though
+  # curl (which defaults to IPv4 here) reaches the same host fine.
+  run_in_directory "${BACKEND_SOURCE_DIR}" env NODE_OPTIONS="--dns-result-order=ipv4first" \
+    ./node_modules/.bin/prisma generate
   run_in_directory "${BACKEND_SOURCE_DIR}" npm run build
 
   log "Applying database migrations"
@@ -119,6 +124,7 @@ deploy_backend() {
   (
     cd "${BACKEND_SOURCE_DIR}"
     sudo -H -u "${APP_USER}" -- env DATABASE_URL="${DATABASE_URL}" \
+      NODE_OPTIONS="--dns-result-order=ipv4first" \
       ./node_modules/.bin/prisma migrate deploy
   )
 
