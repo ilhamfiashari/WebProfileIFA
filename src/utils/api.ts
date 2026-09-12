@@ -428,6 +428,9 @@ export type MyThesisDocument = {
   category: string;
   title: string | null;
   driveLink: string;
+  status: string;
+  dosenNotes: string | null;
+  reviewedAt: string | null;
   createdAt: string;
   thesisProgressId: string | null;
 };
@@ -514,6 +517,43 @@ export async function getMyPlagiarismCheck(email: string): Promise<MyPlagiarismC
   } catch (error) {
     console.error("Failed to fetch plagiarism check:", error);
     return null;
+  }
+}
+
+export async function getMyPlagiarismCheckHistory(email: string): Promise<MyPlagiarismCheck[]> {
+  try {
+    const res = await fetch(
+      `${API_URL}/plagiarism-checks/me/history?email=${encodeURIComponent(email)}`,
+      { cache: "no-store" },
+    );
+    if (!res.ok) return [];
+    return (await res.json()) as MyPlagiarismCheck[];
+  } catch (error) {
+    console.error("Failed to fetch plagiarism check history:", error);
+    return [];
+  }
+}
+
+export type MyFeedbackReport = {
+  id: string;
+  type: string;
+  message: string;
+  screenshotName: string | null;
+  status: string;
+  createdAt: string;
+};
+
+export async function getMyFeedbackReports(email: string): Promise<MyFeedbackReport[]> {
+  try {
+    const res = await fetch(
+      `${API_URL}/feedback-reports/me?email=${encodeURIComponent(email)}`,
+      { cache: "no-store" },
+    );
+    if (!res.ok) return [];
+    return (await res.json()) as MyFeedbackReport[];
+  } catch (error) {
+    console.error("Failed to fetch feedback reports:", error);
+    return [];
   }
 }
 
