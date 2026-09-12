@@ -1,9 +1,11 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { copyFileSync } from 'fs';
 import { PlagiarismChecksService } from './plagiarism-checks.service';
 
 jest.mock('fs', () => ({
   ...jest.requireActual('fs'),
   writeFileSync: jest.fn(),
+  copyFileSync: jest.fn(),
   existsSync: jest.fn(() => true),
 }));
 
@@ -11,6 +13,7 @@ describe('PlagiarismChecksService', () => {
   const prisma = {
     plagiarismCheckRequest: {
       findUnique: jest.fn(),
+      findFirst: jest.fn(),
       findMany: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
@@ -52,6 +55,7 @@ describe('PlagiarismChecksService', () => {
     jest.clearAllMocks();
     thesisStudents.findByEmail.mockResolvedValue(student);
     prisma.plagiarismCheckRequest.findUnique.mockResolvedValue(null);
+    prisma.plagiarismCheckRequest.findFirst.mockResolvedValue(null);
   });
 
   describe('submit', () => {
@@ -108,7 +112,7 @@ describe('PlagiarismChecksService', () => {
     });
 
     it('blocks resubmission once the request is already Disetujui', async () => {
-      prisma.plagiarismCheckRequest.findUnique.mockResolvedValue({
+      prisma.plagiarismCheckRequest.findFirst.mockResolvedValue({
         id: 'req-1',
         status: 'Disetujui',
       });
@@ -117,12 +121,13 @@ describe('PlagiarismChecksService', () => {
         'Pengajuan cek plagiarisme kamu sudah disetujui dosen. Hubungi dosen pembimbing jika perlu perubahan.',
       );
       expect(prisma.plagiarismCheckRequest.update).not.toHaveBeenCalled();
+      expect(prisma.plagiarismCheckRequest.create).not.toHaveBeenCalled();
     });
 
-    it('allows resubmission while Menunggu or Perlu Revisi, updating in place and resetting status', async () => {
-      prisma.plagiarismCheckRequest.findUnique.mockResolvedValue({
+    it('allows resubmission while Menunggu, updating the same row in place', async () => {
+      prisma.plagiarismCheckRequest.findFirst.mockResolvedValue({
         id: 'req-1',
-        status: 'Perlu Revisi',
+        status: 'Menunggu',
       });
       prisma.plagiarismCheckRequest.update.mockResolvedValue({
         id: 'req-1',
@@ -139,14 +144,40 @@ describe('PlagiarismChecksService', () => {
       expect(prisma.plagiarismCheckRequest.create).not.toHaveBeenCalled();
     });
 
-    it('allows a revision without a new file, keeping the stored document and still notifying the admin', async () => {
-      prisma.plagiarismCheckRequest.findUnique.mockResolvedValue({
+    it('starts a new history row when resubmitting after Perlu Revisi', async () => {
+      prisma.plagiarismCheckRequest.findFirst.mockResolvedValue({
         id: 'req-1',
         status: 'Perlu Revisi',
         bapDocumentName: 'BAP-lama.pdf',
       });
-      prisma.plagiarismCheckRequest.update.mockResolvedValue({
+      prisma.plagiarismCheckRequest.create.mockResolvedValue({
+        id: 'req-2',
+        status: 'Menunggu',
+      });
+
+      const result = await service.submit(dto, pdfFile);
+
+      expect(result.id).toBe('req-2');
+      expect(prisma.plagiarismCheckRequest.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          thesisStudentId: student.id,
+          status: 'Menunggu',
+          bapDocumentName: 'BAP.pdf',
+        }),
+      });
+      expect(prisma.plagiarismCheckRequest.update).not.toHaveBeenCalled();
+      // A fresh file was uploaded, so nothing needed copying forward.
+      expect(copyFileSync).not.toHaveBeenCalled();
+    });
+
+    it('reuses the previous document by copying it to the new row when resubmitting without a new file', async () => {
+      prisma.plagiarismCheckRequest.findFirst.mockResolvedValue({
         id: 'req-1',
+        status: 'Perlu Revisi',
+        bapDocumentName: 'BAP-lama.pdf',
+      });
+      prisma.plagiarismCheckRequest.create.mockResolvedValue({
+        id: 'req-2',
         status: 'Menunggu',
         bapDocumentName: 'BAP-lama.pdf',
       });
@@ -154,13 +185,16 @@ describe('PlagiarismChecksService', () => {
       const result = await service.submit(dto, undefined);
 
       expect(result.status).toBe('Menunggu');
-      expect(prisma.plagiarismCheckRequest.update).toHaveBeenCalledWith({
-        where: { id: 'req-1' },
+      expect(prisma.plagiarismCheckRequest.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           status: 'Menunggu',
           bapDocumentName: 'BAP-lama.pdf',
         }),
       });
+      expect(copyFileSync).toHaveBeenCalledWith(
+        expect.stringContaining('req-1'),
+        expect.stringContaining('req-2'),
+      );
       expect(mailer.notifyAdminNewPlagiarismCheck).toHaveBeenCalledWith(
         expect.objectContaining({ nim: student.nim }),
       );
@@ -169,22 +203,75 @@ describe('PlagiarismChecksService', () => {
 
   describe('getOwnFileForDownload', () => {
     it('throws when the student has no request yet', async () => {
-      prisma.plagiarismCheckRequest.findUnique.mockResolvedValue(null);
+      prisma.plagiarismCheckRequest.findFirst.mockResolvedValue(null);
 
       await expect(
         service.getOwnFileForDownload(student.email),
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('resolves only the caller-owned request via findByEmail', async () => {
-      prisma.plagiarismCheckRequest.findUnique.mockResolvedValue({
-        id: 'req-1',
+    it('resolves the latest request via findByEmail', async () => {
+      prisma.plagiarismCheckRequest.findFirst.mockResolvedValue({
+        id: 'req-2',
         thesisStudentId: student.id,
       });
 
       const result = await service.getOwnFileForDownload(student.email);
 
       expect(thesisStudents.findByEmail).toHaveBeenCalledWith(student.email);
+      expect(prisma.plagiarismCheckRequest.findFirst).toHaveBeenCalledWith({
+        where: { thesisStudentId: student.id },
+        orderBy: { createdAt: 'desc' },
+      });
+      expect(result.id).toBe('req-2');
+    });
+  });
+
+  describe('getHistory', () => {
+    it('returns every submission for the student, newest first', async () => {
+      prisma.plagiarismCheckRequest.findMany.mockResolvedValue([
+        { id: 'req-2' },
+        { id: 'req-1' },
+      ]);
+
+      const result = await service.getHistory(student.email);
+
+      expect(prisma.plagiarismCheckRequest.findMany).toHaveBeenCalledWith({
+        where: { thesisStudentId: student.id },
+        orderBy: { createdAt: 'desc' },
+      });
+      expect(result).toEqual([{ id: 'req-2' }, { id: 'req-1' }]);
+    });
+  });
+
+  describe('getFileForStudent', () => {
+    it('throws when the row does not exist', async () => {
+      prisma.plagiarismCheckRequest.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.getFileForStudent(student.email, 'missing'),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('throws the same not-found error when the row belongs to someone else', async () => {
+      prisma.plagiarismCheckRequest.findUnique.mockResolvedValue({
+        id: 'req-1',
+        thesisStudentId: 'someone-else',
+      });
+
+      await expect(
+        service.getFileForStudent(student.email, 'req-1'),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('resolves a past submission owned by the caller', async () => {
+      prisma.plagiarismCheckRequest.findUnique.mockResolvedValue({
+        id: 'req-1',
+        thesisStudentId: student.id,
+      });
+
+      const result = await service.getFileForStudent(student.email, 'req-1');
+
       expect(result.id).toBe('req-1');
     });
   });

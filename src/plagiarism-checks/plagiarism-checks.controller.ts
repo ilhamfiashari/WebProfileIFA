@@ -55,6 +55,25 @@ export class PlagiarismChecksController {
     this.streamFile(request, res);
   }
 
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('me/history')
+  getHistory(@Query('email') email: string) {
+    return this.service.getHistory(email);
+  }
+
+  // 'me/:id/file' before the admin ':id/file' below, same reasoning as the
+  // comment above — otherwise this would never be reached.
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Get('me/:id/file')
+  async getMyHistoryFile(
+    @Param('id') id: string,
+    @Query('email') email: string,
+    @Res() res: Response,
+  ) {
+    const request = await this.service.getFileForStudent(email, id);
+    this.streamFile(request, res);
+  }
+
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('me')
   @UseInterceptors(

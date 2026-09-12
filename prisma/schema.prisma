@@ -233,12 +233,12 @@ model ThesisStudent {
   progressEntries ThesisProgress[]
   documents       ThesisDocument[]
 
-  plagiarismCheckRequest PlagiarismCheckRequest?
+  plagiarismCheckRequests PlagiarismCheckRequest[]
 }
 
 model PlagiarismCheckRequest {
   id              String    @id @default(cuid())
-  thesisStudentId String    @unique
+  thesisStudentId String
   driveFolderLink String
   examDate        DateTime
   bapDocumentName String
@@ -249,6 +249,8 @@ model PlagiarismCheckRequest {
   updatedAt       DateTime  @updatedAt
 
   thesisStudent ThesisStudent @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
+
+  @@index([thesisStudentId])
 }
 
 model ThesisStudentRequest {

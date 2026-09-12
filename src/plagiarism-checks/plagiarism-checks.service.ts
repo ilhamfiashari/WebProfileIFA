@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { writeFileSync } from 'fs';
+import { copyFileSync, existsSync, writeFileSync } from 'fs';
 import { assertMatchingSignature } from '../common/upload-safety';
 import { PrismaService } from '../prisma/prisma.service';
 import { ThesisNotificationMailer } from '../thesis-students/thesis-notification-mailer';
@@ -23,10 +23,23 @@ export class PlagiarismChecksService {
     private mailer: ThesisNotificationMailer,
   ) {}
 
+  /** The latest submission only — every existing caller (the dashboard
+   * stat card, the form's lock/revision state) was built around there
+   * being one record, and that's still true of "the current one" even
+   * now that past ones are kept. See getHistory() for the full list. */
   async getMine(email: string) {
     const student = await this.thesisStudents.findByEmail(email);
-    return this.prisma.plagiarismCheckRequest.findUnique({
+    return this.prisma.plagiarismCheckRequest.findFirst({
       where: { thesisStudentId: student.id },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async getHistory(email: string) {
+    const student = await this.thesisStudents.findByEmail(email);
+    return this.prisma.plagiarismCheckRequest.findMany({
+      where: { thesisStudentId: student.id },
+      orderBy: { createdAt: 'desc' },
     });
   }
 
@@ -36,19 +49,20 @@ export class PlagiarismChecksService {
   ) {
     const student = await this.thesisStudents.findByEmail(dto.email);
 
-    const existing = await this.prisma.plagiarismCheckRequest.findUnique({
+    const latest = await this.prisma.plagiarismCheckRequest.findFirst({
       where: { thesisStudentId: student.id },
+      orderBy: { createdAt: 'desc' },
     });
-    if (existing?.status === 'Disetujui') {
+    if (latest?.status === 'Disetujui') {
       throw new BadRequestException(
         'Pengajuan cek plagiarisme kamu sudah disetujui dosen. Hubungi dosen pembimbing jika perlu perubahan.',
       );
     }
 
-    // A revision (existing already has a stored BAP) may resubmit with just
-    // an updated Drive link/exam date and keep the file it already has —
-    // only a first-time submission must include one.
-    if (!file && !existing) {
+    // A revision (there's already a stored BAP) may resubmit with just an
+    // updated Drive link/exam date and keep the file it already has — only
+    // a first-time submission must include one.
+    if (!file && !latest) {
       throw new BadRequestException('Dokumen BAP Sidang Akhir wajib diunggah.');
     }
     if (file) {
@@ -63,7 +77,7 @@ export class PlagiarismChecksService {
     const data = {
       driveFolderLink: dto.driveFolderLink.trim(),
       examDate: new Date(`${dto.examDate}T00:00:00.000Z`),
-      bapDocumentName: file ? file.originalname : existing!.bapDocumentName,
+      bapDocumentName: file ? file.originalname : latest!.bapDocumentName,
       // Every (re)submission goes back to Menunggu so the dosen reviews the
       // newly uploaded document rather than an old verdict.
       status: 'Menunggu',
@@ -71,18 +85,35 @@ export class PlagiarismChecksService {
       reviewedAt: null,
     };
 
-    const request = existing
-      ? await this.prisma.plagiarismCheckRequest.update({
-          where: { id: existing.id },
-          data,
-        })
-      : await this.prisma.plagiarismCheckRequest.create({
+    // While the latest submission is still awaiting its first review,
+    // resubmitting just edits it in place — nothing worth keeping a
+    // snapshot of has happened yet. Once it's come back "Perlu Revisi",
+    // resubmitting starts a genuinely new history entry instead, so the
+    // rejected attempt stays visible in Riwayat rather than being
+    // overwritten by the fix.
+    const startsNewEntry = !latest || latest.status === 'Perlu Revisi';
+
+    const request = startsNewEntry
+      ? await this.prisma.plagiarismCheckRequest.create({
           data: { thesisStudentId: student.id, ...data },
+        })
+      : await this.prisma.plagiarismCheckRequest.update({
+          where: { id: latest.id },
+          data,
         });
 
     if (file) {
       ensurePlagiarismCheckUploadDir();
       writeFileSync(plagiarismCheckFilePath(request.id), file.buffer);
+    } else if (startsNewEntry && latest) {
+      // Reusing the previous submission's BAP across a brand-new row id —
+      // each history entry needs its own file on disk to stay independently
+      // downloadable, so the bytes are copied forward rather than shared.
+      ensurePlagiarismCheckUploadDir();
+      const previousPath = plagiarismCheckFilePath(latest.id);
+      if (existsSync(previousPath)) {
+        copyFileSync(previousPath, plagiarismCheckFilePath(request.id));
+      }
     }
 
     void this.mailer
@@ -105,6 +136,22 @@ export class PlagiarismChecksService {
     const request = await this.getMine(email);
     if (!request) {
       throw new NotFoundException('Belum ada pengajuan cek plagiarisme.');
+    }
+    return request;
+  }
+
+  /** Same ownership scoping as getOwnFileForDownload, but for one specific
+   * history row rather than always "the latest" — a student can look back
+   * at any of their own past submissions' BAP files, never someone else's.
+   * A row that exists but belongs to another student 404s the same way a
+   * row that doesn't exist at all does, so neither case leaks which one. */
+  async getFileForStudent(email: string, id: string) {
+    const student = await this.thesisStudents.findByEmail(email);
+    const request = await this.prisma.plagiarismCheckRequest.findUnique({
+      where: { id },
+    });
+    if (!request || request.thesisStudentId !== student.id) {
+      throw new NotFoundException('Pengajuan cek plagiarisme tidak ditemukan.');
     }
     return request;
   }
