@@ -1,6 +1,17 @@
+import { CheckCircle2, Info, Landmark } from "lucide-react";
 import { getCurrentUser } from "@/lib/userSession";
 import { getMyThesisProfile } from "@/utils/api";
 import { ProfilForm } from "./ProfilForm";
+
+function initials(name: string | null) {
+  if (!name) return "?";
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
+}
 
 export default async function ProfilPage() {
   const user = await getCurrentUser();
@@ -8,6 +19,8 @@ export default async function ProfilPage() {
 
   const { profile } = await getMyThesisProfile(user.email);
   if (!profile) return null;
+
+  const isDone = profile.status === "Selesai";
 
   return (
     <div className="flex flex-col gap-6">
@@ -18,7 +31,87 @@ export default async function ProfilPage() {
         </p>
       </div>
 
-      <ProfilForm profile={profile} email={user.email} />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
+        <div className="flex flex-col gap-6">
+          <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xl font-bold text-primary">
+                  {initials(profile.name)}
+                </div>
+                <div>
+                  <p className="text-lg font-semibold text-foreground">{profile.name || "-"}</p>
+                  <p className="text-sm text-muted-foreground">NIM {profile.nim}</p>
+                  <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <Landmark className="h-3.5 w-3.5" />
+                    Program Tugas Akhir · Skema {profile.scheme || "Reguler"}
+                  </p>
+                </div>
+              </div>
+              <div className="text-right">
+                <p className="text-xs text-muted-foreground">Status TA</p>
+                <span
+                  className={`mt-1 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+                    isDone
+                      ? "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-400"
+                      : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400"
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${isDone ? "bg-blue-500" : "bg-emerald-500"}`}
+                  />
+                  {profile.status}
+                </span>
+                <p className="mt-2 max-w-48 text-xs italic text-muted-foreground">
+                  {isDone
+                    ? "Selamat! Tugas akhir kamu sudah selesai."
+                    : "Terus semangat, selangkah lagi menuju hasil terbaik!"}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <ProfilForm profile={profile} email={user.email} />
+        </div>
+
+        <div className="flex flex-col gap-6">
+          <div className="rounded-2xl border border-blue-300/50 bg-blue-50 p-5 dark:border-blue-800 dark:bg-blue-950/20">
+            <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
+              <Info className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+              Informasi Penting
+            </h2>
+            <p className="mb-3 text-xs text-foreground">
+              Beberapa data hanya dapat diubah oleh kamu, sementara data lainnya dikelola oleh
+              dosen pembimbing.
+            </p>
+            <div className="flex flex-col gap-3 text-xs">
+              <div>
+                <p className="font-semibold text-foreground">Dapat diedit oleh mahasiswa</p>
+                <p className="text-muted-foreground">
+                  Nama, No HP, dan Judul yang diusulkan dapat kamu ubah sendiri.
+                </p>
+              </div>
+              <div>
+                <p className="font-semibold text-foreground">Tidak dapat diubah oleh mahasiswa</p>
+                <p className="text-muted-foreground">
+                  NIM, Email, Skema, dan Status dikelola oleh dosen pembimbing.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-emerald-300/50 bg-emerald-50 p-5 dark:border-emerald-800 dark:bg-emerald-950/20">
+            <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              Sudah sesuai?
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Pastikan semua data kamu sudah benar. Jika ada kesalahan pada data yang tidak bisa
+              diubah, silakan hubungi dosen pembimbing.
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
