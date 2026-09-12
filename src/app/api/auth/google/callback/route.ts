@@ -104,11 +104,26 @@ export async function GET(request: NextRequest) {
     clearOAuthStateCookie(NextResponse.redirect(new URL(path, publicOrigin)));
 
   if (oauthError || !code || !stateParam) {
+    // Never log `code`/`state` themselves — short-lived secrets, not useful
+    // to see the value of anyway. `oauthError` is Google's own error code
+    // (e.g. "access_denied" from the user cancelling), safe to log as-is.
+    console.error("Google OAuth callback missing required params:", {
+      oauthError,
+      hasCode: !!code,
+      hasState: !!stateParam,
+    });
     return redirectTo("/?login_error=google");
   }
 
   const state = await verifyOAuthState(stateParam);
   if (!state || !stateCookie || state.nonce !== stateCookie) {
+    console.error("Google OAuth state verification failed:", {
+      stateVerified: !!state,
+      hasStateCookie: !!stateCookie,
+      // Only meaningful once both sides exist — otherwise this would just
+      // restate hasStateCookie/stateVerified.
+      nonceMismatch: !!state && !!stateCookie && state.nonce !== stateCookie,
+    });
     return redirectTo("/?login_error=google");
   }
 
