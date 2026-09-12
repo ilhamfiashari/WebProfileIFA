@@ -12,8 +12,15 @@ import { AppModule } from './app.module';
 // parallel, and on this host that race makes the IPv4 attempt itself time
 // out instead of failing fast and falling back. Force IPv4-only outbound
 // connections for this process rather than racing a family with no route.
-setDefaultResultOrder('ipv4first');
-setDefaultAutoSelectFamily(false);
+//
+// Scoped to production only: some local dev machines have the opposite
+// problem (IPv4 to Google broken, IPv6 fine), so forcing IPv4 there breaks
+// admin Google login instead of fixing it. Node's default Happy-Eyeballs
+// racing handles both cases correctly outside of this one known-bad host.
+if (process.env.NODE_ENV === 'production') {
+  setDefaultResultOrder('ipv4first');
+  setDefaultAutoSelectFamily(false);
+}
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
