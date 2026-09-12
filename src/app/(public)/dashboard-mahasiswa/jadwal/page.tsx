@@ -1,13 +1,33 @@
-import { AlertTriangle, CalendarClock, ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarClock,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Eye,
+  FileText,
+  History,
+  Info,
+  ListChecks,
+  MapPin,
+  Video,
+} from "lucide-react";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/userSession";
 import { getMyBookings, getMyThesisProgress, getScheduleEvents } from "@/utils/api";
 import { CancelBookingButton } from "../_components/CancelBookingButton";
+import { LocationFilter } from "./LocationFilter";
 import { SelfBookButton } from "./SelfBookButton";
 
 type PageProps = {
-  searchParams: Promise<{ month?: string; tab?: string }>;
+  searchParams: Promise<{ month?: string; tab?: string; lokasi?: string }>;
 };
+
+// Single-owner site — every Bimbingan slot is with the same lecturer, so
+// there's no per-slot "Dosen" field to read (mirrors SITE_OWNER_NAME in the
+// backend's comments.service.ts).
+const DOSEN_NAME = "Ilham Firman Ashari";
 
 function currentJakartaMonth() {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -54,24 +74,96 @@ function formatDate(value: string) {
   }).format(new Date(value));
 }
 
+function formatDateTile(value: string) {
+  const date = new Date(value);
+  return {
+    weekday: new Intl.DateTimeFormat("id-ID", { weekday: "long", timeZone: "UTC" }).format(date),
+    day: new Intl.DateTimeFormat("id-ID", { day: "numeric", timeZone: "UTC" }).format(date),
+    monthYear: new Intl.DateTimeFormat("id-ID", {
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(date),
+  };
+}
+
 const SELF_BOOK_WINDOW_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function StatusPill({
-  tone,
-  children,
-}: {
-  tone: "success" | "danger" | "primary" | "muted";
-  children: React.ReactNode;
-}) {
-  const styles = {
-    success: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400",
-    danger: "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-400",
-    primary: "bg-primary/10 text-primary",
-    muted: "bg-muted text-muted-foreground",
-  } as const;
+const STATUS_TONES = {
+  success: {
+    label: "Tersedia",
+    description: "Slot masih tersedia.",
+    dot: "bg-emerald-500",
+    pill: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400",
+  },
+  warning: {
+    label: "Hampir Penuh",
+    description: "Kuota tinggal sedikit.",
+    dot: "bg-amber-500",
+    pill: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400",
+  },
+  danger: {
+    label: "Penuh",
+    description: "Kuota sudah penuh.",
+    dot: "bg-red-500",
+    pill: "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-400",
+  },
+  primary: {
+    label: "Terdaftar",
+    description: "Kamu sudah memilih slot ini.",
+    // Explicit blue, not the theme's --primary token — on the default theme
+    // --primary is a near-black navy (11% lightness), which read as the
+    // same gray as the "muted" tone below and made the two indistinguishable.
+    dot: "bg-blue-500",
+    pill: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-400",
+  },
+  muted: {
+    label: "Tidak Bisa Dipilih",
+    description: "Sudah lewat atau belum dibuka untuk pendaftaran.",
+    dot: "bg-gray-400",
+    pill: "bg-muted text-muted-foreground",
+  },
+} as const;
+
+type Tone = keyof typeof STATUS_TONES;
+
+function StatusPill({ tone, children }: { tone: Tone; children: React.ReactNode }) {
   return (
-    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${styles[tone]}`}>{children}</span>
+    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_TONES[tone].pill}`}>
+      {children}
+    </span>
+  );
+}
+
+function LocationIcon({ location }: { location: string | null | undefined }) {
+  const lower = (location || "").toLowerCase();
+  const isOnline = lower.includes("online") || lower.includes("meet") || lower.includes("zoom");
+  const Icon = isOnline ? Video : MapPin;
+  return <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />;
+}
+
+function StatCard({
+  icon: Icon,
+  label,
+  value,
+  accent,
+}: {
+  icon: React.ElementType;
+  label: string;
+  value: string;
+  accent: string;
+}) {
+  return (
+    <div className="flex items-center gap-4 rounded-2xl border border-border bg-background p-5 shadow-sm">
+      <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${accent}`}>
+        <Icon className="h-5 w-5" />
+      </span>
+      <div>
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className="mt-0.5 text-xl font-semibold text-foreground">{value}</p>
+      </div>
+    </div>
   );
 }
 
@@ -79,7 +171,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
   const user = await getCurrentUser();
   if (!user) return null;
 
-  const { month: monthParam, tab: tabParam } = await searchParams;
+  const { month: monthParam, tab: tabParam, lokasi: lokasiParam } = await searchParams;
   const current = currentJakartaMonth();
   const selected = selectedMonth(monthParam, current);
   const tab = tabParam === "saya" ? "saya" : "tersedia";
@@ -97,11 +189,20 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
     .filter((event) => event.category === "Bimbingan" && event.quota != null)
     .sort((a, b) => a.start.localeCompare(b.start));
 
+  const distinctLocations = Array.from(
+    new Set(bimbinganEvents.map((event) => event.location).filter((value): value is string => !!value)),
+  ).sort((a, b) => a.localeCompare(b));
+
+  const filteredEvents = lokasiParam
+    ? bimbinganEvents.filter((event) => event.location === lokasiParam)
+    : bimbinganEvents;
+
   const bookedDates = new Set(bookings.map((booking) => booking.date));
   const bookingIdByDate = new Map(bookings.map((booking) => [booking.date, booking.bookingId]));
   const bookingOrderByDate = new Map(bookings.map((booking) => [booking.date, booking.order]));
   const prev = shiftMonth(selected.year, selected.month, -1);
   const next = shiftMonth(selected.year, selected.month, 1);
+  const lokasiSuffix = lokasiParam ? `&lokasi=${encodeURIComponent(lokasiParam)}` : "";
   const tabHref = (value: string) => `?tab=${value}&month=${monthKey(selected.year, selected.month)}`;
 
   const todayKey = new Date().toISOString().slice(0, 10);
@@ -114,6 +215,18 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
     .filter((booking) => booking.date < todayKey)
     .sort((a, b) => b.date.localeCompare(a.date));
 
+  const nextBooking = [...upcomingBookings].sort((a, b) => a.date.localeCompare(b.date))[0];
+  const nextBookingTile = nextBooking ? formatDateTile(nextBooking.date) : null;
+  const nextBookingHasProgress = nextBooking ? progressDates.has(nextBooking.date) : false;
+  // Real per-session notes the student wrote in Riwayat Bimbingan — there's no
+  // separate "topic" field captured at booking time, so this is the honest
+  // stand-in, shown only once it actually exists.
+  const nextBookingProgress = nextBooking
+    ? progress.find((entry) => entry.date.slice(0, 10) === nextBooking.date)
+    : undefined;
+
+  const bimbinganTerakhirValue = pastBookings[0] ? formatDate(pastBookings[0].date) : "Belum ada";
+
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -123,282 +236,437 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
         </p>
       </div>
 
-      <div className="flex gap-3 rounded-xl border border-amber-300/50 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-        <ul className="list-disc space-y-1 pl-4">
-          <li>
-            Jika sudah memilih jadwal tapi belum mengisi Riwayat Bimbingan hingga{" "}
-            <strong>1 jam sebelum jadwal dimulai</strong>, jadwal otomatis dibatalkan dan kamu
-            tidak bisa mengisi riwayat lagi untuk tanggal itu.
-          </li>
-          <li>
-            Maksimal <strong>2 kali pemilihan jadwal</strong> dalam 1 minggu yang sama.
-          </li>
-        </ul>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatCard
+          icon={CheckCircle2}
+          label="Jadwal Aktif"
+          value={`${upcomingBookings.length} jadwal`}
+          accent="bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400"
+        />
+        <StatCard
+          icon={History}
+          label="Bimbingan Selesai"
+          value={`${pastBookings.length} sesi`}
+          accent="bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400"
+        />
+        <StatCard
+          icon={Clock}
+          label="Bimbingan Terakhir"
+          value={bimbinganTerakhirValue}
+          accent="bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400"
+        />
       </div>
 
-      <div className="flex gap-2 border-b border-border">
-        <Link
-          href={tabHref("tersedia")}
-          className={`px-3 py-2 text-sm font-medium ${
-            tab === "tersedia"
-              ? "border-b-2 border-primary text-foreground"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Jadwal Tersedia
-        </Link>
-        <Link
-          href={tabHref("saya")}
-          className={`px-3 py-2 text-sm font-medium ${
-            tab === "saya"
-              ? "border-b-2 border-primary text-foreground"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Jadwal Saya
-        </Link>
-      </div>
-
-      {tab === "tersedia" ? (
-        <div className="flex flex-col gap-4">
-          <div className="flex items-center justify-center gap-4">
-            <Link
-              href={`?tab=tersedia&month=${monthKey(prev.year, prev.month)}`}
-              className="rounded-lg border border-border p-1.5 text-foreground hover:bg-accent"
-              aria-label="Bulan sebelumnya"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Link>
-            <p className="text-sm font-semibold text-foreground">
-              {formatMonthLabel(selected.year, selected.month)}
-            </p>
-            <Link
-              href={`?tab=tersedia&month=${monthKey(next.year, next.month)}`}
-              className="rounded-lg border border-border p-1.5 text-foreground hover:bg-accent"
-              aria-label="Bulan berikutnya"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Link>
-          </div>
-
-          <div className="overflow-x-auto rounded-2xl border border-border bg-background shadow-sm">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
-                  <th className="px-4 py-3">Tanggal</th>
-                  <th className="px-4 py-3">Waktu</th>
-                  <th className="px-4 py-3">Kuota</th>
-                  <th className="px-4 py-3">Urutan</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {bimbinganEvents.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
-                      Tidak ada jadwal bimbingan bulan ini.
-                    </td>
-                  </tr>
-                ) : (
-                  bimbinganEvents.map((event, index) => {
-                    const dateKey = event.start.slice(0, 10);
-                    const timeLabel = `${event.start.slice(11, 16)} - ${event.end.slice(11, 16)}`;
-                    const bookedCount = event.bookedCount ?? 0;
-                    const full = event.quota != null && bookedCount >= event.quota;
-                    const alreadyBooked = bookedDates.has(dateKey);
-                    const bookingId = bookingIdByDate.get(dateKey);
-                    const bookingOrder = bookingOrderByDate.get(dateKey);
-                    const isPast = dateKey < todayKey;
-                    const daysAhead = Math.round(
-                      (new Date(`${dateKey}T00:00:00Z`).getTime() -
-                        new Date(`${todayKey}T00:00:00Z`).getTime()) /
-                        DAY_MS,
-                    );
-                    const tooFarAhead = daysAhead > SELF_BOOK_WINDOW_DAYS;
-                    return (
-                      <tr
-                        key={event.id}
-                        className={`border-b border-border last:border-0 ${index % 2 === 1 ? "bg-muted/20" : ""}`}
-                      >
-                        <td className="px-4 py-3 font-medium text-foreground">{formatDate(dateKey)}</td>
-                        <td className="px-4 py-3 text-muted-foreground">{timeLabel}</td>
-                        <td className="px-4 py-3 text-muted-foreground">
-                          {bookedCount}/{event.quota}
-                        </td>
-                        <td className="px-4 py-3 text-muted-foreground">
-                          {alreadyBooked && bookingOrder != null ? (
-                            <span className="font-medium text-foreground">
-                              Ke-{bookingOrder} dari {event.quota}
-                            </span>
-                          ) : full || isPast || tooFarAhead ? (
-                            "-"
-                          ) : (
-                            <span className="italic">
-                              Ke-{bookedCount + 1} dari {event.quota} kalau pilih sekarang
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3">
-                          {alreadyBooked ? (
-                            <StatusPill tone="primary">Terdaftar</StatusPill>
-                          ) : full ? (
-                            <StatusPill tone="danger">Penuh</StatusPill>
-                          ) : isPast ? (
-                            <StatusPill tone="muted">Sudah lewat</StatusPill>
-                          ) : tooFarAhead ? (
-                            <StatusPill tone="muted">Belum dibuka</StatusPill>
-                          ) : (
-                            <StatusPill tone="success">Tersedia</StatusPill>
-                          )}
-                        </td>
-                        <td className="px-4 py-3">
-                          {alreadyBooked && bookingId ? (
-                            progressDates.has(dateKey) ? (
-                              <span className="text-xs text-muted-foreground">Progress tercatat</span>
-                            ) : (
-                              <CancelBookingButton bookingId={bookingId} />
-                            )
-                          ) : (
-                            !full &&
-                            !isPast &&
-                            !tooFarAhead &&
-                            event.activityId && <SelfBookButton activityId={event.activityId} date={dateKey} />
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ) : (
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
         <div className="flex flex-col gap-6">
-          <div>
-            <div className="mb-2 flex items-center gap-2">
-              <CalendarClock className="h-4 w-4 text-primary" />
-              <h2 className="text-sm font-semibold text-foreground">Jadwal Mendatang</h2>
-            </div>
-            <div className="overflow-x-auto rounded-2xl border border-border bg-background shadow-sm">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
-                    <th className="px-4 py-3">Tanggal</th>
-                    <th className="px-4 py-3">Waktu</th>
-                    <th className="px-4 py-3">Lokasi</th>
-                    <th className="px-4 py-3">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {upcomingBookings.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
-                        Belum ada jadwal terdaftar.
-                      </td>
-                    </tr>
-                  ) : (
-                    upcomingBookings.map((booking, index) => (
-                      <tr
-                        key={booking.bookingId}
-                        className={`border-b border-border last:border-0 ${index % 2 === 1 ? "bg-muted/20" : ""}`}
-                      >
-                        <td className="px-4 py-3 font-medium text-foreground">{formatDate(booking.date)}</td>
-                        <td className="px-4 py-3 text-muted-foreground">
-                          {booking.startTime} - {booking.endTime}
-                        </td>
-                        <td className="px-4 py-3 text-muted-foreground">{booking.location || "-"}</td>
-                        <td className="px-4 py-3">
-                          {progressDates.has(booking.date) ? (
-                            <span className="text-xs text-muted-foreground">Progress tercatat</span>
-                          ) : (
-                            <CancelBookingButton bookingId={booking.bookingId} />
-                          )}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+          <div className="flex gap-3 rounded-xl border border-amber-300/50 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <ul className="list-disc space-y-1 pl-4">
+              <li>
+                Jika sudah memilih jadwal tapi belum mengisi Riwayat Bimbingan hingga{" "}
+                <strong>1 jam sebelum jadwal dimulai</strong>, jadwal otomatis dibatalkan dan kamu
+                tidak bisa mengisi riwayat lagi untuk tanggal itu.
+              </li>
+              <li>
+                Maksimal <strong>2 kali pemilihan jadwal</strong> dalam 1 minggu yang sama.
+              </li>
+            </ul>
           </div>
 
-          {noShowBookings.length > 0 && (
-            <div>
-              <h2 className="mb-2 text-sm font-semibold text-foreground">
-                Dibatalkan Otomatis
-              </h2>
-              <p className="mb-2 text-xs text-muted-foreground">
-                Riwayat bimbingan tidak diisi sebelum batas waktu (1 jam sebelum jadwal).
-              </p>
+          <div className="flex gap-2 border-b border-border">
+            <Link
+              href={tabHref("tersedia")}
+              className={`px-3 py-2 text-sm font-medium ${
+                tab === "tersedia"
+                  ? "border-b-2 border-primary text-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Jadwal Tersedia
+            </Link>
+            <Link
+              href={tabHref("saya")}
+              className={`px-3 py-2 text-sm font-medium ${
+                tab === "saya"
+                  ? "border-b-2 border-primary text-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Jadwal Saya
+            </Link>
+          </div>
+
+          {tab === "tersedia" ? (
+            <div className="flex flex-col gap-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-4">
+                  <Link
+                    href={`?tab=tersedia&month=${monthKey(prev.year, prev.month)}${lokasiSuffix}`}
+                    className="rounded-lg border border-border p-1.5 text-foreground hover:bg-accent"
+                    aria-label="Bulan sebelumnya"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Link>
+                  <p className="text-sm font-semibold text-foreground">
+                    {formatMonthLabel(selected.year, selected.month)}
+                  </p>
+                  <Link
+                    href={`?tab=tersedia&month=${monthKey(next.year, next.month)}${lokasiSuffix}`}
+                    className="rounded-lg border border-border p-1.5 text-foreground hover:bg-accent"
+                    aria-label="Bulan berikutnya"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Link>
+                </div>
+                <LocationFilter locations={distinctLocations} />
+              </div>
+
               <div className="overflow-x-auto rounded-2xl border border-border bg-background shadow-sm">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
                       <th className="px-4 py-3">Tanggal</th>
                       <th className="px-4 py-3">Waktu</th>
-                      <th className="px-4 py-3">Lokasi</th>
+                      <th className="px-4 py-3">Lokasi/Media</th>
+                      <th className="px-4 py-3">Dosen</th>
+                      <th className="px-4 py-3">Kuota</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">Aksi</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {noShowBookings.map((booking, index) => (
-                      <tr
-                        key={booking.bookingId}
-                        className={`border-b border-border text-muted-foreground last:border-0 ${index % 2 === 1 ? "bg-muted/20" : ""}`}
-                      >
-                        <td className="px-4 py-3">{formatDate(booking.date)}</td>
-                        <td className="px-4 py-3">
-                          {booking.startTime} - {booking.endTime}
+                    {filteredEvents.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                          Tidak ada jadwal bimbingan bulan ini.
                         </td>
-                        <td className="px-4 py-3">{booking.location || "-"}</td>
                       </tr>
-                    ))}
+                    ) : (
+                      filteredEvents.map((event, index) => {
+                        const dateKey = event.start.slice(0, 10);
+                        const timeLabel = `${event.start.slice(11, 16)} - ${event.end.slice(11, 16)}`;
+                        const bookedCount = event.bookedCount ?? 0;
+                        const full = event.quota != null && bookedCount >= event.quota;
+                        const almostFull =
+                          !full && event.quota != null && event.quota >= 2 && bookedCount === event.quota - 1;
+                        const alreadyBooked = bookedDates.has(dateKey);
+                        const bookingId = bookingIdByDate.get(dateKey);
+                        const bookingOrder = bookingOrderByDate.get(dateKey);
+                        const isPast = dateKey < todayKey;
+                        const daysAhead = Math.round(
+                          (new Date(`${dateKey}T00:00:00Z`).getTime() -
+                            new Date(`${todayKey}T00:00:00Z`).getTime()) /
+                            DAY_MS,
+                        );
+                        const tooFarAhead = daysAhead > SELF_BOOK_WINDOW_DAYS;
+                        const canPick = !full && !isPast && !tooFarAhead;
+
+                        return (
+                          <tr
+                            key={event.id}
+                            className={`border-b border-border last:border-0 ${index % 2 === 1 ? "bg-muted/20" : ""}`}
+                          >
+                            <td className="px-4 py-3 font-medium text-foreground">{formatDate(dateKey)}</td>
+                            <td className="px-4 py-3 text-muted-foreground">{timeLabel}</td>
+                            <td className="px-4 py-3 text-muted-foreground">
+                              <span className="flex items-center gap-1.5">
+                                <LocationIcon location={event.location} />
+                                {event.location || "-"}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-muted-foreground">{DOSEN_NAME}</td>
+                            <td className="px-4 py-3 text-muted-foreground">
+                              <div>
+                                {bookedCount}/{event.quota}
+                              </div>
+                              {alreadyBooked && bookingOrder != null ? (
+                                <div className="text-xs text-muted-foreground">
+                                  Ke-{bookingOrder} dari {event.quota}
+                                </div>
+                              ) : canPick ? (
+                                <div className="text-xs italic text-muted-foreground">
+                                  Ke-{bookedCount + 1} kalau pilih sekarang
+                                </div>
+                              ) : null}
+                            </td>
+                            <td className="px-4 py-3">
+                              {alreadyBooked ? (
+                                <StatusPill tone="primary">Terdaftar</StatusPill>
+                              ) : full ? (
+                                <StatusPill tone="danger">Penuh</StatusPill>
+                              ) : isPast ? (
+                                <StatusPill tone="muted">Sudah lewat</StatusPill>
+                              ) : tooFarAhead ? (
+                                <StatusPill tone="muted">Belum dibuka</StatusPill>
+                              ) : almostFull ? (
+                                <StatusPill tone="warning">Hampir Penuh</StatusPill>
+                              ) : (
+                                <StatusPill tone="success">Tersedia</StatusPill>
+                              )}
+                            </td>
+                            <td className="px-4 py-3">
+                              {alreadyBooked && bookingId ? (
+                                progressDates.has(dateKey) ? (
+                                  <span className="text-xs text-muted-foreground">Progress tercatat</span>
+                                ) : (
+                                  <CancelBookingButton bookingId={bookingId} />
+                                )
+                              ) : (
+                                canPick &&
+                                event.activityId && (
+                                  <SelfBookButton activityId={event.activityId} date={dateKey} />
+                                )
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
                   </tbody>
                 </table>
               </div>
             </div>
-          )}
-
-          <div>
-            <h2 className="mb-2 text-sm font-semibold text-foreground">Riwayat Jadwal</h2>
-            <div className="overflow-x-auto rounded-2xl border border-border bg-background shadow-sm">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
-                    <th className="px-4 py-3">Tanggal</th>
-                    <th className="px-4 py-3">Waktu</th>
-                    <th className="px-4 py-3">Lokasi</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pastBookings.length === 0 ? (
-                    <tr>
-                      <td colSpan={3} className="px-4 py-8 text-center text-muted-foreground">
-                        Belum ada riwayat jadwal.
-                      </td>
-                    </tr>
-                  ) : (
-                    pastBookings.map((booking, index) => (
-                      <tr
-                        key={booking.bookingId}
-                        className={`border-b border-border text-muted-foreground last:border-0 ${index % 2 === 1 ? "bg-muted/20" : ""}`}
-                      >
-                        <td className="px-4 py-3">{formatDate(booking.date)}</td>
-                        <td className="px-4 py-3">
-                          {booking.startTime} - {booking.endTime}
-                        </td>
-                        <td className="px-4 py-3">{booking.location || "-"}</td>
+          ) : (
+            <div className="flex flex-col gap-6">
+              <div>
+                <div className="mb-2 flex items-center gap-2">
+                  <CalendarClock className="h-4 w-4 text-primary" />
+                  <h2 className="text-sm font-semibold text-foreground">Jadwal Mendatang</h2>
+                </div>
+                <div className="overflow-x-auto rounded-2xl border border-border bg-background shadow-sm">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                        <th className="px-4 py-3">Tanggal</th>
+                        <th className="px-4 py-3">Waktu</th>
+                        <th className="px-4 py-3">Lokasi</th>
+                        <th className="px-4 py-3">Aksi</th>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                    </thead>
+                    <tbody>
+                      {upcomingBookings.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
+                            Belum ada jadwal terdaftar.
+                          </td>
+                        </tr>
+                      ) : (
+                        upcomingBookings.map((booking, index) => (
+                          <tr
+                            key={booking.bookingId}
+                            className={`border-b border-border last:border-0 ${index % 2 === 1 ? "bg-muted/20" : ""}`}
+                          >
+                            <td className="px-4 py-3 font-medium text-foreground">{formatDate(booking.date)}</td>
+                            <td className="px-4 py-3 text-muted-foreground">
+                              {booking.startTime} - {booking.endTime}
+                            </td>
+                            <td className="px-4 py-3 text-muted-foreground">{booking.location || "-"}</td>
+                            <td className="px-4 py-3">
+                              {progressDates.has(booking.date) ? (
+                                <span className="text-xs text-muted-foreground">Progress tercatat</span>
+                              ) : (
+                                <CancelBookingButton bookingId={booking.bookingId} />
+                              )}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {noShowBookings.length > 0 && (
+                <div>
+                  <h2 className="mb-2 text-sm font-semibold text-foreground">Dibatalkan Otomatis</h2>
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    Riwayat bimbingan tidak diisi sebelum batas waktu (1 jam sebelum jadwal).
+                  </p>
+                  <div className="overflow-x-auto rounded-2xl border border-border bg-background shadow-sm">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                          <th className="px-4 py-3">Tanggal</th>
+                          <th className="px-4 py-3">Waktu</th>
+                          <th className="px-4 py-3">Lokasi</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {noShowBookings.map((booking, index) => (
+                          <tr
+                            key={booking.bookingId}
+                            className={`border-b border-border text-muted-foreground last:border-0 ${index % 2 === 1 ? "bg-muted/20" : ""}`}
+                          >
+                            <td className="px-4 py-3">{formatDate(booking.date)}</td>
+                            <td className="px-4 py-3">
+                              {booking.startTime} - {booking.endTime}
+                            </td>
+                            <td className="px-4 py-3">{booking.location || "-"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <h2 className="mb-2 text-sm font-semibold text-foreground">Riwayat Jadwal</h2>
+                <div className="overflow-x-auto rounded-2xl border border-border bg-background shadow-sm">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                        <th className="px-4 py-3">Tanggal</th>
+                        <th className="px-4 py-3">Waktu</th>
+                        <th className="px-4 py-3">Lokasi</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pastBookings.length === 0 ? (
+                        <tr>
+                          <td colSpan={3} className="px-4 py-8 text-center text-muted-foreground">
+                            Belum ada riwayat jadwal.
+                          </td>
+                        </tr>
+                      ) : (
+                        pastBookings.map((booking, index) => (
+                          <tr
+                            key={booking.bookingId}
+                            className={`border-b border-border text-muted-foreground last:border-0 ${index % 2 === 1 ? "bg-muted/20" : ""}`}
+                          >
+                            <td className="px-4 py-3">{formatDate(booking.date)}</td>
+                            <td className="px-4 py-3">
+                              {booking.startTime} - {booking.endTime}
+                            </td>
+                            <td className="px-4 py-3">{booking.location || "-"}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-6">
+          <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <CalendarClock className="h-4 w-4 text-primary" />
+                Jadwal Anda
+              </h2>
+              <Link href={tabHref("saya")} className="shrink-0 text-xs font-semibold text-primary hover:underline">
+                Lihat Semua →
+              </Link>
+            </div>
+
+            {nextBooking && nextBookingTile ? (
+              <>
+                <div className="rounded-xl bg-primary/5 p-4">
+                  <div className="flex items-start gap-3">
+                    <div className="flex w-16 shrink-0 flex-col items-center justify-center rounded-lg border border-border bg-background py-2 text-center">
+                      <p className="text-[11px] font-semibold text-primary">{nextBookingTile.weekday}</p>
+                      <p className="text-lg font-bold leading-tight text-foreground">{nextBookingTile.day}</p>
+                      <p className="text-[10px] text-muted-foreground">{nextBookingTile.monthYear}</p>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="wrap-break-word text-sm font-semibold text-foreground">{nextBooking.title}</p>
+                        <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2 py-1 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
+                          <CheckCircle2 className="h-3 w-3" />
+                          Terjadwal
+                        </span>
+                      </div>
+                      <div className="mt-1.5 flex flex-col gap-1 text-xs text-muted-foreground">
+                        <span className="flex items-center gap-1.5">
+                          <Clock className="h-3.5 w-3.5 shrink-0" />
+                          {nextBooking.startTime} - {nextBooking.endTime}
+                        </span>
+                        {nextBooking.location && (
+                          <span className="flex items-center gap-1.5">
+                            <LocationIcon location={nextBooking.location} />
+                            {nextBooking.location}
+                          </span>
+                        )}
+                        {nextBookingProgress?.notes && (
+                          <span className="flex items-start gap-1.5">
+                            <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                            <span className="line-clamp-2">Topik: {nextBookingProgress.notes}</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <Link
+                    href="/dashboard-mahasiswa/riwayat"
+                    className="flex items-center justify-center gap-1.5 rounded-lg border border-primary/30 px-3 py-2 text-xs font-semibold text-primary hover:bg-primary/5"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    Lihat Detail
+                  </Link>
+                  {nextBookingHasProgress ? (
+                    <span className="flex items-center justify-center text-center text-xs text-muted-foreground">
+                      Progress sudah tercatat.
+                    </span>
+                  ) : (
+                    <CancelBookingButton
+                      bookingId={nextBooking.bookingId}
+                      label="Batalkan Jadwal"
+                      showIcon
+                      className="flex items-center justify-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:hover:bg-red-950"
+                    />
+                  )}
+                </div>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">Belum ada jadwal yang dipilih.</p>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+            <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
+              <Info className="h-4 w-4 text-primary" />
+              Keterangan Status
+            </h2>
+            <ul className="flex flex-col gap-2.5 text-sm">
+              {(["success", "warning", "danger", "primary", "muted"] as const).map((tone) => (
+                <li key={tone} className="flex items-start gap-2.5">
+                  <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${STATUS_TONES[tone].dot}`} />
+                  <span>
+                    <span className="font-medium text-foreground">{STATUS_TONES[tone].label}.</span>{" "}
+                    <span className="text-muted-foreground">{STATUS_TONES[tone].description}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+            <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
+              <ListChecks className="h-4 w-4 text-primary" />
+              Panduan Singkat
+            </h2>
+            <ol className="flex flex-col gap-3 text-sm">
+              {[
+                "Pilih slot bimbingan yang tersedia pada tab Jadwal Tersedia.",
+                "Isi Riwayat Bimbingan sebelum 1 jam menjelang jadwal dimulai.",
+                "Kalau Riwayat belum diisi tepat waktu, jadwal otomatis dibatalkan.",
+              ].map((step, index) => (
+                <li key={step} className="flex items-start gap-2.5">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                    {index + 1}
+                  </span>
+                  <span className="text-muted-foreground">{step}</span>
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
-      )}
+      </div>
     </div>
   );
 }

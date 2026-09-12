@@ -1,14 +1,23 @@
 "use client";
 
+import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export function CancelBookingButton({
   bookingId,
   label = "Batalkan",
+  showIcon = false,
+  className,
 }: {
   bookingId: string;
   label?: string;
+  // A component reference (e.g. `icon={Trash2}`) can't cross the
+  // server→client boundary as a prop — Next.js rejects passing functions
+  // into a "use client" component. This client component imports its own
+  // icon instead; callers just toggle whether to show it.
+  showIcon?: boolean;
+  className?: string;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -39,8 +48,12 @@ export function CancelBookingButton({
         type="button"
         onClick={handleCancel}
         disabled={busy}
-        className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:hover:bg-red-950"
+        className={
+          className ??
+          "rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:hover:bg-red-950"
+        }
       >
+        {showIcon && <Trash2 className="h-3.5 w-3.5 shrink-0" />}
         {busy ? "Membatalkan…" : label}
       </button>
       {error && <p className="text-xs text-red-600">{error}</p>}
