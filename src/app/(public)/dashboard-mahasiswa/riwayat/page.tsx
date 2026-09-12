@@ -1,19 +1,64 @@
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Calendar, CheckCircle2, Clock, FileText, Layers, Lightbulb } from "lucide-react";
+import Link from "next/link";
 import { getCurrentUser } from "@/lib/userSession";
-import { getMyBookings, getMyDocuments, getMyThesisProgress } from "@/utils/api";
+import { getMyBookings, getMyDocuments, getMyThesisProfile, getMyThesisProgress } from "@/utils/api";
 import { DokumenList } from "./DokumenList";
 import { ThesisProgressForm } from "./ThesisProgressForm";
 import { ThesisProgressList } from "./ThesisProgressList";
+
+function StatCard({
+  icon: Icon,
+  label,
+  value,
+  caption,
+  accent,
+}: {
+  icon: React.ElementType;
+  label: string;
+  value: string;
+  caption: string;
+  accent: string;
+}) {
+  return (
+    <div className="flex items-start gap-4 rounded-2xl border border-border bg-background p-5 shadow-sm">
+      <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${accent}`}>
+        <Icon className="h-5 w-5" />
+      </span>
+      <div>
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className="mt-0.5 text-xl font-semibold text-foreground">{value}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{caption}</p>
+      </div>
+    </div>
+  );
+}
+
+const TIPS = [
+  {
+    title: "Catat progress segera setelah sesi",
+    description: "Isi selagi masih segar diingat — jangan tunggu sampai mendekati batas waktu.",
+  },
+  {
+    title: "Unggah dokumen terbaru",
+    description: "Pastikan dokumen yang diunggah adalah versi terkini dari pekerjaan kamu.",
+  },
+  {
+    title: "Tulis progress secara ringkas",
+    description: "Catat poin-poin penting dari hasil bimbingan agar mudah ditinjau kembali.",
+  },
+];
 
 export default async function RiwayatBimbinganPage() {
   const user = await getCurrentUser();
   if (!user) return null;
 
-  const [progress, bookings, documents] = await Promise.all([
+  const [{ profile }, progress, bookings, documents] = await Promise.all([
+    getMyThesisProfile(user.email),
     getMyThesisProgress(user.email),
     getMyBookings(user.email),
     getMyDocuments(user.email),
   ]);
+  if (!profile) return null;
 
   const todayKey = new Date().toISOString().slice(0, 10);
   const usedDates = new Set(progress.map((entry) => entry.date.slice(0, 10)));
@@ -23,37 +68,145 @@ export default async function RiwayatBimbinganPage() {
     .map((booking) => ({ date: booking.date, startTime: booking.startTime, endTime: booking.endTime }));
   const bookedDates = bookings.map((booking) => booking.date);
 
+  const latestProgress = [...progress].sort((a, b) => b.date.localeCompare(a.date))[0];
+
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="font-heading text-2xl text-foreground">Riwayat Bimbingan</h1>
         <p className="text-sm text-muted-foreground">
-          Daftar seluruh aktivitas bimbingan yang telah dicatat.
+          Catat progres setiap sesi bimbingan, simpan dokumen, dan lihat riwayat revisi kamu.
         </p>
       </div>
 
-      <div className="flex gap-3 rounded-xl border border-amber-300/50 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-        <p>
-          Isi riwayat bimbingan paling lambat <strong>1 jam sebelum jadwal dimulai</strong> — kalau
-          belum diisi sampai batas itu, jadwal otomatis dibatalkan dan kamu tidak bisa mengisi
-          riwayat lagi untuk tanggal tersebut.
-        </p>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatCard
+          icon={Calendar}
+          label="Total Bimbingan"
+          value={`${progress.length} sesi`}
+          // Math.max guards against progress entries left over from a
+          // booking that no longer exists (e.g. removed by an admin after
+          // the fact) — bookings.length alone could otherwise read as a
+          // denominator smaller than the numerator.
+          caption={`dari ${Math.max(bookings.length, progress.length)} sesi yang dijadwalkan`}
+          accent="bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400"
+        />
+        <StatCard
+          icon={FileText}
+          label="Dokumen Tercatat"
+          value={`${documents.length} file`}
+          caption="dokumen terkait bimbingan"
+          accent="bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400"
+        />
+        <StatCard
+          icon={Clock}
+          label="Status Terakhir"
+          value={latestProgress?.status ?? "Belum ada"}
+          caption={
+            latestProgress?.dosenNotes
+              ? "Sudah direview dosen"
+              : latestProgress
+                ? "Menunggu verifikasi dosen"
+                : "Belum ada progress dicatat"
+          }
+          accent="bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400"
+        />
       </div>
 
-      <ThesisProgressForm availableBookings={availableBookings} />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
+        <div className="flex flex-col gap-6">
+          <div className="flex gap-3 rounded-xl border border-amber-300/50 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <p>
+              Isi riwayat bimbingan paling lambat <strong>1 jam sebelum jadwal dimulai</strong> —
+              kalau belum diisi sampai batas itu, jadwal otomatis dibatalkan dan kamu tidak bisa
+              mengisi riwayat lagi untuk tanggal tersebut.
+            </p>
+          </div>
 
-      <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
-        <h2 className="font-heading text-lg text-foreground">Riwayat</h2>
-        <ThesisProgressList items={progress} bookedDates={bookedDates} />
-      </div>
+          <ThesisProgressForm availableBookings={availableBookings} />
 
-      <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
-        <h2 className="font-heading text-lg text-foreground">Dokumen TA</h2>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Dokumen yang ditambahkan lewat form “Catat progress baru” di atas.
-        </p>
-        <DokumenList items={documents} />
+          <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+            <h2 className="font-heading text-lg text-foreground">Riwayat</h2>
+            <ThesisProgressList items={progress} bookedDates={bookedDates} />
+          </div>
+
+          <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-heading text-lg text-foreground">Dokumen TA</h2>
+              <Link
+                href="/dashboard-mahasiswa/dokumen"
+                className="shrink-0 text-xs font-semibold text-primary hover:underline"
+              >
+                Lihat semua di Dokumen Tugas Akhir →
+              </Link>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Dokumen yang ditambahkan lewat form &ldquo;Catat progress baru&rdquo; di atas.
+            </p>
+            <DokumenList items={documents} />
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-6">
+          <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-foreground">Ringkasan Progress</h2>
+            </div>
+            <p className="text-xs text-muted-foreground">Progress TA</p>
+            <p className="mt-0.5 text-2xl font-bold text-foreground">{profile.percent}%</p>
+            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-emerald-500"
+                style={{ width: `${profile.percent}%` }}
+              />
+            </div>
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              Berdasarkan riwayat bimbingan dan dokumen.
+            </p>
+
+            <div className="mt-4 flex items-start gap-2.5 border-t border-border pt-4">
+              <Layers className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              <div>
+                <p className="text-xs text-muted-foreground">Tahap Saat Ini</p>
+                <p className="text-sm font-semibold text-foreground">
+                  {profile.phase ?? "Belum ada dokumen"}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-3 flex items-start gap-2.5">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              <div>
+                <p className="text-xs text-muted-foreground">Status</p>
+                <span className="mt-0.5 inline-block rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-400">
+                  {profile.stageLabel}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+            <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold text-foreground">
+              <Lightbulb className="h-4 w-4 text-primary" />
+              Tips
+            </h2>
+            <p className="mb-3 text-xs text-muted-foreground">Agar proses bimbingan berjalan lebih efektif.</p>
+            <ol className="flex flex-col gap-3">
+              {TIPS.map((tip, index) => (
+                <li key={tip.title} className="flex items-start gap-2.5">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                    {index + 1}
+                  </span>
+                  <div>
+                    <p className="text-sm font-medium text-foreground">{tip.title}</p>
+                    <p className="text-xs text-muted-foreground">{tip.description}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
       </div>
     </div>
   );
