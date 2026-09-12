@@ -24,7 +24,9 @@ type NotificationItem = {
     | "session_reminder"
     | "booking_cancelled"
     | "registration_approved"
-    | "plagiarism_reviewed";
+    | "plagiarism_reviewed"
+    | "feedback_status_changed"
+    | "document_reviewed";
   title: string;
   message: string | null;
   occurredAt: string;

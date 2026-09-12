@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, ClipboardCheck, Info, MessageSquare } from "lucide-react";
+import { BellRing, Bug, ClipboardCheck, Info, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Dropdown } from "@/components/ui/dropdown/Dropdown";
@@ -52,14 +52,22 @@ type AdminPlagiarismCheck = {
   thesisStudent: { nim: string; name: string | null };
 };
 
+type AdminThesisDocumentAwaitingReview = {
+  id: string;
+  thesisStudentId: string;
+  category: string;
+  createdAt: string;
+  thesisStudent: { nim: string; name: string | null };
+};
+
 // Everything here also fires an email (notifyAdminMissingQuota,
 // notifyAdminNewRegistrationRequest, notifyAdminNewPlagiarismCheck) — this
-// bell surfaces the same three sources so admin doesn't have to be reading
-// email to notice them, unioned into one list since none of them warrants
-// its own dedicated bell icon the way bookings/reviews do.
+// bell surfaces the same sources so admin doesn't have to be reading email
+// to notice them, unioned into one list since none of them warrants its own
+// dedicated bell icon the way bookings/reviews do.
 type InfoItem = {
   id: string;
-  kind: "missing_quota" | "registration_request" | "plagiarism_new";
+  kind: "missing_quota" | "registration_request" | "plagiarism_new" | "document_new";
   title: string;
   message: string;
   link: string;
@@ -75,11 +83,22 @@ type PendingComment = {
   post: { title: string; slug: string };
 };
 
+type FeedbackReport = {
+  id: string;
+  studentEmail: string;
+  studentName: string | null;
+  type: string;
+  message: string;
+  status: string;
+  createdAt: string;
+};
+
 const POLL_INTERVAL_MS = 60_000;
 const SEEN_BOOKINGS_KEY = "admin-notif-seen-bookings";
 const SEEN_REVIEWS_KEY = "admin-notif-seen-reviews";
 const SEEN_INFO_KEY = "admin-notif-seen-info";
 const SEEN_COMMENTS_KEY = "admin-notif-seen-comments";
+const SEEN_FEEDBACK_KEY = "admin-notif-seen-feedback";
 
 function loadSeenIds(key: string): Set<string> {
   try {
@@ -125,14 +144,17 @@ export function NotificationBells() {
   const [summary, setSummary] = useState<NotificationsSummary | null>(null);
   const [infoItems, setInfoItems] = useState<InfoItem[]>([]);
   const [pendingComments, setPendingComments] = useState<PendingComment[]>([]);
+  const [newFeedbackReports, setNewFeedbackReports] = useState<FeedbackReport[]>([]);
   const [openBookings, setOpenBookings] = useState(false);
   const [openReviews, setOpenReviews] = useState(false);
   const [openInfo, setOpenInfo] = useState(false);
   const [openComments, setOpenComments] = useState(false);
+  const [openFeedback, setOpenFeedback] = useState(false);
   const [seenBookingIds, setSeenBookingIds] = useState<Set<string>>(new Set());
   const [seenReviewIds, setSeenReviewIds] = useState<Set<string>>(new Set());
   const [seenInfoIds, setSeenInfoIds] = useState<Set<string>>(new Set());
   const [seenCommentIds, setSeenCommentIds] = useState<Set<string>>(new Set());
+  const [seenFeedbackIds, setSeenFeedbackIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     // localStorage isn't available during SSR, so seed these client-side.
@@ -140,6 +162,7 @@ export function NotificationBells() {
     setSeenReviewIds(loadSeenIds(SEEN_REVIEWS_KEY));
     setSeenInfoIds(loadSeenIds(SEEN_INFO_KEY));
     setSeenCommentIds(loadSeenIds(SEEN_COMMENTS_KEY));
+    setSeenFeedbackIds(loadSeenIds(SEEN_FEEDBACK_KEY));
   }, []);
 
   useEffect(() => {
@@ -150,6 +173,26 @@ export function NotificationBells() {
         if (!res.ok) return;
         const data: PendingComment[] = await res.json();
         if (!cancelled) setPendingComments(data);
+      } catch {
+        // Silently skip — the bell just stays at its last known state.
+      }
+    };
+    load();
+    const interval = setInterval(load, POLL_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const res = await fetch("/api/admin/feedback-reports", { cache: "no-store" });
+        if (!res.ok) return;
+        const data: FeedbackReport[] = await res.json();
+        if (!cancelled) setNewFeedbackReports(data.filter((item) => item.status === "Baru"));
       } catch {
         // Silently skip — the bell just stays at its last known state.
       }
@@ -188,12 +231,13 @@ export function NotificationBells() {
     let cancelled = false;
     const load = async () => {
       try {
-        const [quotaRes, requestsRes, plagiarismRes] = await Promise.all([
+        const [quotaRes, requestsRes, plagiarismRes, documentsRes] = await Promise.all([
           fetch("/api/admin/schedule-activities/notifications/missing-quota", {
             cache: "no-store",
           }),
           fetch("/api/admin/thesis-students/requests?status=Pending", { cache: "no-store" }),
           fetch("/api/admin/plagiarism-checks", { cache: "no-store" }),
+          fetch("/api/admin/thesis-students/documents/needing-review", { cache: "no-store" }),
         ]);
         const quota: MissingQuotaAlert[] = quotaRes.ok ? await quotaRes.json() : [];
         const requests: PendingRegistrationRequest[] = requestsRes.ok
@@ -203,6 +247,9 @@ export function NotificationBells() {
           ? await plagiarismRes.json()
           : [];
         const plagiarism = plagiarismAll.filter((item) => item.status === "Menunggu");
+        const documentsNeedingReview: AdminThesisDocumentAwaitingReview[] = documentsRes.ok
+          ? await documentsRes.json()
+          : [];
 
         const items: InfoItem[] = [
           ...quota.map((item) => ({
@@ -231,6 +278,14 @@ export function NotificationBells() {
             link: "/admin-ifa/bimbingan/plagiarisme",
             occurredAt: item.createdAt,
           })),
+          ...documentsNeedingReview.map((item) => ({
+            id: `document-${item.id}`,
+            kind: "document_new" as const,
+            title: `Dokumen TA baru · ${item.category}`,
+            message: item.thesisStudent.name || item.thesisStudent.nim,
+            link: `/admin-ifa/bimbingan/${item.thesisStudentId}/riwayat`,
+            occurredAt: item.createdAt,
+          })),
         ].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
 
         if (!cancelled) setInfoItems(items);
@@ -252,6 +307,7 @@ export function NotificationBells() {
   const unseenReviews = pendingReviews.filter((item) => !seenReviewIds.has(item.id)).length;
   const unseenInfo = infoItems.filter((item) => !seenInfoIds.has(item.id)).length;
   const unseenComments = pendingComments.filter((item) => !seenCommentIds.has(item.id)).length;
+  const unseenFeedback = newFeedbackReports.filter((item) => !seenFeedbackIds.has(item.id)).length;
 
   const toggleBookings = () => {
     const opening = !openBookings;
@@ -259,6 +315,7 @@ export function NotificationBells() {
     setOpenReviews(false);
     setOpenInfo(false);
     setOpenComments(false);
+    setOpenFeedback(false);
     if (opening && bookingRequests.length > 0) {
       const next = new Set(seenBookingIds);
       bookingRequests.forEach((item) => next.add(item.id));
@@ -273,6 +330,7 @@ export function NotificationBells() {
     setOpenBookings(false);
     setOpenInfo(false);
     setOpenComments(false);
+    setOpenFeedback(false);
     if (opening && pendingReviews.length > 0) {
       const next = new Set(seenReviewIds);
       pendingReviews.forEach((item) => next.add(item.id));
@@ -287,6 +345,7 @@ export function NotificationBells() {
     setOpenBookings(false);
     setOpenReviews(false);
     setOpenComments(false);
+    setOpenFeedback(false);
     if (opening && infoItems.length > 0) {
       const next = new Set(seenInfoIds);
       infoItems.forEach((item) => next.add(item.id));
@@ -301,11 +360,27 @@ export function NotificationBells() {
     setOpenBookings(false);
     setOpenReviews(false);
     setOpenInfo(false);
+    setOpenFeedback(false);
     if (opening && pendingComments.length > 0) {
       const next = new Set(seenCommentIds);
       pendingComments.forEach((item) => next.add(item.id));
       setSeenCommentIds(next);
       saveSeenIds(SEEN_COMMENTS_KEY, next);
+    }
+  };
+
+  const toggleFeedback = () => {
+    const opening = !openFeedback;
+    setOpenFeedback(opening);
+    setOpenBookings(false);
+    setOpenReviews(false);
+    setOpenInfo(false);
+    setOpenComments(false);
+    if (opening && newFeedbackReports.length > 0) {
+      const next = new Set(seenFeedbackIds);
+      newFeedbackReports.forEach((item) => next.add(item.id));
+      setSeenFeedbackIds(next);
+      saveSeenIds(SEEN_FEEDBACK_KEY, next);
     }
   };
 
@@ -488,6 +563,52 @@ export function NotificationBells() {
                       {item.content}
                     </span>
                     <span className="text-xs text-gray-400">{item.post.title}</span>
+                  </Link>
+                </li>
+              ))
+            )}
+          </ul>
+        </Dropdown>
+      </div>
+
+      <div className="relative">
+        <button
+          type="button"
+          onClick={toggleFeedback}
+          aria-label={`Laporan saran/bug baru (${unseenFeedback})`}
+          title="Laporan saran/bug baru"
+          className={bellButtonClass}
+        >
+          <Bug className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.75} />
+          <Badge count={unseenFeedback} />
+        </button>
+        <Dropdown isOpen={openFeedback} onClose={() => setOpenFeedback(false)} className="w-80 p-2">
+          <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800">
+            <p className="text-sm font-medium text-gray-800 dark:text-white/90">
+              Laporan saran &amp; bug baru
+            </p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Belum ditinjau</p>
+          </div>
+          <ul className="flex max-h-80 flex-col gap-0.5 overflow-y-auto pt-2">
+            {newFeedbackReports.length === 0 ? (
+              <li className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
+                Tidak ada laporan baru.
+              </li>
+            ) : (
+              newFeedbackReports.map((item) => (
+                <li key={item.id}>
+                  <Link
+                    href="/admin-ifa/laporan"
+                    onClick={() => setOpenFeedback(false)}
+                    className="flex flex-col gap-0.5 rounded-lg px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-white/5"
+                  >
+                    <span className="font-medium text-gray-800 dark:text-white/90">
+                      {item.type} · {item.studentName || item.studentEmail}
+                    </span>
+                    <span className="line-clamp-1 text-xs text-gray-500 dark:text-gray-400">
+                      {item.message}
+                    </span>
+                    <span className="text-xs text-gray-400">{formatDate(item.createdAt)}</span>
                   </Link>
                 </li>
               ))
