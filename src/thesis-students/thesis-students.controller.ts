@@ -30,6 +30,7 @@ import { CreateThesisProgressDto } from './dto/create-thesis-progress.dto';
 import { CreateThesisStudentDto } from './dto/create-thesis-student.dto';
 import { CreateThesisStudentRequestDto } from './dto/create-thesis-student-request.dto';
 import { ReviewThesisProgressDto } from './dto/review-thesis-progress.dto';
+import { ReviewThesisDocumentDto } from './dto/review-thesis-document.dto';
 import { RejectThesisStudentRequestDto } from './dto/review-thesis-student-request.dto';
 import { UpdateMyThesisProfileDto } from './dto/update-my-thesis-profile.dto';
 import { UpdateThesisProgressDto } from './dto/update-thesis-progress.dto';
@@ -356,6 +357,21 @@ export class ThesisStudentsController {
   @Get(':id/documents')
   listDocumentsForAdmin(@Param('id') id: string) {
     return this.service.listDocuments(id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('documents/needing-review')
+  listDocumentsNeedingReview() {
+    return this.service.listDocumentsNeedingReview();
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('documents/:documentId/review')
+  reviewDocument(
+    @Param('documentId') documentId: string,
+    @Body() dto: ReviewThesisDocumentDto,
+  ) {
+    return this.service.reviewDocument(documentId, dto);
   }
 
   @UseGuards(JwtAuthGuard)

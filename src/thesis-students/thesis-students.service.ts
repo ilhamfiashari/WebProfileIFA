@@ -25,6 +25,7 @@ import {
 } from './dto/create-thesis-student.dto';
 import { CreateThesisStudentRequestDto } from './dto/create-thesis-student-request.dto';
 import { ReviewThesisProgressDto } from './dto/review-thesis-progress.dto';
+import { ReviewThesisDocumentDto } from './dto/review-thesis-document.dto';
 import { RejectThesisStudentRequestDto } from './dto/review-thesis-student-request.dto';
 import { UpdateMyThesisProfileDto } from './dto/update-my-thesis-profile.dto';
 import { UpdateThesisProgressDto } from './dto/update-thesis-progress.dto';
@@ -1032,6 +1033,32 @@ export class ThesisStudentsService {
     return { success: true };
   }
 
+  async reviewDocument(documentId: string, dto: ReviewThesisDocumentDto) {
+    await this.getDocumentAny(documentId);
+    return this.prisma.thesisDocument.update({
+      where: { id: documentId },
+      data: {
+        status: dto.status,
+        dosenNotes:
+          dto.dosenNotes === undefined
+            ? undefined
+            : dto.dosenNotes.trim() || null,
+        reviewedAt: new Date(),
+      },
+    });
+  }
+
+  /** Cross-student worklist for the admin bell — every document still
+   * awaiting a first review, newest first. Mirrors how the plagiarism-check
+   * bell already fetches its own admin-wide list and filters client-side. */
+  listDocumentsNeedingReview() {
+    return this.prisma.thesisDocument.findMany({
+      where: { status: 'Menunggu' },
+      include: { thesisStudent: { select: { nim: true, name: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
   /**
    * Shared per-student computation used by both the dashboard summary and
    * the full roster table, so "phase/percent/needs-attention" is defined
@@ -1269,6 +1296,8 @@ export class ThesisStudentsService {
       sessionReminderBookings,
       approvedRequests,
       reviewedPlagiarism,
+      reviewedFeedbackReports,
+      reviewedDocuments,
     ] = await Promise.all([
       this.prisma.thesisProgress.findMany({
         where: {
@@ -1317,6 +1346,29 @@ export class ThesisStudentsService {
           })
         : Promise.resolve([]),
       this.prisma.plagiarismCheckRequest.findMany({
+        where: {
+          thesisStudentId: student.id,
+          status: { not: 'Menunggu' },
+          reviewedAt: { gte: windowStart },
+        },
+        orderBy: { reviewedAt: 'desc' },
+        take: 8,
+      }),
+      // FeedbackReport keys off studentEmail (a plain string, not a
+      // relation to ThesisStudent) — the same identity the report was
+      // filed under when the student submitted it.
+      student.email
+        ? this.prisma.feedbackReport.findMany({
+            where: {
+              studentEmail: student.email,
+              status: { not: 'Baru' },
+              reviewedAt: { gte: windowStart },
+            },
+            orderBy: { reviewedAt: 'desc' },
+            take: 8,
+          })
+        : Promise.resolve([]),
+      this.prisma.thesisDocument.findMany({
         where: {
           thesisStudentId: student.id,
           status: { not: 'Menunggu' },
@@ -1393,6 +1445,41 @@ export class ThesisStudentsService {
         occurredAt: check.reviewedAt!.toISOString(),
         link: '/dashboard-mahasiswa/plagiarisme',
       })),
+      ...reviewedFeedbackReports.map(
+        (report: {
+          id: string;
+          type: string;
+          status: string;
+          message: string;
+          reviewedAt: Date | null;
+        }) => ({
+          id: `feedback-${report.id}`,
+          kind: 'feedback_status_changed' as const,
+          title: `Laporan ${report.type} · ${report.status}`,
+          message:
+            report.message.length > 120
+              ? `${report.message.slice(0, 120)}…`
+              : report.message,
+          occurredAt: report.reviewedAt!.toISOString(),
+          link: '/dashboard-mahasiswa/lapor',
+        }),
+      ),
+      ...reviewedDocuments.map(
+        (document: {
+          id: string;
+          category: string;
+          status: string;
+          dosenNotes: string | null;
+          reviewedAt: Date | null;
+        }) => ({
+          id: `document-${document.id}`,
+          kind: 'document_reviewed' as const,
+          title: `Dokumen ${document.category} · ${document.status}`,
+          message: document.dosenNotes,
+          occurredAt: document.reviewedAt!.toISOString(),
+          link: '/dashboard-mahasiswa/dokumen',
+        }),
+      ),
     ].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
 
     return { count: items.length, items };

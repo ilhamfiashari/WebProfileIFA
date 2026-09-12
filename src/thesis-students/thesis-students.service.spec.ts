@@ -45,6 +45,9 @@ describe('ThesisStudentsService', () => {
     plagiarismCheckRequest: {
       findMany: jest.fn(),
     },
+    feedbackReport: {
+      findMany: jest.fn(),
+    },
     thesisDocument: {
       findMany: jest.fn(),
       findUnique: jest.fn(),
@@ -949,6 +952,52 @@ describe('ThesisStudentsService', () => {
     expect(prisma.thesisDocument.delete).not.toHaveBeenCalled();
   });
 
+  describe('reviewDocument', () => {
+    it('throws when the document does not exist', async () => {
+      prisma.thesisDocument.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.reviewDocument('missing', { status: 'Disetujui' }),
+      ).rejects.toThrow(/not found/i);
+      expect(prisma.thesisDocument.update).not.toHaveBeenCalled();
+    });
+
+    it('sets status, trimmed notes, and reviewedAt', async () => {
+      prisma.thesisDocument.findUnique.mockResolvedValue({ id: 'd1' });
+      prisma.thesisDocument.update.mockResolvedValue({
+        id: 'd1',
+        status: 'Perlu Revisi',
+        dosenNotes: 'Perbaiki bab 3.',
+      });
+
+      await service.reviewDocument('d1', {
+        status: 'Perlu Revisi',
+        dosenNotes: '  Perbaiki bab 3.  ',
+      });
+
+      expect(prisma.thesisDocument.update).toHaveBeenCalledWith({
+        where: { id: 'd1' },
+        data: {
+          status: 'Perlu Revisi',
+          dosenNotes: 'Perbaiki bab 3.',
+          reviewedAt: expect.any(Date),
+        },
+      });
+    });
+  });
+
+  describe('listDocumentsNeedingReview', () => {
+    it('lists only documents still awaiting a first review', () => {
+      service.listDocumentsNeedingReview();
+
+      expect(prisma.thesisDocument.findMany).toHaveBeenCalledWith({
+        where: { status: 'Menunggu' },
+        include: { thesisStudent: { select: { nim: true, name: true } } },
+        orderBy: { createdAt: 'desc' },
+      });
+    });
+  });
+
   describe('findAllWithProgress', () => {
     const DAY_MS = 24 * 60 * 60 * 1000;
     const now = Date.now();
@@ -1475,6 +1524,8 @@ describe('ThesisStudentsService', () => {
       prisma.scheduleBooking.findMany.mockResolvedValue([]);
       prisma.thesisStudentRequest.findMany.mockResolvedValue([]);
       prisma.plagiarismCheckRequest.findMany.mockResolvedValue([]);
+      prisma.feedbackReport.findMany.mockResolvedValue([]);
+      prisma.thesisDocument.findMany.mockResolvedValue([]);
     });
 
     it('returns an empty list when nothing recent happened', async () => {
@@ -1630,6 +1681,71 @@ describe('ThesisStudentsService', () => {
         expect.objectContaining({
           id: 'plagiarism-chk-1',
           kind: 'plagiarism_reviewed',
+        }),
+      );
+    });
+
+    it('includes a feedback report whose status was just reviewed', async () => {
+      prisma.feedbackReport.findMany.mockResolvedValue([
+        {
+          id: 'fb-1',
+          type: 'Bug',
+          status: 'Selesai',
+          message: 'Tombol simpan tidak berfungsi.',
+          reviewedAt: new Date(),
+        },
+      ]);
+
+      const result = await service.getMyNotifications(student.email);
+
+      expect(result.items).toContainEqual(
+        expect.objectContaining({
+          id: 'feedback-fb-1',
+          kind: 'feedback_status_changed',
+          title: 'Laporan Bug · Selesai',
+          link: '/dashboard-mahasiswa/lapor',
+        }),
+      );
+    });
+
+    it('truncates a long feedback message', async () => {
+      prisma.feedbackReport.findMany.mockResolvedValue([
+        {
+          id: 'fb-1',
+          type: 'Saran Fitur',
+          status: 'Ditinjau',
+          message: 'x'.repeat(200),
+          reviewedAt: new Date(),
+        },
+      ]);
+
+      const result = await service.getMyNotifications(student.email);
+
+      const item = result.items.find((entry) => entry.id === 'feedback-fb-1');
+      expect(item?.message).toHaveLength(121);
+      expect(item?.message?.endsWith('…')).toBe(true);
+    });
+
+    it('includes a thesis document whose status was just reviewed', async () => {
+      prisma.thesisDocument.findMany.mockResolvedValue([
+        {
+          id: 'doc-1',
+          category: 'Bab III - Metodologi',
+          status: 'Disetujui',
+          dosenNotes: 'Sudah sesuai.',
+          reviewedAt: new Date(),
+        },
+      ]);
+
+      const result = await service.getMyNotifications(student.email);
+
+      expect(result.items).toContainEqual(
+        expect.objectContaining({
+          id: 'document-doc-1',
+          kind: 'document_reviewed',
+          title: 'Dokumen Bab III - Metodologi · Disetujui',
+          message: 'Sudah sesuai.',
+          link: '/dashboard-mahasiswa/dokumen',
         }),
       );
     });

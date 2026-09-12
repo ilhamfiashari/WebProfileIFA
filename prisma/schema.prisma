@@ -294,13 +294,16 @@ model ThesisProgress {
 }
 
 model ThesisDocument {
-  id              String   @id @default(cuid())
+  id              String    @id @default(cuid())
   thesisStudentId String
   thesisProgressId String?
   category        String
   title           String?
   driveLink       String
-  createdAt       DateTime @default(now())
+  status          String    @default("Menunggu") // "Menunggu" | "Disetujui" | "Perlu Revisi"
+  dosenNotes      String?
+  reviewedAt      DateTime?
+  createdAt       DateTime  @default(now())
 
   thesisStudent  ThesisStudent   @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
   thesisProgress ThesisProgress? @relation(fields: [thesisProgressId], references: [id], onDelete: SetNull)
