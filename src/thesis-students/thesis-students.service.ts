@@ -1298,6 +1298,7 @@ export class ThesisStudentsService {
       reviewedPlagiarism,
       reviewedFeedbackReports,
       reviewedDocuments,
+      upcomingScheduleNotifications,
     ] = await Promise.all([
       this.prisma.thesisProgress.findMany({
         where: {
@@ -1377,6 +1378,16 @@ export class ThesisStudentsService {
         orderBy: { reviewedAt: 'desc' },
         take: 8,
       }),
+      this.prisma.scheduleAvailabilityNotification.findMany({
+        where: {
+          date: {
+            gte: new Date(new Date().toISOString().slice(0, 10)),
+            lte: new Date(Date.now() + 7 * DAY_MS),
+          },
+        },
+        orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
+        take: 8,
+      }),
     ]);
 
     const noActivityItems =
@@ -1405,6 +1416,14 @@ export class ThesisStudentsService {
         link: '/dashboard-mahasiswa/riwayat',
       })),
       ...noActivityItems,
+      ...upcomingScheduleNotifications.map((notification) => ({
+        id: `schedule-available-${notification.id}`,
+        kind: 'schedule_available' as const,
+        title: 'Jadwal bimbingan terbaru tersedia',
+        message: `${notification.title} · ${dateLabel(notification.date)} · ${notification.startTime}-${notification.endTime} · kuota ${notification.quota}`,
+        occurredAt: notification.createdAt.toISOString(),
+        link: '/dashboard-mahasiswa/jadwal',
+      })),
       ...cancelledBookings.map((booking) => ({
         id: `cancelled-${booking.id}`,
         kind: 'booking_cancelled' as const,

@@ -80,6 +80,37 @@ export class ThesisNotificationMailer {
     });
   }
 
+  /** Sends each batch via BCC, so students never receive one another's
+   * addresses. Small batches stay well under common SMTP recipient limits. */
+  async notifyStudentsScheduleAvailable(params: {
+    recipients: string[];
+    activities: { title: string; date: string; startTime: string; endTime: string; location: string | null; quota: number }[];
+  }): Promise<void> {
+    if (params.recipients.length === 0 || params.activities.length === 0) return;
+    try {
+      const from = requiredEnvironment('SMTP_FROM');
+      const url = dashboardUrl('/dashboard-mahasiswa/jadwal');
+      const details = params.activities
+        .map((item) => `${item.title} · ${formatDayLabel(item.date)} · ${item.startTime}-${item.endTime}${item.location ? ` · ${item.location}` : ''} · kuota ${item.quota}`)
+        .join('\n');
+      const htmlDetails = params.activities
+        .map((item) => `<li><strong>${escapeHtml(item.title)}</strong> · ${escapeHtml(formatDayLabel(item.date))} · ${item.startTime}-${item.endTime}${item.location ? ` · ${escapeHtml(item.location)}` : ''} · kuota ${item.quota}</li>`)
+        .join('');
+      for (let index = 0; index < params.recipients.length; index += 25) {
+        await this.transporter().sendMail({
+          from,
+          to: from,
+          bcc: params.recipients.slice(index, index + 25),
+          subject: 'Jadwal bimbingan terbaru sudah tersedia',
+          text: ['Halo,', '', 'Dosen pembimbing telah menambahkan jadwal bimbingan berkuota yang dapat didaftarkan dalam 7 hari ke depan:', details, '', url ? `Daftar jadwal bimbingan: ${url}` : ''].filter(Boolean).join('\n'),
+          html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">${EMAIL_LOGO_HTML}<h2>Jadwal bimbingan terbaru tersedia</h2><p>Dosen pembimbing telah menambahkan jadwal bimbingan berkuota yang dapat didaftarkan dalam 7 hari ke depan:</p><ul>${htmlDetails}</ul>${url ? `<p><a href="${url}" style="background:#101828;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">Buka Jadwal Bimbingan</a></p>` : ''}</div>`,
+        });
+      }
+    } catch (error) {
+      this.logger.warn(`Failed to send schedule-availability notification: ${(error as Error).message}`);
+    }
+  }
+
   async notifyAdminNewProgress(params: {
     studentName: string;
     nim: string;

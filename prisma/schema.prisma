@@ -11,8 +11,8 @@ datasource db {
 }
 
 model Post {
-  id              String    @id @default(cuid())
-  slug            String    @unique
+  id              String     @id @default(cuid())
+  slug            String     @unique
   title           String
   summary         String
   content         String
@@ -21,14 +21,14 @@ model Post {
   categories      Category[]
   seoTitle        String?
   metaDescription String?
-  published       Boolean   @default(false)
+  published       Boolean    @default(false)
   publishedAt     DateTime?
   // Set when the admin picks "Scheduled" status; the sweep in
   // PostsService flips published to true once this is due. Left set after
   // publishing too, so it stays visible as "what was originally scheduled".
   scheduledAt     DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
   comments        Comment[]
   likes           PostLike[]
 }
@@ -86,20 +86,20 @@ model Tag {
 }
 
 model Project {
-  id          String    @id @default(cuid())
-  slug        String    @unique
-  title       String
-  summary     String
-  content     String
-  image       String?
-  link        String?
-  category    String?
+  id              String    @id @default(cuid())
+  slug            String    @unique
+  title           String
+  summary         String
+  content         String
+  image           String?
+  link            String?
+  category        String?
   seoTitle        String?
   metaDescription String?
-  published   Boolean   @default(false)
-  publishedAt DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  published       Boolean   @default(false)
+  publishedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 }
 
 model StaticPageSeo {
@@ -287,23 +287,23 @@ model ThesisProgress {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  thesisStudent ThesisStudent   @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
+  thesisStudent ThesisStudent    @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
   documents     ThesisDocument[]
 
   @@unique([thesisStudentId, date])
 }
 
 model ThesisDocument {
-  id              String    @id @default(cuid())
-  thesisStudentId String
+  id               String    @id @default(cuid())
+  thesisStudentId  String
   thesisProgressId String?
-  category        String
-  title           String?
-  driveLink       String
-  status          String    @default("Menunggu") // "Menunggu" | "Disetujui" | "Perlu Revisi"
-  dosenNotes      String?
-  reviewedAt      DateTime?
-  createdAt       DateTime  @default(now())
+  category         String
+  title            String?
+  driveLink        String
+  status           String    @default("Menunggu") // "Menunggu" | "Disetujui" | "Perlu Revisi"
+  dosenNotes       String?
+  reviewedAt       DateTime?
+  createdAt        DateTime  @default(now())
 
   thesisStudent  ThesisStudent   @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
   thesisProgress ThesisProgress? @relation(fields: [thesisProgressId], references: [id], onDelete: SetNull)
@@ -326,8 +326,9 @@ model ScheduleActivity {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  exceptions ScheduleException[]
-  bookings   ScheduleBooking[]
+  exceptions                ScheduleException[]
+  bookings                  ScheduleBooking[]
+  availabilityNotifications ScheduleAvailabilityNotification[]
 }
 
 model ScheduleException {
@@ -367,6 +368,23 @@ model ScheduleBooking {
   thesisStudent    ThesisStudent    @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
 
   @@unique([scheduleActivityId, date, thesisStudentId])
+}
+
+model ScheduleAvailabilityNotification {
+  id                 String   @id @default(cuid())
+  scheduleActivityId String
+  date               DateTime
+  title              String
+  startTime          String
+  endTime            String
+  location           String?
+  quota              Int
+  createdAt          DateTime @default(now())
+
+  scheduleActivity ScheduleActivity @relation(fields: [scheduleActivityId], references: [id], onDelete: Cascade)
+
+  @@unique([scheduleActivityId, date])
+  @@index([date])
 }
 
 // Controls which public nav sections are shown/reachable. Missing keys

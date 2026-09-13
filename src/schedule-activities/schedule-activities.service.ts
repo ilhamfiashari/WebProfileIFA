@@ -496,7 +496,7 @@ export class ScheduleActivitiesService {
       quota: dto.quota,
     };
 
-    return this.prisma.scheduleException.upsert({
+    const exception = await this.prisma.scheduleException.upsert({
       where: {
         scheduleActivityId_date: { scheduleActivityId: activityId, date: day },
       },
@@ -517,12 +517,15 @@ export class ScheduleActivitiesService {
         quota: overrideFields.quota ?? null,
       },
     });
+    void this.announceUpcomingAvailability();
+    return exception;
   }
 
   async removeException(activityId: string, date: string) {
     await this.prisma.scheduleException.deleteMany({
       where: { scheduleActivityId: activityId, date: dateAtUtcMidnight(date) },
     });
+    void this.announceUpcomingAvailability();
     return { success: true };
   }
 
@@ -801,9 +804,9 @@ export class ScheduleActivitiesService {
     return { success: true };
   }
 
-  create(dto: CreateScheduleActivityDto) {
+  async create(dto: CreateScheduleActivityDto) {
     this.validateTimes(dto.startTime, dto.endTime);
-    return this.prisma.scheduleActivity.create({
+    const activity = await this.prisma.scheduleActivity.create({
       data: {
         ...dto,
         title: dto.title.trim(),
@@ -812,6 +815,8 @@ export class ScheduleActivitiesService {
         startDate: dateAtUtcMidnight(dto.startDate),
       },
     });
+    void this.announceUpcomingAvailability();
+    return activity;
   }
 
   async update(id: string, dto: UpdateScheduleActivityDto) {
@@ -821,7 +826,7 @@ export class ScheduleActivitiesService {
       dto.endTime ?? current.endTime,
     );
 
-    return this.prisma.scheduleActivity.update({
+    const activity = await this.prisma.scheduleActivity.update({
       where: { id },
       data: {
         ...dto,
@@ -835,6 +840,8 @@ export class ScheduleActivitiesService {
         startDate: dto.startDate ? dateAtUtcMidnight(dto.startDate) : undefined,
       },
     });
+    void this.announceUpcomingAvailability();
+    return activity;
   }
 
   async remove(id: string) {
@@ -845,6 +852,43 @@ export class ScheduleActivitiesService {
   private validateTimes(startTime: string, endTime: string) {
     if (startTime >= endTime) {
       throw new BadRequestException('End time must be after start time');
+    }
+  }
+
+  /** Records every ready-to-book Bimbingan occurrence once, then sends one
+   * privacy-safe BCC email fan-out. A later edit cannot duplicate the bell
+   * entry or email because of the activity/date unique key. */
+  private async announceUpcomingAvailability() {
+    try {
+      const today = dateAtUtcMidnight(new Date());
+      const until = new Date(today.getTime() + (SELF_BOOK_WINDOW_DAYS + 1) * DAY_MS);
+      const occurrences = await this.findPublishedOccurrences(dateKey(today), dateKey(until));
+      const ready = occurrences.filter(
+        (item) => item.category === 'Bimbingan' && item.quota !== null,
+      );
+      const created: typeof ready = [];
+      for (const item of ready) {
+        const date = dateAtUtcMidnight(item.start);
+        const existing = await this.prisma.scheduleAvailabilityNotification.findUnique({
+          where: { scheduleActivityId_date: { scheduleActivityId: item.activityId, date } },
+        });
+        if (existing) continue;
+        await this.prisma.scheduleAvailabilityNotification.create({
+          data: { scheduleActivityId: item.activityId, date, title: item.title, startTime: item.start.slice(11, 16), endTime: item.end.slice(11, 16), location: item.location, quota: item.quota! },
+        });
+        created.push(item);
+      }
+      if (created.length === 0) return;
+      const students = await this.prisma.thesisStudent.findMany({
+        where: { status: 'Berjalan', email: { not: null } },
+        select: { email: true },
+      });
+      await this.mailer.notifyStudentsScheduleAvailable({
+        recipients: students.flatMap((student) => (student.email ? [student.email] : [])),
+        activities: created.map((item) => ({ title: item.title, date: item.start.slice(0, 10), startTime: item.start.slice(11, 16), endTime: item.end.slice(11, 16), location: item.location, quota: item.quota! })),
+      });
+    } catch (error) {
+      this.logger.error('Failed to announce upcoming Bimbingan availability', error as Error);
     }
   }
 
