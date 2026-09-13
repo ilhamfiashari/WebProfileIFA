@@ -155,6 +155,15 @@ export default async function SoftwareSecurityCoursePage() {
           <div className="grid gap-4 lg:grid-cols-2">
             {meetings.map((meeting) => {
               const released = isManagedMeetingReleased(meeting);
+              const downloadPath = `/courses/keamanan-dalam-perangkat-lunak/pertemuan/${meeting.number}/download`;
+              // Sending an unauthenticated visitor straight to the login
+              // endpoint keeps this navigation relative to the current
+              // origin. It also avoids a route-handler redirect to an
+              // absolute localhost URL, which browsers configured to upgrade
+              // redirects to HTTPS reject while `next dev` serves HTTP.
+              const downloadHref = entitled
+                ? downloadPath
+                : `/api/auth/google/login?redirect_to=${encodeURIComponent(downloadPath)}`;
 
               return (
                 <article
@@ -201,7 +210,7 @@ export default async function SoftwareSecurityCoursePage() {
                       Pratinjau Deskripsi
                     </Link>
                     <a
-                      href={`/courses/keamanan-dalam-perangkat-lunak/pertemuan/${meeting.number}/download`}
+                      href={downloadHref}
                       className={cn(
                         buttonVariants({ variant: "outline", size: "sm" }),
                         "gap-2 rounded-lg",
