@@ -26,7 +26,8 @@ type NotificationItem = {
     | "registration_approved"
     | "plagiarism_reviewed"
     | "feedback_status_changed"
-    | "document_reviewed";
+    | "document_reviewed"
+    | "schedule_available";
   title: string;
   message: string | null;
   occurredAt: string;
