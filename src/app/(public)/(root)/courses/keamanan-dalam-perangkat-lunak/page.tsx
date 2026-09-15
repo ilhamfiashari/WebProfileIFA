@@ -31,7 +31,7 @@ export default async function SoftwareSecurityCoursePage() {
     getManagedSoftwareSecurityMeetings(),
     getCurrentUser(),
   ]);
-  const entitled = canDownloadMaterials(user);
+  const entitled = await canDownloadMaterials(user);
   const loginHref = `/api/auth/google/login?redirect_to=${encodeURIComponent(
     "/courses/keamanan-dalam-perangkat-lunak",
   )}`;

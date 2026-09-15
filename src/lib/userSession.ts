@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { getMyThesisProfile } from "@/utils/api";
 import {
   type SessionUser,
   USER_SESSION_COOKIE,
@@ -53,10 +54,18 @@ export function isAllowedMaterialDomain(email: string): boolean {
   return domains.some((domain) => normalizedEmail.endsWith(`@${domain}`));
 }
 
-/** Released materials: student-domain accounts and the superadmin. */
-export function canDownloadMaterials(user: SessionUser | null): boolean {
+/**
+ * Released materials: student-domain accounts, the superadmin, and any email
+ * already registered as one of the owner's thesis-supervision students —
+ * some of those finish registration with a personal Gmail rather than an
+ * ITERA-domain address, and being a real supervised student should be
+ * enough on its own, independent of which email they logged in with.
+ */
+export async function canDownloadMaterials(user: SessionUser | null): Promise<boolean> {
   if (!user) return false;
-  return isSuperAdminEmail(user.email) || isAllowedMaterialDomain(user.email);
+  if (isSuperAdminEmail(user.email) || isAllowedMaterialDomain(user.email)) return true;
+  const { profile } = await getMyThesisProfile(user.email);
+  return profile !== null;
 }
 
 /** Not-yet-released materials: superadmin only. */

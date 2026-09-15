@@ -56,7 +56,7 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
   const nextMeeting = meetingIndex < meetings.length - 1 ? meetings[meetingIndex + 1] : undefined;
 
   const user = await getCurrentUser();
-  const entitled = canDownloadMaterials(user);
+  const entitled = await canDownloadMaterials(user);
   const released = isManagedMeetingReleased(meeting) || canBypassReleaseGate(user);
   const slideAvailable = released && (await slideFileExists(meeting.number));
   const releaseLabel = formatManagedReleaseAt(meeting);

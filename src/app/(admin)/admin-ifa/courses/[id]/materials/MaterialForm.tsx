@@ -26,6 +26,8 @@ export type MaterialFormValues = {
   materialUrl: string;
   releaseAt: string;
   published: boolean;
+  accessCode: string;
+  accessCodeEnabled: boolean;
 };
 
 const EMPTY: MaterialFormValues = {
@@ -43,10 +45,22 @@ const EMPTY: MaterialFormValues = {
   materialUrl: "",
   releaseAt: "",
   published: true,
+  accessCode: "",
+  accessCodeEnabled: false,
 };
 
 function formatFileSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+const ACCESS_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I
+
+function generateAccessCode(length = 6) {
+  let code = "";
+  for (let i = 0; i < length; i += 1) {
+    code += ACCESS_CODE_ALPHABET[Math.floor(Math.random() * ACCESS_CODE_ALPHABET.length)];
+  }
+  return code;
 }
 
 export function MaterialForm({
@@ -103,6 +117,12 @@ export function MaterialForm({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+
+    if (values.accessCodeEnabled && !values.accessCode.trim()) {
+      setError("Isi kode akses, atau klik \"Generate\", sebelum mengaktifkan token akses.");
+      return;
+    }
+
     setSubmitting(true);
     setError("");
 
@@ -121,6 +141,8 @@ export function MaterialForm({
       references: values.references,
       releaseAt: values.releaseAt ? new Date(values.releaseAt).toISOString() : undefined,
       published: values.published,
+      accessCodeEnabled: values.accessCodeEnabled,
+      accessCode: values.accessCode,
     };
 
     try {
@@ -362,6 +384,40 @@ export function MaterialForm({
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
             File PDF, maksimal 3 MB.
           </p>
+        )}
+      </div>
+
+      <div className="rounded-lg border border-gray-200 p-4 dark:border-gray-800">
+        <Switch
+          key={`access-${materialId || "new"}`}
+          label={values.accessCodeEnabled ? "Wajib token akses" : "Tanpa token akses"}
+          defaultChecked={values.accessCodeEnabled}
+          onChange={(checked) => set("accessCodeEnabled", checked)}
+        />
+        {values.accessCodeEnabled && (
+          <div className="mt-3">
+            <Label htmlFor="accessCode">Kode akses</Label>
+            <div className="flex gap-2">
+              <Input
+                id="accessCode"
+                value={values.accessCode}
+                onChange={(event) => set("accessCode", event.target.value.toUpperCase())}
+                placeholder="Contoh: DTD2026"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => set("accessCode", generateAccessCode())}
+              >
+                Generate
+              </Button>
+            </div>
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              Mahasiswa harus memasukkan kode ini sekali sebelum bisa mengunduh materi. Bagikan
+              kode ini secara manual (misal saat kelas berlangsung).
+            </p>
+          </div>
         )}
       </div>
 

@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { getCourseMaterialReleaseInfo } from "@/lib/courseMaterialAccess";
 import { canBypassReleaseGate, canDownloadMaterials, getCurrentUser } from "@/lib/userSession";
 import { getCourseMaterials, getCourses } from "@/utils/api";
 import { ClientPageWrapper } from "../../../../../_components/common/client-page-wrapper";
 import { Icons } from "../../../../../_components/common/icons";
 import { buttonVariants } from "../../../../../_components/ui/button";
 import { cn } from "../../../../../_lib/utils";
+import { MaterialAccessGate } from "./MaterialAccessGate";
 
 // Reads the visitor's session to decide whether to include the real
 // materialUrl in the response, so this page can no longer be statically
@@ -32,10 +34,24 @@ export default async function CourseMaterialPublicPage({
   const course = courses.find((item) => item.id === courseId);
   const material = materials?.find((item) => item.meetingNumber === Number(meeting));
   if (!course || !material) notFound();
-  const entitled = canDownloadMaterials(user);
+  const entitled = await canDownloadMaterials(user);
   const released =
     !material.releaseAt || new Date(material.releaseAt) <= new Date() || canBypassReleaseGate(user);
   const currentPath = `/courses/materials/${encodeURIComponent(courseId)}/${meeting}`;
+
+  // Only fetch the access-code grant when it's actually relevant, and skip it
+  // for the superadmin preview bypass — same trust boundary as the download
+  // route, so the button shown here never promises more than that route allows.
+  const needsAccessCodeCheck =
+    released &&
+    entitled &&
+    !!material.materialUrl &&
+    material.accessCodeEnabled &&
+    !canBypassReleaseGate(user) &&
+    !!user;
+  const granted = needsAccessCodeCheck
+    ? ((await getCourseMaterialReleaseInfo(material.id, user!.email))?.granted ?? false)
+    : true;
 
   return (
     <ClientPageWrapper>
@@ -54,7 +70,7 @@ export default async function CourseMaterialPublicPage({
           {material.overview && (
             <p className="mt-4 leading-relaxed text-muted-foreground">{material.overview}</p>
           )}
-          {released && material.materialUrl && entitled && (
+          {released && material.materialUrl && entitled && granted && (
             <a
               href={material.materialUrl}
               target="_blank"
@@ -64,6 +80,9 @@ export default async function CourseMaterialPublicPage({
               <Icons.externalLink className="h-4 w-4" />
               Buka Materi
             </a>
+          )}
+          {released && material.materialUrl && entitled && !granted && (
+            <MaterialAccessGate materialId={material.id} downloadUrl={material.materialUrl} />
           )}
           {released && material.materialUrl && !entitled && (
             <div className="mt-6">

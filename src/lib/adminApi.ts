@@ -110,6 +110,8 @@ export type AdminCourseMaterial = {
   materialUrl: string | null;
   releaseAt: string | null;
   published: boolean;
+  accessCode: string | null;
+  accessCodeEnabled: boolean;
   createdAt: string;
   updatedAt: string;
 };

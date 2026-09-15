@@ -34,6 +34,8 @@ export function materialInitialValues(
     materialUrl: material.materialUrl || "",
     releaseAt: toLocalDateTimeInput(material.releaseAt),
     published: material.published,
+    accessCode: material.accessCode || "",
+    accessCodeEnabled: material.accessCodeEnabled,
   };
 }
 

@@ -18,7 +18,7 @@ export async function GET() {
       email: user.email,
       name: user.name,
       picture: user.picture,
-      canDownloadMaterials: canDownloadMaterials(user),
+      canDownloadMaterials: await canDownloadMaterials(user),
       isThesisStudent: profile !== null,
       // Only the site owner's own account gets the admin shortcut. The link
       // itself is still guarded server-side by the admin session cookie, so

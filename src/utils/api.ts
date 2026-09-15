@@ -125,6 +125,7 @@ export type CourseMaterialEntry = {
   references: string;
   materialUrl: string | null;
   releaseAt: string | null;
+  accessCodeEnabled: boolean;
 };
 
 type ApiCertification = {
