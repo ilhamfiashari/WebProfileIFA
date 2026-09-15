@@ -190,8 +190,26 @@ model CourseMaterial {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
+  // Optional "quiz code"-style gate: one shared code per material that a
+  // student must enter once before they can download it.
+  accessCode        String?
+  accessCodeEnabled Boolean @default(false)
+  accessGrants      CourseMaterialAccessGrant[]
+
   @@unique([courseId, meetingNumber])
   @@index([courseId, published, meetingNumber])
+}
+
+// Records that a given student email has already unlocked a given material,
+// so they aren't asked for the access code again on later downloads.
+model CourseMaterialAccessGrant {
+  id         String   @id @default(cuid())
+  materialId String
+  material   CourseMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  email      String
+  createdAt  DateTime @default(now())
+
+  @@unique([materialId, email])
 }
 
 model Certification {

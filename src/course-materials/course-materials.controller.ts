@@ -35,14 +35,42 @@ export class CourseMaterialsController {
     return this.service.findPublished(courseId);
   }
 
-  // Lets the Next.js download route enforce the release schedule before it
-  // streams a file, which it can't do from a material id alone. Deliberately
-  // returns only the two gate inputs — both are already public for every
-  // material through findPublished() above, so this exposes nothing new.
+  // Lets the Next.js download route enforce the release schedule (and, if
+  // set, the access-code grant) before it streams a file, which it can't do
+  // from a material id alone. Never returns the access code itself — only
+  // whether one is required and whether this email has already unlocked it.
   @Get(':id/release-info')
-  async getReleaseInfo(@Param('id') id: string) {
+  async getReleaseInfo(
+    @Param('id') id: string,
+    @Query('email') email?: string,
+  ) {
     const material = await this.service.findOneAny(id);
-    return { published: material.published, releaseAt: material.releaseAt };
+    const granted = material.accessCodeEnabled
+      ? email
+        ? await this.service.hasAccessGrant(id, email)
+        : false
+      : true;
+    return {
+      published: material.published,
+      releaseAt: material.releaseAt,
+      requiresAccessCode: material.accessCodeEnabled,
+      granted,
+    };
+  }
+
+  // Not guarded: this is fetched server-to-server by the public Next.js
+  // download flow, which has already verified the caller's own session and
+  // only ever forwards that caller's own email — the same trust model as
+  // :id/file below.
+  @Post(':id/verify-access-code')
+  verifyAccessCode(
+    @Param('id') id: string,
+    @Body() body: { code?: string; email?: string },
+  ) {
+    if (!body.code || !body.email) {
+      return { granted: false };
+    }
+    return this.service.verifyAccessCode(id, body.code, body.email);
   }
 
   @UseGuards(JwtAuthGuard)

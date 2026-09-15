@@ -74,4 +74,13 @@ export class CreateCourseMaterialDto {
   @IsOptional()
   @IsBoolean()
   published?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  accessCodeEnabled?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  accessCode?: string;
 }

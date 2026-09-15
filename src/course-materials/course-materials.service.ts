@@ -18,10 +18,33 @@ import {
 export class CourseMaterialsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  // Explicit select: this feeds the public course-materials list, so the
+  // access code itself must never be included, only whether one is required.
   findPublished(courseId: string) {
     return this.prisma.courseMaterial.findMany({
       where: { courseId, published: true, course: { published: true } },
       orderBy: { meetingNumber: 'asc' },
+      select: {
+        id: true,
+        courseId: true,
+        meetingNumber: true,
+        phase: true,
+        title: true,
+        overview: true,
+        objectives: true,
+        topics: true,
+        activity: true,
+        deliverable: true,
+        assessment: true,
+        readingScope: true,
+        references: true,
+        materialUrl: true,
+        releaseAt: true,
+        published: true,
+        createdAt: true,
+        updatedAt: true,
+        accessCodeEnabled: true,
+      },
     });
   }
 
@@ -94,6 +117,34 @@ export class CourseMaterialsService {
     });
   }
 
+  /** Checks a submitted access code and, on match, remembers the grant for that email. */
+  async verifyAccessCode(id: string, code: string, email: string) {
+    const material = await this.findOneAny(id);
+    if (!material.accessCodeEnabled) return { granted: true };
+    if (!material.accessCode) return { granted: false };
+
+    const normalized = code.trim().toUpperCase();
+    if (!normalized || normalized !== material.accessCode) {
+      return { granted: false };
+    }
+
+    await this.prisma.courseMaterialAccessGrant.upsert({
+      where: { materialId_email: { materialId: id, email } },
+      update: {},
+      create: { materialId: id, email },
+    });
+    return { granted: true };
+  }
+
+  /** Whether this email may skip the access-code prompt for this material. */
+  async hasAccessGrant(id: string, email: string) {
+    if (!email) return false;
+    const grant = await this.prisma.courseMaterialAccessGrant.findUnique({
+      where: { materialId_email: { materialId: id, email } },
+    });
+    return !!grant;
+  }
+
   private async ensureCourse(courseId: string) {
     const course = await this.prisma.course.findUnique({
       where: { id: courseId },
@@ -119,6 +170,10 @@ export class CourseMaterialsService {
       readingScope: clean(dto.readingScope) || null,
       references: clean(dto.references),
       releaseAt: dto.releaseAt ? new Date(dto.releaseAt) : undefined,
+      accessCode:
+        dto.accessCode === undefined
+          ? undefined
+          : clean(dto.accessCode)?.toUpperCase() || null,
     };
   }
 
