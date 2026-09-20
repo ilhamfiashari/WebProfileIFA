@@ -9,12 +9,14 @@ import {
 } from "@/lib/googleOAuth";
 import { getPublicOrigin } from "@/lib/sameOrigin";
 import { trackSiteUserLogin } from "@/lib/siteUserTracking";
+import { openBackendSession } from "@/lib/openUserSession";
 import {
   USER_SESSION_COOKIE,
   USER_SESSION_MAX_AGE_SECONDS,
   isSuperAdminEmail,
   signUserSession,
 } from "@/lib/userSession";
+import { USER_SESSION_MFA_PENDING_SECONDS } from "@/lib/userSessionToken";
 import { getMyThesisProfile } from "@/utils/api";
 import { type NextRequest, NextResponse } from "next/server";
 
@@ -31,25 +33,33 @@ function clearOAuthStateCookie(response: NextResponse) {
 // The admin panel and the public site share one identity: signing into
 // either one signs in the other, so gated course material and admin access
 // never need a second login for the same Google account.
+//
+// Every login is recorded as a backend session first; its id rides in the
+// cookie, which is what lets "Sesi Login Aktif" list and end it later. If the
+// account has MFA on, the cookie is issued in a "pending" state that the rest
+// of the site treats as logged-out until the second factor is confirmed.
+// openBackendSession returns null when the session could not be recorded — the
+// login then fails rather than falling back to an untracked, unrevocable
+// cookie.
 async function setUserSessionCookie(
+  request: NextRequest,
   response: NextResponse,
   profile: GoogleProfile,
   idToken: string,
-  clientIp: string | undefined,
+  session: { sid: string; mfaRequired: boolean },
 ) {
-  const sessionToken = await signUserSession({
-    email: profile.email,
-    name: profile.name,
-    picture: profile.picture,
-  });
+  const sessionToken = await signUserSession(
+    { email: profile.email, name: profile.name, picture: profile.picture },
+    { sid: session.sid, mfaPending: session.mfaRequired },
+  );
   response.cookies.set(USER_SESSION_COOKIE, sessionToken, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: USER_SESSION_MAX_AGE_SECONDS,
+    maxAge: session.mfaRequired ? USER_SESSION_MFA_PENDING_SECONDS : USER_SESSION_MAX_AGE_SECONDS,
   });
-  trackSiteUserLogin(idToken, clientIp);
+  trackSiteUserLogin(idToken, getClientIp(request));
 }
 
 // A registered thesis student always lands on their dashboard after login,
@@ -158,7 +168,13 @@ export async function GET(request: NextRequest) {
     if (!grantedAdmin) {
       return redirectTo(deniedDestination);
     }
-    await setUserSessionCookie(response, profile, idToken, getClientIp(request));
+    // Only recorded once the backend has agreed this is the admin account, so
+    // a stranger trying this button doesn't leave sessions behind. The owner
+    // is exempt from MFA, so a pending session here would be a bug — refuse
+    // rather than hand out an admin session next to one.
+    const session = await openBackendSession(request, profile.email);
+    if (!session || session.mfaRequired) return redirectTo(deniedDestination);
+    await setUserSessionCookie(request, response, profile, idToken, session);
     return response;
   }
 
@@ -168,11 +184,27 @@ export async function GET(request: NextRequest) {
   // started, since the admin session below makes /admin-ifa the actually
   // useful destination.
   const isOwnerAccount = isSuperAdminEmail(profile.email);
+  const session = await openBackendSession(request, profile.email);
+  if (!session) return redirectTo(deniedDestination);
+
   const destination = isOwnerAccount
     ? "/admin-ifa"
     : await resolveRedirectDestination(profile.email, state.redirectTo);
+
+  if (session.mfaRequired) {
+    // Second factor first. No admin session is granted on this path, and
+    // nothing else about the visit changes until the prompt is completed.
+    const challenge = clearOAuthStateCookie(
+      NextResponse.redirect(
+        new URL(`/verifikasi-login?next=${encodeURIComponent(destination)}`, publicOrigin),
+      ),
+    );
+    await setUserSessionCookie(request, challenge, profile, idToken, session);
+    return challenge;
+  }
+
   const response = clearOAuthStateCookie(NextResponse.redirect(new URL(destination, publicOrigin)));
-  await setUserSessionCookie(response, profile, idToken, getClientIp(request));
+  await setUserSessionCookie(request, response, profile, idToken, session);
   // Best-effort: if this Google account is the site owner's, also grant an
   // admin session so they don't need a separate trip through
   // /login-admin-ifa. isSuperAdminEmail is the frontend's own check

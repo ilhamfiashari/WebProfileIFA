@@ -1,0 +1,144 @@
+import {
+  Globe,
+  Info,
+  Laptop,
+  Mail,
+  ShieldCheck,
+  SlidersHorizontal,
+  UserCog,
+  Lock,
+} from "lucide-react";
+import { callUserAccount } from "@/lib/userAccountApi";
+import { getCurrentSession } from "@/lib/userSession";
+import { DataAndDeletion } from "./_components/DataAndDeletion";
+import { MfaSettings } from "./_components/MfaSettings";
+import { NotificationPreferences } from "./_components/NotificationPreferences";
+import { SettingsBadge, SettingsCard, SettingsRow } from "./_components/SettingsRow";
+import { ThemePreference } from "./_components/ThemePreference";
+import type { AccountSettings } from "./types";
+
+export const metadata = { title: "Settings" };
+
+export default async function PengaturanPage() {
+  const session = await getCurrentSession();
+  if (!session) return null;
+
+  const result = await callUserAccount<AccountSettings>("/settings", {
+    identity: { email: session.user.email, sid: session.sid },
+  });
+
+  if (!result.ok || !result.data) {
+    return (
+      <div className="flex flex-col gap-6">
+        <h1 className="font-heading text-2xl text-foreground">Settings</h1>
+        <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600 dark:border-red-900 dark:bg-red-950">
+          Pengaturan belum bisa dimuat. Coba muat ulang halaman.
+        </p>
+      </div>
+    );
+  }
+
+  const settings = result.data;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="font-heading text-2xl text-foreground">Settings</h1>
+        <p className="text-sm text-muted-foreground">
+          Atur preferensi akun dan notifikasi pribadimu.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_340px]">
+        <SettingsCard
+          icon={Lock}
+          title="Akun & Keamanan"
+          description="Kelola keamanan akun dan akses login kamu."
+        >
+          <SettingsRow
+            icon={Mail}
+            title="Verifikasi Email"
+            description="Email dari akun Google yang kamu pakai login."
+            trailing={
+              <SettingsBadge tone={settings.emailVerified ? "success" : "muted"}>
+                {settings.emailVerified ? "Terverifikasi" : "Belum terverifikasi"}
+              </SettingsBadge>
+            }
+          />
+          <MfaSettings initial={settings.mfa} />
+          <SettingsRow
+            icon={Laptop}
+            title="Sesi Login Aktif"
+            description="Lihat dan kelola perangkat yang sedang login."
+            href="/dashboard-mahasiswa/pengaturan/sesi"
+            chevron
+            trailing={
+              <span className="text-xs text-muted-foreground">
+                {settings.activeSessionCount} aktif
+              </span>
+            }
+          />
+        </SettingsCard>
+
+        <SettingsCard
+          icon={SlidersHorizontal}
+          title="Preferensi Aplikasi"
+          description="Atur tampilan dan notifikasi sesuai kebutuhan."
+        >
+          <NotificationPreferences
+            initial={{ notifyEmail: settings.notifyEmail, notifyReminder: settings.notifyReminder }}
+            canEdit={settings.isStudent}
+          />
+          <ThemePreference />
+          <SettingsRow
+            icon={Globe}
+            title="Bahasa"
+            description="Saat ini: Indonesia. Pilihan bahasa lain segera hadir."
+            disabled
+            trailing={<SettingsBadge>Segera dirilis</SettingsBadge>}
+          />
+        </SettingsCard>
+
+        <aside className="flex flex-col gap-6 xl:col-start-3 xl:row-span-2 xl:row-start-1">
+          <div className="rounded-2xl border border-blue-300/50 bg-blue-50 p-5 dark:border-blue-800 dark:bg-blue-950/20">
+            <h2 className="mb-3 flex items-center gap-2 font-heading text-lg text-foreground">
+              <Info className="h-5 w-5 text-blue-600 dark:text-blue-400" aria-hidden />
+              Informasi Pengaturan
+            </h2>
+            <p className="mb-3 text-sm text-muted-foreground">
+              Pengaturan di halaman ini hanya berlaku untuk preferensi akun kamu sebagai pengguna.
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Data akademik seperti jadwal bimbingan, data dosen pembimbing, skema, dan lainnya
+              tetap dikelola oleh dosen pembimbing atau admin sistem.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-emerald-300/50 bg-emerald-50 p-5 dark:border-emerald-800 dark:bg-emerald-950/20">
+            <h2 className="mb-3 flex items-center gap-2 font-heading text-lg text-foreground">
+              <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400" aria-hidden />
+              Tips Keamanan Akun
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Aktifkan Multi-Factor Authentication (MFA) untuk keamanan akun yang lebih baik. Selalu
+              pastikan nomor HP dan email kamu tetap aktif dan terbaru agar tidak ketinggalan
+              informasi penting.
+            </p>
+          </div>
+        </aside>
+
+        <SettingsCard
+          icon={UserCog}
+          title="Pengelolaan Akun"
+          description="Kelola status keanggotaan akun kamu."
+          className="xl:col-span-2"
+        >
+          <DataAndDeletion
+            deletionRequest={settings.deletionRequest}
+            canRequestDeletion={settings.isStudent}
+          />
+        </SettingsCard>
+      </div>
+    </div>
+  );
+}

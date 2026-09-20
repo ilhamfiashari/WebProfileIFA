@@ -9,6 +9,7 @@ import {
   History,
   LayoutDashboard,
   MoreHorizontal,
+  Settings,
   ShieldCheck,
   UserCircle,
 } from "lucide-react";
@@ -23,6 +24,7 @@ export const NAV_ITEMS = [
   { href: "/dashboard-mahasiswa/plagiarisme", label: "Cek Plagiarisme", icon: ShieldCheck },
   { href: "/dashboard-mahasiswa/lapor", label: "Lapor Saran/Bug", icon: Flag },
   { href: "/dashboard-mahasiswa/profil", label: "Profil", icon: UserCircle },
+  { href: "/dashboard-mahasiswa/pengaturan", label: "Settings", icon: Settings },
   { href: "/dashboard-mahasiswa/panduan", label: "Panduan", icon: BookOpen },
 ];
 

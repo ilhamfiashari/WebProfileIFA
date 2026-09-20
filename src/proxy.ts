@@ -31,9 +31,16 @@ async function refreshUserSession(request: NextRequest, response: NextResponse) 
     return;
   }
 
+  // A login parked on the MFA prompt keeps its short, fixed deadline: sliding
+  // it forward would let an unfinished login idle its way past the window.
+  if (session.mfaPending) return;
+
   response.cookies.set(
     USER_SESSION_COOKIE,
-    await signUserSessionToken(session.user, session.sessionStart),
+    await signUserSessionToken(session.user, {
+      sid: session.sid,
+      sessionStart: session.sessionStart,
+    }),
     {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",

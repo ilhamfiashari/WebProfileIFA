@@ -27,6 +27,13 @@ export const USER_SESSION_ABSOLUTE_SECONDS = 7 * 24 * 60 * 60;
 /** Cookie maxAge: the idle window. Kept in sync with the token's own exp. */
 export const USER_SESSION_MAX_AGE_SECONDS = USER_SESSION_IDLE_SECONDS;
 
+/**
+ * A login that still owes an MFA check gets a short, non-renewable token:
+ * the prompt has to be completed within this window or the login starts over.
+ * Kept equal to the backend's MFA_PENDING_MS.
+ */
+export const USER_SESSION_MFA_PENDING_SECONDS = 10 * 60;
+
 export type SessionUser = {
   email: string;
   name?: string;
@@ -37,6 +44,15 @@ export type VerifiedSession = {
   user: SessionUser;
   /** Unix seconds when this login first happened (survives every refresh). */
   sessionStart: number;
+  /** Id of the backend UserSession row — what makes this login revocable. */
+  sid: string;
+  /**
+   * True while the login still owes an MFA check. Such a token proves who the
+   * visitor is but must never be treated as "logged in"; it lives in the
+   * signed token (not only in the database) so it holds even if the backend
+   * can't be reached to ask.
+   */
+  mfaPending: boolean;
 };
 
 function getSecretKey(): Uint8Array {
@@ -49,18 +65,22 @@ function getSecretKey(): Uint8Array {
 
 export async function signUserSessionToken(
   user: SessionUser,
-  sessionStart?: number,
+  options: { sid: string; sessionStart?: number; mfaPending?: boolean },
 ): Promise<string> {
-  const start = sessionStart ?? Math.floor(Date.now() / 1000);
+  const start = options.sessionStart ?? Math.floor(Date.now() / 1000);
   return new SignJWT({
     email: user.email,
     name: user.name,
     picture: user.picture,
     sessionStart: start,
+    sid: options.sid,
+    ...(options.mfaPending ? { mfa: "pending" } : {}),
   })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime(`${USER_SESSION_IDLE_SECONDS}s`)
+    .setExpirationTime(
+      `${options.mfaPending ? USER_SESSION_MFA_PENDING_SECONDS : USER_SESSION_IDLE_SECONDS}s`,
+    )
     .sign(getSecretKey());
 }
 
@@ -78,10 +98,12 @@ export async function verifyUserSessionToken(token: string): Promise<VerifiedSes
       algorithms: ["HS256"],
     });
     if (typeof payload.email !== "string") return null;
+    // Tokens minted before sessions were tracked server-side carry no sid and
+    // can never be revoked or listed, so they don't count as a login anymore
+    // (the visitor just signs in again — the idle window is only 2 hours).
+    if (typeof payload.sid !== "string" || !payload.sid) return null;
 
     const nowSeconds = Math.floor(Date.now() / 1000);
-    // Sessions issued before sessionStart existed fall back to `iat`, so
-    // tokens already in the wild keep working until their own ceiling.
     const sessionStart =
       typeof payload.sessionStart === "number"
         ? payload.sessionStart
@@ -98,6 +120,8 @@ export async function verifyUserSessionToken(token: string): Promise<VerifiedSes
         picture: typeof payload.picture === "string" ? payload.picture : undefined,
       },
       sessionStart,
+      sid: payload.sid,
+      mfaPending: payload.mfa === "pending",
     };
   } catch {
     return null;

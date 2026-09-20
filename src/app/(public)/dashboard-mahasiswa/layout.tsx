@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { assertMenuVisible } from "@/lib/menuGuard";
-import { getCurrentUser } from "@/lib/userSession";
+import { getCurrentUser, getPendingMfaSession } from "@/lib/userSession";
 import { getMyThesisProfile } from "@/utils/api";
 import { Icons } from "../_components/common/icons";
 import { buttonVariants } from "../_components/ui/button";
@@ -23,6 +24,11 @@ export default async function DashboardMahasiswaLayout({
   const user = await getCurrentUser();
 
   if (!user) {
+    // Signed in with Google but still owing the second factor: send them to
+    // the prompt rather than asking them to log in from scratch.
+    if (await getPendingMfaSession()) {
+      redirect(`/verifikasi-login?next=${encodeURIComponent("/dashboard-mahasiswa")}`);
+    }
     return (
       <AuthGateShell>
         <div className="mb-8">

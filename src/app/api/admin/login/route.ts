@@ -1,5 +1,6 @@
 import { setAdminSessionCookie } from "@/lib/adminAuth";
 import { clientIpHeaders } from "@/lib/clientIp";
+import { openBackendSession } from "@/lib/openUserSession";
 import { isTrustedMutation } from "@/lib/sameOrigin";
 import {
   USER_SESSION_COOKIE,
@@ -52,14 +53,20 @@ export async function POST(request: NextRequest) {
   // never needs a second login for the same person.
   const adminEmail = process.env.ADMIN_EMAIL?.trim();
   if (adminEmail) {
-    const sessionToken = await signUserSession({ email: adminEmail });
-    response.cookies.set(USER_SESSION_COOKIE, sessionToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: USER_SESSION_MAX_AGE_SECONDS,
-    });
+    // Best-effort: the admin session above is what matters here. If the
+    // backend can't record a public-site login, the panel still works and the
+    // public side simply isn't signed in (no untracked cookie is issued).
+    const session = await openBackendSession(request, adminEmail);
+    if (session && !session.mfaRequired) {
+      const sessionToken = await signUserSession({ email: adminEmail }, { sid: session.sid });
+      response.cookies.set(USER_SESSION_COOKIE, sessionToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: USER_SESSION_MAX_AGE_SECONDS,
+      });
+    }
   }
 
   return response;
