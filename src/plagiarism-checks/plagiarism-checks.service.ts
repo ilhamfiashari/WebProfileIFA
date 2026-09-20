@@ -188,7 +188,10 @@ export class PlagiarismChecksService {
       },
     });
 
-    if (existing.thesisStudent.email) {
+    if (
+      existing.thesisStudent.email &&
+      existing.thesisStudent.notifyEmailEnabled
+    ) {
       void this.mailer
         .notifyStudentPlagiarismReviewed({
           to: existing.thesisStudent.email,

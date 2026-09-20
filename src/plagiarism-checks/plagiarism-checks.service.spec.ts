@@ -284,6 +284,7 @@ describe('PlagiarismChecksService', () => {
         email: student.email,
         name: student.name,
         nim: student.nim,
+        notifyEmailEnabled: true,
       },
     };
 
@@ -346,6 +347,21 @@ describe('PlagiarismChecksService', () => {
       prisma.plagiarismCheckRequest.findUnique.mockResolvedValue({
         ...existing,
         thesisStudent: { ...existing.thesisStudent, email: null },
+      });
+      prisma.plagiarismCheckRequest.update.mockResolvedValue({
+        ...existing,
+        status: 'Disetujui',
+      });
+
+      await service.review('req-1', { status: 'Disetujui' });
+
+      expect(mailer.notifyStudentPlagiarismReviewed).not.toHaveBeenCalled();
+    });
+
+    it('skips the email when the student turned email notifications off', async () => {
+      prisma.plagiarismCheckRequest.findUnique.mockResolvedValue({
+        ...existing,
+        thesisStudent: { ...existing.thesisStudent, notifyEmailEnabled: false },
       });
       prisma.plagiarismCheckRequest.update.mockResolvedValue({
         ...existing,

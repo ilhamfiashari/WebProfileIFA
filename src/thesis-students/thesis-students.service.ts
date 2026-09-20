@@ -198,6 +198,7 @@ export class ThesisStudentsService {
       where: {
         createdAt: { lte: importCutoff },
         email: { not: null },
+        notifyReminderEnabled: true,
         progressEntries: { none: {} },
         OR: [
           { lastNoActivityReminderAt: null },
@@ -959,7 +960,7 @@ export class ThesisStudentsService {
     const student = await this.prisma.thesisStudent.findUnique({
       where: { id: progress.thesisStudentId },
     });
-    if (!student?.email) return;
+    if (!student?.email || !student.notifyEmailEnabled) return;
     await this.mailer.notifyStudentReviewed({
       to: student.email,
       studentName: student.name || student.nim,

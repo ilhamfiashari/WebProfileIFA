@@ -27,6 +27,7 @@ import { CategoriesModule } from './categories/categories.module';
 import { TagsModule } from './tags/tags.module';
 import { CommentsModule } from './comments/comments.module';
 import { SeoModule } from './seo/seo.module';
+import { UserAccountModule } from './user-account/user-account.module';
 
 @Module({
   imports: [
@@ -55,6 +56,7 @@ import { SeoModule } from './seo/seo.module';
     TagsModule,
     CommentsModule,
     SeoModule,
+    UserAccountModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

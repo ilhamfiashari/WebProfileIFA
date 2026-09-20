@@ -792,6 +792,7 @@ describe('ThesisStudentsService', () => {
       name: 'Budi',
       nim: '12345',
       email: 'budi@student.itera.ac.id',
+      notifyEmailEnabled: true,
     });
 
     await service.reviewProgress('p1', {
@@ -807,6 +808,35 @@ describe('ThesisStudentsService', () => {
       status: 'Disetujui',
       dosenNotes: 'Bagus',
     });
+  });
+
+  it('skips the review email when the student turned email notifications off', async () => {
+    prisma.thesisProgress.findUnique.mockResolvedValue({
+      id: 'p1',
+      thesisStudentId: 'x1',
+    });
+    prisma.thesisProgress.update.mockResolvedValue({
+      id: 'p1',
+      thesisStudentId: 'x1',
+      date: new Date('2026-09-16T00:00:00.000Z'),
+      status: 'Disetujui',
+      dosenNotes: 'Bagus',
+    });
+    prisma.thesisStudent.findUnique.mockResolvedValue({
+      id: 'x1',
+      name: 'Budi',
+      nim: '12345',
+      email: 'budi@student.itera.ac.id',
+      notifyEmailEnabled: false,
+    });
+
+    await service.reviewProgress('p1', {
+      status: 'Disetujui',
+      dosenNotes: 'Bagus',
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(mailer.notifyStudentReviewed).not.toHaveBeenCalled();
   });
 
   it('skips the review email when the student has no email on file', async () => {

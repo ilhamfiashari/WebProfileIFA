@@ -247,6 +247,13 @@ model ThesisStudent {
   lastNoActivityReminderAt DateTime?
   announcementAckAt        DateTime?
 
+  // Student-controlled email preferences (Settings page). Informational =
+  // reviews, cancellations, new schedule slots; reminders = the no-activity,
+  // H-2 fill-riwayat and H-1 session nudges. Default on so nobody is silently
+  // opted out by this column being added.
+  notifyEmailEnabled    Boolean @default(true)
+  notifyReminderEnabled Boolean @default(true)
+
   bookings        ScheduleBooking[]
   progressEntries ThesisProgress[]
   documents       ThesisDocument[]
@@ -495,4 +502,77 @@ model AdminUser {
   passwordResetExpiresAt DateTime?
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
+}
+
+// One row per login of a public/student Google account. The signed cookie
+// carries this row's id (`sid`), which is what makes a login revocable from
+// the "Sesi Login Aktif" screen — a bare JWT could not be cut off early.
+model UserSession {
+  id         String    @id @default(cuid())
+  email      String
+  userAgent  String?
+  ipAddress  String?
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  // Absolute ceiling (createdAt + 7 days), mirrors the frontend's cookie.
+  expiresAt  DateTime
+  revokedAt  DateTime?
+
+  // MFA: a session created for an account with MFA enabled starts with
+  // mfaRequired = true and is treated as logged-out until mfaVerifiedAt is set.
+  mfaRequired   Boolean   @default(false)
+  mfaVerifiedAt DateTime?
+  // Set by a fresh OTP/passkey check on an already-active session; sensitive
+  // MFA changes (disable, switch method, remove a passkey) require it.
+  stepUpUntil   DateTime?
+
+  // Email-OTP challenge state. Only a keyed hash of the code is stored.
+  otpHash       String?
+  otpExpiresAt  DateTime?
+  otpAttempts   Int       @default(0)
+  otpSendCount  Int       @default(0)
+  otpLastSentAt DateTime?
+
+  // Single-use WebAuthn challenge for the ceremony currently in flight.
+  webauthnChallenge          String?
+  webauthnChallengeExpiresAt DateTime?
+
+  @@index([email, revokedAt])
+}
+
+// "none" | "email_otp" | "passkey". No row means "none".
+model UserSecuritySetting {
+  email     String   @id
+  mfaMethod String   @default("none")
+  updatedAt DateTime @updatedAt
+}
+
+model UserPasskey {
+  id           String    @id @default(cuid())
+  email        String
+  // base64url credential id / COSE public key, as returned by SimpleWebAuthn.
+  credentialId String    @unique
+  publicKey    String
+  counter      Int       @default(0)
+  transports   String?
+  deviceName   String?
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+
+  @@index([email])
+}
+
+// Students can't delete their own supervision records (they are academic
+// history), so "Hapus Akun" files a request the dosen processes.
+model AccountDeletionRequest {
+  id          String    @id @default(cuid())
+  email       String
+  nim         String?
+  reason      String?
+  status      String    @default("Pending") // "Pending" | "Processed" | "Cancelled"
+  createdAt   DateTime  @default(now())
+  processedAt DateTime?
+
+  @@index([email, status])
+  @@index([status])
 }

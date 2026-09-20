@@ -213,6 +213,7 @@ export class ScheduleActivitiesService {
     const due: {
       bookingId: string;
       email: string | null;
+      notify: boolean;
       studentName: string;
       date: string;
       startTime: string;
@@ -247,6 +248,7 @@ export class ScheduleActivitiesService {
       due.push({
         bookingId: booking.id,
         email: booking.thesisStudent.email,
+        notify: booking.thesisStudent.notifyEmailEnabled,
         studentName: booking.thesisStudent.name || booking.thesisStudent.nim,
         date: bookingDateKey,
         startTime,
@@ -261,7 +263,7 @@ export class ScheduleActivitiesService {
         data: { noShowAt: now },
       });
       for (const item of due) {
-        if (!item.email) continue;
+        if (!item.email || !item.notify) continue;
         void this.mailer
           .notifyStudentBookingCancelled({
             to: item.email,
@@ -327,7 +329,7 @@ export class ScheduleActivitiesService {
       if (now < reminderAt || now >= sessionStart) continue;
 
       const student = booking.thesisStudent;
-      if (!student.email) continue;
+      if (!student.email || !student.notifyReminderEnabled) continue;
 
       const progress = await this.prisma.thesisProgress.findUnique({
         where: {
@@ -405,7 +407,7 @@ export class ScheduleActivitiesService {
       if (now < reminderAt || now >= sessionStart) continue;
 
       const student = booking.thesisStudent;
-      if (!student.email) continue;
+      if (!student.email || !student.notifyReminderEnabled) continue;
 
       const progress = await this.prisma.thesisProgress.findUnique({
         where: {
@@ -880,7 +882,11 @@ export class ScheduleActivitiesService {
       }
       if (created.length === 0) return;
       const students = await this.prisma.thesisStudent.findMany({
-        where: { status: 'Berjalan', email: { not: null } },
+        where: {
+          status: 'Berjalan',
+          email: { not: null },
+          notifyEmailEnabled: true,
+        },
         select: { email: true },
       });
       await this.mailer.notifyStudentsScheduleAvailable({
