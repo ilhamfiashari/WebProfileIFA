@@ -342,6 +342,8 @@ export type AdminThesisStudentWithProgress = AdminThesisStudent & {
   needsAttention: boolean;
   attentionStatus: string | null;
   attentionNote: string | null;
+  plagiarismCheckCount: number;
+  latestPlagiarismStatus: string | null;
 };
 
 export function listThesisStudentsWithProgress(token: string) {
@@ -371,10 +373,9 @@ export type AdminThesisStudentRequest = {
 
 export function listThesisStudentRequests(token: string, status?: string) {
   const query = status ? `?status=${encodeURIComponent(status)}` : "";
-  return adminGet<AdminThesisStudentRequest[]>(
-    token,
-    `/thesis-students/requests${query}`,
-  ).then((r) => r ?? []);
+  return adminGet<AdminThesisStudentRequest[]>(token, `/thesis-students/requests${query}`).then(
+    (r) => r ?? [],
+  );
 }
 
 export type AdminPlagiarismCheck = {
@@ -402,6 +403,7 @@ export type AdminThesisProgress = {
   dosenNotes: string | null;
   status: string;
   category: string | null;
+  lateFillUntil: string | null;
 };
 
 export type AdminThesisDocument = {
@@ -542,4 +544,26 @@ export function getCodeTheme(token: string) {
   return adminGet<{ theme: string }>(token, "/site-settings/code-theme").then(
     (r) => r?.theme ?? "github-dark",
   );
+}
+
+export type AdminStudentBooking = {
+  bookingId: string;
+  date: string;
+  title: string;
+  startTime: string;
+  endTime: string;
+  location: string | null;
+  /** scheduled | filled | no_show | late_open | late_expired */
+  state: "scheduled" | "filled" | "no_show" | "late_open" | "late_expired";
+  noShowAt: string | null;
+  lateFillGrantedAt: string | null;
+  lateFillUntil: string | null;
+  lateFillNote: string | null;
+};
+
+export function listStudentBookingsForAdmin(token: string, studentId: string) {
+  return adminGet<AdminStudentBooking[]>(
+    token,
+    `/thesis-students/${encodeURIComponent(studentId)}/bookings`,
+  ).then((r) => r ?? []);
 }

@@ -1,12 +1,7 @@
-import { setAdminSessionCookie } from "@/lib/adminAuth";
-import { clientIpHeaders } from "@/lib/clientIp";
-import { openBackendSession } from "@/lib/openUserSession";
+import { setAdminMfaPendingCookie, setAdminSessionCookie } from "@/lib/adminAuth";
+import { clientIpHeaders, clientUserAgentHeader } from "@/lib/clientIp";
+import { issueOwnerPublicSession } from "@/lib/ownerPublicSession";
 import { isTrustedMutation } from "@/lib/sameOrigin";
-import {
-  USER_SESSION_COOKIE,
-  USER_SESSION_MAX_AGE_SECONDS,
-  signUserSession,
-} from "@/lib/userSession";
 import { type NextRequest, NextResponse } from "next/server";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
@@ -27,7 +22,11 @@ export async function POST(request: NextRequest) {
       method: "POST",
       // Without the caller's IP the backend throttles every login attempt on
       // earth into one 5-per-minute bucket keyed to this server.
-      headers: { "Content-Type": "application/json", ...clientIpHeaders(request) },
+      headers: {
+        "Content-Type": "application/json",
+        ...clientIpHeaders(request),
+        ...clientUserAgentHeader(request),
+      },
       body: JSON.stringify({ username: body.username, password: body.password }),
     });
   } catch (error) {
@@ -44,30 +43,22 @@ export async function POST(request: NextRequest) {
   }
 
   const data = await backendRes.json();
-  const response = NextResponse.json({ success: true, username: data.user.username });
-  setAdminSessionCookie(response, data.accessToken);
 
-  // The admin panel and the public site share one identity: signing into
-  // the admin panel also signs in the public session (gated course material
-  // uses ADMIN_EMAIL, the single admin account's known address), so it
-  // never needs a second login for the same person.
-  const adminEmail = process.env.ADMIN_EMAIL?.trim();
-  if (adminEmail) {
-    // Best-effort: the admin session above is what matters here. If the
-    // backend can't record a public-site login, the panel still works and the
-    // public side simply isn't signed in (no untracked cookie is issued).
-    const session = await openBackendSession(request, adminEmail);
-    if (session && !session.mfaRequired) {
-      const sessionToken = await signUserSession({ email: adminEmail }, { sid: session.sid });
-      response.cookies.set(USER_SESSION_COOKIE, sessionToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        path: "/",
-        maxAge: USER_SESSION_MAX_AGE_SECONDS,
-      });
-    }
+  // MFA on: the password was right but the login isn't usable yet. The token
+  // goes in its own short-lived cookie (not the admin session cookie), and the
+  // browser is sent to the second-factor prompt.
+  if (data.mfaRequired === true) {
+    const pending = NextResponse.json({
+      success: true,
+      mfaRequired: true,
+      method: data.mfaMethod,
+    });
+    setAdminMfaPendingCookie(pending, data.accessToken);
+    return pending;
   }
 
+  const response = NextResponse.json({ success: true, username: data.user.username });
+  setAdminSessionCookie(response, data.accessToken);
+  await issueOwnerPublicSession(request, response);
   return response;
 }

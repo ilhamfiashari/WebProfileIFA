@@ -22,6 +22,8 @@ export type AvailableBooking = {
   date: string;
   startTime: string;
   endTime: string;
+  /** Set when the dosen reopened this date: the deadline to complete it. */
+  lateFillUntil?: string;
 };
 
 function formatOption(booking: AvailableBooking) {
@@ -32,10 +34,21 @@ function formatOption(booking: AvailableBooking) {
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(booking.date));
-  return `${label} (${booking.startTime}-${booking.endTime})`;
+  const until = booking.lateFillUntil
+    ? ` — dibuka dosen s/d ${new Intl.DateTimeFormat("id-ID", {
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "Asia/Jakarta",
+      }).format(new Date(booking.lateFillUntil))} WIB`
+    : "";
+  return `${label} (${booking.startTime}-${booking.endTime})${until}`;
 }
 
-export function ThesisProgressForm({ availableBookings }: { availableBookings: AvailableBooking[] }) {
+export function ThesisProgressForm({
+  availableBookings,
+}: { availableBookings: AvailableBooking[] }) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [date, setDate] = useState(availableBookings[0]?.date ?? "");

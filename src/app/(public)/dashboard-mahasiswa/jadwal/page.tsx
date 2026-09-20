@@ -59,9 +59,11 @@ function shiftMonth(year: number, month: number, delta: number) {
 }
 
 function formatMonthLabel(year: number, month: number) {
-  return new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric", timeZone: "UTC" }).format(
-    new Date(Date.UTC(year, month - 1, 1)),
-  );
+  return new Intl.DateTimeFormat("id-ID", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, 1)));
 }
 
 function formatDate(value: string) {
@@ -190,7 +192,9 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
     .sort((a, b) => a.start.localeCompare(b.start));
 
   const distinctLocations = Array.from(
-    new Set(bimbinganEvents.map((event) => event.location).filter((value): value is string => !!value)),
+    new Set(
+      bimbinganEvents.map((event) => event.location).filter((value): value is string => !!value),
+    ),
   ).sort((a, b) => a.localeCompare(b));
 
   const filteredEvents = lokasiParam
@@ -203,7 +207,8 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
   const prev = shiftMonth(selected.year, selected.month, -1);
   const next = shiftMonth(selected.year, selected.month, 1);
   const lokasiSuffix = lokasiParam ? `&lokasi=${encodeURIComponent(lokasiParam)}` : "";
-  const tabHref = (value: string) => `?tab=${value}&month=${monthKey(selected.year, selected.month)}`;
+  const tabHref = (value: string) =>
+    `?tab=${value}&month=${monthKey(selected.year, selected.month)}`;
 
   const todayKey = new Date().toISOString().slice(0, 10);
   const activeBookings = bookings.filter((booking) => !booking.noShowAt);
@@ -348,7 +353,10 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                         const bookedCount = event.bookedCount ?? 0;
                         const full = event.quota != null && bookedCount >= event.quota;
                         const almostFull =
-                          !full && event.quota != null && event.quota >= 2 && bookedCount === event.quota - 1;
+                          !full &&
+                          event.quota != null &&
+                          event.quota >= 2 &&
+                          bookedCount === event.quota - 1;
                         const alreadyBooked = bookedDates.has(dateKey);
                         const bookingId = bookingIdByDate.get(dateKey);
                         const bookingOrder = bookingOrderByDate.get(dateKey);
@@ -366,7 +374,9 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                             key={event.id}
                             className={`border-b border-border last:border-0 ${index % 2 === 1 ? "bg-muted/20" : ""}`}
                           >
-                            <td className="px-4 py-3 font-medium text-foreground">{formatDate(dateKey)}</td>
+                            <td className="px-4 py-3 font-medium text-foreground">
+                              {formatDate(dateKey)}
+                            </td>
                             <td className="px-4 py-3 text-muted-foreground">{timeLabel}</td>
                             <td className="px-4 py-3 text-muted-foreground">
                               <span className="flex items-center gap-1.5">
@@ -407,7 +417,9 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                             <td className="px-4 py-3">
                               {alreadyBooked && bookingId ? (
                                 progressDates.has(dateKey) ? (
-                                  <span className="text-xs text-muted-foreground">Progress tercatat</span>
+                                  <span className="text-xs text-muted-foreground">
+                                    Progress tercatat
+                                  </span>
                                 ) : (
                                   <CancelBookingButton bookingId={bookingId} />
                                 )
@@ -456,14 +468,20 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                             key={booking.bookingId}
                             className={`border-b border-border last:border-0 ${index % 2 === 1 ? "bg-muted/20" : ""}`}
                           >
-                            <td className="px-4 py-3 font-medium text-foreground">{formatDate(booking.date)}</td>
+                            <td className="px-4 py-3 font-medium text-foreground">
+                              {formatDate(booking.date)}
+                            </td>
                             <td className="px-4 py-3 text-muted-foreground">
                               {booking.startTime} - {booking.endTime}
                             </td>
-                            <td className="px-4 py-3 text-muted-foreground">{booking.location || "-"}</td>
+                            <td className="px-4 py-3 text-muted-foreground">
+                              {booking.location || "-"}
+                            </td>
                             <td className="px-4 py-3">
                               {progressDates.has(booking.date) ? (
-                                <span className="text-xs text-muted-foreground">Progress tercatat</span>
+                                <span className="text-xs text-muted-foreground">
+                                  Progress tercatat
+                                </span>
                               ) : (
                                 <CancelBookingButton bookingId={booking.bookingId} />
                               )}
@@ -478,7 +496,9 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
 
               {noShowBookings.length > 0 && (
                 <div>
-                  <h2 className="mb-2 text-sm font-semibold text-foreground">Dibatalkan Otomatis</h2>
+                  <h2 className="mb-2 text-sm font-semibold text-foreground">
+                    Dibatalkan Otomatis
+                  </h2>
                   <p className="mb-2 text-xs text-muted-foreground">
                     Riwayat bimbingan tidak diisi sebelum batas waktu (1 jam sebelum jadwal).
                   </p>
@@ -489,6 +509,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                           <th className="px-4 py-3">Tanggal</th>
                           <th className="px-4 py-3">Waktu</th>
                           <th className="px-4 py-3">Lokasi</th>
+                          <th className="px-4 py-3">Keterangan</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -502,6 +523,22 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                               {booking.startTime} - {booking.endTime}
                             </td>
                             <td className="px-4 py-3">{booking.location || "-"}</td>
+                            <td className="px-4 py-3">
+                              {booking.lateFillUntil ? (
+                                new Date(booking.lateFillUntil).getTime() > Date.now() ? (
+                                  <a
+                                    href="/dashboard-mahasiswa/riwayat"
+                                    className="font-semibold text-emerald-600 hover:underline"
+                                  >
+                                    Dibuka dosen, lengkapi riwayat
+                                  </a>
+                                ) : (
+                                  "Batas waktu lewat"
+                                )
+                              ) : (
+                                "Ditutup"
+                              )}
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -557,7 +594,10 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                 <CalendarClock className="h-4 w-4 text-primary" />
                 Jadwal Anda
               </h2>
-              <Link href={tabHref("saya")} className="shrink-0 text-xs font-semibold text-primary hover:underline">
+              <Link
+                href={tabHref("saya")}
+                className="shrink-0 text-xs font-semibold text-primary hover:underline"
+              >
                 Lihat Semua →
               </Link>
             </div>
@@ -567,13 +607,21 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                 <div className="rounded-xl bg-primary/5 p-4">
                   <div className="flex items-start gap-3">
                     <div className="flex w-16 shrink-0 flex-col items-center justify-center rounded-lg border border-border bg-background py-2 text-center">
-                      <p className="text-[11px] font-semibold text-primary">{nextBookingTile.weekday}</p>
-                      <p className="text-lg font-bold leading-tight text-foreground">{nextBookingTile.day}</p>
-                      <p className="text-[10px] text-muted-foreground">{nextBookingTile.monthYear}</p>
+                      <p className="text-[11px] font-semibold text-primary">
+                        {nextBookingTile.weekday}
+                      </p>
+                      <p className="text-lg font-bold leading-tight text-foreground">
+                        {nextBookingTile.day}
+                      </p>
+                      <p className="text-[10px] text-muted-foreground">
+                        {nextBookingTile.monthYear}
+                      </p>
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
-                        <p className="wrap-break-word text-sm font-semibold text-foreground">{nextBooking.title}</p>
+                        <p className="wrap-break-word text-sm font-semibold text-foreground">
+                          {nextBooking.title}
+                        </p>
                         <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2 py-1 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
                           <CheckCircle2 className="h-3 w-3" />
                           Terjadwal
@@ -635,7 +683,9 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
             <ul className="flex flex-col gap-2.5 text-sm">
               {(["success", "warning", "danger", "primary", "muted"] as const).map((tone) => (
                 <li key={tone} className="flex items-start gap-2.5">
-                  <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${STATUS_TONES[tone].dot}`} />
+                  <span
+                    className={`mt-1 h-2 w-2 shrink-0 rounded-full ${STATUS_TONES[tone].dot}`}
+                  />
                   <span>
                     <span className="font-medium text-foreground">{STATUS_TONES[tone].label}.</span>{" "}
                     <span className="text-muted-foreground">{STATUS_TONES[tone].description}</span>

@@ -35,6 +35,14 @@ export function LoginForm({ continueAsAdminEmail }: { continueAsAdminEmail?: str
         throw new Error(data?.message || "Sign in failed");
       }
 
+      const data = await res.json().catch(() => null);
+      // Password accepted but a second factor is set up: finish it first.
+      if (data?.mfaRequired) {
+        router.replace("/login-admin-ifa/verify?next=/admin-ifa");
+        router.refresh();
+        return;
+      }
+
       router.replace("/admin-ifa");
       router.refresh();
     } catch (err) {

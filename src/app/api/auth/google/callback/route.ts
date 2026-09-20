@@ -1,5 +1,5 @@
-import { setAdminSessionCookie } from "@/lib/adminAuth";
-import { getClientIp } from "@/lib/clientIp";
+import { setAdminMfaPendingCookie, setAdminSessionCookie } from "@/lib/adminAuth";
+import { clientIpHeaders, clientUserAgentHeader, getClientIp } from "@/lib/clientIp";
 import {
   type GoogleProfile,
   OAUTH_STATE_COOKIE,
@@ -84,23 +84,45 @@ async function resolveRedirectDestination(email: string, fallback: string): Prom
 // Backend independently re-verifies the id_token and only issues a session
 // if the email matches ADMIN_EMAIL, so this is safe to attempt for every
 // public login — it's a silent no-op for anyone but the site owner.
-async function tryGrantAdminSession(response: NextResponse, idToken: string): Promise<boolean> {
+//
+// `mfa`: the account has a second factor set up, so the backend issued a
+// pending login instead of a usable one. The caller must send the browser to
+// the admin verification prompt rather than into the panel.
+type AdminGrant =
+  | { kind: "denied" }
+  | { kind: "granted"; accessToken: string }
+  | { kind: "mfa"; accessToken: string };
+
+async function requestAdminGrant(request: NextRequest, idToken: string): Promise<AdminGrant> {
   try {
     const backendRes = await fetch(`${API_URL}/auth/admin-google-login`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...clientIpHeaders(request),
+        ...clientUserAgentHeader(request),
+      },
       body: JSON.stringify({ idToken }),
     });
-    if (!backendRes.ok) return false;
+    if (!backendRes.ok) return { kind: "denied" };
 
     const data = await backendRes.json();
-    setAdminSessionCookie(response, data.accessToken);
-    return true;
+    return data.mfaRequired === true
+      ? { kind: "mfa", accessToken: data.accessToken }
+      : { kind: "granted", accessToken: data.accessToken };
   } catch (error) {
     console.error("Failed to reach backend admin-google-login endpoint:", error);
-    return false;
+    return { kind: "denied" };
   }
 }
+
+function applyAdminGrant(response: NextResponse, grant: AdminGrant) {
+  if (grant.kind === "granted") setAdminSessionCookie(response, grant.accessToken);
+  if (grant.kind === "mfa") setAdminMfaPendingCookie(response, grant.accessToken);
+}
+
+const adminVerifyPath = (next: string) =>
+  `/login-admin-ifa/verify?next=${encodeURIComponent(next)}`;
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
@@ -161,17 +183,23 @@ export async function GET(request: NextRequest) {
   }
 
   if (state.intent === "admin") {
-    const response = clearOAuthStateCookie(
-      NextResponse.redirect(new URL(state.redirectTo, publicOrigin)),
-    );
-    const grantedAdmin = await tryGrantAdminSession(response, idToken);
-    if (!grantedAdmin) {
+    const grant = await requestAdminGrant(request, idToken);
+    if (grant.kind === "denied") {
       return redirectTo(deniedDestination);
     }
+    const response = clearOAuthStateCookie(
+      NextResponse.redirect(
+        new URL(
+          grant.kind === "mfa" ? adminVerifyPath(state.redirectTo) : state.redirectTo,
+          publicOrigin,
+        ),
+      ),
+    );
+    applyAdminGrant(response, grant);
     // Only recorded once the backend has agreed this is the admin account, so
     // a stranger trying this button doesn't leave sessions behind. The owner
-    // is exempt from MFA, so a pending session here would be a bug — refuse
-    // rather than hand out an admin session next to one.
+    // is exempt from *student* MFA, so a pending public session here would be
+    // a bug — refuse rather than hand out an admin session next to one.
     const session = await openBackendSession(request, profile.email);
     if (!session || session.mfaRequired) return redirectTo(deniedDestination);
     await setUserSessionCookie(request, response, profile, idToken, session);
@@ -203,8 +231,6 @@ export async function GET(request: NextRequest) {
     return challenge;
   }
 
-  const response = clearOAuthStateCookie(NextResponse.redirect(new URL(destination, publicOrigin)));
-  await setUserSessionCookie(request, response, profile, idToken, session);
   // Best-effort: if this Google account is the site owner's, also grant an
   // admin session so they don't need a separate trip through
   // /login-admin-ifa. isSuperAdminEmail is the frontend's own check
@@ -212,8 +238,16 @@ export async function GET(request: NextRequest) {
   // than re-reading ADMIN_EMAIL (a backend-only env var the frontend
   // process never had), is what actually lets every other login skip this
   // round-trip instead of silently never granting admin to anyone.
-  if (isOwnerAccount) {
-    await tryGrantAdminSession(response, idToken);
-  }
+  const grant: AdminGrant = isOwnerAccount
+    ? await requestAdminGrant(request, idToken)
+    : { kind: "denied" };
+
+  const response = clearOAuthStateCookie(
+    NextResponse.redirect(
+      new URL(grant.kind === "mfa" ? adminVerifyPath(destination) : destination, publicOrigin),
+    ),
+  );
+  await setUserSessionCookie(request, response, profile, idToken, session);
+  applyAdminGrant(response, grant);
   return response;
 }

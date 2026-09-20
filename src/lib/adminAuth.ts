@@ -2,9 +2,9 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { NextResponse } from "next/server";
-import { ADMIN_COOKIE } from "./adminCookie";
+import { ADMIN_COOKIE, ADMIN_MFA_COOKIE, ADMIN_MFA_PENDING_SECONDS } from "./adminCookie";
 
-export { ADMIN_COOKIE };
+export { ADMIN_COOKIE, ADMIN_MFA_COOKIE };
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
 
 export type AdminUser = { id: string; username: string };
@@ -67,4 +67,32 @@ export function setAdminSessionCookie(response: NextResponse, accessToken: strin
     path: "/",
     maxAge: readJwtExpirySeconds(accessToken) ?? 60 * 60 * 2,
   });
+}
+
+/** Parks the JWT of a login that still owes its MFA check (see ADMIN_MFA_COOKIE). */
+export function setAdminMfaPendingCookie(response: NextResponse, accessToken: string): void {
+  response.cookies.set(ADMIN_MFA_COOKIE, accessToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: ADMIN_MFA_PENDING_SECONDS,
+  });
+}
+
+export function clearAdminCookies(response: NextResponse): void {
+  for (const name of [ADMIN_COOKIE, ADMIN_MFA_COOKIE]) {
+    response.cookies.set(name, "", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 0,
+    });
+  }
+}
+
+export async function getAdminMfaToken(): Promise<string | null> {
+  const store = await cookies();
+  return store.get(ADMIN_MFA_COOKIE)?.value ?? null;
 }

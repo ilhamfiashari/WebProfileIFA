@@ -1,5 +1,6 @@
 import {
   getThesisStudentAny,
+  listStudentBookingsForAdmin,
   listThesisDocumentsForAdmin,
   listThesisProgressForAdmin,
 } from "@/lib/adminApi";
@@ -7,6 +8,7 @@ import { getAdminToken } from "@/lib/adminAuth";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { DocumentReviewList } from "./DocumentReviewList";
+import { LateFillCard } from "./LateFillCard";
 import { ProgressReviewTable } from "./ProgressReviewTable";
 import { StudentNotesCard } from "./StudentNotesCard";
 
@@ -42,12 +44,19 @@ export default async function ThesisStudentRiwayatPage({
   const token = await getAdminToken();
   if (!token) redirect("/login-admin-ifa");
 
-  const [student, progress, documents] = await Promise.all([
+  const [student, progress, documents, bookings] = await Promise.all([
     getThesisStudentAny(token, id),
     listThesisProgressForAdmin(token, id),
     listThesisDocumentsForAdmin(token, id),
+    listStudentBookingsForAdmin(token, id),
   ]);
   if (!student) notFound();
+
+  // Only the bookings the dosen may need to act on: auto-cancelled ones, with
+  // any late-fill grant (open or lapsed) shown for the record.
+  const missedBookings = bookings.filter((booking) =>
+    ["no_show", "late_open", "late_expired"].includes(booking.state),
+  );
 
   const { phase, percent } = computePhase(documents);
   const chapterIndex = phase ? CHAPTERS.indexOf(phase) + 1 : 0;
@@ -71,7 +80,9 @@ export default async function ThesisStudentRiwayatPage({
           <div>
             <p className="text-xs text-gray-500">Posisi progress saat ini</p>
             <p className="mt-1 text-lg font-semibold text-gray-800 dark:text-white/90">
-              {phase ? `${phase} (Bab ${chapterIndex} dari ${CHAPTERS.length})` : "Belum ada dokumen"}
+              {phase
+                ? `${phase} (Bab ${chapterIndex} dari ${CHAPTERS.length})`
+                : "Belum ada dokumen"}
             </p>
             <p className="mt-1 text-sm text-gray-500">{progress.length}x bimbingan tercatat</p>
           </div>
@@ -88,6 +99,10 @@ export default async function ThesisStudentRiwayatPage({
       </div>
 
       <StudentNotesCard studentId={student.id} notes={student.notes} />
+
+      {missedBookings.length > 0 && (
+        <LateFillCard studentName={student.name || student.nim} bookings={missedBookings} />
+      )}
 
       <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
         <h2 className="text-base font-semibold text-gray-800 dark:text-white/90">

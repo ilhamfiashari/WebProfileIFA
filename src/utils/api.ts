@@ -359,7 +359,11 @@ export async function getCodeTheme(): Promise<string> {
   return data?.theme || "github-dark";
 }
 
-export type StaticPageSeoOverride = { pageKey: string; title: string | null; description: string | null };
+export type StaticPageSeoOverride = {
+  pageKey: string;
+  title: string | null;
+  description: string | null;
+};
 
 /** Admin-set title/description overrides for the static marketing pages —
  * keyed by pagesConfig's page key. Missing entries just mean "no override". */
@@ -422,6 +426,8 @@ export type MyThesisProgress = {
   dosenNotes: string | null;
   status: string;
   category: string | null;
+  /** Set on an entry created in a dosen-granted late-fill window: the deadline to complete it. */
+  lateFillUntil?: string | null;
 };
 
 export type MyThesisDocument = {
@@ -446,13 +452,15 @@ export type MyBooking = {
   location: string | null;
   className: string | null;
   noShowAt: string | null;
+  /** End of the dosen's one-time 24h late-fill for this auto-cancelled booking, if granted. */
+  lateFillUntil?: string | null;
   order: number;
   quota: number | null;
 };
 
 export async function getMyThesisProfile(
   email: string,
-): Promise<{ profile: MyThesisProfile | null; error: string | null }> {
+): Promise<{ profile: MyThesisProfile | null; error: string | null; finished?: boolean }> {
   try {
     const res = await fetch(`${API_URL}/thesis-students/me?email=${encodeURIComponent(email)}`, {
       cache: "no-store",
@@ -461,7 +469,15 @@ export async function getMyThesisProfile(
       const data = await res.json().catch(() => null);
       return { profile: null, error: data?.message || "Gagal memuat profil bimbingan." };
     }
-    return { profile: (await res.json()) as MyThesisProfile, error: null };
+    const profile = (await res.json()) as MyThesisProfile;
+    // The dosen closed this student's bimbingan. Everything that asks "is this
+    // a supervised student?" (dashboard link, calendar, material access) must
+    // now answer no, so a finished student is reported as having no profile;
+    // only the dashboard layout looks at `finished` to explain why.
+    if (profile.status === "Selesai") {
+      return { profile: null, error: null, finished: true };
+    }
+    return { profile, error: null };
   } catch (error) {
     console.error("Failed to fetch thesis profile:", error);
     return { profile: null, error: "Tidak bisa terhubung ke server." };
@@ -509,10 +525,9 @@ export type MyPlagiarismCheck = {
 
 export async function getMyPlagiarismCheck(email: string): Promise<MyPlagiarismCheck | null> {
   try {
-    const res = await fetch(
-      `${API_URL}/plagiarism-checks/me?email=${encodeURIComponent(email)}`,
-      { cache: "no-store" },
-    );
+    const res = await fetch(`${API_URL}/plagiarism-checks/me?email=${encodeURIComponent(email)}`, {
+      cache: "no-store",
+    });
     if (!res.ok) return null;
     return (await res.json()) as MyPlagiarismCheck | null;
   } catch (error) {
@@ -546,10 +561,9 @@ export type MyFeedbackReport = {
 
 export async function getMyFeedbackReports(email: string): Promise<MyFeedbackReport[]> {
   try {
-    const res = await fetch(
-      `${API_URL}/feedback-reports/me?email=${encodeURIComponent(email)}`,
-      { cache: "no-store" },
-    );
+    const res = await fetch(`${API_URL}/feedback-reports/me?email=${encodeURIComponent(email)}`, {
+      cache: "no-store",
+    });
     if (!res.ok) return [];
     return (await res.json()) as MyFeedbackReport[];
   } catch (error) {

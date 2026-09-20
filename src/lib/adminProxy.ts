@@ -2,7 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { type NextRequest, NextResponse } from "next/server";
 import { ADMIN_COOKIE } from "./adminAuth";
-import { clientIpHeaders } from "./clientIp";
+import { clientIpHeaders, clientUserAgentHeader } from "./clientIp";
 import { isTrustedMutation } from "./sameOrigin";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
@@ -42,6 +42,7 @@ export async function proxyAdminRequest(request: NextRequest, backendPath: strin
         ...(body ? { "Content-Type": "application/json" } : {}),
         // So the backend throttles this admin's real IP, not our own.
         ...clientIpHeaders(request),
+        ...clientUserAgentHeader(request),
       },
       body,
       cache: "no-store",

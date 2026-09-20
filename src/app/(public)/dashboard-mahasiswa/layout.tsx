@@ -54,7 +54,32 @@ export default async function DashboardMahasiswaLayout({
     );
   }
 
-  const { profile, error } = await getMyThesisProfile(user.email);
+  const { profile, error, finished } = await getMyThesisProfile(user.email);
+  if (finished) {
+    return (
+      <AuthGateShell>
+        <div className="mb-6">
+          <h1 className="font-heading text-2xl text-foreground">Bimbingan Selesai</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Masuk sebagai <span className="font-medium text-foreground">{user.email}</span>
+          </p>
+        </div>
+        <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-400">
+          Bimbingan tugas akhir kamu sudah dinyatakan selesai oleh dosen pembimbing, jadi akses ke
+          sistem monitoring bimbingan sudah ditutup. Terima kasih dan selamat!
+        </p>
+        <p className="mt-3 text-xs text-muted-foreground">
+          Jika ini keliru atau kamu masih membutuhkan akses, hubungi dosen pembimbing.
+        </p>
+        <Link
+          href="/"
+          className="mt-4 inline-block text-sm font-semibold text-primary hover:underline"
+        >
+          ← Kembali ke situs
+        </Link>
+      </AuthGateShell>
+    );
+  }
   if (!profile) {
     return (
       <AuthGateShell>

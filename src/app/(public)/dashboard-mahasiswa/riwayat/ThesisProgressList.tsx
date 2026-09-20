@@ -157,7 +157,8 @@ export function ThesisProgressList({
                       (bookedDate) =>
                         bookedDate === entry.date.slice(0, 10) ||
                         !items.some(
-                          (other) => other.id !== entry.id && other.date.slice(0, 10) === bookedDate,
+                          (other) =>
+                            other.id !== entry.id && other.date.slice(0, 10) === bookedDate,
                         ),
                     )
                     .map((bookedDate) => (
@@ -259,7 +260,25 @@ export function ThesisProgressList({
                 <div className="mt-0.5 flex items-center gap-2">
                   <p className="text-sm font-semibold text-foreground">{formatDate(entry.date)}</p>
                   <StatusBadge status={entry.status} />
+                  {entry.lateFillUntil && (
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:bg-amber-950 dark:text-amber-400">
+                      Terlambat
+                    </span>
+                  )}
                 </div>
+                {entry.lateFillUntil && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {new Date(entry.lateFillUntil).getTime() > Date.now()
+                      ? `Lengkapi sebelum ${new Intl.DateTimeFormat("id-ID", {
+                          day: "numeric",
+                          month: "short",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          timeZone: "Asia/Jakarta",
+                        }).format(new Date(entry.lateFillUntil))} WIB`
+                      : "Batas waktu melengkapi sudah lewat"}
+                  </p>
+                )}
                 {entry.category && (
                   <p className="mt-1 text-xs font-medium text-muted-foreground">{entry.category}</p>
                 )}
@@ -267,6 +286,8 @@ export function ThesisProgressList({
               <div className="flex shrink-0 gap-3">
                 {entry.dosenNotes ? (
                   <span className="text-xs text-muted-foreground">Sudah direview</span>
+                ) : entry.lateFillUntil && new Date(entry.lateFillUntil).getTime() <= Date.now() ? (
+                  <span className="text-xs text-muted-foreground">Terkunci</span>
                 ) : (
                   <>
                     <button
@@ -320,7 +341,9 @@ export function ThesisProgressList({
                 Progress berhasil diperbarui.
               </p>
             )}
-            {errorFor[entry.id] && <p className="mt-2 text-xs text-red-600">{errorFor[entry.id]}</p>}
+            {errorFor[entry.id] && (
+              <p className="mt-2 text-xs text-red-600">{errorFor[entry.id]}</p>
+            )}
           </>
         )}
       </div>

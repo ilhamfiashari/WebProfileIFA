@@ -22,7 +22,10 @@ function formatDate(value: string) {
   }).format(new Date(value));
 }
 
-function SessionReport({ entry, sessionNumber }: { entry: AdminThesisProgress; sessionNumber: number }) {
+function SessionReport({
+  entry,
+  sessionNumber,
+}: { entry: AdminThesisProgress; sessionNumber: number }) {
   const router = useRouter();
   const [status, setStatus] = useState(entry.status);
   const [dosenNotes, setDosenNotes] = useState(entry.dosenNotes || "");
@@ -70,6 +73,18 @@ function SessionReport({ entry, sessionNumber }: { entry: AdminThesisProgress; s
               {entry.category}
             </p>
           )}
+          {entry.lateFillUntil && (
+            <p className="mt-1 inline-flex rounded-full bg-warning-50 px-2 py-0.5 text-xs font-medium text-warning-600 dark:bg-warning-500/15 dark:text-warning-400">
+              Terlambat (kelonggaran dosen) · batas melengkapi{" "}
+              {new Intl.DateTimeFormat("id-ID", {
+                day: "numeric",
+                month: "short",
+                hour: "2-digit",
+                minute: "2-digit",
+                timeZone: "Asia/Jakarta",
+              }).format(new Date(entry.lateFillUntil))}
+            </p>
+          )}
           {entry.notes && <p className="mt-1 text-sm text-gray-500">{entry.notes}</p>}
           <div className="mt-2 flex flex-wrap gap-3 text-xs">
             {entry.fileName && (
@@ -92,7 +107,9 @@ function SessionReport({ entry, sessionNumber }: { entry: AdminThesisProgress; s
             )}
           </div>
         </div>
-        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_BADGE[entry.status] ?? ""}`}>
+        <span
+          className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_BADGE[entry.status] ?? ""}`}
+        >
           {entry.status}
         </span>
       </div>

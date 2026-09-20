@@ -5,7 +5,7 @@ import Badge from "@/components/ui/badge/Badge";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { PencilIcon, TrashBinIcon } from "@/icons";
 import type { AdminThesisStudentWithProgress } from "@/lib/adminApi";
-import { Eye, RotateCcw, Upload } from "lucide-react";
+import { CheckCircle2, Eye, RotateCcw, Undo2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -82,6 +82,7 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [resettingId, setResettingId] = useState<string | null>(null);
+  const [finishingId, setFinishingId] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [importSummary, setImportSummary] = useState<ImportSummary | null>(null);
   const [importError, setImportError] = useState("");
@@ -129,6 +130,38 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
       window.alert("Reset gagal. Silakan coba lagi.");
     } finally {
       setResettingId(null);
+    }
+  };
+
+  // Closing a student's bimbingan locks them out of the student dashboard, so
+  // both directions confirm first. The backend only allows finishing after a
+  // plagiarism (Turnitin) check has been submitted.
+  const handleFinish = async (
+    item: AdminThesisStudentWithProgress,
+    action: "complete" | "reopen",
+  ) => {
+    const name = item.name || item.nim;
+    const message =
+      action === "complete"
+        ? `Tandai bimbingan "${name}" SELESAI?\n\nStatus cek plagiarisme terakhir: ${item.latestPlagiarismStatus ?? "-"}.\nMahasiswa ini tidak akan bisa mengakses sistem bimbingan lagi. Kamu bisa membukanya kembali kapan saja.`
+        : `Buka kembali bimbingan "${name}"? Mahasiswa ini bisa login ke sistem bimbingan lagi.`;
+    if (!window.confirm(message)) return;
+
+    setFinishingId(item.id);
+    try {
+      const response = await fetch(
+        `/api/admin/thesis-students/${encodeURIComponent(item.id)}/${action}`,
+        { method: "POST" },
+      );
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.message || "Gagal memperbarui status.");
+      }
+      router.refresh();
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : "Gagal memperbarui status.");
+    } finally {
+      setFinishingId(null);
     }
   };
 
@@ -288,6 +321,11 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
                     <Badge size="sm" color={statusBadgeColor(item.status)}>
                       {item.status}
                     </Badge>
+                    {item.plagiarismCheckCount > 0 && (
+                      <p className="mt-1 text-xs text-gray-400">
+                        Turnitin: {item.latestPlagiarismStatus}
+                      </p>
+                    )}
                   </TableCell>
                   <TableCell className="px-5 py-4">
                     {item.needsAttention ? (
@@ -321,6 +359,31 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
                   </TableCell>
                   <TableCell className="px-5 py-4">
                     <div className="flex items-center justify-end gap-1">
+                      {item.status === "Selesai" ? (
+                        <button
+                          type="button"
+                          onClick={() => handleFinish(item, "reopen")}
+                          disabled={finishingId === item.id}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 disabled:opacity-50"
+                          title="Buka kembali bimbingan"
+                        >
+                          <Undo2 className="h-4 w-4" strokeWidth={1.75} />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleFinish(item, "complete")}
+                          disabled={item.plagiarismCheckCount === 0 || finishingId === item.id}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg text-success-600 hover:bg-success-50 disabled:cursor-not-allowed disabled:text-gray-300 disabled:hover:bg-transparent"
+                          title={
+                            item.plagiarismCheckCount === 0
+                              ? "Belum bisa diselesaikan: mahasiswa belum mengajukan cek plagiarisme"
+                              : "Tandai selesai bimbingan / sidang"
+                          }
+                        >
+                          <CheckCircle2 className="h-4 w-4" strokeWidth={1.75} />
+                        </button>
+                      )}
                       <Link
                         href={`/admin-ifa/bimbingan/${encodeURIComponent(item.id)}/riwayat`}
                         className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"

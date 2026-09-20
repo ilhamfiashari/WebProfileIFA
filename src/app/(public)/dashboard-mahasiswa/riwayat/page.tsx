@@ -1,10 +1,43 @@
-import { AlertTriangle, Calendar, CheckCircle2, Clock, FileText, Layers, Lightbulb } from "lucide-react";
+import {
+  AlertTriangle,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  FileText,
+  Layers,
+  Lightbulb,
+} from "lucide-react";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/userSession";
-import { getMyBookings, getMyDocuments, getMyThesisProfile, getMyThesisProgress } from "@/utils/api";
+import {
+  getMyBookings,
+  getMyDocuments,
+  getMyThesisProfile,
+  getMyThesisProgress,
+} from "@/utils/api";
 import { DokumenList } from "./DokumenList";
 import { ThesisProgressForm } from "./ThesisProgressForm";
 import { ThesisProgressList } from "./ThesisProgressList";
+
+function formatLongDate(value: string) {
+  return new Intl.DateTimeFormat("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(value));
+}
+
+function formatUntil(value: string) {
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Jakarta",
+  }).format(new Date(value));
+}
 
 function StatCard({
   icon: Icon,
@@ -60,13 +93,33 @@ export default async function RiwayatBimbinganPage() {
   ]);
   if (!profile) return null;
 
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const now = Date.now();
+  const todayKey = new Date(now).toISOString().slice(0, 10);
   const usedDates = new Set(progress.map((entry) => entry.date.slice(0, 10)));
+  // An auto-cancelled booking is closed — unless the dosen granted its one-time
+  // 24h late-fill and that window is still open. (The backend enforces this;
+  // this only decides what the form offers.)
+  const lateWindowOpen = (booking: (typeof bookings)[number]) =>
+    Boolean(
+      booking.noShowAt && booking.lateFillUntil && new Date(booking.lateFillUntil).getTime() > now,
+    );
   const availableBookings = bookings
-    .filter((booking) => !usedDates.has(booking.date) && booking.date >= todayKey)
+    .filter(
+      (booking) =>
+        !usedDates.has(booking.date) &&
+        (booking.noShowAt ? lateWindowOpen(booking) : booking.date >= todayKey),
+    )
     .sort((a, b) => a.date.localeCompare(b.date))
-    .map((booking) => ({ date: booking.date, startTime: booking.startTime, endTime: booking.endTime }));
-  const bookedDates = bookings.map((booking) => booking.date);
+    .map((booking) => ({
+      date: booking.date,
+      startTime: booking.startTime,
+      endTime: booking.endTime,
+      lateFillUntil: lateWindowOpen(booking) ? (booking.lateFillUntil ?? undefined) : undefined,
+    }));
+  const lateOpenBookings = availableBookings.filter((booking) => booking.lateFillUntil);
+  const bookedDates = bookings
+    .filter((booking) => !booking.noShowAt || lateWindowOpen(booking))
+    .map((booking) => booking.date);
 
   const latestProgress = [...progress].sort((a, b) => b.date.localeCompare(a.date))[0];
 
@@ -123,6 +176,21 @@ export default async function RiwayatBimbinganPage() {
               mengisi riwayat lagi untuk tanggal tersebut.
             </p>
           </div>
+
+          {lateOpenBookings.map((booking) => (
+            <div
+              key={booking.date}
+              className="flex gap-3 rounded-xl border border-emerald-300/60 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-100"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <p>
+                Dosen membuka kembali pengisian riwayat untuk{" "}
+                <strong>{formatLongDate(booking.date)}</strong>. Lengkapi riwayat dan dokumennya
+                sebelum <strong>{formatUntil(booking.lateFillUntil as string)} WIB</strong>. Setelah
+                itu tidak bisa diisi lagi dan tanggal tersebut dianggap tidak ada bimbingan.
+              </p>
+            </div>
+          ))}
 
           <ThesisProgressForm availableBookings={availableBookings} />
 
@@ -191,7 +259,9 @@ export default async function RiwayatBimbinganPage() {
               <Lightbulb className="h-4 w-4 text-primary" />
               Tips
             </h2>
-            <p className="mb-3 text-xs text-muted-foreground">Agar proses bimbingan berjalan lebih efektif.</p>
+            <p className="mb-3 text-xs text-muted-foreground">
+              Agar proses bimbingan berjalan lebih efektif.
+            </p>
             <ol className="flex flex-col gap-3">
               {TIPS.map((tip, index) => (
                 <li key={tip.title} className="flex items-start gap-2.5">

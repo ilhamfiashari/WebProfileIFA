@@ -30,3 +30,13 @@ export function clientIpHeaders(request: NextRequest): Record<string, string> {
   const ip = getClientIp(request);
   return ip ? { "X-Forwarded-For": ip } : {};
 }
+
+/**
+ * The browser's own User-Agent, for the backend's "Active Sessions" labels.
+ * Sent in a dedicated header because this server's own fetch UA describes
+ * Node, not the device.
+ */
+export function clientUserAgentHeader(request: NextRequest): Record<string, string> {
+  const userAgent = request.headers.get("user-agent")?.trim();
+  return userAgent ? { "X-Client-User-Agent": userAgent.slice(0, 300) } : {};
+}
