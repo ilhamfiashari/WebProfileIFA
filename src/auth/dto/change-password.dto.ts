@@ -1,4 +1,10 @@
-import { IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 export class ChangePasswordDto {
   @IsString()
@@ -11,4 +17,11 @@ export class ChangePasswordDto {
   })
   @MaxLength(72)
   newPassword: string;
+
+  // Signs every *other* login out. Defaults to on when omitted: a password
+  // change is most often a reaction to something, and leaving old sessions
+  // alive would defeat it.
+  @IsOptional()
+  @IsBoolean()
+  logoutOtherSessions?: boolean;
 }

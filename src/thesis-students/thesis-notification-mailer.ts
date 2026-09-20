@@ -84,17 +84,31 @@ export class ThesisNotificationMailer {
    * addresses. Small batches stay well under common SMTP recipient limits. */
   async notifyStudentsScheduleAvailable(params: {
     recipients: string[];
-    activities: { title: string; date: string; startTime: string; endTime: string; location: string | null; quota: number }[];
+    activities: {
+      title: string;
+      date: string;
+      startTime: string;
+      endTime: string;
+      location: string | null;
+      quota: number;
+    }[];
   }): Promise<void> {
-    if (params.recipients.length === 0 || params.activities.length === 0) return;
+    if (params.recipients.length === 0 || params.activities.length === 0)
+      return;
     try {
       const from = requiredEnvironment('SMTP_FROM');
       const url = dashboardUrl('/dashboard-mahasiswa/jadwal');
       const details = params.activities
-        .map((item) => `${item.title} · ${formatDayLabel(item.date)} · ${item.startTime}-${item.endTime}${item.location ? ` · ${item.location}` : ''} · kuota ${item.quota}`)
+        .map(
+          (item) =>
+            `${item.title} · ${formatDayLabel(item.date)} · ${item.startTime}-${item.endTime}${item.location ? ` · ${item.location}` : ''} · kuota ${item.quota}`,
+        )
         .join('\n');
       const htmlDetails = params.activities
-        .map((item) => `<li><strong>${escapeHtml(item.title)}</strong> · ${escapeHtml(formatDayLabel(item.date))} · ${item.startTime}-${item.endTime}${item.location ? ` · ${escapeHtml(item.location)}` : ''} · kuota ${item.quota}</li>`)
+        .map(
+          (item) =>
+            `<li><strong>${escapeHtml(item.title)}</strong> · ${escapeHtml(formatDayLabel(item.date))} · ${item.startTime}-${item.endTime}${item.location ? ` · ${escapeHtml(item.location)}` : ''} · kuota ${item.quota}</li>`,
+        )
         .join('');
       for (let index = 0; index < params.recipients.length; index += 25) {
         await this.transporter().sendMail({
@@ -102,12 +116,23 @@ export class ThesisNotificationMailer {
           to: from,
           bcc: params.recipients.slice(index, index + 25),
           subject: 'Jadwal bimbingan terbaru sudah tersedia',
-          text: ['Halo,', '', 'Dosen pembimbing telah menambahkan jadwal bimbingan berkuota yang dapat didaftarkan dalam 7 hari ke depan:', details, '', url ? `Daftar jadwal bimbingan: ${url}` : ''].filter(Boolean).join('\n'),
+          text: [
+            'Halo,',
+            '',
+            'Dosen pembimbing telah menambahkan jadwal bimbingan berkuota yang dapat didaftarkan dalam 7 hari ke depan:',
+            details,
+            '',
+            url ? `Daftar jadwal bimbingan: ${url}` : '',
+          ]
+            .filter(Boolean)
+            .join('\n'),
           html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">${EMAIL_LOGO_HTML}<h2>Jadwal bimbingan terbaru tersedia</h2><p>Dosen pembimbing telah menambahkan jadwal bimbingan berkuota yang dapat didaftarkan dalam 7 hari ke depan:</p><ul>${htmlDetails}</ul>${url ? `<p><a href="${url}" style="background:#101828;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">Buka Jadwal Bimbingan</a></p>` : ''}</div>`,
         });
       }
     } catch (error) {
-      this.logger.warn(`Failed to send schedule-availability notification: ${(error as Error).message}`);
+      this.logger.warn(
+        `Failed to send schedule-availability notification: ${(error as Error).message}`,
+      );
     }
   }
 
@@ -425,6 +450,69 @@ export class ThesisNotificationMailer {
     } catch (error) {
       this.logger.warn(
         `Failed to send booking-cancelled notification: ${(error as Error).message}`,
+      );
+    }
+  }
+
+  async notifyStudentLateFillGranted(params: {
+    to: string;
+    studentName: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    until: Date;
+    note: string | null;
+  }): Promise<void> {
+    try {
+      const from = requiredEnvironment('SMTP_FROM');
+      const url = dashboardUrl('/dashboard-mahasiswa/riwayat');
+      const dayLabel = formatDayLabel(params.date);
+      const untilLabel = new Intl.DateTimeFormat('id-ID', {
+        dateStyle: 'full',
+        timeStyle: 'short',
+        timeZone: 'Asia/Jakarta',
+      }).format(params.until);
+      await this.transporter().sendMail({
+        from,
+        to: params.to,
+        subject: 'Dosen membuka kembali pengisian riwayat bimbingan',
+        text: [
+          `Halo ${params.studentName},`,
+          '',
+          `Dosen pembimbing memberi kelonggaran satu kali untuk melengkapi riwayat bimbingan pada ${dayLabel} (${params.startTime}-${params.endTime}).`,
+          '',
+          `Batas waktu: ${untilLabel} WIB (24 jam sejak kelonggaran diberikan).`,
+          'Setelah batas itu lewat, riwayat tidak bisa diisi atau dilengkapi lagi dan tanggal tersebut dianggap tidak ada bimbingan.',
+          params.note ? `Catatan dosen: ${params.note}` : '',
+          '',
+          url ? `Lengkapi riwayat di sini: ${url}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        html: `
+          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            ${EMAIL_LOGO_HTML}
+            <h2 style="margin-bottom:8px">Pengisian riwayat dibuka kembali</h2>
+            <p>Halo ${escapeHtml(params.studentName)},</p>
+            <p>Dosen pembimbing memberi <strong>kelonggaran satu kali</strong> untuk melengkapi riwayat bimbingan pada <strong>${escapeHtml(dayLabel)}</strong> (${params.startTime}-${params.endTime}).</p>
+            <p style="margin:4px 0"><strong>Batas waktu:</strong> ${escapeHtml(untilLabel)} WIB (24 jam sejak kelonggaran diberikan)</p>
+            <p>Setelah batas itu lewat, riwayat tidak bisa diisi atau dilengkapi lagi dan tanggal tersebut dianggap tidak ada bimbingan.</p>
+            ${params.note ? `<p><strong>Catatan dosen:</strong> ${escapeHtml(params.note)}</p>` : ''}
+            ${
+              url
+                ? `<p style="margin:24px 0">
+                    <a href="${url}" style="background:#101828;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">
+                      Lengkapi Riwayat
+                    </a>
+                  </p>`
+                : ''
+            }
+          </div>
+        `,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Failed to send late-fill notification: ${(error as Error).message}`,
       );
     }
   }

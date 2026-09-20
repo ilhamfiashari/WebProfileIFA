@@ -77,6 +77,8 @@ describe('ThesisStudentsService', () => {
     // it's exercising.
     prisma.thesisStudent.findFirst.mockResolvedValue(null);
     prisma.thesisStudentRequest.findFirst.mockResolvedValue(null);
+    // findAllWithProgress also reads each student's plagiarism-check count.
+    prisma.plagiarismCheckRequest.findMany.mockResolvedValue([]);
   });
 
   it('creates new students from valid rows', async () => {
@@ -343,7 +345,9 @@ describe('ThesisStudentsService', () => {
   });
 
   it('creates a progress entry tied to the student', async () => {
-    prisma.scheduleBooking.findFirst.mockResolvedValue({ id: 'booking-1' });
+    prisma.scheduleBooking.findMany.mockResolvedValue([
+      { id: 'booking-1', noShowAt: null },
+    ]);
     prisma.thesisProgress.create.mockResolvedValue({ id: 'p1' });
 
     await service.addProgress('x1', {
@@ -359,12 +363,16 @@ describe('ThesisStudentsService', () => {
         date: new Date('2026-09-16T00:00:00.000Z'),
         notes: 'Sudah bab 1',
         driveLink: 'https://drive.google.com/file/x',
+        // An ordinary booking carries no late-fill deadline.
+        lateFillUntil: null,
       },
     });
   });
 
   it('notifies the admin by email when a student adds progress', async () => {
-    prisma.scheduleBooking.findFirst.mockResolvedValue({ id: 'booking-1' });
+    prisma.scheduleBooking.findMany.mockResolvedValue([
+      { id: 'booking-1', noShowAt: null },
+    ]);
     prisma.thesisProgress.create.mockResolvedValue({
       id: 'p1',
       date: new Date('2026-09-16T00:00:00.000Z'),
@@ -438,7 +446,9 @@ describe('ThesisStudentsService', () => {
   });
 
   it('rejects a second progress entry on a date that already has one', async () => {
-    prisma.scheduleBooking.findFirst.mockResolvedValue({ id: 'booking-1' });
+    prisma.scheduleBooking.findMany.mockResolvedValue([
+      { id: 'booking-1', noShowAt: null },
+    ]);
     prisma.thesisProgress.create.mockRejectedValue({ code: 'P2002' });
 
     await expect(
@@ -450,7 +460,7 @@ describe('ThesisStudentsService', () => {
   });
 
   it('rejects adding progress for a date with no bimbingan booking', async () => {
-    prisma.scheduleBooking.findFirst.mockResolvedValue(null);
+    prisma.scheduleBooking.findMany.mockResolvedValue([]);
 
     await expect(
       service.addProgress('x1', {
@@ -462,9 +472,11 @@ describe('ThesisStudentsService', () => {
   });
 
   it('rejects adding progress for a date whose booking was auto-cancelled as a no-show', async () => {
-    prisma.scheduleBooking.findFirst
-      .mockResolvedValueOnce(null) // no active booking
-      .mockResolvedValueOnce({ id: 'booking-1', noShowAt: new Date() }); // but a no-show one exists
+    // No active booking, but an auto-cancelled one exists (and no late-fill
+    // was ever granted for it).
+    prisma.scheduleBooking.findMany.mockResolvedValue([
+      { id: 'booking-1', noShowAt: new Date(), lateFillGrantedAt: null },
+    ]);
 
     await expect(
       service.addProgress('x1', {
@@ -556,7 +568,7 @@ describe('ThesisStudentsService', () => {
       where: { id: 'p1' },
       data: { date: undefined, notes: 'edit', driveLink: undefined },
     });
-    expect(prisma.scheduleBooking.findFirst).not.toHaveBeenCalled();
+    expect(prisma.scheduleBooking.findMany).not.toHaveBeenCalled();
   });
 
   it('rejects updating a progress entry that already has a dosen note', async () => {
@@ -610,7 +622,7 @@ describe('ThesisStudentsService', () => {
       id: 'x1',
       email: 'budi@example.com',
     });
-    prisma.scheduleBooking.findFirst.mockResolvedValue(null);
+    prisma.scheduleBooking.findMany.mockResolvedValue([]);
 
     await expect(
       service.updateProgress('p1', {
@@ -632,7 +644,9 @@ describe('ThesisStudentsService', () => {
       id: 'x1',
       email: 'budi@example.com',
     });
-    prisma.scheduleBooking.findFirst.mockResolvedValue({ id: 'booking-2' });
+    prisma.scheduleBooking.findMany.mockResolvedValue([
+      { id: 'booking-2', noShowAt: null },
+    ]);
     prisma.thesisProgress.update.mockResolvedValue({ id: 'p1' });
 
     await service.updateProgress('p1', {

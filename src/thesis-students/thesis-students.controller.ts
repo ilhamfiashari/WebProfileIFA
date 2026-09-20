@@ -25,6 +25,7 @@ import {
   contentDispositionHeader,
 } from '../common/upload-safety';
 import { AcknowledgeAnnouncementDto } from './dto/acknowledge-announcement.dto';
+import { GrantLateFillDto } from './dto/grant-late-fill.dto';
 import { CreateThesisDocumentDto } from './dto/create-thesis-document.dto';
 import { CreateThesisProgressDto } from './dto/create-thesis-progress.dto';
 import { CreateThesisStudentDto } from './dto/create-thesis-student.dto';
@@ -56,7 +57,11 @@ export class ThesisStudentsController {
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Get('me')
   async findMe(@Query('email') email: string) {
-    const student = await this.service.findByEmail(email);
+    // The one self-service read that still answers for a finished student, so
+    // the dashboard can show "bimbingan selesai" instead of "not registered".
+    const student = await this.service.findByEmail(email, {
+      allowFinished: true,
+    });
     const insight = await this.service.getMyInsight(student);
     return {
       nim: student.nim,
@@ -324,6 +329,34 @@ export class ThesisStudentsController {
   @Post()
   create(@Body() dto: CreateThesisStudentDto) {
     return this.service.create(dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get(':id/bookings')
+  listBookings(@Param('id') id: string) {
+    return this.service.listBookingsForAdmin(id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Post('bookings/:bookingId/late-fill')
+  grantLateFill(
+    @Param('bookingId') bookingId: string,
+    @Body() dto: GrantLateFillDto,
+  ) {
+    return this.service.grantLateFill(bookingId, dto.note);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post(':id/complete')
+  complete(@Param('id') id: string) {
+    return this.service.completeGuidance(id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post(':id/reopen')
+  reopen(@Param('id') id: string) {
+    return this.service.reopenGuidance(id);
   }
 
   @UseGuards(JwtAuthGuard)

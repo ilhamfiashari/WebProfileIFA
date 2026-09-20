@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -12,7 +13,10 @@ import type {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ThesisNotificationMailer } from '../thesis-students/thesis-notification-mailer';
-import { ThesisStudentsService } from '../thesis-students/thesis-students.service';
+import {
+  FINISHED_STATUS,
+  ThesisStudentsService,
+} from '../thesis-students/thesis-students.service';
 import { CreateScheduleActivityDto } from './dto/create-schedule-activity.dto';
 import { CreateScheduleBookingDto } from './dto/create-schedule-booking.dto';
 import { CreateScheduleExceptionDto } from './dto/create-schedule-exception.dto';
@@ -602,6 +606,17 @@ export class ScheduleActivitiesService {
     return { success: true };
   }
 
+  /** A student whose bimbingan the dosen has closed ("Selesai") can no
+   * longer book, list or cancel sessions — same rule as every other
+   * self-service path (see ThesisStudentsService.findByEmail). */
+  private assertGuidanceOpen(student: { status: string }) {
+    if (student.status === FINISHED_STATUS) {
+      throw new ForbiddenException(
+        'Bimbingan kamu sudah selesai, jadi akses ke sistem ini sudah ditutup.',
+      );
+    }
+  }
+
   /**
    * Public self-service booking: the caller has already been verified as
    * the owner of `email` by the Next.js layer (which independently signs
@@ -621,6 +636,7 @@ export class ScheduleActivitiesService {
         'Email kamu belum terdaftar sebagai mahasiswa bimbingan. Hubungi dosen pembimbing untuk didaftarkan terlebih dahulu.',
       );
     }
+    this.assertGuidanceOpen(student);
 
     const day = dateAtUtcMidnight(date);
     const today = dateAtUtcMidnight(new Date());
@@ -720,6 +736,7 @@ export class ScheduleActivitiesService {
         'Email kamu belum terdaftar sebagai mahasiswa bimbingan.',
       );
     }
+    this.assertGuidanceOpen(student);
 
     const bookings = await this.prisma.scheduleBooking.findMany({
       where: { thesisStudentId: student.id },
@@ -757,6 +774,12 @@ export class ScheduleActivitiesService {
           location: exception?.location ?? activity.location,
           className: exception?.className ?? activity.className,
           noShowAt: booking.noShowAt ? booking.noShowAt.toISOString() : null,
+          // Set once the dosen has granted the one-time 24-hour late-fill for
+          // this (auto-cancelled) booking; the student's riwayat form opens
+          // that date until then.
+          lateFillUntil: booking.lateFillUntil
+            ? booking.lateFillUntil.toISOString()
+            : null,
           order: earlierCount + 1,
           quota: effectiveQuota(activity, exception),
         };
@@ -778,6 +801,7 @@ export class ScheduleActivitiesService {
     if (!booking || !student || booking.thesisStudentId !== student.id) {
       throw new NotFoundException(`Booking "${bookingId}" not found`);
     }
+    this.assertGuidanceOpen(student);
 
     if (booking.noShowAt) {
       throw new BadRequestException(
@@ -863,20 +887,39 @@ export class ScheduleActivitiesService {
   private async announceUpcomingAvailability() {
     try {
       const today = dateAtUtcMidnight(new Date());
-      const until = new Date(today.getTime() + (SELF_BOOK_WINDOW_DAYS + 1) * DAY_MS);
-      const occurrences = await this.findPublishedOccurrences(dateKey(today), dateKey(until));
+      const until = new Date(
+        today.getTime() + (SELF_BOOK_WINDOW_DAYS + 1) * DAY_MS,
+      );
+      const occurrences = await this.findPublishedOccurrences(
+        dateKey(today),
+        dateKey(until),
+      );
       const ready = occurrences.filter(
         (item) => item.category === 'Bimbingan' && item.quota !== null,
       );
       const created: typeof ready = [];
       for (const item of ready) {
         const date = dateAtUtcMidnight(item.start);
-        const existing = await this.prisma.scheduleAvailabilityNotification.findUnique({
-          where: { scheduleActivityId_date: { scheduleActivityId: item.activityId, date } },
-        });
+        const existing =
+          await this.prisma.scheduleAvailabilityNotification.findUnique({
+            where: {
+              scheduleActivityId_date: {
+                scheduleActivityId: item.activityId,
+                date,
+              },
+            },
+          });
         if (existing) continue;
         await this.prisma.scheduleAvailabilityNotification.create({
-          data: { scheduleActivityId: item.activityId, date, title: item.title, startTime: item.start.slice(11, 16), endTime: item.end.slice(11, 16), location: item.location, quota: item.quota! },
+          data: {
+            scheduleActivityId: item.activityId,
+            date,
+            title: item.title,
+            startTime: item.start.slice(11, 16),
+            endTime: item.end.slice(11, 16),
+            location: item.location,
+            quota: item.quota!,
+          },
         });
         created.push(item);
       }
@@ -890,11 +933,23 @@ export class ScheduleActivitiesService {
         select: { email: true },
       });
       await this.mailer.notifyStudentsScheduleAvailable({
-        recipients: students.flatMap((student) => (student.email ? [student.email] : [])),
-        activities: created.map((item) => ({ title: item.title, date: item.start.slice(0, 10), startTime: item.start.slice(11, 16), endTime: item.end.slice(11, 16), location: item.location, quota: item.quota! })),
+        recipients: students.flatMap((student) =>
+          student.email ? [student.email] : [],
+        ),
+        activities: created.map((item) => ({
+          title: item.title,
+          date: item.start.slice(0, 10),
+          startTime: item.start.slice(11, 16),
+          endTime: item.end.slice(11, 16),
+          location: item.location,
+          quota: item.quota!,
+        })),
       });
     } catch (error) {
-      this.logger.error('Failed to announce upcoming Bimbingan availability', error as Error);
+      this.logger.error(
+        'Failed to announce upcoming Bimbingan availability',
+        error as Error,
+      );
     }
   }
 

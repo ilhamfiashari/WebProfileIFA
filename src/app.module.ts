@@ -28,6 +28,7 @@ import { TagsModule } from './tags/tags.module';
 import { CommentsModule } from './comments/comments.module';
 import { SeoModule } from './seo/seo.module';
 import { UserAccountModule } from './user-account/user-account.module';
+import { AdminSecurityModule } from './admin-security/admin-security.module';
 
 @Module({
   imports: [
@@ -57,6 +58,7 @@ import { UserAccountModule } from './user-account/user-account.module';
     CommentsModule,
     SeoModule,
     UserAccountModule,
+    AdminSecurityModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

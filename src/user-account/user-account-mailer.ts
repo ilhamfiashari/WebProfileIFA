@@ -51,11 +51,14 @@ export class UserAccountMailer {
     recipient: string,
     code: string,
     purpose: 'login' | 'step_up',
+    audience: 'student' | 'admin' = 'student',
   ): Promise<void> {
     const minutes = Math.round(OTP_TTL_MS / 60_000);
+    const product =
+      audience === 'admin' ? 'panel admin' : 'Monitoring Bimbingan IFA';
     const reason =
       purpose === 'login'
-        ? 'masuk ke Monitoring Bimbingan IFA'
+        ? `masuk ke ${product}`
         : 'mengubah pengaturan keamanan akun Anda';
     await this.transporter().sendMail({
       from: requiredEnvironment('SMTP_FROM'),

@@ -17,12 +17,31 @@ describe('AuthService security', () => {
   };
   const jwt = { signAsync: jest.fn() };
   const mailer = { sendResetLink: jest.fn() };
-  const service = new AuthService(prisma as never, jwt as never, mailer);
+  const adminSessions = {
+    create: jest.fn(),
+    revokeOthers: jest.fn(),
+    revokeAll: jest.fn(),
+  };
+  const adminActivity = { record: jest.fn() };
+  const service = new AuthService(
+    prisma as never,
+    jwt as never,
+    mailer,
+    adminSessions as never,
+    adminActivity as never,
+  );
 
   beforeEach(() => {
     jest.clearAllMocks();
     process.env.ADMIN_EMAIL = 'firman@example.com';
     process.env.PASSWORD_RESET_URL_BASE = 'https://example.com';
+    adminSessions.create.mockResolvedValue({
+      session: { id: 'sess-1' },
+      mfaRequired: false,
+      mfaMethod: 'none',
+    });
+    adminSessions.revokeOthers.mockResolvedValue({ revoked: 2 });
+    adminSessions.revokeAll.mockResolvedValue({ revoked: 3 });
   });
 
   afterAll(() => {
@@ -39,7 +58,7 @@ describe('AuthService security', () => {
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
-  it('binds a new JWT to the current token version', async () => {
+  it('binds a new JWT to the current token version and its tracked session', async () => {
     const passwordHash = await bcrypt.hash('correct-password', 4);
     prisma.adminUser.findUnique.mockResolvedValue({
       id: 'admin-1',
@@ -55,10 +74,96 @@ describe('AuthService security', () => {
       sub: 'admin-1',
       username: 'admin',
       tokenVersion: 7,
+      sid: 'sess-1',
     });
   });
 
-  it('increments tokenVersion when changing the password', async () => {
+  it('records a wrong password against the real account only', async () => {
+    const passwordHash = await bcrypt.hash('correct-password', 4);
+    prisma.adminUser.findUnique.mockResolvedValueOnce({
+      id: 'admin-1',
+      username: 'admin',
+      passwordHash,
+      tokenVersion: 1,
+    });
+    await expect(
+      service.login('admin', 'wrong-password', { ipAddress: '1.2.3.4' }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(adminActivity.record).toHaveBeenCalledWith(
+      'admin-1',
+      'login_failed',
+      { ipAddress: '1.2.3.4' },
+      'Invalid password',
+    );
+
+    adminActivity.record.mockClear();
+    prisma.adminUser.findUnique.mockResolvedValueOnce(null);
+    await expect(service.login('nobody', 'x')).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(adminActivity.record).not.toHaveBeenCalled();
+    expect(adminSessions.create).not.toHaveBeenCalled();
+  });
+
+  it('hands back a pending session, without a login event, when MFA is on', async () => {
+    const passwordHash = await bcrypt.hash('correct-password', 4);
+    prisma.adminUser.findUnique.mockResolvedValue({
+      id: 'admin-1',
+      username: 'admin',
+      passwordHash,
+      tokenVersion: 1,
+    });
+    jwt.signAsync.mockResolvedValue('signed-token');
+    adminSessions.create.mockResolvedValue({
+      session: { id: 'sess-2' },
+      mfaRequired: true,
+      mfaMethod: 'passkey',
+    });
+
+    const result = await service.login('admin', 'correct-password');
+
+    expect(result).toMatchObject({
+      accessToken: 'signed-token',
+      mfaRequired: true,
+      mfaMethod: 'passkey',
+    });
+    // login_success is written once the second factor completes, not now.
+    expect(adminActivity.record).not.toHaveBeenCalled();
+  });
+
+  it('changes the password without voiding the current login, and signs the others out', async () => {
+    const passwordHash = await bcrypt.hash('current-password', 4);
+    prisma.adminUser.findUnique.mockResolvedValue({
+      id: 'admin-1',
+      username: 'admin',
+      passwordHash,
+      tokenVersion: 2,
+    });
+    prisma.adminUser.update.mockResolvedValue({});
+
+    const result = await service.changePassword(
+      'admin-1',
+      'current-password',
+      'a-new-secure-password',
+      { currentSid: 'sid-1' },
+    );
+
+    const [updateArgs] = prisma.adminUser.update.mock.calls[0] as unknown as [
+      { where: { id: string }; data: Record<string, unknown> },
+    ];
+    expect(updateArgs.where).toEqual({ id: 'admin-1' });
+    expect(updateArgs.data.tokenVersion).toBeUndefined();
+    expect(adminSessions.revokeOthers).toHaveBeenCalledWith('admin-1', 'sid-1');
+    expect(result.signedOutSessions).toBe(2);
+    expect(adminActivity.record).toHaveBeenCalledWith(
+      'admin-1',
+      'password_changed',
+      undefined,
+      '2 other session(s) signed out',
+    );
+  });
+
+  it('leaves other logins alone only when explicitly asked to', async () => {
     const passwordHash = await bcrypt.hash('current-password', 4);
     prisma.adminUser.findUnique.mockResolvedValue({
       id: 'admin-1',
@@ -72,17 +177,10 @@ describe('AuthService security', () => {
       'admin-1',
       'current-password',
       'a-new-secure-password',
+      { currentSid: 'sid-1', logoutOtherSessions: false },
     );
 
-    expect(prisma.adminUser.update).toHaveBeenCalledTimes(1);
-    const [updateArgs] = prisma.adminUser.update.mock.calls[0] as unknown as [
-      {
-        where: { id: string };
-        data: { tokenVersion: { increment: number } };
-      },
-    ];
-    expect(updateArgs.where).toEqual({ id: 'admin-1' });
-    expect(updateArgs.data.tokenVersion).toEqual({ increment: 1 });
+    expect(adminSessions.revokeOthers).not.toHaveBeenCalled();
   });
 
   it('returns a generic response without querying users for an unknown email', async () => {
@@ -122,6 +220,7 @@ describe('AuthService security', () => {
   });
 
   it('consumes the reset token and revokes existing sessions', async () => {
+    prisma.adminUser.findFirst.mockResolvedValue({ id: 'admin-1' });
     prisma.adminUser.updateMany.mockResolvedValue({ count: 1 });
 
     await service.resetPassword('a'.repeat(43), 'a-new-secure-password');
@@ -134,6 +233,11 @@ describe('AuthService security', () => {
     expect(updateArgs.data.passwordResetExpiresAt).toBeNull();
     expect(updateArgs.data.tokenVersion).toEqual({ increment: 1 });
     expect(bcrypt.getRounds(updateArgs.data.passwordHash)).toBe(12);
+    expect(adminSessions.revokeAll).toHaveBeenCalledWith('admin-1');
+    expect(adminActivity.record).toHaveBeenCalledWith(
+      'admin-1',
+      'password_reset',
+    );
   });
 
   it('rejects an invalid, expired, or already-used reset token', async () => {

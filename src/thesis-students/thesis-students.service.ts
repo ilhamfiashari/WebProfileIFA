@@ -3,6 +3,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { extname } from 'path';
@@ -39,6 +40,10 @@ import {
 import { ThesisNotificationMailer } from './thesis-notification-mailer';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Status set by the dosen when a student's bimbingan is over. */
+export const FINISHED_STATUS = 'Selesai';
+/** How long a dosen-granted late-fill lasts, counted from the grant. */
+export const LATE_FILL_WINDOW_MS = 24 * 60 * 60 * 1000;
 // "Perlu Follow-up" fires only when ALL three hold: no bimbingan recorded in
 // the last 2 months, fewer than 2 bimbingan sessions ever, and progress is
 // still at (or below) Bab I — matching what actually needs a lecturer's
@@ -199,6 +204,7 @@ export class ThesisStudentsService {
         createdAt: { lte: importCutoff },
         email: { not: null },
         notifyReminderEnabled: true,
+        status: 'Berjalan',
         progressEntries: { none: {} },
         OR: [
           { lastNoActivityReminderAt: null },
@@ -239,22 +245,202 @@ export class ThesisStudentsService {
     return item;
   }
 
-  async findByEmail(email: string | undefined) {
+  /**
+   * The student behind a login email. A student whose bimbingan the dosen has
+   * marked "Selesai" is refused here — which is what every self-service
+   * endpoint (progress, documents, booking, plagiarism check...) goes through,
+   * so finishing really does close the door rather than just hiding a page.
+   * Only the profile read (`allowFinished`) still answers, so the dashboard
+   * can tell "finished" apart from "never registered".
+   */
+  async findByEmail(
+    email: string | undefined,
+    options: { allowFinished?: boolean } = {},
+  ) {
     if (!email || !email.trim()) {
       throw new BadRequestException('Email tidak ditemukan pada sesi login.');
     }
     const normalizedEmail = email.trim().toLowerCase();
-    const item = await this.prisma.thesisStudent.findUnique({
-      where: { email: normalizedEmail },
+    const item =
+      (await this.prisma.thesisStudent.findUnique({
+        where: { email: normalizedEmail },
+      })) ?? (await this.tryAutoLinkEmail(normalizedEmail));
+
+    if (!item) {
+      throw new BadRequestException(
+        'Email kamu belum terdaftar sebagai mahasiswa bimbingan. Ajukan sebagai mahasiswa bimbingan melalui tombol di bawah ini.',
+      );
+    }
+    if (item.status === FINISHED_STATUS && !options.allowFinished) {
+      throw new ForbiddenException(
+        'Bimbingan kamu sudah selesai, jadi akses ke sistem ini sudah ditutup.',
+      );
+    }
+    return item;
+  }
+
+  /**
+   * The dosen's one-time, per-booking exception: a booking that was
+   * auto-cancelled for a missing riwayat gets a single 24-hour window in
+   * which the student may still fill that date's riwayat (and upload its
+   * file). Everything about it is decided here: the deadline is grant time
+   * + 24h (never client-supplied), only an auto-cancelled booking of a
+   * still-running student qualifies, it can be granted once per booking, and
+   * the write is conditional so two racing clicks cannot both succeed.
+   */
+  async grantLateFill(bookingId: string, note?: string) {
+    const booking = await this.prisma.scheduleBooking.findUnique({
+      where: { id: bookingId },
+      include: { thesisStudent: true, scheduleActivity: true },
     });
-    if (item) return item;
+    if (!booking) {
+      throw new NotFoundException(`Booking "${bookingId}" not found`);
+    }
+    if (booking.thesisStudent.status === FINISHED_STATUS) {
+      throw new BadRequestException(
+        'Bimbingan mahasiswa ini sudah selesai, jadi kelonggaran tidak bisa diberikan.',
+      );
+    }
+    if (!booking.noShowAt) {
+      throw new BadRequestException(
+        'Booking ini tidak dibatalkan otomatis, jadi tidak perlu kelonggaran.',
+      );
+    }
+    if (booking.lateFillGrantedAt) {
+      throw new BadRequestException(
+        'Kelonggaran untuk tanggal ini sudah pernah diberikan dan tidak bisa diberikan lagi.',
+      );
+    }
+    const existing = await this.prisma.thesisProgress.findUnique({
+      where: {
+        thesisStudentId_date: {
+          thesisStudentId: booking.thesisStudentId,
+          date: booking.date,
+        },
+      },
+    });
+    if (existing) {
+      throw new BadRequestException(
+        'Riwayat untuk tanggal ini sudah tercatat, tidak perlu kelonggaran.',
+      );
+    }
 
-    const linked = await this.tryAutoLinkEmail(normalizedEmail);
-    if (linked) return linked;
+    const now = new Date();
+    const until = new Date(now.getTime() + LATE_FILL_WINDOW_MS);
+    const cleanNote = note?.trim() || null;
+    const result = await this.prisma.scheduleBooking.updateMany({
+      where: {
+        id: bookingId,
+        noShowAt: { not: null },
+        lateFillGrantedAt: null,
+      },
+      data: {
+        lateFillGrantedAt: now,
+        lateFillUntil: until,
+        lateFillNote: cleanNote,
+      },
+    });
+    if (result.count !== 1) {
+      throw new BadRequestException(
+        'Kelonggaran untuk tanggal ini sudah pernah diberikan dan tidak bisa diberikan lagi.',
+      );
+    }
 
-    throw new BadRequestException(
-      'Email kamu belum terdaftar sebagai mahasiswa bimbingan. Ajukan sebagai mahasiswa bimbingan melalui tombol di bawah ini.',
+    const student = booking.thesisStudent;
+    if (student.email && student.notifyEmailEnabled) {
+      void this.mailer
+        .notifyStudentLateFillGranted({
+          to: student.email,
+          studentName: student.name || student.nim,
+          date: booking.date.toISOString().slice(0, 10),
+          startTime: booking.scheduleActivity.startTime,
+          endTime: booking.scheduleActivity.endTime,
+          until,
+          note: cleanNote,
+        })
+        .catch(() => {});
+    }
+    return { bookingId, lateFillUntil: until };
+  }
+
+  /** Bookings of one student that need the dosen's attention (auto-cancelled,
+   * with any late-fill grant), for the admin riwayat page. */
+  async listBookingsForAdmin(studentId: string) {
+    await this.findOneAny(studentId);
+    const [bookings, progress] = await Promise.all([
+      this.prisma.scheduleBooking.findMany({
+        where: { thesisStudentId: studentId },
+        include: { scheduleActivity: true },
+        orderBy: { date: 'desc' },
+      }),
+      this.prisma.thesisProgress.findMany({
+        where: { thesisStudentId: studentId },
+        select: { date: true },
+      }),
+    ]);
+    const filledDates = new Set(
+      progress.map((entry) => entry.date.toISOString().slice(0, 10)),
     );
+    const now = Date.now();
+    return bookings.map((booking) => {
+      const date = booking.date.toISOString().slice(0, 10);
+      const state = filledDates.has(date)
+        ? 'filled'
+        : !booking.noShowAt
+          ? 'scheduled'
+          : !booking.lateFillGrantedAt
+            ? 'no_show'
+            : booking.lateFillUntil && booking.lateFillUntil.getTime() > now
+              ? 'late_open'
+              : 'late_expired';
+      return {
+        bookingId: booking.id,
+        date,
+        title: booking.scheduleActivity.title,
+        startTime: booking.scheduleActivity.startTime,
+        endTime: booking.scheduleActivity.endTime,
+        location: booking.scheduleActivity.location,
+        state,
+        noShowAt: booking.noShowAt,
+        lateFillGrantedAt: booking.lateFillGrantedAt,
+        lateFillUntil: booking.lateFillUntil,
+        lateFillNote: booking.lateFillNote,
+      };
+    });
+  }
+
+  /**
+   * Dosen closes a student's bimbingan. Only allowed once the student has
+   * submitted a plagiarism (Turnitin) check — that submission is the last
+   * step before the defence, so it's what "ready to finish" means here.
+   * Idempotent.
+   */
+  async completeGuidance(id: string) {
+    const student = await this.findOneAny(id);
+    if (student.status === FINISHED_STATUS) return student;
+
+    const checks = await this.prisma.plagiarismCheckRequest.count({
+      where: { thesisStudentId: id },
+    });
+    if (checks === 0) {
+      throw new BadRequestException(
+        'Mahasiswa ini belum mengajukan cek plagiarisme (Turnitin), jadi belum bisa ditandai selesai.',
+      );
+    }
+    return this.prisma.thesisStudent.update({
+      where: { id },
+      data: { status: FINISHED_STATUS },
+    });
+  }
+
+  /** Undo for a mis-click (or a student who needs another round). */
+  async reopenGuidance(id: string) {
+    const student = await this.findOneAny(id);
+    if (student.status !== FINISHED_STATUS) return student;
+    return this.prisma.thesisStudent.update({
+      where: { id },
+      data: { status: 'Berjalan' },
+    });
   }
 
   /** Covers admins who import a NIM without an email on file yet. If this
@@ -733,20 +919,44 @@ export class ThesisStudentsService {
   /** A progress entry may only be recorded for a date the student has
    * actually booked a bimbingan session on — otherwise a student could
    * log "progress" without ever having had a bimbingan, which is exactly
-   * what this is meant to prevent. */
-  private async requireBookedDate(thesisStudentId: string, date: string) {
+   * what this is meant to prevent.
+   *
+   * A booking that was auto-cancelled for a missing riwayat stays closed —
+   * unless the dosen granted its one-time 24-hour late-fill, in which case it
+   * is open until `lateFillUntil` and the caller gets that deadline back so
+   * the entry can carry it. Once the window has lapsed the date is closed for
+   * good ("dianggap tidak bimbingan"). */
+  private async requireBookedDate(
+    thesisStudentId: string,
+    date: string,
+  ): Promise<{ lateFillUntil: Date | null }> {
     const day = new Date(`${date}T00:00:00.000Z`);
-    const booking = await this.prisma.scheduleBooking.findFirst({
-      where: { thesisStudentId, date: day, noShowAt: null },
+    const bookings = await this.prisma.scheduleBooking.findMany({
+      where: { thesisStudentId, date: day },
     });
-    if (booking) return;
 
+    if (bookings.some((booking) => !booking.noShowAt)) {
+      return { lateFillUntil: null };
+    }
+
+    const now = Date.now();
+    const open = bookings.find(
+      (booking) =>
+        booking.noShowAt &&
+        booking.lateFillGrantedAt &&
+        booking.lateFillUntil &&
+        booking.lateFillUntil.getTime() > now,
+    );
+    if (open?.lateFillUntil) return { lateFillUntil: open.lateFillUntil };
+
+    if (bookings.some((booking) => booking.lateFillGrantedAt)) {
+      throw new BadRequestException(
+        'Batas waktu 24 jam untuk melengkapi riwayat pada tanggal ini sudah lewat, jadi tanggal ini dianggap tidak ada bimbingan.',
+      );
+    }
     // A no-show booking still exists as a row (it's marked, not deleted) —
     // distinguish "you missed the deadline" from "you never booked at all".
-    const noShow = await this.prisma.scheduleBooking.findFirst({
-      where: { thesisStudentId, date: day, noShowAt: { not: null } },
-    });
-    if (noShow) {
+    if (bookings.length > 0) {
       throw new BadRequestException(
         'Jadwal bimbingan pada tanggal ini sudah otomatis dibatalkan karena riwayat tidak diisi tepat waktu (maksimal 1 jam sebelum jadwal).',
       );
@@ -756,8 +966,26 @@ export class ThesisStudentsService {
     );
   }
 
+  /** An entry created inside a late-fill window can only be completed (file,
+   * notes, linked documents, deletion) until that window closes — otherwise
+   * the 24 hours would be a formality the student could work around by
+   * editing the entry afterwards. */
+  private assertProgressOpen(progress: { lateFillUntil: Date | null }) {
+    if (
+      progress.lateFillUntil &&
+      progress.lateFillUntil.getTime() <= Date.now()
+    ) {
+      throw new BadRequestException(
+        'Batas waktu 24 jam untuk melengkapi riwayat terlambat ini sudah lewat, jadi tidak bisa diubah lagi.',
+      );
+    }
+  }
+
   async addProgress(thesisStudentId: string, dto: CreateThesisProgressDto) {
-    await this.requireBookedDate(thesisStudentId, dto.date);
+    const { lateFillUntil } = await this.requireBookedDate(
+      thesisStudentId,
+      dto.date,
+    );
     try {
       const progress = await this.prisma.thesisProgress.create({
         data: {
@@ -765,6 +993,7 @@ export class ThesisStudentsService {
           date: new Date(`${dto.date}T00:00:00.000Z`),
           notes: dto.notes?.trim() || null,
           driveLink: dto.driveLink?.trim() || null,
+          lateFillUntil,
         },
       });
       // Fire-and-forget: the mailer never throws (it catches internally),
@@ -831,10 +1060,21 @@ export class ThesisStudentsService {
   ) {
     const current = await this.requireOwnProgress(progressId, dto.email);
     this.requireNotReviewed(current);
+    this.assertProgressOpen(current);
 
     const currentDateKey = current.date.toISOString().slice(0, 10);
+    let lateFillUntil: Date | null = null;
     if (dto.date && dto.date !== currentDateKey) {
-      await this.requireBookedDate(current.thesisStudentId, dto.date);
+      // A late entry is tied to the one date the dosen reopened.
+      if (current.lateFillUntil) {
+        throw new BadRequestException(
+          'Tanggal riwayat terlambat tidak bisa diubah.',
+        );
+      }
+      ({ lateFillUntil } = await this.requireBookedDate(
+        current.thesisStudentId,
+        dto.date,
+      ));
     }
 
     if (file) {
@@ -852,6 +1092,7 @@ export class ThesisStudentsService {
         where: { id: progressId },
         data: {
           date: dto.date ? new Date(`${dto.date}T00:00:00.000Z`) : undefined,
+          lateFillUntil: lateFillUntil ?? undefined,
           notes: dto.notes === undefined ? undefined : dto.notes.trim() || null,
           driveLink:
             dto.driveLink === undefined
@@ -872,6 +1113,7 @@ export class ThesisStudentsService {
   async removeProgress(progressId: string, email: string) {
     const progress = await this.requireOwnProgress(progressId, email);
     this.requireNotReviewed(progress);
+    this.assertProgressOpen(progress);
     if (progress.fileName) {
       deleteThesisProgressFile(progressId, extname(progress.fileName));
     }
@@ -1002,9 +1244,12 @@ export class ThesisStudentsService {
       // session and count toward the wrong person's approved chapters.
       const progress = await this.prisma.thesisProgress.findUnique({
         where: { id: dto.progressId },
-        select: { thesisStudentId: true },
+        select: { thesisStudentId: true, lateFillUntil: true },
       });
       if (progress?.thesisStudentId === thesisStudentId) {
+        // Linking a document is completing the entry, so a lapsed late-fill
+        // window closes it here too.
+        this.assertProgressOpen(progress);
         thesisProgressId = dto.progressId;
       }
     }
@@ -1180,11 +1425,29 @@ export class ThesisStudentsService {
    */
   async findAllWithProgress() {
     const now = new Date();
-    const [students, allProgress, allDocuments] = await Promise.all([
+    const [students, allProgress, allDocuments, allChecks] = await Promise.all([
       this.prisma.thesisStudent.findMany({ orderBy: { order: 'asc' } }),
       this.prisma.thesisProgress.findMany({ orderBy: { date: 'desc' } }),
       this.prisma.thesisDocument.findMany(),
+      this.prisma.plagiarismCheckRequest.findMany({
+        select: { thesisStudentId: true, status: true },
+        orderBy: { createdAt: 'desc' },
+      }),
     ]);
+    // Newest first, so the first row seen per student is their latest check.
+    const checksByStudent = new Map<
+      string,
+      { count: number; latest: string }
+    >();
+    for (const check of allChecks) {
+      const entry = checksByStudent.get(check.thesisStudentId);
+      if (entry) entry.count += 1;
+      else
+        checksByStudent.set(check.thesisStudentId, {
+          count: 1,
+          latest: check.status,
+        });
+    }
 
     const progressByStudent = new Map<string, typeof allProgress>();
     for (const entry of allProgress) {
@@ -1215,6 +1478,8 @@ export class ThesisStudentsService {
         needsAttention: Boolean(insight.attentionStatus),
         attentionStatus: insight.attentionStatus,
         attentionNote: insight.attentionNote,
+        plagiarismCheckCount: checksByStudent.get(student.id)?.count ?? 0,
+        latestPlagiarismStatus: checksByStudent.get(student.id)?.latest ?? null,
       };
     });
   }

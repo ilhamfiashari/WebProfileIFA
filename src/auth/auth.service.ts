@@ -7,6 +7,9 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { createHash, randomBytes } from 'crypto';
+import { AdminActivityService } from '../admin-security/admin-activity.service';
+import { AdminSessionsService } from '../admin-security/admin-sessions.service';
+import type { RequestMeta } from '../admin-security/admin-security.constants';
 import { PrismaService } from '../prisma/prisma.service';
 import { PasswordResetMailer } from './password-reset-mailer';
 import { verifyGoogleIdToken } from './google-token-verifier';
@@ -34,9 +37,47 @@ export class AuthService {
     private prisma: PrismaService,
     private jwtService: JwtService,
     private passwordResetMailer: PasswordResetMailer,
+    private adminSessions: AdminSessionsService,
+    private adminActivity: AdminActivityService,
   ) {}
 
-  async login(username: string, password: string) {
+  /**
+   * Records the login as a tracked session and signs its JWT. When the admin
+   * has MFA on, the session starts pending: the token is real but every
+   * ordinary admin endpoint refuses it until the second factor is verified.
+   */
+  private async issueSession(
+    admin: { id: string; username: string; tokenVersion: number },
+    meta: RequestMeta,
+    loginMethod: 'password' | 'google',
+  ) {
+    const { session, mfaRequired, mfaMethod } = await this.adminSessions.create(
+      admin.id,
+      { ...meta, loginMethod },
+    );
+    const accessToken = await this.jwtService.signAsync({
+      sub: admin.id,
+      username: admin.username,
+      tokenVersion: admin.tokenVersion,
+      sid: session.id,
+    });
+    if (!mfaRequired) {
+      await this.adminActivity.record(
+        admin.id,
+        'login_success',
+        meta,
+        loginMethod === 'google' ? 'Google' : 'Password',
+      );
+    }
+    return {
+      accessToken,
+      user: { id: admin.id, username: admin.username },
+      mfaRequired,
+      mfaMethod,
+    };
+  }
+
+  async login(username: string, password: string, meta: RequestMeta = {}) {
     const admin = await this.prisma.adminUser.findUnique({
       where: { username },
     });
@@ -50,19 +91,18 @@ export class AuthService {
 
     const passwordValid = await bcrypt.compare(password, admin.passwordHash);
     if (!passwordValid) {
+      // Only for a real account: recording attempts against arbitrary
+      // usernames would let anyone fill the audit trail with junk.
+      await this.adminActivity.record(
+        admin.id,
+        'login_failed',
+        meta,
+        'Invalid password',
+      );
       throw new UnauthorizedException('Invalid username or password');
     }
 
-    const accessToken = await this.jwtService.signAsync({
-      sub: admin.id,
-      username: admin.username,
-      tokenVersion: admin.tokenVersion,
-    });
-
-    return {
-      accessToken,
-      user: { id: admin.id, username: admin.username },
-    };
+    return this.issueSession(admin, meta, 'password');
   }
 
   async requestPasswordReset(email: string) {
@@ -123,6 +163,13 @@ export class AuthService {
 
     const tokenHash = hashPasswordResetToken(token);
     const passwordHash = await bcrypt.hash(newPassword, 12);
+    const target = await this.prisma.adminUser.findFirst({
+      where: {
+        passwordResetTokenHash: tokenHash,
+        passwordResetExpiresAt: { gt: new Date() },
+      },
+      select: { id: true },
+    });
     const result = await this.prisma.adminUser.updateMany({
       where: {
         passwordResetTokenHash: tokenHash,
@@ -142,6 +189,13 @@ export class AuthService {
       );
     }
 
+    if (target) {
+      // tokenVersion already voids every JWT; ending the rows keeps the
+      // sessions list honest too.
+      await this.adminSessions.revokeAll(target.id);
+      await this.adminActivity.record(target.id, 'password_reset');
+    }
+
     return { success: true };
   }
 
@@ -149,6 +203,11 @@ export class AuthService {
     userId: string,
     currentPassword: string,
     newPassword: string,
+    options: {
+      currentSid?: string;
+      logoutOtherSessions?: boolean;
+      meta?: RequestMeta;
+    } = {},
   ) {
     const admin = await this.prisma.adminUser.findUnique({
       where: { id: userId },
@@ -171,17 +230,31 @@ export class AuthService {
     }
 
     const passwordHash = await bcrypt.hash(newPassword, 12);
+    // tokenVersion is deliberately not bumped here: that would void the
+    // current login too. Other logins are ended explicitly below instead.
     await this.prisma.adminUser.update({
       where: { id: userId },
       data: {
         passwordHash,
         passwordResetTokenHash: null,
         passwordResetExpiresAt: null,
-        tokenVersion: { increment: 1 },
       },
     });
 
-    return { success: true };
+    let signedOut = 0;
+    if (options.logoutOtherSessions !== false) {
+      signedOut = (
+        await this.adminSessions.revokeOthers(userId, options.currentSid)
+      ).revoked;
+    }
+    await this.adminActivity.record(
+      userId,
+      'password_changed',
+      options.meta,
+      signedOut > 0 ? `${signedOut} other session(s) signed out` : undefined,
+    );
+
+    return { success: true, signedOutSessions: signedOut };
   }
 
   /**
@@ -190,7 +263,7 @@ export class AuthService {
    * claims) and only issues a session if it belongs to ADMIN_EMAIL. This is
    * additive — the username/password flow above is untouched.
    */
-  async loginWithGoogle(idToken: string) {
+  async loginWithGoogle(idToken: string, meta: RequestMeta = {}) {
     const configuredEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
     if (!configuredEmail) {
       throw new UnauthorizedException('Invalid Google account');
@@ -221,16 +294,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid Google account');
     }
 
-    const accessToken = await this.jwtService.signAsync({
-      sub: admin.id,
-      username: admin.username,
-      tokenVersion: admin.tokenVersion,
-    });
-
-    return {
-      accessToken,
-      user: { id: admin.id, username: admin.username },
-    };
+    return this.issueSession(admin, meta, 'google');
   }
 
   private createPasswordResetUrl(token: string): string {

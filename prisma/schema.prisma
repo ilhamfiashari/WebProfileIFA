@@ -193,7 +193,7 @@ model CourseMaterial {
   // Optional "quiz code"-style gate: one shared code per material that a
   // student must enter once before they can download it.
   accessCode        String?
-  accessCodeEnabled Boolean @default(false)
+  accessCodeEnabled Boolean                     @default(false)
   accessGrants      CourseMaterialAccessGrant[]
 
   @@unique([courseId, meetingNumber])
@@ -203,11 +203,11 @@ model CourseMaterial {
 // Records that a given student email has already unlocked a given material,
 // so they aren't asked for the access code again on later downloads.
 model CourseMaterialAccessGrant {
-  id         String   @id @default(cuid())
+  id         String         @id @default(cuid())
   materialId String
   material   CourseMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)
   email      String
-  createdAt  DateTime @default(now())
+  createdAt  DateTime       @default(now())
 
   @@unique([materialId, email])
 }
@@ -301,16 +301,20 @@ model ThesisStudentRequest {
 }
 
 model ThesisProgress {
-  id              String   @id @default(cuid())
+  id              String    @id @default(cuid())
   thesisStudentId String
   date            DateTime
   notes           String?
   driveLink       String?
   fileName        String?
   dosenNotes      String?
-  status          String   @default("Menunggu")
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  status          String    @default("Menunggu")
+  // Set when this entry was created through a dosen-granted late-fill window:
+  // the entry (file, notes, linked documents) can only be completed until
+  // then, and the dosen sees it flagged as late.
+  lateFillUntil   DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   thesisStudent ThesisStudent    @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
   documents     ThesisDocument[]
@@ -387,6 +391,13 @@ model ScheduleBooking {
   // Set once the H-1 "riwayat already filled, session starts soon" email
   // has gone out — same one-shot guard as above.
   filledReminderSentAt   DateTime?
+  // One-time, dosen-granted grace for a booking that was auto-cancelled for a
+  // missing riwayat: the student may then fill that date's riwayat until
+  // lateFillUntil (always grant time + 24h, computed server-side). noShowAt
+  // stays set as the record of the miss; a grant is never repeated.
+  lateFillGrantedAt      DateTime?
+  lateFillUntil          DateTime?
+  lateFillNote           String?
   createdAt              DateTime  @default(now())
 
   scheduleActivity ScheduleActivity @relation(fields: [scheduleActivityId], references: [id], onDelete: Cascade)
@@ -500,8 +511,77 @@ model AdminUser {
   tokenVersion           Int       @default(0)
   passwordResetTokenHash String?   @unique
   passwordResetExpiresAt DateTime?
+  // "none" | "email_otp" | "passkey" — demanded after a correct password/Google
+  // login before an admin session becomes usable.
+  mfaMethod              String    @default("none")
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
+
+  sessions AdminSession[]
+  passkeys AdminPasskey[]
+  events   AdminSecurityEvent[]
+}
+
+// One row per admin login. The JWT carries this row's id (`sid`), which is
+// what makes an admin login listable and revocable, and what holds the MFA
+// gate: a session with mfaRequired stays unusable until mfaVerifiedAt is set.
+model AdminSession {
+  id          String    @id @default(cuid())
+  adminId     String
+  admin       AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  loginMethod String    @default("password") // "password" | "google"
+  userAgent   String?
+  ipAddress   String?
+  createdAt   DateTime  @default(now())
+  lastSeenAt  DateTime  @default(now())
+  // Same ceiling as the JWT's own expiry.
+  expiresAt   DateTime
+  revokedAt   DateTime?
+
+  mfaRequired   Boolean   @default(false)
+  mfaVerifiedAt DateTime?
+  stepUpUntil   DateTime?
+
+  otpHash       String?
+  otpExpiresAt  DateTime?
+  otpAttempts   Int       @default(0)
+  otpSendCount  Int       @default(0)
+  otpLastSentAt DateTime?
+
+  webauthnChallenge          String?
+  webauthnChallengeExpiresAt DateTime?
+
+  @@index([adminId, revokedAt])
+}
+
+model AdminPasskey {
+  id           String    @id @default(cuid())
+  adminId      String
+  admin        AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  credentialId String    @unique
+  publicKey    String
+  counter      Int       @default(0)
+  transports   String?
+  deviceName   String?
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+
+  @@index([adminId])
+}
+
+// Append-only trail shown as "Security Activity". Best-effort writes; pruned
+// by a daily sweep.
+model AdminSecurityEvent {
+  id        String    @id @default(cuid())
+  adminId   String
+  admin     AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  type      String
+  ipAddress String?
+  userAgent String?
+  detail    String?
+  createdAt DateTime  @default(now())
+
+  @@index([adminId, createdAt])
 }
 
 // One row per login of a public/student Google account. The signed cookie
