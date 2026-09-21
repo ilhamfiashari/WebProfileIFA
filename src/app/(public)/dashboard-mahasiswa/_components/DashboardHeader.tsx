@@ -64,9 +64,9 @@ export function DashboardHeader({ user }: { user: HeaderUser }) {
       >
         {isMobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
       </button>
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3">
         <NotificationBell />
-        <LocaleSwitcher className="hidden sm:inline-flex" />
+        <LocaleSwitcher />
         <ModeToggle />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
