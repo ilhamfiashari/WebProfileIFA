@@ -1,6 +1,7 @@
 import { clientIpHeaders } from "@/lib/clientIp";
 import { getLocale } from "@/i18n/server";
 import { isTrustedMutation } from "@/lib/sameOrigin";
+import { PERWALIAN_OPEN } from "@/lib/perwalian";
 import { getCurrentUser } from "@/lib/userSession";
 import { type NextRequest, NextResponse } from "next/server";
 
@@ -9,6 +10,9 @@ const API_URL = process.env.API_URL || "http://localhost:3000/api";
 // Email is intentionally taken from the signed-in session. A browser cannot
 // submit an application under another student's campus identity.
 export async function POST(request: NextRequest) {
+  if (!PERWALIAN_OPEN) {
+    return NextResponse.json({ message: "Perwalian belum dibuka." }, { status: 403 });
+  }
   if (!isTrustedMutation(request)) {
     return NextResponse.json({ message: "Forbidden" }, { status: 403 });
   }

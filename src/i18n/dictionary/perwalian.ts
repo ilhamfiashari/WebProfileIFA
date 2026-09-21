@@ -31,6 +31,8 @@ export const PERWALIAN: Record<string, string> = {
   "Pengajuan gagal dikirim.": "The request couldn't be sent.",
   "Pengajuan kamu sudah dikirim. Kamu akan menerima email setelah pengajuan disetujui atau ditolak.":
     "Your request has been sent. You'll get an email once it's approved or declined.",
+  "Login akan dibuka setelah chatbot perwalian dirilis.":
+    "Login will open once the advising chatbot is released.",
   // Backend / BFF messages
   "Gunakan email kampus @student.itera.ac.id atau @if.itera.ac.id.":
     "Use a campus email ending in @student.itera.ac.id or @if.itera.ac.id.",
@@ -42,6 +44,7 @@ export const PERWALIAN: Record<string, string> = {
     "A request for this account is already being processed.",
   "Pengajuan perwalian tidak ditemukan.": "Advising request not found.",
   "Pengajuan ini sudah diproses sebelumnya.": "This request has already been processed.",
+  "Perwalian belum dibuka.": "Academic advising isn't open yet.",
   "Login dulu dengan akun kampus.": "Log in with your campus account first.",
   "Gagal memeriksa akses perwalian.": "Couldn't check your advising access.",
 };

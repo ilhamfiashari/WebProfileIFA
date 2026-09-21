@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getT } from "@/i18n/server";
 import { assertMenuVisible } from "@/lib/menuGuard";
+import { PERWALIAN_OPEN } from "@/lib/perwalian";
 import { getCurrentUser, getPendingMfaSession } from "@/lib/userSession";
 import { getPerwalianAccess } from "@/utils/api";
 import { AuthGateShell } from "../dashboard-mahasiswa/_components/AuthGateShell";
@@ -28,12 +29,6 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PerwalianPage() {
   const { t } = await getT();
   await assertMenuVisible("perwalian");
-  const user = await getCurrentUser();
-
-  // Signed in with Google but still owing the second factor.
-  if (!user && (await getPendingMfaSession())) {
-    redirect(`/verifikasi-login?next=${encodeURIComponent(PATH)}`);
-  }
 
   const shellProps = {
     brand: "Chatbot Perwalian IFA",
@@ -45,6 +40,42 @@ export default async function PerwalianPage() {
       {t("← Kembali ke situs")}
     </Link>
   );
+
+  // Not released yet: same screen, but the login button is inert and nothing
+  // about the visitor's account is looked up.
+  if (!PERWALIAN_OPEN) {
+    return (
+      <AuthGateShell {...shellProps}>
+        <div className="mb-8">
+          <h1 className="font-heading text-2xl text-foreground">Chatbot Perwalian IFA</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {t(
+              "Masuk dengan akun Gmail kampus untuk memulai konsultasi perwalian, melihat informasi akademik, dan bertanya seputar studi.",
+            )}
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled
+          className={`flex w-full cursor-not-allowed items-center justify-center gap-2 opacity-60 ${buttonVariants({})}`}
+        >
+          <Icons.gmail className="h-4 w-4" />
+          {t("Segera dirilis")}
+        </button>
+        <p className="mt-3 text-xs text-muted-foreground">
+          {t("Login akan dibuka setelah chatbot perwalian dirilis.")}
+        </p>
+        {backLink}
+      </AuthGateShell>
+    );
+  }
+
+  const user = await getCurrentUser();
+
+  // Signed in with Google but still owing the second factor.
+  if (!user && (await getPendingMfaSession())) {
+    redirect(`/verifikasi-login?next=${encodeURIComponent(PATH)}`);
+  }
 
   if (!user) {
     return (
