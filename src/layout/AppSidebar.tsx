@@ -63,7 +63,6 @@ const navGroups: NavGroup[] = [
       { icon: <FolderIcon />, name: msg("Courses"), path: "/admin-ifa/courses" },
       { icon: <CalenderIcon />, name: msg("Schedule"), path: "/admin-ifa/schedule" },
       { icon: <UserIcon />, name: msg("Bimbingan"), path: "/admin-ifa/bimbingan" },
-      { icon: <ChatIcon />, name: msg("Perwalian"), path: "/admin-ifa/perwalian" },
       { icon: <BoltIcon />, name: msg("Chatbot Perwalian"), path: "/admin-ifa/chatbot-perwalian" },
       { icon: <PaperPlaneIcon />, name: msg("Pengumuman"), path: "/admin-ifa/announcements" },
       { icon: <AlertIcon />, name: msg("Laporan"), path: "/admin-ifa/laporan" },

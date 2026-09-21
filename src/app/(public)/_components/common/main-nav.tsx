@@ -49,6 +49,10 @@ const navItemVariants = {
   }),
 };
 
+// The desktop bar has room for this many links before it collides with the
+// account buttons; anything beyond that folds into the "More" menu.
+const MAX_VISIBLE_ITEMS = 4;
+
 export function MainNav({ items, moreItems }: MainNavProps) {
   const t = useT();
   const segment = useSelectedLayoutSegment();
@@ -59,8 +63,10 @@ export function MainNav({ items, moreItems }: MainNavProps) {
     setShowMobileMenu(false);
   }, [pathname]);
 
-  const isMoreActive = moreItems?.some((item) => item.href.startsWith(`/${segment}`)) ?? false;
   const allItems = [...(items ?? []), ...(moreItems ?? [])];
+  const barItems = allItems.slice(0, MAX_VISIBLE_ITEMS);
+  const overflowItems = allItems.slice(MAX_VISIBLE_ITEMS);
+  const isMoreActive = overflowItems.some((item) => item.href.startsWith(`/${segment}`));
 
   return (
     <div className="flex gap-6 md:gap-10">
@@ -75,9 +81,9 @@ export function MainNav({ items, moreItems }: MainNavProps) {
           </span>
         </Link>
       </motion.div>
-      {items?.length ? (
+      {barItems.length ? (
         <nav className="hidden gap-6 md:flex items-center">
-          {items.map((item, index) => (
+          {barItems.map((item, index) => (
             <motion.div
               key={index}
               custom={index}
@@ -99,9 +105,9 @@ export function MainNav({ items, moreItems }: MainNavProps) {
               </Link>
             </motion.div>
           ))}
-          {moreItems?.length ? (
+          {overflowItems.length ? (
             <motion.div
-              custom={items?.length ?? 0}
+              custom={barItems.length}
               initial="hidden"
               animate="visible"
               variants={navItemVariants}
@@ -120,7 +126,7 @@ export function MainNav({ items, moreItems }: MainNavProps) {
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  {moreItems.map((item) => (
+                  {overflowItems.map((item) => (
                     <DropdownMenuItem key={item.href} asChild>
                       <Link href={item.href}>{t(item.title)}</Link>
                     </DropdownMenuItem>
