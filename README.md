@@ -27,6 +27,14 @@ NestJS API backing [Ilham Firman Ashari's portfolio site](../WebProfileIFA-Front
 | `skills` | Skills CRUD (admin) + public read endpoints |
 | `schedule-activities` | Weekly class/bimbingan schedule CRUD (admin) + public read endpoints; also owns the self-booking flow (with a weekly per-student cap) and the cron sweeps for no-show auto-cancel and the two student reminder emails |
 | `thesis-students` | Thesis-advisee roster, progress ("riwayat bimbingan") CRUD, per-student stage/percent computation, and the admin dashboard summary; the daily no-activity reminder cron lives here |
+| `admin-security` | Admin sessions, e-mail-OTP / passkey MFA, step-up verification, security events |
+| `user-account` | Student/visitor sessions, MFA, passkeys and data export; requires the signed service token (`INTERNAL_API_SECRET`) |
+| `announcements` | Announcements to all or selected advisees: recipients, e-mail delivery with retry, urgent override of opt-out |
+| `translations` | English/Indonesian translations of CMS content (`ContentTranslation`) |
+| `activity-log` | Global interceptor that records admin actions and logins; export and retention purge |
+| `media` | Media library metadata over uploaded images, student files and Drive links; usage tracking, storage limit (`MEDIA_STORAGE_LIMIT_MB`) |
+| `perwalian` | Academic-advising (perwalian) requests from students, approval flow |
+| `plagiarism-checks`, `feedback-reports` | Student plagiarism-check submissions (BAP PDF) and suggestion/bug reports |
 | `site-settings` | Public nav menu visibility toggles (`SiteMenuVisibility`) — read by the marketing nav and each guarded page to decide what's reachable |
 | `site-users` | Records public "Sign in with Google" logins, for admin visibility |
 | `visitors` | Visitor analytics (page views, geo-IP lookups) |
@@ -65,12 +73,61 @@ npx prisma migrate dev
 npm run seed:admin
 ```
 
+Other variables worth knowing: `INTERNAL_API_SECRET` (≥32 chars, shared with the frontend, signs the 60-second service tokens), `MEDIA_STORAGE_LIMIT_MB` (default 5120). **When running a local test stack that sources `.env`, override `SMTP_*` to a local sink** — otherwise real e-mails are sent to whatever addresses are in the database.
+
 **5. Run the dev server**
 ```bash
 npm run start:dev
 ```
 
 API is served at `http://localhost:3000/api`.
+
+## Languages
+
+Server-built e-mails and notifications follow the recipient's language (`ThesisStudent.locale`, taken from the UI language they last used); the admin's own e-mails use the default. Announcement bodies use a tiny, escaped Markdown subset (`**bold**`, `*italic*`, `[text](https://…)`, `- ` and `1. ` lists) — see `thesis-students/student-email.ts`.
+
+## Security
+
+Reviewed against the **CWE Top 25** (2025 list):
+
+| # | CWE | Status | Where / notes |
+| --- | --- | --- | --- |
+| 1 | CWE-79 XSS | Covered | Markdown rendered with `react-markdown` + `skipHtml` and a link allow-list (`safeHref`); the editor is configured with `html: false`; announcement/e-mail rich text is HTML-escaped first and only `**bold**`, `*italic*`, `http(s)` links and lists are re-introduced; no `dangerouslySetInnerHTML`. CSP is set, but still allows `'unsafe-inline'` scripts (Next.js inline runtime). |
+| 2 | CWE-89 SQL injection | Covered | Prisma only; no `$queryRaw`/`$executeRaw` anywhere. |
+| 3 | CWE-352 CSRF | Covered | `SameSite=Lax` httpOnly cookies **and** an Origin / `Sec-Fetch-Site` check (`isTrustedMutation`) on every cookie-authenticated state change; OAuth `state` is signed and bound to a nonce cookie. |
+| 4 | CWE-862 Missing authorization | Covered / see finding A | Every admin route is behind `JwtAuthGuard` (JWT + live `AdminSession` + `tokenVersion` check). Student `me/*` routes: see finding A. |
+| 5 | CWE-787 Out-of-bounds write | N/A | Managed runtime (Node.js/TypeScript); no native code of our own. |
+| 6 | CWE-22 Path traversal | Covered | Storage paths are built from database ids or UUIDs, never from user input; image names must match `^[a-z0-9-]+\.(png\|jpe?g)$`; BFF path parameters are `encodeURIComponent`-ed. |
+| 7 | CWE-416 Use after free | N/A | Managed runtime. |
+| 8 | CWE-125 Out-of-bounds read | N/A | Managed runtime. |
+| 9 | CWE-78 OS command injection | Covered | No `child_process`, `exec` or `spawn` in either repo. |
+| 10 | CWE-94 Code injection | Covered | No `eval`, `new Function` or dynamic `require` on input. |
+| 11 | CWE-120 Classic buffer overflow | N/A | Managed runtime. |
+| 12 | CWE-434 Unrestricted upload | Covered | Extension allow-list, MIME allow-list **and** magic-number check (`assertMatchingSignature`), per-route size limits (also enforced on `Content-Length` in the frontend before buffering), random server-side file names, served with `nosniff`. |
+| 13 | CWE-476 NULL pointer dereference | Partly | TypeScript strict-null checks; a few unvalidated inline `@Body()`/`@Query()` values can still throw and return a 500 (finding C). |
+| 14 | CWE-121 Stack overflow | N/A | Managed runtime. |
+| 15 | CWE-502 Deserialization | Covered | Only `JSON.parse` of our own data; no YAML/pickle-style deserialization of user input. |
+| 16 | CWE-122 Heap overflow | N/A | Managed runtime. |
+| 17 | CWE-863 Incorrect authorization | Covered | Student data is always looked up by the e-mail from the verified session, never by an id the client supplies; admin session revocation is checked on every request. |
+| 18 | CWE-20 Input validation | Covered / see finding C | Global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`) with DTOs; uploaded `.xlsx` files are size-limited. Open-redirect sanitising has gaps: finding B. |
+| 19 | CWE-284 Improper access control | Covered | Backend bound to `127.0.0.1`, Nginx only proxies the Next.js server; hidden menu sections 404 server-side. |
+| 20 | CWE-200 Information exposure | Covered | Public course lists use an explicit `select` (access codes never returned); login failures are generic and constant-time for unknown users; secrets never logged. |
+| 21 | CWE-306 Missing authentication | Covered / see finding A | No admin route is unauthenticated; MFA (e-mail OTP / passkey) is available and step-up is required for sensitive settings. |
+| 22 | CWE-918 SSRF | Covered | The only server-side fetch to a non-fixed host is the geo-IP lookup, whose host comes from configuration and whose only variable part is the URL-encoded client IP. |
+| 23 | CWE-77 Command injection | Covered | See CWE-78. |
+| 24 | CWE-639 IDOR | Covered | See CWE-863. |
+| 25 | CWE-770 Resource allocation without limits | Partly | Global throttle (60/min) plus stricter per-route limits on login, reset, contact, MFA, announcements and uploads; body and file size limits. Gaps: finding D. |
+
+### Open findings from the last review
+
+Not fixed yet — listed so they are tracked rather than forgotten.
+
+- **A — student `me/*` endpoints trust an `email` parameter (CWE-306/639/862, defence in depth).** The older student routes in `thesis-students`, `schedule-activities`, `plagiarism-checks`, `feedback-reports` and `perwalian` are not behind a guard; they rely on the backend being reachable only from loopback (true in the documented deployment). The newer account-security routes already require the signed 60-second service token (`UserServiceGuard`); moving the rest onto it would remove the reliance on network placement. *Severity: medium-low here, high if the backend port were ever exposed.*
+- **B — open redirect via control characters (CWE-601, related to CWE-20).** `sanitizeRedirectPath` rejects `//` and `\`, but `redirect_to=/%09/evil.example` decodes to `/<TAB>/evil.example`, which the URL parser turns into `https://evil.example/` after Google sign-in. `announcement-web?next=//evil.example` (only `startsWith("/")`) has the same problem. *Severity: medium (phishing aid).*
+- **C — unvalidated inline bodies/queries (CWE-20/476).** e.g. `POST /course-materials/:id/verify-access-code` types its body inline instead of using a DTO, so a non-string `code` reaches `.trim()` and returns a 500. The access code is also stored in plain text and compared with `!==`. *Severity: low.*
+- **D — brute-force / resource limits (CWE-770).** The material access code has no dedicated throttle or lockout beyond the global limit; `.xlsx` imports are size-limited but not row-limited (admin only); the JWT strategy does not pin `algorithms: ['HS256']`. *Severity: low.*
+
+Run `npm audit --omit=dev` before each deploy (last run: 0 vulnerabilities in both repositories).
 
 ## API docs
 
