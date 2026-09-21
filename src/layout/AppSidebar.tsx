@@ -3,9 +3,9 @@ import { useSidebar } from "@/context/SidebarContext";
 import { useT } from "@/i18n/client";
 import {
   AlertIcon,
+  BoltIcon,
   BoxCubeIcon,
   CalenderIcon,
-  PaperPlaneIcon,
   ChatIcon,
   CheckCircleIcon,
   ChevronDownIcon,
@@ -17,11 +17,12 @@ import {
   ListIcon,
   MailIcon,
   PageIcon,
+  PaperPlaneIcon,
   PieChartIcon,
   PlugInIcon,
-  TimeIcon,
   TableIcon,
   TaskIcon,
+  TimeIcon,
   UserCircleIcon,
   UserIcon,
 } from "@/icons";
@@ -62,6 +63,7 @@ const navGroups: NavGroup[] = [
       { icon: <CalenderIcon />, name: "Schedule", path: "/admin-ifa/schedule" },
       { icon: <UserIcon />, name: "Bimbingan", path: "/admin-ifa/bimbingan" },
       { icon: <ChatIcon />, name: "Perwalian", path: "/admin-ifa/perwalian" },
+      { icon: <BoltIcon />, name: "Chatbot Perwalian", path: "/admin-ifa/chatbot-perwalian" },
       { icon: <PaperPlaneIcon />, name: "Pengumuman", path: "/admin-ifa/announcements" },
       { icon: <AlertIcon />, name: "Laporan", path: "/admin-ifa/laporan" },
     ],

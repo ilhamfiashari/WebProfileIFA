@@ -1,20 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import Badge from "@/components/ui/badge/Badge";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { PencilIcon, TrashBinIcon } from "@/icons";
+import type { AdminCourse } from "@/lib/adminApi";
+import { BookOpen, Eye } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
-import Badge from "@/components/ui/badge/Badge";
-import { PencilIcon, TrashBinIcon } from "@/icons";
-import { BookOpen } from "lucide-react";
-import type { AdminCourse } from "@/lib/adminApi";
+import { useState } from "react";
 import {
+  type AdminSortOption,
   AdminTableEmptyRow,
   AdminTablePagination,
   AdminTableToolbar,
-  type AdminSortOption,
   useAdminTable,
 } from "../_shared/AdminTableTools";
+
+// Mirrors the public course card: the flagship course has its own page, every
+// other one lives under /courses/materials/[id].
+function publicCoursePath(course: AdminCourse) {
+  return course.name.trim().toLocaleLowerCase("id-ID") === "keamanan dalam perangkat lunak"
+    ? "/courses/keamanan-dalam-perangkat-lunak"
+    : `/courses/materials/${encodeURIComponent(course.id)}`;
+}
 
 const SORTS: AdminSortOption<AdminCourse>[] = [
   { value: "order", label: "Urutan tampilan", compare: (a, b) => a.order - b.order },
@@ -113,6 +121,25 @@ export function CourseTable({ items }: { items: AdminCourse[] }) {
                 </TableCell>
                 <TableCell className="px-5 py-4">
                   <div className="flex items-center justify-end gap-1">
+                    {item.published ? (
+                      <Link
+                        href={publicCoursePath(item)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-brand-600 dark:text-gray-400 dark:hover:bg-white/5"
+                        title="Lihat di situs"
+                        aria-label={`Lihat ${item.name} di situs`}
+                      >
+                        <Eye className="size-4" strokeWidth={1.75} />
+                      </Link>
+                    ) : (
+                      <span
+                        className="flex h-8 w-8 cursor-not-allowed items-center justify-center rounded-lg text-gray-300 dark:text-gray-600"
+                        title="Belum tampil di situs (Draft)"
+                      >
+                        <Eye className="size-4" strokeWidth={1.75} />
+                      </span>
+                    )}
                     <Link
                       href={`/admin-ifa/courses/${encodeURIComponent(item.id)}/materials`}
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-brand-600 dark:text-gray-400 dark:hover:bg-white/5"
