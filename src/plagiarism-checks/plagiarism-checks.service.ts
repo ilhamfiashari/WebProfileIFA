@@ -195,6 +195,7 @@ export class PlagiarismChecksService {
       void this.mailer
         .notifyStudentPlagiarismReviewed({
           to: existing.thesisStudent.email,
+          locale: existing.thesisStudent.locale,
           studentName:
             existing.thesisStudent.name || existing.thesisStudent.nim,
           status: updated.status,

@@ -253,6 +253,9 @@ model ThesisStudent {
   // opted out by this column being added.
   notifyEmailEnabled    Boolean @default(true)
   notifyReminderEnabled Boolean @default(true)
+  // UI / email language ("id" | "en"), chosen in Settings. Emails and the
+  // notification bell are built server-side, so the preference lives here.
+  locale                String  @default("id")
 
   bookings        ScheduleBooking[]
   progressEntries ThesisProgress[]
@@ -285,6 +288,8 @@ model ThesisStudentRequest {
   email              String
   thesisTitle        String
   status             String    @default("Pending") // "Pending" | "Approved" | "Rejected"
+  // Language the applicant was using, so the approve/reject email matches it.
+  locale             String    @default("id")
   rejectionReason    String?
   reviewedAt         DateTime?
   // Set once approved, to the ThesisStudent row created/reused — lets the

@@ -1,0 +1,480 @@
+import {
+  type Locale,
+  formatDateTimeWib,
+  formatDayLabel,
+  statusLabel,
+} from '../common/i18n';
+import type { EmailSpec } from './student-email';
+
+type Url = string | null;
+
+/**
+ * Every student-facing email, in both languages. Indonesian is the original
+ * wording; English mirrors it. Adding a language means adding one more branch
+ * here — the renderer and the senders don't change.
+ */
+export const studentEmailCopy = {
+  reviewed(
+    locale: Locale,
+    p: {
+      name: string;
+      date: string;
+      status: string;
+      dosenNotes: string | null;
+      url: Url;
+    },
+  ): EmailSpec {
+    const status = statusLabel(p.status, locale);
+    return locale === 'en'
+      ? {
+          subject: `Supervisor's notes for your ${p.date} session`,
+          heading: 'Your supervisor left notes on your session',
+          greeting: `Hello ${p.name},`,
+          paragraphs: [
+            `Your supervisor has reviewed your progress for **${p.date}**.`,
+          ],
+          details: [
+            ['Status', status],
+            ...(p.dosenNotes
+              ? ([["Supervisor's notes", p.dosenNotes]] as [string, string][])
+              : []),
+          ],
+          cta: p.url
+            ? { label: 'Open Student Dashboard', url: p.url }
+            : undefined,
+          textLink: p.url
+            ? `Open the Student Dashboard for details: ${p.url}`
+            : undefined,
+        }
+      : {
+          subject: `Catatan dosen untuk bimbingan ${p.date}`,
+          heading: 'Catatan dosen untuk bimbingan kamu',
+          greeting: `Halo ${p.name},`,
+          paragraphs: [
+            `Dosen pembimbing telah meninjau progress bimbingan tanggal **${p.date}**.`,
+          ],
+          details: [
+            ['Status', status],
+            ...(p.dosenNotes
+              ? ([['Catatan dosen', p.dosenNotes]] as [string, string][])
+              : []),
+          ],
+          cta: p.url
+            ? { label: 'Buka Dashboard Mahasiswa', url: p.url }
+            : undefined,
+          textLink: p.url
+            ? `Buka Dashboard Mahasiswa untuk melihat detailnya: ${p.url}`
+            : undefined,
+        };
+  },
+
+  noActivity(
+    locale: Locale,
+    p: { name: string; weeks: number; url: Url },
+  ): EmailSpec {
+    return locale === 'en'
+      ? {
+          subject: 'Reminder: no supervision sessions recorded yet',
+          heading: 'No supervision sessions recorded yet',
+          greeting: `Hello ${p.name},`,
+          paragraphs: [
+            `It has been **${p.weeks} weeks** since you were registered as a supervised student, but no supervision history has been recorded.`,
+            'Please book a supervision slot and meet your supervisor soon.',
+          ],
+          cta: p.url
+            ? { label: 'Book a Supervision Slot', url: p.url }
+            : undefined,
+          textLink: p.url
+            ? `Book a supervision slot here: ${p.url}`
+            : undefined,
+        }
+      : {
+          subject: 'Pengingat: belum ada bimbingan tercatat',
+          heading: 'Belum ada bimbingan tercatat',
+          greeting: `Halo ${p.name},`,
+          paragraphs: [
+            `Sudah **${p.weeks} minggu** sejak kamu terdaftar sebagai mahasiswa bimbingan, tapi belum ada riwayat bimbingan yang tercatat.`,
+            'Segera daftarkan jadwal bimbingan dan temui dosen pembimbing.',
+          ],
+          cta: p.url
+            ? { label: 'Daftar Jadwal Bimbingan', url: p.url }
+            : undefined,
+          textLink: p.url
+            ? `Daftar jadwal bimbingan di sini: ${p.url}`
+            : undefined,
+        };
+  },
+
+  fillReminder(
+    locale: Locale,
+    p: { name: string; date: string; start: string; end: string; url: Url },
+  ): EmailSpec {
+    const day = formatDayLabel(p.date, locale);
+    return locale === 'en'
+      ? {
+          subject:
+            'Reminder: fill in your Supervision History before your session',
+          heading: 'Supervision History not filled in yet',
+          greeting: `Hello ${p.name},`,
+          paragraphs: [
+            `Your supervision session on **${day}** at **${p.start}-${p.end}** starts in 2 hours, but you haven't filled in the Supervision History for this date.`,
+            'Please fill it in **at least 1 hour before the session starts** — otherwise this session is automatically treated as missed and cannot be booked again for the same date.',
+          ],
+          cta: p.url
+            ? { label: 'Fill in Supervision History', url: p.url }
+            : undefined,
+          textLink: p.url
+            ? `Fill in your Supervision History here: ${p.url}`
+            : undefined,
+        }
+      : {
+          subject: 'Pengingat: isi Riwayat Bimbingan sebelum jadwal kamu',
+          heading: 'Belum mengisi Riwayat Bimbingan',
+          greeting: `Halo ${p.name},`,
+          paragraphs: [
+            `Jadwal bimbinganmu tanggal **${p.date}** pukul **${p.start}-${p.end}** tinggal 2 jam lagi, tapi kamu belum mengisi Riwayat Bimbingan untuk tanggal ini.`,
+            'Segera isi sebelum **1 jam sebelum jadwal dimulai** — kalau tidak, jadwal ini otomatis dianggap tidak diikuti dan tidak bisa didaftar ulang untuk tanggal yang sama.',
+          ],
+          cta: p.url
+            ? { label: 'Isi Riwayat Bimbingan', url: p.url }
+            : undefined,
+          textLink: p.url
+            ? `Isi Riwayat Bimbingan di sini: ${p.url}`
+            : undefined,
+        };
+  },
+
+  sessionReminder(
+    locale: Locale,
+    p: {
+      name: string;
+      date: string;
+      start: string;
+      end: string;
+      location: string | null;
+      nextChapter: string | null;
+      url: Url;
+    },
+  ): EmailSpec {
+    const day = formatDayLabel(p.date, locale);
+    const details = (
+      locale === 'en'
+        ? [
+            p.location ? ['Room', p.location] : null,
+            p.nextChapter ? ['Chapter to prepare', p.nextChapter] : null,
+          ]
+        : [
+            p.location ? ['Ruangan', p.location] : null,
+            p.nextChapter ? ['Bab yang perlu disiapkan', p.nextChapter] : null,
+          ]
+    ).filter((row): row is [string, string] => row !== null);
+    return locale === 'en'
+      ? {
+          subject: 'Reminder: your supervision session starts in 1 hour',
+          heading: 'Your supervision session starts in 1 hour',
+          greeting: `Hello ${p.name},`,
+          paragraphs: [
+            `Your supervision session on **${day}** at **${p.start}-${p.end}** starts in 1 hour.`,
+          ],
+          details,
+          closing: [
+            "You've already filled in the Supervision History for this date — see you at the session!",
+          ],
+          cta: p.url ? { label: 'View Schedule', url: p.url } : undefined,
+          textLink: p.url ? `View your schedule: ${p.url}` : undefined,
+        }
+      : {
+          subject: 'Pengingat: bimbingan kamu dimulai 1 jam lagi',
+          heading: 'Bimbingan kamu dimulai 1 jam lagi',
+          greeting: `Halo ${p.name},`,
+          paragraphs: [
+            `Jadwal bimbinganmu **${day}** pukul **${p.start}-${p.end}** akan dimulai dalam 1 jam.`,
+          ],
+          details,
+          closing: [
+            'Riwayat Bimbingan untuk tanggal ini sudah kamu isi — sampai jumpa di sesi bimbingan!',
+          ],
+          cta: p.url ? { label: 'Lihat Jadwal', url: p.url } : undefined,
+          textLink: p.url ? `Lihat jadwalmu: ${p.url}` : undefined,
+        };
+  },
+
+  bookingCancelled(
+    locale: Locale,
+    p: {
+      name: string;
+      date: string;
+      start: string;
+      end: string;
+      location: string | null;
+      url: Url;
+    },
+  ): EmailSpec {
+    const day = formatDayLabel(p.date, locale);
+    return locale === 'en'
+      ? {
+          subject: 'Your supervision slot was cancelled automatically',
+          heading: 'Supervision slot cancelled automatically',
+          greeting: `Hello ${p.name},`,
+          paragraphs: [
+            "You didn't submit your Supervision History by the deadline (1 hour before the session starts), so you are **no longer registered** for this slot:",
+          ],
+          details: [
+            ['Date', day],
+            ['Time', `${p.start}-${p.end}`],
+            ...(p.location
+              ? ([['Room', p.location]] as [string, string][])
+              : []),
+          ],
+          closing: ['Please book another available supervision slot.'],
+          cta: p.url
+            ? { label: 'Book a Supervision Slot', url: p.url }
+            : undefined,
+          textLink: p.url
+            ? `Book a supervision slot here: ${p.url}`
+            : undefined,
+        }
+      : {
+          subject: 'Jadwal bimbingan dibatalkan otomatis',
+          heading: 'Jadwal bimbingan dibatalkan otomatis',
+          greeting: `Halo ${p.name},`,
+          paragraphs: [
+            'Kamu tidak submit Riwayat Bimbingan sampai batas waktu yang ditentukan (1 jam sebelum jadwal dimulai), jadi kamu **tidak terdaftar lagi** untuk bimbingan di jadwal berikut:',
+          ],
+          details: [
+            ['Hari/Tanggal', day],
+            ['Waktu', `${p.start}-${p.end}`],
+            ...(p.location
+              ? ([['Ruangan', p.location]] as [string, string][])
+              : []),
+          ],
+          closing: [
+            'Silakan daftar ulang untuk jadwal bimbingan lain yang masih tersedia.',
+          ],
+          cta: p.url
+            ? { label: 'Daftar Jadwal Bimbingan', url: p.url }
+            : undefined,
+          textLink: p.url
+            ? `Daftar jadwal bimbingan di sini: ${p.url}`
+            : undefined,
+        };
+  },
+
+  scheduleAvailable(
+    locale: Locale,
+    p: {
+      activities: {
+        title: string;
+        date: string;
+        startTime: string;
+        endTime: string;
+        location: string | null;
+        quota: number;
+      }[];
+      url: Url;
+    },
+  ): EmailSpec {
+    const line = (item: (typeof p.activities)[number]) =>
+      [
+        formatDayLabel(item.date, locale),
+        `${item.startTime}-${item.endTime}`,
+        item.location,
+        locale === 'en' ? `quota ${item.quota}` : `kuota ${item.quota}`,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    const details = p.activities.map((item): [string, string] => [
+      item.title,
+      line(item),
+    ]);
+    return locale === 'en'
+      ? {
+          subject: 'New supervision slots are available',
+          heading: 'New supervision slots available',
+          greeting: 'Hello,',
+          paragraphs: [
+            'Your supervisor has added supervision slots with limited quota that you can book in the next 7 days:',
+          ],
+          details,
+          cta: p.url
+            ? { label: 'Open Supervision Schedule', url: p.url }
+            : undefined,
+          textLink: p.url ? `Book a supervision slot: ${p.url}` : undefined,
+        }
+      : {
+          subject: 'Jadwal bimbingan terbaru sudah tersedia',
+          heading: 'Jadwal bimbingan terbaru tersedia',
+          greeting: 'Halo,',
+          paragraphs: [
+            'Dosen pembimbing telah menambahkan jadwal bimbingan berkuota yang dapat didaftarkan dalam 7 hari ke depan:',
+          ],
+          details,
+          cta: p.url
+            ? { label: 'Buka Jadwal Bimbingan', url: p.url }
+            : undefined,
+          textLink: p.url ? `Daftar jadwal bimbingan: ${p.url}` : undefined,
+        };
+  },
+
+  requestApproved(locale: Locale, p: { name: string; url: Url }): EmailSpec {
+    return locale === 'en'
+      ? {
+          subject: 'Your supervision registration was approved',
+          heading: 'Your supervision registration was approved',
+          greeting: `Hello ${p.name},`,
+          paragraphs: [
+            'Your request to register as a supervised student has been **approved** by your supervisor.',
+            'You can now log in to the Student Dashboard with your ITERA Gmail account.',
+          ],
+          cta: p.url ? { label: 'Log In Now', url: p.url } : undefined,
+          textLink: p.url ? `Log in here: ${p.url}` : undefined,
+        }
+      : {
+          subject: 'Pendaftaran bimbingan kamu disetujui',
+          heading: 'Pendaftaran bimbingan kamu disetujui',
+          greeting: `Halo ${p.name},`,
+          paragraphs: [
+            'Permintaan pendaftaranmu sebagai mahasiswa bimbingan telah **disetujui** dosen pembimbing.',
+            'Kamu sekarang bisa login ke Dashboard Mahasiswa menggunakan akun Gmail ITERA kamu.',
+          ],
+          cta: p.url ? { label: 'Login Sekarang', url: p.url } : undefined,
+          textLink: p.url ? `Login di sini: ${p.url}` : undefined,
+        };
+  },
+
+  requestRejected(
+    locale: Locale,
+    p: { name: string; reason: string | null },
+  ): EmailSpec {
+    return locale === 'en'
+      ? {
+          subject: "Your supervision registration couldn't be processed",
+          heading: "Your supervision registration couldn't be processed",
+          greeting: `Hello ${p.name},`,
+          paragraphs: [
+            "Your request to register as a supervised student couldn't be approved by your supervisor.",
+          ],
+          details: p.reason ? [['Note', p.reason]] : [],
+          closing: [
+            'Contact your supervisor for more information, or submit again after correcting your details.',
+          ],
+        }
+      : {
+          subject: 'Pendaftaran bimbingan kamu belum dapat diproses',
+          heading: 'Pendaftaran bimbingan belum dapat diproses',
+          greeting: `Halo ${p.name},`,
+          paragraphs: [
+            'Permintaan pendaftaranmu sebagai mahasiswa bimbingan belum dapat disetujui oleh dosen pembimbing.',
+          ],
+          details: p.reason ? [['Catatan', p.reason]] : [],
+          closing: [
+            'Hubungi dosen pembimbing untuk informasi lebih lanjut, atau ajukan kembali setelah data diperbaiki.',
+          ],
+        };
+  },
+
+  plagiarismReviewed(
+    locale: Locale,
+    p: { name: string; status: string; dosenNotes: string | null; url: Url },
+  ): EmailSpec {
+    const status = statusLabel(p.status, locale);
+    const message =
+      locale === 'en'
+        ? p.status === 'Disetujui'
+          ? 'Your BAP document and plagiarism check were approved by your supervisor.'
+          : p.status === 'Perlu Revisi'
+            ? 'The plagiarism check shows a similarity that needs revision. Please fix it and re-upload the BAP document through the Student Dashboard.'
+            : `Your plagiarism check submission status was updated to "${status}".`
+        : p.status === 'Disetujui'
+          ? 'Dokumen BAP dan cek plagiarisme kamu sudah disetujui dosen pembimbing.'
+          : p.status === 'Perlu Revisi'
+            ? 'Hasil cek plagiarisme menunjukkan similarity yang perlu direvisi. Silakan perbaiki dan unggah ulang dokumen BAP melalui Dashboard Mahasiswa.'
+            : `Status pengajuan cek plagiarisme kamu diperbarui menjadi "${status}".`;
+    return locale === 'en'
+      ? {
+          subject: `Your plagiarism check result: ${status}`,
+          heading: `Your plagiarism check result: ${status}`,
+          greeting: `Hello ${p.name},`,
+          paragraphs: [message],
+          details: p.dosenNotes ? [["Supervisor's notes", p.dosenNotes]] : [],
+          cta: p.url
+            ? { label: 'Open Student Dashboard', url: p.url }
+            : undefined,
+          textLink: p.url ? `Open the Student Dashboard: ${p.url}` : undefined,
+        }
+      : {
+          subject: `Hasil cek plagiarisme kamu: ${status}`,
+          heading: `Hasil cek plagiarisme kamu: ${status}`,
+          greeting: `Halo ${p.name},`,
+          paragraphs: [message],
+          details: p.dosenNotes ? [['Catatan dosen', p.dosenNotes]] : [],
+          cta: p.url
+            ? { label: 'Buka Dashboard Mahasiswa', url: p.url }
+            : undefined,
+          textLink: p.url ? `Buka Dashboard Mahasiswa: ${p.url}` : undefined,
+        };
+  },
+
+  lateFillGranted(
+    locale: Locale,
+    p: {
+      name: string;
+      date: string;
+      start: string;
+      end: string;
+      until: Date;
+      note: string | null;
+      url: Url;
+    },
+  ): EmailSpec {
+    const day = formatDayLabel(p.date, locale);
+    const until = formatDateTimeWib(p.until, locale);
+    return locale === 'en'
+      ? {
+          subject: 'Your supervisor reopened your Supervision History',
+          heading: 'Supervision History reopened',
+          greeting: `Hello ${p.name},`,
+          paragraphs: [
+            `Your supervisor gave you a **one-time extension** to complete your Supervision History for **${day}** (${p.start}-${p.end}).`,
+          ],
+          details: [
+            [
+              'Deadline',
+              `${until} WIB (24 hours from when the extension was granted)`,
+            ],
+            ...(p.note
+              ? ([["Supervisor's note", p.note]] as [string, string][])
+              : []),
+          ],
+          closing: [
+            "After the deadline it can no longer be filled in or completed, and that date counts as a session that didn't take place.",
+          ],
+          cta: p.url
+            ? { label: 'Complete Supervision History', url: p.url }
+            : undefined,
+          textLink: p.url ? `Complete it here: ${p.url}` : undefined,
+        }
+      : {
+          subject: 'Dosen membuka kembali pengisian riwayat bimbingan',
+          heading: 'Pengisian riwayat dibuka kembali',
+          greeting: `Halo ${p.name},`,
+          paragraphs: [
+            `Dosen pembimbing memberi **kelonggaran satu kali** untuk melengkapi riwayat bimbingan pada **${day}** (${p.start}-${p.end}).`,
+          ],
+          details: [
+            [
+              'Batas waktu',
+              `${until} WIB (24 jam sejak kelonggaran diberikan)`,
+            ],
+            ...(p.note
+              ? ([['Catatan dosen', p.note]] as [string, string][])
+              : []),
+          ],
+          closing: [
+            'Setelah batas itu lewat, riwayat tidak bisa diisi atau dilengkapi lagi dan tanggal tersebut dianggap tidak ada bimbingan.',
+          ],
+          cta: p.url ? { label: 'Lengkapi Riwayat', url: p.url } : undefined,
+          textLink: p.url ? `Lengkapi riwayat di sini: ${p.url}` : undefined,
+        };
+  },
+};

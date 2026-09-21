@@ -218,6 +218,7 @@ export class ScheduleActivitiesService {
       bookingId: string;
       email: string | null;
       notify: boolean;
+      locale: string;
       studentName: string;
       date: string;
       startTime: string;
@@ -253,6 +254,7 @@ export class ScheduleActivitiesService {
         bookingId: booking.id,
         email: booking.thesisStudent.email,
         notify: booking.thesisStudent.notifyEmailEnabled,
+        locale: booking.thesisStudent.locale,
         studentName: booking.thesisStudent.name || booking.thesisStudent.nim,
         date: bookingDateKey,
         startTime,
@@ -271,6 +273,7 @@ export class ScheduleActivitiesService {
         void this.mailer
           .notifyStudentBookingCancelled({
             to: item.email,
+            locale: item.locale,
             studentName: item.studentName,
             date: item.date,
             startTime: item.startTime,
@@ -347,6 +350,7 @@ export class ScheduleActivitiesService {
 
       await this.mailer.notifyStudentFillReminder({
         to: student.email,
+        locale: student.locale,
         studentName: student.name || student.nim,
         date: bookingDateKey,
         startTime,
@@ -430,6 +434,7 @@ export class ScheduleActivitiesService {
 
       await this.mailer.notifyStudentSessionReminder({
         to: student.email,
+        locale: student.locale,
         studentName: student.name || student.nim,
         date: bookingDateKey,
         startTime,
@@ -930,11 +935,13 @@ export class ScheduleActivitiesService {
           email: { not: null },
           notifyEmailEnabled: true,
         },
-        select: { email: true },
+        select: { email: true, locale: true },
       });
       await this.mailer.notifyStudentsScheduleAvailable({
         recipients: students.flatMap((student) =>
-          student.email ? [student.email] : [],
+          student.email
+            ? [{ email: student.email, locale: student.locale }]
+            : [],
         ),
         activities: created.map((item) => ({
           title: item.title,

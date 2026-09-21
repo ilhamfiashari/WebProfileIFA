@@ -20,6 +20,7 @@ import type {
   RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 import { createHash, createHmac, randomInt, timingSafeEqual } from 'crypto';
+import { normalizeLocale } from '../common/i18n';
 import { PrismaService } from '../prisma/prisma.service';
 import { getEffectiveMfaMethod, isAdminEmail } from './mfa-state';
 import { UserAccountMailer } from './user-account-mailer';
@@ -249,7 +250,17 @@ export class UserMfaService {
     });
 
     try {
-      await this.mailer.sendVerificationCode(email, code, purpose);
+      const student = await this.prisma.thesisStudent.findUnique({
+        where: { email },
+        select: { locale: true },
+      });
+      await this.mailer.sendVerificationCode(
+        email,
+        code,
+        purpose,
+        'student',
+        normalizeLocale(student?.locale),
+      );
     } catch (error) {
       this.logger.error(
         `Failed to send verification code: ${(error as Error).message}`,

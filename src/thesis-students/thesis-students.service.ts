@@ -14,6 +14,13 @@ import {
   sanitizeUploadFilename,
 } from '../common/upload-safety';
 import { normalizeXlsxBuffer } from '../common/xlsx-compat';
+import {
+  type Locale,
+  categoryLabel,
+  feedbackTypeLabel,
+  normalizeLocale,
+  statusLabel,
+} from '../common/i18n';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   CreateThesisDocumentDto,
@@ -40,6 +47,61 @@ import {
 import { ThesisNotificationMailer } from './thesis-notification-mailer';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Notification-bell wording, per language (built server-side from the
+ * student's stored preference, like their emails). */
+const NOTIFICATION_COPY: Record<
+  Locale,
+  {
+    noActivityTitle: string;
+    noActivityMessage: string;
+    progressReviewed: string;
+    scheduleAvailable: string;
+    quota: string;
+    bookingCancelled: string;
+    fillReminder: string;
+    sessionReminder: string;
+    registrationApproved: string;
+    registrationApprovedMessage: string;
+    plagiarismReviewed: string;
+    report: string;
+    document: string;
+  }
+> = {
+  id: {
+    noActivityTitle: 'Belum ada bimbingan tercatat',
+    noActivityMessage:
+      'Segera daftarkan jadwal bimbingan dan temui dosen pembimbing.',
+    progressReviewed: 'Catatan dosen',
+    scheduleAvailable: 'Jadwal bimbingan terbaru tersedia',
+    quota: 'kuota',
+    bookingCancelled: 'Jadwal bimbingan dibatalkan otomatis',
+    fillReminder: 'Isi Riwayat Bimbingan sebelum jadwal kamu',
+    sessionReminder: 'Bimbingan kamu segera dimulai',
+    registrationApproved: 'Pendaftaran bimbingan kamu disetujui',
+    registrationApprovedMessage:
+      'Kamu sekarang bisa mengakses Dashboard Mahasiswa sepenuhnya.',
+    plagiarismReviewed: 'Hasil cek plagiarisme',
+    report: 'Laporan',
+    document: 'Dokumen',
+  },
+  en: {
+    noActivityTitle: 'No supervision sessions recorded yet',
+    noActivityMessage: 'Book a supervision slot and meet your supervisor soon.',
+    progressReviewed: "Supervisor's notes",
+    scheduleAvailable: 'New supervision slots available',
+    quota: 'quota',
+    bookingCancelled: 'Supervision slot cancelled automatically',
+    fillReminder: 'Fill in your Supervision History before your session',
+    sessionReminder: 'Your supervision session is about to start',
+    registrationApproved: 'Your supervision registration was approved',
+    registrationApprovedMessage:
+      'You can now use the Student Dashboard in full.',
+    plagiarismReviewed: 'Plagiarism check result',
+    report: 'Report',
+    document: 'Document',
+  },
+};
+
 /** Status set by the dosen when a student's bimbingan is over. */
 export const FINISHED_STATUS = 'Selesai';
 /** How long a dosen-granted late-fill lasts, counted from the grant. */
@@ -221,6 +283,7 @@ export class ThesisStudentsService {
       );
       await this.mailer.notifyStudentNoActivity({
         to: student.email,
+        locale: student.locale,
         studentName: student.name || student.nim,
         weeksSinceImport,
       });
@@ -357,6 +420,7 @@ export class ThesisStudentsService {
           endTime: booking.scheduleActivity.endTime,
           until,
           note: cleanNote,
+          locale: student.locale,
         })
         .catch(() => {});
     }
@@ -567,7 +631,14 @@ export class ThesisStudentsService {
     }
 
     const request = await this.prisma.thesisStudentRequest.create({
-      data: { nim, name, email, thesisTitle, status: 'Pending' },
+      data: {
+        nim,
+        name,
+        email,
+        thesisTitle,
+        status: 'Pending',
+        locale: normalizeLocale(dto.locale),
+      },
     });
 
     void this.mailer
@@ -653,6 +724,7 @@ export class ThesisStudentsService {
     void this.mailer
       .notifyStudentRequestApproved({
         to: request.email,
+        locale: request.locale,
         studentName: request.name,
       })
       .catch(() => {});
@@ -676,6 +748,7 @@ export class ThesisStudentsService {
     void this.mailer
       .notifyStudentRequestRejected({
         to: request.email,
+        locale: request.locale,
         studentName: request.name,
         reason,
       })
@@ -1205,6 +1278,7 @@ export class ThesisStudentsService {
     if (!student?.email || !student.notifyEmailEnabled) return;
     await this.mailer.notifyStudentReviewed({
       to: student.email,
+      locale: student.locale,
       studentName: student.name || student.nim,
       date: progress.date.toISOString().slice(0, 10),
       status: progress.status,
@@ -1553,7 +1627,10 @@ export class ThesisStudentsService {
     const windowStart = new Date(
       Date.now() - NEW_DOCUMENT_WINDOW_DAYS * DAY_MS,
     );
+    const locale = normalizeLocale(student.locale);
     const dateLabel = (value: Date) => value.toISOString().slice(0, 10);
+    const copy = NOTIFICATION_COPY[locale];
+    const status = (value: string) => statusLabel(value, locale);
 
     const [
       reviewedProgress,
@@ -1663,9 +1740,8 @@ export class ThesisStudentsService {
             {
               id: `no-activity-${student.id}`,
               kind: 'no_activity' as const,
-              title: 'Belum ada bimbingan tercatat',
-              message:
-                'Segera daftarkan jadwal bimbingan dan temui dosen pembimbing.',
+              title: copy.noActivityTitle,
+              message: copy.noActivityMessage,
               occurredAt: student.lastNoActivityReminderAt.toISOString(),
               link: '/dashboard-mahasiswa/jadwal',
             },
@@ -1676,7 +1752,7 @@ export class ThesisStudentsService {
       ...reviewedProgress.map((entry) => ({
         id: `progress-${entry.id}`,
         kind: 'progress_reviewed' as const,
-        title: `Catatan dosen · ${entry.status}`,
+        title: `${copy.progressReviewed} · ${status(entry.status)}`,
         message: entry.dosenNotes,
         occurredAt: entry.updatedAt.toISOString(),
         link: '/dashboard-mahasiswa/riwayat',
@@ -1685,15 +1761,15 @@ export class ThesisStudentsService {
       ...upcomingScheduleNotifications.map((notification) => ({
         id: `schedule-available-${notification.id}`,
         kind: 'schedule_available' as const,
-        title: 'Jadwal bimbingan terbaru tersedia',
-        message: `${notification.title} · ${dateLabel(notification.date)} · ${notification.startTime}-${notification.endTime} · kuota ${notification.quota}`,
+        title: copy.scheduleAvailable,
+        message: `${notification.title} · ${dateLabel(notification.date)} · ${notification.startTime}-${notification.endTime} · ${copy.quota} ${notification.quota}`,
         occurredAt: notification.createdAt.toISOString(),
         link: '/dashboard-mahasiswa/jadwal',
       })),
       ...cancelledBookings.map((booking) => ({
         id: `cancelled-${booking.id}`,
         kind: 'booking_cancelled' as const,
-        title: 'Jadwal bimbingan dibatalkan otomatis',
+        title: copy.bookingCancelled,
         message: `${booking.scheduleActivity.title} · ${dateLabel(booking.date)}`,
         occurredAt: booking.noShowAt!.toISOString(),
         link: '/dashboard-mahasiswa/jadwal',
@@ -1701,7 +1777,7 @@ export class ThesisStudentsService {
       ...fillReminderBookings.map((booking) => ({
         id: `fill-${booking.id}`,
         kind: 'fill_reminder' as const,
-        title: 'Isi Riwayat Bimbingan sebelum jadwal kamu',
+        title: copy.fillReminder,
         message: `${booking.scheduleActivity.title} · ${dateLabel(booking.date)}`,
         occurredAt: booking.unfilledReminderSentAt!.toISOString(),
         link: '/dashboard-mahasiswa/riwayat',
@@ -1709,7 +1785,7 @@ export class ThesisStudentsService {
       ...sessionReminderBookings.map((booking) => ({
         id: `session-${booking.id}`,
         kind: 'session_reminder' as const,
-        title: 'Bimbingan kamu segera dimulai',
+        title: copy.sessionReminder,
         message: `${booking.scheduleActivity.title} · ${dateLabel(booking.date)}`,
         occurredAt: booking.filledReminderSentAt!.toISOString(),
         link: '/dashboard-mahasiswa/jadwal',
@@ -1717,15 +1793,15 @@ export class ThesisStudentsService {
       ...approvedRequests.map((request) => ({
         id: `request-approved-${request.id}`,
         kind: 'registration_approved' as const,
-        title: 'Pendaftaran bimbingan kamu disetujui',
-        message: 'Kamu sekarang bisa mengakses Dashboard Mahasiswa sepenuhnya.',
+        title: copy.registrationApproved,
+        message: copy.registrationApprovedMessage,
         occurredAt: request.reviewedAt!.toISOString(),
         link: '/dashboard-mahasiswa',
       })),
       ...reviewedPlagiarism.map((check) => ({
         id: `plagiarism-${check.id}`,
         kind: 'plagiarism_reviewed' as const,
-        title: `Hasil cek plagiarisme · ${check.status}`,
+        title: `${copy.plagiarismReviewed} · ${status(check.status)}`,
         message: check.dosenNotes,
         occurredAt: check.reviewedAt!.toISOString(),
         link: '/dashboard-mahasiswa/plagiarisme',
@@ -1740,7 +1816,7 @@ export class ThesisStudentsService {
         }) => ({
           id: `feedback-${report.id}`,
           kind: 'feedback_status_changed' as const,
-          title: `Laporan ${report.type} · ${report.status}`,
+          title: `${copy.report} ${feedbackTypeLabel(report.type, locale)} · ${status(report.status)}`,
           message:
             report.message.length > 120
               ? `${report.message.slice(0, 120)}…`
@@ -1759,7 +1835,7 @@ export class ThesisStudentsService {
         }) => ({
           id: `document-${document.id}`,
           kind: 'document_reviewed' as const,
-          title: `Dokumen ${document.category} · ${document.status}`,
+          title: `${copy.document} ${categoryLabel(document.category, locale)} · ${status(document.status)}`,
           message: document.dosenNotes,
           occurredAt: document.reviewedAt!.toISOString(),
           link: '/dashboard-mahasiswa/dokumen',

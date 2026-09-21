@@ -1,10 +1,14 @@
 import {
   IsEmail,
+  IsIn,
   IsNotEmpty,
+  IsOptional,
   IsString,
   Matches,
   MaxLength,
 } from 'class-validator';
+
+import { LOCALES } from '../../common/i18n';
 
 export class CreateThesisStudentRequestDto {
   @IsString()
@@ -31,4 +35,9 @@ export class CreateThesisStudentRequestDto {
   @IsNotEmpty()
   @MaxLength(300)
   thesisTitle: string;
+
+  // The applicant's UI language, so the approve/reject email matches it.
+  @IsOptional()
+  @IsIn(LOCALES)
+  locale?: string;
 }

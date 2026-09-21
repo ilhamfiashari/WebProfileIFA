@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { normalizeLocale } from '../common/i18n';
 import { PrismaService } from '../prisma/prisma.service';
 import { UserAccountMailer } from './user-account-mailer';
 import { UserMfaService } from './user-mfa.service';
@@ -52,6 +53,7 @@ export class UserSettingsService {
       isStudent: student !== null,
       notifyEmail: student?.notifyEmailEnabled ?? true,
       notifyReminder: student?.notifyReminderEnabled ?? true,
+      locale: normalizeLocale(student?.locale),
       mfa,
       activeSessionCount: sessions.length,
       deletionRequest: deletion
@@ -62,7 +64,11 @@ export class UserSettingsService {
 
   async updatePreferences(email: string, dto: UpdatePreferencesDto) {
     const student = await this.requireStudent(email);
-    if (dto.notifyEmail === undefined && dto.notifyReminder === undefined) {
+    if (
+      dto.notifyEmail === undefined &&
+      dto.notifyReminder === undefined &&
+      dto.locale === undefined
+    ) {
       throw new BadRequestException('Tidak ada perubahan.');
     }
     const updated = await this.prisma.thesisStudent.update({
@@ -74,11 +80,15 @@ export class UserSettingsService {
         ...(dto.notifyReminder !== undefined && {
           notifyReminderEnabled: dto.notifyReminder,
         }),
+        ...(dto.locale !== undefined && {
+          locale: normalizeLocale(dto.locale),
+        }),
       },
     });
     return {
       notifyEmail: updated.notifyEmailEnabled,
       notifyReminder: updated.notifyReminderEnabled,
+      locale: normalizeLocale(updated.locale),
     };
   }
 

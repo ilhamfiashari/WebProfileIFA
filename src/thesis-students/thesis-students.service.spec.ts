@@ -1391,6 +1391,8 @@ describe('ThesisStudentsService', () => {
           email: dto.email,
           thesisTitle: dto.thesisTitle,
           status: 'Pending',
+          // Defaults to Indonesian when the applicant didn't send a language.
+          locale: 'id',
         },
       });
       expect(mailer.notifyAdminNewRegistrationRequest).toHaveBeenCalledWith({

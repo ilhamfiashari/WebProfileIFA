@@ -1,4 +1,5 @@
-import { IsBoolean, IsOptional } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional } from 'class-validator';
+import { LOCALES } from '../../common/i18n';
 
 export class UpdatePreferencesDto {
   @IsOptional()
@@ -8,4 +9,8 @@ export class UpdatePreferencesDto {
   @IsOptional()
   @IsBoolean()
   notifyReminder?: boolean;
+
+  @IsOptional()
+  @IsIn(LOCALES)
+  locale?: string;
 }

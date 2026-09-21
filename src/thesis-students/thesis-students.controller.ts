@@ -36,6 +36,7 @@ import { RejectThesisStudentRequestDto } from './dto/review-thesis-student-reque
 import { UpdateMyThesisProfileDto } from './dto/update-my-thesis-profile.dto';
 import { UpdateThesisProgressDto } from './dto/update-thesis-progress.dto';
 import { UpdateThesisStudentDto } from './dto/update-thesis-student.dto';
+import { normalizeLocale } from '../common/i18n';
 import { extensionForProgressMimetype } from './thesis-progress-storage';
 import { ThesisStudentsService } from './thesis-students.service';
 
@@ -79,6 +80,7 @@ export class ThesisStudentsController {
       phase: insight.phase,
       stageLabel: insight.stageLabel,
       hasSeenAnnouncement: student.announcementAckAt !== null,
+      locale: normalizeLocale(student.locale),
     };
   }
 

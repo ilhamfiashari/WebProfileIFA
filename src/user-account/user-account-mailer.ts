@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import nodemailer from 'nodemailer';
 import { EMAIL_LOGO_HTML } from '../auth/email-branding';
+import type { Locale } from '../common/i18n';
 import { OTP_TTL_MS } from './user-account.constants';
 
 function requiredEnvironment(name: string): string {
@@ -52,33 +53,59 @@ export class UserAccountMailer {
     code: string,
     purpose: 'login' | 'step_up',
     audience: 'student' | 'admin' = 'student',
+    locale: Locale = 'id',
   ): Promise<void> {
     const minutes = Math.round(OTP_TTL_MS / 60_000);
+    const en = locale === 'en';
     const product =
-      audience === 'admin' ? 'panel admin' : 'Monitoring Bimbingan IFA';
+      audience === 'admin'
+        ? en
+          ? 'the admin panel'
+          : 'panel admin'
+        : 'Monitoring Bimbingan IFA';
     const reason =
       purpose === 'login'
-        ? `masuk ke ${product}`
-        : 'mengubah pengaturan keamanan akun Anda';
+        ? en
+          ? `sign in to ${product}`
+          : `masuk ke ${product}`
+        : en
+          ? 'change your account security settings'
+          : 'mengubah pengaturan keamanan akun Anda';
+    const copy = en
+      ? {
+          subject: `Verification code ${code}`,
+          heading: 'Verification code',
+          intro: `Use this code to ${reason}:`,
+          validity: `The code is valid for ${minutes} minutes and can only be used once. Do not share it with anyone.`,
+          ignore:
+            "If you weren't trying to sign in or change settings, ignore this email and consider changing your Google account password.",
+        }
+      : {
+          subject: `Kode verifikasi ${code}`,
+          heading: 'Kode verifikasi',
+          intro: `Gunakan kode berikut untuk ${reason}:`,
+          validity: `Kode berlaku ${minutes} menit dan hanya bisa dipakai sekali. Jangan bagikan kode ini kepada siapa pun.`,
+          ignore:
+            'Jika Anda tidak sedang mencoba masuk atau mengubah pengaturan, abaikan email ini dan pertimbangkan mengganti password akun Google Anda.',
+        };
     await this.transporter().sendMail({
       from: requiredEnvironment('SMTP_FROM'),
       to: recipient,
-      subject: `Kode verifikasi ${code}`,
+      subject: copy.subject,
       text: [
-        `Kode verifikasi untuk ${reason}: ${code}`,
+        copy.intro.replace(/:$/, `: ${code}`),
         '',
-        `Kode berlaku ${minutes} menit dan hanya bisa dipakai sekali.`,
-        'Jika Anda tidak sedang mencoba masuk atau mengubah pengaturan, abaikan email ini dan pertimbangkan mengganti password akun Google Anda.',
-        'Jangan bagikan kode ini kepada siapa pun.',
+        copy.validity,
+        copy.ignore,
       ].join('\n'),
       html: `
         <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
           ${EMAIL_LOGO_HTML}
-          <h2 style="margin-bottom:8px">Kode verifikasi</h2>
-          <p>Gunakan kode berikut untuk ${reason}:</p>
+          <h2 style="margin-bottom:8px">${copy.heading}</h2>
+          <p>${copy.intro}</p>
           <p style="font-size:32px;letter-spacing:8px;font-weight:700;margin:20px 0">${escapeHtml(code)}</p>
-          <p>Kode berlaku ${minutes} menit dan hanya bisa dipakai sekali. Jangan bagikan kode ini kepada siapa pun.</p>
-          <p>Jika Anda tidak sedang mencoba masuk atau mengubah pengaturan, abaikan email ini dan pertimbangkan mengganti password akun Google Anda.</p>
+          <p>${copy.validity}</p>
+          <p>${copy.ignore}</p>
         </div>
       `,
     });
