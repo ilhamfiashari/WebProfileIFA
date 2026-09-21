@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -29,6 +37,18 @@ export class SiteUsersController {
   @Get()
   list() {
     return this.service.list();
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('security-overview')
+  securityOverview() {
+    return this.service.securityOverview();
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('sessions/:id/revoke')
+  revokeSession(@Param('id') id: string) {
+    return this.service.revokeSession(id);
   }
 
   @UseGuards(JwtAuthGuard)

@@ -792,3 +792,12 @@ model ActivityLog {
   @@index([category, createdAt])
   @@index([actor])
 }
+
+// Extra details the admin adds to an uploaded image (the file itself lives in
+// uploads/images; only its random filename links the two).
+model MediaMeta {
+  filename    String   @id
+  altText     String?
+  description String?
+  updatedAt   DateTime @updatedAt
+}

@@ -1,5 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { ActivityLogService } from '../activity-log/activity-log.service';
+import {
+  MAX_ACTIVE_ADMIN_SESSIONS,
+  adminSessionLifetimeMs,
+} from '../admin-security/admin-security.constants';
 import { PrismaService } from '../prisma/prisma.service';
+import { describeUserAgent } from '../user-account/user-agent';
 import { verifyGoogleIdToken } from '../auth/google-token-verifier';
 import {
   fetchGeoLocation,
@@ -9,6 +15,24 @@ import {
 } from '../common/geo-lookup';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+// A visitor who hasn't signed in for this long is shown as inactive.
+const ACTIVE_WINDOW_MS = 30 * DAY_MS;
+
+export type SiteRole = 'admin' | 'dosen' | 'mahasiswa' | 'lainnya';
+
+/**
+ * A visitor's role follows from the account they sign in with: the site owner,
+ * lecturers (@if.itera.ac.id), students (@student.itera.ac.id), or anyone else.
+ * These are the same domains that gate course-material downloads.
+ */
+export function roleOf(email: string): SiteRole {
+  const normalized = email.trim().toLowerCase();
+  const owner = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  if (owner && normalized === owner) return 'admin';
+  if (normalized.endsWith('@if.itera.ac.id')) return 'dosen';
+  if (normalized.endsWith('@student.itera.ac.id')) return 'mahasiswa';
+  return 'lainnya';
+}
 
 type RecordLoginInput = {
   idToken: string;
@@ -44,7 +68,10 @@ function locationFields(location: LocationData | null) {
 export class SiteUsersService {
   private readonly logger = new Logger(SiteUsersService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private activityLog: ActivityLogService,
+  ) {}
 
   /**
    * Records a public login. Verifies the Google id_token independently
@@ -104,8 +131,15 @@ export class SiteUsersService {
     return { recorded: true };
   }
 
-  list() {
-    return this.prisma.siteUser.findMany({ orderBy: { lastLoginAt: 'desc' } });
+  async list() {
+    const users = await this.prisma.siteUser.findMany({
+      orderBy: { lastLoginAt: 'desc' },
+    });
+    return users.map((user) => ({
+      ...user,
+      role: roleOf(user.email),
+      active: Date.now() - user.lastLoginAt.getTime() <= ACTIVE_WINDOW_MS,
+    }));
   }
 
   async summary() {
@@ -124,6 +158,86 @@ export class SiteUsersService {
     ]);
 
     return { totalUsers, newUsersToday, newUsersThisWeek };
+  }
+
+  /** Numbers, live sessions and recent security events for the admin's
+   * Security & Access page. */
+  async securityOverview() {
+    const now = new Date();
+    const monthAgo = new Date(now.getTime() - 30 * DAY_MS);
+    const [users, sessions, recent, attempts] = await Promise.all([
+      this.prisma.siteUser.findMany({
+        select: { email: true, firstLoginAt: true },
+      }),
+      this.prisma.userSession.findMany({
+        where: {
+          revokedAt: null,
+          expiresAt: { gt: now },
+          // A login still waiting on its second factor isn't a session yet.
+          OR: [{ mfaRequired: false }, { mfaVerifiedAt: { not: null } }],
+        },
+        orderBy: { lastSeenAt: 'desc' },
+        take: 100,
+      }),
+      this.activityLog.recent(['auth', 'security'], 5),
+      this.activityLog.recent(['auth', 'security'], 50),
+    ]);
+
+    const count = (role: SiteRole | null, since?: Date) =>
+      users.filter(
+        (user) =>
+          (role === null || roleOf(user.email) === role) &&
+          (!since || user.firstLoginAt >= since),
+      ).length;
+
+    return {
+      stats: {
+        total: { value: count(null), newThisMonth: count(null, monthAgo) },
+        admin: {
+          value: count('admin'),
+          newThisMonth: count('admin', monthAgo),
+        },
+        dosen: {
+          value: count('dosen'),
+          newThisMonth: count('dosen', monthAgo),
+        },
+        mahasiswa: {
+          value: count('mahasiswa'),
+          newThisMonth: count('mahasiswa', monthAgo),
+        },
+      },
+      sessions: sessions.map((session) => {
+        const device = session.userAgent
+          ? describeUserAgent(session.userAgent)
+          : null;
+        return {
+          id: session.id,
+          email: session.email,
+          role: roleOf(session.email),
+          ipAddress: session.ipAddress,
+          browser: device?.browser ?? null,
+          os: device?.os ?? null,
+          createdAt: session.createdAt.toISOString(),
+          lastSeenAt: session.lastSeenAt.toISOString(),
+        };
+      }),
+      recentActivity: recent,
+      loginAttempts: attempts,
+      policy: {
+        adminSessionMs: adminSessionLifetimeMs(),
+        maxAdminSessions: MAX_ACTIVE_ADMIN_SESSIONS,
+        activityRetentionDays: 180,
+      },
+    };
+  }
+
+  /** Ends a visitor's login from the admin side. */
+  async revokeSession(id: string) {
+    const result = await this.prisma.userSession.updateMany({
+      where: { id, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    return { revoked: result.count };
   }
 
   private async locationFor(ipAddress: string): Promise<LocationData> {

@@ -68,6 +68,7 @@ const ENTITY_BY_SEGMENT: Record<
   categories: { entity: 'category', category: 'content' },
   tags: { entity: 'tag', category: 'content' },
   uploads: { entity: 'media', category: 'content' },
+  media: { entity: 'media', category: 'content' },
   translations: { entity: 'translation', category: 'content' },
   contact: { entity: 'message', category: 'content' },
   'site-users': { entity: 'siteUser', category: 'content' },

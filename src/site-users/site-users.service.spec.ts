@@ -1,4 +1,4 @@
-import { SiteUsersService } from './site-users.service';
+import { SiteUsersService, roleOf } from './site-users.service';
 import { verifyGoogleIdToken } from '../auth/google-token-verifier';
 
 jest.mock('../auth/google-token-verifier', () => ({
@@ -16,8 +16,10 @@ describe('SiteUsersService', () => {
       findFirst: jest.fn(),
       count: jest.fn(),
     },
+    userSession: { findMany: jest.fn(), updateMany: jest.fn() },
   };
-  const service = new SiteUsersService(prisma as never);
+  const activityLog = { recent: jest.fn().mockResolvedValue([]) };
+  const service = new SiteUsersService(prisma as never, activityLog as never);
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -106,5 +108,71 @@ describe('SiteUsersService', () => {
       where: { email: 'someone@example.com' },
       data: { lastLogoutAt: expect.any(Date) },
     });
+  });
+
+  describe('roles', () => {
+    afterEach(() => {
+      delete process.env.ADMIN_EMAIL;
+    });
+
+    it('follows the account domain, with the owner as admin', () => {
+      process.env.ADMIN_EMAIL = 'Owner@if.itera.ac.id';
+      expect(roleOf('owner@if.itera.ac.id')).toBe('admin');
+      expect(roleOf('dosen@if.itera.ac.id')).toBe('dosen');
+      expect(roleOf('Ada.121450123@student.itera.ac.id')).toBe('mahasiswa');
+      expect(roleOf('someone@gmail.com')).toBe('lainnya');
+      // look-alike domains are not campus accounts
+      expect(roleOf('x@student.itera.ac.id.evil.com')).toBe('lainnya');
+    });
+  });
+
+  it('marks visitors who have not signed in for 30 days as inactive', async () => {
+    const day = 24 * 60 * 60 * 1000;
+    prisma.siteUser.findMany.mockResolvedValue([
+      { email: 'a@if.itera.ac.id', lastLoginAt: new Date() },
+      { email: 'b@gmail.com', lastLoginAt: new Date(Date.now() - 45 * day) },
+    ]);
+    const users = await service.list();
+    expect(users.map((user) => [user.role, user.active])).toEqual([
+      ['dosen', true],
+      ['lainnya', false],
+    ]);
+  });
+
+  it('counts users per role and new ones over the last month', async () => {
+    const day = 24 * 60 * 60 * 1000;
+    prisma.siteUser.findMany.mockResolvedValue([
+      { email: 'a@student.itera.ac.id', firstLoginAt: new Date() },
+      {
+        email: 'b@student.itera.ac.id',
+        firstLoginAt: new Date(Date.now() - 90 * day),
+      },
+      { email: 'c@if.itera.ac.id', firstLoginAt: new Date() },
+    ]);
+    prisma.userSession.findMany.mockResolvedValue([]);
+    const overview = await service.securityOverview();
+    expect(overview.stats.mahasiswa).toEqual({ value: 2, newThisMonth: 1 });
+    expect(overview.stats.dosen).toEqual({ value: 1, newThisMonth: 1 });
+    expect(overview.stats.total.value).toBe(3);
+  });
+
+  it('lists only real sessions: not revoked, not expired, second factor done', async () => {
+    prisma.siteUser.findMany.mockResolvedValue([]);
+    prisma.userSession.findMany.mockResolvedValue([]);
+    await service.securityOverview();
+    const where = prisma.userSession.findMany.mock.calls[0][0].where as {
+      revokedAt: null;
+      OR: unknown[];
+    };
+    expect(where.revokedAt).toBeNull();
+    expect(where.OR).toHaveLength(2);
+  });
+
+  it('revokes a session once', async () => {
+    prisma.userSession.updateMany.mockResolvedValue({ count: 1 });
+    await expect(service.revokeSession('s1')).resolves.toEqual({ revoked: 1 });
+    expect(prisma.userSession.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 's1', revokedAt: null } }),
+    );
   });
 });

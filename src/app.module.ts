@@ -30,6 +30,7 @@ import { SeoModule } from './seo/seo.module';
 import { UserAccountModule } from './user-account/user-account.module';
 import { AdminSecurityModule } from './admin-security/admin-security.module';
 import { ActivityLogModule } from './activity-log/activity-log.module';
+import { MediaModule } from './media/media.module';
 import { AnnouncementsModule } from './announcements/announcements.module';
 import { TranslationsModule } from './translations/translations.module';
 import { PerwalianModule } from './perwalian/perwalian.module';
@@ -65,6 +66,7 @@ import { PerwalianModule } from './perwalian/perwalian.module';
     AdminSecurityModule,
     TranslationsModule,
     ActivityLogModule,
+    MediaModule,
     AnnouncementsModule,
     PerwalianModule,
   ],

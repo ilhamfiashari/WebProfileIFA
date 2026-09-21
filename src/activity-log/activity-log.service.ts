@@ -139,6 +139,16 @@ export class ActivityLogService {
     return { total, loginSuccess, loginFailed, dataChanges };
   }
 
+  /** The latest few entries of the given categories, for small dashboards. */
+  async recent(categories: ActivityCategory[], limit = 5) {
+    const rows = await this.prisma.activityLog.findMany({
+      where: { category: { in: categories } },
+      orderBy: { createdAt: 'desc' },
+      take: Math.min(Math.max(limit, 1), 50),
+    });
+    return rows.map((row) => this.present(row));
+  }
+
   async list(query: ActivityQuery) {
     const { start, end } = this.range(query);
     const pageSize = Math.min(Math.max(query.pageSize ?? 10, 1), 50);
