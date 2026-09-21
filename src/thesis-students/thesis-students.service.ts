@@ -45,6 +45,7 @@ import {
   thesisProgressFilePath,
 } from './thesis-progress-storage';
 import { ThesisNotificationMailer } from './thesis-notification-mailer';
+import { stripEmphasis } from './student-email';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Notification-bell wording, per language (built server-side from the
@@ -1884,10 +1885,10 @@ export class ThesisStudentsService {
         title: announcement.urgent
           ? `${copy.urgentPrefix} · ${announcement.title}`
           : announcement.title,
-        message:
-          announcement.body.length > 200
-            ? `${announcement.body.slice(0, 200)}…`
-            : announcement.body,
+        message: (() => {
+          const plain = stripEmphasis(announcement.body);
+          return plain.length > 200 ? `${plain.slice(0, 200)}…` : plain;
+        })(),
         occurredAt: announcement.createdAt.toISOString(),
         link: '/dashboard-mahasiswa',
       })),

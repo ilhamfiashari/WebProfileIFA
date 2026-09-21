@@ -23,19 +23,66 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+/**
+ * A tiny, safe subset of Markdown: **bold**, *italic* and [label](https://url).
+ * The text is HTML-escaped first, so nothing the author types can become
+ * markup other than these three constructs; links must be http(s).
+ */
 function emphasise(value: string): string {
-  return escapeHtml(value).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  return escapeHtml(value)
+    .replace(
+      /\[([^\]]+?)\]\((https?:\/\/[^\s)]+)\)/g,
+      '<a href="$2" style="color:#2563eb">$1</a>',
+    )
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(?!\s)(.+?)(?<!\s)\*/g, '<em>$1</em>');
 }
 
-function stripEmphasis(value: string): string {
-  return value.replace(/\*\*(.+?)\*\*/g, '$1');
+/** The plain-text twin: the markers go, links keep their address. */
+export function stripEmphasis(value: string): string {
+  return value
+    .replace(/\[([^\]]+?)\]\((https?:\/\/[^\s)]+)\)/g, '$1 ($2)')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/\*(?!\s)(.+?)(?<!\s)\*/g, '$1');
 }
+
+const BULLET = /^-\s+/;
+const NUMBERED = /^\d+[.)]\s+/;
 
 /**
- * One renderer for every student-facing email, so the two languages can never
- * drift in layout — only the copy differs. Values inserted into the copy are
- * escaped for HTML here, not at each call site.
+ * Consecutive "- item" (or "1. item") paragraphs become one list; the rest
+ * stay paragraphs.
  */
+function renderParagraphs(paragraphs: string[]): string {
+  const html: string[] = [];
+  let items: string[] = [];
+  let tag: 'ul' | 'ol' = 'ul';
+  const flush = () => {
+    if (items.length === 0) return;
+    html.push(
+      `<${tag} style="margin:8px 0 8px 20px;padding:0">${items.map((item) => `<li>${emphasise(item)}</li>`).join('')}</${tag}>`,
+    );
+    items = [];
+  };
+  for (const paragraph of paragraphs) {
+    const kind = BULLET.test(paragraph)
+      ? 'ul'
+      : NUMBERED.test(paragraph)
+        ? 'ol'
+        : null;
+    if (kind) {
+      if (kind !== tag) flush();
+      tag = kind;
+      items.push(paragraph.replace(kind === 'ul' ? BULLET : NUMBERED, ''));
+    } else {
+      flush();
+      html.push(`<p>${emphasise(paragraph)}</p>`);
+    }
+  }
+  flush();
+  return html.join('\n');
+}
+
 export function renderEmail(spec: EmailSpec): {
   subject: string;
   text: string;
@@ -64,7 +111,7 @@ export function renderEmail(spec: EmailSpec): {
       ${EMAIL_LOGO_HTML}
       <h2 style="margin-bottom:8px">${escapeHtml(spec.heading)}</h2>
       <p>${escapeHtml(spec.greeting)}</p>
-      ${spec.paragraphs.map((paragraph) => `<p>${emphasise(paragraph)}</p>`).join('\n')}
+      ${renderParagraphs(spec.paragraphs)}
       ${(spec.details ?? [])
         .map(
           ([label, value]) =>
