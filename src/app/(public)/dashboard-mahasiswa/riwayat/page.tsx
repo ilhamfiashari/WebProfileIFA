@@ -13,6 +13,7 @@ import { getCurrentUser } from "@/lib/userSession";
 import {
   getMyBookings,
   getMyDocuments,
+  getMyRevisions,
   getMyThesisProfile,
   getMyThesisProgress,
 } from "@/utils/api";
@@ -91,11 +92,12 @@ export default async function RiwayatBimbinganPage() {
   const user = await getCurrentUser();
   if (!user) return null;
 
-  const [{ profile }, progress, bookings, documents] = await Promise.all([
+  const [{ profile }, progress, bookings, documents, revisions] = await Promise.all([
     getMyThesisProfile(user.email),
     getMyThesisProgress(user.email),
     getMyBookings(user.email),
     getMyDocuments(user.email),
+    getMyRevisions(user.email),
   ]);
   if (!profile) return null;
 
@@ -209,7 +211,7 @@ export default async function RiwayatBimbinganPage() {
 
           <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
             <h2 className="font-heading text-lg text-foreground">{t("Riwayat")}</h2>
-            <ThesisProgressList items={progress} bookedDates={bookedDates} />
+            <ThesisProgressList items={progress} bookedDates={bookedDates} revisions={revisions} />
           </div>
 
           <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">

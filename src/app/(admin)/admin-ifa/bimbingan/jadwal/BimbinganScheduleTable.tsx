@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import Badge from "@/components/ui/badge/Badge";
+import { EyeIcon } from "@/icons";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import type { AdminBimbinganBooking } from "@/lib/adminApi";
 import { useMemo, useState } from "react";
@@ -130,6 +132,9 @@ export function BimbinganScheduleTable({
                 <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
                   Riwayat
                 </TableCell>
+                <TableCell isHeader className="px-5 py-3 text-right text-xs text-gray-500">
+                  Aksi
+                </TableCell>
               </TableRow>
             </TableHeader>
             <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
@@ -157,7 +162,12 @@ export function BimbinganScheduleTable({
                       {item.startTime} - {item.endTime}
                     </TableCell>
                     <TableCell className="px-5 py-4 text-sm font-medium text-gray-800 dark:text-white/90">
-                      {item.studentName}
+                      <Link
+                        href={`/admin-ifa/bimbingan/${encodeURIComponent(item.studentId)}/riwayat`}
+                        className="hover:text-brand-600 hover:underline"
+                      >
+                        {item.studentName}
+                      </Link>
                     </TableCell>
                     <TableCell className="whitespace-nowrap px-5 py-4 text-sm text-gray-500">
                       Ke-{item.order}
@@ -173,6 +183,16 @@ export function BimbinganScheduleTable({
                       <Badge size="sm" color={item.progressSubmitted ? "success" : "warning"}>
                         {item.progressSubmitted ? "Sudah" : "Belum"}
                       </Badge>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap px-5 py-4 text-right">
+                      <Link
+                        href={`/admin-ifa/bimbingan/${encodeURIComponent(item.studentId)}/riwayat`}
+                        className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-white/5"
+                        title="Lihat riwayat bimbingan dan dokumen mahasiswa"
+                      >
+                        <EyeIcon className="size-4" />
+                        Lihat
+                      </Link>
                     </TableCell>
                   </TableRow>
                 );

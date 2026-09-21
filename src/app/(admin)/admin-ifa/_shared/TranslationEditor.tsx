@@ -21,7 +21,16 @@ type LanguageCode = (typeof LANGUAGES)[number]["code"];
  * original. Whatever is left empty falls back to the original text on the
  * public site, so a partial translation is fine.
  */
-export function TranslationEditor({ entity, id }: { entity: string; id: string }) {
+export function TranslationEditor({
+  entity,
+  id,
+  wide = false,
+}: {
+  entity: string;
+  id: string;
+  /** Fill the available width instead of the narrow form width. */
+  wide?: boolean;
+}) {
   const fields = TRANSLATABLE_FIELDS[entity] ?? [];
   const [language, setLanguage] = useState<LanguageCode>("en");
   const [values, setValues] = useState<Record<string, string>>({});
@@ -80,7 +89,15 @@ export function TranslationEditor({ entity, id }: { entity: string; id: string }
   if (fields.length === 0) return null;
 
   return (
-    <section className="flex w-full max-w-2xl flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
+    <section
+      // Pressing Enter in a field must never submit a form this sits inside.
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && (event.target as HTMLElement).tagName === "INPUT") {
+          event.preventDefault();
+        }
+      }}
+      className={`flex w-full flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3 ${wide ? "" : "max-w-2xl"}`}
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-gray-800 dark:text-white/90">Translation</h2>

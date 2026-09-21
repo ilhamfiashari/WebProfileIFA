@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { type Locale, intlTag } from "@/i18n/config";
 import { useRef, useState } from "react";
 
-import type { MyThesisProgress } from "@/utils/api";
+import type { MyRevisionRequest, MyThesisProgress } from "@/utils/api";
 import { buttonVariants } from "../../_components/ui/button";
 import { StatusBadge } from "../_components/StatusBadge";
 import { useLocale, useT } from "@/i18n/client";
@@ -24,9 +24,11 @@ function formatDate(locale: Locale, value: string) {
 export function ThesisProgressList({
   items,
   bookedDates,
+  revisions = [],
 }: {
   items: MyThesisProgress[];
   bookedDates: string[];
+  revisions?: MyRevisionRequest[];
 }) {
   const t = useT();
   const locale = useLocale();
@@ -41,6 +43,11 @@ export function ThesisProgressList({
   const [editDriveLink, setEditDriveLink] = useState("");
   const [removeExistingFile, setRemoveExistingFile] = useState(false);
   const [selectedFileName, setSelectedFileName] = useState("");
+  // Revision request form: only for entries the supervisor already reviewed.
+  const [revisingId, setRevisingId] = useState<string | null>(null);
+  const [revNotes, setRevNotes] = useState("");
+  const [revLink, setRevLink] = useState("");
+  const [revReason, setRevReason] = useState("");
 
   // Oldest first, so "Bimbingan 1" really is the first session and the
   // tabs read chronologically left to right.
@@ -54,6 +61,12 @@ export function ThesisProgressList({
   }
 
   const entry = ordered[Math.min(activeIndex, ordered.length - 1)];
+  // Requests come newest first: the first one for this entry is the latest.
+  const latestRevision = revisions.find((request) => request.thesisProgressId === entry.id);
+  const pendingRevision = latestRevision?.status === "Menunggu" ? latestRevision : undefined;
+  const lateExpired = Boolean(
+    entry.lateFillUntil && new Date(entry.lateFillUntil).getTime() <= Date.now(),
+  );
 
   const startEdit = (target: MyThesisProgress) => {
     setEditingId(target.id);
@@ -99,6 +112,76 @@ export function ThesisProgressList({
       setErrorFor((current) => ({
         ...current,
         [target.id]: caught instanceof Error ? caught.message : t("Progress gagal diperbarui."),
+      }));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const startRevision = (target: MyThesisProgress) => {
+    setRevisingId(target.id);
+    setRevNotes(target.notes || "");
+    setRevLink(target.driveLink || "");
+    setRevReason("");
+    setErrorFor((current) => ({ ...current, [target.id]: "" }));
+  };
+
+  const handleRevisionSubmit = async (target: MyThesisProgress) => {
+    const notes = revNotes.trim();
+    const link = revLink.trim();
+    if (revReason.trim().length < 5) {
+      setErrorFor((current) => ({ ...current, [target.id]: t("Tulis alasan revisi.") }));
+      return;
+    }
+    if (notes === (target.notes ?? "") && link === (target.driveLink ?? "")) {
+      setErrorFor((current) => ({
+        ...current,
+        [target.id]: t("Ubah catatan atau link Drive terlebih dulu."),
+      }));
+      return;
+    }
+
+    setBusyId(target.id);
+    setErrorFor((current) => ({ ...current, [target.id]: "" }));
+    try {
+      const response = await fetch(`/api/thesis-progress/${target.id}/revision`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notes, driveLink: link, reason: revReason.trim() }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message = Array.isArray(data?.message) ? data.message[0] : data?.message;
+        throw new Error(t(message || "Permintaan revisi gagal dikirim."));
+      }
+      setRevisingId(null);
+      router.refresh();
+    } catch (caught) {
+      setErrorFor((current) => ({
+        ...current,
+        [target.id]:
+          caught instanceof Error ? caught.message : t("Permintaan revisi gagal dikirim."),
+      }));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleRevisionCancel = async (request: MyRevisionRequest) => {
+    if (!window.confirm(t("Batalkan permintaan revisi ini?"))) return;
+    setBusyId(request.thesisProgressId);
+    try {
+      const response = await fetch(`/api/thesis-progress/revisions/${request.id}`, {
+        method: "DELETE",
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(t(data?.message || "Permintaan revisi gagal dibatalkan."));
+      router.refresh();
+    } catch (caught) {
+      setErrorFor((current) => ({
+        ...current,
+        [request.thesisProgressId]:
+          caught instanceof Error ? caught.message : t("Permintaan revisi gagal dibatalkan."),
       }));
     } finally {
       setBusyId(null);
@@ -299,7 +382,18 @@ export function ThesisProgressList({
               </div>
               <div className="flex shrink-0 gap-3">
                 {entry.dosenNotes ? (
-                  <span className="text-xs text-muted-foreground">{t("Sudah direview")}</span>
+                  <>
+                    <span className="text-xs text-muted-foreground">{t("Sudah direview")}</span>
+                    {!pendingRevision && !lateExpired && revisingId !== entry.id && (
+                      <button
+                        type="button"
+                        onClick={() => startRevision(entry)}
+                        className="text-xs font-semibold text-primary hover:underline"
+                      >
+                        {t("Ajukan revisi")}
+                      </button>
+                    )}
+                  </>
                 ) : entry.lateFillUntil && new Date(entry.lateFillUntil).getTime() <= Date.now() ? (
                   <span className="text-xs text-muted-foreground">{t("Terkunci")}</span>
                 ) : (
@@ -348,6 +442,109 @@ export function ThesisProgressList({
               <div className="mt-2 rounded-lg bg-muted/60 p-2 text-xs text-muted-foreground">
                 <span className="font-semibold text-foreground">{t("Catatan dosen:")} </span>
                 {entry.dosenNotes}
+              </div>
+            )}
+            {pendingRevision && (
+              <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-200">
+                <p className="font-semibold">{t("Revisi menunggu persetujuan dosen")}</p>
+                <p className="mt-1">
+                  {t("Alasan:")} {pendingRevision.reason}
+                </p>
+                {pendingRevision.proposedNotes !== null && (
+                  <p className="mt-1 break-words">
+                    {t("Catatan baru:")} {pendingRevision.proposedNotes || "—"}
+                  </p>
+                )}
+                {pendingRevision.proposedDriveLink !== null && (
+                  <p className="mt-1 break-all">
+                    {t("Link baru:")} {pendingRevision.proposedDriveLink}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleRevisionCancel(pendingRevision)}
+                  disabled={busyId === entry.id}
+                  className="mt-2 font-semibold text-red-600 hover:underline disabled:opacity-50"
+                >
+                  {t("Batalkan permintaan")}
+                </button>
+              </div>
+            )}
+            {latestRevision &&
+              latestRevision.status !== "Menunggu" &&
+              latestRevision.status !== "Dibatalkan" && (
+                <p
+                  className={`mt-2 text-xs font-medium ${
+                    latestRevision.status === "Disetujui" ? "text-emerald-600" : "text-red-600"
+                  }`}
+                >
+                  {latestRevision.status === "Disetujui"
+                    ? t("Revisi disetujui dosen.")
+                    : t("Revisi ditolak dosen.")}
+                  {latestRevision.dosenNotes ? ` ${latestRevision.dosenNotes}` : ""}
+                </p>
+              )}
+            {revisingId === entry.id && (
+              <div className="mt-3 flex flex-col gap-3 rounded-lg border border-border p-3">
+                <p className="text-xs text-muted-foreground">
+                  {t(
+                    "Riwayat ini sudah ditinjau dosen. Perubahan baru berlaku setelah disetujui dosen pembimbing.",
+                  )}
+                </p>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                    {t("Link Google Drive")}
+                  </label>
+                  <input
+                    type="url"
+                    value={revLink}
+                    onChange={(event) => setRevLink(event.target.value)}
+                    placeholder={t("https://drive.google.com/...")}
+                    className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                    {t("Topik / catatan")}
+                  </label>
+                  <textarea
+                    value={revNotes}
+                    onChange={(event) => setRevNotes(event.target.value)}
+                    rows={3}
+                    maxLength={2000}
+                    className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                    {t("Alasan revisi")}
+                  </label>
+                  <textarea
+                    value={revReason}
+                    onChange={(event) => setRevReason(event.target.value)}
+                    rows={2}
+                    maxLength={1000}
+                    placeholder={t("Contoh: link Drive sebelumnya salah")}
+                    className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleRevisionSubmit(entry)}
+                    disabled={busyId === entry.id}
+                    className={buttonVariants({ size: "sm" })}
+                  >
+                    {busyId === entry.id ? t("Mengirim…") : t("Kirim permintaan revisi")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRevisingId(null)}
+                    className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted"
+                  >
+                    {t("Batal")}
+                  </button>
+                </div>
               </div>
             )}
             {successFor[entry.id] && (

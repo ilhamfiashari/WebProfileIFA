@@ -538,6 +538,33 @@ export async function getMyThesisProgress(email: string): Promise<MyThesisProgre
   }
 }
 
+export type MyRevisionRequest = {
+  id: string;
+  thesisProgressId: string;
+  proposedNotes: string | null;
+  proposedDriveLink: string | null;
+  reason: string;
+  status: "Menunggu" | "Disetujui" | "Ditolak" | "Dibatalkan";
+  dosenNotes: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+};
+
+/** This student's revision requests, newest first. */
+export async function getMyRevisions(email: string): Promise<MyRevisionRequest[]> {
+  try {
+    const res = await fetch(
+      `${API_URL}/thesis-students/me/revisions?email=${encodeURIComponent(email)}`,
+      { cache: "no-store" },
+    );
+    if (!res.ok) return [];
+    return (await res.json()) as MyRevisionRequest[];
+  } catch (error) {
+    console.error("Failed to fetch revision requests:", error);
+    return [];
+  }
+}
+
 export type MyAnnouncement = {
   id: string;
   title: string;

@@ -6,7 +6,10 @@ import TextArea from "@/components/form/input/TextArea";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-export function StudentNotesCard({ studentId, notes }: { studentId: string; notes: string | null }) {
+export function StudentNotesCard({
+  studentId,
+  notes,
+}: { studentId: string; notes: string | null }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(notes || "");

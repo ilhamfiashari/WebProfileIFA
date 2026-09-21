@@ -121,10 +121,13 @@ export function PostForm({
   heading,
   initial,
   originalSlug,
+  belowMain,
 }: {
   heading: string;
   initial?: Partial<PostFormInitial>;
   originalSlug?: string;
+  /** Rendered under the main card, in the same column. */
+  belowMain?: React.ReactNode;
 }) {
   const router = useRouter();
   const isEdit = Boolean(originalSlug);
@@ -281,7 +284,12 @@ export function PostForm({
               Mobile
             </button>
           </div>
-          <Button type="button" size="sm" variant="outline" onClick={() => setPreviewOpen((v) => !v)}>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => setPreviewOpen((v) => !v)}
+          >
             {previewOpen ? "Tutup Preview" : "Preview"}
           </Button>
           <Button
@@ -297,107 +305,119 @@ export function PostForm({
 
       {error && <Alert variant="error" title="Something went wrong" message={error} />}
 
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
-        <div className="flex flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
-          <div>
-            <Label htmlFor="post-title">Judul Post</Label>
-            <Input
-              id="post-title"
-              value={values.title}
-              onChange={(e) => handleTitleChange(e.target.value)}
-              required
-            />
-          </div>
-          <div>
-            <Label htmlFor="post-slug">Slug</Label>
-            <Input
-              id="post-slug"
-              value={values.slug}
-              onChange={(e) => {
-                setSlugTouched(true);
-                set("slug", slugify(e.target.value));
-              }}
-              hint="Digunakan pada URL — mengubahnya mengubah tautan yang sudah dipublikasikan."
-              required
-            />
-          </div>
-          <div>
-            <Label htmlFor="post-summary">Ringkasan Singkat</Label>
-            <TextArea
-              rows={2}
-              value={values.summary}
-              onChange={(value) => set("summary", value.slice(0, 300))}
-              hint={`${values.summary.length}/300`}
-            />
-          </div>
-
-          {previewOpen ? (
-            <div
-              className={`mx-auto w-full rounded-lg border border-gray-200 p-4 dark:border-gray-800 ${
-                previewWidth === "mobile" ? "max-w-sm" : ""
-              }`}
-            >
-              {values.image && (
-                // eslint-disable-next-line @next/next/no-img-element -- admin-only draft preview
-                <img src={values.image} alt="" className="mb-4 w-full rounded-lg object-cover" />
-              )}
-              <h2 className="mb-2 text-2xl font-bold text-gray-800 dark:text-white/90">
-                {values.title || "Judul postingan"}
-              </h2>
-              <p className="mb-4 text-gray-500 dark:text-gray-400">{values.summary}</p>
-              <div className="text-sm text-gray-700 dark:text-gray-300">
-                <CustomMDX source={values.content} />
-              </div>
+      <form
+        onSubmit={handleSubmit}
+        className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_320px]"
+      >
+        <div className="flex min-w-0 flex-col gap-6">
+          <div className="flex flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
+            <div>
+              <Label htmlFor="post-title">Judul Post</Label>
+              <Input
+                id="post-title"
+                value={values.title}
+                onChange={(e) => handleTitleChange(e.target.value)}
+                required
+              />
             </div>
-          ) : (
-            <>
-              <div>
-                <ImageUploadField
-                  id="post-image"
-                  label="Featured Image"
-                  value={values.image}
-                  onChange={(url) => set("image", url)}
-                />
-                <button
-                  type="button"
-                  onClick={() => setMediaPickerOpen(true)}
-                  className="mt-2 text-sm font-medium text-brand-500 hover:text-brand-600"
-                >
-                  Pilih dari Media
-                </button>
-              </div>
+            <div>
+              <Label htmlFor="post-slug">Slug</Label>
+              <Input
+                id="post-slug"
+                value={values.slug}
+                onChange={(e) => {
+                  setSlugTouched(true);
+                  set("slug", slugify(e.target.value));
+                }}
+                hint="Digunakan pada URL — mengubahnya mengubah tautan yang sudah dipublikasikan."
+                required
+              />
+            </div>
+            <div>
+              <Label htmlFor="post-summary">Ringkasan Singkat</Label>
+              <TextArea
+                rows={2}
+                value={values.summary}
+                onChange={(value) => set("summary", value.slice(0, 300))}
+                hint={`${values.summary.length}/300`}
+              />
+            </div>
 
-              <div>
-                <Label htmlFor="post-content">Konten Post</Label>
-                <RichTextEditor
-                  id="post-content"
-                  value={values.content}
-                  onChange={(markdown) => set("content", markdown)}
-                />
-              </div>
-            </>
-          )}
-
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex gap-3">
-              <Button type="submit" size="sm" loading={submitting}>
-                {isEdit ? "Save changes" : "Create"}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => router.push("/admin-ifa/posts")}
+            {previewOpen ? (
+              <div
+                className={`mx-auto w-full rounded-lg border border-gray-200 p-4 dark:border-gray-800 ${
+                  previewWidth === "mobile" ? "max-w-sm" : ""
+                }`}
               >
-                Cancel
-              </Button>
-            </div>
-            {isEdit && (
-              <Button type="button" variant="danger" size="sm" onClick={handleDelete} loading={deleting}>
-                Delete
-              </Button>
+                {values.image && (
+                  // eslint-disable-next-line @next/next/no-img-element -- admin-only draft preview
+                  <img src={values.image} alt="" className="mb-4 w-full rounded-lg object-cover" />
+                )}
+                <h2 className="mb-2 text-2xl font-bold text-gray-800 dark:text-white/90">
+                  {values.title || "Judul postingan"}
+                </h2>
+                <p className="mb-4 text-gray-500 dark:text-gray-400">{values.summary}</p>
+                <div className="text-sm text-gray-700 dark:text-gray-300">
+                  <CustomMDX source={values.content} />
+                </div>
+              </div>
+            ) : (
+              <>
+                <div>
+                  <ImageUploadField
+                    id="post-image"
+                    label="Featured Image"
+                    value={values.image}
+                    onChange={(url) => set("image", url)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setMediaPickerOpen(true)}
+                    className="mt-2 text-sm font-medium text-brand-500 hover:text-brand-600"
+                  >
+                    Pilih dari Media
+                  </button>
+                </div>
+
+                <div>
+                  <Label htmlFor="post-content">Konten Post</Label>
+                  <RichTextEditor
+                    id="post-content"
+                    value={values.content}
+                    onChange={(markdown) => set("content", markdown)}
+                  />
+                </div>
+              </>
             )}
+
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex gap-3">
+                <Button type="submit" size="sm" loading={submitting}>
+                  {isEdit ? "Save changes" : "Create"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => router.push("/admin-ifa/posts")}
+                >
+                  Cancel
+                </Button>
+              </div>
+              {isEdit && (
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  onClick={handleDelete}
+                  loading={deleting}
+                >
+                  Delete
+                </Button>
+              )}
+            </div>
           </div>
+          {belowMain}
         </div>
 
         <div className="flex flex-col gap-5">
@@ -408,7 +428,11 @@ export function PostForm({
             <div className="flex flex-col gap-3">
               {(
                 [
-                  { value: "draft", label: "Draft", hint: "Disimpan sebagai draft dan belum dipublikasikan." },
+                  {
+                    value: "draft",
+                    label: "Draft",
+                    hint: "Disimpan sebagai draft dan belum dipublikasikan.",
+                  },
                   { value: "scheduled", label: "Scheduled", hint: "Jadwalkan waktu publikasi." },
                   { value: "published", label: "Published", hint: "Langsung dipublikasikan." },
                 ] as const
@@ -433,7 +457,9 @@ export function PostForm({
           </div>
 
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
-            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">Kategori</h3>
+            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
+              Kategori
+            </h3>
             {categoryOptions.length === 0 ? (
               <p className="text-sm text-gray-400">
                 Belum ada kategori — buat di halaman{" "}
@@ -501,7 +527,9 @@ export function PostForm({
           </div>
 
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
-            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">SEO Settings</h3>
+            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
+              SEO Settings
+            </h3>
             <div className="flex flex-col gap-3">
               <div>
                 <Label htmlFor="post-seo-title">SEO Title</Label>
@@ -530,7 +558,9 @@ export function PostForm({
           </div>
 
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
-            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">Aksi Cepat</h3>
+            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
+              Aksi Cepat
+            </h3>
             <Button
               type="button"
               size="sm"

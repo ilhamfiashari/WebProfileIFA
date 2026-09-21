@@ -76,4 +76,38 @@ export const RIWAYAT: Record<string, string> = {
   Tips: "Tips",
   "Agar proses bimbingan berjalan lebih efektif.": "To make supervision more effective.",
   "dokumen terkait bimbingan": "documents linked to supervision",
+  "Tulis alasan revisi.": "Write the reason for the revision.",
+  "Ubah catatan atau link Drive terlebih dulu.": "Change the notes or the Drive link first.",
+  "Permintaan revisi gagal dikirim.": "Couldn't send the revision request.",
+  "Batalkan permintaan revisi ini?": "Cancel this revision request?",
+  "Permintaan revisi gagal dibatalkan.": "Couldn't cancel the revision request.",
+  "Ajukan revisi": "Request revision",
+  "Revisi menunggu persetujuan dosen": "Revision waiting for your supervisor's approval",
+  "Alasan:": "Reason:",
+  "Catatan baru:": "New notes:",
+  "Link baru:": "New link:",
+  "Batalkan permintaan": "Cancel request",
+  "Revisi disetujui dosen.": "Revision approved by your supervisor.",
+  "Revisi ditolak dosen.": "Revision declined by your supervisor.",
+  "Riwayat ini sudah ditinjau dosen. Perubahan baru berlaku setelah disetujui dosen pembimbing.":
+    "Your supervisor has already reviewed this entry. Changes only take effect once your supervisor approves them.",
+  "Alasan revisi": "Reason for the revision",
+  "Contoh: link Drive sebelumnya salah": "Example: the earlier Drive link was wrong",
+  "Kirim permintaan revisi": "Send revision request",
+  // Backend messages
+  "Riwayat bimbingan tidak ditemukan.": "Supervision history entry not found.",
+  "Riwayat ini belum ditinjau dosen, jadi masih bisa kamu ubah langsung.":
+    "Your supervisor hasn't reviewed this entry yet, so you can still edit it directly.",
+  "Batas waktu 24 jam untuk melengkapi riwayat terlambat ini sudah lewat, jadi tidak bisa direvisi.":
+    "The 24-hour deadline to complete this late history has passed, so it can't be revised.",
+  "Isi perubahan yang kamu minta: catatan atau link Drive yang baru.":
+    "Enter the change you want: the new notes or Drive link.",
+  "Masih ada permintaan revisi yang menunggu persetujuan untuk riwayat ini.":
+    "There is already a revision request waiting for approval for this entry.",
+  "Permintaan revisi tidak ditemukan atau sudah diproses.":
+    "Revision request not found or already processed.",
+  "Login dulu dengan Gmail untuk mengajukan revisi.":
+    "Log in with Gmail first to request a revision.",
+  "Login dulu dengan Gmail untuk membatalkan permintaan revisi.":
+    "Log in with Gmail first to cancel a revision request.",
 };

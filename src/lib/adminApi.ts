@@ -330,6 +330,32 @@ export function getCertificationAny(token: string, id: string) {
   return adminGet<AdminCertification>(token, `/certifications/admin/${encodeURIComponent(id)}`);
 }
 
+export type AdminRevisionRequest = {
+  id: string;
+  thesisProgressId: string;
+  proposedNotes: string | null;
+  proposedDriveLink: string | null;
+  reason: string;
+  status: "Menunggu" | "Disetujui" | "Ditolak" | "Dibatalkan";
+  dosenNotes: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+  progress: {
+    id: string;
+    date: string;
+    notes: string | null;
+    driveLink: string | null;
+    status: string;
+  };
+};
+
+export function listRevisionRequestsForAdmin(token: string, studentId: string) {
+  return adminGet<AdminRevisionRequest[]>(
+    token,
+    `/thesis-students/${encodeURIComponent(studentId)}/revisions`,
+  ).then((r) => r ?? []);
+}
+
 export type AdminAnnouncement = {
   id: string;
   title: string;
@@ -443,6 +469,7 @@ export function listThesisProgressForAdmin(token: string, studentId: string) {
 
 export type AdminBimbinganBooking = {
   bookingId: string;
+  studentId: string;
   date: string;
   startTime: string;
   endTime: string;

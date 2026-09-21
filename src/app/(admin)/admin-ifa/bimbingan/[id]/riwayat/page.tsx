@@ -1,5 +1,6 @@
 import {
   getThesisStudentAny,
+  listRevisionRequestsForAdmin,
   listStudentBookingsForAdmin,
   listThesisDocumentsForAdmin,
   listThesisProgressForAdmin,
@@ -10,6 +11,7 @@ import { notFound, redirect } from "next/navigation";
 import { DocumentReviewList } from "./DocumentReviewList";
 import { LateFillCard } from "./LateFillCard";
 import { ProgressReviewTable } from "./ProgressReviewTable";
+import { RevisionRequestsCard } from "./RevisionRequestsCard";
 import { StudentNotesCard } from "./StudentNotesCard";
 
 const CHAPTERS = [
@@ -44,11 +46,12 @@ export default async function ThesisStudentRiwayatPage({
   const token = await getAdminToken();
   if (!token) redirect("/login-admin-ifa");
 
-  const [student, progress, documents, bookings] = await Promise.all([
+  const [student, progress, documents, bookings, revisions] = await Promise.all([
     getThesisStudentAny(token, id),
     listThesisProgressForAdmin(token, id),
     listThesisDocumentsForAdmin(token, id),
     listStudentBookingsForAdmin(token, id),
+    listRevisionRequestsForAdmin(token, id),
   ]);
   if (!student) notFound();
 
@@ -103,6 +106,8 @@ export default async function ThesisStudentRiwayatPage({
       {missedBookings.length > 0 && (
         <LateFillCard studentName={student.name || student.nim} bookings={missedBookings} />
       )}
+
+      <RevisionRequestsCard studentName={student.name || student.nim} requests={revisions} />
 
       <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
         <h2 className="text-base font-semibold text-gray-800 dark:text-white/90">

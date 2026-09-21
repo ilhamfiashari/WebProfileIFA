@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import Badge from "@/components/ui/badge/Badge";
-import { PencilIcon, TrashBinIcon } from "@/icons";
+import { EyeIcon, PencilIcon, TrashBinIcon } from "@/icons";
 import {
   AdminTableEmptyRow,
   AdminTablePagination,
@@ -141,6 +141,19 @@ export function ContentTable({ kind, items }: { kind: "posts" | "projects"; item
                 </TableCell>
                 <TableCell className="px-5 py-4">
                   <div className="flex items-center justify-end gap-1">
+                    {item.published && (
+                      <a
+                        href={
+                          kind === "posts" ? `/blogs/${encodeURIComponent(item.slug)}` : "/projects"
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5"
+                        title="View on the site"
+                      >
+                        <EyeIcon className="size-4" />
+                      </a>
+                    )}
                     <Link
                       href={`/admin-ifa/${kind}/${encodeURIComponent(item.slug)}/edit`}
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5"

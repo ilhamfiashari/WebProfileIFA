@@ -30,7 +30,8 @@ type NotificationItem = {
     | "feedback_status_changed"
     | "document_reviewed"
     | "schedule_available"
-    | "announcement";
+    | "announcement"
+    | "revision_decided";
   title: string;
   message: string | null;
   occurredAt: string;
