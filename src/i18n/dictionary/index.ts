@@ -1,5 +1,6 @@
 import { ACTIVITY } from "./activity";
 import { ADMIN_EN } from "./admin";
+import { ANNOUNCEMENTS } from "./announcements";
 import { CALENDAR } from "./calendar";
 import { COMMON } from "./common";
 import { DASHBOARD } from "./dashboard";
@@ -40,6 +41,7 @@ export const EN: Record<string, string> = {
   ...ACTIVITY,
   ...SECURITY,
   ...MEDIA,
+  ...ANNOUNCEMENTS,
 };
 
 // Public site: English source sentences -> Indonesian.

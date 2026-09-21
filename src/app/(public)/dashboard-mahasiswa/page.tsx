@@ -1,9 +1,23 @@
+import { type Locale, intlTag } from "@/i18n/config";
+import { getT } from "@/i18n/server";
+import { msg } from "@/i18n/translate";
+import { getPublicCalendarEvents } from "@/lib/google-calendar";
+import { RichText } from "@/lib/rich-text";
+import { getCurrentUser } from "@/lib/userSession";
+import {
+  getMyAnnouncements,
+  getMyBookings,
+  getMyPlagiarismCheck,
+  getMyThesisProfile,
+  getMyThesisProgress,
+  getScheduleEvents,
+} from "@/utils/api";
 import {
   BookOpen,
   CalendarClock,
   CheckCircle2,
-  Clock,
   ClipboardList,
+  Clock,
   Download,
   Eye,
   FileText,
@@ -14,19 +28,6 @@ import {
   UploadCloud,
 } from "lucide-react";
 import Link from "next/link";
-import { getPublicCalendarEvents } from "@/lib/google-calendar";
-import { type Locale, intlTag } from "@/i18n/config";
-import { getT } from "@/i18n/server";
-import { msg } from "@/i18n/translate";
-import { getCurrentUser } from "@/lib/userSession";
-import {
-  getMyAnnouncements,
-  getMyBookings,
-  getMyPlagiarismCheck,
-  getMyThesisProfile,
-  getMyThesisProgress,
-  getScheduleEvents,
-} from "@/utils/api";
 import MonthlyCalendar from "../_components/calendar/monthly-calendar";
 import { CancelBookingButton } from "./_components/CancelBookingButton";
 import { StatusBadge } from "./_components/StatusBadge";
@@ -228,9 +229,7 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
                     timeZone: "Asia/Jakarta",
                   }).format(new Date(announcement.createdAt))}
                 </p>
-                <p className="mt-2 whitespace-pre-line text-sm text-foreground">
-                  {announcement.body}
-                </p>
+                <RichText text={announcement.body} className="mt-2 text-sm text-foreground" />
               </li>
             ))}
           </ul>

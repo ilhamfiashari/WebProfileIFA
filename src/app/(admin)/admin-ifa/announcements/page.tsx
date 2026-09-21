@@ -1,9 +1,11 @@
-import { getAdminToken } from "@/lib/adminAuth";
+import { getT } from "@/i18n/server";
 import { listAllThesisStudents, listAnnouncements } from "@/lib/adminApi";
-import { AnnouncementComposer } from "./AnnouncementComposer";
+import { getAdminToken } from "@/lib/adminAuth";
 import { AnnouncementHistory } from "./AnnouncementHistory";
+import { AnnouncementWorkspace } from "./AnnouncementWorkspace";
 
 export default async function AdminAnnouncementsPage() {
+  const { t } = await getT();
   const token = await getAdminToken();
   const [students, announcements] = await Promise.all([
     listAllThesisStudents(token!),
@@ -23,13 +25,16 @@ export default async function AdminAnnouncementsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">Pengumuman</h1>
+        <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
+          {t("Pengumuman")}
+        </h1>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          Kirim informasi ke mahasiswa bimbingan lewat email. Pengumuman juga muncul di lonceng
-          notifikasi dan halaman utama Dashboard Mahasiswa mereka.
+          {t(
+            "Kirim informasi ke mahasiswa bimbingan lewat email. Pengumuman juga muncul di lonceng notifikasi dan halaman utama Dashboard Mahasiswa mereka.",
+          )}
         </p>
       </div>
-      <AnnouncementComposer students={active} />
+      <AnnouncementWorkspace students={active} recent={announcements.slice(0, 4)} />
       <AnnouncementHistory announcements={announcements} />
     </div>
   );

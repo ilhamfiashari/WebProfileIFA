@@ -1,9 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import type { AdminAnnouncement } from "@/lib/adminApi";
 import Button from "@/components/ui/button/Button";
+import { useLocale, useT } from "@/i18n/client";
+import { intlTag } from "@/i18n/config";
+import { msg } from "@/i18n/translate";
+import type { AdminAnnouncement } from "@/lib/adminApi";
+import { RichText } from "@/lib/rich-text";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
 type Detail = {
   recipients: {
@@ -14,22 +18,22 @@ type Detail = {
 };
 
 const EMAIL_STATUS: Record<string, { label: string; className: string }> = {
-  sent: { label: "Terkirim", className: "text-success-600 dark:text-success-400" },
-  skipped: { label: "Dilewati", className: "text-gray-500" },
-  failed: { label: "Gagal", className: "text-error-600 dark:text-error-400" },
-  pending: { label: "Menunggu", className: "text-warning-600 dark:text-warning-400" },
+  sent: { label: msg("Terkirim"), className: "text-success-600 dark:text-success-400" },
+  skipped: { label: msg("Dilewati"), className: "text-gray-500" },
+  failed: { label: msg("Gagal"), className: "text-error-600 dark:text-error-400" },
+  pending: { label: msg("Menunggu"), className: "text-warning-600 dark:text-warning-400" },
 };
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("id-ID", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Asia/Jakarta",
-  }).format(new Date(value));
-}
-
 export function AnnouncementHistory({ announcements }: { announcements: AdminAnnouncement[] }) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
+  const formatDate = (value: string) =>
+    new Intl.DateTimeFormat(intlTag(locale), {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "Asia/Jakarta",
+    }).format(new Date(value));
   const [openId, setOpenId] = useState<string | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -50,7 +54,7 @@ export function AnnouncementHistory({ announcements }: { announcements: AdminAnn
       setDetail((await res.json()) as Detail);
     } catch {
       setDetail(null);
-      setError("Rincian penerima tidak bisa dimuat.");
+      setError(t("Rincian penerima tidak bisa dimuat."));
     }
   };
 
@@ -75,7 +79,7 @@ export function AnnouncementHistory({ announcements }: { announcements: AdminAnn
       if (!res.ok) throw new Error();
       router.refresh();
     } catch {
-      setError("Gagal mengirim ulang. Coba lagi.");
+      setError(t("Gagal mengirim ulang. Coba lagi."));
     } finally {
       setBusyId(null);
     }
@@ -84,7 +88,10 @@ export function AnnouncementHistory({ announcements }: { announcements: AdminAnn
   const remove = async (item: AdminAnnouncement) => {
     if (
       !window.confirm(
-        `Hapus pengumuman "${item.title}"? Pengumuman hilang dari dashboard mahasiswa, tapi email yang sudah terkirim tidak bisa ditarik.`,
+        t(
+          'Hapus pengumuman "{title}"? Pengumuman hilang dari dashboard mahasiswa, tapi email yang sudah terkirim tidak bisa ditarik.',
+          { title: item.title },
+        ),
       )
     ) {
       return;
@@ -98,19 +105,21 @@ export function AnnouncementHistory({ announcements }: { announcements: AdminAnn
       if (!res.ok) throw new Error();
       router.refresh();
     } catch {
-      setError("Gagal menghapus pengumuman.");
+      setError(t("Gagal menghapus pengumuman."));
     } finally {
       setBusyId(null);
     }
   };
 
   return (
-    <section className="flex w-full max-w-3xl flex-col gap-3">
-      <h2 className="text-lg font-semibold text-gray-800 dark:text-white/90">Riwayat pengumuman</h2>
+    <section id="riwayat-pengumuman" className="flex w-full scroll-mt-24 flex-col gap-3">
+      <h2 className="text-lg font-semibold text-gray-800 dark:text-white/90">
+        {t("Riwayat pengumuman")}
+      </h2>
       {error && <p className="text-sm text-error-600">{error}</p>}
       {announcements.length === 0 && (
         <p className="rounded-2xl border border-dashed border-gray-300 p-6 text-sm text-gray-500 dark:border-gray-700">
-          Belum ada pengumuman.
+          {t("Belum ada pengumuman.")}
         </p>
       )}
       {announcements.map((item) => {
@@ -125,15 +134,15 @@ export function AnnouncementHistory({ announcements }: { announcements: AdminAnn
                 <h3 className="font-medium text-gray-800 dark:text-white/90">
                   {item.urgent && (
                     <span className="mr-2 rounded-full bg-error-50 px-2 py-0.5 text-xs font-semibold text-error-600 dark:bg-error-500/15 dark:text-error-400">
-                      PENTING
+                      {t("PENTING")}
                     </span>
                   )}
                   {item.title}
                 </h3>
                 <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                   {formatDate(item.createdAt)} ·{" "}
-                  {item.audience === "all" ? "Semua mahasiswa aktif" : "Mahasiswa terpilih"} ·{" "}
-                  {item.recipientCount} penerima
+                  {item.audience === "all" ? t("Semua mahasiswa aktif") : t("Mahasiswa terpilih")} ·{" "}
+                  {t("{count} penerima", { count: item.recipientCount })}
                 </p>
               </div>
               <span
@@ -143,23 +152,29 @@ export function AnnouncementHistory({ announcements }: { announcements: AdminAnn
                     : "bg-success-50 text-success-600 dark:bg-success-500/15 dark:text-success-400"
                 }`}
               >
-                {item.status === "sending" ? "Mengirim…" : "Selesai dikirim"}
+                {item.status === "sending" ? t("Mengirim…") : t("Selesai dikirim")}
               </span>
             </div>
 
-            <p className="mt-3 whitespace-pre-line text-sm text-gray-600 dark:text-gray-300">
-              {item.body}
-            </p>
+            <RichText text={item.body} className="mt-3 text-sm text-gray-600 dark:text-gray-300" />
 
             <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
-              Email: {item.counts.sent} terkirim · {item.counts.skipped} dilewati (email
-              dinonaktifkan / tanpa alamat) · {item.counts.failed} gagal
-              {item.counts.pending > 0 ? ` · ${item.counts.pending} menunggu` : ""}
+              {t(
+                "Email: {sent} terkirim · {skipped} dilewati (email dinonaktifkan / tanpa alamat) · {failed} gagal",
+                {
+                  sent: item.counts.sent,
+                  skipped: item.counts.skipped,
+                  failed: item.counts.failed,
+                },
+              )}
+              {item.counts.pending > 0 && (
+                <> · {t("{count} menunggu", { count: item.counts.pending })}</>
+              )}
             </p>
 
             <div className="mt-3 flex flex-wrap gap-2">
               <Button size="sm" variant="outline" onClick={() => toggle(item.id)}>
-                {open ? "Sembunyikan penerima" : "Lihat penerima"}
+                {open ? t("Sembunyikan penerima") : t("Lihat penerima")}
               </Button>
               {item.counts.failed > 0 && (
                 <Button
@@ -168,7 +183,7 @@ export function AnnouncementHistory({ announcements }: { announcements: AdminAnn
                   loading={busyId === item.id}
                   onClick={() => retry(item.id)}
                 >
-                  Kirim ulang yang gagal
+                  {t("Kirim ulang yang gagal")}
                 </Button>
               )}
               <Button
@@ -177,13 +192,13 @@ export function AnnouncementHistory({ announcements }: { announcements: AdminAnn
                 loading={busyId === item.id}
                 onClick={() => remove(item)}
               >
-                Hapus
+                {t("Hapus")}
               </Button>
             </div>
 
             {open && (
               <ul className="mt-3 max-h-64 divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200 text-sm dark:divide-gray-800 dark:border-gray-700">
-                {!detail && <li className="p-3 text-gray-500">Memuat…</li>}
+                {!detail && <li className="p-3 text-gray-500">{t("Memuat…")}</li>}
                 {detail?.recipients.map((recipient) => {
                   const status = EMAIL_STATUS[recipient.emailStatus] ?? EMAIL_STATUS.pending;
                   return (
@@ -192,11 +207,11 @@ export function AnnouncementHistory({ announcements }: { announcements: AdminAnn
                       className="flex items-center justify-between gap-3 px-3 py-2"
                     >
                       <span className="min-w-0 truncate text-gray-800 dark:text-white/90">
-                        {recipient.student.name || "(tanpa nama)"}{" "}
+                        {recipient.student.name || t("(tanpa nama)")}{" "}
                         <span className="text-gray-500">· {recipient.student.nim}</span>
                       </span>
                       <span className={`shrink-0 text-xs font-medium ${status.className}`}>
-                        {status.label}
+                        {t(status.label)}
                       </span>
                     </li>
                   );
