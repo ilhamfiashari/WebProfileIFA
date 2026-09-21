@@ -1,15 +1,17 @@
 "use client";
 
 import type { MyPlagiarismCheck } from "@/utils/api";
+import { type Locale, intlTag } from "@/i18n/config";
 import { AlertTriangle, CheckCircle2, Info } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { buttonVariants } from "../../_components/ui/button";
+import { useLocale, useT } from "@/i18n/client";
 
 const MAX_FILE_BYTES = 1024 * 1024;
 
-function formatDateLabel(value: string) {
-  return new Intl.DateTimeFormat("id-ID", {
+function formatDateLabel(locale: Locale, value: string) {
+  return new Intl.DateTimeFormat(intlTag(locale), {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -19,6 +21,8 @@ function formatDateLabel(value: string) {
 }
 
 export function PlagiarismCheckForm({ existing }: { existing: MyPlagiarismCheck | null }) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [driveFolderLink, setDriveFolderLink] = useState(existing?.driveFolderLink ?? "");
@@ -34,11 +38,11 @@ export function PlagiarismCheckForm({ existing }: { existing: MyPlagiarismCheck 
     event.preventDefault();
     const file = fileInputRef.current?.files?.[0];
     if (!driveFolderLink.trim() || !examDate || (!file && !existing?.bapDocumentName)) {
-      setError("Semua field wajib diisi, termasuk dokumen BAP.");
+      setError(t("Semua field wajib diisi, termasuk dokumen BAP."));
       return;
     }
     if (file && file.size > MAX_FILE_BYTES) {
-      setError("Ukuran file BAP maksimal 1MB.");
+      setError(t("Ukuran file BAP maksimal 1MB."));
       return;
     }
     setSubmitting(true);
@@ -53,7 +57,7 @@ export function PlagiarismCheckForm({ existing }: { existing: MyPlagiarismCheck 
       const response = await fetch("/api/plagiarism-check", { method: "POST", body: formData });
       const data = await response.json().catch(() => null);
       if (!response.ok) {
-        throw new Error(data?.message || "Pengajuan gagal dikirim.");
+        throw new Error(t(data?.message || "Pengajuan gagal dikirim."));
       }
 
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -61,7 +65,7 @@ export function PlagiarismCheckForm({ existing }: { existing: MyPlagiarismCheck 
       setSuccess(true);
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Pengajuan gagal dikirim.");
+      setError(caught instanceof Error ? caught.message : t("Pengajuan gagal dikirim."));
     } finally {
       setSubmitting(false);
     }
@@ -73,24 +77,33 @@ export function PlagiarismCheckForm({ existing }: { existing: MyPlagiarismCheck 
         <div className="flex items-start gap-3 rounded-xl border border-emerald-300/50 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-100">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
-            Cek plagiarisme kamu sudah <strong>disetujui</strong> dosen pembimbing. Hubungi dosen
-            pembimbing jika ada perubahan yang diperlukan.
-            {existing?.dosenNotes ? ` Catatan dosen: ${existing.dosenNotes}` : ""}
+            {t("Cek plagiarisme kamu sudah")} <strong>{t("disetujui")}</strong>{" "}
+            {t("dosen pembimbing. Hubungi dosen pembimbing jika ada perubahan yang diperlukan.")}
+            {existing?.dosenNotes ? ` ${t("Catatan dosen:")} ${existing.dosenNotes}` : ""}
           </p>
         </div>
         <dl className="grid gap-3 text-sm">
           <div>
-            <dt className="text-xs font-medium text-muted-foreground">Link Folder Drive TA</dt>
+            <dt className="text-xs font-medium text-muted-foreground">
+              {t("Link Folder Drive TA")}
+            </dt>
             <dd className="text-foreground">{existing?.driveFolderLink}</dd>
           </div>
           <div>
-            <dt className="text-xs font-medium text-muted-foreground">Tanggal Sidang Akhir</dt>
-            <dd className="text-foreground">{existing && formatDateLabel(existing.examDate)}</dd>
+            <dt className="text-xs font-medium text-muted-foreground">
+              {t("Tanggal Sidang Akhir")}
+            </dt>
+            <dd className="text-foreground">
+              {existing && formatDateLabel(locale, existing.examDate)}
+            </dd>
           </div>
           <div>
-            <dt className="text-xs font-medium text-muted-foreground">Dokumen BAP</dt>
+            <dt className="text-xs font-medium text-muted-foreground">{t("Dokumen BAP")}</dt>
             <dd className="text-foreground">
-              <a href="/api/plagiarism-check/file" className="font-semibold text-primary hover:underline">
+              <a
+                href="/api/plagiarism-check/file"
+                className="font-semibold text-primary hover:underline"
+              >
                 {existing?.bapDocumentName}
               </a>
             </dd>
@@ -109,43 +122,44 @@ export function PlagiarismCheckForm({ existing }: { existing: MyPlagiarismCheck 
         <div className="flex items-start gap-3 rounded-xl border border-amber-300/50 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
-            Dosen pembimbing meminta revisi.
-            {existing.dosenNotes ? ` Catatan dosen: ${existing.dosenNotes}` : ""} Silakan perbaiki
-            dan unggah ulang dokumen BAP di bawah.
+            {t("Dosen pembimbing meminta revisi.")}
+            {existing.dosenNotes ? ` ${t("Catatan dosen:")} ${existing.dosenNotes}` : ""}{" "}
+            {t("Silakan perbaiki dan unggah ulang dokumen BAP di bawah.")}
           </p>
         </div>
       )}
       {existing?.status === "Menunggu" && (
         <p className="text-xs text-muted-foreground">
-          Pengajuan kamu sedang menunggu peninjauan dosen pembimbing. Kamu masih bisa memperbarui
-          data di bawah selama belum ditinjau.
+          {t(
+            "Pengajuan kamu sedang menunggu peninjauan dosen pembimbing. Kamu masih bisa memperbarui data di bawah selama belum ditinjau.",
+          )}
         </p>
       )}
 
       <div>
         <label className="mb-1 block text-xs font-medium text-muted-foreground">
-          Link Folder Drive TA
+          {t("Link Folder Drive TA")}
         </label>
         <input
           type="url"
           value={driveFolderLink}
           onChange={(event) => setDriveFolderLink(event.target.value)}
-          placeholder="https://drive.google.com/drive/folders/..."
+          placeholder={t("https://drive.google.com/drive/folders/...")}
           className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
         />
         <div className="mt-2 flex items-start gap-2 rounded-lg border border-sky-300/50 bg-sky-50 p-3 text-xs text-sky-900 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-100">
           <Info className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
-            Masukkan link folder Google Drive yang berisi dokumen tugas akhir kamu. Pastikan
-            folder tersebut dapat diakses (open access) agar dosen bisa menambahkan file hasil
-            cek Turnitin ke dalamnya.
+            {t(
+              "Masukkan link folder Google Drive yang berisi dokumen tugas akhir kamu. Pastikan folder tersebut dapat diakses (open access) agar dosen bisa menambahkan file hasil cek Turnitin ke dalamnya.",
+            )}
           </p>
         </div>
       </div>
 
       <div>
         <label className="mb-1 block text-xs font-medium text-muted-foreground">
-          Tanggal Sidang Akhir
+          {t("Tanggal Sidang Akhir")}
         </label>
         <input
           type="date"
@@ -157,8 +171,10 @@ export function PlagiarismCheckForm({ existing }: { existing: MyPlagiarismCheck 
 
       <div>
         <label className="mb-1 block text-xs font-medium text-muted-foreground">
-          Upload Dokumen BAP Sidang Akhir (PDF, maks. 1MB)
-          {existing?.bapDocumentName ? " — opsional, biarkan kosong untuk memakai dokumen yang sudah tersimpan" : ""}
+          {t("Upload Dokumen BAP Sidang Akhir (PDF, maks. 1MB)")}
+          {existing?.bapDocumentName
+            ? t(" — opsional, biarkan kosong untuk memakai dokumen yang sudah tersimpan")
+            : ""}
         </label>
         <input
           ref={fileInputRef}
@@ -172,26 +188,28 @@ export function PlagiarismCheckForm({ existing }: { existing: MyPlagiarismCheck 
         ) : (
           existing?.bapDocumentName && (
             <p className="mt-1 text-xs text-muted-foreground">
-              Dokumen tersimpan: {existing.bapDocumentName}. Pilih file baru untuk menggantinya.
+              {t("Dokumen tersimpan:")} {existing.bapDocumentName}
+              {t(". Pilih file baru untuk menggantinya.")}
             </p>
           )
         )}
         <p className="mt-1 text-xs text-muted-foreground">
-          Format PDF, ukuran file maksimal 1MB.
+          {t("Format PDF, ukuran file maksimal 1MB.")}
         </p>
       </div>
 
       {error && <p className="text-xs text-red-600">{error}</p>}
       {success && (
         <p className="text-xs font-semibold text-emerald-600">
-          Pengajuan kamu sudah terkirim. Dosen pembimbing akan meninjau dan mengirimkan hasilnya
-          lewat email.
+          {t(
+            "Pengajuan kamu sudah terkirim. Dosen pembimbing akan meninjau dan mengirimkan hasilnya lewat email.",
+          )}
         </p>
       )}
 
       <div>
         <button type="submit" disabled={submitting} className={buttonVariants({ size: "sm" })}>
-          {submitting ? "Mengirim…" : "Kirim Pengajuan"}
+          {submitting ? t("Mengirim…") : t("Kirim Pengajuan")}
         </button>
       </div>
     </form>

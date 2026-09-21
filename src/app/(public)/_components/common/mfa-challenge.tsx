@@ -8,6 +8,7 @@ import { accountFetch, errorMessage, AccountApiError } from "../../_lib/account-
 import { cn } from "../../_lib/utils";
 import { buttonVariants } from "../ui/button";
 import { Input } from "../ui/input";
+import { useT } from "@/i18n/client";
 
 type Props = {
   method: "email_otp" | "passkey";
@@ -23,6 +24,7 @@ type Props = {
  * proof.
  */
 export function MfaChallenge({ method, maskedEmail, onVerified }: Props) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
@@ -87,9 +89,11 @@ export function MfaChallenge({ method, maskedEmail, onVerified }: Props) {
     return (
       <div className="grid gap-4">
         <p className="text-sm text-muted-foreground">
-          Gunakan Face ID, sidik jari, atau PIN perangkat yang terdaftar sebagai passkey.
+          {t("Gunakan Face ID, sidik jari, atau PIN perangkat yang terdaftar sebagai passkey.")}
         </p>
-        {!supported && <p className="text-sm text-red-600">Browser ini tidak mendukung passkey.</p>}
+        {!supported && (
+          <p className="text-sm text-red-600">{t("Browser ini tidak mendukung passkey.")}</p>
+        )}
         {error && <p className="text-sm text-red-600">{error}</p>}
         <button
           type="button"
@@ -98,7 +102,7 @@ export function MfaChallenge({ method, maskedEmail, onVerified }: Props) {
           className={cn(buttonVariants({}), "w-full gap-2")}
         >
           <KeyRound className="h-4 w-4" />
-          {busy ? "Menunggu perangkat…" : "Verifikasi dengan passkey"}
+          {busy ? t("Menunggu perangkat…") : t("Verifikasi dengan passkey")}
         </button>
       </div>
     );
@@ -107,7 +111,7 @@ export function MfaChallenge({ method, maskedEmail, onVerified }: Props) {
   return (
     <div className="grid gap-4">
       <p className="text-sm text-muted-foreground">
-        Kami akan mengirim kode 6 digit ke{" "}
+        {t("Kami akan mengirim kode 6 digit ke")}{" "}
         <span className="font-medium text-foreground">{maskedEmail}</span>.
       </p>
       {!sent ? (
@@ -120,7 +124,11 @@ export function MfaChallenge({ method, maskedEmail, onVerified }: Props) {
             className={cn(buttonVariants({}), "w-full gap-2")}
           >
             <Mail className="h-4 w-4" />
-            {busy ? "Mengirim…" : cooldown > 0 ? `Tunggu ${cooldown} detik` : "Kirim kode"}
+            {busy
+              ? t("Mengirim…")
+              : cooldown > 0
+                ? t("Tunggu {n} detik", { n: cooldown })
+                : t("Kirim kode")}
           </button>
         </>
       ) : (
@@ -132,7 +140,7 @@ export function MfaChallenge({ method, maskedEmail, onVerified }: Props) {
             autoComplete="one-time-code"
             placeholder="••••••"
             maxLength={6}
-            aria-label="Kode verifikasi 6 digit"
+            aria-label={t("Kode verifikasi 6 digit")}
             className="text-center text-lg tracking-[0.5em]"
             autoFocus
             required
@@ -143,7 +151,7 @@ export function MfaChallenge({ method, maskedEmail, onVerified }: Props) {
             disabled={busy || code.length !== 6}
             className={cn(buttonVariants({}), "w-full")}
           >
-            {busy ? "Memverifikasi…" : "Verifikasi"}
+            {busy ? t("Memverifikasi…") : t("Verifikasi")}
           </button>
           <button
             type="button"
@@ -151,7 +159,7 @@ export function MfaChallenge({ method, maskedEmail, onVerified }: Props) {
             disabled={busy || cooldown > 0}
             className="text-sm font-medium text-primary hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
           >
-            {cooldown > 0 ? `Kirim ulang kode (${cooldown})` : "Kirim ulang kode"}
+            {cooldown > 0 ? t("Kirim ulang kode ({n})", { n: cooldown }) : t("Kirim ulang kode")}
           </button>
         </form>
       )}

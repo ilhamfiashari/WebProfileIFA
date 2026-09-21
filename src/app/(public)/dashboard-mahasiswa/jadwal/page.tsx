@@ -13,12 +13,15 @@ import {
   MapPin,
   Video,
 } from "lucide-react";
+import { type Locale, intlTag } from "@/i18n/config";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/userSession";
 import { getMyBookings, getMyThesisProgress, getScheduleEvents } from "@/utils/api";
 import { CancelBookingButton } from "../_components/CancelBookingButton";
 import { LocationFilter } from "./LocationFilter";
 import { SelfBookButton } from "./SelfBookButton";
+import { getT } from "@/i18n/server";
+import { msg } from "@/i18n/translate";
 
 type PageProps = {
   searchParams: Promise<{ month?: string; tab?: string; lokasi?: string }>;
@@ -58,16 +61,16 @@ function shiftMonth(year: number, month: number, delta: number) {
   return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1 };
 }
 
-function formatMonthLabel(year: number, month: number) {
-  return new Intl.DateTimeFormat("id-ID", {
+function formatMonthLabel(locale: Locale, year: number, month: number) {
+  return new Intl.DateTimeFormat(intlTag(locale), {
     month: "long",
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(Date.UTC(year, month - 1, 1)));
 }
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("id-ID", {
+function formatDate(locale: Locale, value: string) {
+  return new Intl.DateTimeFormat(intlTag(locale), {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -76,12 +79,14 @@ function formatDate(value: string) {
   }).format(new Date(value));
 }
 
-function formatDateTile(value: string) {
+function formatDateTile(locale: Locale, value: string) {
   const date = new Date(value);
   return {
-    weekday: new Intl.DateTimeFormat("id-ID", { weekday: "long", timeZone: "UTC" }).format(date),
-    day: new Intl.DateTimeFormat("id-ID", { day: "numeric", timeZone: "UTC" }).format(date),
-    monthYear: new Intl.DateTimeFormat("id-ID", {
+    weekday: new Intl.DateTimeFormat(intlTag(locale), { weekday: "long", timeZone: "UTC" }).format(
+      date,
+    ),
+    day: new Intl.DateTimeFormat(intlTag(locale), { day: "numeric", timeZone: "UTC" }).format(date),
+    monthYear: new Intl.DateTimeFormat(intlTag(locale), {
       month: "short",
       year: "numeric",
       timeZone: "UTC",
@@ -94,26 +99,26 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const STATUS_TONES = {
   success: {
-    label: "Tersedia",
-    description: "Slot masih tersedia.",
+    label: msg("Tersedia"),
+    description: msg("Slot masih tersedia."),
     dot: "bg-emerald-500",
     pill: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400",
   },
   warning: {
-    label: "Hampir Penuh",
-    description: "Kuota tinggal sedikit.",
+    label: msg("Hampir Penuh"),
+    description: msg("Kuota tinggal sedikit."),
     dot: "bg-amber-500",
     pill: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400",
   },
   danger: {
-    label: "Penuh",
-    description: "Kuota sudah penuh.",
+    label: msg("Penuh"),
+    description: msg("Kuota sudah penuh."),
     dot: "bg-red-500",
     pill: "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-400",
   },
   primary: {
-    label: "Terdaftar",
-    description: "Kamu sudah memilih slot ini.",
+    label: msg("Terdaftar"),
+    description: msg("Kamu sudah memilih slot ini."),
     // Explicit blue, not the theme's --primary token — on the default theme
     // --primary is a near-black navy (11% lightness), which read as the
     // same gray as the "muted" tone below and made the two indistinguishable.
@@ -121,8 +126,8 @@ const STATUS_TONES = {
     pill: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-400",
   },
   muted: {
-    label: "Tidak Bisa Dipilih",
-    description: "Sudah lewat atau belum dibuka untuk pendaftaran.",
+    label: msg("Tidak Bisa Dipilih"),
+    description: msg("Sudah lewat atau belum dibuka untuk pendaftaran."),
     dot: "bg-gray-400",
     pill: "bg-muted text-muted-foreground",
   },
@@ -170,6 +175,7 @@ function StatCard({
 }
 
 export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
+  const { t, locale } = await getT();
   const user = await getCurrentUser();
   if (!user) return null;
 
@@ -221,7 +227,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
     .sort((a, b) => b.date.localeCompare(a.date));
 
   const nextBooking = [...upcomingBookings].sort((a, b) => a.date.localeCompare(b.date))[0];
-  const nextBookingTile = nextBooking ? formatDateTile(nextBooking.date) : null;
+  const nextBookingTile = nextBooking ? formatDateTile(locale, nextBooking.date) : null;
   const nextBookingHasProgress = nextBooking ? progressDates.has(nextBooking.date) : false;
   // Real per-session notes the student wrote in Riwayat Bimbingan — there's no
   // separate "topic" field captured at booking time, so this is the honest
@@ -230,33 +236,35 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
     ? progress.find((entry) => entry.date.slice(0, 10) === nextBooking.date)
     : undefined;
 
-  const bimbinganTerakhirValue = pastBookings[0] ? formatDate(pastBookings[0].date) : "Belum ada";
+  const bimbinganTerakhirValue = pastBookings[0]
+    ? formatDate(locale, pastBookings[0].date)
+    : t("Belum ada");
 
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="font-heading text-2xl text-foreground">Jadwal Bimbingan</h1>
+        <h1 className="font-heading text-2xl text-foreground">{t("Jadwal Bimbingan")}</h1>
         <p className="text-sm text-muted-foreground">
-          Pilih jadwal yang tersedia dengan dosen dan waktu yang disediakan.
+          {t("Pilih jadwal yang tersedia dengan dosen dan waktu yang disediakan.")}
         </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard
           icon={CheckCircle2}
-          label="Jadwal Aktif"
-          value={`${upcomingBookings.length} jadwal`}
+          label={t("Jadwal Aktif")}
+          value={t("{count} jadwal", { count: upcomingBookings.length })}
           accent="bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400"
         />
         <StatCard
           icon={History}
-          label="Bimbingan Selesai"
-          value={`${pastBookings.length} sesi`}
+          label={t("Bimbingan Selesai")}
+          value={t("{count} sesi", { count: pastBookings.length })}
           accent="bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400"
         />
         <StatCard
           icon={Clock}
-          label="Bimbingan Terakhir"
+          label={t("Bimbingan Terakhir")}
           value={bimbinganTerakhirValue}
           accent="bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400"
         />
@@ -268,12 +276,15 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <ul className="list-disc space-y-1 pl-4">
               <li>
-                Jika sudah memilih jadwal tapi belum mengisi Riwayat Bimbingan hingga{" "}
-                <strong>1 jam sebelum jadwal dimulai</strong>, jadwal otomatis dibatalkan dan kamu
-                tidak bisa mengisi riwayat lagi untuk tanggal itu.
+                {t("Jika sudah memilih jadwal tapi belum mengisi Riwayat Bimbingan hingga")}{" "}
+                <strong>{t("1 jam sebelum jadwal dimulai")}</strong>
+                {t(
+                  ", jadwal otomatis dibatalkan dan kamu tidak bisa mengisi riwayat lagi untuk tanggal itu.",
+                )}
               </li>
               <li>
-                Maksimal <strong>2 kali pemilihan jadwal</strong> dalam 1 minggu yang sama.
+                {t("Maksimal")} <strong>{t("2 kali pemilihan jadwal")}</strong>{" "}
+                {t("dalam 1 minggu yang sama.")}
               </li>
             </ul>
           </div>
@@ -287,7 +298,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              Jadwal Tersedia
+              {t("Jadwal Tersedia")}
             </Link>
             <Link
               href={tabHref("saya")}
@@ -297,7 +308,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              Jadwal Saya
+              {t("Jadwal Saya")}
             </Link>
           </div>
 
@@ -308,17 +319,17 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                   <Link
                     href={`?tab=tersedia&month=${monthKey(prev.year, prev.month)}${lokasiSuffix}`}
                     className="rounded-lg border border-border p-1.5 text-foreground hover:bg-accent"
-                    aria-label="Bulan sebelumnya"
+                    aria-label={t("Bulan sebelumnya")}
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </Link>
                   <p className="text-sm font-semibold text-foreground">
-                    {formatMonthLabel(selected.year, selected.month)}
+                    {formatMonthLabel(locale, selected.year, selected.month)}
                   </p>
                   <Link
                     href={`?tab=tersedia&month=${monthKey(next.year, next.month)}${lokasiSuffix}`}
                     className="rounded-lg border border-border p-1.5 text-foreground hover:bg-accent"
-                    aria-label="Bulan berikutnya"
+                    aria-label={t("Bulan berikutnya")}
                   >
                     <ChevronRight className="h-4 w-4" />
                   </Link>
@@ -330,20 +341,20 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
-                      <th className="px-4 py-3">Tanggal</th>
-                      <th className="px-4 py-3">Waktu</th>
-                      <th className="px-4 py-3">Lokasi/Media</th>
-                      <th className="px-4 py-3">Dosen</th>
-                      <th className="px-4 py-3">Kuota</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3">Aksi</th>
+                      <th className="px-4 py-3">{t("Tanggal")}</th>
+                      <th className="px-4 py-3">{t("Waktu")}</th>
+                      <th className="px-4 py-3">{t("Lokasi/Media")}</th>
+                      <th className="px-4 py-3">{t("Dosen")}</th>
+                      <th className="px-4 py-3">{t("Kuota")}</th>
+                      <th className="px-4 py-3">{t("Status")}</th>
+                      <th className="px-4 py-3">{t("Aksi")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredEvents.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
-                          Tidak ada jadwal bimbingan bulan ini.
+                          {t("Tidak ada jadwal bimbingan bulan ini.")}
                         </td>
                       </tr>
                     ) : (
@@ -375,7 +386,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                             className={`border-b border-border last:border-0 ${index % 2 === 1 ? "bg-muted/20" : ""}`}
                           >
                             <td className="px-4 py-3 font-medium text-foreground">
-                              {formatDate(dateKey)}
+                              {formatDate(locale, dateKey)}
                             </td>
                             <td className="px-4 py-3 text-muted-foreground">{timeLabel}</td>
                             <td className="px-4 py-3 text-muted-foreground">
@@ -391,34 +402,37 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                               </div>
                               {alreadyBooked && bookingOrder != null ? (
                                 <div className="text-xs text-muted-foreground">
-                                  Ke-{bookingOrder} dari {event.quota}
+                                  {t("Ke-{n} dari {quota}", {
+                                    n: bookingOrder,
+                                    quota: event.quota ?? "-",
+                                  })}
                                 </div>
                               ) : canPick ? (
                                 <div className="text-xs italic text-muted-foreground">
-                                  Ke-{bookedCount + 1} kalau pilih sekarang
+                                  {t("Ke-{n} kalau pilih sekarang", { n: bookedCount + 1 })}
                                 </div>
                               ) : null}
                             </td>
                             <td className="px-4 py-3">
                               {alreadyBooked ? (
-                                <StatusPill tone="primary">Terdaftar</StatusPill>
+                                <StatusPill tone="primary">{t("Terdaftar")}</StatusPill>
                               ) : full ? (
-                                <StatusPill tone="danger">Penuh</StatusPill>
+                                <StatusPill tone="danger">{t("Penuh")}</StatusPill>
                               ) : isPast ? (
-                                <StatusPill tone="muted">Sudah lewat</StatusPill>
+                                <StatusPill tone="muted">{t("Sudah lewat")}</StatusPill>
                               ) : tooFarAhead ? (
-                                <StatusPill tone="muted">Belum dibuka</StatusPill>
+                                <StatusPill tone="muted">{t("Belum dibuka")}</StatusPill>
                               ) : almostFull ? (
-                                <StatusPill tone="warning">Hampir Penuh</StatusPill>
+                                <StatusPill tone="warning">{t("Hampir Penuh")}</StatusPill>
                               ) : (
-                                <StatusPill tone="success">Tersedia</StatusPill>
+                                <StatusPill tone="success">{t("Tersedia")}</StatusPill>
                               )}
                             </td>
                             <td className="px-4 py-3">
                               {alreadyBooked && bookingId ? (
                                 progressDates.has(dateKey) ? (
                                   <span className="text-xs text-muted-foreground">
-                                    Progress tercatat
+                                    {t("Progress tercatat")}
                                   </span>
                                 ) : (
                                   <CancelBookingButton bookingId={bookingId} />
@@ -443,23 +457,23 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
               <div>
                 <div className="mb-2 flex items-center gap-2">
                   <CalendarClock className="h-4 w-4 text-primary" />
-                  <h2 className="text-sm font-semibold text-foreground">Jadwal Mendatang</h2>
+                  <h2 className="text-sm font-semibold text-foreground">{t("Jadwal Mendatang")}</h2>
                 </div>
                 <div className="overflow-x-auto rounded-2xl border border-border bg-background shadow-sm">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
-                        <th className="px-4 py-3">Tanggal</th>
-                        <th className="px-4 py-3">Waktu</th>
-                        <th className="px-4 py-3">Lokasi</th>
-                        <th className="px-4 py-3">Aksi</th>
+                        <th className="px-4 py-3">{t("Tanggal")}</th>
+                        <th className="px-4 py-3">{t("Waktu")}</th>
+                        <th className="px-4 py-3">{t("Lokasi")}</th>
+                        <th className="px-4 py-3">{t("Aksi")}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {upcomingBookings.length === 0 ? (
                         <tr>
                           <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
-                            Belum ada jadwal terdaftar.
+                            {t("Belum ada jadwal terdaftar.")}
                           </td>
                         </tr>
                       ) : (
@@ -469,7 +483,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                             className={`border-b border-border last:border-0 ${index % 2 === 1 ? "bg-muted/20" : ""}`}
                           >
                             <td className="px-4 py-3 font-medium text-foreground">
-                              {formatDate(booking.date)}
+                              {formatDate(locale, booking.date)}
                             </td>
                             <td className="px-4 py-3 text-muted-foreground">
                               {booking.startTime} - {booking.endTime}
@@ -480,7 +494,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                             <td className="px-4 py-3">
                               {progressDates.has(booking.date) ? (
                                 <span className="text-xs text-muted-foreground">
-                                  Progress tercatat
+                                  {t("Progress tercatat")}
                                 </span>
                               ) : (
                                 <CancelBookingButton bookingId={booking.bookingId} />
@@ -497,19 +511,19 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
               {noShowBookings.length > 0 && (
                 <div>
                   <h2 className="mb-2 text-sm font-semibold text-foreground">
-                    Dibatalkan Otomatis
+                    {t("Dibatalkan Otomatis")}
                   </h2>
                   <p className="mb-2 text-xs text-muted-foreground">
-                    Riwayat bimbingan tidak diisi sebelum batas waktu (1 jam sebelum jadwal).
+                    {t("Riwayat bimbingan tidak diisi sebelum batas waktu (1 jam sebelum jadwal).")}
                   </p>
                   <div className="overflow-x-auto rounded-2xl border border-border bg-background shadow-sm">
                     <table className="w-full text-sm">
                       <thead>
                         <tr className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
-                          <th className="px-4 py-3">Tanggal</th>
-                          <th className="px-4 py-3">Waktu</th>
-                          <th className="px-4 py-3">Lokasi</th>
-                          <th className="px-4 py-3">Keterangan</th>
+                          <th className="px-4 py-3">{t("Tanggal")}</th>
+                          <th className="px-4 py-3">{t("Waktu")}</th>
+                          <th className="px-4 py-3">{t("Lokasi")}</th>
+                          <th className="px-4 py-3">{t("Keterangan")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -518,7 +532,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                             key={booking.bookingId}
                             className={`border-b border-border text-muted-foreground last:border-0 ${index % 2 === 1 ? "bg-muted/20" : ""}`}
                           >
-                            <td className="px-4 py-3">{formatDate(booking.date)}</td>
+                            <td className="px-4 py-3">{formatDate(locale, booking.date)}</td>
                             <td className="px-4 py-3">
                               {booking.startTime} - {booking.endTime}
                             </td>
@@ -530,13 +544,13 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                                     href="/dashboard-mahasiswa/riwayat"
                                     className="font-semibold text-emerald-600 hover:underline"
                                   >
-                                    Dibuka dosen, lengkapi riwayat
+                                    {t("Dibuka dosen, lengkapi riwayat")}
                                   </a>
                                 ) : (
-                                  "Batas waktu lewat"
+                                  t("Batas waktu lewat")
                                 )
                               ) : (
-                                "Ditutup"
+                                t("Ditutup")
                               )}
                             </td>
                           </tr>
@@ -548,21 +562,23 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
               )}
 
               <div>
-                <h2 className="mb-2 text-sm font-semibold text-foreground">Riwayat Jadwal</h2>
+                <h2 className="mb-2 text-sm font-semibold text-foreground">
+                  {t("Riwayat Jadwal")}
+                </h2>
                 <div className="overflow-x-auto rounded-2xl border border-border bg-background shadow-sm">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
-                        <th className="px-4 py-3">Tanggal</th>
-                        <th className="px-4 py-3">Waktu</th>
-                        <th className="px-4 py-3">Lokasi</th>
+                        <th className="px-4 py-3">{t("Tanggal")}</th>
+                        <th className="px-4 py-3">{t("Waktu")}</th>
+                        <th className="px-4 py-3">{t("Lokasi")}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {pastBookings.length === 0 ? (
                         <tr>
                           <td colSpan={3} className="px-4 py-8 text-center text-muted-foreground">
-                            Belum ada riwayat jadwal.
+                            {t("Belum ada riwayat jadwal.")}
                           </td>
                         </tr>
                       ) : (
@@ -571,7 +587,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                             key={booking.bookingId}
                             className={`border-b border-border text-muted-foreground last:border-0 ${index % 2 === 1 ? "bg-muted/20" : ""}`}
                           >
-                            <td className="px-4 py-3">{formatDate(booking.date)}</td>
+                            <td className="px-4 py-3">{formatDate(locale, booking.date)}</td>
                             <td className="px-4 py-3">
                               {booking.startTime} - {booking.endTime}
                             </td>
@@ -592,13 +608,13 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
                 <CalendarClock className="h-4 w-4 text-primary" />
-                Jadwal Anda
+                {t("Jadwal Anda")}
               </h2>
               <Link
                 href={tabHref("saya")}
                 className="shrink-0 text-xs font-semibold text-primary hover:underline"
               >
-                Lihat Semua →
+                {t("Lihat Semua →")}
               </Link>
             </div>
 
@@ -624,7 +640,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                         </p>
                         <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2 py-1 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
                           <CheckCircle2 className="h-3 w-3" />
-                          Terjadwal
+                          {t("Terjadwal")}
                         </span>
                       </div>
                       <div className="mt-1.5 flex flex-col gap-1 text-xs text-muted-foreground">
@@ -641,7 +657,9 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                         {nextBookingProgress?.notes && (
                           <span className="flex items-start gap-1.5">
                             <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                            <span className="line-clamp-2">Topik: {nextBookingProgress.notes}</span>
+                            <span className="line-clamp-2">
+                              {t("Topik:")} {nextBookingProgress.notes}
+                            </span>
                           </span>
                         )}
                       </div>
@@ -654,16 +672,16 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                     className="flex items-center justify-center gap-1.5 rounded-lg border border-primary/30 px-3 py-2 text-xs font-semibold text-primary hover:bg-primary/5"
                   >
                     <Eye className="h-3.5 w-3.5" />
-                    Lihat Detail
+                    {t("Lihat Detail")}
                   </Link>
                   {nextBookingHasProgress ? (
                     <span className="flex items-center justify-center text-center text-xs text-muted-foreground">
-                      Progress sudah tercatat.
+                      {t("Progress sudah tercatat.")}
                     </span>
                   ) : (
                     <CancelBookingButton
                       bookingId={nextBooking.bookingId}
-                      label="Batalkan Jadwal"
+                      label={t("Batalkan Jadwal")}
                       showIcon
                       className="flex items-center justify-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:hover:bg-red-950"
                     />
@@ -671,14 +689,14 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                 </div>
               </>
             ) : (
-              <p className="text-sm text-muted-foreground">Belum ada jadwal yang dipilih.</p>
+              <p className="text-sm text-muted-foreground">{t("Belum ada jadwal yang dipilih.")}</p>
             )}
           </div>
 
           <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
             <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
               <Info className="h-4 w-4 text-primary" />
-              Keterangan Status
+              {t("Keterangan Status")}
             </h2>
             <ul className="flex flex-col gap-2.5 text-sm">
               {(["success", "warning", "danger", "primary", "muted"] as const).map((tone) => (
@@ -687,8 +705,12 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                     className={`mt-1 h-2 w-2 shrink-0 rounded-full ${STATUS_TONES[tone].dot}`}
                   />
                   <span>
-                    <span className="font-medium text-foreground">{STATUS_TONES[tone].label}.</span>{" "}
-                    <span className="text-muted-foreground">{STATUS_TONES[tone].description}</span>
+                    <span className="font-medium text-foreground">
+                      {t(STATUS_TONES[tone].label)}.
+                    </span>{" "}
+                    <span className="text-muted-foreground">
+                      {t(STATUS_TONES[tone].description)}
+                    </span>
                   </span>
                 </li>
               ))}
@@ -698,13 +720,13 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
           <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
             <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
               <ListChecks className="h-4 w-4 text-primary" />
-              Panduan Singkat
+              {t("Panduan Singkat")}
             </h2>
             <ol className="flex flex-col gap-3 text-sm">
               {[
-                "Pilih slot bimbingan yang tersedia pada tab Jadwal Tersedia.",
-                "Isi Riwayat Bimbingan sebelum 1 jam menjelang jadwal dimulai.",
-                "Kalau Riwayat belum diisi tepat waktu, jadwal otomatis dibatalkan.",
+                t("Pilih slot bimbingan yang tersedia pada tab Jadwal Tersedia."),
+                t("Isi Riwayat Bimbingan sebelum 1 jam menjelang jadwal dimulai."),
+                t("Kalau Riwayat belum diisi tepat waktu, jadwal otomatis dibatalkan."),
               ].map((step, index) => (
                 <li key={step} className="flex items-start gap-2.5">
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">

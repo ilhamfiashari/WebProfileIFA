@@ -1,0 +1,31 @@
+import { CALENDAR } from "./calendar";
+import { COMMON } from "./common";
+import { DASHBOARD } from "./dashboard";
+import { DOKUMEN } from "./dokumen";
+import { JADWAL } from "./jadwal";
+import { LAPOR } from "./lapor";
+import { MESSAGES } from "./messages";
+import { PANDUAN } from "./panduan";
+import { PENGATURAN } from "./pengaturan";
+import { PLAGIARISME } from "./plagiarisme";
+import { PROFIL } from "./profil";
+import { RIWAYAT } from "./riwayat";
+import { SHELL } from "./shell";
+
+// One flat map (Indonesian source sentence -> English). Split by screen so each
+// file stays reviewable; scripts/check-i18n.mjs verifies coverage.
+export const EN: Record<string, string> = {
+  ...COMMON,
+  ...SHELL,
+  ...DASHBOARD,
+  ...JADWAL,
+  ...RIWAYAT,
+  ...DOKUMEN,
+  ...LAPOR,
+  ...PLAGIARISME,
+  ...PROFIL,
+  ...PENGATURAN,
+  ...PANDUAN,
+  ...CALENDAR,
+  ...MESSAGES,
+};

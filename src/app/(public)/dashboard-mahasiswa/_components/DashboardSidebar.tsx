@@ -1,6 +1,8 @@
 "use client";
 
 import { useSidebar } from "@/context/SidebarContext";
+import { useT } from "@/i18n/client";
+import { msg } from "@/i18n/translate";
 import {
   BookOpen,
   CalendarClock,
@@ -17,15 +19,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 export const NAV_ITEMS = [
-  { href: "/dashboard-mahasiswa", label: "Dashboard", icon: LayoutDashboard, exact: true },
-  { href: "/dashboard-mahasiswa/jadwal", label: "Jadwal Bimbingan", icon: CalendarClock },
-  { href: "/dashboard-mahasiswa/riwayat", label: "Riwayat Bimbingan", icon: History },
-  { href: "/dashboard-mahasiswa/dokumen", label: "Dokumen Tugas Akhir", icon: FileText },
-  { href: "/dashboard-mahasiswa/plagiarisme", label: "Cek Plagiarisme", icon: ShieldCheck },
-  { href: "/dashboard-mahasiswa/lapor", label: "Lapor Saran/Bug", icon: Flag },
-  { href: "/dashboard-mahasiswa/profil", label: "Profil", icon: UserCircle },
-  { href: "/dashboard-mahasiswa/pengaturan", label: "Settings", icon: Settings },
-  { href: "/dashboard-mahasiswa/panduan", label: "Panduan", icon: BookOpen },
+  { href: "/dashboard-mahasiswa", label: msg("Dashboard"), icon: LayoutDashboard, exact: true },
+  { href: "/dashboard-mahasiswa/jadwal", label: msg("Jadwal Bimbingan"), icon: CalendarClock },
+  { href: "/dashboard-mahasiswa/riwayat", label: msg("Riwayat Bimbingan"), icon: History },
+  { href: "/dashboard-mahasiswa/dokumen", label: msg("Dokumen Tugas Akhir"), icon: FileText },
+  { href: "/dashboard-mahasiswa/plagiarisme", label: msg("Cek Plagiarisme"), icon: ShieldCheck },
+  { href: "/dashboard-mahasiswa/lapor", label: msg("Lapor Saran/Bug"), icon: Flag },
+  { href: "/dashboard-mahasiswa/profil", label: msg("Profil"), icon: UserCircle },
+  { href: "/dashboard-mahasiswa/pengaturan", label: msg("Settings"), icon: Settings },
+  { href: "/dashboard-mahasiswa/panduan", label: msg("Panduan"), icon: BookOpen },
 ];
 
 function initials(name: string) {
@@ -38,6 +40,7 @@ function initials(name: string) {
 }
 
 export function DashboardSidebar({ studentName }: { studentName: string }) {
+  const t = useT();
   const { isExpanded, isMobileOpen, isHovered, setIsHovered } = useSidebar();
   const pathname = usePathname() ?? "";
 
@@ -83,7 +86,7 @@ export function DashboardSidebar({ studentName }: { studentName: string }) {
                 !showLabels ? "lg:justify-center" : "justify-start"
               }`}
             >
-              {showLabels ? "Menu" : <MoreHorizontal className="h-4 w-4" />}
+              {showLabels ? t("Menu") : <MoreHorizontal className="h-4 w-4" />}
             </h2>
             <ul className="flex flex-col gap-1">
               {NAV_ITEMS.map((item) => {
@@ -100,7 +103,7 @@ export function DashboardSidebar({ studentName }: { studentName: string }) {
                       } ${!showLabels ? "lg:justify-center" : ""}`}
                     >
                       <Icon className="h-4 w-4 shrink-0" />
-                      {showLabels && item.label}
+                      {showLabels && t(item.label)}
                     </Link>
                   </li>
                 );
@@ -113,7 +116,7 @@ export function DashboardSidebar({ studentName }: { studentName: string }) {
             href="/"
             className="mb-6 mt-auto rounded-lg border border-dashed border-border px-3 py-2.5 text-center text-sm text-muted-foreground hover:border-foreground/30 hover:text-foreground"
           >
-            ← Kembali ke Web Utama
+            {t("← Kembali ke Web Utama")}
           </Link>
         )}
       </div>

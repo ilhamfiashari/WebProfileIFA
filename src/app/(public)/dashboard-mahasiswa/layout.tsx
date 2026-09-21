@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { assertMenuVisible } from "@/lib/menuGuard";
 import { getCurrentUser, getPendingMfaSession } from "@/lib/userSession";
 import { getMyThesisProfile } from "@/utils/api";
+import { getT } from "@/i18n/server";
+import { LocaleProvider } from "@/i18n/client";
 import { Icons } from "../_components/common/icons";
 import { buttonVariants } from "../_components/ui/button";
 import { AuthGateShell } from "./_components/AuthGateShell";
@@ -20,6 +22,16 @@ export default async function DashboardMahasiswaLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const { locale } = await getT();
+  return (
+    <LocaleProvider locale={locale}>
+      <DashboardMahasiswaLayoutInner>{children}</DashboardMahasiswaLayoutInner>
+    </LocaleProvider>
+  );
+}
+
+async function DashboardMahasiswaLayoutInner({ children }: { children: React.ReactNode }) {
+  const { t } = await getT();
   await assertMenuVisible("supervision");
   const user = await getCurrentUser();
 
@@ -34,7 +46,7 @@ export default async function DashboardMahasiswaLayout({
         <div className="mb-8">
           <h1 className="font-heading text-2xl text-foreground">Monitoring Bimbingan IFA</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Login dengan akun Gmail kamu untuk membuka dashboard bimbingan tugas akhir.
+            {t("Login dengan akun Gmail kamu untuk membuka dashboard bimbingan tugas akhir.")}
           </p>
         </div>
         <a
@@ -42,13 +54,13 @@ export default async function DashboardMahasiswaLayout({
           className={`flex w-full items-center justify-center gap-2 ${buttonVariants({})}`}
         >
           <Icons.gmail className="h-4 w-4" />
-          Login dengan Gmail
+          {t("Login dengan Gmail")}
         </a>
         <Link
           href="/"
           className="mt-4 inline-block text-sm font-semibold text-primary hover:underline"
         >
-          ← Kembali ke situs
+          {t("← Kembali ke situs")}
         </Link>
       </AuthGateShell>
     );
@@ -59,23 +71,24 @@ export default async function DashboardMahasiswaLayout({
     return (
       <AuthGateShell>
         <div className="mb-6">
-          <h1 className="font-heading text-2xl text-foreground">Bimbingan Selesai</h1>
+          <h1 className="font-heading text-2xl text-foreground">{t("Bimbingan Selesai")}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Masuk sebagai <span className="font-medium text-foreground">{user.email}</span>
+            {t("Masuk sebagai")} <span className="font-medium text-foreground">{user.email}</span>
           </p>
         </div>
         <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-400">
-          Bimbingan tugas akhir kamu sudah dinyatakan selesai oleh dosen pembimbing, jadi akses ke
-          sistem monitoring bimbingan sudah ditutup. Terima kasih dan selamat!
+          {t(
+            "Bimbingan tugas akhir kamu sudah dinyatakan selesai oleh dosen pembimbing, jadi akses ke sistem monitoring bimbingan sudah ditutup. Terima kasih dan selamat!",
+          )}
         </p>
         <p className="mt-3 text-xs text-muted-foreground">
-          Jika ini keliru atau kamu masih membutuhkan akses, hubungi dosen pembimbing.
+          {t("Jika ini keliru atau kamu masih membutuhkan akses, hubungi dosen pembimbing.")}
         </p>
         <Link
           href="/"
           className="mt-4 inline-block text-sm font-semibold text-primary hover:underline"
         >
-          ← Kembali ke situs
+          {t("← Kembali ke situs")}
         </Link>
       </AuthGateShell>
     );
@@ -86,12 +99,14 @@ export default async function DashboardMahasiswaLayout({
         <div className="mb-6">
           <h1 className="font-heading text-2xl text-foreground">Monitoring Bimbingan IFA</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Masuk sebagai <span className="font-medium text-foreground">{user.email}</span>
+            {t("Masuk sebagai")} <span className="font-medium text-foreground">{user.email}</span>
           </p>
         </div>
         <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600 dark:border-red-900 dark:bg-red-950">
-          {error ||
-            "Email kamu belum terdaftar sebagai mahasiswa bimbingan. Ajukan sebagai mahasiswa bimbingan melalui tombol di bawah ini."}
+          {t(
+            error ||
+              "Email kamu belum terdaftar sebagai mahasiswa bimbingan. Ajukan sebagai mahasiswa bimbingan melalui tombol di bawah ini.",
+          )}
         </p>
         <div className="mt-4">
           <RegistrationRequestDialog email={user.email} />
@@ -100,7 +115,7 @@ export default async function DashboardMahasiswaLayout({
           href="/"
           className="mt-4 inline-block text-sm font-semibold text-primary hover:underline"
         >
-          ← Kembali ke situs
+          {t("← Kembali ke situs")}
         </Link>
       </AuthGateShell>
     );

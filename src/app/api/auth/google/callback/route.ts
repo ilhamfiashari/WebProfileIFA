@@ -17,6 +17,7 @@ import {
   signUserSession,
 } from "@/lib/userSession";
 import { USER_SESSION_MFA_PENDING_SECONDS } from "@/lib/userSessionToken";
+import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, normalizeLocale } from "@/i18n/config";
 import { getMyThesisProfile } from "@/utils/api";
 import { type NextRequest, NextResponse } from "next/server";
 
@@ -72,13 +73,33 @@ async function setUserSessionCookie(
 // /announcement-web first instead — it records its own acknowledgement via
 // hasSeenAnnouncement, so every login after that goes straight to the
 // dashboard as before.
-async function resolveRedirectDestination(email: string, fallback: string): Promise<string> {
+async function resolveRedirectDestination(
+  email: string,
+  fallback: string,
+): Promise<{ destination: string; locale: string | null }> {
   const { profile } = await getMyThesisProfile(email);
-  if (!profile) return fallback;
+  if (!profile) return { destination: fallback, locale: null };
+  const locale = profile.locale ?? null;
   if (!profile.hasSeenAnnouncement) {
-    return `/announcement-web?next=${encodeURIComponent("/dashboard-mahasiswa")}`;
+    return {
+      destination: `/announcement-web?next=${encodeURIComponent("/dashboard-mahasiswa")}`,
+      locale,
+    };
   }
-  return "/dashboard-mahasiswa";
+  return { destination: "/dashboard-mahasiswa", locale };
+}
+
+// A browser with no language choice yet adopts the one saved on the account, so
+// the dashboard opens in the language the student picked on another device.
+// An existing cookie is left alone: it is the choice made in this browser.
+function seedLocaleCookie(request: NextRequest, response: NextResponse, locale: string | null) {
+  if (!locale || request.cookies.get(LOCALE_COOKIE)) return;
+  response.cookies.set(LOCALE_COOKIE, normalizeLocale(locale), {
+    path: "/",
+    maxAge: LOCALE_COOKIE_MAX_AGE,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+  });
 }
 
 // Backend independently re-verifies the id_token and only issues a session
@@ -215,9 +236,10 @@ export async function GET(request: NextRequest) {
   const session = await openBackendSession(request, profile.email);
   if (!session) return redirectTo(deniedDestination);
 
-  const destination = isOwnerAccount
-    ? "/admin-ifa"
+  const resolved = isOwnerAccount
+    ? { destination: "/admin-ifa", locale: null }
     : await resolveRedirectDestination(profile.email, state.redirectTo);
+  const { destination } = resolved;
 
   if (session.mfaRequired) {
     // Second factor first. No admin session is granted on this path, and
@@ -228,6 +250,7 @@ export async function GET(request: NextRequest) {
       ),
     );
     await setUserSessionCookie(request, challenge, profile, idToken, session);
+    seedLocaleCookie(request, challenge, resolved.locale);
     return challenge;
   }
 
@@ -249,5 +272,6 @@ export async function GET(request: NextRequest) {
   );
   await setUserSessionCookie(request, response, profile, idToken, session);
   applyAdminGrant(response, grant);
+  seedLocaleCookie(request, response, resolved.locale);
   return response;
 }

@@ -1,10 +1,12 @@
 "use client";
 
 import { useSidebar } from "@/context/SidebarContext";
+import { useT } from "@/i18n/client";
 import { ChevronDown, LogOut, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { LocaleSwitcher } from "../../_components/common/locale-switcher";
 import { ModeToggle } from "../../_components/common/mode-toggle";
 import {
   DropdownMenu,
@@ -29,6 +31,7 @@ function initials(name: string) {
 
 export function DashboardHeader({ user }: { user: HeaderUser }) {
   const router = useRouter();
+  const t = useT();
   const { isMobileOpen, toggleSidebar, toggleMobileSidebar } = useSidebar();
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -41,7 +44,7 @@ export function DashboardHeader({ user }: { user: HeaderUser }) {
   };
 
   const handleLogout = async () => {
-    if (!window.confirm("Keluar dari akun ini?")) return;
+    if (!window.confirm(t("Keluar dari akun ini?"))) return;
     setLoggingOut(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
@@ -57,12 +60,13 @@ export function DashboardHeader({ user }: { user: HeaderUser }) {
         type="button"
         onClick={handleMenuToggle}
         className="flex h-10 w-10 items-center justify-center rounded-lg border border-border text-foreground lg:h-11 lg:w-11"
-        aria-label="Toggle sidebar"
+        aria-label={t("Toggle sidebar")}
       >
         {isMobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
       </button>
       <div className="flex items-center gap-3">
         <NotificationBell />
+        <LocaleSwitcher className="hidden sm:inline-flex" />
         <ModeToggle />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -98,17 +102,17 @@ export function DashboardHeader({ user }: { user: HeaderUser }) {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
-              <Link href="/dashboard-mahasiswa/profil">Profil</Link>
+              <Link href="/dashboard-mahasiswa/profil">{t("Profil")}</Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
-              <Link href="/dashboard-mahasiswa/pengaturan">Settings</Link>
+              <Link href="/dashboard-mahasiswa/pengaturan">{t("Settings")}</Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
-              <Link href="/">← Kembali ke Web Utama</Link>
+              <Link href="/">{t("← Kembali ke Web Utama")}</Link>
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={handleLogout} disabled={loggingOut}>
               <LogOut className="mr-2 h-4 w-4" />
-              {loggingOut ? "Keluar…" : "Keluar"}
+              {loggingOut ? t("Keluar…") : t("Keluar")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

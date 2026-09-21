@@ -18,6 +18,8 @@ import {
 import { cn } from "../../../_lib/utils";
 import { type MfaMethod, type MfaState, formatDate } from "../types";
 import { SettingsBadge, SettingsRow, SwitchIndicator } from "./SettingsRow";
+import { useLocale, useT } from "@/i18n/client";
+import { type TFunction, msg } from "@/i18n/translate";
 
 type Step = "choose" | "verify";
 
@@ -25,30 +27,35 @@ const OPTIONS: {
   method: MfaMethod;
   title: string;
   icon: typeof Lock;
-  description: (mfa: MfaState) => string;
+  description: (mfa: MfaState, t: TFunction) => string;
 }[] = [
   {
     method: "none",
-    title: "Nonaktif",
+    title: msg("Nonaktif"),
     icon: Lock,
-    description: () => "Login hanya dengan akun Google.",
+    description: (_mfa, t) => t("Login hanya dengan akun Google."),
   },
   {
     method: "email_otp",
-    title: "OTP via Email",
+    title: msg("OTP via Email"),
     icon: Mail,
-    description: (mfa) => `Kode 6 digit dikirim ke ${mfa.maskedEmail} setiap login.`,
+    description: (mfa, t) =>
+      t("Kode 6 digit dikirim ke {email} setiap login.", { email: mfa.maskedEmail }),
   },
   {
     method: "passkey",
-    title: "Passkey",
+    title: msg("Passkey"),
     icon: KeyRound,
-    description: (mfa) =>
-      `Face ID, sidik jari, atau PIN perangkat (passkey terdaftar: ${mfa.passkeys.length}).`,
+    description: (mfa, t) =>
+      t("Face ID, sidik jari, atau PIN perangkat (passkey terdaftar: {count}).", {
+        count: mfa.passkeys.length,
+      }),
   },
 ];
 
 export function MfaSettings({ initial }: { initial: MfaState }) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [mfa, setMfa] = useState(initial);
@@ -97,7 +104,7 @@ export function MfaSettings({ initial }: { initial: MfaState }) {
   const save = () =>
     run(async () => {
       if (selected === "passkey" && mfa.passkeys.length === 0) {
-        throw new AccountApiError("Tambahkan passkey terlebih dulu.", 400);
+        throw new AccountApiError(t("Tambahkan passkey terlebih dulu."), 400);
       }
       const next = await accountFetch<MfaState>("/api/user-account/mfa/method", {
         method: "PUT",
@@ -105,7 +112,7 @@ export function MfaSettings({ initial }: { initial: MfaState }) {
       });
       applyState(next);
       setSelected(next.method);
-      setNotice("Pengaturan keamanan disimpan.");
+      setNotice(t("Pengaturan keamanan disimpan."));
     });
 
   const addPasskey = () =>
@@ -119,7 +126,7 @@ export function MfaSettings({ initial }: { initial: MfaState }) {
         { method: "POST", body: { response } },
       );
       applyState(next);
-      setNotice("Passkey ditambahkan.");
+      setNotice(t("Passkey ditambahkan."));
     });
 
   const removePasskey = (id: string) =>
@@ -128,7 +135,7 @@ export function MfaSettings({ initial }: { initial: MfaState }) {
         method: "DELETE",
       });
       applyState(next);
-      setNotice("Passkey dihapus.");
+      setNotice(t("Passkey dihapus."));
     });
 
   const onVerified = () => {
@@ -148,11 +155,13 @@ export function MfaSettings({ initial }: { initial: MfaState }) {
     >
       <SettingsRow
         icon={ShieldCheck}
-        title="Multi-Factor Authentication (MFA)"
+        title={t("Multi-Factor Authentication (MFA)")}
         description={
           enabled
-            ? `Aktif: ${mfa.method === "passkey" ? "Passkey" : "OTP via Email"}.`
-            : "Tambahkan lapisan keamanan ekstra."
+            ? t("Aktif: {method}.", {
+                method: mfa.method === "passkey" ? t("Passkey") : t("OTP via Email"),
+              })
+            : t("Tambahkan lapisan keamanan ekstra.")
         }
         chevron
         onClick={() => setOpen(true)}
@@ -163,13 +172,15 @@ export function MfaSettings({ initial }: { initial: MfaState }) {
         <Dialog.Overlay className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
         <Dialog.Content className="fixed left-1/2 top-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-2xl border bg-background p-6 shadow-xl duration-200 data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:p-8">
           <Dialog.Title className="text-2xl font-bold text-foreground">
-            Autentikasi Dua Faktor
+            {t("Autentikasi Dua Faktor")}
           </Dialog.Title>
 
           {step === "verify" ? (
             <div className="grid gap-4">
               <Dialog.Description className="text-sm leading-relaxed text-muted-foreground">
-                Untuk mengubah pengaturan ini, verifikasi dulu dengan metode yang sedang aktif.
+                {t(
+                  "Untuk mengubah pengaturan ini, verifikasi dulu dengan metode yang sedang aktif.",
+                )}
               </Dialog.Description>
               {mfa.method !== "none" && (
                 <MfaChallenge
@@ -186,24 +197,25 @@ export function MfaSettings({ initial }: { initial: MfaState }) {
                 }}
                 className="justify-self-start text-sm font-medium text-primary hover:underline"
               >
-                Kembali
+                {t("Kembali")}
               </button>
             </div>
           ) : (
             <>
               <Dialog.Description className="text-sm leading-relaxed text-muted-foreground">
-                Bersifat pilihan. Bila diaktifkan, setelah akun Google Anda benar, Anda perlu satu
-                langkah verifikasi tambahan saat login.
+                {t(
+                  "Bersifat pilihan. Bila diaktifkan, setelah akun Google Anda benar, Anda perlu satu langkah verifikasi tambahan saat login.",
+                )}
               </Dialog.Description>
 
               {!mfa.available && (
                 <p className="rounded-lg border border-dashed border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-                  MFA tidak tersedia untuk akun ini.
+                  {t("MFA tidak tersedia untuk akun ini.")}
                 </p>
               )}
 
               <fieldset className="grid gap-3 border-0 p-0">
-                <legend className="sr-only">Metode verifikasi</legend>
+                <legend className="sr-only">{t("Metode verifikasi")}</legend>
                 {OPTIONS.map((option) => {
                   const Icon = option.icon;
                   const checked = selected === option.method;
@@ -239,13 +251,13 @@ export function MfaSettings({ initial }: { initial: MfaState }) {
                         <Icon className="mt-0.5 h-5 w-5 shrink-0 text-foreground" aria-hidden />
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-2 text-base font-semibold text-foreground">
-                            {option.title}
+                            {t(option.title)}
                             {mfa.method === option.method && (
-                              <SettingsBadge tone="success">Aktif</SettingsBadge>
+                              <SettingsBadge tone="success">{t("Aktif")}</SettingsBadge>
                             )}
                           </span>
                           <span className="block text-sm text-muted-foreground">
-                            {option.description(mfa)}
+                            {option.description(mfa, t)}
                           </span>
                         </span>
                       </label>
@@ -254,7 +266,7 @@ export function MfaSettings({ initial }: { initial: MfaState }) {
                         <div className="mt-2 grid gap-2 rounded-xl bg-muted/40 p-3">
                           {mfa.passkeys.length === 0 && (
                             <p className="text-xs text-muted-foreground">
-                              Belum ada passkey. Tambahkan satu untuk perangkat ini.
+                              {t("Belum ada passkey. Tambahkan satu untuk perangkat ini.")}
                             </p>
                           )}
                           {mfa.passkeys.map((passkey) => (
@@ -264,17 +276,21 @@ export function MfaSettings({ initial }: { initial: MfaState }) {
                             >
                               <span className="min-w-0">
                                 <span className="block truncate font-medium text-foreground">
-                                  {passkey.deviceName || "Passkey"}
+                                  {passkey.deviceName || t("Passkey")}
                                 </span>
                                 <span className="block text-xs text-muted-foreground">
-                                  Ditambahkan {formatDate(passkey.createdAt)}
+                                  {t("Ditambahkan {date}", {
+                                    date: formatDate(locale, passkey.createdAt),
+                                  })}
                                 </span>
                               </span>
                               <button
                                 type="button"
                                 onClick={() => removePasskey(passkey.id)}
                                 disabled={busy}
-                                aria-label={`Hapus ${passkey.deviceName || "passkey"}`}
+                                aria-label={t("Hapus {name}", {
+                                  name: passkey.deviceName || "passkey",
+                                })}
                                 className="rounded-full p-2 text-muted-foreground transition-colors hover:bg-background hover:text-red-600 disabled:opacity-50"
                               >
                                 <Trash2 className="h-4 w-4" />
@@ -291,7 +307,7 @@ export function MfaSettings({ initial }: { initial: MfaState }) {
                             )}
                           >
                             <Plus className="h-4 w-4" />
-                            Tambah passkey
+                            {t("Tambah passkey")}
                           </button>
                         </div>
                       )}
@@ -309,7 +325,7 @@ export function MfaSettings({ initial }: { initial: MfaState }) {
 
               <div className="flex items-center justify-end gap-3 pt-2">
                 <Dialog.Close className="px-4 py-2 text-sm font-medium text-primary hover:underline">
-                  Tutup
+                  {t("Tutup")}
                 </Dialog.Close>
                 <button
                   type="button"
@@ -317,7 +333,7 @@ export function MfaSettings({ initial }: { initial: MfaState }) {
                   disabled={busy || selected === mfa.method}
                   className={cn(buttonVariants({}), "min-w-28")}
                 >
-                  {busy ? "Menyimpan…" : "Simpan"}
+                  {busy ? t("Menyimpan…") : t("Simpan")}
                 </button>
               </div>
             </>
@@ -325,7 +341,7 @@ export function MfaSettings({ initial }: { initial: MfaState }) {
 
           <Dialog.Close
             className="absolute right-4 top-4 rounded-full p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            aria-label="Tutup dialog"
+            aria-label={t("Tutup dialog")}
           >
             <Icons.close className="h-4 w-4" />
           </Dialog.Close>

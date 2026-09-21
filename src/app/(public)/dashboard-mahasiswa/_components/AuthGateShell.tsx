@@ -1,12 +1,18 @@
 import Image from "next/image";
 import GridShape from "@/components/common/GridShape";
+import { getT } from "@/i18n/server";
+import { LocaleSwitcher } from "../../_components/common/locale-switcher";
 
-export function AuthGateShell({ children }: { children: React.ReactNode }) {
+export async function AuthGateShell({ children }: { children: React.ReactNode }) {
+  const { t } = await getT();
   return (
     <div className="relative w-full bg-background">
       <div className="relative flex min-h-screen w-full flex-col justify-center lg:flex-row lg:justify-normal">
         <div className="flex w-full flex-col justify-center px-6 py-10 lg:w-1/2 lg:py-0">
           <div className="mx-auto w-full max-w-md">
+            <div className="mb-6 flex justify-end">
+              <LocaleSwitcher />
+            </div>
             <div className="mb-8 flex flex-col items-center gap-2 lg:hidden">
               <Image
                 src="/images/logo.png"
@@ -34,7 +40,7 @@ export function AuthGateShell({ children }: { children: React.ReactNode }) {
                 priority
               />
               <p className="text-center text-white/60">
-                Pantau jadwal, dokumen, dan progress bimbingan tugas akhir kamu.
+                {t("Pantau jadwal, dokumen, dan progress bimbingan tugas akhir kamu.")}
               </p>
             </div>
           </div>

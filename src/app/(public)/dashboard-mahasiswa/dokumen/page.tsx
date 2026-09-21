@@ -3,6 +3,8 @@ import { getCurrentUser } from "@/lib/userSession";
 import { getMyDocuments } from "@/utils/api";
 import { DocumentsManager } from "./DocumentsManager";
 import { UploadDocumentDialog } from "./UploadDocumentDialog";
+import { getT } from "@/i18n/server";
+import { msg } from "@/i18n/translate";
 
 const PANDUAN_TA_URL = "https://informatika-itera.github.io/panduan-ta/index.html";
 
@@ -34,13 +36,14 @@ function StatCard({
 }
 
 const KETENTUAN = [
-  "Gunakan link Google Drive yang dapat diakses oleh dosen pembimbing (bukan private).",
-  "Beri nama file yang jelas dan sesuai dengan isi dokumen.",
-  "Pastikan dokumen sudah sesuai dengan template dan pedoman penulisan TA.",
-  "Status dokumen akan diperbarui oleh dosen pembimbing setelah dilakukan review.",
+  msg("Gunakan link Google Drive yang dapat diakses oleh dosen pembimbing (bukan private)."),
+  msg("Beri nama file yang jelas dan sesuai dengan isi dokumen."),
+  msg("Pastikan dokumen sudah sesuai dengan template dan pedoman penulisan TA."),
+  msg("Status dokumen akan diperbarui oleh dosen pembimbing setelah dilakukan review."),
 ];
 
 export default async function DokumenTugasAkhirPage() {
+  const { t } = await getT();
   const user = await getCurrentUser();
   if (!user) return null;
 
@@ -54,10 +57,11 @@ export default async function DokumenTugasAkhirPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-heading text-2xl text-foreground">Dokumen Tugas Akhir</h1>
+          <h1 className="font-heading text-2xl text-foreground">{t("Dokumen Tugas Akhir")}</h1>
           <p className="text-sm text-muted-foreground">
-            Kelola dan tautkan dokumen TA kamu. Pastikan dokumen sesuai dengan ketentuan yang
-            berlaku.
+            {t(
+              "Kelola dan tautkan dokumen TA kamu. Pastikan dokumen sesuai dengan ketentuan yang berlaku.",
+            )}
           </p>
         </div>
         <a
@@ -67,37 +71,37 @@ export default async function DokumenTugasAkhirPage() {
           className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-accent"
         >
           <BookOpen className="h-4 w-4" />
-          Lihat Panduan
+          {t("Lihat Panduan")}
         </a>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-4">
         <StatCard
           icon={FileText}
-          label="Total Dokumen"
+          label={t("Total Dokumen")}
           value={`${documents.length}`}
-          caption="dari semua tahapan"
+          caption={t("dari semua tahapan")}
           accent="bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400"
         />
         <StatCard
           icon={CheckCircle2}
-          label="Disetujui"
+          label={t("Disetujui")}
           value={`${disetujuiCount}`}
-          caption="dokumen"
+          caption={t("dokumen")}
           accent="bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400"
         />
         <StatCard
           icon={Clock}
-          label="Menunggu"
+          label={t("Menunggu")}
           value={`${menungguCount}`}
-          caption="dokumen"
+          caption={t("dokumen")}
           accent="bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400"
         />
         <StatCard
           icon={XCircle}
-          label="Perlu Revisi"
+          label={t("Perlu Revisi")}
           value={`${perluRevisiCount}`}
-          caption="dokumen"
+          caption={t("dokumen")}
           accent="bg-red-100 text-red-600 dark:bg-red-950 dark:text-red-400"
         />
       </div>
@@ -111,13 +115,13 @@ export default async function DokumenTugasAkhirPage() {
       <div className="rounded-2xl border border-blue-300/50 bg-blue-50 p-5 dark:border-blue-800 dark:bg-blue-950/20">
         <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
           <Info className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-          Ketentuan Dokumen TA
+          {t("Ketentuan Dokumen TA")}
         </h2>
         <ul className="flex flex-col gap-2 text-xs text-foreground">
           {KETENTUAN.map((item) => (
             <li key={item} className="flex items-start gap-2">
               <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-blue-600 dark:bg-blue-400" />
-              {item}
+              {t(item)}
             </li>
           ))}
         </ul>

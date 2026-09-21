@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocale, useT } from "@/i18n/client";
+import { formatDate as formatLocaleDate } from "@/i18n/format";
 import { Bell } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -55,16 +57,16 @@ function saveSeenIds(ids: Set<string>) {
   }
 }
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(value));
-}
-
 export function NotificationBell() {
+  const t = useT();
+  const locale = useLocale();
+  const formatDate = (value: string) =>
+    formatLocaleDate(locale, value, {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    });
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [seenIds, setSeenIds] = useState<Set<string>>(new Set());
 
@@ -108,7 +110,7 @@ export function NotificationBell() {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          aria-label={`Catatan dosen (${unseenCount} baru)`}
+          aria-label={t("Notifikasi ({unseen} baru)", { unseen: unseenCount })}
           className="relative flex h-10 w-10 items-center justify-center rounded-lg border border-border text-foreground"
         >
           <Bell className="h-4 w-4" />
@@ -121,12 +123,12 @@ export function NotificationBell() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">
         <DropdownMenuLabel className="font-normal text-muted-foreground">
-          Notifikasi terbaru
+          {t("Notifikasi terbaru")}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {items.length === 0 ? (
           <p className="px-2 py-3 text-center text-sm text-muted-foreground">
-            Belum ada notifikasi baru.
+            {t("Belum ada notifikasi baru.")}
           </p>
         ) : (
           items.map((item) => (
@@ -136,9 +138,7 @@ export function NotificationBell() {
                   {formatDate(item.occurredAt)} · {item.title}
                 </span>
                 {item.message && (
-                  <span className="line-clamp-2 text-xs text-muted-foreground">
-                    {item.message}
-                  </span>
+                  <span className="line-clamp-2 text-xs text-muted-foreground">{item.message}</span>
                 )}
               </Link>
             </DropdownMenuItem>

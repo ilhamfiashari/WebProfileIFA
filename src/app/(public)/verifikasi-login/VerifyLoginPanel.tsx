@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { MfaChallenge } from "../_components/common/mfa-challenge";
+import { useT } from "@/i18n/client";
 
 export function VerifyLoginPanel({
   method,
@@ -12,6 +13,7 @@ export function VerifyLoginPanel({
   maskedEmail: string;
   destination: string;
 }) {
+  const t = useT();
   const [leaving, setLeaving] = useState(false);
 
   const cancel = async () => {
@@ -38,7 +40,7 @@ export function VerifyLoginPanel({
         disabled={leaving}
         className="text-sm text-muted-foreground hover:text-foreground hover:underline"
       >
-        {leaving ? "Membatalkan…" : "Batal dan keluar"}
+        {leaving ? t("Membatalkan…") : t("Batal dan keluar")}
       </button>
     </div>
   );

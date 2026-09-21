@@ -5,6 +5,7 @@ import type { MyThesisProfile } from "@/utils/api";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { buttonVariants } from "../../_components/ui/button";
+import { useT } from "@/i18n/client";
 
 function LockedField({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -20,6 +21,7 @@ function LockedField({ label, value, hint }: { label: string; value: string; hin
 }
 
 export function ProfilForm({ profile, email }: { profile: MyThesisProfile; email: string }) {
+  const t = useT();
   const router = useRouter();
   const [name, setName] = useState(profile.name || "");
   const [thesisTitle, setThesisTitle] = useState(profile.thesisTitle || "");
@@ -46,12 +48,12 @@ export function ProfilForm({ profile, email }: { profile: MyThesisProfile; email
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) {
-        throw new Error(data?.message || "Profil gagal diperbarui.");
+        throw new Error(t(data?.message || "Profil gagal diperbarui."));
       }
       setSuccess(true);
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Profil gagal diperbarui.");
+      setError(caught instanceof Error ? caught.message : t("Profil gagal diperbarui."));
     } finally {
       setSubmitting(false);
     }
@@ -66,9 +68,9 @@ export function ProfilForm({ profile, email }: { profile: MyThesisProfile; email
         <div className="flex items-center gap-2">
           <User className="h-4 w-4 text-primary" />
           <div>
-            <h2 className="font-heading text-lg text-foreground">Informasi Profil</h2>
+            <h2 className="font-heading text-lg text-foreground">{t("Informasi Profil")}</h2>
             <p className="text-xs text-muted-foreground">
-              Berikut adalah informasi data diri dan pengajuan Tugas Akhir kamu.
+              {t("Berikut adalah informasi data diri dan pengajuan Tugas Akhir kamu.")}
             </p>
           </div>
         </div>
@@ -78,24 +80,30 @@ export function ProfilForm({ profile, email }: { profile: MyThesisProfile; email
           className={`inline-flex items-center gap-1.5 ${buttonVariants({ size: "sm" })}`}
         >
           <Save className="h-3.5 w-3.5" />
-          {submitting ? "Menyimpan…" : "Simpan Perubahan"}
+          {submitting ? t("Menyimpan…") : t("Simpan Perubahan")}
         </button>
       </div>
 
       {error && <p className="mt-3 text-xs text-red-600">{error}</p>}
       {success && !dirty && (
-        <p className="mt-3 text-xs font-semibold text-emerald-600">Profil berhasil diperbarui.</p>
+        <p className="mt-3 text-xs font-semibold text-emerald-600">
+          {t("Profil berhasil diperbarui.")}
+        </p>
       )}
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <LockedField label="NIM" value={profile.nim} hint="Tidak dapat diubah — hubungi dosen pembimbing." />
+        <LockedField
+          label={t("NIM")}
+          value={profile.nim}
+          hint={t("Tidak dapat diubah — hubungi dosen pembimbing.")}
+        />
 
         <div>
           <label
             htmlFor="profile-name"
             className="mb-1 block text-xs font-medium text-muted-foreground"
           >
-            Nama
+            {t("Nama")}
           </label>
           <div className="relative">
             <input
@@ -110,9 +118,9 @@ export function ProfilForm({ profile, email }: { profile: MyThesisProfile; email
         </div>
 
         <LockedField
-          label="Email"
+          label={t("Email")}
           value={profile.email || email}
-          hint="Tidak dapat diubah — hubungi dosen pembimbing."
+          hint={t("Tidak dapat diubah — hubungi dosen pembimbing.")}
         />
 
         <div>
@@ -120,7 +128,7 @@ export function ProfilForm({ profile, email }: { profile: MyThesisProfile; email
             htmlFor="profile-phone"
             className="mb-1 block text-xs font-medium text-muted-foreground"
           >
-            No HP
+            {t("No HP")}
           </label>
           <div className="relative">
             <input
@@ -128,28 +136,30 @@ export function ProfilForm({ profile, email }: { profile: MyThesisProfile; email
               type="tel"
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
-              placeholder="Contoh: 081234567890"
+              placeholder={t("Contoh: 081234567890")}
               className={`h-10 w-full rounded-lg border px-3 pr-9 text-sm text-foreground ${
-                phone.trim() ? "border-border bg-background" : "border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/30"
+                phone.trim()
+                  ? "border-border bg-background"
+                  : "border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/30"
               }`}
             />
             <Pencil className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           </div>
           {!phone.trim() && (
             <p className="mt-1 text-[11px] text-red-600">
-              Nomor HP belum diisi. Mohon lengkapi untuk memudahkan komunikasi.
+              {t("Nomor HP belum diisi. Mohon lengkapi untuk memudahkan komunikasi.")}
             </p>
           )}
         </div>
 
-        <LockedField label="Skema" value={profile.scheme || "Reguler"} />
+        <LockedField label={t("Skema")} value={t(profile.scheme || "Reguler")} />
 
         <div className="sm:col-span-2">
           <label
             htmlFor="profile-thesis-title"
             className="mb-1 block text-xs font-medium text-muted-foreground"
           >
-            Judul yang diusulkan
+            {t("Judul yang diusulkan")}
           </label>
           <div className="relative">
             <textarea
@@ -163,7 +173,7 @@ export function ProfilForm({ profile, email }: { profile: MyThesisProfile; email
           </div>
         </div>
 
-        <LockedField label="Status" value={profile.status} />
+        <LockedField label={t("Status")} value={t(profile.status)} />
       </div>
     </form>
   );

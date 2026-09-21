@@ -1,12 +1,14 @@
 "use client";
 
 import * as Dialog from "@radix-ui/react-dialog";
+import { type Locale, intlTag } from "@/i18n/config";
 import { X } from "lucide-react";
 import { useState } from "react";
 import type { MyFeedbackReport } from "@/utils/api";
+import { useLocale, useT } from "@/i18n/client";
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("id-ID", {
+function formatDate(locale: Locale, value: string) {
+  return new Intl.DateTimeFormat(intlTag(locale), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -26,23 +28,26 @@ const TYPE_STYLES: Record<string, string> = {
 };
 
 function Pill({ label, className }: { label: string; className?: string }) {
+  const t = useT();
   return (
     <span
       className={`rounded-full px-2.5 py-1 text-xs font-semibold ${className ?? "bg-muted text-muted-foreground"}`}
     >
-      {label}
+      {t(label)}
     </span>
   );
 }
 
 export function FeedbackHistoryTable({ items }: { items: MyFeedbackReport[] }) {
+  const t = useT();
+  const locale = useLocale();
   const [openId, setOpenId] = useState<string | null>(null);
   const active = items.find((item) => item.id === openId) ?? null;
 
   if (items.length === 0) {
     return (
       <p className="mt-4 rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-        Belum ada laporan yang dikirim.
+        {t("Belum ada laporan yang dikirim.")}
       </p>
     );
   }
@@ -53,11 +58,11 @@ export function FeedbackHistoryTable({ items }: { items: MyFeedbackReport[] }) {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
-              <th className="px-4 py-3">No</th>
-              <th className="px-4 py-3">Tanggal</th>
-              <th className="px-4 py-3">Jenis</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Aksi</th>
+              <th className="px-4 py-3">{t("No")}</th>
+              <th className="px-4 py-3">{t("Tanggal")}</th>
+              <th className="px-4 py-3">{t("Jenis")}</th>
+              <th className="px-4 py-3">{t("Status")}</th>
+              <th className="px-4 py-3">{t("Aksi")}</th>
             </tr>
           </thead>
           <tbody>
@@ -67,9 +72,11 @@ export function FeedbackHistoryTable({ items }: { items: MyFeedbackReport[] }) {
                 className={`border-b border-border last:border-0 ${index % 2 === 1 ? "bg-muted/20" : ""}`}
               >
                 <td className="px-4 py-3 text-muted-foreground">{items.length - index}</td>
-                <td className="px-4 py-3 font-medium text-foreground">{formatDate(item.createdAt)}</td>
+                <td className="px-4 py-3 font-medium text-foreground">
+                  {formatDate(locale, item.createdAt)}
+                </td>
                 <td className="px-4 py-3">
-                  <Pill label={item.type} className={TYPE_STYLES[item.type]} />
+                  <Pill label={t(item.type)} className={TYPE_STYLES[item.type]} />
                 </td>
                 <td className="px-4 py-3">
                   <Pill label={item.status} className={STATUS_STYLES[item.status]} />
@@ -80,7 +87,7 @@ export function FeedbackHistoryTable({ items }: { items: MyFeedbackReport[] }) {
                     onClick={() => setOpenId(item.id)}
                     className="text-xs font-semibold text-primary hover:underline"
                   >
-                    Detail
+                    {t("Detail")}
                   </button>
                 </td>
               </tr>
@@ -97,26 +104,28 @@ export function FeedbackHistoryTable({ items }: { items: MyFeedbackReport[] }) {
               <>
                 <div className="flex items-center justify-between">
                   <Dialog.Title className="text-sm font-semibold text-foreground">
-                    Detail Laporan
+                    {t("Detail Laporan")}
                   </Dialog.Title>
                   <Dialog.Close
                     className="rounded-full p-1.5 text-muted-foreground hover:bg-accent"
-                    aria-label="Tutup"
+                    aria-label={t("Tutup")}
                   >
                     <X className="h-4 w-4" />
                   </Dialog.Close>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Pill label={active.type} className={TYPE_STYLES[active.type]} />
+                  <Pill label={t(active.type)} className={TYPE_STYLES[active.type]} />
                   <Pill label={active.status} className={STATUS_STYLES[active.status]} />
-                  <span className="text-xs text-muted-foreground">{formatDate(active.createdAt)}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {formatDate(locale, active.createdAt)}
+                  </span>
                 </div>
                 <p className="whitespace-pre-wrap text-sm text-foreground">{active.message}</p>
                 {active.screenshotName && (
                   // eslint-disable-next-line @next/next/no-img-element -- own-uploaded screenshot streamed from the backend, not worth next/image's remote-host config
                   <img
                     src={`/api/feedback-reports/me/${active.id}/screenshot`}
-                    alt="Screenshot laporan"
+                    alt={t("Screenshot laporan")}
                     className="max-h-80 w-full rounded-lg border border-border object-contain"
                   />
                 )}

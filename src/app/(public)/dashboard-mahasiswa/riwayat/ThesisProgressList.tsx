@@ -1,16 +1,18 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { type Locale, intlTag } from "@/i18n/config";
 import { useRef, useState } from "react";
 
 import type { MyThesisProgress } from "@/utils/api";
 import { buttonVariants } from "../../_components/ui/button";
 import { StatusBadge } from "../_components/StatusBadge";
+import { useLocale, useT } from "@/i18n/client";
 
 const MAX_FILE_BYTES = 1024 * 1024;
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("id-ID", {
+function formatDate(locale: Locale, value: string) {
+  return new Intl.DateTimeFormat(intlTag(locale), {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -26,6 +28,8 @@ export function ThesisProgressList({
   items: MyThesisProgress[];
   bookedDates: string[];
 }) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -44,7 +48,9 @@ export function ThesisProgressList({
   const [activeIndex, setActiveIndex] = useState(ordered.length - 1);
 
   if (ordered.length === 0) {
-    return <p className="mt-3 text-sm text-muted-foreground">Belum ada progress tercatat.</p>;
+    return (
+      <p className="mt-3 text-sm text-muted-foreground">{t("Belum ada progress tercatat.")}</p>
+    );
   }
 
   const entry = ordered[Math.min(activeIndex, ordered.length - 1)];
@@ -62,7 +68,7 @@ export function ThesisProgressList({
   const handleUpdate = async (target: MyThesisProgress) => {
     const file = fileInputRef.current?.files?.[0];
     if (file && file.size > MAX_FILE_BYTES) {
-      setErrorFor((current) => ({ ...current, [target.id]: "Ukuran file maksimal 1MB." }));
+      setErrorFor((current) => ({ ...current, [target.id]: t("Ukuran file maksimal 1MB.") }));
       return;
     }
 
@@ -82,7 +88,7 @@ export function ThesisProgressList({
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) {
-        throw new Error(data?.message || "Progress gagal diperbarui.");
+        throw new Error(t(data?.message || "Progress gagal diperbarui."));
       }
 
       setEditingId(null);
@@ -92,7 +98,7 @@ export function ThesisProgressList({
     } catch (caught) {
       setErrorFor((current) => ({
         ...current,
-        [target.id]: caught instanceof Error ? caught.message : "Progress gagal diperbarui.",
+        [target.id]: caught instanceof Error ? caught.message : t("Progress gagal diperbarui."),
       }));
     } finally {
       setBusyId(null);
@@ -100,20 +106,20 @@ export function ThesisProgressList({
   };
 
   const handleDelete = async (target: MyThesisProgress) => {
-    if (!window.confirm("Hapus progress ini? Tindakan ini tidak bisa dibatalkan.")) return;
+    if (!window.confirm(t("Hapus progress ini? Tindakan ini tidak bisa dibatalkan."))) return;
     setBusyId(target.id);
     try {
       const response = await fetch(`/api/thesis-progress/${target.id}`, { method: "DELETE" });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
-        throw new Error(data?.message || "Progress gagal dihapus.");
+        throw new Error(t(data?.message || "Progress gagal dihapus."));
       }
       setActiveIndex((current) => Math.max(0, current - 1));
       router.refresh();
     } catch (caught) {
       setErrorFor((current) => ({
         ...current,
-        [target.id]: caught instanceof Error ? caught.message : "Progress gagal dihapus.",
+        [target.id]: caught instanceof Error ? caught.message : t("Progress gagal dihapus."),
       }));
     } finally {
       setBusyId(null);
@@ -134,7 +140,7 @@ export function ThesisProgressList({
                 : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"
             }`}
           >
-            Bimbingan {index + 1}
+            {t("Bimbingan {n}", { n: index + 1 })}
           </button>
         ))}
       </div>
@@ -145,7 +151,7 @@ export function ThesisProgressList({
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                  Tanggal bimbingan
+                  {t("Tanggal bimbingan")}
                 </label>
                 <select
                   value={editDate}
@@ -163,27 +169,27 @@ export function ThesisProgressList({
                     )
                     .map((bookedDate) => (
                       <option key={bookedDate} value={bookedDate}>
-                        {formatDate(bookedDate)}
+                        {formatDate(locale, bookedDate)}
                       </option>
                     ))}
                 </select>
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                  Link Google Drive
+                  {t("Link Google Drive")}
                 </label>
                 <input
                   type="url"
                   value={editDriveLink}
                   onChange={(event) => setEditDriveLink(event.target.value)}
-                  placeholder="https://drive.google.com/..."
+                  placeholder={t("https://drive.google.com/...")}
                   className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
                 />
               </div>
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                Topik / catatan
+                {t("Topik / catatan")}
               </label>
               <textarea
                 value={editNotes}
@@ -195,8 +201,10 @@ export function ThesisProgressList({
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 {entry.fileName
-                  ? `File saat ini: ${entry.fileName} — unggah baru untuk mengganti`
-                  : "File (PDF atau DOCX, maks 1MB)"}
+                  ? t("File saat ini: {name} — unggah baru untuk mengganti", {
+                      name: entry.fileName,
+                    })
+                  : t("File (PDF atau DOCX, maks 1MB)")}
               </label>
               <input
                 ref={fileInputRef}
@@ -216,7 +224,7 @@ export function ThesisProgressList({
                     }}
                     className="font-semibold text-red-600 hover:underline"
                   >
-                    Hapus
+                    {t("Hapus")}
                   </button>
                 </p>
               )}
@@ -227,7 +235,7 @@ export function ThesisProgressList({
                     checked={removeExistingFile}
                     onChange={(event) => setRemoveExistingFile(event.target.checked)}
                   />
-                  Hapus file yang sudah ada
+                  {t("Hapus file yang sudah ada")}
                 </label>
               )}
             </div>
@@ -239,14 +247,14 @@ export function ThesisProgressList({
                 disabled={busyId === entry.id}
                 className={buttonVariants({ size: "sm" })}
               >
-                {busyId === entry.id ? "Menyimpan…" : "Simpan perubahan"}
+                {busyId === entry.id ? t("Menyimpan…") : t("Simpan perubahan")}
               </button>
               <button
                 type="button"
                 onClick={() => setEditingId(null)}
                 className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted"
               >
-                Batal
+                {t("Batal")}
               </button>
             </div>
           </div>
@@ -255,39 +263,45 @@ export function ThesisProgressList({
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-                  Bimbingan {activeIndex + 1}
+                  {t("Bimbingan {n}", { n: activeIndex + 1 })}
                 </p>
                 <div className="mt-0.5 flex items-center gap-2">
-                  <p className="text-sm font-semibold text-foreground">{formatDate(entry.date)}</p>
+                  <p className="text-sm font-semibold text-foreground">
+                    {formatDate(locale, entry.date)}
+                  </p>
                   <StatusBadge status={entry.status} />
                   {entry.lateFillUntil && (
                     <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:bg-amber-950 dark:text-amber-400">
-                      Terlambat
+                      {t("Terlambat")}
                     </span>
                   )}
                 </div>
                 {entry.lateFillUntil && (
                   <p className="mt-1 text-xs text-muted-foreground">
                     {new Date(entry.lateFillUntil).getTime() > Date.now()
-                      ? `Lengkapi sebelum ${new Intl.DateTimeFormat("id-ID", {
-                          day: "numeric",
-                          month: "short",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                          timeZone: "Asia/Jakarta",
-                        }).format(new Date(entry.lateFillUntil))} WIB`
-                      : "Batas waktu melengkapi sudah lewat"}
+                      ? t("Lengkapi sebelum {time} WIB", {
+                          time: new Intl.DateTimeFormat(intlTag(locale), {
+                            day: "numeric",
+                            month: "short",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                            timeZone: "Asia/Jakarta",
+                          }).format(new Date(entry.lateFillUntil)),
+                        })
+                      : t("Batas waktu melengkapi sudah lewat")}
                   </p>
                 )}
                 {entry.category && (
-                  <p className="mt-1 text-xs font-medium text-muted-foreground">{entry.category}</p>
+                  <p className="mt-1 text-xs font-medium text-muted-foreground">
+                    {t(entry.category)}
+                  </p>
                 )}
               </div>
               <div className="flex shrink-0 gap-3">
                 {entry.dosenNotes ? (
-                  <span className="text-xs text-muted-foreground">Sudah direview</span>
+                  <span className="text-xs text-muted-foreground">{t("Sudah direview")}</span>
                 ) : entry.lateFillUntil && new Date(entry.lateFillUntil).getTime() <= Date.now() ? (
-                  <span className="text-xs text-muted-foreground">Terkunci</span>
+                  <span className="text-xs text-muted-foreground">{t("Terkunci")}</span>
                 ) : (
                   <>
                     <button
@@ -295,7 +309,7 @@ export function ThesisProgressList({
                       onClick={() => startEdit(entry)}
                       className="text-xs font-semibold text-foreground hover:underline"
                     >
-                      Edit
+                      {t("Edit")}
                     </button>
                     <button
                       type="button"
@@ -303,7 +317,7 @@ export function ThesisProgressList({
                       disabled={busyId === entry.id}
                       className="text-xs font-semibold text-red-600 hover:underline disabled:opacity-50"
                     >
-                      {busyId === entry.id ? "Menghapus…" : "Hapus"}
+                      {busyId === entry.id ? t("Menghapus…") : t("Hapus")}
                     </button>
                   </>
                 )}
@@ -326,19 +340,19 @@ export function ThesisProgressList({
                   rel="noreferrer"
                   className="font-semibold text-primary hover:underline"
                 >
-                  Link Google Drive
+                  {t("Link Google Drive")}
                 </a>
               )}
             </div>
             {entry.dosenNotes && (
               <div className="mt-2 rounded-lg bg-muted/60 p-2 text-xs text-muted-foreground">
-                <span className="font-semibold text-foreground">Catatan dosen: </span>
+                <span className="font-semibold text-foreground">{t("Catatan dosen:")} </span>
                 {entry.dosenNotes}
               </div>
             )}
             {successFor[entry.id] && (
               <p className="mt-2 text-xs font-semibold text-emerald-600">
-                Progress berhasil diperbarui.
+                {t("Progress berhasil diperbarui.")}
               </p>
             )}
             {errorFor[entry.id] && (

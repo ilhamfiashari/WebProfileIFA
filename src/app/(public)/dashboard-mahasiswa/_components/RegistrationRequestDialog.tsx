@@ -1,6 +1,7 @@
 "use client";
 
 import * as Dialog from "@radix-ui/react-dialog";
+import { useLocale, useT } from "@/i18n/client";
 import { useState } from "react";
 
 import { cn } from "../../_lib/utils";
@@ -13,6 +14,8 @@ import { Textarea } from "../../_components/ui/textarea";
 type Status = "idle" | "submitting" | "success";
 
 export function RegistrationRequestDialog({ email }: { email: string }) {
+  const t = useT();
+  const locale = useLocale();
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
@@ -30,15 +33,15 @@ export function RegistrationRequestDialog({ email }: { email: string }) {
         headers: { "Content-Type": "application/json" },
         // Email is intentionally omitted here — the server always uses the
         // caller's verified session email, never a client-supplied value.
-        body: JSON.stringify({ nim, name, thesisTitle }),
+        body: JSON.stringify({ nim, name, thesisTitle, locale }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.message || "Permintaan gagal dikirim.");
+        throw new Error(t(data?.message || "Permintaan gagal dikirim."));
       }
       setStatus("success");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Permintaan gagal dikirim.");
+      setError(caught instanceof Error ? caught.message : t("Permintaan gagal dikirim."));
       setStatus("idle");
     }
   };
@@ -57,7 +60,7 @@ export function RegistrationRequestDialog({ email }: { email: string }) {
     >
       <Dialog.Trigger asChild>
         <button type="button" className={cn(buttonVariants({ variant: "outline" }), "gap-2")}>
-          Ajukan sebagai Mahasiswa Bimbingan
+          {t("Ajukan sebagai Mahasiswa Bimbingan")}
         </button>
       </Dialog.Trigger>
 
@@ -65,37 +68,38 @@ export function RegistrationRequestDialog({ email }: { email: string }) {
         <Dialog.Overlay className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
         <Dialog.Content className="fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border bg-background p-6 shadow-xl duration-200 data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:p-8">
           <Dialog.Title className="text-xl font-bold text-foreground">
-            Ajukan Pendaftaran Bimbingan
+            {t("Ajukan Pendaftaran Bimbingan")}
           </Dialog.Title>
 
           {status === "success" ? (
             <>
               <Dialog.Description className="text-sm leading-relaxed text-muted-foreground">
-                Permintaan pendaftaran kamu sudah dikirim. Kamu akan menerima email jika dosen
-                pembimbing menyetujui atau menolak permintaan ini.
+                {t(
+                  "Permintaan pendaftaran kamu sudah dikirim. Kamu akan menerima email jika dosen pembimbing menyetujui atau menolak permintaan ini.",
+                )}
               </Dialog.Description>
               <Dialog.Close asChild>
                 <button type="button" className={cn(buttonVariants({}), "w-full")}>
-                  Tutup
+                  {t("Tutup")}
                 </button>
               </Dialog.Close>
             </>
           ) : (
             <form onSubmit={handleSubmit} className="grid gap-4">
               <Dialog.Description className="text-sm leading-relaxed text-muted-foreground">
-                Isi data berikut untuk mengajukan pendaftaran sebagai mahasiswa bimbingan.
+                {t("Isi data berikut untuk mengajukan pendaftaran sebagai mahasiswa bimbingan.")}
               </Dialog.Description>
 
               <div className="grid gap-1.5">
-                <Label htmlFor="registration-email">Email</Label>
+                <Label htmlFor="registration-email">{t("Email")}</Label>
                 <Input id="registration-email" value={email} disabled readOnly />
                 <p className="text-xs text-muted-foreground">
-                  Email diambil dari akun Google yang sedang login.
+                  {t("Email diambil dari akun Google yang sedang login.")}
                 </p>
               </div>
 
               <div className="grid gap-1.5">
-                <Label htmlFor="registration-nim">NIM</Label>
+                <Label htmlFor="registration-nim">{t("NIM")}</Label>
                 <Input
                   id="registration-nim"
                   value={nim}
@@ -107,7 +111,7 @@ export function RegistrationRequestDialog({ email }: { email: string }) {
               </div>
 
               <div className="grid gap-1.5">
-                <Label htmlFor="registration-name">Nama</Label>
+                <Label htmlFor="registration-name">{t("Nama")}</Label>
                 <Input
                   id="registration-name"
                   value={name}
@@ -118,7 +122,7 @@ export function RegistrationRequestDialog({ email }: { email: string }) {
               </div>
 
               <div className="grid gap-1.5">
-                <Label htmlFor="registration-title">Judul TA</Label>
+                <Label htmlFor="registration-title">{t("Judul TA")}</Label>
                 <Textarea
                   id="registration-title"
                   value={thesisTitle}
@@ -130,7 +134,7 @@ export function RegistrationRequestDialog({ email }: { email: string }) {
               </div>
 
               <p className="rounded-lg border border-dashed border-primary/40 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
-                Jika disetujui dosen pembimbing maka kamu dapat melakukan login.
+                {t("Jika disetujui dosen pembimbing maka kamu dapat melakukan login.")}
               </p>
 
               {error && <p className="text-sm text-red-600">{error}</p>}
@@ -140,14 +144,14 @@ export function RegistrationRequestDialog({ email }: { email: string }) {
                 disabled={status === "submitting"}
                 className={cn(buttonVariants({}), "w-full")}
               >
-                {status === "submitting" ? "Mengirim…" : "Kirim Permintaan"}
+                {status === "submitting" ? t("Mengirim…") : t("Kirim Permintaan")}
               </button>
             </form>
           )}
 
           <Dialog.Close
             className="absolute right-4 top-4 rounded-full p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            aria-label="Close dialog"
+            aria-label={t("Tutup dialog")}
           >
             <Icons.close className="h-4 w-4" />
           </Dialog.Close>

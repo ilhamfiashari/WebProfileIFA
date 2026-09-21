@@ -1,8 +1,10 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
+import { useT } from "@/i18n/client";
 
 export function LocationFilter({ locations }: { locations: string[] }) {
+  const t = useT();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -22,7 +24,7 @@ export function LocationFilter({ locations }: { locations: string[] }) {
       onChange={(e) => handleChange(e.target.value)}
       className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
     >
-      <option value="">Semua Lokasi</option>
+      <option value="">{t("Semua Lokasi")}</option>
       {locations.map((location) => (
         <option key={location} value={location}>
           {location}

@@ -1,9 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { type Locale, intlTag } from "@/i18n/config";
+import type { TFunction } from "@/i18n/translate";
 import { useRef, useState } from "react";
 
 import { buttonVariants } from "../../_components/ui/button";
+import { useLocale, useT } from "@/i18n/client";
+import { msg } from "@/i18n/translate";
 
 const MAX_FILE_BYTES = 1024 * 1024;
 
@@ -14,7 +18,7 @@ const DOCUMENT_CATEGORIES = [
   "Bab I - Pendahuluan",
   "Bab II - Tinjauan Pustaka",
   "Bab III - Metodologi",
-  "Bab IV - Hasil dan Pembahasan",
+  msg("Bab IV - Hasil dan Pembahasan"),
   "Bab V - Penutup",
 ];
 
@@ -26,8 +30,8 @@ export type AvailableBooking = {
   lateFillUntil?: string;
 };
 
-function formatOption(booking: AvailableBooking) {
-  const label = new Intl.DateTimeFormat("id-ID", {
+function formatOption(locale: Locale, t: TFunction, booking: AvailableBooking) {
+  const label = new Intl.DateTimeFormat(intlTag(locale), {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -35,13 +39,15 @@ function formatOption(booking: AvailableBooking) {
     timeZone: "UTC",
   }).format(new Date(booking.date));
   const until = booking.lateFillUntil
-    ? ` — dibuka dosen s/d ${new Intl.DateTimeFormat("id-ID", {
-        day: "numeric",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: "Asia/Jakarta",
-      }).format(new Date(booking.lateFillUntil))} WIB`
+    ? ` — ${t("dibuka dosen s/d {time} WIB", {
+        time: new Intl.DateTimeFormat(intlTag(locale), {
+          day: "numeric",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+          timeZone: "Asia/Jakarta",
+        }).format(new Date(booking.lateFillUntil)),
+      })}`
     : "";
   return `${label} (${booking.startTime}-${booking.endTime})${until}`;
 }
@@ -49,6 +55,8 @@ function formatOption(booking: AvailableBooking) {
 export function ThesisProgressForm({
   availableBookings,
 }: { availableBookings: AvailableBooking[] }) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [date, setDate] = useState(availableBookings[0]?.date ?? "");
@@ -65,14 +73,15 @@ export function ThesisProgressForm({
     return (
       <div className="rounded-2xl border border-dashed border-border bg-background p-5 text-center shadow-sm">
         <p className="text-sm text-muted-foreground">
-          Progress hanya bisa dicatat untuk tanggal yang sudah kamu daftarkan sebagai jadwal
-          bimbingan.
+          {t(
+            "Progress hanya bisa dicatat untuk tanggal yang sudah kamu daftarkan sebagai jadwal bimbingan.",
+          )}
         </p>
         <a
           href="/dashboard-mahasiswa/jadwal"
           className="mt-3 inline-block text-sm font-semibold text-primary hover:underline"
         >
-          Daftar jadwal bimbingan →
+          {t("Daftar jadwal bimbingan →")}
         </a>
       </div>
     );
@@ -83,11 +92,11 @@ export function ThesisProgressForm({
     setSuccess(false);
     const file = fileInputRef.current?.files?.[0];
     if (!file && !driveLink.trim()) {
-      setError("Lampirkan file atau isi link Google Drive.");
+      setError(t("Lampirkan file atau isi link Google Drive."));
       return;
     }
     if (file && file.size > MAX_FILE_BYTES) {
-      setError("Ukuran file maksimal 1MB.");
+      setError(t("Ukuran file maksimal 1MB."));
       return;
     }
     setSubmitting(true);
@@ -102,7 +111,7 @@ export function ThesisProgressForm({
       const response = await fetch("/api/thesis-progress", { method: "POST", body: formData });
       const data = await response.json().catch(() => null);
       if (!response.ok) {
-        throw new Error(data?.message || "Progress gagal disimpan.");
+        throw new Error(t(data?.message || "Progress gagal disimpan."));
       }
 
       if (driveLink.trim()) {
@@ -119,7 +128,7 @@ export function ThesisProgressForm({
         if (!docResponse.ok) {
           const docData = await docResponse.json().catch(() => null);
           throw new Error(
-            docData?.message || "Progress tersimpan, tapi dokumen gagal ditambahkan.",
+            t(docData?.message || "Progress tersimpan, tapi dokumen gagal ditambahkan."),
           );
         }
       }
@@ -133,7 +142,7 @@ export function ThesisProgressForm({
       setSuccess(true);
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Progress gagal disimpan.");
+      setError(caught instanceof Error ? caught.message : t("Progress gagal disimpan."));
     } finally {
       setSubmitting(false);
     }
@@ -144,10 +153,10 @@ export function ThesisProgressForm({
       onSubmit={handleSubmit}
       className="flex flex-col gap-4 rounded-2xl border border-border bg-background p-5 shadow-sm"
     >
-      <h3 className="font-heading text-lg text-foreground">Catat progress baru</h3>
+      <h3 className="font-heading text-lg text-foreground">{t("Catat progress baru")}</h3>
       <div>
         <label className="mb-1 block text-xs font-medium text-muted-foreground">
-          Tanggal bimbingan
+          {t("Tanggal bimbingan")}
         </label>
         <select
           value={date}
@@ -157,29 +166,29 @@ export function ThesisProgressForm({
         >
           {availableBookings.map((booking) => (
             <option key={booking.date} value={booking.date}>
-              {formatOption(booking)}
+              {formatOption(locale, t, booking)}
             </option>
           ))}
         </select>
         <p className="mt-1 text-xs text-muted-foreground">
-          Hanya tanggal yang sudah terdaftar sebagai jadwal bimbingan yang bisa dipilih.
+          {t("Hanya tanggal yang sudah terdaftar sebagai jadwal bimbingan yang bisa dipilih.")}
         </p>
       </div>
       <div>
         <label className="mb-1 block text-xs font-medium text-muted-foreground">
-          Topik / catatan progress (opsional)
+          {t("Topik / catatan progress (opsional)")}
         </label>
         <textarea
           value={notes}
           onChange={(event) => setNotes(event.target.value)}
           rows={3}
-          placeholder="Apa yang sudah dikerjakan sejak bimbingan terakhir..."
+          placeholder={t("Apa yang sudah dikerjakan sejak bimbingan terakhir...")}
           className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
         />
       </div>
       <div>
         <label className="mb-1 block text-xs font-medium text-muted-foreground">
-          File (opsional kalau isi link Drive) — PDF atau DOCX, maks 1MB
+          {t("File (opsional kalau isi link Drive) — PDF atau DOCX, maks 1MB")}
         </label>
         <input
           ref={fileInputRef}
@@ -199,18 +208,18 @@ export function ThesisProgressForm({
               }}
               className="font-semibold text-red-600 hover:underline"
             >
-              Hapus
+              {t("Hapus")}
             </button>
           </p>
         )}
       </div>
 
       <div className="rounded-lg border border-dashed border-border p-3">
-        <p className="mb-2 text-xs font-semibold text-foreground">Dokumen TA (opsional)</p>
+        <p className="mb-2 text-xs font-semibold text-foreground">{t("Dokumen TA (opsional)")}</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-xs font-medium text-muted-foreground">
-              Kategori Dokumen
+              {t("Kategori Dokumen")}
             </label>
             <select
               value={category}
@@ -219,33 +228,33 @@ export function ThesisProgressForm({
             >
               {DOCUMENT_CATEGORIES.map((option) => (
                 <option key={option} value={option}>
-                  {option}
+                  {t(option)}
                 </option>
               ))}
             </select>
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-muted-foreground">
-              Judul Dokumen (opsional)
+              {t("Judul Dokumen (opsional)")}
             </label>
             <input
               type="text"
               value={docTitle}
               onChange={(event) => setDocTitle(event.target.value)}
-              placeholder="Contoh: Draft Bab 3"
+              placeholder={t("Contoh: Draft Bab 3")}
               className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
             />
           </div>
         </div>
         <div className="mt-3">
           <label className="mb-1 block text-xs font-medium text-muted-foreground">
-            Link Google Drive
+            {t("Link Google Drive")}
           </label>
           <input
             type="url"
             value={driveLink}
             onChange={(event) => setDriveLink(event.target.value)}
-            placeholder="https://drive.google.com/..."
+            placeholder={t("https://drive.google.com/...")}
             className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
           />
         </div>
@@ -253,12 +262,12 @@ export function ThesisProgressForm({
 
       {error && <p className="text-xs text-red-600">{error}</p>}
       {success && (
-        <p className="text-xs font-semibold text-emerald-600">Progress berhasil disimpan.</p>
+        <p className="text-xs font-semibold text-emerald-600">{t("Progress berhasil disimpan.")}</p>
       )}
 
       <div>
         <button type="submit" disabled={submitting} className={buttonVariants({ size: "sm" })}>
-          {submitting ? "Menyimpan…" : "Simpan progress"}
+          {submitting ? t("Menyimpan…") : t("Simpan progress")}
         </button>
       </div>
     </form>

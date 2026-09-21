@@ -2,6 +2,7 @@ import { CheckCircle2, Info, Landmark } from "lucide-react";
 import { getCurrentUser } from "@/lib/userSession";
 import { getMyThesisProfile } from "@/utils/api";
 import { ProfilForm } from "./ProfilForm";
+import { getT } from "@/i18n/server";
 
 function initials(name: string | null) {
   if (!name) return "?";
@@ -14,6 +15,7 @@ function initials(name: string | null) {
 }
 
 export default async function ProfilPage() {
+  const { t } = await getT();
   const user = await getCurrentUser();
   if (!user) return null;
 
@@ -25,9 +27,9 @@ export default async function ProfilPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="font-heading text-2xl text-foreground">Profil</h1>
+        <h1 className="font-heading text-2xl text-foreground">{t("Profil")}</h1>
         <p className="text-sm text-muted-foreground">
-          Nama dan judul TA bisa diubah sendiri. Field lain dikelola dosen pembimbing.
+          {t("Nama dan judul TA bisa diubah sendiri. Field lain dikelola dosen pembimbing.")}
         </p>
       </div>
 
@@ -41,15 +43,17 @@ export default async function ProfilPage() {
                 </div>
                 <div>
                   <p className="text-lg font-semibold text-foreground">{profile.name || "-"}</p>
-                  <p className="text-sm text-muted-foreground">NIM {profile.nim}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {t("NIM")} {profile.nim}
+                  </p>
                   <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                     <Landmark className="h-3.5 w-3.5" />
-                    Program Tugas Akhir · Skema {profile.scheme || "Reguler"}
+                    {t("Program Tugas Akhir · Skema")} {t(profile.scheme || "Reguler")}
                   </p>
                 </div>
               </div>
               <div className="text-right">
-                <p className="text-xs text-muted-foreground">Status TA</p>
+                <p className="text-xs text-muted-foreground">{t("Status TA")}</p>
                 <span
                   className={`mt-1 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
                     isDone
@@ -60,12 +64,12 @@ export default async function ProfilPage() {
                   <span
                     className={`h-1.5 w-1.5 rounded-full ${isDone ? "bg-blue-500" : "bg-emerald-500"}`}
                   />
-                  {profile.status}
+                  {t(profile.status)}
                 </span>
                 <p className="mt-2 max-w-48 text-xs italic text-muted-foreground">
                   {isDone
-                    ? "Selamat! Tugas akhir kamu sudah selesai."
-                    : "Terus semangat, selangkah lagi menuju hasil terbaik!"}
+                    ? t("Selamat! Tugas akhir kamu sudah selesai.")
+                    : t("Terus semangat, selangkah lagi menuju hasil terbaik!")}
                 </p>
               </div>
             </div>
@@ -78,23 +82,26 @@ export default async function ProfilPage() {
           <div className="rounded-2xl border border-blue-300/50 bg-blue-50 p-5 dark:border-blue-800 dark:bg-blue-950/20">
             <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
               <Info className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-              Informasi Penting
+              {t("Informasi Penting")}
             </h2>
             <p className="mb-3 text-xs text-foreground">
-              Beberapa data hanya dapat diubah oleh kamu, sementara data lainnya dikelola oleh
-              dosen pembimbing.
+              {t(
+                "Beberapa data hanya dapat diubah oleh kamu, sementara data lainnya dikelola oleh dosen pembimbing.",
+              )}
             </p>
             <div className="flex flex-col gap-3 text-xs">
               <div>
-                <p className="font-semibold text-foreground">Dapat diedit oleh mahasiswa</p>
+                <p className="font-semibold text-foreground">{t("Dapat diedit oleh mahasiswa")}</p>
                 <p className="text-muted-foreground">
-                  Nama, No HP, dan Judul yang diusulkan dapat kamu ubah sendiri.
+                  {t("Nama, No HP, dan Judul yang diusulkan dapat kamu ubah sendiri.")}
                 </p>
               </div>
               <div>
-                <p className="font-semibold text-foreground">Tidak dapat diubah oleh mahasiswa</p>
+                <p className="font-semibold text-foreground">
+                  {t("Tidak dapat diubah oleh mahasiswa")}
+                </p>
                 <p className="text-muted-foreground">
-                  NIM, Email, Skema, dan Status dikelola oleh dosen pembimbing.
+                  {t("NIM, Email, Skema, dan Status dikelola oleh dosen pembimbing.")}
                 </p>
               </div>
             </div>
@@ -103,11 +110,12 @@ export default async function ProfilPage() {
           <div className="rounded-2xl border border-emerald-300/50 bg-emerald-50 p-5 dark:border-emerald-800 dark:bg-emerald-950/20">
             <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground">
               <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              Sudah sesuai?
+              {t("Sudah sesuai?")}
             </h2>
             <p className="text-xs text-muted-foreground">
-              Pastikan semua data kamu sudah benar. Jika ada kesalahan pada data yang tidak bisa
-              diubah, silakan hubungi dosen pembimbing.
+              {t(
+                "Pastikan semua data kamu sudah benar. Jika ada kesalahan pada data yang tidak bisa diubah, silakan hubungi dosen pembimbing.",
+              )}
             </p>
           </div>
         </div>

@@ -1,9 +1,11 @@
 import { Eye } from "lucide-react";
 import type { MyPlagiarismCheck } from "@/utils/api";
+import { type Locale, intlTag } from "@/i18n/config";
 import { StatusBadge } from "../_components/StatusBadge";
+import { getT } from "@/i18n/server";
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("id-ID", {
+function formatDate(locale: Locale, value: string) {
+  return new Intl.DateTimeFormat(intlTag(locale), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -11,11 +13,12 @@ function formatDate(value: string) {
   }).format(new Date(value));
 }
 
-export function PlagiarismHistoryTable({ items }: { items: MyPlagiarismCheck[] }) {
+export async function PlagiarismHistoryTable({ items }: { items: MyPlagiarismCheck[] }) {
+  const { t, locale } = await getT();
   if (items.length === 0) {
     return (
       <p className="mt-4 rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-        Belum ada pengajuan cek plagiarisme.
+        {t("Belum ada pengajuan cek plagiarisme.")}
       </p>
     );
   }
@@ -25,12 +28,12 @@ export function PlagiarismHistoryTable({ items }: { items: MyPlagiarismCheck[] }
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
-            <th className="px-4 py-3">No</th>
-            <th className="px-4 py-3">Tanggal Pengajuan</th>
-            <th className="px-4 py-3">Dokumen</th>
-            <th className="px-4 py-3">Tanggal Hasil</th>
-            <th className="px-4 py-3">Status</th>
-            <th className="px-4 py-3">Aksi</th>
+            <th className="px-4 py-3">{t("No")}</th>
+            <th className="px-4 py-3">{t("Tanggal Pengajuan")}</th>
+            <th className="px-4 py-3">{t("Dokumen")}</th>
+            <th className="px-4 py-3">{t("Tanggal Hasil")}</th>
+            <th className="px-4 py-3">{t("Status")}</th>
+            <th className="px-4 py-3">{t("Aksi")}</th>
           </tr>
         </thead>
         <tbody>
@@ -40,10 +43,12 @@ export function PlagiarismHistoryTable({ items }: { items: MyPlagiarismCheck[] }
               className={`border-b border-border last:border-0 ${index % 2 === 1 ? "bg-muted/20" : ""}`}
             >
               <td className="px-4 py-3 text-muted-foreground">{items.length - index}</td>
-              <td className="px-4 py-3 font-medium text-foreground">{formatDate(item.createdAt)}</td>
+              <td className="px-4 py-3 font-medium text-foreground">
+                {formatDate(locale, item.createdAt)}
+              </td>
               <td className="px-4 py-3 text-muted-foreground">{item.bapDocumentName}</td>
               <td className="px-4 py-3 text-muted-foreground">
-                {item.reviewedAt ? formatDate(item.reviewedAt) : "—"}
+                {item.reviewedAt ? formatDate(locale, item.reviewedAt) : "—"}
               </td>
               <td className="px-4 py-3">
                 <StatusBadge status={item.status} />
@@ -54,7 +59,7 @@ export function PlagiarismHistoryTable({ items }: { items: MyPlagiarismCheck[] }
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
                 >
                   <Eye className="h-3.5 w-3.5" />
-                  Lihat BAP
+                  {t("Lihat BAP")}
                 </a>
               </td>
             </tr>

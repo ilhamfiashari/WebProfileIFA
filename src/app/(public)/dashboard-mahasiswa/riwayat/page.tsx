@@ -8,6 +8,7 @@ import {
   Lightbulb,
 } from "lucide-react";
 import Link from "next/link";
+import { type Locale, intlTag } from "@/i18n/config";
 import { getCurrentUser } from "@/lib/userSession";
 import {
   getMyBookings,
@@ -18,9 +19,11 @@ import {
 import { DokumenList } from "./DokumenList";
 import { ThesisProgressForm } from "./ThesisProgressForm";
 import { ThesisProgressList } from "./ThesisProgressList";
+import { getT } from "@/i18n/server";
+import { msg } from "@/i18n/translate";
 
-function formatLongDate(value: string) {
-  return new Intl.DateTimeFormat("id-ID", {
+function formatLongDate(locale: Locale, value: string) {
+  return new Intl.DateTimeFormat(intlTag(locale), {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -29,8 +32,8 @@ function formatLongDate(value: string) {
   }).format(new Date(value));
 }
 
-function formatUntil(value: string) {
-  return new Intl.DateTimeFormat("id-ID", {
+function formatUntil(locale: Locale, value: string) {
+  return new Intl.DateTimeFormat(intlTag(locale), {
     day: "numeric",
     month: "long",
     hour: "2-digit",
@@ -68,20 +71,23 @@ function StatCard({
 
 const TIPS = [
   {
-    title: "Catat progress segera setelah sesi",
-    description: "Isi selagi masih segar diingat — jangan tunggu sampai mendekati batas waktu.",
+    title: msg("Catat progress segera setelah sesi"),
+    description: msg(
+      "Isi selagi masih segar diingat — jangan tunggu sampai mendekati batas waktu.",
+    ),
   },
   {
-    title: "Unggah dokumen terbaru",
-    description: "Pastikan dokumen yang diunggah adalah versi terkini dari pekerjaan kamu.",
+    title: msg("Unggah dokumen terbaru"),
+    description: msg("Pastikan dokumen yang diunggah adalah versi terkini dari pekerjaan kamu."),
   },
   {
-    title: "Tulis progress secara ringkas",
-    description: "Catat poin-poin penting dari hasil bimbingan agar mudah ditinjau kembali.",
+    title: msg("Tulis progress secara ringkas"),
+    description: msg("Catat poin-poin penting dari hasil bimbingan agar mudah ditinjau kembali."),
   },
 ];
 
 export default async function RiwayatBimbinganPage() {
+  const { t, locale } = await getT();
   const user = await getCurrentUser();
   if (!user) return null;
 
@@ -126,41 +132,43 @@ export default async function RiwayatBimbinganPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="font-heading text-2xl text-foreground">Riwayat Bimbingan</h1>
+        <h1 className="font-heading text-2xl text-foreground">{t("Riwayat Bimbingan")}</h1>
         <p className="text-sm text-muted-foreground">
-          Catat progres setiap sesi bimbingan, simpan dokumen, dan lihat riwayat revisi kamu.
+          {t("Catat progres setiap sesi bimbingan, simpan dokumen, dan lihat riwayat revisi kamu.")}
         </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard
           icon={Calendar}
-          label="Total Bimbingan"
-          value={`${progress.length} sesi`}
+          label={t("Total Bimbingan")}
+          value={t("{count} sesi", { count: progress.length })}
           // Math.max guards against progress entries left over from a
           // booking that no longer exists (e.g. removed by an admin after
           // the fact) — bookings.length alone could otherwise read as a
           // denominator smaller than the numerator.
-          caption={`dari ${Math.max(bookings.length, progress.length)} sesi yang dijadwalkan`}
+          caption={t("dari {count} sesi yang dijadwalkan", {
+            count: Math.max(bookings.length, progress.length),
+          })}
           accent="bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400"
         />
         <StatCard
           icon={FileText}
-          label="Dokumen Tercatat"
+          label={t("Dokumen Tercatat")}
           value={`${documents.length} file`}
-          caption="dokumen terkait bimbingan"
+          caption={t("dokumen terkait bimbingan")}
           accent="bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400"
         />
         <StatCard
           icon={Clock}
-          label="Status Terakhir"
-          value={latestProgress?.status ?? "Belum ada"}
+          label={t("Status Terakhir")}
+          value={latestProgress ? t(latestProgress.status) : t("Belum ada")}
           caption={
             latestProgress?.dosenNotes
-              ? "Sudah direview dosen"
+              ? t("Sudah direview dosen")
               : latestProgress
-                ? "Menunggu verifikasi dosen"
-                : "Belum ada progress dicatat"
+                ? t("Menunggu verifikasi dosen")
+                : t("Belum ada progress dicatat")
           }
           accent="bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400"
         />
@@ -171,9 +179,11 @@ export default async function RiwayatBimbinganPage() {
           <div className="flex gap-3 rounded-xl border border-amber-300/50 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <p>
-              Isi riwayat bimbingan paling lambat <strong>1 jam sebelum jadwal dimulai</strong> —
-              kalau belum diisi sampai batas itu, jadwal otomatis dibatalkan dan kamu tidak bisa
-              mengisi riwayat lagi untuk tanggal tersebut.
+              {t("Isi riwayat bimbingan paling lambat")}{" "}
+              <strong>{t("1 jam sebelum jadwal dimulai")}</strong>{" "}
+              {t(
+                "— kalau belum diisi sampai batas itu, jadwal otomatis dibatalkan dan kamu tidak bisa mengisi riwayat lagi untuk tanggal tersebut.",
+              )}
             </p>
           </div>
 
@@ -184,10 +194,13 @@ export default async function RiwayatBimbinganPage() {
             >
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <p>
-                Dosen membuka kembali pengisian riwayat untuk{" "}
-                <strong>{formatLongDate(booking.date)}</strong>. Lengkapi riwayat dan dokumennya
-                sebelum <strong>{formatUntil(booking.lateFillUntil as string)} WIB</strong>. Setelah
-                itu tidak bisa diisi lagi dan tanggal tersebut dianggap tidak ada bimbingan.
+                {t("Dosen membuka kembali pengisian riwayat untuk")}{" "}
+                <strong>{formatLongDate(locale, booking.date)}</strong>
+                {t(". Lengkapi riwayat dan dokumennya sebelum")}{" "}
+                <strong>{formatUntil(locale, booking.lateFillUntil as string)} WIB</strong>
+                {t(
+                  ". Setelah itu tidak bisa diisi lagi dan tanggal tersebut dianggap tidak ada bimbingan.",
+                )}
               </p>
             </div>
           ))}
@@ -195,22 +208,22 @@ export default async function RiwayatBimbinganPage() {
           <ThesisProgressForm availableBookings={availableBookings} />
 
           <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
-            <h2 className="font-heading text-lg text-foreground">Riwayat</h2>
+            <h2 className="font-heading text-lg text-foreground">{t("Riwayat")}</h2>
             <ThesisProgressList items={progress} bookedDates={bookedDates} />
           </div>
 
           <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-heading text-lg text-foreground">Dokumen TA</h2>
+              <h2 className="font-heading text-lg text-foreground">{t("Dokumen TA")}</h2>
               <Link
                 href="/dashboard-mahasiswa/dokumen"
                 className="shrink-0 text-xs font-semibold text-primary hover:underline"
               >
-                Lihat semua di Dokumen Tugas Akhir →
+                {t("Lihat semua di Dokumen Tugas Akhir →")}
               </Link>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              Dokumen yang ditambahkan lewat form &ldquo;Catat progress baru&rdquo; di atas.
+              {t("Dokumen yang ditambahkan lewat form “Catat progress baru” di atas.")}
             </p>
             <DokumenList items={documents} />
           </div>
@@ -219,9 +232,9 @@ export default async function RiwayatBimbinganPage() {
         <div className="flex flex-col gap-6">
           <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
             <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-foreground">Ringkasan Progress</h2>
+              <h2 className="text-sm font-semibold text-foreground">{t("Ringkasan Progress")}</h2>
             </div>
-            <p className="text-xs text-muted-foreground">Progress TA</p>
+            <p className="text-xs text-muted-foreground">{t("Progress TA")}</p>
             <p className="mt-0.5 text-2xl font-bold text-foreground">{profile.percent}%</p>
             <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted">
               <div
@@ -230,15 +243,15 @@ export default async function RiwayatBimbinganPage() {
               />
             </div>
             <p className="mt-1.5 text-xs text-muted-foreground">
-              Berdasarkan riwayat bimbingan dan dokumen.
+              {t("Berdasarkan riwayat bimbingan dan dokumen.")}
             </p>
 
             <div className="mt-4 flex items-start gap-2.5 border-t border-border pt-4">
               <Layers className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
               <div>
-                <p className="text-xs text-muted-foreground">Tahap Saat Ini</p>
+                <p className="text-xs text-muted-foreground">{t("Tahap Saat Ini")}</p>
                 <p className="text-sm font-semibold text-foreground">
-                  {profile.phase ?? "Belum ada dokumen"}
+                  {profile.phase ? t(profile.phase) : t("Belum ada dokumen")}
                 </p>
               </div>
             </div>
@@ -246,9 +259,9 @@ export default async function RiwayatBimbinganPage() {
             <div className="mt-3 flex items-start gap-2.5">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
               <div>
-                <p className="text-xs text-muted-foreground">Status</p>
+                <p className="text-xs text-muted-foreground">{t("Status")}</p>
                 <span className="mt-0.5 inline-block rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-400">
-                  {profile.stageLabel}
+                  {t(profile.stageLabel)}
                 </span>
               </div>
             </div>
@@ -257,10 +270,10 @@ export default async function RiwayatBimbinganPage() {
           <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
             <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold text-foreground">
               <Lightbulb className="h-4 w-4 text-primary" />
-              Tips
+              {t("Tips")}
             </h2>
             <p className="mb-3 text-xs text-muted-foreground">
-              Agar proses bimbingan berjalan lebih efektif.
+              {t("Agar proses bimbingan berjalan lebih efektif.")}
             </p>
             <ol className="flex flex-col gap-3">
               {TIPS.map((tip, index) => (
@@ -269,8 +282,8 @@ export default async function RiwayatBimbinganPage() {
                     {index + 1}
                   </span>
                   <div>
-                    <p className="text-sm font-medium text-foreground">{tip.title}</p>
-                    <p className="text-xs text-muted-foreground">{tip.description}</p>
+                    <p className="text-sm font-medium text-foreground">{t(tip.title)}</p>
+                    <p className="text-xs text-muted-foreground">{t(tip.description)}</p>
                   </div>
                 </li>
               ))}

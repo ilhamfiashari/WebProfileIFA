@@ -14,6 +14,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { getPublicCalendarEvents } from "@/lib/google-calendar";
+import { type Locale, intlTag } from "@/i18n/config";
+import { getT } from "@/i18n/server";
+import { msg } from "@/i18n/translate";
 import { getCurrentUser } from "@/lib/userSession";
 import {
   getMyBookings,
@@ -24,7 +27,8 @@ import {
 } from "@/utils/api";
 import MonthlyCalendar from "../_components/calendar/monthly-calendar";
 import { CancelBookingButton } from "./_components/CancelBookingButton";
-import { PROGRESS_STATUS_STYLES, StatusBadge } from "./_components/StatusBadge";
+import { StatusBadge } from "./_components/StatusBadge";
+import { PROGRESS_STATUS_STYLES } from "./_components/status-styles";
 
 type PageProps = {
   searchParams: Promise<{ month?: string }>;
@@ -54,12 +58,13 @@ function monthKey(year: number, month: number) {
   return `${year}-${String(month).padStart(2, "0")}`;
 }
 
-function formatDateTile(value: string) {
+function formatDateTile(value: string, locale: Locale) {
   const date = new Date(value);
+  const tag = intlTag(locale);
   return {
-    weekday: new Intl.DateTimeFormat("id-ID", { weekday: "long", timeZone: "UTC" }).format(date),
-    day: new Intl.DateTimeFormat("id-ID", { day: "numeric", timeZone: "UTC" }).format(date),
-    monthYear: new Intl.DateTimeFormat("id-ID", {
+    weekday: new Intl.DateTimeFormat(tag, { weekday: "long", timeZone: "UTC" }).format(date),
+    day: new Intl.DateTimeFormat(tag, { day: "numeric", timeZone: "UTC" }).format(date),
+    monthYear: new Intl.DateTimeFormat(tag, {
       month: "short",
       year: "numeric",
       timeZone: "UTC",
@@ -67,29 +72,30 @@ function formatDateTile(value: string) {
   };
 }
 
-function formatNoteDate(value: string) {
+function formatNoteDate(value: string, locale: Locale) {
   const date = new Date(value);
+  const tag = intlTag(locale);
   return {
-    dayMonth: new Intl.DateTimeFormat("id-ID", {
+    dayMonth: new Intl.DateTimeFormat(tag, {
       day: "2-digit",
       month: "short",
       timeZone: "UTC",
     }).format(date),
-    year: new Intl.DateTimeFormat("id-ID", { year: "numeric", timeZone: "UTC" }).format(date),
+    year: new Intl.DateTimeFormat(tag, { year: "numeric", timeZone: "UTC" }).format(date),
   };
 }
 
 const PLAGIARISM_STATUS_DISPLAY: Record<string, { label: string; accent: string }> = {
   Menunggu: {
-    label: "Menunggu Review",
+    label: msg("Menunggu Review"),
     accent: "bg-sky-100 text-sky-600 dark:bg-sky-950 dark:text-sky-400",
   },
   "Perlu Revisi": {
-    label: "Perlu Revisi",
+    label: msg("Perlu Revisi"),
     accent: "bg-rose-100 text-rose-600 dark:bg-rose-950 dark:text-rose-400",
   },
   Disetujui: {
-    label: "Disetujui",
+    label: msg("Disetujui"),
     accent: "bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400",
   },
 };
@@ -119,6 +125,7 @@ function StatCard({
 }
 
 export default async function DashboardMahasiswaPage({ searchParams }: PageProps) {
+  const { t, locale } = await getT();
   const user = await getCurrentUser();
   if (!user) return null;
 
@@ -143,12 +150,14 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
         accent: "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400",
       })
     : {
-        label: "Belum Diajukan",
+        label: msg("Belum Diajukan"),
         accent: "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400",
       };
 
   const today = new Date().toISOString().slice(0, 10);
-  const upcoming = bookings.filter((booking) => booking.date >= today).sort((a, b) => a.date.localeCompare(b.date));
+  const upcoming = bookings
+    .filter((booking) => booking.date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date));
   const nextBooking = upcoming[0];
   const recentProgress = progress.slice(0, 3);
   const progressDates = new Set(progress.map((entry) => entry.date.slice(0, 10)));
@@ -156,7 +165,7 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
   const nextBookingProgress = nextBooking
     ? progress.find((entry) => entry.date.slice(0, 10) === nextBooking.date)
     : undefined;
-  const nextBookingTile = nextBooking ? formatDateTile(nextBooking.date) : null;
+  const nextBookingTile = nextBooking ? formatDateTile(nextBooking.date, locale) : null;
 
   const scheduleEvents = scheduleResult.events;
   const calendarEvents =
@@ -168,9 +177,9 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="font-heading text-2xl text-foreground">
-          Halo, {profile.name || profile.nim} 👋
+          {t("Halo, {name} 👋", { name: profile.name || profile.nim })}
         </h1>
-        <p className="text-sm text-muted-foreground">Semangat menyelesaikan Tugas Akhir!</p>
+        <p className="text-sm text-muted-foreground">{t("Semangat menyelesaikan Tugas Akhir!")}</p>
       </div>
 
       <Link
@@ -179,35 +188,37 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
       >
         <BookOpen className="h-5 w-5 shrink-0 text-primary" />
         <span>
-          Belum paham alur bimbingan semester ini?{" "}
-          <span className="font-semibold text-primary">Baca Panduan Mekanisme Bimbingan →</span>
+          {t("Belum paham alur bimbingan semester ini?")}{" "}
+          <span className="font-semibold text-primary">
+            {t("Baca Panduan Mekanisme Bimbingan →")}
+          </span>
         </span>
       </Link>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <StatCard
           icon={ClipboardList}
-          label="Bimbingan Tercatat"
-          value={`${progress.length} kali`}
+          label={t("Bimbingan Tercatat")}
+          value={t("{count} kali", { count: progress.length })}
           accent="bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400"
         />
         <StatCard
           icon={TrendingUp}
-          label="Progress TA"
+          label={t("Progress TA")}
           value={`${profile.percent}%`}
           accent="bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400"
         />
         <StatCard
           icon={CheckCircle2}
-          label="Tahap Saat Ini"
-          value={profile.stageLabel}
+          label={t("Tahap Saat Ini")}
+          value={t(profile.stageLabel)}
           accent="bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400"
         />
         <Link href="/dashboard-mahasiswa/plagiarisme">
           <StatCard
             icon={ShieldCheck}
-            label="Status Ajuan Cek Turnitin"
-            value={plagiarismStatusDisplay.label}
+            label={t("Status Ajuan Cek Turnitin")}
+            value={t(plagiarismStatusDisplay.label)}
             accent={plagiarismStatusDisplay.accent}
           />
         </Link>
@@ -218,13 +229,15 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <CalendarClock className="h-4 w-4 text-primary" />
-              <h2 className="font-heading text-lg text-foreground">Jadwal Bimbingan Berikutnya</h2>
+              <h2 className="font-heading text-lg text-foreground">
+                {t("Jadwal Bimbingan Berikutnya")}
+              </h2>
             </div>
             <Link
               href="/dashboard-mahasiswa/jadwal"
               className="shrink-0 text-xs font-semibold text-primary hover:underline"
             >
-              Lihat Semua Jadwal →
+              {t("Lihat Semua Jadwal →")}
             </Link>
           </div>
 
@@ -234,11 +247,15 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex gap-4">
                     <div className="flex w-20 shrink-0 flex-col items-center justify-center rounded-lg border border-border bg-background py-2 text-center">
-                      <p className="text-xs font-semibold text-primary">{nextBookingTile.weekday}</p>
+                      <p className="text-xs font-semibold text-primary">
+                        {nextBookingTile.weekday}
+                      </p>
                       <p className="text-2xl font-bold leading-tight text-foreground">
                         {nextBookingTile.day}
                       </p>
-                      <p className="text-[11px] text-muted-foreground">{nextBookingTile.monthYear}</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {nextBookingTile.monthYear}
+                      </p>
                     </div>
                     <div className="flex flex-col justify-center gap-1.5 text-sm text-foreground">
                       <span className="flex items-center gap-2">
@@ -259,14 +276,14 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
                   </div>
                   <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    Terjadwal
+                    {t("Terjadwal")}
                   </span>
                 </div>
 
                 {nextBookingProgress?.fileName && (
                   <div className="mt-4 border-t border-border pt-3">
                     <p className="mb-2 text-xs font-semibold text-foreground">
-                      Dokumen untuk sesi ini
+                      {t("Dokumen untuk sesi ini")}
                     </p>
                     <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background p-3">
                       <div className="flex min-w-0 items-center gap-2">
@@ -283,14 +300,14 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
                           className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/5"
                         >
                           <Eye className="h-3.5 w-3.5" />
-                          Lihat
+                          {t("Lihat")}
                         </a>
                         <a
                           href={`/api/thesis-progress/${nextBookingProgress.id}/file`}
                           className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
                         >
                           <Download className="h-3.5 w-3.5" />
-                          Download
+                          {t("Download")}
                         </a>
                       </div>
                     </div>
@@ -304,11 +321,11 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
                   className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/5"
                 >
                   <CalendarClock className="h-3.5 w-3.5" />
-                  Lihat Detail
+                  {t("Lihat Detail")}
                 </Link>
                 {nextBookingHasProgress ? (
                   <span className="text-xs text-muted-foreground">
-                    Progress sudah tercatat untuk sesi ini.
+                    {t("Progress sudah tercatat untuk sesi ini.")}
                   </span>
                 ) : (
                   <>
@@ -317,18 +334,24 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
                       className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/5"
                     >
                       <UploadCloud className="h-3.5 w-3.5" />
-                      Upload Dokumen Baru
+                      {t("Upload Dokumen Baru")}
                     </Link>
-                    <CancelBookingButton bookingId={nextBooking.bookingId} label="Batalkan Jadwal" />
+                    <CancelBookingButton
+                      bookingId={nextBooking.bookingId}
+                      label={t("Batalkan Jadwal")}
+                    />
                   </>
                 )}
               </div>
             </>
           ) : (
             <p className="mt-3 text-sm text-muted-foreground">
-              Belum ada jadwal terdaftar.{" "}
-              <Link href="/dashboard-mahasiswa/jadwal" className="font-semibold text-primary hover:underline">
-                Daftar jadwal →
+              {t("Belum ada jadwal terdaftar.")}{" "}
+              <Link
+                href="/dashboard-mahasiswa/jadwal"
+                className="font-semibold text-primary hover:underline"
+              >
+                {t("Daftar jadwal →")}
               </Link>
             </p>
           )}
@@ -338,23 +361,26 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <ClipboardList className="h-4 w-4 text-primary" />
-              <h2 className="font-heading text-lg text-foreground">Catatan Terbaru</h2>
+              <h2 className="font-heading text-lg text-foreground">{t("Catatan Terbaru")}</h2>
             </div>
             <Link
               href="/dashboard-mahasiswa/riwayat"
               className="shrink-0 text-xs font-semibold text-primary hover:underline"
             >
-              Lihat Semua Riwayat →
+              {t("Lihat Semua Riwayat →")}
             </Link>
           </div>
           {recentProgress.length === 0 ? (
-            <p className="mt-3 text-sm text-muted-foreground">Belum ada progress tercatat.</p>
+            <p className="mt-3 text-sm text-muted-foreground">
+              {t("Belum ada progress tercatat.")}
+            </p>
           ) : (
             <ul className="mt-3 flex flex-col gap-4">
               {recentProgress.map((entry) => {
-                const noteDate = formatNoteDate(entry.date);
-                const dotClass =
-                  (PROGRESS_STATUS_STYLES[entry.status] ?? PROGRESS_STATUS_STYLES.Menunggu).dot;
+                const noteDate = formatNoteDate(entry.date, locale);
+                const dotClass = (
+                  PROGRESS_STATUS_STYLES[entry.status] ?? PROGRESS_STATUS_STYLES.Menunggu
+                ).dot;
                 return (
                   <li key={entry.id} className="flex gap-3 text-sm">
                     <div className="w-12 shrink-0 text-center">
@@ -365,13 +391,11 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
                       <div className="flex flex-wrap items-center gap-2">
                         <span className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} />
                         <p className="font-semibold text-foreground">
-                          {entry.category || "Catatan Bimbingan"}
+                          {entry.category ? t(entry.category) : t("Catatan Bimbingan")}
                         </p>
                         <StatusBadge status={entry.status} />
                       </div>
-                      {entry.notes && (
-                        <p className="mt-1 text-muted-foreground">{entry.notes}</p>
-                      )}
+                      {entry.notes && <p className="mt-1 text-muted-foreground">{entry.notes}</p>}
                     </div>
                   </li>
                 );
@@ -384,7 +408,7 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
       <div>
         <div className="mb-3 flex items-center gap-2">
           <CalendarClock className="h-4 w-4 text-primary" />
-          <h2 className="font-heading text-lg text-foreground">Kalender Dosen Pembimbing</h2>
+          <h2 className="font-heading text-lg text-foreground">{t("Kalender Dosen Pembimbing")}</h2>
         </div>
         <MonthlyCalendar
           key={`${selected.year}-${selected.month}`}

@@ -2,11 +2,13 @@
 
 import { useRef, useState } from "react";
 import { buttonVariants } from "../../_components/ui/button";
+import { useT } from "@/i18n/client";
 
 const MAX_SCREENSHOT_BYTES = 500 * 1024;
 const REPORT_TYPES = ["Saran Fitur", "Bug"] as const;
 
 export function LaporForm() {
+  const t = useT();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [type, setType] = useState<(typeof REPORT_TYPES)[number]>("Saran Fitur");
   const [message, setMessage] = useState("");
@@ -18,12 +20,12 @@ export function LaporForm() {
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!message.trim()) {
-      setError("Isi pesan laporan terlebih dahulu.");
+      setError(t("Isi pesan laporan terlebih dahulu."));
       return;
     }
     const file = fileInputRef.current?.files?.[0];
     if (file && file.size > MAX_SCREENSHOT_BYTES) {
-      setError("Ukuran screenshot maksimal 500KB.");
+      setError(t("Ukuran screenshot maksimal 500KB."));
       return;
     }
     setSubmitting(true);
@@ -38,7 +40,7 @@ export function LaporForm() {
       const response = await fetch("/api/feedback-reports", { method: "POST", body: formData });
       const data = await response.json().catch(() => null);
       if (!response.ok) {
-        throw new Error(data?.message || "Laporan gagal dikirim.");
+        throw new Error(t(data?.message || "Laporan gagal dikirim."));
       }
 
       setMessage("");
@@ -46,7 +48,7 @@ export function LaporForm() {
       setSelectedFileName("");
       setSuccess(true);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Laporan gagal dikirim.");
+      setError(caught instanceof Error ? caught.message : t("Laporan gagal dikirim."));
     } finally {
       setSubmitting(false);
     }
@@ -58,7 +60,9 @@ export function LaporForm() {
       className="flex flex-col gap-4 rounded-2xl border border-border bg-background p-5 shadow-sm"
     >
       <div>
-        <label className="mb-1 block text-xs font-medium text-muted-foreground">Jenis Laporan</label>
+        <label className="mb-1 block text-xs font-medium text-muted-foreground">
+          {t("Jenis Laporan")}
+        </label>
         <div className="flex gap-2">
           {REPORT_TYPES.map((option) => (
             <button
@@ -71,14 +75,14 @@ export function LaporForm() {
                   : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"
               }`}
             >
-              {option}
+              {t(option)}
             </button>
           ))}
         </div>
       </div>
       <div>
         <label className="mb-1 block text-xs font-medium text-muted-foreground">
-          {type === "Bug" ? "Ceritakan bug yang kamu temui" : "Ceritakan saran fitur kamu"}
+          {type === "Bug" ? t("Ceritakan bug yang kamu temui") : t("Ceritakan saran fitur kamu")}
         </label>
         <textarea
           value={message}
@@ -89,7 +93,7 @@ export function LaporForm() {
       </div>
       <div>
         <label className="mb-1 block text-xs font-medium text-muted-foreground">
-          Screenshot bug (opsional) — PNG/JPG/WEBP, maks 500KB
+          {t("Screenshot bug (opsional) — PNG/JPG/WEBP, maks 500KB")}
         </label>
         <input
           ref={fileInputRef}
@@ -109,7 +113,7 @@ export function LaporForm() {
               }}
               className="font-semibold text-red-600 hover:underline"
             >
-              Hapus
+              {t("Hapus")}
             </button>
           </p>
         )}
@@ -118,13 +122,13 @@ export function LaporForm() {
       {error && <p className="text-xs text-red-600">{error}</p>}
       {success && (
         <p className="text-xs font-semibold text-emerald-600">
-          Terima kasih! Laporan kamu sudah terkirim.
+          {t("Terima kasih! Laporan kamu sudah terkirim.")}
         </p>
       )}
 
       <div>
         <button type="submit" disabled={submitting} className={buttonVariants({ size: "sm" })}>
-          {submitting ? "Mengirim…" : "Kirim Laporan"}
+          {submitting ? t("Mengirim…") : t("Kirim Laporan")}
         </button>
       </div>
     </form>

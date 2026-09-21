@@ -415,6 +415,7 @@ export type MyThesisProfile = {
   phase: string | null;
   stageLabel: string;
   hasSeenAnnouncement: boolean;
+  locale?: string;
 };
 
 export type MyThesisProgress = {

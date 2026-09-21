@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { accountFetch, errorMessage } from "../../../_lib/account-fetch";
 import { SettingsRow, Switch } from "./SettingsRow";
+import { useT } from "@/i18n/client";
 
 type Key = "notifyEmail" | "notifyReminder";
 
@@ -15,6 +16,7 @@ export function NotificationPreferences({
   initial: { notifyEmail: boolean; notifyReminder: boolean };
   canEdit: boolean;
 }) {
+  const t = useT();
   const [values, setValues] = useState(initial);
   const [pending, setPending] = useState<Key | null>(null);
   const [error, setError] = useState("");
@@ -41,11 +43,11 @@ export function NotificationPreferences({
     <>
       <SettingsRow
         icon={Bell}
-        title="Notifikasi Email"
-        description="Terima informasi penting melalui email."
+        title={t("Notifikasi Email")}
+        description={t("Terima informasi penting melalui email.")}
         trailing={
           <Switch
-            label="Notifikasi Email"
+            label={t("Notifikasi Email")}
             checked={values.notifyEmail}
             disabled={!canEdit || pending !== null}
             onCheckedChange={(next) => toggle("notifyEmail", next)}
@@ -54,11 +56,11 @@ export function NotificationPreferences({
       />
       <SettingsRow
         icon={BellRing}
-        title="Notifikasi Pengingat Bimbingan"
-        description="Terima pengingat jadwal bimbingan."
+        title={t("Notifikasi Pengingat Bimbingan")}
+        description={t("Terima pengingat jadwal bimbingan.")}
         trailing={
           <Switch
-            label="Notifikasi Pengingat Bimbingan"
+            label={t("Notifikasi Pengingat Bimbingan")}
             checked={values.notifyReminder}
             disabled={!canEdit || pending !== null}
             onCheckedChange={(next) => toggle("notifyReminder", next)}

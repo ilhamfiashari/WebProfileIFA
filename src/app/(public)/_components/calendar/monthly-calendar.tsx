@@ -7,16 +7,25 @@ import { useEffect, useId, useState } from "react";
 import type { PublicCalendarEvent } from "@/lib/google-calendar";
 import { Icons } from "../common/icons";
 import { buttonVariants } from "../ui/button";
+import { useLocale, useT } from "@/i18n/client";
+import { type Locale, intlTag } from "@/i18n/config";
+import { type TFunction, msg } from "@/i18n/translate";
 
 const TIME_ZONE = "Asia/Jakarta";
-const WEEKDAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+// Monday-first short weekday names in the reader's language (2024-01-01 is a Monday).
+function weekdayLabels(locale: Locale): string[] {
+  const formatter = new Intl.DateTimeFormat(intlTag(locale), { weekday: "short", timeZone: "UTC" });
+  return Array.from({ length: 7 }, (_, index) =>
+    formatter.format(new Date(Date.UTC(2024, 0, 1 + index))),
+  );
+}
 const AGENDA_PAGE_SIZE = 6;
 const CATEGORY_LEGEND = [
-  { label: "Kuliah", category: "Perkuliahan" },
-  { label: "Praktikum", category: "Praktikum" },
-  { label: "Rapat", category: "Rapat" },
-  { label: "Bimbingan", category: "Bimbingan" },
-  { label: "Seminar TA", category: "Seminar TA" },
+  { label: msg("Kuliah"), category: "Perkuliahan" },
+  { label: msg("Praktikum"), category: "Praktikum" },
+  { label: msg("Rapat"), category: "Rapat" },
+  { label: msg("Bimbingan"), category: "Bimbingan" },
+  { label: msg("Seminar TA"), category: "Seminar TA" },
 ];
 
 const FILTERABLE_CATEGORIES = new Set(CATEGORY_LEGEND.map((item) => item.category));
@@ -42,7 +51,7 @@ const ACTIVITY_CATEGORIES = [
   "Perkuliahan",
   "Praktikum",
   "Rapat",
-  "Bimbingan",
+  msg("Bimbingan"),
   "Seminar TA",
   "Lainnya",
 ];
@@ -95,6 +104,8 @@ function ActivityFieldsForm({
   submitting: boolean;
   submitLabel: string;
 }) {
+  const t = useT();
+  const locale = useLocale();
   const fieldIdPrefix = useId();
   const fieldId = (name: string) => `${fieldIdPrefix}-${name}`;
   const set = <K extends keyof ActivityFields>(key: K, value: string) =>
@@ -107,7 +118,7 @@ function ActivityFieldsForm({
           htmlFor={fieldId("title")}
           className="mb-1 block text-xs font-medium text-muted-foreground"
         >
-          Judul kegiatan
+          {t("Judul kegiatan")}
         </label>
         <input
           id={fieldId("title")}
@@ -115,7 +126,7 @@ function ActivityFieldsForm({
           value={values.title}
           onChange={(event) => set("title", event.target.value)}
           className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
-          placeholder="Contoh: Bimbingan Mahasiswa"
+          placeholder={t("Contoh: Bimbingan Mahasiswa")}
         />
       </div>
       <div className="grid grid-cols-2 gap-3">
@@ -124,7 +135,7 @@ function ActivityFieldsForm({
             htmlFor={fieldId("category")}
             className="mb-1 block text-xs font-medium text-muted-foreground"
           >
-            Kategori
+            {t("Kategori")}
           </label>
           <select
             id={fieldId("category")}
@@ -134,7 +145,7 @@ function ActivityFieldsForm({
           >
             {ACTIVITY_CATEGORIES.map((category) => (
               <option key={category} value={category}>
-                {category}
+                {t(category)}
               </option>
             ))}
           </select>
@@ -145,7 +156,7 @@ function ActivityFieldsForm({
               htmlFor={fieldId("start-time")}
               className="mb-1 block text-xs font-medium text-muted-foreground"
             >
-              Mulai
+              {t("Mulai")}
             </label>
             <input
               id={fieldId("start-time")}
@@ -160,7 +171,7 @@ function ActivityFieldsForm({
               htmlFor={fieldId("end-time")}
               className="mb-1 block text-xs font-medium text-muted-foreground"
             >
-              Selesai
+              {t("Selesai")}
             </label>
             <input
               id={fieldId("end-time")}
@@ -178,7 +189,7 @@ function ActivityFieldsForm({
             htmlFor={fieldId("class-name")}
             className="mb-1 block text-xs font-medium text-muted-foreground"
           >
-            Kelas (opsional)
+            {t("Kelas (opsional)")}
           </label>
           <input
             id={fieldId("class-name")}
@@ -193,7 +204,7 @@ function ActivityFieldsForm({
             htmlFor={fieldId("location")}
             className="mb-1 block text-xs font-medium text-muted-foreground"
           >
-            Ruangan (opsional)
+            {t("Ruangan (opsional)")}
           </label>
           <input
             id={fieldId("location")}
@@ -209,7 +220,7 @@ function ActivityFieldsForm({
           htmlFor={fieldId("quota")}
           className="mb-1 block text-xs font-medium text-muted-foreground"
         >
-          Kuota bimbingan (opsional, kosongkan = tanpa batas)
+          {t("Kuota bimbingan (opsional, kosongkan = tanpa batas)")}
         </label>
         <input
           id={fieldId("quota")}
@@ -230,14 +241,14 @@ function ActivityFieldsForm({
           disabled={submitting}
           className={buttonVariants({ size: "sm" })}
         >
-          {submitting ? "Menyimpan…" : submitLabel}
+          {submitting ? t("Menyimpan…") : submitLabel}
         </button>
         <button
           type="button"
           onClick={onCancel}
           className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted"
         >
-          Batal
+          {t("Batal")}
         </button>
       </div>
     </div>
@@ -293,11 +304,13 @@ function categoryStyle(category?: string) {
 // when the title itself wraps onto multiple lines, instead of floating
 // centered against the whole wrapped block.
 function QuotaSetBadge({ size = "h-3.5 w-3.5" }: { size?: string }) {
+  const t = useT();
+  const locale = useLocale();
   return (
     <span
       className={`ml-1 inline-flex ${size} shrink-0 translate-y-0.5 items-center justify-center rounded-full bg-emerald-600 align-middle ring-1 ring-white dark:ring-gray-900`}
-      title="Kuota sudah diatur"
-      aria-label="Kuota sudah diatur"
+      title={t("Kuota sudah diatur")}
+      aria-label={t("Kuota sudah diatur")}
     >
       <Icons.check className="h-[70%] w-[70%] stroke-[3.5] text-white" />
     </span>
@@ -305,10 +318,12 @@ function QuotaSetBadge({ size = "h-3.5 w-3.5" }: { size?: string }) {
 }
 
 function ConflictBadge({ size = "h-3.5 w-3.5" }: { size?: string }) {
+  const t = useT();
+  const locale = useLocale();
   return (
     <Icons.warning
       className={`ml-1 inline shrink-0 translate-y-0.5 align-middle ${size} text-red-600`}
-      aria-label="Jadwal bentrok"
+      aria-label={t("Jadwal bentrok")}
     />
   );
 }
@@ -361,10 +376,10 @@ function jakartaDateKey(value: string, allDay: boolean) {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
-function formatTime(event: PublicCalendarEvent) {
-  if (event.allDay) return "Sepanjang hari";
+function formatTime(locale: Locale, t: TFunction, event: PublicCalendarEvent) {
+  if (event.allDay) return t("Sepanjang hari");
 
-  const formatter = new Intl.DateTimeFormat("id-ID", {
+  const formatter = new Intl.DateTimeFormat(intlTag(locale), {
     timeZone: TIME_ZONE,
     hour: "2-digit",
     minute: "2-digit",
@@ -384,9 +399,9 @@ function jakartaTimeValue(value: string) {
   return formatter.format(new Date(value));
 }
 
-function formatAgendaDate(dateKey: string) {
+function formatAgendaDate(locale: Locale, dateKey: string) {
   const [year, month, day] = dateKey.split("-").map(Number);
-  return new Intl.DateTimeFormat("id-ID", {
+  return new Intl.DateTimeFormat(intlTag(locale), {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -466,6 +481,8 @@ export default function MonthlyCalendar({
   myProgressDates = [],
   hideDashboardLink = false,
 }: MonthlyCalendarProps) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const myBookingByActivityDate = new Map(
     myBookings.map((booking) => [`${booking.activityId}_${booking.date}`, booking.bookingId]),
@@ -515,7 +532,7 @@ export default function MonthlyCalendar({
     activeCategories.has(event.category);
 
   const handleCancelOccurrence = async (activityId: string, dateKey: string) => {
-    if (!window.confirm(`Batalkan kegiatan ini pada tanggal ${dateKey}?`)) return;
+    if (!window.confirm(t("Batalkan kegiatan ini pada tanggal {date}?", { date: dateKey }))) return;
     setCancellingId(activityId);
     try {
       const response = await fetch(`/api/admin/schedule/${activityId}/exceptions`, {
@@ -526,7 +543,7 @@ export default function MonthlyCalendar({
       if (!response.ok) throw new Error();
       router.refresh();
     } catch {
-      window.alert("Gagal membatalkan kegiatan. Coba lagi.");
+      window.alert(t("Gagal membatalkan kegiatan. Coba lagi."));
     } finally {
       setCancellingId(null);
     }
@@ -564,7 +581,7 @@ export default function MonthlyCalendar({
       });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
-        throw new Error(data?.message || "Kegiatan gagal ditambahkan.");
+        throw new Error(t(data?.message || "Kegiatan gagal ditambahkan."));
       }
       setNewActivity(EMPTY_NEW_ACTIVITY);
       setShowAddForm(false);
@@ -623,7 +640,7 @@ export default function MonthlyCalendar({
       });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
-        throw new Error(data?.message || "Perubahan gagal disimpan.");
+        throw new Error(t(data?.message || "Perubahan gagal disimpan."));
       }
       setEditingEventId(null);
       router.refresh();
@@ -663,13 +680,13 @@ export default function MonthlyCalendar({
       });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
-        throw new Error(data?.message || "Kuota gagal disimpan.");
+        throw new Error(t(data?.message || "Kuota gagal disimpan."));
       }
       router.refresh();
     } catch (caught) {
       setQuotaErrorFor((current) => ({
         ...current,
-        [event.id]: caught instanceof Error ? caught.message : "Kuota gagal disimpan.",
+        [event.id]: caught instanceof Error ? caught.message : t("Kuota gagal disimpan."),
       }));
     } finally {
       setSavingQuotaFor(null);
@@ -688,7 +705,7 @@ export default function MonthlyCalendar({
         body: JSON.stringify({ date: selectedDateKey, thesisStudentId }),
       });
       const data = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(data?.message || "Gagal menambahkan mahasiswa.");
+      if (!response.ok) throw new Error(t(data?.message || "Gagal menambahkan mahasiswa."));
       setBookingsByEventId((current) => ({
         ...current,
         [event.id]: [...(current[event.id] || []), data as CalendarBooking],
@@ -698,7 +715,7 @@ export default function MonthlyCalendar({
     } catch (caught) {
       setBookingErrorFor((current) => ({
         ...current,
-        [event.id]: caught instanceof Error ? caught.message : "Gagal menambahkan mahasiswa.",
+        [event.id]: caught instanceof Error ? caught.message : t("Gagal menambahkan mahasiswa."),
       }));
     } finally {
       setBookingActionFor(null);
@@ -720,7 +737,7 @@ export default function MonthlyCalendar({
       }));
       router.refresh();
     } catch {
-      window.alert("Gagal menghapus mahasiswa dari sesi ini.");
+      window.alert(t("Gagal menghapus mahasiswa dari sesi ini."));
     } finally {
       setBookingActionFor(null);
     }
@@ -737,11 +754,11 @@ export default function MonthlyCalendar({
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) {
-        throw new Error(data?.message || "Gagal mendaftar. Coba lagi.");
+        throw new Error(t(data?.message || "Gagal mendaftar. Coba lagi."));
       }
       setSelfBookState((current) => ({
         ...current,
-        [event.id]: { status: "success", message: "Kamu terdaftar untuk sesi ini." },
+        [event.id]: { status: "success", message: t("Kamu terdaftar untuk sesi ini.") },
       }));
       // Send them straight to the dashboard instead of leaving them on the
       // calendar — the dashboard is where they'll actually track this
@@ -752,14 +769,14 @@ export default function MonthlyCalendar({
         ...current,
         [event.id]: {
           status: "error",
-          message: caught instanceof Error ? caught.message : "Gagal mendaftar. Coba lagi.",
+          message: caught instanceof Error ? caught.message : t("Gagal mendaftar. Coba lagi."),
         },
       }));
     }
   };
 
   const handleCancelBooking = async (bookingId: string, eventId: string) => {
-    if (!window.confirm("Batalkan jadwal bimbingan ini?")) return;
+    if (!window.confirm(t("Batalkan jadwal bimbingan ini?"))) return;
     setSelfBookState((current) => ({ ...current, [eventId]: { status: "loading" } }));
     try {
       const response = await fetch(`/api/schedule/self-booking/${bookingId}`, {
@@ -767,7 +784,7 @@ export default function MonthlyCalendar({
       });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
-        throw new Error(data?.message || "Gagal membatalkan. Coba lagi.");
+        throw new Error(t(data?.message || "Gagal membatalkan. Coba lagi."));
       }
       router.refresh();
     } catch (caught) {
@@ -775,7 +792,7 @@ export default function MonthlyCalendar({
         ...current,
         [eventId]: {
           status: "error",
-          message: caught instanceof Error ? caught.message : "Gagal membatalkan. Coba lagi.",
+          message: caught instanceof Error ? caught.message : t("Gagal membatalkan. Coba lagi."),
         },
       }));
     }
@@ -784,7 +801,7 @@ export default function MonthlyCalendar({
   const selectedMonthKey = monthKey(year, month);
   const previousMonth = adjacentMonth(year, month, -1);
   const nextMonth = adjacentMonth(year, month, 1);
-  const monthLabel = new Intl.DateTimeFormat("id-ID", {
+  const monthLabel = new Intl.DateTimeFormat(intlTag(locale), {
     month: "long",
     year: "numeric",
     timeZone: "UTC",
@@ -867,10 +884,13 @@ export default function MonthlyCalendar({
             <span
               className={`h-2 w-2 rounded-full ${connected ? "bg-emerald-500" : "bg-muted-foreground"}`}
             />
-            {connected ? "Terhubung ke Google Calendar" : "Jadwal kegiatan rutin"}
+            {connected ? t("Terhubung ke Google Calendar") : t("Jadwal kegiatan rutin")}
           </div>
           <h2 className="mt-1 font-heading text-2xl capitalize text-foreground">{monthLabel}</h2>
-          <fieldset className="mt-3 flex flex-wrap gap-2" aria-label="Filter kategori kegiatan">
+          <fieldset
+            className="mt-3 flex flex-wrap gap-2"
+            aria-label={t("Filter kategori kegiatan")}
+          >
             {CATEGORY_LEGEND.map((item) => {
               const isActive = activeCategories.has(item.category);
               return (
@@ -896,7 +916,7 @@ export default function MonthlyCalendar({
           <Link
             href={`/calendar?month=${previousMonth}`}
             className={buttonVariants({ variant: "outline", size: "icon" })}
-            aria-label="Bulan sebelumnya"
+            aria-label={t("Bulan sebelumnya")}
           >
             <Icons.chevronLeft className="h-4 w-4" />
           </Link>
@@ -905,13 +925,13 @@ export default function MonthlyCalendar({
               href={`/calendar?month=${currentMonthKey}`}
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >
-              Bulan ini
+              {t("Bulan ini")}
             </Link>
           )}
           <Link
             href={`/calendar?month=${nextMonth}`}
             className={buttonVariants({ variant: "outline", size: "icon" })}
-            aria-label="Bulan berikutnya"
+            aria-label={t("Bulan berikutnya")}
           >
             <Icons.chevronRight className="h-4 w-4" />
           </Link>
@@ -921,7 +941,7 @@ export default function MonthlyCalendar({
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.75fr)]">
         <section className="overflow-hidden rounded-2xl border border-border bg-background">
           <div className="grid grid-cols-7 border-b border-border bg-muted/50">
-            {WEEKDAYS.map((weekday) => (
+            {weekdayLabels(locale).map((weekday) => (
               <div
                 key={weekday}
                 className="px-1 py-3 text-center text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-xs"
@@ -957,9 +977,12 @@ export default function MonthlyCalendar({
                   disabled={!isClickable}
                   aria-label={
                     dayEvents.length > 0
-                      ? `Lihat ${dayEvents.length} kegiatan pada ${formatAgendaDate(key)}`
+                      ? t("Lihat {count} kegiatan pada {date}", {
+                          count: dayEvents.length,
+                          date: formatAgendaDate(locale, key),
+                        })
                       : isAdmin
-                        ? `Tambah kegiatan pada ${formatAgendaDate(key)}`
+                        ? t("Tambah kegiatan pada {date}", { date: formatAgendaDate(locale, key) })
                         : undefined
                   }
                   className={`min-h-20 border-b border-r border-border p-1.5 text-left transition-colors sm:min-h-36 sm:p-2 ${
@@ -1005,7 +1028,7 @@ export default function MonthlyCalendar({
                     })}
                     {dayEvents.length > 3 && (
                       <p className="px-1 text-[10px] font-medium text-muted-foreground">
-                        +{dayEvents.length - 3} aktivitas
+                        {t("+{count} aktivitas", { count: dayEvents.length - 3 })}
                       </p>
                     )}
                   </div>
@@ -1019,10 +1042,10 @@ export default function MonthlyCalendar({
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-                    Detail tanggal
+                    {t("Detail tanggal")}
                   </p>
                   <h3 className="mt-1 font-heading text-lg capitalize text-foreground">
-                    {formatAgendaDate(selectedDateKey)}
+                    {formatAgendaDate(locale, selectedDateKey)}
                   </h3>
                 </div>
                 <button
@@ -1030,13 +1053,13 @@ export default function MonthlyCalendar({
                   onClick={() => selectDate(selectedDateKey)}
                   className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
-                  Tutup
+                  {t("Tutup")}
                 </button>
               </div>
 
               {selectedDateEvents.length === 0 && (
                 <p className="mt-4 text-sm text-muted-foreground">
-                  Belum ada kegiatan pada tanggal ini.
+                  {t("Belum ada kegiatan pada tanggal ini.")}
                 </p>
               )}
 
@@ -1049,15 +1072,17 @@ export default function MonthlyCalendar({
                     return (
                       <div key={event.id} className="sm:col-span-2">
                         <p className="mb-2 text-xs text-muted-foreground">
-                          Perubahan ini hanya berlaku untuk tanggal {selectedDateKey} — tanggal lain
-                          pada jadwal berulang ini tidak ikut berubah.
+                          {t(
+                            "Perubahan ini hanya berlaku untuk tanggal {date} — tanggal lain pada jadwal berulang ini tidak ikut berubah.",
+                            { date: selectedDateKey },
+                          )}
                         </p>
                         <ActivityFieldsForm
                           values={editValues}
                           onChange={setEditValues}
                           error={editError}
                           submitting={savingEdit}
-                          submitLabel="Simpan perubahan"
+                          submitLabel={t("Simpan perubahan")}
                           onSubmit={() => handleSaveEdit(activityId, selectedDateKey)}
                           onCancel={() => setEditingEventId(null)}
                         />
@@ -1078,23 +1103,25 @@ export default function MonthlyCalendar({
                           <span
                             className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${styles.badge}`}
                           >
-                            {event.category}
+                            {t(event.category)}
                           </span>
                         )}
                       </div>
                       <p className="mt-2 flex items-center gap-1.5 text-sm font-medium text-foreground/80">
                         <Icons.clock className="h-4 w-4 shrink-0" />
-                        {formatTime(event)}
+                        {formatTime(locale, t, event)}
                       </p>
                       {conflictsByEventId.has(event.id) && (
                         <p className="mt-2 flex items-start gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2 py-1.5 text-xs font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
                           <Icons.warning className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                          <span>Bentrok dengan {conflictsByEventId.get(event.id)?.join(", ")}</span>
+                          <span>
+                            {t("Bentrok dengan")} {conflictsByEventId.get(event.id)?.join(", ")}
+                          </span>
                         </p>
                       )}
                       {event.className && (
                         <p className="mt-1 text-xs text-muted-foreground">
-                          Kelas {event.className}
+                          {t("Kelas")} {event.className}
                         </p>
                       )}
                       {event.location && (
@@ -1110,7 +1137,7 @@ export default function MonthlyCalendar({
                             onClick={() => startEditing(event)}
                             className="rounded-lg border border-border px-2.5 py-1 text-[11px] font-semibold text-foreground hover:bg-muted"
                           >
-                            Edit
+                            {t("Edit")}
                           </button>
                           <button
                             type="button"
@@ -1119,8 +1146,8 @@ export default function MonthlyCalendar({
                             className="rounded-lg border border-red-300 px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950/30"
                           >
                             {cancellingId === event.activityId
-                              ? "Membatalkan…"
-                              : "Batalkan tanggal ini"}
+                              ? t("Membatalkan…")
+                              : t("Batalkan tanggal ini")}
                           </button>
                         </div>
                       )}
@@ -1128,7 +1155,7 @@ export default function MonthlyCalendar({
                         <div className="mt-3 border-t border-border/60 pt-3">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-semibold text-foreground">
-                              Terisi: {event.bookedCount ?? 0}
+                              {t("Terisi:")} {event.bookedCount ?? 0}
                             </span>
                             {/* Kuota is a Bimbingan-only concept — a mahasiswa books a
                                 routine slot up to some cap. Seminar TA has no cap: the
@@ -1140,7 +1167,7 @@ export default function MonthlyCalendar({
                                   htmlFor={`quota-${event.id}`}
                                   className="text-xs text-muted-foreground"
                                 >
-                                  Kuota
+                                  {t("Kuota")}
                                 </label>
                                 <input
                                   id={`quota-${event.id}`}
@@ -1162,7 +1189,7 @@ export default function MonthlyCalendar({
                                   disabled={savingQuotaFor === event.id}
                                   className="rounded-lg border border-border px-2 py-1 text-[11px] font-semibold text-foreground hover:bg-muted disabled:opacity-50"
                                 >
-                                  {savingQuotaFor === event.id ? "Menyimpan…" : "Simpan"}
+                                  {savingQuotaFor === event.id ? t("Menyimpan…") : t("Simpan")}
                                 </button>
                               </div>
                             )}
@@ -1171,7 +1198,9 @@ export default function MonthlyCalendar({
                             <p className="mt-1 text-xs text-red-600">{quotaErrorFor[event.id]}</p>
                           )}
                           {loadingBookingsFor[event.id] ? (
-                            <p className="mt-1 text-xs text-muted-foreground">Memuat mahasiswa…</p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {t("Memuat mahasiswa…")}
+                            </p>
                           ) : (
                             <ul className="mt-1 space-y-1">
                               {(bookingsByEventId[event.id] || []).map((booking) => (
@@ -1188,13 +1217,13 @@ export default function MonthlyCalendar({
                                     disabled={bookingActionFor === booking.id}
                                     className="font-semibold text-red-600 hover:underline disabled:opacity-50"
                                   >
-                                    Hapus
+                                    {t("Hapus")}
                                   </button>
                                 </li>
                               ))}
                               {(bookingsByEventId[event.id] || []).length === 0 && (
                                 <li className="text-xs text-muted-foreground">
-                                  Belum ada mahasiswa terdaftar.
+                                  {t("Belum ada mahasiswa terdaftar.")}
                                 </li>
                               )}
                             </ul>
@@ -1210,7 +1239,7 @@ export default function MonthlyCalendar({
                               }
                               className="h-8 flex-1 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
                             >
-                              <option value="">Pilih mahasiswa…</option>
+                              <option value="">{t("Pilih mahasiswa…")}</option>
                               {thesisStudents
                                 .filter(
                                   (student) =>
@@ -1232,7 +1261,7 @@ export default function MonthlyCalendar({
                               }
                               className="rounded-lg border border-border px-2 py-1 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50"
                             >
-                              Tambah
+                              {t("Tambah")}
                             </button>
                           </div>
                           {bookingErrorFor[event.id] && (
@@ -1247,7 +1276,7 @@ export default function MonthlyCalendar({
                           <div className="mt-3 border-t border-border/60 pt-3">
                             {(event.quota ?? null) !== null && (
                               <p className="text-xs font-semibold text-foreground">
-                                Kuota: {event.bookedCount ?? 0}/{event.quota}
+                                {t("Kuota:")} {event.bookedCount ?? 0}/{event.quota}
                               </p>
                             )}
                             {(() => {
@@ -1274,7 +1303,7 @@ export default function MonthlyCalendar({
                                     className={`mt-2 gap-2 ${buttonVariants({ variant: "outline", size: "sm" })}`}
                                   >
                                     <Icons.gmail className="h-4 w-4" />
-                                    Login untuk daftar
+                                    {t("Login untuk daftar")}
                                   </a>
                                 );
                               }
@@ -1287,12 +1316,12 @@ export default function MonthlyCalendar({
                                   <div className="mt-2">
                                     <p className="text-xs font-semibold text-emerald-600">
                                       {selfBookState[event.id]?.message ||
-                                        "Kamu terdaftar untuk sesi ini."}
+                                        t("Kamu terdaftar untuk sesi ini.")}
                                     </p>
                                     {existingBookingId &&
                                       (selectedDateKey && myProgressDateSet.has(selectedDateKey) ? (
                                         <p className="mt-2 text-xs text-muted-foreground">
-                                          Progress sudah dicatat untuk tanggal ini.
+                                          {t("Progress sudah dicatat untuk tanggal ini.")}
                                         </p>
                                       ) : (
                                         <button
@@ -1304,8 +1333,8 @@ export default function MonthlyCalendar({
                                           className="mt-2 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:hover:bg-red-950"
                                         >
                                           {selfBookState[event.id]?.status === "loading"
-                                            ? "Membatalkan…"
-                                            : "Batalkan"}
+                                            ? t("Membatalkan…")
+                                            : t("Batalkan")}
                                         </button>
                                       ))}
                                     {selfBookState[event.id]?.status === "error" && (
@@ -1320,7 +1349,7 @@ export default function MonthlyCalendar({
                               if (isPast) {
                                 return (
                                   <p className="mt-2 text-xs font-semibold text-muted-foreground">
-                                    Tanggal ini sudah lewat.
+                                    {t("Tanggal ini sudah lewat.")}
                                   </p>
                                 );
                               }
@@ -1328,8 +1357,9 @@ export default function MonthlyCalendar({
                               if (tooFarAhead) {
                                 return (
                                   <p className="mt-2 text-xs font-semibold text-muted-foreground">
-                                    Pendaftaran hanya bisa untuk {SELF_BOOK_WINDOW_DAYS} hari ke
-                                    depan.
+                                    {t("Pendaftaran hanya bisa untuk {days} hari ke depan.", {
+                                      days: SELF_BOOK_WINDOW_DAYS,
+                                    })}
                                   </p>
                                 );
                               }
@@ -1340,8 +1370,9 @@ export default function MonthlyCalendar({
                               ) {
                                 return (
                                   <p className="mt-2 text-xs font-semibold text-amber-600">
-                                    Kuota bimbingan belum diatur dosen pembimbing untuk tanggal ini.
-                                    Coba lagi nanti atau konfirmasi langsung via WhatsApp.
+                                    {t(
+                                      "Kuota bimbingan belum diatur dosen pembimbing untuk tanggal ini. Coba lagi nanti atau konfirmasi langsung via WhatsApp.",
+                                    )}
                                   </p>
                                 );
                               }
@@ -1353,7 +1384,7 @@ export default function MonthlyCalendar({
                               ) {
                                 return (
                                   <p className="mt-2 text-xs font-semibold text-red-600">
-                                    Kuota penuh
+                                    {t("Kuota penuh")}
                                   </p>
                                 );
                               }
@@ -1367,8 +1398,8 @@ export default function MonthlyCalendar({
                                     className={buttonVariants({ size: "sm" })}
                                   >
                                     {selfBookState[event.id]?.status === "loading"
-                                      ? "Mendaftar…"
-                                      : "Daftar tanggal ini"}
+                                      ? t("Mendaftar…")
+                                      : t("Daftar tanggal ini")}
                                   </button>
                                   {selfBookState[event.id]?.status === "error" && (
                                     <p className="mt-1 text-xs text-red-600">
@@ -1383,7 +1414,7 @@ export default function MonthlyCalendar({
                                 href="/dashboard-mahasiswa"
                                 className="mt-3 inline-block text-xs font-semibold text-primary hover:underline"
                               >
-                                Dashboard Mahasiswa →
+                                {t("Dashboard Mahasiswa →")}
                               </Link>
                             )}
                           </div>
@@ -1401,7 +1432,7 @@ export default function MonthlyCalendar({
                       onClick={() => setShowAddForm(true)}
                       className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted"
                     >
-                      + Tambah aktivitas
+                      {t("+ Tambah aktivitas")}
                     </button>
                   ) : (
                     <ActivityFieldsForm
@@ -1409,7 +1440,7 @@ export default function MonthlyCalendar({
                       onChange={setNewActivity}
                       error={addError}
                       submitting={addingActivity}
-                      submitLabel="Simpan kegiatan"
+                      submitLabel={t("Simpan kegiatan")}
                       onSubmit={() => handleAddActivity(selectedDateKey)}
                       onCancel={() => {
                         setShowAddForm(false);
@@ -1427,10 +1458,10 @@ export default function MonthlyCalendar({
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-                Agenda Bulanan
+                {t("Agenda Bulanan")}
               </p>
               <h2 className="mt-1 font-heading text-xl text-foreground">
-                {visibleEvents.length} Aktivitas
+                {t("{count} Aktivitas", { count: visibleEvents.length })}
               </h2>
             </div>
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -1442,13 +1473,13 @@ export default function MonthlyCalendar({
             <div className="mt-8 rounded-xl border border-dashed border-border p-6 text-center">
               <p className="text-sm font-medium text-foreground">
                 {events.length === 0
-                  ? "Belum ada aktivitas bulan ini"
-                  : "Tidak ada aktivitas yang cocok dengan filter"}
+                  ? t("Belum ada aktivitas bulan ini")
+                  : t("Tidak ada aktivitas yang cocok dengan filter")}
               </p>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                 {events.length === 0
-                  ? "Tambahkan kegiatan melalui dashboard admin atau Google Calendar."
-                  : "Aktifkan kembali kategori di atas untuk melihat aktivitas lainnya."}
+                  ? t("Tambahkan kegiatan melalui dashboard admin atau Google Calendar.")
+                  : t("Aktifkan kembali kategori di atas untuk melihat aktivitas lainnya.")}
               </p>
             </div>
           ) : (
@@ -1457,7 +1488,7 @@ export default function MonthlyCalendar({
                 {groupedAgenda.map(([dateKey, dateEvents]) => (
                   <section key={dateKey}>
                     <h3 className="mb-2 text-xs font-semibold capitalize text-muted-foreground">
-                      {formatAgendaDate(dateKey)}
+                      {formatAgendaDate(locale, dateKey)}
                     </h3>
                     <div className="space-y-2">
                       {dateEvents.map((event) => {
@@ -1476,17 +1507,17 @@ export default function MonthlyCalendar({
                                 <span
                                   className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${styles.badge}`}
                                 >
-                                  {event.category}
+                                  {t(event.category)}
                                 </span>
                               )}
                             </div>
                             <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                               <Icons.clock className="h-3.5 w-3.5 shrink-0" />
-                              {formatTime(event)}
+                              {formatTime(locale, t, event)}
                             </p>
                             {event.className && (
                               <p className="mt-1 text-xs text-muted-foreground">
-                                Kelas {event.className}
+                                {t("Kelas")} {event.className}
                               </p>
                             )}
                             {event.location && (
@@ -1522,26 +1553,29 @@ export default function MonthlyCalendar({
               {totalAgendaPages > 1 && (
                 <nav
                   className="mt-6 flex items-center justify-between border-t border-border pt-4"
-                  aria-label="Navigasi agenda bulanan"
+                  aria-label={t("Navigasi agenda bulanan")}
                 >
                   <button
                     type="button"
                     onClick={() => setAgendaPage((page) => Math.max(1, page - 1))}
                     disabled={currentAgendaPage === 1}
                     className={`${buttonVariants({ variant: "outline", size: "icon" })} disabled:pointer-events-none disabled:opacity-40`}
-                    aria-label="Agenda sebelumnya"
+                    aria-label={t("Agenda sebelumnya")}
                   >
                     <Icons.chevronLeft className="h-4 w-4" />
                   </button>
                   <p className="text-xs font-medium text-muted-foreground" aria-live="polite">
-                    Halaman {currentAgendaPage} dari {totalAgendaPages}
+                    {t("Halaman {page} dari {total}", {
+                      page: currentAgendaPage,
+                      total: totalAgendaPages,
+                    })}
                   </p>
                   <button
                     type="button"
                     onClick={() => setAgendaPage((page) => Math.min(totalAgendaPages, page + 1))}
                     disabled={currentAgendaPage === totalAgendaPages}
                     className={`${buttonVariants({ variant: "outline", size: "icon" })} disabled:pointer-events-none disabled:opacity-40`}
-                    aria-label="Agenda berikutnya"
+                    aria-label={t("Agenda berikutnya")}
                   >
                     <Icons.chevronRight className="h-4 w-4" />
                   </button>

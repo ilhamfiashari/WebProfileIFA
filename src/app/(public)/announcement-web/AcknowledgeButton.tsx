@@ -4,8 +4,10 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { buttonVariants } from "../_components/ui/button";
 import { cn } from "../_lib/utils";
+import { useT } from "@/i18n/client";
 
 export function AcknowledgeButton({ next }: { next: string }) {
+  const t = useT();
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
 
@@ -31,7 +33,7 @@ export function AcknowledgeButton({ next }: { next: string }) {
       disabled={submitting}
       className={cn(buttonVariants({ size: "lg" }), "w-full gap-2 sm:w-auto")}
     >
-      {submitting ? "Memproses…" : "Saya Paham dan Mengerti"}
+      {submitting ? t("Memproses…") : t("Saya Paham dan Mengerti")}
     </button>
   );
 }

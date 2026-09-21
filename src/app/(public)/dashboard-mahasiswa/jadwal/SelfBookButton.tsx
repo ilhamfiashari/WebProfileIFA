@@ -3,9 +3,11 @@
 import { AlertTriangle, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { type Locale, intlTag } from "@/i18n/config";
+import { useLocale, useT } from "@/i18n/client";
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("id-ID", {
+function formatDate(locale: Locale, value: string) {
+  return new Intl.DateTimeFormat(intlTag(locale), {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -14,14 +16,20 @@ function formatDate(value: string) {
   }).format(new Date(`${value}T00:00:00Z`));
 }
 
-function BookedNotice({ date, onClose, onFillNow }: { date: string; onClose: () => void; onFillNow: () => void }) {
+function BookedNotice({
+  date,
+  onClose,
+  onFillNow,
+}: { date: string; onClose: () => void; onFillNow: () => void }) {
+  const t = useT();
+  const locale = useLocale();
   return (
     <div className="fixed inset-0 z-9999 flex items-center justify-center bg-black/40 p-4">
       <div className="relative w-full max-w-sm rounded-2xl border border-border bg-background p-5 shadow-lg">
         <button
           type="button"
           onClick={onClose}
-          aria-label="Tutup"
+          aria-label={t("Tutup")}
           className="absolute right-3 top-3 rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <X className="h-4 w-4" />
@@ -31,13 +39,17 @@ function BookedNotice({ date, onClose, onFillNow }: { date: string; onClose: () 
             <AlertTriangle className="h-4.5 w-4.5" />
           </span>
           <div>
-            <p className="font-heading text-base text-foreground">Jadwal berhasil didaftarkan</p>
+            <p className="font-heading text-base text-foreground">
+              {t("Jadwal berhasil didaftarkan")}
+            </p>
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              Kamu wajib mengisi Riwayat Bimbingan untuk jadwal{" "}
-              <strong className="text-foreground">{formatDate(date)}</strong> ini. Kalau belum
-              diisi sampai <strong className="text-foreground">1 jam sebelum jadwal dimulai</strong>,
-              jadwal ini otomatis dianggap tidak diikuti dan kamu tidak bisa mendaftar ulang untuk
-              tanggal yang sama.
+              {t("Kamu wajib mengisi Riwayat Bimbingan untuk jadwal")}{" "}
+              <strong className="text-foreground">{formatDate(locale, date)}</strong>
+              {t(" ini. Kalau belum diisi sampai")}{" "}
+              <strong className="text-foreground">{t("1 jam sebelum jadwal dimulai")}</strong>
+              {t(
+                ", jadwal ini otomatis dianggap tidak diikuti dan kamu tidak bisa mendaftar ulang untuk tanggal yang sama.",
+              )}
             </p>
           </div>
         </div>
@@ -47,7 +59,7 @@ function BookedNotice({ date, onClose, onFillNow }: { date: string; onClose: () 
             onClick={onFillNow}
             className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
           >
-            Oke, isi riwayat sekarang
+            {t("Oke, isi riwayat sekarang")}
           </button>
         </div>
       </div>
@@ -56,6 +68,7 @@ function BookedNotice({ date, onClose, onFillNow }: { date: string; onClose: () 
 }
 
 export function SelfBookButton({ activityId, date }: { activityId: string; date: string }) {
+  const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -72,11 +85,11 @@ export function SelfBookButton({ activityId, date }: { activityId: string; date:
       });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
-        throw new Error(data?.message || "Gagal mendaftar jadwal.");
+        throw new Error(t(data?.message || "Gagal mendaftar jadwal."));
       }
       setBooked(true);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Gagal mendaftar jadwal.");
+      setError(caught instanceof Error ? caught.message : t("Gagal mendaftar jadwal."));
       setBusy(false);
     }
   };
@@ -89,7 +102,7 @@ export function SelfBookButton({ activityId, date }: { activityId: string; date:
         disabled={busy}
         className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
       >
-        {busy ? "Memproses…" : "Pilih"}
+        {busy ? t("Memproses…") : t("Pilih")}
       </button>
       {error && <p className="max-w-40 text-xs text-red-600">{error}</p>}
       {booked && (

@@ -1,8 +1,18 @@
-import { AlertCircle, CheckCircle2, Clock, Headphones, Info, Mail, MessageSquare } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  Headphones,
+  Info,
+  Mail,
+  MessageSquare,
+} from "lucide-react";
 import { getCurrentUser } from "@/lib/userSession";
 import { getMyFeedbackReports } from "@/utils/api";
 import { FeedbackHistoryTable } from "./FeedbackHistoryTable";
 import { LaporForm } from "./LaporForm";
+import { getT } from "@/i18n/server";
+import { msg } from "@/i18n/translate";
 
 const ADMIN_EMAIL = "firman.ashari@if.itera.ac.id";
 
@@ -34,13 +44,14 @@ function StatCard({
 }
 
 const TIPS = [
-  "Gunakan deskripsi yang jelas dan lengkap.",
-  "Sertakan tangkapan layar (screenshot) jika ada.",
+  msg("Gunakan deskripsi yang jelas dan lengkap."),
+  msg("Sertakan tangkapan layar (screenshot) jika ada."),
   "Jangan mencantumkan data sensitif (password, NIM orang lain, dll).",
-  "Laporan kamu akan diproses secepatnya.",
+  msg("Laporan kamu akan diproses secepatnya."),
 ];
 
 export default async function LaporPage() {
+  const { t } = await getT();
   const user = await getCurrentUser();
   if (!user) return null;
 
@@ -52,40 +63,41 @@ export default async function LaporPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="font-heading text-2xl text-foreground">Lapor Saran dan Bug</h1>
+        <h1 className="font-heading text-2xl text-foreground">{t("Lapor Saran dan Bug")}</h1>
         <p className="text-sm text-muted-foreground">
-          Bantu kami meningkatkan sistem monitoring bimbingan dengan melaporkan saran, masukan,
-          atau kendala yang kamu temui.
+          {t(
+            "Bantu kami meningkatkan sistem monitoring bimbingan dengan melaporkan saran, masukan, atau kendala yang kamu temui.",
+          )}
         </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-4">
         <StatCard
           icon={MessageSquare}
-          label="Total Laporan"
+          label={t("Total Laporan")}
           value={`${history.length}`}
-          caption="dari awal penggunaan"
+          caption={t("dari awal penggunaan")}
           accent="bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400"
         />
         <StatCard
           icon={CheckCircle2}
-          label="Selesai"
+          label={t("Selesai")}
           value={`${selesaiCount}`}
-          caption="laporan"
+          caption={t("laporan")}
           accent="bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400"
         />
         <StatCard
           icon={Clock}
-          label="Ditinjau"
+          label={t("Ditinjau")}
           value={`${ditinjauCount}`}
-          caption="laporan"
+          caption={t("laporan")}
           accent="bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400"
         />
         <StatCard
           icon={AlertCircle}
-          label="Baru"
+          label={t("Baru")}
           value={`${baruCount}`}
-          caption="laporan"
+          caption={t("laporan")}
           accent="bg-red-100 text-red-600 dark:bg-red-950 dark:text-red-400"
         />
       </div>
@@ -93,9 +105,9 @@ export default async function LaporPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
         <div className="flex flex-col gap-6">
           <div>
-            <h2 className="mb-1 font-heading text-lg text-foreground">Buat Laporan Baru</h2>
+            <h2 className="mb-1 font-heading text-lg text-foreground">{t("Buat Laporan Baru")}</h2>
             <p className="mb-3 text-sm text-muted-foreground">
-              Sampaikan saran, masukan, atau laporkan bug/kendala yang kamu temui.
+              {t("Sampaikan saran, masukan, atau laporkan bug/kendala yang kamu temui.")}
             </p>
             <LaporForm />
           </div>
@@ -103,7 +115,7 @@ export default async function LaporPage() {
           <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
             <h2 className="flex items-center gap-2 font-heading text-lg text-foreground">
               <Clock className="h-4 w-4 text-primary" />
-              Riwayat Laporan
+              {t("Riwayat Laporan")}
             </h2>
             <FeedbackHistoryTable items={history} />
           </div>
@@ -113,13 +125,13 @@ export default async function LaporPage() {
           <div className="rounded-2xl border border-blue-300/50 bg-blue-50 p-5 dark:border-blue-800 dark:bg-blue-950/20">
             <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
               <Info className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-              Informasi Penting
+              {t("Informasi Penting")}
             </h2>
             <ul className="flex flex-col gap-2.5 text-xs text-foreground">
               {TIPS.map((tip) => (
                 <li key={tip} className="flex items-start gap-2">
                   <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
-                  {tip}
+                  {t(tip)}
                 </li>
               ))}
             </ul>
@@ -128,10 +140,10 @@ export default async function LaporPage() {
           <div className="rounded-2xl border border-emerald-300/50 bg-emerald-50 p-5 dark:border-emerald-800 dark:bg-emerald-950/20">
             <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground">
               <Headphones className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              Butuh Bantuan Cepat?
+              {t("Butuh Bantuan Cepat?")}
             </h2>
             <p className="mb-3 text-xs text-muted-foreground">
-              Untuk kendala mendesak, kamu juga bisa menghubungi admin lewat email.
+              {t("Untuk kendala mendesak, kamu juga bisa menghubungi admin lewat email.")}
             </p>
             <a
               href={`mailto:${ADMIN_EMAIL}`}

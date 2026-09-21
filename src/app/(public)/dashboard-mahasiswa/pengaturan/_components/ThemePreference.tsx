@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "../../../_components/ui/dropdown-menu";
 import { SettingsRowContent, settingsRowClassName } from "./SettingsRow";
+import { useT } from "@/i18n/client";
 
 const THEME_LABELS: Record<string, string> = {
   light: "Terang",
@@ -27,6 +28,7 @@ const THEME_LABELS: Record<string, string> = {
 const CHOICES = ["light", "dark", "retro", "cyberpunk", "paper", "aurora", "synthwave"] as const;
 
 export function ThemePreference() {
+  const t = useT();
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
@@ -34,7 +36,7 @@ export function ThemePreference() {
   // until then so server and client HTML agree.
   useEffect(() => setMounted(true), []);
 
-  const current = mounted ? (THEME_LABELS[theme] ?? theme) : "…";
+  const current = mounted ? t(THEME_LABELS[theme] ?? theme) : "…";
 
   return (
     <DropdownMenu>
@@ -42,22 +44,26 @@ export function ThemePreference() {
         <button type="button" className={settingsRowClassName({ interactive: true })}>
           <SettingsRowContent
             icon={Sun}
-            title="Mode Tampilan"
-            description="Pilih tema tampilan aplikasi."
+            title={t("Mode Tampilan")}
+            description={t("Pilih tema tampilan aplikasi.")}
             chevron
-            trailing={<span className="text-xs text-muted-foreground">Saat ini: {current}</span>}
+            trailing={
+              <span className="text-xs text-muted-foreground">
+                {t("Saat ini: {value}", { value: current })}
+              </span>
+            }
           />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {CHOICES.map((choice) => (
           <DropdownMenuItem key={choice} onSelect={() => setTheme(choice)}>
-            {THEME_LABELS[choice]}
+            {t(THEME_LABELS[choice])}
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => setTheme("system")}>
-          {THEME_LABELS.system}
+          {t(THEME_LABELS.system)}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

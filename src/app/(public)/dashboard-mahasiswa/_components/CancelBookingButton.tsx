@@ -2,6 +2,7 @@
 
 import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useT } from "@/i18n/client";
 import { useState } from "react";
 
 export function CancelBookingButton({
@@ -20,11 +21,12 @@ export function CancelBookingButton({
   className?: string;
 }) {
   const router = useRouter();
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const handleCancel = async () => {
-    if (!window.confirm("Batalkan jadwal bimbingan ini?")) return;
+    if (!window.confirm(t("Batalkan jadwal bimbingan ini?"))) return;
     setBusy(true);
     setError("");
     try {
@@ -33,11 +35,11 @@ export function CancelBookingButton({
       });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
-        throw new Error(data?.message || "Jadwal gagal dibatalkan.");
+        throw new Error(t(data?.message || "Jadwal gagal dibatalkan."));
       }
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Jadwal gagal dibatalkan.");
+      setError(caught instanceof Error ? caught.message : t("Jadwal gagal dibatalkan."));
       setBusy(false);
     }
   };
@@ -54,7 +56,7 @@ export function CancelBookingButton({
         }
       >
         {showIcon && <Trash2 className="h-3.5 w-3.5 shrink-0" />}
-        {busy ? "Membatalkan…" : label}
+        {busy ? t("Membatalkan…") : t(label)}
       </button>
       {error && <p className="text-xs text-red-600">{error}</p>}
     </div>

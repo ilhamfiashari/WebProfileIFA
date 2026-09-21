@@ -1,0 +1,79 @@
+// Supervision history page.
+export const RIWAYAT: Record<string, string> = {
+  "Belum ada dokumen ditambahkan.": "No documents added yet.",
+  "Tercatat di riwayat": "Recorded in history",
+  "dibuka dosen s/d {time} WIB": "reopened by supervisor until {time} WIB",
+  "Progress hanya bisa dicatat untuk tanggal yang sudah kamu daftarkan sebagai jadwal bimbingan.":
+    "Progress can only be recorded for dates you've booked as supervision slots.",
+  "Daftar jadwal bimbingan →": "Book a supervision slot →",
+  "Lampirkan file atau isi link Google Drive.": "Attach a file or enter a Google Drive link.",
+  "Ukuran file maksimal 1MB.": "The file size limit is 1MB.",
+  "Progress gagal disimpan.": "Couldn't save the progress.",
+  "Progress tersimpan, tapi dokumen gagal ditambahkan.":
+    "Progress saved, but the document couldn't be added.",
+  "Catat progress baru": "Record new progress",
+  "Tanggal bimbingan": "Supervision date",
+  "Hanya tanggal yang sudah terdaftar sebagai jadwal bimbingan yang bisa dipilih.":
+    "Only dates already booked as supervision slots can be selected.",
+  "Topik / catatan progress (opsional)": "Topic / progress notes (optional)",
+  "Apa yang sudah dikerjakan sejak bimbingan terakhir...":
+    "What have you worked on since the last session...",
+  "File (opsional kalau isi link Drive) — PDF atau DOCX, maks 1MB":
+    "File (optional if you enter a Drive link) — PDF or DOCX, max 1MB",
+  "Dokumen TA (opsional)": "Thesis document (optional)",
+  "Kategori Dokumen": "Document Category",
+  "Progress berhasil disimpan.": "Progress saved.",
+  "Simpan progress": "Save progress",
+  "Progress gagal diperbarui.": "Couldn't update the progress.",
+  "Progress gagal dihapus.": "Couldn't delete the progress.",
+  "Bimbingan {n}": "Session {n}",
+  "Topik / catatan": "Topic / notes",
+  "File saat ini: {name} — unggah baru untuk mengganti":
+    "Current file: {name} — upload a new one to replace it",
+  "File (PDF atau DOCX, maks 1MB)": "File (PDF or DOCX, max 1MB)",
+  "Hapus file yang sudah ada": "Remove the existing file",
+  "Simpan perubahan": "Save changes",
+  Terlambat: "Late",
+  "Lengkapi sebelum {time} WIB": "Complete before {time} WIB",
+  "Batas waktu melengkapi sudah lewat": "The deadline to complete this has passed",
+  "Sudah direview": "Reviewed",
+  Terkunci: "Locked",
+  "Menghapus…": "Deleting…",
+  "Progress berhasil diperbarui.": "Progress updated.",
+  "Catat progress segera setelah sesi": "Record progress right after the session",
+  "Isi selagi masih segar diingat — jangan tunggu sampai mendekati batas waktu.":
+    "Fill it in while it's fresh — don't wait until the deadline is near.",
+  "Unggah dokumen terbaru": "Upload your latest document",
+  "Pastikan dokumen yang diunggah adalah versi terkini dari pekerjaan kamu.":
+    "Make sure the document you upload is the latest version of your work.",
+  "Tulis progress secara ringkas": "Keep progress notes concise",
+  "Catat poin-poin penting dari hasil bimbingan agar mudah ditinjau kembali.":
+    "Note the key points from the session so they're easy to review later.",
+  "Catat progres setiap sesi bimbingan, simpan dokumen, dan lihat riwayat revisi kamu.":
+    "Record progress for every supervision session, keep your documents, and see your revision history.",
+  "Total Bimbingan": "Total Sessions",
+  "dari {count} sesi yang dijadwalkan": "of {count} scheduled sessions",
+  "Dokumen Tercatat": "Documents Recorded",
+  "Status Terakhir": "Latest Status",
+  "Sudah direview dosen": "Reviewed by your supervisor",
+  "Menunggu verifikasi dosen": "Awaiting supervisor verification",
+  "Belum ada progress dicatat": "No progress recorded yet",
+  "Isi riwayat bimbingan paling lambat": "Fill in your supervision history no later than",
+  "— kalau belum diisi sampai batas itu, jadwal otomatis dibatalkan dan kamu tidak bisa mengisi riwayat lagi untuk tanggal tersebut.":
+    "— if it isn't filled in by then, the slot is cancelled automatically and you can no longer fill in your history for that date.",
+  "Dosen membuka kembali pengisian riwayat untuk":
+    "Your supervisor has reopened the supervision history for",
+  ". Lengkapi riwayat dan dokumennya sebelum": ". Complete the history and its documents before",
+  ". Setelah itu tidak bisa diisi lagi dan tanggal tersebut dianggap tidak ada bimbingan.":
+    ". After that it can no longer be filled in and that date counts as a session that didn't take place.",
+  Riwayat: "History",
+  "Dokumen TA": "Thesis Documents",
+  "Lihat semua di Dokumen Tugas Akhir →": "View all in Thesis Documents →",
+  "Dokumen yang ditambahkan lewat form “Catat progress baru” di atas.":
+    "Documents added through the “Record new progress” form above.",
+  "Ringkasan Progress": "Progress Summary",
+  "Berdasarkan riwayat bimbingan dan dokumen.": "Based on your supervision history and documents.",
+  Tips: "Tips",
+  "Agar proses bimbingan berjalan lebih efektif.": "To make supervision more effective.",
+  "dokumen terkait bimbingan": "documents linked to supervision",
+};

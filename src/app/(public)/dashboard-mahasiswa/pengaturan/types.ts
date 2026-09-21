@@ -1,3 +1,5 @@
+import { type Locale, intlTag } from "@/i18n/config";
+
 export type MfaMethod = "none" | "email_otp" | "passkey";
 
 export type PasskeySummary = {
@@ -40,16 +42,16 @@ export type ActiveSession = {
 
 export const WIB = "Asia/Jakarta";
 
-export function formatDateTime(value: string): string {
-  return new Intl.DateTimeFormat("id-ID", {
+export function formatDateTime(locale: Locale, value: string): string {
+  return new Intl.DateTimeFormat(intlTag(locale), {
     dateStyle: "medium",
     timeStyle: "short",
     timeZone: WIB,
   }).format(new Date(value));
 }
 
-export function formatDate(value: string): string {
-  return new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeZone: WIB }).format(
+export function formatDate(locale: Locale, value: string): string {
+  return new Intl.DateTimeFormat(intlTag(locale), { dateStyle: "long", timeZone: WIB }).format(
     new Date(value),
   );
 }
