@@ -1,4 +1,5 @@
 import "server-only";
+import { serviceFetch } from "@/lib/serviceFetch";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
 
@@ -16,7 +17,7 @@ export async function getCourseMaterialReleaseInfo(
   email: string,
 ): Promise<CourseMaterialReleaseInfo | null> {
   try {
-    const res = await fetch(
+    const res = await serviceFetch(email, 
       `${API_URL}/course-materials/${encodeURIComponent(materialId)}/release-info?email=${encodeURIComponent(email)}`,
       { cache: "no-store" },
     );

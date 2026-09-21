@@ -3,6 +3,7 @@
 
 // Indonesian source sentence -> English.
 export const ADMIN_UI_EN: Record<string, string> = {
+  "File terlalu besar: maksimal {max} baris data.": "File too large: at most {max} data rows.",
   mahasiswa: "students",
   dosen: "lecturers",
   "Berdasarkan alamat IP": "Based on IP address",

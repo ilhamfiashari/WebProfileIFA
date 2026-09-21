@@ -1,6 +1,7 @@
-import type { PublicCalendarEvent } from "@/lib/google-calendar";
 import { getLocale } from "@/i18n/server";
 import { fetchTranslations, localizeRecords } from "@/lib/content-i18n";
+import type { PublicCalendarEvent } from "@/lib/google-calendar";
+import { serviceFetch } from "@/lib/serviceFetch";
 import { unstable_rethrow } from "next/navigation";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
@@ -177,9 +178,13 @@ export type ExperienceEntry = {
   logo?: string;
 };
 
-async function apiFetch<T>(path: string): Promise<T | null> {
+async function apiFetch<T>(path: string, viewerEmail?: string): Promise<T | null> {
   try {
-    const res = await fetch(`${API_URL}${path}`, { cache: "no-store" });
+    // A verified visitor is vouched for with a signed token; anonymous reads
+    // send nothing.
+    const res = viewerEmail
+      ? await serviceFetch(viewerEmail, `${API_URL}${path}`, { cache: "no-store" })
+      : await fetch(`${API_URL}${path}`, { cache: "no-store" });
     if (!res.ok) return null;
     return (await res.json()) as T;
   } catch (error) {
@@ -253,7 +258,7 @@ export async function getBlogPosts(): Promise<Entry[]> {
 
 export async function getBlogPost(slug: string, viewerEmail?: string): Promise<Entry | null> {
   const query = viewerEmail ? `?viewerEmail=${encodeURIComponent(viewerEmail)}` : "";
-  const data = await apiFetch<ApiPost>(`/posts/${slug}${query}`);
+  const data = await apiFetch<ApiPost>(`/posts/${encodeURIComponent(slug)}${query}`, viewerEmail);
   if (!data) return null;
   const [post] = await localizePosts([data]);
   return toPostEntry(post);
@@ -270,7 +275,7 @@ export async function getWorkProjects(): Promise<Entry[]> {
 }
 
 export async function getWorkProject(slug: string): Promise<Entry | null> {
-  const data = await apiFetch<ApiProject>(`/projects/${slug}`);
+  const data = await apiFetch<ApiProject>(`/projects/${encodeURIComponent(slug)}`);
   if (!data) return null;
   const [project] = await localizeRecords("project", [data], await getLocale());
   return toProjectEntry(project);
@@ -310,7 +315,7 @@ export async function getExperiences(): Promise<ExperienceEntry[]> {
 }
 
 export async function getExperienceById(id: string): Promise<ExperienceEntry | null> {
-  const data = await apiFetch<ApiExperience>(`/experience/${id}`);
+  const data = await apiFetch<ApiExperience>(`/experience/${encodeURIComponent(id)}`);
   if (!data) return null;
   const [item] = await localizeRecords("experience", [data], await getLocale());
   return toExperienceEntry(item);
@@ -502,9 +507,13 @@ export async function getMyThesisProfile(
   email: string,
 ): Promise<{ profile: MyThesisProfile | null; error: string | null; finished?: boolean }> {
   try {
-    const res = await fetch(`${API_URL}/thesis-students/me?email=${encodeURIComponent(email)}`, {
-      cache: "no-store",
-    });
+    const res = await serviceFetch(
+      email,
+      `${API_URL}/thesis-students/me?email=${encodeURIComponent(email)}`,
+      {
+        cache: "no-store",
+      },
+    );
     if (!res.ok) {
       const data = await res.json().catch(() => null);
       return { profile: null, error: data?.message || "Gagal memuat profil bimbingan." };
@@ -543,9 +552,13 @@ export async function getPerwalianAccess(
   email: string,
 ): Promise<{ access: PerwalianAccess | null; error: string | null }> {
   try {
-    const res = await fetch(`${API_URL}/perwalian/me?email=${encodeURIComponent(email)}`, {
-      cache: "no-store",
-    });
+    const res = await serviceFetch(
+      email,
+      `${API_URL}/perwalian/me?email=${encodeURIComponent(email)}`,
+      {
+        cache: "no-store",
+      },
+    );
     if (!res.ok) {
       const data = await res.json().catch(() => null);
       return { access: null, error: data?.message || "Gagal memeriksa akses perwalian." };
@@ -559,7 +572,8 @@ export async function getPerwalianAccess(
 
 export async function getMyThesisProgress(email: string): Promise<MyThesisProgress[]> {
   try {
-    const res = await fetch(
+    const res = await serviceFetch(
+      email,
       `${API_URL}/thesis-students/me/progress?email=${encodeURIComponent(email)}`,
       { cache: "no-store" },
     );
@@ -586,7 +600,8 @@ export type MyRevisionRequest = {
 /** This student's revision requests, newest first. */
 export async function getMyRevisions(email: string): Promise<MyRevisionRequest[]> {
   try {
-    const res = await fetch(
+    const res = await serviceFetch(
+      email,
       `${API_URL}/thesis-students/me/revisions?email=${encodeURIComponent(email)}`,
       { cache: "no-store" },
     );
@@ -609,7 +624,8 @@ export type MyAnnouncement = {
 /** The supervisor's announcements addressed to this student, newest first. */
 export async function getMyAnnouncements(email: string): Promise<MyAnnouncement[]> {
   try {
-    const res = await fetch(
+    const res = await serviceFetch(
+      email,
       `${API_URL}/thesis-students/me/announcements?email=${encodeURIComponent(email)}`,
       { cache: "no-store" },
     );
@@ -623,7 +639,8 @@ export async function getMyAnnouncements(email: string): Promise<MyAnnouncement[
 
 export async function getMyDocuments(email: string): Promise<MyThesisDocument[]> {
   try {
-    const res = await fetch(
+    const res = await serviceFetch(
+      email,
       `${API_URL}/thesis-students/me/documents?email=${encodeURIComponent(email)}`,
       { cache: "no-store" },
     );
@@ -648,9 +665,13 @@ export type MyPlagiarismCheck = {
 
 export async function getMyPlagiarismCheck(email: string): Promise<MyPlagiarismCheck | null> {
   try {
-    const res = await fetch(`${API_URL}/plagiarism-checks/me?email=${encodeURIComponent(email)}`, {
-      cache: "no-store",
-    });
+    const res = await serviceFetch(
+      email,
+      `${API_URL}/plagiarism-checks/me?email=${encodeURIComponent(email)}`,
+      {
+        cache: "no-store",
+      },
+    );
     if (!res.ok) return null;
     return (await res.json()) as MyPlagiarismCheck | null;
   } catch (error) {
@@ -661,7 +682,8 @@ export async function getMyPlagiarismCheck(email: string): Promise<MyPlagiarismC
 
 export async function getMyPlagiarismCheckHistory(email: string): Promise<MyPlagiarismCheck[]> {
   try {
-    const res = await fetch(
+    const res = await serviceFetch(
+      email,
       `${API_URL}/plagiarism-checks/me/history?email=${encodeURIComponent(email)}`,
       { cache: "no-store" },
     );
@@ -684,9 +706,13 @@ export type MyFeedbackReport = {
 
 export async function getMyFeedbackReports(email: string): Promise<MyFeedbackReport[]> {
   try {
-    const res = await fetch(`${API_URL}/feedback-reports/me?email=${encodeURIComponent(email)}`, {
-      cache: "no-store",
-    });
+    const res = await serviceFetch(
+      email,
+      `${API_URL}/feedback-reports/me?email=${encodeURIComponent(email)}`,
+      {
+        cache: "no-store",
+      },
+    );
     if (!res.ok) return [];
     return (await res.json()) as MyFeedbackReport[];
   } catch (error) {
@@ -697,7 +723,8 @@ export async function getMyFeedbackReports(email: string): Promise<MyFeedbackRep
 
 export async function getMyBookings(email: string): Promise<MyBooking[]> {
   try {
-    const res = await fetch(
+    const res = await serviceFetch(
+      email,
       `${API_URL}/schedule-activities/self-bookings?email=${encodeURIComponent(email)}`,
       { cache: "no-store" },
     );

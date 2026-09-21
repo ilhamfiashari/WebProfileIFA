@@ -2,6 +2,7 @@ import { clientIpHeaders } from "@/lib/clientIp";
 import { PERWALIAN_OPEN } from "@/lib/perwalian";
 import { getCurrentUser } from "@/lib/userSession";
 import { type NextRequest, NextResponse } from "next/server";
+import { serviceFetch } from "@/lib/serviceFetch";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
 
@@ -14,7 +15,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ message: "Login dulu dengan akun kampus." }, { status: 401 });
   }
   try {
-    const res = await fetch(`${API_URL}/perwalian/me?email=${encodeURIComponent(user.email)}`, {
+    const res = await serviceFetch(user.email, `${API_URL}/perwalian/me?email=${encodeURIComponent(user.email)}`, {
       headers: clientIpHeaders(request),
       cache: "no-store",
     });

@@ -1,6 +1,7 @@
 import { getCourseMaterialReleaseInfo } from "@/lib/courseMaterialAccess";
 import { canBypassReleaseGate, canDownloadMaterials, getCurrentUser } from "@/lib/userSession";
 import type { NextRequest } from "next/server";
+import { serviceFetch } from "@/lib/serviceFetch";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
 
@@ -48,7 +49,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
 
   let upstream: Response;
   try {
-    upstream = await fetch(
+    upstream = await serviceFetch(user.email, 
       `${API_URL}/course-materials/${encodeURIComponent(materialId)}/file`,
       { cache: "no-store" },
     );

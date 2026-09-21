@@ -4,6 +4,7 @@ import { isTrustedMutation } from "@/lib/sameOrigin";
 import { PERWALIAN_OPEN } from "@/lib/perwalian";
 import { getCurrentUser } from "@/lib/userSession";
 import { type NextRequest, NextResponse } from "next/server";
+import { serviceFetch } from "@/lib/serviceFetch";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
 
@@ -25,7 +26,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: "Data tidak valid." }, { status: 400 });
   }
   try {
-    const res = await fetch(`${API_URL}/perwalian/requests`, {
+    const res = await serviceFetch(user.email, `${API_URL}/perwalian/requests`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...clientIpHeaders(request) },
       body: JSON.stringify({ ...body, email: user.email, locale: await getLocale() }),

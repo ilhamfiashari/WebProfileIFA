@@ -13,6 +13,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
+import { sanitizeRedirectPath } from "@/lib/googleOAuth";
 import { getT } from "@/i18n/server";
 import type { TFunction } from "@/i18n/translate";
 import { AcknowledgeButton } from "./AcknowledgeButton";
@@ -292,7 +293,7 @@ export default async function AnnouncementWebPage({ searchParams }: Announcement
   const { t, locale } = await getT();
   const STEPS = buildSteps(t);
   const { next } = await searchParams;
-  const destination = next?.startsWith("/") ? next : "/dashboard-mahasiswa";
+  const destination = sanitizeRedirectPath(next ?? null, "/dashboard-mahasiswa");
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 py-8 sm:py-12">

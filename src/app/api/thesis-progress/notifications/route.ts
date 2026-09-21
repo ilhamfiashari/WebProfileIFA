@@ -1,6 +1,7 @@
 import { clientIpHeaders } from "@/lib/clientIp";
 import { getCurrentUser } from "@/lib/userSession";
 import { type NextRequest, NextResponse } from "next/server";
+import { serviceFetch } from "@/lib/serviceFetch";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
 
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest) {
 
   let res: Response;
   try {
-    res = await fetch(
+    res = await serviceFetch(user.email, 
       `${API_URL}/thesis-students/me/notifications?email=${encodeURIComponent(user.email)}`,
       { headers: clientIpHeaders(request), cache: "no-store" },
     );

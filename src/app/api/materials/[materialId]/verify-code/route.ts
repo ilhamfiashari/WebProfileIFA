@@ -2,6 +2,7 @@ import { clientIpHeaders } from "@/lib/clientIp";
 import { isTrustedMutation } from "@/lib/sameOrigin";
 import { canDownloadMaterials, getCurrentUser } from "@/lib/userSession";
 import { type NextRequest, NextResponse } from "next/server";
+import { serviceFetch } from "@/lib/serviceFetch";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
 
@@ -30,7 +31,7 @@ export async function POST(request: NextRequest, { params }: Params) {
 
   let res: Response;
   try {
-    res = await fetch(
+    res = await serviceFetch(user.email, 
       `${API_URL}/course-materials/${encodeURIComponent(materialId)}/verify-access-code`,
       {
         method: "POST",

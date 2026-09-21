@@ -73,7 +73,7 @@ The application was reviewed against the **CWE Top 25** (2025 list). Summary bel
 | 1 | CWE-79 XSS | Covered | Markdown rendered with `react-markdown` + `skipHtml` and a link allow-list (`safeHref`); the editor is configured with `html: false`; announcement/e-mail rich text is HTML-escaped first and only `**bold**`, `*italic*`, `http(s)` links and lists are re-introduced; no `dangerouslySetInnerHTML`. CSP is set, but still allows `'unsafe-inline'` scripts (Next.js inline runtime). |
 | 2 | CWE-89 SQL injection | Covered | Prisma only; no `$queryRaw`/`$executeRaw` anywhere. |
 | 3 | CWE-352 CSRF | Covered | `SameSite=Lax` httpOnly cookies **and** an Origin / `Sec-Fetch-Site` check (`isTrustedMutation`) on every cookie-authenticated state change; OAuth `state` is signed and bound to a nonce cookie. |
-| 4 | CWE-862 Missing authorization | Covered / see backend finding A | Every admin route is behind `JwtAuthGuard` (JWT + live `AdminSession` + `tokenVersion` check). Student `me/*` routes: see finding A. |
+| 4 | CWE-862 Missing authorization | Covered | Every admin route is behind `JwtAuthGuard` (JWT + live `AdminSession` + `tokenVersion` check). Visitor routes require the signed service token (see below). |
 | 5 | CWE-787 Out-of-bounds write | N/A | Managed runtime (Node.js/TypeScript); no native code of our own. |
 | 6 | CWE-22 Path traversal | Covered | Storage paths are built from database ids or UUIDs, never from user input; image names must match `^[a-z0-9-]+\.(png\|jpe?g)$`; BFF path parameters are `encodeURIComponent`-ed. |
 | 7 | CWE-416 Use after free | N/A | Managed runtime. |
@@ -82,28 +82,28 @@ The application was reviewed against the **CWE Top 25** (2025 list). Summary bel
 | 10 | CWE-94 Code injection | Covered | No `eval`, `new Function` or dynamic `require` on input. |
 | 11 | CWE-120 Classic buffer overflow | N/A | Managed runtime. |
 | 12 | CWE-434 Unrestricted upload | Covered | Extension allow-list, MIME allow-list **and** magic-number check (`assertMatchingSignature`), per-route size limits (also enforced on `Content-Length` in the frontend before buffering), random server-side file names, served with `nosniff`. |
-| 13 | CWE-476 NULL pointer dereference | Partly | TypeScript strict-null checks; a few unvalidated inline `@Body()`/`@Query()` values can still throw and return a 500 (finding C). |
+| 13 | CWE-476 NULL pointer dereference | Covered | TypeScript strict-null checks; inline bodies replaced by DTOs. |
 | 14 | CWE-121 Stack overflow | N/A | Managed runtime. |
 | 15 | CWE-502 Deserialization | Covered | Only `JSON.parse` of our own data; no YAML/pickle-style deserialization of user input. |
 | 16 | CWE-122 Heap overflow | N/A | Managed runtime. |
-| 17 | CWE-863 Incorrect authorization | Covered | Student data is always looked up by the e-mail from the verified session, never by an id the client supplies; admin session revocation is checked on every request. |
-| 18 | CWE-20 Input validation | Covered / see finding C | Global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`) with DTOs; uploaded `.xlsx` files are size-limited. Open-redirect sanitising has gaps: finding B. |
+| 17 | CWE-863 Incorrect authorization | Covered | Student data is always looked up by the identity in the signed service token (the backend overwrites any client-supplied e-mail); admin session revocation is checked on every request. |
+| 18 | CWE-20 Input validation | Covered | Global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`) with DTOs; uploaded `.xlsx` files are size-limited. Redirect targets are validated (finding B, fixed). |
 | 19 | CWE-284 Improper access control | Covered | Backend bound to `127.0.0.1`, Nginx only proxies the Next.js server; hidden menu sections 404 server-side. |
 | 20 | CWE-200 Information exposure | Covered | Public course lists use an explicit `select` (access codes never returned); login failures are generic and constant-time for unknown users; secrets never logged. |
-| 21 | CWE-306 Missing authentication | Covered / see finding A | No admin route is unauthenticated; MFA (e-mail OTP / passkey) is available and step-up is required for sensitive settings. |
+| 21 | CWE-306 Missing authentication | Covered | No admin route is unauthenticated; MFA (e-mail OTP / passkey) is available and step-up is required for sensitive settings. |
 | 22 | CWE-918 SSRF | Covered | The only server-side fetch to a non-fixed host is the geo-IP lookup, whose host comes from configuration and whose only variable part is the URL-encoded client IP. |
 | 23 | CWE-77 Command injection | Covered | See CWE-78. |
 | 24 | CWE-639 IDOR | Covered | See CWE-863. |
-| 25 | CWE-770 Resource allocation without limits | Partly | Global throttle (60/min) plus stricter per-route limits on login, reset, contact, MFA, announcements and uploads; body and file size limits. Gaps: finding D. |
+| 25 | CWE-770 Resource allocation without limits | Covered | Global throttle (60/min) plus stricter per-route limits (login, reset, contact, MFA, announcements, uploads, access-code guesses); body/file size limits; row cap on `.xlsx` imports. |
 
-### Open findings from the last review
+### Findings from the last review (all fixed)
 
-Not fixed yet — listed so they are tracked rather than forgotten.
+- **A — student `me/*` endpoints trusted an `email` parameter (CWE-306/639/862).** All visitor endpoints (`thesis-students/me*`, self-booking, plagiarism, feedback, perwalian, comments, likes, material access, `site-users/logout`) now require the signed 30-second service token (`@StudentSelfService()`), and a `ServiceIdentityInterceptor` overwrites every `email` / `viewerEmail` / `authorEmail` in the query and body with the token's subject — so a caller cannot ask for someone else's data by editing the email, and holding only network access to the port is no longer enough. The frontend sends the token through `serviceFetch()`.
+- **B — open redirect through control characters (CWE-601).** `sanitizeRedirectPath` now rejects control/whitespace characters and re-parses the value to confirm it stays on our own origin; `announcement-web?next=` uses it as well.
+- **C — unvalidated inline body (CWE-20/476).** `verify-access-code` has a DTO; the access code is compared in constant time and the route is limited to 10 tries/min.
+- **D — resource limits (CWE-770).** `.xlsx` imports are capped at 5 000 data rows, the JWT strategy pins `HS256`, and backend path parameters built by the frontend are URL-encoded.
 
-- **A — student `me/*` endpoints trust an `email` parameter (CWE-306/639/862, defence in depth).** The older student routes in `thesis-students`, `schedule-activities`, `plagiarism-checks`, `feedback-reports` and `perwalian` are not behind a guard; they rely on the backend being reachable only from loopback (true in the documented deployment). The newer account-security routes already require the signed 60-second service token (`UserServiceGuard`); moving the rest onto it would remove the reliance on network placement. *Severity: medium-low here, high if the backend port were ever exposed.*
-- **B — open redirect via control characters (CWE-601, related to CWE-20).** `sanitizeRedirectPath` rejects `//` and `\`, but `redirect_to=/%09/evil.example` decodes to `/<TAB>/evil.example`, which the URL parser turns into `https://evil.example/` after Google sign-in. `announcement-web?next=//evil.example` (only `startsWith("/")`) has the same problem. *Severity: medium (phishing aid).*
-- **C — unvalidated inline bodies/queries (CWE-20/476).** e.g. `POST /course-materials/:id/verify-access-code` types its body inline instead of using a DTO, so a non-string `code` reaches `.trim()` and returns a 500. The access code is also stored in plain text and compared with `!==`. *Severity: low.*
-- **D — brute-force / resource limits (CWE-770).** The material access code has no dedicated throttle or lockout beyond the global limit; `.xlsx` imports are size-limited but not row-limited (admin only); the JWT strategy does not pin `algorithms: ['HS256']`. *Severity: low.*
+An automated **access-control matrix** (`src/access-control.spec.ts`) lists every route as public / visitor / admin and fails if a route is added without a guard or a guard is weakened.
 
 ## Scripts
 

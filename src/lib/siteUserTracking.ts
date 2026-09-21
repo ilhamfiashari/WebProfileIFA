@@ -1,4 +1,5 @@
 import "server-only";
+import { serviceFetch } from "./serviceFetch";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
 
@@ -22,7 +23,7 @@ export function trackSiteUserLogin(idToken: string, clientIp?: string): void {
 }
 
 export function trackSiteUserLogout(email: string): void {
-  fetch(`${API_URL}/site-users/logout`, {
+  serviceFetch(email, `${API_URL}/site-users/logout`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email }),

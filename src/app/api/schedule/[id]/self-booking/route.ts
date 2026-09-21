@@ -2,6 +2,7 @@ import { clientIpHeaders } from "@/lib/clientIp";
 import { isTrustedMutation } from "@/lib/sameOrigin";
 import { getCurrentUser } from "@/lib/userSession";
 import { type NextRequest, NextResponse } from "next/server";
+import { serviceFetch } from "@/lib/serviceFetch";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
 
@@ -34,7 +35,7 @@ export async function POST(request: NextRequest, { params }: Params) {
 
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/schedule-activities/${encodeURIComponent(id)}/self-booking`, {
+    res = await serviceFetch(user.email, `${API_URL}/schedule-activities/${encodeURIComponent(id)}/self-booking`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...clientIpHeaders(request) },
       body: JSON.stringify({ date, email: user.email }),

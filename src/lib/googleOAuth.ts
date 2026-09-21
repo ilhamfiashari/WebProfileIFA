@@ -139,6 +139,16 @@ export function sanitizeRedirectPath(
   if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\") || raw.includes("://")) {
     return fallback;
   }
+  // Browsers and the URL parser silently drop tabs and newlines, so "/<TAB>/evil.example"
+  // would become "//evil.example" — refuse anything that is not plain printable text.
+  if (/[\u0000-\u0020\u007f-\u009f]/.test(raw)) return fallback;
+  // Belt and braces: whatever the parser makes of it must stay on our own origin.
+  try {
+    const probe = new URL(raw, "https://redirect-check.invalid");
+    if (probe.origin !== "https://redirect-check.invalid") return fallback;
+  } catch {
+    return fallback;
+  }
   if (requiredPrefix && !raw.startsWith(requiredPrefix)) return fallback;
   return raw;
 }
