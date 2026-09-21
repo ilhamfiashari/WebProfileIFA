@@ -30,6 +30,7 @@ import {
   TABS,
   VERB_LABELS,
 } from "./labels";
+import { activityDetail, activityTitle, type Translate } from "./describe";
 
 const PAGE_SIZE = 10;
 const HEADERS = [
@@ -69,42 +70,6 @@ const formatDay = (locale: Locale, key: string) =>
     year: "numeric",
     timeZone: WIB,
   }).format(new Date(`${key}T12:00:00+07:00`));
-
-type Translate = (source: string, vars?: Record<string, string | number>) => string;
-
-/** "Login berhasil", or "Tambah post" for a "<record>.<verb>" action. */
-function activityTitle(item: ActivityItem, t: Translate) {
-  const fixed = ACTION_LABELS[item.action];
-  if (fixed) return t(fixed);
-  const [entity, verb] = item.action.split(".");
-  const verbLabel = VERB_LABELS[verb];
-  const entityLabel = ENTITY_LABELS[entity];
-  if (verbLabel && entityLabel) return `${t(verbLabel)} ${t(entityLabel)}`;
-  return item.action;
-}
-
-function activityDetail(item: ActivityItem, t: Translate) {
-  switch (item.action) {
-    case "auth.login_success": {
-      const method = item.detail ? LOGIN_METHODS[item.detail] : undefined;
-      return method
-        ? t("Login ke admin panel lewat {method}", { method: t(method) })
-        : t("Login ke admin panel");
-    }
-    case "auth.login_failed":
-      return t("Password salah");
-    case "auth.logout":
-      return t("Keluar dari admin panel");
-    case "activityLog.exported":
-      return t("Mengunduh log aktivitas ({detail})", { detail: item.detail ?? "" });
-    default:
-      break;
-  }
-  if (item.detail && item.category === "security") return item.detail;
-  const entity = item.targetType ? ENTITY_LABELS[item.targetType] : undefined;
-  if (entity && item.targetId) return `${t(entity)}: ${item.targetId}`;
-  return entity ? t(entity) : (item.detail ?? "—");
-}
 
 const TONES: Record<string, { icon: React.ElementType; className: string }> = {
   auth: { icon: UserCheck, className: "bg-success-50 text-success-600 dark:bg-success-500/15" },

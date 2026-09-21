@@ -11,9 +11,11 @@ import { PANDUAN } from "./panduan";
 import { PENGATURAN } from "./pengaturan";
 import { PLAGIARISME } from "./plagiarisme";
 import { PUBLIC_EN } from "./public";
+import { MEDIA } from "./media";
 import { PERWALIAN } from "./perwalian";
 import { PROFIL } from "./profil";
 import { RIWAYAT } from "./riwayat";
+import { SECURITY } from "./security";
 import { SHELL } from "./shell";
 
 // One flat map (Indonesian source sentence -> English). Split by screen so each
@@ -36,6 +38,8 @@ export const EN: Record<string, string> = {
   ...PERWALIAN,
   ...ADMIN_EN,
   ...ACTIVITY,
+  ...SECURITY,
+  ...MEDIA,
 };
 
 // Public site: English source sentences -> Indonesian.

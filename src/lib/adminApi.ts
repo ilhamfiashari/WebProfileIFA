@@ -227,6 +227,26 @@ export type SiteUser = {
   lastRegion: string | null;
   lastCity: string | null;
   lastTimezone: string | null;
+  role: "admin" | "dosen" | "mahasiswa" | "lainnya";
+  /** Signed in within the last 30 days. */
+  active: boolean;
+};
+
+export type SecurityOverview = {
+  stats: Record<"total" | "admin" | "dosen" | "mahasiswa", { value: number; newThisMonth: number }>;
+  sessions: {
+    id: string;
+    email: string;
+    role: SiteUser["role"];
+    ipAddress: string | null;
+    browser: string | null;
+    os: string | null;
+    createdAt: string;
+    lastSeenAt: string;
+  }[];
+  recentActivity: import("@/app/(admin)/admin-ifa/activity-logs/labels").ActivityItem[];
+  loginAttempts: import("@/app/(admin)/admin-ifa/activity-logs/labels").ActivityItem[];
+  policy: { adminSessionMs: number; maxAdminSessions: number; activityRetentionDays: number };
 };
 
 export type SiteUsersSummary = {
@@ -587,6 +607,10 @@ export function getVisitorAnalytics(token: string, days = 30, limit = 25) {
 
 export function listSiteUsers(token: string) {
   return adminGet<SiteUser[]>(token, "/site-users").then((r) => r ?? []);
+}
+
+export function getSecurityOverview(token: string) {
+  return adminGet<SecurityOverview>(token, "/site-users/security-overview");
 }
 
 export function getSiteUsersSummary(token: string) {
