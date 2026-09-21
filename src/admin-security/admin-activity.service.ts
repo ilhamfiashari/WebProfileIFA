@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
+import { ActivityLogService } from '../activity-log/activity-log.service';
+import { describeSecurityEvent } from '../activity-log/activity-map';
 import { describeUserAgent } from '../user-account/user-agent';
 import {
   ADMIN_EVENT_RETENTION_MS,
@@ -12,7 +14,10 @@ import {
 export class AdminActivityService {
   private readonly logger = new Logger(AdminActivityService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private activityLog: ActivityLogService,
+  ) {}
 
   /** Best-effort: an audit write must never break the action it describes. */
   async record(
@@ -30,6 +35,18 @@ export class AdminActivityService {
           userAgent: meta.userAgent?.slice(0, 300) || null,
           detail: detail?.slice(0, 200) || null,
         },
+      });
+      // The same event also goes on the Activity Logs page.
+      const admin = await this.prisma.adminUser.findUnique({
+        where: { id: adminId },
+        select: { username: true },
+      });
+      await this.activityLog.record({
+        ...describeSecurityEvent(type),
+        actor: admin?.username ?? 'admin',
+        detail,
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
       });
     } catch (error) {
       this.logger.warn(

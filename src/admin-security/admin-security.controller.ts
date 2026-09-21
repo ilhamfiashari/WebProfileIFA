@@ -17,6 +17,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { SetMfaMethodDto } from '../user-account/dto/set-mfa-method.dto';
 import { VerifyOtpDto } from '../user-account/dto/verify-otp.dto';
 import { WebAuthnResponseDto } from '../user-account/dto/webauthn-response.dto';
+import { ActivityLogService } from '../activity-log/activity-log.service';
 import { AdminActivityService } from './admin-activity.service';
 import { AdminMfaService } from './admin-mfa.service';
 import { AdminSessionsService } from './admin-sessions.service';
@@ -31,6 +32,7 @@ export class AdminSecurityController {
     private readonly sessions: AdminSessionsService,
     private readonly mfa: AdminMfaService,
     private readonly activity: AdminActivityService,
+    private readonly activityLog: ActivityLogService,
   ) {}
 
   // ---- overview, sessions, activity (fully signed-in admin only) ----------
@@ -172,8 +174,17 @@ export class AdminSecurityController {
   @UseGuards(JwtMfaGuard)
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Post('logout')
-  logout(@CurrentUser() admin: AdminPrincipal) {
-    return this.sessions.end(admin.id, admin.sid);
+  async logout(@CurrentUser() admin: AdminPrincipal, @Req() request: Request) {
+    const result = await this.sessions.end(admin.id, admin.sid);
+    const meta = requestMeta(request);
+    void this.activityLog.record({
+      category: 'auth',
+      action: 'auth.logout',
+      actor: admin.username,
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+    });
+    return result;
   }
 
   // ---- MFA management (fully signed-in admin only) ------------------------

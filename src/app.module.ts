@@ -29,6 +29,7 @@ import { CommentsModule } from './comments/comments.module';
 import { SeoModule } from './seo/seo.module';
 import { UserAccountModule } from './user-account/user-account.module';
 import { AdminSecurityModule } from './admin-security/admin-security.module';
+import { ActivityLogModule } from './activity-log/activity-log.module';
 import { AnnouncementsModule } from './announcements/announcements.module';
 import { TranslationsModule } from './translations/translations.module';
 import { PerwalianModule } from './perwalian/perwalian.module';
@@ -63,6 +64,7 @@ import { PerwalianModule } from './perwalian/perwalian.module';
     UserAccountModule,
     AdminSecurityModule,
     TranslationsModule,
+    ActivityLogModule,
     AnnouncementsModule,
     PerwalianModule,
   ],

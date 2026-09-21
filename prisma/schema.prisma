@@ -769,3 +769,26 @@ model ProgressRevisionRequest {
   @@index([thesisStudentId])
   @@index([status])
 }
+
+// Audit trail of what the admin did (and security events around their account),
+// shown on the Activity Logs page. Values are language-neutral keys; the
+// screen turns them into readable text.
+model ActivityLog {
+  id         String   @id @default(cuid())
+  // auth | content | academic | settings | security
+  category   String
+  // "<entity>.<verb>", e.g. "post.created", "auth.login_success"
+  action     String
+  actor      String
+  targetType String?
+  targetId   String?
+  detail     String?
+  success    Boolean  @default(true)
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([category, createdAt])
+  @@index([actor])
+}
