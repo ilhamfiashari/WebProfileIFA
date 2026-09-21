@@ -1,5 +1,8 @@
 "use client";
 
+import { useLocale, useT } from "@/i18n/client";
+import { type Locale, intlTag } from "@/i18n/config";
+import { msg } from "@/i18n/translate";
 import type { AdminThesisStudentRequest } from "@/lib/adminApi";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -11,20 +14,20 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 const STATUS_LABEL: Record<string, string> = {
-  Pending: "Menunggu",
-  Approved: "Disetujui",
-  Rejected: "Ditolak",
+  Pending: msg("Menunggu"),
+  Approved: msg("Disetujui"),
+  Rejected: msg("Ditolak"),
 };
 
 const FILTERS: { value: "all" | AdminThesisStudentRequest["status"]; label: string }[] = [
-  { value: "all", label: "Semua" },
-  { value: "Pending", label: "Menunggu" },
-  { value: "Approved", label: "Disetujui" },
-  { value: "Rejected", label: "Ditolak" },
+  { value: "all", label: msg("Semua") },
+  { value: "Pending", label: msg("Menunggu") },
+  { value: "Approved", label: msg("Disetujui") },
+  { value: "Rejected", label: msg("Ditolak") },
 ];
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("id-ID", {
+function formatDate(locale: Locale, value: string) {
+  return new Intl.DateTimeFormat(intlTag(locale), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -34,6 +37,8 @@ function formatDate(value: string) {
 }
 
 function RequestCard({ item }: { item: AdminThesisStudentRequest }) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -43,7 +48,10 @@ function RequestCard({ item }: { item: AdminThesisStudentRequest }) {
   const handleApprove = async () => {
     if (
       !window.confirm(
-        `Setujui pendaftaran "${item.name}" (${item.nim})? Mahasiswa akan bisa login setelah ini.`,
+        t('Setujui pendaftaran "{name}" ({nim})? Mahasiswa akan bisa login setelah ini.', {
+          name: item.name,
+          nim: item.nim,
+        }),
       )
     ) {
       return;
@@ -56,11 +64,11 @@ function RequestCard({ item }: { item: AdminThesisStudentRequest }) {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.message || "Gagal menyetujui permintaan.");
+        throw new Error(t(data?.message || "Gagal menyetujui permintaan."));
       }
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Gagal menyetujui permintaan.");
+      setError(caught instanceof Error ? caught.message : t("Gagal menyetujui permintaan."));
       setBusy(false);
     }
   };
@@ -76,11 +84,11 @@ function RequestCard({ item }: { item: AdminThesisStudentRequest }) {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.message || "Gagal menolak permintaan.");
+        throw new Error(t(data?.message || "Gagal menolak permintaan."));
       }
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Gagal menolak permintaan.");
+      setError(caught instanceof Error ? caught.message : t("Gagal menolak permintaan."));
       setBusy(false);
     }
   };
@@ -94,9 +102,13 @@ function RequestCard({ item }: { item: AdminThesisStudentRequest }) {
           </p>
           <p className="text-sm text-gray-500">{item.email}</p>
           <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{item.thesisTitle}</p>
-          <p className="mt-2 text-xs text-gray-400">Diajukan {formatDate(item.createdAt)}</p>
+          <p className="mt-2 text-xs text-gray-400">
+            {t("Diajukan {date}", { date: formatDate(locale, item.createdAt) })}
+          </p>
           {item.status === "Rejected" && item.rejectionReason && (
-            <p className="mt-1 text-xs text-gray-500">Alasan: {item.rejectionReason}</p>
+            <p className="mt-1 text-xs text-gray-500">
+              {t("Alasan: {reason}", { reason: item.rejectionReason })}
+            </p>
           )}
         </div>
         <span
@@ -114,7 +126,7 @@ function RequestCard({ item }: { item: AdminThesisStudentRequest }) {
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
                 rows={2}
-                placeholder="Alasan penolakan (opsional)..."
+                placeholder={t("Alasan penolakan (opsional)...")}
                 className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
               />
               <div className="flex items-center gap-3">
@@ -124,7 +136,7 @@ function RequestCard({ item }: { item: AdminThesisStudentRequest }) {
                   disabled={busy}
                   className="rounded-lg bg-error-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-error-600 disabled:opacity-50"
                 >
-                  {busy ? "Memproses…" : "Konfirmasi Tolak"}
+                  {busy ? t("Memproses…") : t("Konfirmasi Tolak")}
                 </button>
                 <button
                   type="button"
@@ -132,7 +144,7 @@ function RequestCard({ item }: { item: AdminThesisStudentRequest }) {
                   disabled={busy}
                   className="text-xs font-semibold text-gray-500 hover:text-gray-700"
                 >
-                  Batal
+                  {t("Batal")}
                 </button>
               </div>
             </div>
@@ -144,7 +156,7 @@ function RequestCard({ item }: { item: AdminThesisStudentRequest }) {
                 disabled={busy}
                 className="rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
               >
-                {busy ? "Memproses…" : "Terima"}
+                {busy ? t("Memproses…") : t("Terima")}
               </button>
               <button
                 type="button"
@@ -152,7 +164,7 @@ function RequestCard({ item }: { item: AdminThesisStudentRequest }) {
                 disabled={busy}
                 className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
               >
-                Tolak
+                {t("Tolak")}
               </button>
             </div>
           )}
@@ -164,6 +176,8 @@ function RequestCard({ item }: { item: AdminThesisStudentRequest }) {
 }
 
 export function RequestReviewList({ items }: { items: AdminThesisStudentRequest[] }) {
+  const t = useT();
+  const locale = useLocale();
   const [filter, setFilter] = useState<"all" | AdminThesisStudentRequest["status"]>("Pending");
 
   const visible = useMemo(
@@ -185,7 +199,7 @@ export function RequestReviewList({ items }: { items: AdminThesisStudentRequest[
                 : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10"
             }`}
           >
-            {option.label}
+            {t(option.label)}
           </button>
         ))}
       </div>
@@ -193,7 +207,7 @@ export function RequestReviewList({ items }: { items: AdminThesisStudentRequest[
       <div className="flex flex-col gap-3">
         {visible.length === 0 && (
           <p className="rounded-2xl border border-gray-200 bg-white px-5 py-14 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-white/3 dark:text-gray-400">
-            Tidak ada permintaan pendaftaran.
+            {t("Tidak ada permintaan pendaftaran.")}
           </p>
         )}
         {visible.map((item) => (

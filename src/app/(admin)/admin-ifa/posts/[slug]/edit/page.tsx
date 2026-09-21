@@ -1,10 +1,12 @@
-import { notFound } from "next/navigation";
-import { getAdminToken } from "@/lib/adminAuth";
+import { getT } from "@/i18n/server";
 import { getPostAny } from "@/lib/adminApi";
-import { PostForm } from "../../_components/PostForm";
+import { getAdminToken } from "@/lib/adminAuth";
+import { notFound } from "next/navigation";
 import { TranslationEditor } from "../../../_shared/TranslationEditor";
+import { PostForm } from "../../_components/PostForm";
 
 export default async function EditPostPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { t } = await getT();
   const { slug } = await params;
   const token = await getAdminToken();
   const post = await getPostAny(token!, slug);
@@ -13,7 +15,7 @@ export default async function EditPostPage({ params }: { params: Promise<{ slug:
 
   return (
     <PostForm
-      heading="Edit Post"
+      heading={t("Edit Post")}
       originalSlug={post.slug}
       initial={{
         slug: post.slug,

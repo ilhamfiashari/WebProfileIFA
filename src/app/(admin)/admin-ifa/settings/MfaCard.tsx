@@ -2,6 +2,8 @@
 
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
+import { useLocale, useT } from "@/i18n/client";
+import { msg } from "@/i18n/translate";
 import { startRegistration } from "@simplewebauthn/browser";
 import { KeyRound, Mail, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -11,11 +13,13 @@ import { AdminApiError, adminFetch, errorMessage, isStepUpRequired } from "../..
 import { type AdminMfaState, type MfaMethod, formatDate } from "./types";
 
 const METHODS: { method: Exclude<MfaMethod, "none">; title: string; icon: typeof Mail }[] = [
-  { method: "email_otp", title: "Email OTP", icon: Mail },
-  { method: "passkey", title: "Passkey", icon: KeyRound },
+  { method: "email_otp", title: msg("Email OTP"), icon: Mail },
+  { method: "passkey", title: msg("Passkey"), icon: KeyRound },
 ];
 
 export function MfaCard({ initial }: { initial: AdminMfaState }) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const [mfa, setMfa] = useState(initial);
   const [enabled, setEnabled] = useState(initial.method !== "none");
@@ -32,7 +36,9 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
   const target: MfaMethod = enabled ? selected : "none";
   const dirty = target !== mfa.method;
   const describe = (method: MfaMethod) =>
-    method === "email_otp" ? `Email OTP (${mfa.maskedEmail ?? "admin email"})` : "Passkey";
+    method === "email_otp"
+      ? t("Email OTP ({email})", { email: mfa.maskedEmail ?? t("admin email") })
+      : t("Passkey");
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -45,7 +51,7 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
         retry.current = action;
         setVerifying(true);
       } else {
-        setError(errorMessage(caught));
+        setError(t(errorMessage(caught)));
       }
     } finally {
       setBusy(false);
@@ -62,14 +68,14 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
   const save = () =>
     run(async () => {
       if (target === "passkey" && mfa.passkeys.length === 0) {
-        throw new AdminApiError("Add a passkey first.", 400);
+        throw new AdminApiError(t("Add a passkey first."), 400);
       }
       const next = await adminFetch<AdminMfaState>("/api/admin/security/mfa/method", {
         method: "PUT",
         body: { method: target },
       });
       applyState(next);
-      setNotice(next.method === "none" ? "MFA turned off." : "MFA settings saved.");
+      setNotice(next.method === "none" ? t("MFA turned off.") : t("MFA settings saved."));
     });
 
   const addPasskey = () =>
@@ -85,7 +91,7 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
       );
       setMfa(next);
       router.refresh();
-      setNotice("Passkey added.");
+      setNotice(t("Passkey added."));
     });
 
   const removePasskey = (id: string) =>
@@ -95,7 +101,7 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
       });
       setMfa(next);
       router.refresh();
-      setNotice("Passkey removed.");
+      setNotice(t("Passkey removed."));
     });
 
   const onVerified = () => {
@@ -110,7 +116,7 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
       {verifying && mfa.method !== "none" ? (
         <div className="flex flex-col gap-4 rounded-xl border border-gray-200 p-4 dark:border-gray-800">
           <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-            Verify again to change this setting
+            {t("Verify again to change this setting")}
           </p>
           <AdminMfaChallenge
             method={mfa.method}
@@ -125,7 +131,7 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
             }}
             className="self-start text-sm font-medium text-brand-500 hover:text-brand-600"
           >
-            Back
+            {t("Back")}
           </button>
         </div>
       ) : (
@@ -134,11 +140,12 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
             <ShieldCheck className="h-9 w-9 shrink-0 text-brand-500" aria-hidden />
             <div>
               <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-                Stronger account security
+                {t("Stronger account security")}
               </p>
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                Protect your account from unauthorized access by asking for a second verification
-                step after your password or Google sign-in.
+                {t(
+                  "Protect your account from unauthorized access by asking for a second verification step after your password or Google sign-in.",
+                )}
               </p>
             </div>
           </div>
@@ -149,10 +156,10 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
                 id="admin-mfa-toggle-label"
                 className="block text-sm font-medium text-gray-800 dark:text-white/90"
               >
-                Enable MFA
+                {t("Enable MFA")}
               </span>
               <span className="block text-xs text-gray-500 dark:text-gray-400">
-                Receive a second verification step when signing in.
+                {t("Receive a second verification step when signing in.")}
               </span>
             </span>
             <button
@@ -177,7 +184,7 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
           {enabled && (
             <fieldset className="flex flex-col gap-2 border-0 p-0">
               <legend className="mb-1 text-sm font-medium text-gray-800 dark:text-white/90">
-                Authentication method
+                {t("Authentication method")}
               </legend>
               {METHODS.map(({ method, title, icon: Icon }) => (
                 <div key={method}>
@@ -206,14 +213,19 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
                         {title}
                         {mfa.method === method && (
                           <span className="rounded-full bg-success-50 px-2 py-0.5 text-xs text-success-600 dark:bg-success-500/15 dark:text-success-500">
-                            Active
+                            {t("Active")}
                           </span>
                         )}
                       </span>
                       <span className="block text-xs text-gray-500 dark:text-gray-400">
                         {method === "email_otp"
-                          ? `Receive a 6-digit code at ${mfa.maskedEmail ?? "your admin email"}.`
-                          : `Use Face ID, fingerprint or device PIN (passkeys registered: ${mfa.passkeys.length}).`}
+                          ? t("Receive a 6-digit code at {v}.", {
+                              v: mfa.maskedEmail ?? "your admin email",
+                            })
+                          : t(
+                              "Use Face ID, fingerprint or device PIN (passkeys registered: {length}).",
+                              { length: mfa.passkeys.length },
+                            )}
                       </span>
                     </span>
                   </label>
@@ -222,24 +234,24 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
                     <div className="mt-2 flex flex-col gap-2 rounded-xl bg-gray-50 p-3 dark:bg-white/3">
                       {mfa.passkeys.length === 0 && (
                         <p className="text-xs text-gray-500 dark:text-gray-400">
-                          No passkeys yet. Add one for this device.
+                          {t("No passkeys yet. Add one for this device.")}
                         </p>
                       )}
                       {mfa.passkeys.map((passkey) => (
                         <div key={passkey.id} className="flex items-center justify-between gap-3">
                           <span className="min-w-0">
                             <span className="block truncate text-sm font-medium text-gray-800 dark:text-white/90">
-                              {passkey.deviceName || "Passkey"}
+                              {passkey.deviceName || t("Passkey")}
                             </span>
                             <span className="block text-xs text-gray-500 dark:text-gray-400">
-                              Added {formatDate(passkey.createdAt)}
+                              {t("Added {date}", { date: formatDate(passkey.createdAt, locale) })}
                             </span>
                           </span>
                           <button
                             type="button"
                             onClick={() => removePasskey(passkey.id)}
                             disabled={busy}
-                            aria-label={`Remove ${passkey.deviceName || "passkey"}`}
+                            aria-label={t("Remove {v}", { v: passkey.deviceName || "passkey" })}
                             className="rounded-full p-2 text-gray-500 transition hover:bg-white hover:text-error-600 disabled:opacity-50 dark:hover:bg-gray-800"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -254,7 +266,7 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
                           disabled={busy}
                           startIcon={<Plus className="h-4 w-4" />}
                         >
-                          Add passkey
+                          {t("Add passkey")}
                         </Button>
                       </div>
                     </div>
@@ -264,16 +276,16 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
             </fieldset>
           )}
 
-          {error && <Alert variant="error" title="Couldn't update MFA" message={error} />}
-          {notice && !error && <Alert variant="success" title="Done" message={notice} />}
+          {error && <Alert variant="error" title={t("Couldn't update MFA")} message={error} />}
+          {notice && !error && <Alert variant="success" title={t("Done")} message={notice} />}
 
           <div className="flex items-center gap-3">
             <Button size="sm" onClick={save} loading={busy} disabled={!dirty}>
-              {enabled ? "Save MFA settings" : "Turn off MFA"}
+              {enabled ? t("Save MFA settings") : t("Turn off MFA")}
             </Button>
             {mfa.method !== "none" && (
               <span className="text-xs text-gray-500 dark:text-gray-400">
-                Currently: {describe(mfa.method)}
+                {t("Currently: {method}", { method: describe(mfa.method) })}
               </span>
             )}
           </div>

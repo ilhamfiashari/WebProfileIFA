@@ -1,27 +1,34 @@
+import { LocaleSwitcher } from "@/app/(public)/_components/common/locale-switcher";
 import GridShape from "@/components/common/GridShape";
+import { getT } from "@/i18n/server";
+import { msg } from "@/i18n/translate";
 import { getAdminUser } from "@/lib/adminAuth";
 import Image from "next/image";
 import { redirect } from "next/navigation";
 import { ForgotPasswordForm } from "./ForgotPasswordForm";
 
-export const metadata = {
-  title: "Forgot password",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t("Forgot password"), robots: { index: false, follow: false } };
+}
 
 export default async function ForgotPasswordPage() {
+  const { t } = await getT();
   const adminUser = await getAdminUser();
   if (adminUser) redirect("/admin-ifa");
 
   return (
     <div className="relative z-1 w-full bg-white dark:bg-gray-900">
+      <div className="absolute right-4 top-4 z-10">
+        <LocaleSwitcher />
+      </div>
       <div className="relative flex h-screen w-full flex-col justify-center lg:flex-row lg:justify-normal">
         <div className="flex w-full flex-col justify-center px-6 py-10 lg:w-1/2 lg:py-0">
           <div className="mx-auto w-full max-w-md">
             <div className="mb-8 flex flex-col items-center gap-2 lg:hidden">
               <Image
                 src="/images/logo.png"
-                alt="IFA"
+                alt={t("IFA")}
                 width={965}
                 height={400}
                 className="h-12 w-auto"
@@ -37,14 +44,14 @@ export default async function ForgotPasswordPage() {
             <div className="flex max-w-xs flex-col items-center">
               <Image
                 src="/images/logo.png"
-                alt="IFA"
+                alt={t("IFA")}
                 width={965}
                 height={400}
                 className="mb-4 h-10 w-auto"
                 priority
               />
               <p className="text-center text-gray-400 dark:text-white/60">
-                Content management for the WebProfileIFA site.
+                {t("Content management for the WebProfileIFA site.")}
               </p>
             </div>
           </div>

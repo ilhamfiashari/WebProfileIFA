@@ -2,46 +2,58 @@
 
 import Badge from "@/components/ui/badge/Badge";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { useLocale, useT } from "@/i18n/client";
+import { type Locale, intlTag } from "@/i18n/config";
+import { msg } from "@/i18n/translate";
 import { PencilIcon, TrashBinIcon } from "@/icons";
-import { Eye } from "lucide-react";
 import type { AdminScheduleActivity } from "@/lib/adminApi";
+import { Eye } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
+  type AdminSortOption,
   AdminTableEmptyRow,
   AdminTablePagination,
   AdminTableToolbar,
-  type AdminSortOption,
   useAdminTable,
 } from "../_shared/AdminTableTools";
 
-const DAYS = ["", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
+const DAYS = [
+  "",
+  msg("Senin"),
+  msg("Selasa"),
+  msg("Rabu"),
+  msg("Kamis"),
+  msg("Jumat"),
+  msg("Sabtu"),
+  msg("Minggu"),
+];
 
 const SORTS: AdminSortOption<AdminScheduleActivity>[] = [
   {
     value: "schedule",
-    label: "Hari & waktu",
+    label: msg("Hari & waktu"),
     compare: (a, b) => a.dayOfWeek - b.dayOfWeek || a.startTime.localeCompare(b.startTime),
   },
   {
     value: "title-asc",
-    label: "Kegiatan A–Z",
-    compare: (a, b) => a.title.localeCompare(b.title, "id-ID"),
+    label: msg("Kegiatan A–Z"),
+    compare: (a, b) => a.title.localeCompare(b.title, "id"),
   },
   {
     value: "title-desc",
-    label: "Kegiatan Z–A",
-    compare: (a, b) => b.title.localeCompare(a.title, "id-ID"),
+    label: msg("Kegiatan Z–A"),
+    compare: (a, b) => b.title.localeCompare(a.title, "id"),
   },
   {
     value: "category",
-    label: "Kategori",
-    compare: (a, b) => a.category.localeCompare(b.category, "id-ID"),
+    label: msg("Kategori"),
+    compare: (a, b) => a.category.localeCompare(b.category, "id"),
   },
   {
     value: "published",
-    label: "Tayang dahulu",
+    label: msg("Tayang dahulu"),
     compare: (a, b) => Number(b.published) - Number(a.published),
   },
 ];
@@ -58,6 +70,8 @@ function categoryBadgeColor(category: AdminScheduleActivity["category"]) {
 }
 
 export function ScheduleTable({ items }: { items: AdminScheduleActivity[] }) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
   const table = useAdminTable({
@@ -68,7 +82,7 @@ export function ScheduleTable({ items }: { items: AdminScheduleActivity[] }) {
   });
 
   const handleDelete = async (item: AdminScheduleActivity) => {
-    if (!window.confirm(`Hapus kegiatan "${item.title}"?`)) return;
+    if (!window.confirm(t('Hapus kegiatan "{title}"?', { title: item.title }))) return;
     setBusyId(item.id);
     try {
       const response = await fetch(`/api/admin/schedule/${encodeURIComponent(item.id)}`, {
@@ -77,7 +91,7 @@ export function ScheduleTable({ items }: { items: AdminScheduleActivity[] }) {
       if (!response.ok) throw new Error();
       router.refresh();
     } catch {
-      window.alert("Kegiatan gagal dihapus. Silakan coba lagi.");
+      window.alert(t("Kegiatan gagal dihapus. Silakan coba lagi."));
     } finally {
       setBusyId(null);
     }
@@ -85,25 +99,25 @@ export function ScheduleTable({ items }: { items: AdminScheduleActivity[] }) {
 
   return (
     <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
-      <AdminTableToolbar state={table} sortOptions={SORTS} placeholder="Cari kegiatan..." />
+      <AdminTableToolbar state={table} sortOptions={SORTS} placeholder={t("Cari kegiatan...")} />
       <div className="overflow-x-auto">
         <Table>
           <TableHeader className="border-b border-gray-100 dark:border-gray-800">
             <TableRow>
               <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                Kegiatan
+                {t("Kegiatan")}
               </TableCell>
               <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                Jadwal
+                {t("Jadwal")}
               </TableCell>
               <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                Periode
+                {t("Periode")}
               </TableCell>
               <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                Status
+                {t("Status")}
               </TableCell>
               <TableCell isHeader className="px-5 py-3">
-                <span className="sr-only">Aksi</span>
+                <span className="sr-only">{t("Aksi")}</span>
               </TableCell>
             </TableRow>
           </TableHeader>
@@ -119,27 +133,35 @@ export function ScheduleTable({ items }: { items: AdminScheduleActivity[] }) {
                   </p>
                   <div className="mt-1 flex flex-wrap items-center gap-2">
                     <Badge size="sm" color={categoryBadgeColor(item.category)}>
-                      {item.category}
+                      {t(item.category)}
                     </Badge>
                     {item.className && (
-                      <span className="text-xs text-gray-500">Kelas {item.className}</span>
+                      <span className="text-xs text-gray-500">
+                        {t("Kelas {name}", { name: item.className })}
+                      </span>
                     )}
                   </div>
                 </TableCell>
                 <TableCell className="px-5 py-4 text-sm text-gray-600 dark:text-gray-300">
-                  <p>{DAYS[item.dayOfWeek]}</p>
+                  <p>{t(DAYS[item.dayOfWeek])}</p>
                   <p className="text-xs text-gray-500">
                     {item.startTime}–{item.endTime}
                     {item.location ? ` · ${item.location}` : ""}
                   </p>
                 </TableCell>
                 <TableCell className="px-5 py-4 text-sm text-gray-600 dark:text-gray-300">
-                  <p>{new Date(item.startDate).toLocaleDateString("id-ID")}</p>
-                  <p className="text-xs text-gray-500">{item.recurrenceWeeks} minggu</p>
+                  <p>
+                    {new Date(item.startDate).toLocaleDateString(intlTag(locale), {
+                      timeZone: "Asia/Jakarta",
+                    })}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    {t("{count} minggu", { count: item.recurrenceWeeks })}
+                  </p>
                 </TableCell>
                 <TableCell className="px-5 py-4">
                   <Badge size="sm" color={item.published ? "success" : "warning"}>
-                    {item.published ? "Tampil" : "Disembunyikan"}
+                    {item.published ? t("Tampil") : t("Disembunyikan")}
                   </Badge>
                 </TableCell>
                 <TableCell className="px-5 py-4">
@@ -147,14 +169,14 @@ export function ScheduleTable({ items }: { items: AdminScheduleActivity[] }) {
                     <Link
                       href={`/admin-ifa/schedule/${encodeURIComponent(item.id)}/bookings`}
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"
-                      title="Lihat mahasiswa terdaftar"
+                      title={t("Lihat mahasiswa terdaftar")}
                     >
                       <Eye className="h-4 w-4" strokeWidth={1.75} />
                     </Link>
                     <Link
                       href={`/admin-ifa/schedule/${encodeURIComponent(item.id)}/edit`}
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"
-                      title="Edit"
+                      title={t("Edit")}
                     >
                       <PencilIcon className="size-4" />
                     </Link>
@@ -163,7 +185,7 @@ export function ScheduleTable({ items }: { items: AdminScheduleActivity[] }) {
                       onClick={() => handleDelete(item)}
                       disabled={busyId === item.id}
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-error-50 hover:text-error-500 disabled:opacity-50"
-                      title="Hapus"
+                      title={t("Hapus")}
                     >
                       <TrashBinIcon className="size-4" />
                     </button>

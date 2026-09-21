@@ -1,6 +1,7 @@
-import { notFound } from "next/navigation";
-import { getAdminToken } from "@/lib/adminAuth";
+import { getT } from "@/i18n/server";
 import { getProjectAny } from "@/lib/adminApi";
+import { getAdminToken } from "@/lib/adminAuth";
+import { notFound } from "next/navigation";
 import { ContentForm } from "../../../_shared/ContentForm";
 import { TranslationEditor } from "../../../_shared/TranslationEditor";
 
@@ -9,6 +10,7 @@ export default async function EditProjectPage({
 }: {
   params: Promise<{ slug: string }>;
 }) {
+  const { t } = await getT();
   const { slug } = await params;
   const token = await getAdminToken();
   const project = await getProjectAny(token!, slug);
@@ -17,7 +19,9 @@ export default async function EditProjectPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">Edit project</h1>
+      <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
+        {t("Edit project")}
+      </h1>
       <ContentForm
         kind="projects"
         originalSlug={project.slug}

@@ -1,15 +1,17 @@
-import { getAdminToken } from "@/lib/adminAuth";
+import { getT } from "@/i18n/server";
 import { getCourseAny, getCourseMaterialAny } from "@/lib/adminApi";
+import { getAdminToken } from "@/lib/adminAuth";
 import { notFound, redirect } from "next/navigation";
+import { TranslationEditor } from "../../../../../_shared/TranslationEditor";
 import { MaterialForm } from "../../MaterialForm";
 import { materialInitialValues } from "../../material-defaults";
-import { TranslationEditor } from "../../../../../_shared/TranslationEditor";
 
 export default async function EditCourseMaterialPage({
   params,
 }: {
   params: Promise<{ id: string; materialId: string }>;
 }) {
+  const { t } = await getT();
   const { id, materialId } = await params;
   const token = await getAdminToken();
   if (!token) redirect("/login-admin-ifa");
@@ -23,7 +25,7 @@ export default async function EditCourseMaterialPage({
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-          Edit materi pertemuan {material.meetingNumber}
+          {t("Edit materi pertemuan {n}", { n: material.meetingNumber })}
         </h1>
         <p className="mt-1 text-sm text-gray-500">{course.name}</p>
       </div>

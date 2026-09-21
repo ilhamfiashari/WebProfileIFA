@@ -1,21 +1,22 @@
 import { ACTIVITY } from "./activity";
 import { ADMIN_EN } from "./admin";
+import { ADMIN_UI_EN } from "./admin-ui";
 import { ANNOUNCEMENTS } from "./announcements";
-import { CHATBOT } from "./chatbot";
 import { CALENDAR } from "./calendar";
+import { CHATBOT } from "./chatbot";
 import { COMMON } from "./common";
 import { DASHBOARD } from "./dashboard";
 import { DOKUMEN } from "./dokumen";
 import { JADWAL } from "./jadwal";
 import { LAPOR } from "./lapor";
+import { MEDIA } from "./media";
 import { MESSAGES } from "./messages";
 import { PANDUAN } from "./panduan";
 import { PENGATURAN } from "./pengaturan";
-import { PLAGIARISME } from "./plagiarisme";
-import { PUBLIC_EN } from "./public";
-import { MEDIA } from "./media";
 import { PERWALIAN } from "./perwalian";
+import { PLAGIARISME } from "./plagiarisme";
 import { PROFIL } from "./profil";
+import { PUBLIC_EN } from "./public";
 import { RIWAYAT } from "./riwayat";
 import { SECURITY } from "./security";
 import { SHELL } from "./shell";
@@ -44,6 +45,7 @@ export const EN: Record<string, string> = {
   ...MEDIA,
   ...ANNOUNCEMENTS,
   ...CHATBOT,
+  ...ADMIN_UI_EN,
 };
 
 // Public site: English source sentences -> Indonesian.

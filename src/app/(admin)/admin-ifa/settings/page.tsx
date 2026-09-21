@@ -1,5 +1,6 @@
+import { getT } from "@/i18n/server";
 import { getAdminToken, requireAdminUser } from "@/lib/adminAuth";
-import { CalendarClock, Laptop, Lock, Mail, ShieldCheck, User, History } from "lucide-react";
+import { CalendarClock, History, Laptop, Lock, Mail, ShieldCheck, User } from "lucide-react";
 import type { ReactNode } from "react";
 import { ActiveSessionsList } from "./ActiveSessionsCard";
 import { ChangePasswordForm } from "./ChangePasswordForm";
@@ -83,6 +84,7 @@ function SummaryItem({
 }
 
 export default async function AdminSettingsPage() {
+  const { t, locale } = await getT();
   await requireAdminUser();
   const token = (await getAdminToken()) ?? "";
 
@@ -95,9 +97,11 @@ export default async function AdminSettingsPage() {
   if (!overview) {
     return (
       <div className="flex flex-col gap-6">
-        <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">Settings</h1>
+        <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
+          {t("Settings")}
+        </h1>
         <p className="rounded-xl border border-error-500 bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15">
-          Settings couldn't be loaded. Reload the page to try again.
+          {t("Settings couldn't be loaded. Reload the page to try again.")}
         </p>
       </div>
     );
@@ -108,29 +112,29 @@ export default async function AdminSettingsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">Settings</h1>
+      <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">{t("Settings")}</h1>
 
       <Card
         icon={User}
-        title="Account Summary"
-        description="Your account information and security status."
+        title={t("Account Summary")}
+        description={t("Your account information and security status.")}
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-          <SummaryItem icon={User} label="Username">
+          <SummaryItem icon={User} label={t("Username")}>
             {overview.username}
           </SummaryItem>
-          <SummaryItem icon={ShieldCheck} label="Role">
+          <SummaryItem icon={ShieldCheck} label={t("Role")}>
             <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">
               {overview.role}
             </span>
           </SummaryItem>
-          <SummaryItem icon={Mail} label="Email">
-            {overview.email ?? "Not configured"}
+          <SummaryItem icon={Mail} label={t("Email")}>
+            {overview.email ?? t("Not configured")}
           </SummaryItem>
-          <SummaryItem icon={CalendarClock} label="Last login">
-            {overview.lastLoginAt ? formatDateTime(overview.lastLoginAt) : "First login"}
+          <SummaryItem icon={CalendarClock} label={t("Last login")}>
+            {overview.lastLoginAt ? formatDateTime(overview.lastLoginAt, locale) : t("First login")}
           </SummaryItem>
-          <SummaryItem icon={ShieldCheck} label="Security status">
+          <SummaryItem icon={ShieldCheck} label={t("Security status")}>
             <span
               className={`rounded-full px-2.5 py-0.5 text-xs ${
                 mfaOn
@@ -138,7 +142,7 @@ export default async function AdminSettingsPage() {
                   : "bg-error-50 text-error-600 dark:bg-error-500/15 dark:text-error-500"
               }`}
             >
-              {mfaOn ? "MFA Enabled" : "MFA Disabled"}
+              {mfaOn ? t("MFA Enabled") : t("MFA Disabled")}
             </span>
           </SummaryItem>
         </div>
@@ -147,16 +151,16 @@ export default async function AdminSettingsPage() {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card
           icon={Lock}
-          title="Change Password"
-          description="Use a strong password to keep your account secure."
+          title={t("Change Password")}
+          description={t("Use a strong password to keep your account secure.")}
         >
           <ChangePasswordForm />
         </Card>
 
         <Card
           icon={ShieldCheck}
-          title="Multi-Factor Authentication"
-          description="Add an extra layer of protection to your account."
+          title={t("Multi-Factor Authentication")}
+          description={t("Add an extra layer of protection to your account.")}
           aside={
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
@@ -168,7 +172,7 @@ export default async function AdminSettingsPage() {
               <span
                 className={`h-1.5 w-1.5 rounded-full ${mfaOn ? "bg-success-500" : "bg-error-500"}`}
               />
-              {mfaOn ? "Enabled" : "Disabled"}
+              {mfaOn ? t("Enabled") : t("Disabled")}
             </span>
           }
         >
@@ -177,31 +181,31 @@ export default async function AdminSettingsPage() {
 
         <Card
           icon={Laptop}
-          title="Active Sessions"
-          description="These are the devices that are currently signed in to your account."
+          title={t("Active Sessions")}
+          description={t("These are the devices that are currently signed in to your account.")}
         >
           {sessions ? (
             <ActiveSessionsList
               sessions={sessions.map((session) => ({
                 ...session,
-                createdLabel: formatDateTime(session.createdAt),
-                lastSeenLabel: timeAgo(session.lastSeenAt, now),
+                createdLabel: formatDateTime(session.createdAt, locale),
+                lastSeenLabel: timeAgo(session.lastSeenAt, now, t),
               }))}
             />
           ) : (
-            <p className="text-sm text-error-600">Couldn't load sessions.</p>
+            <p className="text-sm text-error-600">{t("Couldn't load sessions.")}</p>
           )}
         </Card>
 
         <Card
           icon={History}
-          title="Security Activity"
-          description="Recent security-related activities on your account."
+          title={t("Security Activity")}
+          description={t("Recent security-related activities on your account.")}
         >
           {events ? (
             <SecurityActivity events={events} />
           ) : (
-            <p className="text-sm text-error-600">Couldn't load activity.</p>
+            <p className="text-sm text-error-600">{t("Couldn't load activity.")}</p>
           )}
         </Card>
       </div>

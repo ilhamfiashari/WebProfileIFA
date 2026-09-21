@@ -1,4 +1,4 @@
-import { type Locale } from "./config";
+import type { Locale } from "./config";
 import { EN, ID } from "./dictionary";
 
 // Source text is Indonesian, and *is* the key: `t("Riwayat Bimbingan")`. The

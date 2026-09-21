@@ -1,18 +1,20 @@
 "use client";
 
-import { useState } from "react";
-import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { Dropdown } from "@/components/ui/dropdown/Dropdown";
 import { DropdownItem } from "@/components/ui/dropdown/DropdownItem";
+import { useT } from "@/i18n/client";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 
 export default function UserDropdown({ username }: { username: string }) {
+  const t = useT();
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
   const handleLogout = async () => {
-    if (!window.confirm("Sign out of the admin panel?")) return;
+    if (!window.confirm(t("Sign out of the admin panel?"))) return;
 
     setLoggingOut(true);
     await fetch("/api/admin/logout", { method: "POST" });
@@ -57,7 +59,7 @@ export default function UserDropdown({ username }: { username: string }) {
       <Dropdown isOpen={isOpen} onClose={() => setIsOpen(false)} className="w-48 p-2">
         <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800">
           <p className="text-sm font-medium text-gray-800 dark:text-white/90">{username}</p>
-          <p className="text-xs text-gray-500 dark:text-gray-400">Signed in</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">{t("Signed in")}</p>
         </div>
         <ul className="flex flex-col gap-1 pt-2">
           <li>
@@ -67,7 +69,7 @@ export default function UserDropdown({ username }: { username: string }) {
               onItemClick={() => setIsOpen(false)}
               baseClassName="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5"
             >
-              Settings
+              {t("Settings")}
             </DropdownItem>
           </li>
           <li>
@@ -76,7 +78,7 @@ export default function UserDropdown({ username }: { username: string }) {
               baseClassName="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-error-500 hover:bg-error-50 dark:hover:bg-error-500/10"
               className={loggingOut ? "pointer-events-none opacity-60" : ""}
             >
-              {loggingOut ? "Signing out…" : "Sign out"}
+              {loggingOut ? t("Signing out…") : t("Sign out")}
             </DropdownItem>
           </li>
         </ul>

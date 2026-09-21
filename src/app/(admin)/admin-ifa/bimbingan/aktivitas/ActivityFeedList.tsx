@@ -1,5 +1,9 @@
 "use client";
 
+import { useLocale, useT } from "@/i18n/client";
+import { type Locale, intlTag } from "@/i18n/config";
+import { type TFunction, msg } from "@/i18n/translate";
+import { translateActivityMessage } from "@/lib/activity-message";
 import type { AdminActivityItem } from "@/lib/adminApi";
 import { CalendarClock, CheckCircle2, Clock, FileText } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -18,41 +22,41 @@ const ACTIVITY_ICON: Record<string, { icon: React.ElementType; className: string
 };
 
 const TYPE_FILTERS: { value: "all" | AdminActivityItem["type"]; label: string }[] = [
-  { value: "all", label: "Semua" },
-  { value: "progress", label: "Progress" },
-  { value: "completed", label: "Disetujui" },
-  { value: "document", label: "Dokumen" },
-  { value: "booking", label: "Jadwal" },
+  { value: "all", label: msg("Semua") },
+  { value: "progress", label: msg("Progress") },
+  { value: "completed", label: msg("Disetujui") },
+  { value: "document", label: msg("Dokumen") },
+  { value: "booking", label: msg("Jadwal") },
 ];
 
 const SORTS: AdminSortOption<AdminActivityItem>[] = [
   {
     value: "at-desc",
-    label: "Terbaru",
+    label: msg("Terbaru"),
     compare: (a, b) => b.at.localeCompare(a.at),
   },
   {
     value: "at-asc",
-    label: "Terlama",
+    label: msg("Terlama"),
     compare: (a, b) => a.at.localeCompare(b.at),
   },
 ];
 
 const activitySearchText = (item: AdminActivityItem) => [item.studentName, item.message].join(" ");
 
-function formatWhen(value: string) {
+function formatWhen(t: TFunction, locale: Locale, value: string) {
   const date = new Date(value);
   const diffMs = Date.now() - date.getTime();
   const minutes = Math.floor(diffMs / 60_000);
   const relative =
     minutes < 1
-      ? "Baru saja"
+      ? t("Baru saja")
       : minutes < 60
-        ? `${minutes} menit lalu`
+        ? t("{count} menit lalu", { count: minutes })
         : minutes < 1440
-          ? `${Math.floor(minutes / 60)} jam lalu`
-          : `${Math.floor(minutes / 1440)} hari lalu`;
-  const absolute = new Intl.DateTimeFormat("id-ID", {
+          ? t("{count} jam lalu", { count: Math.floor(minutes / 60) })
+          : t("{count} hari lalu", { count: Math.floor(minutes / 1440) });
+  const absolute = new Intl.DateTimeFormat(intlTag(locale), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -63,6 +67,8 @@ function formatWhen(value: string) {
 }
 
 export function ActivityFeedList({ items }: { items: AdminActivityItem[] }) {
+  const t = useT();
+  const locale = useLocale();
   const [typeFilter, setTypeFilter] = useState<"all" | AdminActivityItem["type"]>("all");
 
   const scopedItems = useMemo(
@@ -91,23 +97,27 @@ export function ActivityFeedList({ items }: { items: AdminActivityItem[] }) {
                 : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10"
             }`}
           >
-            {option.label}
+            {t(option.label)}
           </button>
         ))}
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
-        <AdminTableToolbar state={table} sortOptions={SORTS} placeholder="Cari mahasiswa atau aktivitas..." />
+        <AdminTableToolbar
+          state={table}
+          sortOptions={SORTS}
+          placeholder={t("Cari mahasiswa atau aktivitas...")}
+        />
         <ul className="divide-y divide-gray-100 dark:divide-gray-800">
           {table.visibleItems.length === 0 && (
             <li className="px-5 py-14 text-center text-sm text-gray-500 dark:text-gray-400">
-              {table.query ? "Data tidak ditemukan." : "Belum ada aktivitas."}
+              {table.query ? t("Data tidak ditemukan.") : t("Belum ada aktivitas.")}
             </li>
           )}
           {table.visibleItems.map((item, index) => {
             const activityIcon = ACTIVITY_ICON[item.type] ?? ACTIVITY_ICON.progress;
             const ActivityIcon = activityIcon.icon;
-            const when = formatWhen(item.at);
+            const when = formatWhen(t, locale, item.at);
             return (
               <li key={`${item.at}-${index}`} className="flex items-start gap-3 px-5 py-4">
                 <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 dark:bg-white/5">
@@ -117,7 +127,9 @@ export function ActivityFeedList({ items }: { items: AdminActivityItem[] }) {
                   <p className="text-sm font-medium text-gray-800 dark:text-white/90">
                     {item.studentName}
                   </p>
-                  <p className="text-xs text-gray-500">{item.message}</p>
+                  <p className="text-xs text-gray-500">
+                    {translateActivityMessage(t, item.message)}
+                  </p>
                 </div>
                 <span className="shrink-0 text-right text-xs text-gray-400" title={when.absolute}>
                   {when.relative}

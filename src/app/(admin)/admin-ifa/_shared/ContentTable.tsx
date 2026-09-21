@@ -1,16 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import Badge from "@/components/ui/badge/Badge";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { useLocale, useT } from "@/i18n/client";
+import { intlTag } from "@/i18n/config";
+import { msg } from "@/i18n/translate";
+import { EyeIcon, PencilIcon, TrashBinIcon } from "@/icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
-import Badge from "@/components/ui/badge/Badge";
-import { EyeIcon, PencilIcon, TrashBinIcon } from "@/icons";
+import { useState } from "react";
 import {
+  type AdminSortOption,
   AdminTableEmptyRow,
   AdminTablePagination,
   AdminTableToolbar,
-  type AdminSortOption,
   useAdminTable,
 } from "./AdminTableTools";
 
@@ -25,32 +28,32 @@ type Item = {
 };
 
 function statusBadge(item: Item) {
-  if (item.published) return { label: "Published", color: "success" as const };
+  if (item.published) return { label: msg("Published"), color: "success" as const };
   if (item.scheduledAt && new Date(item.scheduledAt) > new Date()) {
-    return { label: "Scheduled", color: "info" as const };
+    return { label: msg("Scheduled"), color: "info" as const };
   }
-  return { label: "Draft", color: "warning" as const };
+  return { label: msg("Draft"), color: "warning" as const };
 }
 
 const SORTS: AdminSortOption<Item>[] = [
   {
     value: "updated-desc",
-    label: "Terakhir diperbarui",
+    label: msg("Terakhir diperbarui"),
     compare: (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
   },
   {
     value: "title-asc",
-    label: "Judul A–Z",
-    compare: (a, b) => a.title.localeCompare(b.title, "id-ID"),
+    label: msg("Judul A–Z"),
+    compare: (a, b) => a.title.localeCompare(b.title, "id"),
   },
   {
     value: "title-desc",
-    label: "Judul Z–A",
-    compare: (a, b) => b.title.localeCompare(a.title, "id-ID"),
+    label: msg("Judul Z–A"),
+    compare: (a, b) => b.title.localeCompare(a.title, "id"),
   },
   {
     value: "published",
-    label: "Tayang dahulu",
+    label: msg("Tayang dahulu"),
     compare: (a, b) => Number(b.published) - Number(a.published),
   },
 ];
@@ -58,6 +61,8 @@ const contentSearchText = (item: Item) =>
   [item.title, item.slug, item.category].filter(Boolean).join(" ");
 
 export function ContentTable({ kind, items }: { kind: "posts" | "projects"; items: Item[] }) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const [busySlug, setBusySlug] = useState<string | null>(null);
   const table = useAdminTable({
@@ -68,7 +73,8 @@ export function ContentTable({ kind, items }: { kind: "posts" | "projects"; item
   });
 
   const handleDelete = async (item: Item) => {
-    if (!window.confirm(`Delete "${item.title}"? This cannot be undone.`)) return;
+    if (!window.confirm(t('Delete "{title}"? This cannot be undone.', { title: item.title })))
+      return;
     setBusySlug(item.slug);
     try {
       const res = await fetch(`/api/admin/${kind}/${encodeURIComponent(item.slug)}`, {
@@ -77,7 +83,7 @@ export function ContentTable({ kind, items }: { kind: "posts" | "projects"; item
       if (!res.ok) throw new Error();
       router.refresh();
     } catch {
-      window.alert("Failed to delete. Please try again.");
+      window.alert(t("Failed to delete. Please try again."));
     } finally {
       setBusySlug(null);
     }
@@ -88,7 +94,7 @@ export function ContentTable({ kind, items }: { kind: "posts" | "projects"; item
       <AdminTableToolbar
         state={table}
         sortOptions={SORTS}
-        placeholder={`Cari ${kind === "posts" ? "blog" : "project"}...`}
+        placeholder={t("Cari {v}...", { v: kind === "posts" ? "blog" : "project" })}
       />
       <div className="overflow-x-auto">
         <Table>
@@ -98,22 +104,22 @@ export function ContentTable({ kind, items }: { kind: "posts" | "projects"; item
                 isHeader
                 className="px-5 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400"
               >
-                Title
+                {t("Title")}
               </TableCell>
               <TableCell
                 isHeader
                 className="px-5 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400"
               >
-                Status
+                {t("Status")}
               </TableCell>
               <TableCell
                 isHeader
                 className="px-5 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400"
               >
-                Updated
+                {t("Updated")}
               </TableCell>
               <TableCell isHeader className="px-5 py-3">
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t("Actions")}</span>
               </TableCell>
             </TableRow>
           </TableHeader>
@@ -127,7 +133,7 @@ export function ContentTable({ kind, items }: { kind: "posts" | "projects"; item
                   {item.title}
                   {kind === "projects" && item.category && (
                     <span className="ml-2 text-xs font-normal text-gray-500 dark:text-gray-400">
-                      {item.category}
+                      {t(item.category)}
                     </span>
                   )}
                 </TableCell>
@@ -137,7 +143,9 @@ export function ContentTable({ kind, items }: { kind: "posts" | "projects"; item
                   </Badge>
                 </TableCell>
                 <TableCell className="px-5 py-4 text-sm text-gray-500 dark:text-gray-400">
-                  {new Date(item.updatedAt).toLocaleDateString()}
+                  {new Date(item.updatedAt).toLocaleDateString(intlTag(locale), {
+                    timeZone: "Asia/Jakarta",
+                  })}
                 </TableCell>
                 <TableCell className="px-5 py-4">
                   <div className="flex items-center justify-end gap-1">
@@ -149,7 +157,7 @@ export function ContentTable({ kind, items }: { kind: "posts" | "projects"; item
                         target="_blank"
                         rel="noopener noreferrer"
                         className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5"
-                        title="View on the site"
+                        title={t("View on the site")}
                       >
                         <EyeIcon className="size-4" />
                       </a>
@@ -157,7 +165,7 @@ export function ContentTable({ kind, items }: { kind: "posts" | "projects"; item
                     <Link
                       href={`/admin-ifa/${kind}/${encodeURIComponent(item.slug)}/edit`}
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5"
-                      title="Edit"
+                      title={t("Edit")}
                     >
                       <PencilIcon className="size-4" />
                     </Link>
@@ -166,7 +174,7 @@ export function ContentTable({ kind, items }: { kind: "posts" | "projects"; item
                       onClick={() => handleDelete(item)}
                       disabled={busySlug === item.slug}
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-error-50 hover:text-error-500 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-error-500/10"
-                      title="Delete"
+                      title={t("Delete")}
                     >
                       <TrashBinIcon className="size-4" />
                     </button>

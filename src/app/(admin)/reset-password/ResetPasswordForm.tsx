@@ -4,11 +4,13 @@ import Label from "@/components/form/Label";
 import { PasswordField } from "@/components/form/input/PasswordField";
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
+import { useT } from "@/i18n/client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export function ResetPasswordForm() {
+  const t = useT();
   const router = useRouter();
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -20,11 +22,11 @@ export function ResetPasswordForm() {
     setError("");
 
     if (newPassword !== confirmPassword) {
-      setError("New password and confirmation don't match");
+      setError(t("New password and confirmation don't match"));
       return;
     }
     if (newPassword.length < 12) {
-      setError("New password must be at least 12 characters long");
+      setError(t("New password must be at least 12 characters long"));
       return;
     }
 
@@ -37,11 +39,11 @@ export function ResetPasswordForm() {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.message || "Failed to reset password");
+        throw new Error(t(data?.message || "Failed to reset password"));
       }
       router.replace("/login-admin-ifa?passwordChanged=1");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to reset password");
+      setError(err instanceof Error ? err.message : t("Failed to reset password"));
       setSubmitting(false);
     }
   };
@@ -50,13 +52,13 @@ export function ResetPasswordForm() {
     <div>
       <div className="mb-8">
         <h1 className="mb-2 text-title-sm font-semibold text-gray-800 dark:text-white/90">
-          Reset password
+          {t("Reset password")}
         </h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400">Choose a new password.</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">{t("Choose a new password.")}</p>
       </div>
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         <div>
-          <Label htmlFor="new-password">New password</Label>
+          <Label htmlFor="new-password">{t("New password")}</Label>
           <PasswordField
             id="new-password"
             name="newPassword"
@@ -67,7 +69,7 @@ export function ResetPasswordForm() {
           />
         </div>
         <div>
-          <Label htmlFor="confirm-password">Confirm new password</Label>
+          <Label htmlFor="confirm-password">{t("Confirm new password")}</Label>
           <PasswordField
             id="confirm-password"
             name="confirmPassword"
@@ -77,14 +79,14 @@ export function ResetPasswordForm() {
             required
           />
         </div>
-        {error && <Alert variant="error" title="Couldn't reset password" message={error} />}
+        {error && <Alert variant="error" title={t("Couldn't reset password")} message={error} />}
         <Button type="submit" className="w-full" size="sm" loading={submitting}>
-          Reset password
+          {t("Reset password")}
         </Button>
       </form>
       <p className="mt-5 text-center text-sm text-gray-500 dark:text-gray-400">
         <Link href="/login-admin-ifa" className="font-medium text-brand-500 hover:text-brand-600">
-          Back to sign in
+          {t("Back to sign in")}
         </Link>
       </p>
     </div>

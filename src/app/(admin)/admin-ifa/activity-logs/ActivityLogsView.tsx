@@ -1,5 +1,8 @@
 "use client";
 
+import { useLocale, useT } from "@/i18n/client";
+import { type Locale, intlTag } from "@/i18n/config";
+import { msg } from "@/i18n/translate";
 import {
   ArrowDown,
   ArrowUp,
@@ -16,9 +19,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type Locale, intlTag } from "@/i18n/config";
-import { useLocale, useT } from "@/i18n/client";
-import { msg } from "@/i18n/translate";
+import { type Translate, activityDetail, activityTitle } from "./describe";
 import {
   ACTION_LABELS,
   type ActivityCounts,
@@ -30,7 +31,6 @@ import {
   TABS,
   VERB_LABELS,
 } from "./labels";
-import { activityDetail, activityTitle, type Translate } from "./describe";
 
 const PAGE_SIZE = 10;
 const HEADERS = [

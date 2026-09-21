@@ -2,12 +2,14 @@
 
 import Badge from "@/components/ui/badge/Badge";
 import Button from "@/components/ui/button/Button";
+import { useLocale, useT } from "@/i18n/client";
+import { type Locale, intlTag } from "@/i18n/config";
 import type { AdminRevisionRequest } from "@/lib/adminApi";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-const dayLabel = (value: string) =>
-  new Intl.DateTimeFormat("id-ID", {
+const dayLabel = (locale: Locale, value: string) =>
+  new Intl.DateTimeFormat(intlTag(locale), {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -31,14 +33,16 @@ function Change({
   before: string | null;
   after: string;
 }) {
+  const t = useT();
+  const locale = useLocale();
   return (
     <div className="rounded-lg border border-gray-200 p-3 text-sm dark:border-gray-700">
       <p className="text-xs font-medium text-gray-500">{label}</p>
       <p className="mt-1 break-words text-gray-500 line-through decoration-gray-300">
-        {before || "(kosong)"}
+        {before || t("(kosong)")}
       </p>
       <p className="mt-1 break-words font-medium text-gray-800 dark:text-white/90">
-        {after || "(dikosongkan)"}
+        {after || t("(dikosongkan)")}
       </p>
     </div>
   );
@@ -51,6 +55,8 @@ export function RevisionRequestsCard({
   studentName: string;
   requests: AdminRevisionRequest[];
 }) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -63,8 +69,14 @@ export function RevisionRequestsCard({
     if (
       !window.confirm(
         approve
-          ? `Setujui revisi ${studentName} untuk bimbingan ${dayLabel(request.progress.date)}?\n\nPerubahan langsung diterapkan ke riwayat dan status riwayat kembali ke "Menunggu" supaya kamu tinjau ulang.`
-          : `Tolak revisi ${studentName} untuk bimbingan ${dayLabel(request.progress.date)}? Riwayat tetap seperti semula.`,
+          ? t(
+              'Setujui revisi {studentName} untuk bimbingan {v}?\n\nPerubahan langsung diterapkan ke riwayat dan status riwayat kembali ke "Menunggu" supaya kamu tinjau ulang.',
+              { studentName, v: dayLabel(locale, request.progress.date) },
+            )
+          : t("Tolak revisi {studentName} untuk bimbingan {v}? Riwayat tetap seperti semula.", {
+              studentName,
+              v: dayLabel(locale, request.progress.date),
+            }),
       )
     ) {
       return;
@@ -82,11 +94,11 @@ export function RevisionRequestsCard({
       );
       if (!response.ok) {
         const data = await response.json().catch(() => null);
-        throw new Error(data?.message || "Gagal memproses permintaan revisi.");
+        throw new Error(t(data?.message || "Gagal memproses permintaan revisi."));
       }
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Gagal memproses permintaan revisi.");
+      setError(caught instanceof Error ? caught.message : t("Gagal memproses permintaan revisi."));
     } finally {
       setBusyId(null);
     }
@@ -94,10 +106,13 @@ export function RevisionRequestsCard({
 
   return (
     <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
-      <h2 className="text-lg font-semibold text-gray-800 dark:text-white/90">Permintaan revisi</h2>
+      <h2 className="text-lg font-semibold text-gray-800 dark:text-white/90">
+        {t("Permintaan revisi")}
+      </h2>
       <p className="mt-1 text-sm text-gray-500">
-        Mahasiswa meminta perubahan pada riwayat yang sudah kamu tinjau. Tidak ada yang berubah
-        sebelum kamu menyetujuinya.
+        {t(
+          "Mahasiswa meminta perubahan pada riwayat yang sudah kamu tinjau. Tidak ada yang berubah sebelum kamu menyetujuinya.",
+        )}
       </p>
       {error && <p className="mt-3 text-sm text-error-600">{error}</p>}
 
@@ -109,26 +124,26 @@ export function RevisionRequestsCard({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-                Bimbingan {dayLabel(request.progress.date)}
+                {t("Bimbingan {date}", { date: dayLabel(locale, request.progress.date) })}
               </p>
               <Badge size="sm" color={STATUS_COLOR[request.status] ?? "light"}>
-                {request.status}
+                {t(request.status)}
               </Badge>
             </div>
             <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
-              <span className="font-medium">Alasan:</span> {request.reason}
+              <span className="font-medium">{t("Alasan:")}</span> {request.reason}
             </p>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               {request.proposedNotes !== null && (
                 <Change
-                  label="Topik / catatan"
+                  label={t("Topik / catatan")}
                   before={request.progress.notes}
                   after={request.proposedNotes}
                 />
               )}
               {request.proposedDriveLink !== null && (
                 <Change
-                  label="Link Google Drive"
+                  label={t("Link Google Drive")}
                   before={request.progress.driveLink}
                   after={request.proposedDriveLink}
                 />
@@ -139,7 +154,7 @@ export function RevisionRequestsCard({
               <div className="mt-3 flex flex-col gap-3">
                 <input
                   type="text"
-                  placeholder="Catatan untuk mahasiswa (opsional)"
+                  placeholder={t("Catatan untuk mahasiswa (opsional)")}
                   value={notes[request.id] ?? ""}
                   onChange={(e) =>
                     setNotes((current) => ({ ...current, [request.id]: e.target.value }))
@@ -153,7 +168,7 @@ export function RevisionRequestsCard({
                     loading={busyId === request.id}
                     onClick={() => decide(request, "Disetujui")}
                   >
-                    Setujui
+                    {t("Setujui")}
                   </Button>
                   <Button
                     size="sm"
@@ -161,13 +176,15 @@ export function RevisionRequestsCard({
                     loading={busyId === request.id}
                     onClick={() => decide(request, "Ditolak")}
                   >
-                    Tolak
+                    {t("Tolak")}
                   </Button>
                 </div>
               </div>
             ) : (
               request.dosenNotes && (
-                <p className="mt-3 text-xs text-gray-500">Catatanmu: {request.dosenNotes}</p>
+                <p className="mt-3 text-xs text-gray-500">
+                  {t("Catatanmu: {note}", { note: request.dosenNotes })}
+                </p>
               )
             )}
           </li>

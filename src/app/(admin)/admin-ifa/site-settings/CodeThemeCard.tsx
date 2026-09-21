@@ -1,6 +1,8 @@
 "use client";
 
 import Alert from "@/components/ui/alert/Alert";
+import { useT } from "@/i18n/client";
+import { msg } from "@/i18n/translate";
 import { useState } from "react";
 
 // Mirrors the backend's CODE_THEMES (site-settings/code-themes.ts) — keep
@@ -15,70 +17,70 @@ const CODE_THEME_OPTIONS: {
 }[] = [
   {
     value: "github-dark",
-    label: "GitHub Dark",
+    label: msg("GitHub Dark"),
     mode: "Dark",
     bg: "#0d1117",
     colors: ["#79b8ff", "#f97583", "#b392f0"],
   },
   {
     value: "github-light",
-    label: "GitHub Light",
+    label: msg("GitHub Light"),
     mode: "Light",
     bg: "#ffffff",
     colors: ["#005cc5", "#d73a49", "#6f42c1"],
   },
   {
     value: "dracula",
-    label: "Dracula",
+    label: msg("Dracula"),
     mode: "Dark",
     bg: "#282a36",
     colors: ["#ff79c6", "#50fa7b", "#8be9fd"],
   },
   {
     value: "nord",
-    label: "Nord",
+    label: msg("Nord"),
     mode: "Dark",
     bg: "#2e3440",
     colors: ["#88c0d0", "#81a1c1", "#a3be8c"],
   },
   {
     value: "one-dark-pro",
-    label: "One Dark Pro",
+    label: msg("One Dark Pro"),
     mode: "Dark",
     bg: "#282c34",
     colors: ["#61afef", "#c678dd", "#98c379"],
   },
   {
     value: "monokai",
-    label: "Monokai",
+    label: msg("Monokai"),
     mode: "Dark",
     bg: "#272822",
     colors: ["#f92672", "#a6e22e", "#66d9ef"],
   },
   {
     value: "catppuccin-mocha",
-    label: "Catppuccin Mocha",
+    label: msg("Catppuccin Mocha"),
     mode: "Dark",
     bg: "#1e1e2e",
     colors: ["#cba6f7", "#a6e3a1", "#89dceb"],
   },
   {
     value: "synthwave-84",
-    label: "Synthwave '84",
+    label: msg("Synthwave '84"),
     mode: "Dark",
     bg: "#262335",
     colors: ["#ff7edb", "#36f9f6", "#f97e72"],
   },
   {
     value: "tokyo-night",
-    label: "Tokyo Night",
+    label: msg("Tokyo Night"),
     mode: "Dark",
     bg: "#1a1b26",
     colors: ["#7aa2f7", "#bb9af7", "#9ece6a"],
   },
   {
     value: "night-owl",
-    label: "Night Owl",
+    label: msg("Night Owl"),
     mode: "Dark",
     bg: "#011627",
     colors: ["#82aaff", "#c792ea", "#addb67"],
@@ -86,6 +88,7 @@ const CODE_THEME_OPTIONS: {
 ];
 
 export function CodeThemeCard({ initial }: { initial: string }) {
+  const t = useT();
   const [theme, setTheme] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -104,11 +107,11 @@ export function CodeThemeCard({ initial }: { initial: string }) {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.message || "Gagal menyimpan tema kode.");
+        throw new Error(t(data?.message || "Gagal menyimpan tema kode."));
       }
     } catch (err) {
       setTheme(previous);
-      setError(err instanceof Error ? err.message : "Gagal menyimpan tema kode.");
+      setError(err instanceof Error ? err.message : t("Gagal menyimpan tema kode."));
     } finally {
       setSaving(false);
     }
@@ -117,14 +120,15 @@ export function CodeThemeCard({ initial }: { initial: string }) {
   return (
     <div className="flex flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
       <div>
-        <p className="text-sm font-medium text-gray-800 dark:text-white/90">Tema Kode</p>
+        <p className="text-sm font-medium text-gray-800 dark:text-white/90">{t("Tema Kode")}</p>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          Tema syntax highlighting untuk blok kode di semua post blog. Berlaku sama rata, terlepas
-          dari tema tampilan situs yang dipilih pengunjung.
+          {t(
+            "Tema syntax highlighting untuk blok kode di semua post blog. Berlaku sama rata, terlepas dari tema tampilan situs yang dipilih pengunjung.",
+          )}
         </p>
       </div>
 
-      {error && <Alert variant="error" title="Gagal menyimpan" message={error} />}
+      {error && <Alert variant="error" title={t("Gagal menyimpan")} message={error} />}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {CODE_THEME_OPTIONS.map((option) => {
@@ -151,7 +155,7 @@ export function CodeThemeCard({ initial }: { initial: string }) {
               </div>
               <div>
                 <p className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                  {option.label}
+                  {t(option.label)}
                 </p>
                 <p className="text-xs text-gray-400">{option.mode}</p>
               </div>

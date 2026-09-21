@@ -5,6 +5,9 @@ import Badge from "@/components/ui/badge/Badge";
 import Button from "@/components/ui/button/Button";
 import { Dropdown } from "@/components/ui/dropdown/Dropdown";
 import { DropdownItem } from "@/components/ui/dropdown/DropdownItem";
+import { useLocale, useT } from "@/i18n/client";
+import { type Locale, intlTag } from "@/i18n/config";
+import { msg } from "@/i18n/translate";
 import {
   CheckCircle2,
   ChevronDown,
@@ -32,10 +35,10 @@ type AdminComment = {
   post: { title: string; slug: string };
 };
 
-const STATUS_OPTIONS = ["Semua Status", "Pending", "Approved", "Spam"] as const;
+const STATUS_OPTIONS = [msg("Semua Status"), "Pending", "Approved", "Spam"] as const;
 const SORT_OPTIONS = [
-  { value: "newest", label: "Terbaru dulu" },
-  { value: "oldest", label: "Terlama dulu" },
+  { value: "newest", label: msg("Terbaru dulu") },
+  { value: "oldest", label: msg("Terlama dulu") },
 ] as const;
 
 function statusColor(status: CommentStatus) {
@@ -54,8 +57,8 @@ function initials(name: string | null) {
     .join("");
 }
 
-function formatDateTime(value: string) {
-  return new Date(value).toLocaleString("id-ID", {
+function formatDateTime(locale: Locale, value: string) {
+  return new Date(value).toLocaleString(intlTag(locale), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -65,6 +68,8 @@ function formatDateTime(value: string) {
 }
 
 export default function AdminCommentsPage() {
+  const t = useT();
+  const locale = useLocale();
   const [comments, setComments] = useState<AdminComment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -92,7 +97,7 @@ export default function AdminCommentsPage() {
       if (!res.ok) throw new Error();
       setComments(await res.json());
     } catch {
-      setError("Gagal memuat komentar.");
+      setError(t("Gagal memuat komentar."));
     } finally {
       setLoading(false);
     }
@@ -183,14 +188,19 @@ export default function AdminCommentsPage() {
       if (!res.ok) throw new Error();
       await load();
     } catch {
-      window.alert("Gagal memproses komentar.");
+      window.alert(t("Gagal memproses komentar."));
     } finally {
       setBusyId(null);
     }
   };
 
   const remove = async (comment: AdminComment) => {
-    if (!window.confirm(`Hapus komentar dari "${comment.authorName || comment.authorEmail}"?`)) return;
+    if (
+      !window.confirm(
+        t('Hapus komentar dari "{v}"?', { v: comment.authorName || comment.authorEmail }),
+      )
+    )
+      return;
     setBusyId(comment.id);
     try {
       const res = await fetch(`/api/admin/comments/${encodeURIComponent(comment.id)}`, {
@@ -200,7 +210,7 @@ export default function AdminCommentsPage() {
       if (detailId === comment.id) setDetailId(null);
       await load();
     } catch {
-      window.alert("Gagal menghapus komentar.");
+      window.alert(t("Gagal menghapus komentar."));
     } finally {
       setBusyId(null);
     }
@@ -226,7 +236,7 @@ export default function AdminCommentsPage() {
       setSelectedIds(new Set());
       await load();
     } catch {
-      window.alert("Sebagian aksi massal gagal diproses.");
+      window.alert(t("Sebagian aksi massal gagal diproses."));
     } finally {
       setBulkBusy(false);
     }
@@ -246,7 +256,7 @@ export default function AdminCommentsPage() {
       setReplyOpen(false);
       await load();
     } catch {
-      window.alert("Gagal mengirim balasan.");
+      window.alert(t("Gagal mengirim balasan."));
     } finally {
       setReplySubmitting(false);
     }
@@ -255,15 +265,17 @@ export default function AdminCommentsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">Comments</h1>
+        <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
+          {t("Comments")}
+        </h1>
         <div className="flex items-center gap-2">
           <Button
             size="sm"
             variant="outline"
-            onClick={() => setStatusFilter("Spam")}
+            onClick={() => setStatusFilter(t("Spam"))}
             startIcon={<ShieldAlert className="h-4 w-4" />}
           >
-            Filter Spam
+            {t("Filter Spam")}
           </Button>
           <div className="relative">
             <Button
@@ -273,30 +285,34 @@ export default function AdminCommentsPage() {
               onClick={() => setBulkOpen((v) => !v)}
               endIcon={<ChevronDown className="h-4 w-4" />}
             >
-              Moderasi Massal {selectedIds.size > 0 ? `(${selectedIds.size})` : ""}
+              {t("Moderasi Massal")} {selectedIds.size > 0 ? `(${selectedIds.size})` : ""}
             </Button>
             <Dropdown isOpen={bulkOpen} onClose={() => setBulkOpen(false)} className="w-48 p-1.5">
-              <DropdownItem onClick={() => bulkAction("Approved")}>Setujui semua</DropdownItem>
-              <DropdownItem onClick={() => bulkAction("Spam")}>Tandai sebagai Spam</DropdownItem>
+              <DropdownItem onClick={() => bulkAction("Approved")}>
+                {t("Setujui semua")}
+              </DropdownItem>
+              <DropdownItem onClick={() => bulkAction("Spam")}>
+                {t("Tandai sebagai Spam")}
+              </DropdownItem>
               <DropdownItem
                 onClick={() => bulkAction("delete")}
                 className="text-error-500 hover:text-error-600!"
               >
-                Hapus semua
+                {t("Hapus semua")}
               </DropdownItem>
             </Dropdown>
           </div>
         </div>
       </div>
 
-      {error && <Alert variant="error" title="Something went wrong" message={error} />}
+      {error && <Alert variant="error" title={t("Something went wrong")} message={error} />}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
         {[
-          { label: "Total Komentar", value: stats.total, icon: MessageSquare, tone: "brand" },
-          { label: "Menunggu Moderasi", value: stats.pending, icon: Clock, tone: "warning" },
-          { label: "Disetujui", value: stats.approved, icon: CheckCircle2, tone: "success" },
-          { label: "Spam / Diblokir", value: stats.spam, icon: ShieldAlert, tone: "error" },
+          { label: t("Total Komentar"), value: stats.total, icon: MessageSquare, tone: "brand" },
+          { label: t("Menunggu Moderasi"), value: stats.pending, icon: Clock, tone: "warning" },
+          { label: t("Disetujui"), value: stats.approved, icon: CheckCircle2, tone: "success" },
+          { label: t("Spam / Diblokir"), value: stats.spam, icon: ShieldAlert, tone: "error" },
         ].map((card) => (
           <div
             key={card.label}
@@ -316,7 +332,7 @@ export default function AdminCommentsPage() {
               <card.icon className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm text-gray-500 dark:text-gray-400">{card.label}</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">{t(card.label)}</p>
               <p className="text-xl font-bold text-gray-800 dark:text-white/90">{card.value}</p>
             </div>
           </div>
@@ -326,7 +342,7 @@ export default function AdminCommentsPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
         <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
           <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-            Manajemen Komentar
+            {t("Manajemen Komentar")}
           </h3>
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <div className="relative flex-1 min-w-48">
@@ -334,7 +350,7 @@ export default function AdminCommentsPage() {
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari komentar..."
+                placeholder={t("Cari komentar...")}
                 className="h-11 w-full rounded-lg border border-gray-300 bg-transparent pl-9 pr-4 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
               />
             </div>
@@ -345,7 +361,7 @@ export default function AdminCommentsPage() {
             >
               {STATUS_OPTIONS.map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {t(s)}
                 </option>
               ))}
             </select>
@@ -354,7 +370,7 @@ export default function AdminCommentsPage() {
               onChange={(e) => setPostFilter(e.target.value)}
               className="h-11 max-w-48 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
             >
-              <option value="Semua Post">Semua Post</option>
+              <option value="Semua Post">{t("Semua Post")}</option>
               {postOptions.map((p) => (
                 <option key={p.slug} value={p.slug}>
                   {p.title}
@@ -368,7 +384,7 @@ export default function AdminCommentsPage() {
             >
               {SORT_OPTIONS.map((s) => (
                 <option key={s.value} value={s.value}>
-                  {s.label}
+                  {t(s.label)}
                 </option>
               ))}
             </select>
@@ -386,13 +402,13 @@ export default function AdminCommentsPage() {
                       className="h-4 w-4 rounded border-gray-300 text-brand-500 dark:border-gray-700 dark:bg-gray-900"
                     />
                   </th>
-                  <th className="py-2 pr-3 font-medium">Komentar</th>
-                  <th className="py-2 pr-3 font-medium">Post</th>
-                  <th className="py-2 pr-3 font-medium">Penulis</th>
-                  <th className="py-2 pr-3 font-medium">Tanggal</th>
-                  <th className="py-2 pr-3 font-medium">Status</th>
+                  <th className="py-2 pr-3 font-medium">{t("Komentar")}</th>
+                  <th className="py-2 pr-3 font-medium">{t("Post")}</th>
+                  <th className="py-2 pr-3 font-medium">{t("Penulis")}</th>
+                  <th className="py-2 pr-3 font-medium">{t("Tanggal")}</th>
+                  <th className="py-2 pr-3 font-medium">{t("Status")}</th>
                   <th className="py-2 pr-3 font-medium">
-                    <span className="sr-only">Aksi</span>
+                    <span className="sr-only">{t("Aksi")}</span>
                   </th>
                 </tr>
               </thead>
@@ -400,7 +416,7 @@ export default function AdminCommentsPage() {
                 {!loading && filtered.length === 0 && (
                   <tr>
                     <td colSpan={7} className="py-8 text-center text-gray-400">
-                      Tidak ada komentar.
+                      {t("Tidak ada komentar.")}
                     </td>
                   </tr>
                 )}
@@ -426,7 +442,9 @@ export default function AdminCommentsPage() {
                       />
                     </td>
                     <td className="max-w-56 py-3 pr-3">
-                      <p className="line-clamp-2 text-gray-700 dark:text-gray-300">{comment.content}</p>
+                      <p className="line-clamp-2 text-gray-700 dark:text-gray-300">
+                        {comment.content}
+                      </p>
                     </td>
                     <td className="max-w-36 py-3 pr-3" onClick={(e) => e.stopPropagation()}>
                       <Link
@@ -441,18 +459,18 @@ export default function AdminCommentsPage() {
                       {comment.authorName || comment.authorEmail}
                     </td>
                     <td className="py-3 pr-3 whitespace-nowrap text-gray-500 dark:text-gray-400">
-                      {formatDateTime(comment.createdAt)}
+                      {formatDateTime(locale, comment.createdAt)}
                     </td>
                     <td className="py-3 pr-3">
                       <Badge size="sm" color={statusColor(comment.status)}>
-                        {comment.status}
+                        {t(comment.status)}
                       </Badge>
                     </td>
                     <td className="py-3 pr-1" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
-                          title="Lihat detail"
+                          title={t("Lihat detail")}
                           onClick={() => {
                             setDetailId(comment.id);
                             setReplyOpen(false);
@@ -463,7 +481,7 @@ export default function AdminCommentsPage() {
                         </button>
                         <button
                           type="button"
-                          title="Balas"
+                          title={t("Balas")}
                           onClick={() => {
                             setDetailId(comment.id);
                             setReplyOpen(true);
@@ -474,7 +492,7 @@ export default function AdminCommentsPage() {
                         </button>
                         <button
                           type="button"
-                          title="Hapus"
+                          title={t("Hapus")}
                           disabled={busyId === comment.id}
                           onClick={() => remove(comment)}
                           className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-error-50 hover:text-error-500 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-error-500/10"
@@ -493,10 +511,12 @@ export default function AdminCommentsPage() {
         <div className="flex flex-col gap-6">
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
             <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              Detail Komentar
+              {t("Detail Komentar")}
             </h3>
             {!detailComment ? (
-              <p className="text-sm text-gray-400">Pilih komentar untuk melihat detailnya.</p>
+              <p className="text-sm text-gray-400">
+                {t("Pilih komentar untuk melihat detailnya.")}
+              </p>
             ) : (
               <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-3">
@@ -514,7 +534,7 @@ export default function AdminCommentsPage() {
                   )}
                   <div>
                     <p className="text-sm font-semibold text-gray-800 dark:text-white/90">
-                      {detailComment.authorName || "Pengguna"}
+                      {detailComment.authorName || t("Pengguna")}
                     </p>
                     <p className="text-xs text-gray-400">{detailComment.authorEmail}</p>
                   </div>
@@ -522,7 +542,7 @@ export default function AdminCommentsPage() {
 
                 <dl className="flex flex-col gap-1.5 text-sm">
                   <div className="flex justify-between gap-2">
-                    <dt className="text-gray-400">Post Terkait</dt>
+                    <dt className="text-gray-400">{t("Post Terkait")}</dt>
                     <dd>
                       <Link
                         href={`/blogs/${detailComment.post.slug}`}
@@ -534,23 +554,23 @@ export default function AdminCommentsPage() {
                     </dd>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <dt className="text-gray-400">Tanggal</dt>
+                    <dt className="text-gray-400">{t("Tanggal")}</dt>
                     <dd className="text-gray-700 dark:text-gray-300">
-                      {formatDateTime(detailComment.createdAt)}
+                      {formatDateTime(locale, detailComment.createdAt)}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <dt className="text-gray-400">Status</dt>
+                    <dt className="text-gray-400">{t("Status")}</dt>
                     <dd>
                       <Badge size="sm" color={statusColor(detailComment.status)}>
-                        {detailComment.status}
+                        {t(detailComment.status)}
                       </Badge>
                     </dd>
                   </div>
                 </dl>
 
                 <div>
-                  <p className="mb-1 text-xs text-gray-400">Pesan</p>
+                  <p className="mb-1 text-xs text-gray-400">{t("Pesan")}</p>
                   <p className="rounded-lg bg-gray-50 p-3 text-sm text-gray-700 dark:bg-white/5 dark:text-gray-300">
                     {detailComment.content}
                   </p>
@@ -563,7 +583,7 @@ export default function AdminCommentsPage() {
                     loading={busyId === detailComment.id}
                     onClick={() => updateStatus(detailComment.id, "Pending")}
                   >
-                    Ubah ke Pending
+                    {t("Ubah ke Pending")}
                   </Button>
                 ) : (
                   <Button
@@ -571,14 +591,14 @@ export default function AdminCommentsPage() {
                     loading={busyId === detailComment.id}
                     onClick={() => updateStatus(detailComment.id, "Approved")}
                   >
-                    Setujui Komentar
+                    {t("Setujui Komentar")}
                   </Button>
                 )}
 
                 <div className="flex gap-2">
                   <Button size="sm" variant="outline" onClick={() => setReplyOpen((v) => !v)}>
                     <CornerUpLeft className="mr-1.5 h-4 w-4" />
-                    Reply
+                    {t("Reply")}
                   </Button>
                   {detailComment.status !== "Spam" && (
                     <Button
@@ -587,7 +607,7 @@ export default function AdminCommentsPage() {
                       loading={busyId === detailComment.id}
                       onClick={() => updateStatus(detailComment.id, "Spam")}
                     >
-                      Tandai sebagai Spam
+                      {t("Tandai sebagai Spam")}
                     </Button>
                   )}
                 </div>
@@ -597,7 +617,7 @@ export default function AdminCommentsPage() {
                     <textarea
                       value={replyContent}
                       onChange={(e) => setReplyContent(e.target.value)}
-                      placeholder="Tulis balasan sebagai admin…"
+                      placeholder={t("Tulis balasan sebagai admin…")}
                       rows={3}
                       maxLength={2000}
                       className="w-full rounded-lg border border-gray-300 bg-transparent p-2.5 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
@@ -608,7 +628,7 @@ export default function AdminCommentsPage() {
                       disabled={!replyContent.trim()}
                       onClick={submitReply}
                     >
-                      Kirim Balasan
+                      {t("Kirim Balasan")}
                     </Button>
                   </div>
                 )}
@@ -618,22 +638,24 @@ export default function AdminCommentsPage() {
 
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
             <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              Aturan Moderasi
+              {t("Aturan Moderasi")}
             </h3>
             <ul className="flex flex-col gap-2 text-sm text-gray-600 dark:text-gray-300">
-              <li>Periksa komentar yang mencurigakan sebelum menyetujui</li>
-              <li>Setujui komentar yang relevan dan sopan</li>
-              <li>Tandai sebagai spam komentar yang tidak pantas</li>
-              <li>Balas komentar untuk meningkatkan engagement</li>
+              <li>{t("Periksa komentar yang mencurigakan sebelum menyetujui")}</li>
+              <li>{t("Setujui komentar yang relevan dan sopan")}</li>
+              <li>{t("Tandai sebagai spam komentar yang tidak pantas")}</li>
+              <li>{t("Balas komentar untuk meningkatkan engagement")}</li>
             </ul>
           </div>
 
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
             <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              Komentar Terbaru
+              {t("Komentar Terbaru")}
             </h3>
             <ul className="flex flex-col gap-3">
-              {recentComments.length === 0 && <p className="text-sm text-gray-400">Belum ada komentar.</p>}
+              {recentComments.length === 0 && (
+                <p className="text-sm text-gray-400">{t("Belum ada komentar.")}</p>
+              )}
               {recentComments.map((comment) => (
                 <li key={comment.id}>
                   <button

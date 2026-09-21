@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/client";
 import { useState } from "react";
 import { AdminMfaChallenge } from "../../_components/AdminMfaChallenge";
 
@@ -12,6 +13,7 @@ export function VerifyForm({
   maskedEmail: string;
   destination: string;
 }) {
+  const t = useT();
   const [leaving, setLeaving] = useState(false);
 
   const cancel = async () => {
@@ -38,7 +40,7 @@ export function VerifyForm({
         disabled={leaving}
         className="text-sm text-gray-500 hover:text-gray-700 hover:underline dark:text-gray-400"
       >
-        {leaving ? "Cancelling…" : "Cancel and sign out"}
+        {leaving ? t("Cancelling…") : t("Cancel and sign out")}
       </button>
     </div>
   );

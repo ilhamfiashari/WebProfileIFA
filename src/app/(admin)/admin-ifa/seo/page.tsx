@@ -1,12 +1,14 @@
 "use client";
 
-import Alert from "@/components/ui/alert/Alert";
-import Badge from "@/components/ui/badge/Badge";
-import Button from "@/components/ui/button/Button";
 import Label from "@/components/form/Label";
 import Input from "@/components/form/input/InputField";
 import TextArea from "@/components/form/input/TextArea";
 import Switch from "@/components/form/switch/Switch";
+import Alert from "@/components/ui/alert/Alert";
+import Badge from "@/components/ui/badge/Badge";
+import Button from "@/components/ui/button/Button";
+import { useLocale, useT } from "@/i18n/client";
+import { type Locale, intlTag } from "@/i18n/config";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   CheckCircle2,
@@ -22,8 +24,8 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import GoogleSerpPreview from "../_shared/GoogleSerpPreview";
 import { pagesConfig } from "../../../(public)/_config/pages";
+import GoogleSerpPreview from "../_shared/GoogleSerpPreview";
 import { TranslationPicker } from "../_shared/TranslationPicker";
 
 // Home and blogs listing intentionally have no dedicated "editable page" —
@@ -95,6 +97,8 @@ function statusColor(status: Row["status"]) {
 }
 
 export default function SeoAdminPage() {
+  const t = useT();
+  const locale = useLocale();
   const [analyzeData, setAnalyzeData] = useState<AnalyzeResult | null>(null);
   const [overrides, setOverrides] = useState<StaticOverride[]>([]);
   const [defaults, setDefaults] = useState<SeoDefaults | null>(null);
@@ -122,7 +126,7 @@ export default function SeoAdminPage() {
       if (!res.ok) throw new Error();
       setAnalyzeData(await res.json());
     } catch {
-      setError("Gagal menjalankan analisis situs.");
+      setError(t("Gagal menjalankan analisis situs."));
     } finally {
       setAnalyzing(false);
     }
@@ -144,7 +148,7 @@ export default function SeoAdminPage() {
       setDefaults(await defaultsRes.json());
       setTags(await tagsRes.json());
     } catch {
-      setError("Gagal memuat data SEO.");
+      setError(t("Gagal memuat data SEO."));
     } finally {
       setLoading(false);
     }
@@ -256,7 +260,7 @@ export default function SeoAdminPage() {
       setEditRow(null);
       await loadAll();
     } catch {
-      window.alert("Gagal menyimpan perubahan.");
+      window.alert(t("Gagal menyimpan perubahan."));
     } finally {
       setEditSubmitting(false);
     }
@@ -286,7 +290,7 @@ export default function SeoAdminPage() {
       );
       await loadAll();
     } catch {
-      window.alert("Gagal auto-isi meta.");
+      window.alert(t("Gagal auto-isi meta."));
     } finally {
       setGenerating(false);
     }
@@ -305,7 +309,7 @@ export default function SeoAdminPage() {
       setSavedFlash(true);
       setTimeout(() => setSavedFlash(false), 2000);
     } catch {
-      window.alert("Gagal menyimpan pengaturan.");
+      window.alert(t("Gagal menyimpan pengaturan."));
     } finally {
       setSavingDefaults(false);
     }
@@ -315,8 +319,10 @@ export default function SeoAdminPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">SEO</h1>
-          {savedFlash && <span className="text-xs font-medium text-success-500">Tersimpan ✓</span>}
+          <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">{t("SEO")}</h1>
+          {savedFlash && (
+            <span className="text-xs font-medium text-success-500">{t("Tersimpan ✓")}</span>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -326,7 +332,7 @@ export default function SeoAdminPage() {
             onClick={runAnalyze}
             startIcon={<RefreshCw className="h-4 w-4" />}
           >
-            Analisis Situs
+            {t("Analisis Situs")}
           </Button>
           <Button
             size="sm"
@@ -335,38 +341,38 @@ export default function SeoAdminPage() {
             onClick={generateMeta}
             startIcon={<Sparkles className="h-4 w-4" />}
           >
-            Generate Meta
+            {t("Generate Meta")}
           </Button>
           <Button size="sm" loading={savingDefaults} onClick={saveDefaults}>
-            Simpan Pengaturan
+            {t("Simpan Pengaturan")}
           </Button>
         </div>
       </div>
 
-      {error && <Alert variant="error" title="Something went wrong" message={error} />}
+      {error && <Alert variant="error" title={t("Something went wrong")} message={error} />}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
         {[
           {
-            label: "SEO Score",
+            label: t("SEO Score"),
             value: analyzeData?.seoScore ?? 0,
             icon: TrendingUp,
             tone: "success",
           },
           {
-            label: "Halaman Terindeks",
+            label: t("Halaman Terindeks"),
             value: analyzeData?.indexedPages ?? 0,
             icon: FileText,
             tone: "brand",
           },
           {
-            label: "Meta Kurang",
+            label: t("Meta Kurang"),
             value: analyzeData?.metaMissingCount ?? 0,
             icon: Clock,
             tone: "warning",
           },
           {
-            label: "Broken Link",
+            label: t("Broken Link"),
             value: analyzeData?.brokenLinkCount ?? 0,
             icon: Link2Off,
             tone: "error",
@@ -390,7 +396,7 @@ export default function SeoAdminPage() {
               <card.icon className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm text-gray-500 dark:text-gray-400">{card.label}</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">{t(card.label)}</p>
               <p className="text-xl font-bold text-gray-800 dark:text-white/90">{card.value}</p>
             </div>
           </div>
@@ -401,7 +407,7 @@ export default function SeoAdminPage() {
         <div className="flex flex-col gap-6">
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
             <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              Optimasi Halaman &amp; Post
+              {t("Optimasi Halaman & Post")}
             </h3>
             <div className="mb-4 flex flex-wrap items-center gap-2">
               <div className="relative flex-1 min-w-48">
@@ -409,7 +415,7 @@ export default function SeoAdminPage() {
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Cari judul, keyword, atau URL..."
+                  placeholder={t("Cari judul, keyword, atau URL...")}
                   className="h-11 w-full rounded-lg border border-gray-300 bg-transparent pl-9 pr-4 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
                 />
               </div>
@@ -418,7 +424,7 @@ export default function SeoAdminPage() {
                 onChange={(e) => setTypeFilter(e.target.value)}
                 className="h-11 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
               >
-                {["Semua Tipe", "Page", "Post", "Project"].map((v) => (
+                {[t("Semua Tipe"), t("Page"), t("Post"), t("Project")].map((v) => (
                   <option key={v} value={v}>
                     {v}
                   </option>
@@ -429,7 +435,7 @@ export default function SeoAdminPage() {
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="h-11 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
               >
-                {["Semua Status", "Good", "Perlu Revisi", "Missing"].map((v) => (
+                {[t("Semua Status"), t("Good"), t("Perlu Revisi"), t("Missing")].map((v) => (
                   <option key={v} value={v}>
                     {v}
                   </option>
@@ -441,13 +447,13 @@ export default function SeoAdminPage() {
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-gray-100 text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">
-                    <th className="py-2 pr-3 font-medium">Judul</th>
-                    <th className="py-2 pr-3 font-medium">Tipe</th>
-                    <th className="py-2 pr-3 font-medium">Meta Description</th>
-                    <th className="py-2 pr-3 font-medium">Status</th>
-                    <th className="py-2 pr-3 font-medium">Skor</th>
+                    <th className="py-2 pr-3 font-medium">{t("Judul")}</th>
+                    <th className="py-2 pr-3 font-medium">{t("Tipe")}</th>
+                    <th className="py-2 pr-3 font-medium">{t("Meta Description")}</th>
+                    <th className="py-2 pr-3 font-medium">{t("Status")}</th>
+                    <th className="py-2 pr-3 font-medium">{t("Skor")}</th>
                     <th className="py-2 pr-1 font-medium">
-                      <span className="sr-only">Aksi</span>
+                      <span className="sr-only">{t("Aksi")}</span>
                     </th>
                   </tr>
                 </thead>
@@ -455,7 +461,7 @@ export default function SeoAdminPage() {
                   {!loading && filteredRows.length === 0 && (
                     <tr>
                       <td colSpan={6} className="py-8 text-center text-gray-400">
-                        Tidak ada hasil.
+                        {t("Tidak ada hasil.")}
                       </td>
                     </tr>
                   )}
@@ -468,10 +474,10 @@ export default function SeoAdminPage() {
                           rel="noreferrer"
                           className="line-clamp-1 font-medium text-brand-500 hover:underline"
                         >
-                          {row.title}
+                          {row.type === "Page" ? t(row.title) : row.title}
                         </a>
                       </td>
-                      <td className="py-3 pr-3 text-gray-500 dark:text-gray-400">{row.type}</td>
+                      <td className="py-3 pr-3 text-gray-500 dark:text-gray-400">{t(row.type)}</td>
                       <td className="max-w-56 py-3 pr-3">
                         <p className="line-clamp-1 text-gray-600 dark:text-gray-300">
                           {row.metaDescription || "—"}
@@ -479,7 +485,7 @@ export default function SeoAdminPage() {
                       </td>
                       <td className="py-3 pr-3">
                         <Badge size="sm" color={statusColor(row.status)}>
-                          {row.status}
+                          {t(row.status)}
                         </Badge>
                       </td>
                       <td className="py-3 pr-3">
@@ -495,7 +501,7 @@ export default function SeoAdminPage() {
                       <td className="py-3 pr-1">
                         <button
                           type="button"
-                          title="Edit"
+                          title={t("Edit")}
                           onClick={() => openEdit(row)}
                           className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5"
                         >
@@ -512,29 +518,29 @@ export default function SeoAdminPage() {
           {defaults && (
             <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
               <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-                Template Meta Default
+                {t("Template Meta Default")}
               </h3>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <Label htmlFor="site-title-format">Site Title Format</Label>
+                  <Label htmlFor="site-title-format">{t("Site Title Format")}</Label>
                   <Input
                     id="site-title-format"
                     value={defaults.siteTitleFormat}
                     onChange={(e) => setDefaults({ ...defaults, siteTitleFormat: e.target.value })}
-                    hint="Gunakan %title% untuk judul halaman/post."
+                    hint={t("Gunakan %title% untuk judul halaman/post.")}
                   />
                 </div>
                 <div>
-                  <Label htmlFor="og-title-format">Open Graph Title</Label>
+                  <Label htmlFor="og-title-format">{t("Open Graph Title")}</Label>
                   <Input
                     id="og-title-format"
                     value={defaults.ogTitleFormat}
                     onChange={(e) => setDefaults({ ...defaults, ogTitleFormat: e.target.value })}
-                    hint="Judul yang ditampilkan saat dibagikan di media sosial."
+                    hint={t("Judul yang ditampilkan saat dibagikan di media sosial.")}
                   />
                 </div>
                 <div>
-                  <Label htmlFor="meta-desc-default">Meta Description Default</Label>
+                  <Label htmlFor="meta-desc-default">{t("Meta Description Default")}</Label>
                   <TextArea
                     rows={2}
                     value={defaults.metaDescriptionDefault}
@@ -545,7 +551,7 @@ export default function SeoAdminPage() {
                   />
                 </div>
                 <div>
-                  <Label htmlFor="og-desc-default">Open Graph Description</Label>
+                  <Label htmlFor="og-desc-default">{t("Open Graph Description")}</Label>
                   <TextArea
                     rows={2}
                     value={defaults.ogDescriptionDefault}
@@ -559,7 +565,7 @@ export default function SeoAdminPage() {
               <div className="mt-4">
                 <Switch
                   key={String(defaults.schemaEnabled)}
-                  label="Aktifkan schema dasar (Article, Website, Breadcrumb)"
+                  label={t("Aktifkan schema dasar (Article, Website, Breadcrumb)")}
                   defaultChecked={defaults.schemaEnabled}
                   onChange={(checked) => setDefaults({ ...defaults, schemaEnabled: checked })}
                 />
@@ -571,10 +577,10 @@ export default function SeoAdminPage() {
         <div className="flex flex-col gap-6">
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
             <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              Preview Google
+              {t("Preview Google")}
             </h3>
             <GoogleSerpPreview
-              title={editRow?.seoTitle || "Ilham F. Ashari"}
+              title={t(editRow?.seoTitle || "Ilham F. Ashari")}
               url={typeof window !== "undefined" ? window.location.origin : ""}
               description={editRow?.metaDescription || defaults?.metaDescriptionDefault || ""}
             />
@@ -582,30 +588,32 @@ export default function SeoAdminPage() {
 
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
             <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              Checklist Teknis SEO
+              {t("Checklist Teknis SEO")}
             </h3>
             <ul className="flex flex-col gap-3 text-sm">
               {[
-                { label: "Sitemap XML aktif", hint: "sitemap.xml dapat diakses", ok: true },
-                { label: "robots.txt tersedia", hint: "robots.txt ditemukan", ok: true },
+                { label: t("Sitemap XML aktif"), hint: "sitemap.xml dapat diakses", ok: true },
+                { label: t("robots.txt tersedia"), hint: "robots.txt ditemukan", ok: true },
                 {
-                  label: "Struktur URL (slug) rapi",
-                  hint: "URL menggunakan kata kunci yang relevan",
+                  label: t("Struktur URL (slug) rapi"),
+                  hint: t("URL menggunakan kata kunci yang relevan"),
                   ok: true,
                 },
                 {
-                  label: "Alt text pada gambar",
-                  hint: `${analyzeData?.imagesMissingAltCount ?? 0} gambar tanpa alt text`,
+                  label: t("Alt text pada gambar"),
+                  hint: t("{v} gambar tanpa alt text", {
+                    v: analyzeData?.imagesMissingAltCount ?? 0,
+                  }),
                   ok: (analyzeData?.imagesMissingAltCount ?? 0) === 0,
                 },
                 {
-                  label: "Canonical URL diatur",
-                  hint: "Seluruh halaman memiliki canonical",
+                  label: t("Canonical URL diatur"),
+                  hint: t("Seluruh halaman memiliki canonical"),
                   ok: true,
                 },
                 {
-                  label: "Mobile friendly",
-                  hint: "Tampilan responsif di perangkat mobile",
+                  label: t("Mobile friendly"),
+                  hint: t("Tampilan responsif di perangkat mobile"),
                   ok: true,
                 },
               ].map((item) => (
@@ -614,7 +622,7 @@ export default function SeoAdminPage() {
                     className={`mt-0.5 h-4 w-4 shrink-0 ${item.ok ? "text-success-500" : "text-warning-500"}`}
                   />
                   <div>
-                    <p className="text-gray-700 dark:text-gray-300">{item.label}</p>
+                    <p className="text-gray-700 dark:text-gray-300">{t(item.label)}</p>
                     <p className="text-xs text-gray-400">{item.hint}</p>
                   </div>
                 </li>
@@ -624,10 +632,12 @@ export default function SeoAdminPage() {
 
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
             <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              Keyword Populer
+              {t("Keyword Populer")}
             </h3>
             <div className="flex flex-wrap gap-2">
-              {topKeywords.length === 0 && <p className="text-sm text-gray-400">Belum ada tag.</p>}
+              {topKeywords.length === 0 && (
+                <p className="text-sm text-gray-400">{t("Belum ada tag.")}</p>
+              )}
               {topKeywords.map((tag) => (
                 <span
                   key={tag.id}
@@ -641,13 +651,13 @@ export default function SeoAdminPage() {
 
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
             <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              Indexing &amp; Sitemap
+              {t("Indexing & Sitemap")}
             </h3>
             <div className="flex flex-col gap-3 text-sm">
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
                   <FileText className="h-4 w-4 text-gray-400" />
-                  sitemap.xml
+                  {t("sitemap.xml")}
                 </span>
                 <a
                   href="/sitemap.xml"
@@ -655,13 +665,13 @@ export default function SeoAdminPage() {
                   rel="noreferrer"
                   className="flex items-center gap-1 text-brand-500 hover:underline"
                 >
-                  Lihat <ExternalLink className="h-3 w-3" />
+                  {t("Lihat")} <ExternalLink className="h-3 w-3" />
                 </a>
               </div>
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
                   <FileText className="h-4 w-4 text-gray-400" />
-                  robots.txt
+                  {t("robots.txt")}
                 </span>
                 <a
                   href="/robots.txt"
@@ -669,24 +679,27 @@ export default function SeoAdminPage() {
                   rel="noreferrer"
                   className="flex items-center gap-1 text-brand-500 hover:underline"
                 >
-                  Lihat <ExternalLink className="h-3 w-3" />
+                  {t("Lihat")} <ExternalLink className="h-3 w-3" />
                 </a>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-gray-700 dark:text-gray-300">Halaman dalam sitemap</span>
+                <span className="text-gray-700 dark:text-gray-300">
+                  {t("Halaman dalam sitemap")}
+                </span>
                 <span className="font-medium text-gray-800 dark:text-white/90">
-                  {analyzeData?.indexedPages ?? 0} halaman
+                  {t("{count} halaman", { count: analyzeData?.indexedPages ?? 0 })}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-gray-700 dark:text-gray-300">Terakhir dianalisis</span>
+                <span className="text-gray-700 dark:text-gray-300">{t("Terakhir dianalisis")}</span>
                 <span className="text-gray-500 dark:text-gray-400">
                   {analyzeData?.lastAnalyzedAt
-                    ? new Date(analyzeData.lastAnalyzedAt).toLocaleString("id-ID", {
+                    ? new Date(analyzeData.lastAnalyzedAt).toLocaleString(intlTag(locale), {
                         day: "numeric",
                         month: "short",
                         hour: "2-digit",
                         minute: "2-digit",
+                        timeZone: "Asia/Jakarta",
                       })
                     : "-"}
                 </span>
@@ -702,18 +715,18 @@ export default function SeoAdminPage() {
           <Dialog.Content className="fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border border-gray-200 bg-white p-6 shadow-xl dark:border-gray-800 dark:bg-gray-900">
             <div className="flex items-center justify-between">
               <Dialog.Title className="text-base font-semibold text-gray-800 dark:text-white/90">
-                Edit SEO — {editRow?.title}
+                {t("Edit SEO — {title}", { title: editRow?.title ?? "" })}
               </Dialog.Title>
               <Dialog.Close
                 className="rounded-full p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-white/5"
-                aria-label="Tutup"
+                aria-label={t("Tutup")}
               >
                 <X className="h-4 w-4" />
               </Dialog.Close>
             </div>
             <div className="flex flex-col gap-3">
               <div>
-                <Label htmlFor="edit-seo-title">SEO Title</Label>
+                <Label htmlFor="edit-seo-title">{t("SEO Title")}</Label>
                 <Input
                   id="edit-seo-title"
                   value={editTitle}
@@ -721,7 +734,7 @@ export default function SeoAdminPage() {
                 />
               </div>
               <div>
-                <Label htmlFor="edit-seo-desc">Meta Description</Label>
+                <Label htmlFor="edit-seo-desc">{t("Meta Description")}</Label>
                 <TextArea
                   rows={3}
                   value={editDescription}
@@ -739,7 +752,7 @@ export default function SeoAdminPage() {
                 description={editDescription}
               />
               <Button size="sm" loading={editSubmitting} onClick={saveEdit}>
-                Simpan
+                {t("Simpan")}
               </Button>
             </div>
           </Dialog.Content>
@@ -747,7 +760,7 @@ export default function SeoAdminPage() {
       </Dialog.Root>
       <TranslationPicker
         entity="seo"
-        title="Page title & description translations"
+        title={t("Page title & description translations")}
         options={STATIC_PAGE_KEYS.map((key) => ({ id: key, label: pagesConfig[key].title }))}
       />
     </div>

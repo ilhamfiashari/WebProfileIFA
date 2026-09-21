@@ -1,3 +1,4 @@
+import { getT } from "@/i18n/server";
 import { PlusIcon } from "@/icons";
 import { listThesisStudentsWithProgress } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
@@ -26,7 +27,9 @@ function StatChip({
 
   return (
     <div className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 dark:border-gray-800 dark:bg-white/3">
-      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${tones[tone]}`}>
+      <span
+        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${tones[tone]}`}
+      >
         <Icon className="h-4.5 w-4.5" strokeWidth={1.75} />
       </span>
       <div>
@@ -38,6 +41,7 @@ function StatChip({
 }
 
 export default async function AdminBimbinganMahasiswaPage() {
+  const { t } = await getT();
   const token = await getAdminToken();
   if (!token) redirect("/login-admin-ifa");
   const items = await listThesisStudentsWithProgress(token);
@@ -51,13 +55,13 @@ export default async function AdminBimbinganMahasiswaPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <Link href="/admin-ifa/bimbingan" className="text-sm text-brand-500 hover:text-brand-600">
-            ← Kembali ke ringkasan
+            {t("← Kembali ke ringkasan")}
           </Link>
           <h1 className="mt-1 text-title-sm font-bold text-gray-800 dark:text-white/90">
-            Daftar Mahasiswa Bimbingan
+            {t("Daftar Mahasiswa Bimbingan")}
           </h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Kelola data mahasiswa yang sedang dibimbing.
+            {t("Kelola data mahasiswa yang sedang dibimbing.")}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -65,23 +69,33 @@ export default async function AdminBimbinganMahasiswaPage() {
             href="/admin-ifa/schedule"
             className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
           >
-            Atur jadwal bimbingan
+            {t("Atur jadwal bimbingan")}
           </Link>
           <Link
             href="/admin-ifa/bimbingan/new"
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-brand-600"
           >
             <PlusIcon className="size-4" />
-            Tambah mahasiswa
+            {t("Tambah mahasiswa")}
           </Link>
         </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatChip icon={Users} label="Total mahasiswa" value={items.length} tone="brand" />
-        <StatChip icon={Clock} label="Sedang berjalan" value={activeCount} tone="warning" />
-        <StatChip icon={AlertTriangle} label="Perlu perhatian" value={needsAttentionCount} tone="error" />
-        <StatChip icon={CheckCircle2} label="Selesai bimbingan" value={doneCount} tone="success" />
+        <StatChip icon={Users} label={t("Total mahasiswa")} value={items.length} tone="brand" />
+        <StatChip icon={Clock} label={t("Sedang berjalan")} value={activeCount} tone="warning" />
+        <StatChip
+          icon={AlertTriangle}
+          label={t("Perlu perhatian")}
+          value={needsAttentionCount}
+          tone="error"
+        />
+        <StatChip
+          icon={CheckCircle2}
+          label={t("Selesai bimbingan")}
+          value={doneCount}
+          tone="success"
+        />
       </div>
 
       <ThesisStudentsTable items={items} />

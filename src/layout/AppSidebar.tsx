@@ -1,6 +1,7 @@
 "use client";
 import { useSidebar } from "@/context/SidebarContext";
 import { useT } from "@/i18n/client";
+import { msg } from "@/i18n/translate";
 import {
   AlertIcon,
   BoltIcon,
@@ -49,7 +50,7 @@ type NavGroup = {
 // it is for, and each group folds away.
 const dashboardItem: NavItem = {
   icon: <GridIcon />,
-  name: "Dashboard",
+  name: msg("Dashboard"),
   path: "/admin-ifa",
   exact: true,
 };
@@ -57,48 +58,48 @@ const dashboardItem: NavItem = {
 const navGroups: NavGroup[] = [
   {
     key: "academic",
-    label: "Akademik",
+    label: msg("Akademik"),
     items: [
-      { icon: <FolderIcon />, name: "Courses", path: "/admin-ifa/courses" },
-      { icon: <CalenderIcon />, name: "Schedule", path: "/admin-ifa/schedule" },
-      { icon: <UserIcon />, name: "Bimbingan", path: "/admin-ifa/bimbingan" },
-      { icon: <ChatIcon />, name: "Perwalian", path: "/admin-ifa/perwalian" },
-      { icon: <BoltIcon />, name: "Chatbot Perwalian", path: "/admin-ifa/chatbot-perwalian" },
-      { icon: <PaperPlaneIcon />, name: "Pengumuman", path: "/admin-ifa/announcements" },
-      { icon: <AlertIcon />, name: "Laporan", path: "/admin-ifa/laporan" },
+      { icon: <FolderIcon />, name: msg("Courses"), path: "/admin-ifa/courses" },
+      { icon: <CalenderIcon />, name: msg("Schedule"), path: "/admin-ifa/schedule" },
+      { icon: <UserIcon />, name: msg("Bimbingan"), path: "/admin-ifa/bimbingan" },
+      { icon: <ChatIcon />, name: msg("Perwalian"), path: "/admin-ifa/perwalian" },
+      { icon: <BoltIcon />, name: msg("Chatbot Perwalian"), path: "/admin-ifa/chatbot-perwalian" },
+      { icon: <PaperPlaneIcon />, name: msg("Pengumuman"), path: "/admin-ifa/announcements" },
+      { icon: <AlertIcon />, name: msg("Laporan"), path: "/admin-ifa/laporan" },
     ],
   },
   {
     key: "content",
-    label: "Konten Website",
+    label: msg("Konten Website"),
     items: [
-      { icon: <DocsIcon />, name: "Posts", path: "/admin-ifa/posts" },
-      { icon: <TableIcon />, name: "Kategori & Tag", path: "/admin-ifa/taxonomy" },
-      { icon: <MailIcon />, name: "Comments", path: "/admin-ifa/comments" },
-      { icon: <FileIcon />, name: "Media Library", path: "/admin-ifa/media" },
-      { icon: <ChatIcon />, name: "Messages", path: "/admin-ifa/messages" },
-      { icon: <BoxCubeIcon />, name: "Projects", path: "/admin-ifa/projects" },
-      { icon: <PageIcon />, name: "Education", path: "/admin-ifa/education" },
-      { icon: <TaskIcon />, name: "Experience", path: "/admin-ifa/experience" },
-      { icon: <ListIcon />, name: "Skills", path: "/admin-ifa/skills" },
-      { icon: <CheckCircleIcon />, name: "Certifications", path: "/admin-ifa/certifications" },
+      { icon: <DocsIcon />, name: msg("Posts"), path: "/admin-ifa/posts" },
+      { icon: <TableIcon />, name: msg("Kategori & Tag"), path: "/admin-ifa/taxonomy" },
+      { icon: <MailIcon />, name: msg("Comments"), path: "/admin-ifa/comments" },
+      { icon: <FileIcon />, name: msg("Media Library"), path: "/admin-ifa/media" },
+      { icon: <ChatIcon />, name: msg("Messages"), path: "/admin-ifa/messages" },
+      { icon: <BoxCubeIcon />, name: msg("Projects"), path: "/admin-ifa/projects" },
+      { icon: <PageIcon />, name: msg("Education"), path: "/admin-ifa/education" },
+      { icon: <TaskIcon />, name: msg("Experience"), path: "/admin-ifa/experience" },
+      { icon: <ListIcon />, name: msg("Skills"), path: "/admin-ifa/skills" },
+      { icon: <CheckCircleIcon />, name: msg("Certifications"), path: "/admin-ifa/certifications" },
     ],
   },
   {
     key: "site",
-    label: "SEO & Situs",
+    label: msg("SEO & Situs"),
     items: [
-      { icon: <PieChartIcon />, name: "SEO", path: "/admin-ifa/seo" },
-      { icon: <PlugInIcon />, name: "Site Settings", path: "/admin-ifa/site-settings" },
+      { icon: <PieChartIcon />, name: msg("SEO"), path: "/admin-ifa/seo" },
+      { icon: <PlugInIcon />, name: msg("Site Settings"), path: "/admin-ifa/site-settings" },
     ],
   },
   {
     key: "system",
-    label: "Pengguna & Sistem",
+    label: msg("Pengguna & Sistem"),
     items: [
-      { icon: <GroupIcon />, name: "Security & Access", path: "/admin-ifa/site-users" },
-      { icon: <UserCircleIcon />, name: "Settings", path: "/admin-ifa/settings" },
-      { icon: <TimeIcon />, name: "Activity Logs", path: "/admin-ifa/activity-logs" },
+      { icon: <GroupIcon />, name: msg("Security & Access"), path: "/admin-ifa/site-users" },
+      { icon: <UserCircleIcon />, name: msg("Settings"), path: "/admin-ifa/settings" },
+      { icon: <TimeIcon />, name: msg("Activity Logs"), path: "/admin-ifa/activity-logs" },
     ],
   },
 ];
@@ -175,20 +176,20 @@ const AppSidebar: React.FC = () => {
             <>
               <Image
                 src="/images/logo.png"
-                alt="IFA"
+                alt={t("IFA")}
                 width={965}
                 height={400}
                 className="h-8 w-auto"
                 priority
               />
               <span className="text-base font-semibold text-gray-800 dark:text-white/90">
-                Admin panel
+                {t("Admin panel")}
               </span>
             </>
           ) : (
             <Image
               src="/images/ilham.JPG"
-              alt="IFA"
+              alt={t("IFA")}
               width={36}
               height={36}
               className="h-9 w-9 rounded-lg object-cover"

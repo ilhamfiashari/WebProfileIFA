@@ -4,7 +4,7 @@
 //  2. no Indonesian text is left un-wrapped in student screens,
 //  3. every Indonesian error message the backend / BFF can show has an entry.
 // Run: node scripts/check-i18n.mjs        (exit 1 on any problem)
-import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -62,9 +62,7 @@ const usedKeys = new Set();
 
 function isTCall(node) {
   return (
-    ts.isCallExpression(node) &&
-    ts.isIdentifier(node.expression) &&
-    node.expression.text === "t"
+    ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "t"
   );
 }
 const insideTCall = (node) => {
@@ -77,22 +75,39 @@ function isNonVisible(node) {
   if (!p) return false;
   if (ts.isImportDeclaration(p) || ts.isExportDeclaration(p)) return true;
   if (ts.isJsxAttribute(p)) {
-    return !/^(title|placeholder|alt|aria-label|label|description|helperText|hint|message|name)$/.test(p.name.text) ;
+    return !/^(title|placeholder|alt|aria-label|label|description|helperText|hint|message|name)$/.test(
+      p.name.text,
+    );
   }
   if (ts.isPropertyAssignment(p) && p.initializer === node) {
     const key = p.name.getText();
-    return /^(className|href|src|type|id|kind|method|headers|Content-Type|accent|dot|badge|icon|key|value|href|timeZone|weekday|month|year|day|hour|minute|dateStyle|timeStyle|sameSite|path|cache|credentials|mode|rel|target|role|variant|size|status|category|state)$/.test(key);
+    return /^(className|href|src|type|id|kind|method|headers|Content-Type|accent|dot|badge|icon|key|value|href|timeZone|weekday|month|year|day|hour|minute|dateStyle|timeStyle|sameSite|path|cache|credentials|mode|rel|target|role|variant|size|status|category|state)$/.test(
+      key,
+    );
   }
   if (ts.isElementAccessExpression(p) || ts.isPropertyAccessExpression(p)) return true;
-  if (ts.isCaseClause(p) || ts.isBinaryExpression(p) && ["===", "!==", "==", "!="].includes(p.operatorToken.getText())) return true;
-  if (ts.isCallExpression(p) && /^(fetch|useState|require|cn|clsx|classNames|encodeURIComponent|JSON\.parse|Number|String|new Date|Set)$/.test(p.expression.getText())) return true;
+  if (
+    ts.isCaseClause(p) ||
+    (ts.isBinaryExpression(p) && ["===", "!==", "==", "!="].includes(p.operatorToken.getText()))
+  )
+    return true;
+  if (
+    ts.isCallExpression(p) &&
+    /^(fetch|useState|require|cn|clsx|classNames|encodeURIComponent|JSON\.parse|Number|String|new Date|Set)$/.test(
+      p.expression.getText(),
+    )
+  )
+    return true;
   return false;
 }
 
 // Calls whose string arguments end up on screen.
-const VISIBLE_CALLS = /(?:^|\.)(set\w*(Error|Notice|Message|Success|Status|Feedback)\w*|alert|confirm|prompt|Error|AccountApiError)$/;
-const VISIBLE_PROPS = /^(label|title|description|message|placeholder|hint|text|heading|caption|name|emptyText|helper)$/;
-const NEVER_VISIBLE_PROPS = /^(className|href|src|type|id|kind|method|headers|Content-Type|accent|dot|badge|icon|key|timeZone|weekday|month|year|day|hour|minute|dateStyle|timeStyle|sameSite|path|cache|credentials|mode|rel|target|role|variant|size|status|category|state|pill|tone|value|name|autoComplete|inputMode|htmlFor|for|action|width|height|style|color|bg|border)$/;
+const VISIBLE_CALLS =
+  /(?:^|\.)(set\w*(Error|Notice|Message|Success|Status|Feedback)\w*|alert|confirm|prompt|Error|AccountApiError)$/;
+const VISIBLE_PROPS =
+  /^(label|title|description|message|placeholder|hint|text|heading|caption|name|emptyText|helper)$/;
+const NEVER_VISIBLE_PROPS =
+  /^(className|href|src|type|id|kind|method|headers|Content-Type|accent|dot|badge|icon|key|timeZone|weekday|month|year|day|hour|minute|dateStyle|timeStyle|sameSite|path|cache|credentials|mode|rel|target|role|variant|size|status|category|state|pill|tone|value|name|autoComplete|inputMode|htmlFor|for|action|width|height|style|color|bg|border)$/;
 
 function isVisibleLiteral(node) {
   let child = node;
@@ -108,11 +123,16 @@ function isVisibleLiteral(node) {
       // {cond ? "a" : "b"} in text position is visible; as an attribute value
       // only the prose attributes are.
       if (p.parent && ts.isJsxAttribute(p.parent)) {
-        return /^(title|placeholder|alt|aria-label|label|description|hint|helperText|message|caption|submitLabel|subtitle|heading|emptyText|text|tooltip)$/.test(p.parent.name.text);
+        return /^(title|placeholder|alt|aria-label|label|description|hint|helperText|message|caption|submitLabel|subtitle|heading|emptyText|text|tooltip|sub|note)$/.test(
+          p.parent.name.text,
+        );
       }
       return true;
     }
-    if (ts.isJsxAttribute(p)) return /^(title|placeholder|alt|aria-label|label|description|hint|helperText|message|caption|submitLabel|subtitle|heading|emptyText|text|tooltip)$/.test(p.name.text);
+    if (ts.isJsxAttribute(p))
+      return /^(title|placeholder|alt|aria-label|label|description|hint|helperText|message|caption|submitLabel|subtitle|heading|emptyText|text|tooltip|sub|note)$/.test(
+        p.name.text,
+      );
     if (ts.isPropertyAssignment(p) && p.initializer === child) {
       const key = p.name.getText();
       if (NEVER_VISIBLE_PROPS.test(key) && !VISIBLE_PROPS.test(key)) return false;
@@ -120,9 +140,25 @@ function isVisibleLiteral(node) {
       // unknown key: fall through to Indonesian-marker heuristic
       return null;
     }
-    if (ts.isBinaryExpression(p) && ["===", "!==", "==", "!="].includes(p.operatorToken.getText())) return false;
-    if (ts.isCaseClause(p) || ts.isImportDeclaration(p) || ts.isExportDeclaration(p) || ts.isElementAccessExpression(p)) return false;
-    if (ts.isArrayLiteralExpression(p) || ts.isConditionalExpression(p) || ts.isParenthesizedExpression(p) || ts.isBinaryExpression(p) || ts.isAsExpression(p) || ts.isReturnStatement(p) || ts.isVariableDeclaration(p)) continue;
+    if (ts.isBinaryExpression(p) && ["===", "!==", "==", "!="].includes(p.operatorToken.getText()))
+      return false;
+    if (
+      ts.isCaseClause(p) ||
+      ts.isImportDeclaration(p) ||
+      ts.isExportDeclaration(p) ||
+      ts.isElementAccessExpression(p)
+    )
+      return false;
+    if (
+      ts.isArrayLiteralExpression(p) ||
+      ts.isConditionalExpression(p) ||
+      ts.isParenthesizedExpression(p) ||
+      ts.isBinaryExpression(p) ||
+      ts.isAsExpression(p) ||
+      ts.isReturnStatement(p) ||
+      ts.isVariableDeclaration(p)
+    )
+      continue;
     if (ts.isBlock(p) || ts.isSourceFile(p)) break;
   }
   return null; // undecided
@@ -130,22 +166,37 @@ function isVisibleLiteral(node) {
 
 function scanUi(file, dict = EN, publicMode = false) {
   const source = readFileSync(file, "utf8");
-  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const sf = ts.createSourceFile(
+    file,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
   const rel = relative(root, file);
   const checkKey = (text) => {
     usedKeys.add(text);
     if (!(text in dict) && !ALLOW.has(text)) problems.missing.push(`${rel}: "${text}"`);
   };
   const visit = (node) => {
-    if (isTCall(node) || (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "msg")) {
+    if (
+      isTCall(node) ||
+      (ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        node.expression.text === "msg")
+    ) {
       const arg = node.arguments[0];
       const literals = [];
       const collect = (n) => {
         if (!n) return;
         if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) literals.push(n.text);
-        else if (ts.isBinaryExpression(n)) { collect(n.left); collect(n.right); }
-        else if (ts.isConditionalExpression(n)) { collect(n.whenTrue); collect(n.whenFalse); }
-        else if (ts.isParenthesizedExpression(n)) collect(n.expression);
+        else if (ts.isBinaryExpression(n)) {
+          collect(n.left);
+          collect(n.right);
+        } else if (ts.isConditionalExpression(n)) {
+          collect(n.whenTrue);
+          collect(n.whenFalse);
+        } else if (ts.isParenthesizedExpression(n)) collect(n.expression);
       };
       collect(arg);
       for (const text of literals) checkKey(text);
@@ -153,24 +204,53 @@ function scanUi(file, dict = EN, publicMode = false) {
     if (ts.isJsxText(node)) {
       const text = node.getText().replace(/\s+/g, " ").trim();
       if (text && /[A-Za-zÀ-ÿ]/.test(text) && !/^[\W\d_]+$/.test(text) && !ALLOW.has(text)) {
-        problems.raw.push(`${rel}:${sf.getLineAndCharacterOfPosition(node.getStart()).line + 1}: JSX text "${text}"`);
+        problems.raw.push(
+          `${rel}:${sf.getLineAndCharacterOfPosition(node.getStart()).line + 1}: JSX text "${text}"`,
+        );
       }
     }
-    if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node)) && !insideTCall(node)) {
+    // Keys, literal types and enum members are identifiers, not prose.
+    const dataPosition =
+      node.parent &&
+      (ts.isLiteralTypeNode(node.parent) ||
+        ts.isEnumMember(node.parent) ||
+        ts.isPropertySignature(node.parent) ||
+        ts.isComputedPropertyName(node.parent) ||
+        ((ts.isPropertyAssignment(node.parent) || ts.isPropertyDeclaration(node.parent)) &&
+          node.parent.name === node));
+    if (
+      (ts.isStringLiteral(node) ||
+        ts.isNoSubstitutionTemplateLiteral(node) ||
+        ts.isTemplateExpression(node)) &&
+      !dataPosition &&
+      !insideTCall(node)
+    ) {
       const rawText = ts.isTemplateExpression(node) ? node.getText().slice(1, -1) : node.text;
       // Only the prose around `${…}` slots counts; class names / URLs built
       // from templates aren't sentences.
-      const text = rawText.replace(/\$\{[^}]*\}/g, " ").replace(/\s+/g, " ").trim();
+      const text = rawText
+        .replace(/\$\{[^}]*\}/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
       if (text.length > 1 && /[A-Za-zÀ-ÿ]/.test(text) && !ALLOW.has(text)) {
         const visible = isVisibleLiteral(node);
         const codeish = /^[a-z0-9_\-/:.[\]#@$%&?=, ]+$/.test(text) || /^[A-Z_]+$/.test(text);
         // The public site is written in English, so an undecided literal is
         // suspicious when it reads like a sentence rather than an identifier.
         const sentence = /^[A-Z][A-Za-z'’,.\- ]* [A-Za-z'’,.\- ]+/.test(text) && !codeish;
-        const undecided = publicMode ? sentence || (INDONESIAN.test(text) && !codeish) : INDONESIAN.test(text) && !codeish;
-        const flagged = visible === true ? !codeish || INDONESIAN.test(text) : visible === null ? undecided : false;
+        const undecided = publicMode
+          ? sentence || (INDONESIAN.test(text) && !codeish)
+          : INDONESIAN.test(text) && !codeish;
+        const flagged =
+          visible === true
+            ? !codeish || INDONESIAN.test(text)
+            : visible === null
+              ? undecided
+              : false;
         if (flagged) {
-          problems.raw.push(`${rel}:${sf.getLineAndCharacterOfPosition(node.getStart()).line + 1}: literal "${text}"`);
+          problems.raw.push(
+            `${rel}:${sf.getLineAndCharacterOfPosition(node.getStart()).line + 1}: literal "${text}"`,
+          );
         }
       }
     }
@@ -205,9 +285,9 @@ function scanMessages(file, pattern, label) {
 }
 
 const isExceptionCall = (node) =>
-  (ts.isNewExpression(node) || ts.isCallExpression(node)) && /Exception$/.test(node.expression.getText());
-const isMessageProp = (node) =>
-  ts.isPropertyAssignment(node) && node.name.getText() === "message";
+  (ts.isNewExpression(node) || ts.isCallExpression(node)) &&
+  /Exception$/.test(node.expression.getText());
+const isMessageProp = (node) => ts.isPropertyAssignment(node) && node.name.getText() === "message";
 
 // ---------- run
 const uiDirs = [
@@ -256,6 +336,38 @@ for (const entry of publicDirs) {
   }
 }
 
+// Admin panel: written in a mix of Indonesian and English, both directions
+// are needed, so either dictionary counts (like the public site).
+const adminDirs = [
+  "src/app/(admin)",
+  "src/layout",
+  "src/components/header",
+  "src/components/ui",
+  "src/components/form",
+  "src/components/common",
+  "src/lib/content-i18n.ts",
+];
+const adminKeys = new Set();
+for (const entry of adminDirs) {
+  const full = join(root, entry);
+  if (!existsSync(full)) continue;
+  for (const file of statSync(full).isDirectory() ? walk(full) : [full]) {
+    const before = new Set(usedKeys);
+    scanUi(file, { ...EN, ...ID }, true);
+    for (const key of usedKeys) if (!before.has(key)) adminKeys.add(key);
+  }
+}
+// Direction: an Indonesian sentence needs an English entry, an English one an
+// Indonesian entry, otherwise one language silently shows the other.
+for (const key of adminKeys) {
+  if (ALLOW.has(key) || !/[A-Za-zÀ-ÿ]{2,}/.test(key.replace(/\{\w+\}/g, ""))) continue;
+  const looksIndonesian = INDONESIAN.test(key) || (key in EN && EN[key] !== key);
+  if (looksIndonesian && !(key in EN)) problems.missing.push(`(needs English) "${key}"`);
+  if (!looksIndonesian && !(key in ID) && !(key in EN && EN[key] === key)) {
+    problems.missing.push(`(needs Indonesian) "${key}"`);
+  }
+}
+
 const backendFiles = [
   "src/thesis-students/thesis-students.service.ts",
   "src/thesis-students/thesis-students.controller.ts",
@@ -276,7 +388,11 @@ for (const file of backendFiles) {
 const dtoDir = join(backendRoot, "src/thesis-students/dto");
 if (existsSync(dtoDir)) {
   for (const file of walk(dtoDir)) {
-    scanMessages(file, (node) => ts.isPropertyAssignment(node) && node.name.getText() === "message", "backend-dto");
+    scanMessages(
+      file,
+      (node) => ts.isPropertyAssignment(node) && node.name.getText() === "message",
+      "backend-dto",
+    );
   }
 }
 for (const file of walk(join(root, "src/app/api"))) scanMessages(file, isMessageProp, "bff");
@@ -292,7 +408,9 @@ report("Indonesian text not wrapped in t()", problems.raw);
 report("Server messages with no English entry", problems.messages);
 
 const unused = Object.keys(EN).filter((key) => !usedKeys.has(key) && !/\{/.test(key)).length;
-console.log(`\nDictionary: ${Object.keys(EN).length} entries; ${usedKeys.size} sentences used in t() (${unused} keys are only reached via data values / server messages).`);
+console.log(
+  `\nDictionary: ${Object.keys(EN).length} entries; ${usedKeys.size} sentences used in t() (${unused} keys are only reached via data values / server messages).`,
+);
 const total = problems.missing.length + problems.raw.length + problems.messages.length;
 console.log(total === 0 ? "i18n check passed." : `i18n check FAILED: ${total} problem(s).`);
 process.exit(total === 0 ? 0 : 1);

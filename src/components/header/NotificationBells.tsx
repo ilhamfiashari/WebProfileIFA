@@ -1,9 +1,11 @@
 "use client";
 
+import { Dropdown } from "@/components/ui/dropdown/Dropdown";
+import { useLocale, useT } from "@/i18n/client";
+import { intlTag } from "@/i18n/config";
 import { BellRing, Bug, ClipboardCheck, Info, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Dropdown } from "@/components/ui/dropdown/Dropdown";
 
 type BookingRequest = {
   id: string;
@@ -119,15 +121,6 @@ function saveSeenIds(key: string, ids: Set<string>) {
   }
 }
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(value));
-}
-
 function Badge({ count }: { count: number }) {
   if (count <= 0) return null;
   return (
@@ -141,6 +134,15 @@ const bellButtonClass =
   "dropdown-toggle relative flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-white";
 
 export function NotificationBells() {
+  const locale = useLocale();
+  const formatDate = (value: string) =>
+    new Intl.DateTimeFormat(intlTag(locale), {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(value));
+  const t = useT();
   const [summary, setSummary] = useState<NotificationsSummary | null>(null);
   const [infoItems, setInfoItems] = useState<InfoItem[]>([]);
   const [pendingComments, setPendingComments] = useState<PendingComment[]>([]);
@@ -255,7 +257,7 @@ export function NotificationBells() {
           ...quota.map((item) => ({
             id: `quota-${item.id}`,
             kind: "missing_quota" as const,
-            title: "Kuota bimbingan belum diatur",
+            title: t("Kuota bimbingan belum diatur"),
             message: `${item.title} · ${formatDate(item.date)} · ${item.startTime}-${item.endTime}`,
             link: "/admin-ifa/schedule",
             // No natural timestamp for a live "still missing" state — always
@@ -265,7 +267,7 @@ export function NotificationBells() {
           ...requests.map((item) => ({
             id: `request-${item.id}`,
             kind: "registration_request" as const,
-            title: "Permintaan pendaftaran bimbingan baru",
+            title: t("Permintaan pendaftaran bimbingan baru"),
             message: `${item.name} (${item.nim})`,
             link: "/admin-ifa/bimbingan/permintaan",
             occurredAt: item.createdAt,
@@ -273,7 +275,7 @@ export function NotificationBells() {
           ...plagiarism.map((item) => ({
             id: `plagiarism-${item.id}`,
             kind: "plagiarism_new" as const,
-            title: "Pengajuan cek plagiarisme baru",
+            title: t("Pengajuan cek plagiarisme baru"),
             message: item.thesisStudent.name || item.thesisStudent.nim,
             link: "/admin-ifa/bimbingan/plagiarisme",
             occurredAt: item.createdAt,
@@ -281,7 +283,7 @@ export function NotificationBells() {
           ...documentsNeedingReview.map((item) => ({
             id: `document-${item.id}`,
             kind: "document_new" as const,
-            title: `Dokumen TA baru · ${item.category}`,
+            title: t("Dokumen TA baru · {category}", { category: item.category }),
             message: item.thesisStudent.name || item.thesisStudent.nim,
             link: `/admin-ifa/bimbingan/${item.thesisStudentId}/riwayat`,
             occurredAt: item.createdAt,
@@ -390,8 +392,10 @@ export function NotificationBells() {
         <button
           type="button"
           onClick={toggleBookings}
-          aria-label={`Permintaan bimbingan dari mahasiswa (${unseenBookings} baru)`}
-          title="Permintaan bimbingan dari mahasiswa"
+          aria-label={t("Permintaan bimbingan dari mahasiswa ({unseenBookings} baru)", {
+            unseenBookings,
+          })}
+          title={t("Permintaan bimbingan dari mahasiswa")}
           className={bellButtonClass}
         >
           <BellRing className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.75} />
@@ -400,14 +404,14 @@ export function NotificationBells() {
         <Dropdown isOpen={openBookings} onClose={() => setOpenBookings(false)} className="w-80 p-2">
           <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800">
             <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-              Permintaan bimbingan
+              {t("Permintaan bimbingan")}
             </p>
-            <p className="text-xs text-gray-500 dark:text-gray-400">7 hari terakhir</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">{t("7 hari terakhir")}</p>
           </div>
           <ul className="flex max-h-80 flex-col gap-0.5 overflow-y-auto pt-2">
             {bookingRequests.length === 0 ? (
               <li className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
-                Belum ada permintaan baru.
+                {t("Belum ada permintaan baru.")}
               </li>
             ) : (
               bookingRequests.map((item) => (
@@ -436,8 +440,8 @@ export function NotificationBells() {
         <button
           type="button"
           onClick={toggleReviews}
-          aria-label={`Progress menunggu catatan dosen (${unseenReviews})`}
-          title="Progress menunggu catatan dosen"
+          aria-label={t("Progress menunggu catatan dosen ({unseenReviews})", { unseenReviews })}
+          title={t("Progress menunggu catatan dosen")}
           className={bellButtonClass}
         >
           <ClipboardCheck className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.75} />
@@ -446,16 +450,16 @@ export function NotificationBells() {
         <Dropdown isOpen={openReviews} onClose={() => setOpenReviews(false)} className="w-80 p-2">
           <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800">
             <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-              Menunggu catatan dosen
+              {t("Menunggu catatan dosen")}
             </p>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              Progress yang belum direview
+              {t("Progress yang belum direview")}
             </p>
           </div>
           <ul className="flex max-h-80 flex-col gap-0.5 overflow-y-auto pt-2">
             {pendingReviews.length === 0 ? (
               <li className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
-                Tidak ada progress menunggu review.
+                {t("Tidak ada progress menunggu review.")}
               </li>
             ) : (
               pendingReviews.map((item) => (
@@ -484,8 +488,8 @@ export function NotificationBells() {
         <button
           type="button"
           onClick={toggleInfo}
-          aria-label={`Info lainnya (${unseenInfo} baru)`}
-          title="Kuota kosong, permintaan pendaftaran, dan pengajuan plagiarisme baru"
+          aria-label={t("Info lainnya ({unseenInfo} baru)", { unseenInfo })}
+          title={t("Kuota kosong, permintaan pendaftaran, dan pengajuan plagiarisme baru")}
           className={bellButtonClass}
         >
           <Info className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.75} />
@@ -493,15 +497,17 @@ export function NotificationBells() {
         </button>
         <Dropdown isOpen={openInfo} onClose={() => setOpenInfo(false)} className="w-80 p-2">
           <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800">
-            <p className="text-sm font-medium text-gray-800 dark:text-white/90">Info lainnya</p>
+            <p className="text-sm font-medium text-gray-800 dark:text-white/90">
+              {t("Info lainnya")}
+            </p>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              Kuota kosong, pendaftaran, dan cek plagiarisme
+              {t("Kuota kosong, pendaftaran, dan cek plagiarisme")}
             </p>
           </div>
           <ul className="flex max-h-80 flex-col gap-0.5 overflow-y-auto pt-2">
             {infoItems.length === 0 ? (
               <li className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
-                Tidak ada info baru.
+                {t("Tidak ada info baru.")}
               </li>
             ) : (
               infoItems.map((item) => (
@@ -514,9 +520,7 @@ export function NotificationBells() {
                     <span className="font-medium text-gray-800 dark:text-white/90">
                       {item.title}
                     </span>
-                    <span className="text-xs text-gray-500 dark:text-gray-400">
-                      {item.message}
-                    </span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">{item.message}</span>
                   </Link>
                 </li>
               ))
@@ -529,8 +533,10 @@ export function NotificationBells() {
         <button
           type="button"
           onClick={toggleComments}
-          aria-label={`Komentar blog menunggu moderasi (${unseenComments} baru)`}
-          title="Komentar blog menunggu moderasi"
+          aria-label={t("Komentar blog menunggu moderasi ({unseenComments} baru)", {
+            unseenComments,
+          })}
+          title={t("Komentar blog menunggu moderasi")}
           className={bellButtonClass}
         >
           <MessageSquare className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.75} />
@@ -539,14 +545,14 @@ export function NotificationBells() {
         <Dropdown isOpen={openComments} onClose={() => setOpenComments(false)} className="w-80 p-2">
           <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800">
             <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-              Komentar menunggu moderasi
+              {t("Komentar menunggu moderasi")}
             </p>
-            <p className="text-xs text-gray-500 dark:text-gray-400">Komentar blog baru</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">{t("Komentar blog baru")}</p>
           </div>
           <ul className="flex max-h-80 flex-col gap-0.5 overflow-y-auto pt-2">
             {pendingComments.length === 0 ? (
               <li className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
-                Tidak ada komentar menunggu moderasi.
+                {t("Tidak ada komentar menunggu moderasi.")}
               </li>
             ) : (
               pendingComments.map((item) => (
@@ -575,8 +581,8 @@ export function NotificationBells() {
         <button
           type="button"
           onClick={toggleFeedback}
-          aria-label={`Laporan saran/bug baru (${unseenFeedback})`}
-          title="Laporan saran/bug baru"
+          aria-label={t("Laporan saran/bug baru ({unseenFeedback})", { unseenFeedback })}
+          title={t("Laporan saran/bug baru")}
           className={bellButtonClass}
         >
           <Bug className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.75} />
@@ -585,14 +591,14 @@ export function NotificationBells() {
         <Dropdown isOpen={openFeedback} onClose={() => setOpenFeedback(false)} className="w-80 p-2">
           <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800">
             <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-              Laporan saran &amp; bug baru
+              {t("Laporan saran & bug baru")}
             </p>
-            <p className="text-xs text-gray-500 dark:text-gray-400">Belum ditinjau</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">{t("Belum ditinjau")}</p>
           </div>
           <ul className="flex max-h-80 flex-col gap-0.5 overflow-y-auto pt-2">
             {newFeedbackReports.length === 0 ? (
               <li className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
-                Tidak ada laporan baru.
+                {t("Tidak ada laporan baru.")}
               </li>
             ) : (
               newFeedbackReports.map((item) => (
@@ -603,7 +609,7 @@ export function NotificationBells() {
                     className="flex flex-col gap-0.5 rounded-lg px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-white/5"
                   >
                     <span className="font-medium text-gray-800 dark:text-white/90">
-                      {item.type} · {item.studentName || item.studentEmail}
+                      {t(item.type)} · {item.studentName || item.studentEmail}
                     </span>
                     <span className="line-clamp-1 text-xs text-gray-500 dark:text-gray-400">
                       {item.message}

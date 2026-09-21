@@ -1,5 +1,8 @@
 "use client";
 
+import { useLocale, useT } from "@/i18n/client";
+import { type Locale, intlTag } from "@/i18n/config";
+import { msg } from "@/i18n/translate";
 import {
   Check,
   Copy,
@@ -17,9 +20,6 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type Locale, intlTag } from "@/i18n/config";
-import { useLocale, useT } from "@/i18n/client";
-import { msg } from "@/i18n/translate";
 
 type Usage = { type: string; label: string };
 type MediaItem = {

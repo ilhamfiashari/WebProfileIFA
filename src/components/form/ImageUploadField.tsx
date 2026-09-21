@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/client";
 import { useRef, useState } from "react";
 import Label from "./Label";
 
@@ -23,6 +24,7 @@ export default function ImageUploadField({
   onChange: (url: string) => void;
   hint?: string;
 }) {
+  const t = useT();
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -33,11 +35,11 @@ export default function ImageUploadField({
     if (!file) return;
 
     if (!ACCEPTED_TYPES.includes(file.type)) {
-      setError("File harus berformat PNG atau JPG.");
+      setError(t("File harus berformat PNG atau JPG."));
       return;
     }
     if (file.size > MAX_IMAGE_BYTES) {
-      setError(`Ukuran file maksimal 1 MB (file ini ${formatFileSize(file.size)}).`);
+      setError(t("Ukuran file maksimal 1 MB (file ini {v}).", { v: formatFileSize(file.size) }));
       return;
     }
 
@@ -52,11 +54,11 @@ export default function ImageUploadField({
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) {
-        throw new Error(data?.message || "Gambar gagal diunggah");
+        throw new Error(t(data?.message || "Gambar gagal diunggah"));
       }
       onChange(data.url);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Gambar gagal diunggah");
+      setError(caught instanceof Error ? caught.message : t("Gambar gagal diunggah"));
     } finally {
       setUploading(false);
     }
@@ -81,7 +83,7 @@ export default function ImageUploadField({
               onClick={() => fileInputRef.current?.click()}
               className="text-sm font-medium text-brand-500 hover:text-brand-600 disabled:opacity-50"
             >
-              {uploading ? "Mengunggah…" : "Ganti gambar"}
+              {uploading ? t("Mengunggah…") : t("Ganti gambar")}
             </button>
             <button
               type="button"
@@ -89,7 +91,7 @@ export default function ImageUploadField({
               onClick={() => onChange("")}
               className="text-sm font-medium text-error-500 hover:text-error-600 disabled:opacity-50"
             >
-              Hapus
+              {t("Hapus")}
             </button>
           </div>
         </div>
@@ -111,10 +113,10 @@ export default function ImageUploadField({
       {error ? (
         <p className="mt-1 text-sm text-error-500">{error}</p>
       ) : uploading ? (
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Mengunggah gambar…</p>
+        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{t("Mengunggah gambar…")}</p>
       ) : (
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          {hint || "PNG atau JPG, maksimal 1 MB."}
+          {hint || t("PNG atau JPG, maksimal 1 MB.")}
         </p>
       )}
     </div>

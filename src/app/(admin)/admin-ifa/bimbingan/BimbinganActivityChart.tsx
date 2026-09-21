@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/client";
+import { msg } from "@/i18n/translate";
 import { useState } from "react";
 
 type MonthlyActivity = { month: string; label: string; selesai: number; menunggu: number };
@@ -13,8 +15,8 @@ const BAR_GAP = 4;
 const BAR_RADIUS = 4;
 
 const SERIES = [
-  { key: "selesai" as const, label: "Selesai", className: "fill-success-500" },
-  { key: "menunggu" as const, label: "Menunggu", className: "fill-warning-500" },
+  { key: "selesai" as const, label: msg("Selesai"), className: "fill-success-500" },
+  { key: "menunggu" as const, label: msg("Menunggu"), className: "fill-warning-500" },
 ];
 
 function niceMax(value: number): number {
@@ -32,7 +34,8 @@ function niceMax(value: number): number {
 function roundedTopRectPath(x: number, y: number, width: number, height: number, radius: number) {
   const r = Math.min(radius, width / 2, Math.max(height, 0));
   if (height <= 0) return "";
-  if (r <= 0) return `M${x},${y + height} L${x},${y} L${x + width},${y} L${x + width},${y + height} Z`;
+  if (r <= 0)
+    return `M${x},${y + height} L${x},${y} L${x + width},${y} L${x + width},${y + height} Z`;
   return `M${x},${y + height}
     L${x},${y + r}
     Q${x},${y} ${x + r},${y}
@@ -43,27 +46,34 @@ function roundedTopRectPath(x: number, y: number, width: number, height: number,
 }
 
 export function BimbinganActivityChart({ data }: { data: MonthlyActivity[] }) {
+  const t = useT();
   const [hover, setHover] = useState<{ monthIndex: number; series: 0 | 1 } | null>(null);
   const [showTable, setShowTable] = useState(false);
 
   const maxValue = niceMax(Math.max(1, ...data.flatMap((item) => [item.selesai, item.menunggu])));
   const tickCount = 4;
-  const ticks = Array.from({ length: tickCount + 1 }, (_, i) => Math.round((maxValue / tickCount) * i));
+  const ticks = Array.from({ length: tickCount + 1 }, (_, i) =>
+    Math.round((maxValue / tickCount) * i),
+  );
 
   const groupWidth = data.length > 0 ? PLOT_W / data.length : PLOT_W;
   const barWidth = Math.min(24, (groupWidth - BAR_GAP * 3) / 2);
   const scaleY = (value: number) => (value / maxValue) * PLOT_H;
 
   const hoveredItem = hover ? data[hover.monthIndex] : null;
-  const hoveredValue = hoveredItem && hover ? (hover.series === 0 ? hoveredItem.selesai : hoveredItem.menunggu) : null;
+  const hoveredValue =
+    hoveredItem && hover ? (hover.series === 0 ? hoveredItem.selesai : hoveredItem.menunggu) : null;
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-end gap-4">
         {SERIES.map((series) => (
-          <span key={series.key} className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+          <span
+            key={series.key}
+            className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400"
+          >
             <span className={`h-2.5 w-2.5 rounded-sm ${series.className}`} />
-            {series.label}
+            {t(series.label)}
           </span>
         ))}
         <button
@@ -71,7 +81,7 @@ export function BimbinganActivityChart({ data }: { data: MonthlyActivity[] }) {
           onClick={() => setShowTable((value) => !value)}
           className="text-xs font-medium text-brand-500 hover:underline"
         >
-          {showTable ? "Lihat grafik" : "Lihat tabel"}
+          {showTable ? t("Lihat grafik") : t("Lihat tabel")}
         </button>
       </div>
 
@@ -80,15 +90,18 @@ export function BimbinganActivityChart({ data }: { data: MonthlyActivity[] }) {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-400 dark:border-gray-800">
-                <th className="py-2 pr-4 font-medium">Bulan</th>
-                <th className="py-2 pr-4 font-medium">Selesai</th>
-                <th className="py-2 font-medium">Menunggu</th>
+                <th className="py-2 pr-4 font-medium">{t("Bulan")}</th>
+                <th className="py-2 pr-4 font-medium">{t("Selesai")}</th>
+                <th className="py-2 font-medium">{t("Menunggu")}</th>
               </tr>
             </thead>
             <tbody>
               {data.map((item) => (
-                <tr key={item.month} className="border-b border-gray-100 last:border-0 dark:border-gray-800">
-                  <td className="py-2 pr-4 text-gray-600 dark:text-gray-300">{item.label}</td>
+                <tr
+                  key={item.month}
+                  className="border-b border-gray-100 last:border-0 dark:border-gray-800"
+                >
+                  <td className="py-2 pr-4 text-gray-600 dark:text-gray-300">{t(item.label)}</td>
                   <td className="py-2 pr-4 text-gray-500">{item.selesai}</td>
                   <td className="py-2 text-gray-500">{item.menunggu}</td>
                 </tr>
@@ -102,7 +115,9 @@ export function BimbinganActivityChart({ data }: { data: MonthlyActivity[] }) {
             viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
             className="h-auto w-full overflow-visible"
             role="img"
-            aria-label="Grafik aktivitas bimbingan 6 bulan terakhir, jumlah sesi selesai dan menunggu per bulan"
+            aria-label={t(
+              "Grafik aktivitas bimbingan 6 bulan terakhir, jumlah sesi selesai dan menunggu per bulan",
+            )}
           >
             <g transform={`translate(${MARGIN.left},${MARGIN.top})`}>
               {ticks.map((tick) => {
@@ -148,13 +163,15 @@ export function BimbinganActivityChart({ data }: { data: MonthlyActivity[] }) {
                           key={seriesIndex}
                           d={roundedTopRectPath(x, y, barWidth, barHeight, BAR_RADIUS)}
                           className={`${SERIES[seriesIndex].className} transition-opacity ${isHovered ? "opacity-80" : ""}`}
-                          onMouseEnter={() => setHover({ monthIndex, series: seriesIndex as 0 | 1 })}
+                          onMouseEnter={() =>
+                            setHover({ monthIndex, series: seriesIndex as 0 | 1 })
+                          }
                           onMouseLeave={() => setHover(null)}
                           onFocus={() => setHover({ monthIndex, series: seriesIndex as 0 | 1 })}
                           onBlur={() => setHover(null)}
                           tabIndex={0}
                           role="img"
-                          aria-label={`${item.label}: ${SERIES[seriesIndex].label} ${value}`}
+                          aria-label={`${t(item.label)}: ${t(SERIES[seriesIndex].label)} ${value}`}
                         />
                       );
                     })}
@@ -164,7 +181,7 @@ export function BimbinganActivityChart({ data }: { data: MonthlyActivity[] }) {
                       textAnchor="middle"
                       className="fill-gray-500 text-[10px] dark:fill-gray-400"
                     >
-                      {item.label}
+                      {t(item.label)}
                     </text>
                   </g>
                 );
@@ -176,13 +193,15 @@ export function BimbinganActivityChart({ data }: { data: MonthlyActivity[] }) {
             <div
               className="pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs shadow-theme-sm dark:border-gray-700 dark:bg-gray-900"
               style={{
-                left: `${((hover.monthIndex + 0.5) * groupWidth + MARGIN.left) / WIDTH * 100}%`,
-                top: `${(PLOT_H - scaleY(hoveredValue) + MARGIN.top - 8) / HEIGHT * 100}%`,
+                left: `${(((hover.monthIndex + 0.5) * groupWidth + MARGIN.left) / WIDTH) * 100}%`,
+                top: `${((PLOT_H - scaleY(hoveredValue) + MARGIN.top - 8) / HEIGHT) * 100}%`,
               }}
             >
-              <p className="font-semibold text-gray-800 dark:text-white/90">{hoveredValue} sesi</p>
+              <p className="font-semibold text-gray-800 dark:text-white/90">
+                {t("{count} sesi", { count: hoveredValue })}
+              </p>
               <p className="text-gray-500 dark:text-gray-400">
-                {SERIES[hover.series].label} · {hoveredItem.label}
+                {t(SERIES[hover.series].label)} · {t(hoveredItem.label)}
               </p>
             </div>
           )}

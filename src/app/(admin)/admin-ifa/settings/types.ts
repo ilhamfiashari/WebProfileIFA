@@ -1,3 +1,6 @@
+import { type Locale, intlTag } from "@/i18n/config";
+import type { TFunction } from "@/i18n/translate";
+
 export type MfaMethod = "none" | "email_otp" | "passkey";
 
 export type AdminMfaState = {
@@ -45,8 +48,8 @@ export type AdminEvent = {
 
 const WIB = "Asia/Jakarta";
 
-export function formatDateTime(value: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
+export function formatDateTime(value: string, locale: Locale = "en"): string {
+  return new Intl.DateTimeFormat(intlTag(locale), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -57,8 +60,8 @@ export function formatDateTime(value: string): string {
   }).format(new Date(value));
 }
 
-export function formatDate(value: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
+export function formatDate(value: string, locale: Locale = "en"): string {
+  return new Intl.DateTimeFormat(intlTag(locale), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -67,13 +70,14 @@ export function formatDate(value: string): string {
 }
 
 /** "2 hours ago"-style label, computed at render time on the server. */
-export function timeAgo(value: string, now = Date.now()): string {
+export function timeAgo(value: string, now: number, t: TFunction): string {
   const seconds = Math.max(0, Math.round((now - new Date(value).getTime()) / 1000));
-  if (seconds < 60) return "just now";
+  if (seconds < 60) return t("just now");
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  if (minutes < 60)
+    return minutes === 1 ? t("1 minute ago") : t("{count} minutes ago", { count: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  if (hours < 24) return hours === 1 ? t("1 hour ago") : t("{count} hours ago", { count: hours });
   const days = Math.round(hours / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
+  return days === 1 ? t("1 day ago") : t("{count} days ago", { count: days });
 }

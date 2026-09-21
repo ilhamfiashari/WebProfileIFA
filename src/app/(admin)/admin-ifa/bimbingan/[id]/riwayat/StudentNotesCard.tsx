@@ -1,8 +1,9 @@
 "use client";
 
+import TextArea from "@/components/form/input/TextArea";
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
-import TextArea from "@/components/form/input/TextArea";
+import { useT } from "@/i18n/client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -10,6 +11,7 @@ export function StudentNotesCard({
   studentId,
   notes,
 }: { studentId: string; notes: string | null }) {
+  const t = useT();
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(notes || "");
@@ -27,12 +29,12 @@ export function StudentNotesCard({
       });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
-        throw new Error(data?.message || "Catatan gagal disimpan.");
+        throw new Error(t(data?.message || "Catatan gagal disimpan."));
       }
       setEditing(false);
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Catatan gagal disimpan.");
+      setError(caught instanceof Error ? caught.message : t("Catatan gagal disimpan."));
     } finally {
       setSaving(false);
     }
@@ -41,14 +43,16 @@ export function StudentNotesCard({
   return (
     <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
       <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold text-gray-800 dark:text-white/90">Catatan Dosen</h2>
+        <h2 className="text-base font-semibold text-gray-800 dark:text-white/90">
+          {t("Catatan Dosen")}
+        </h2>
         {!editing && (
           <button
             type="button"
             onClick={() => setEditing(true)}
             className="text-sm font-medium text-brand-500 hover:text-brand-600"
           >
-            {notes ? "Edit" : "Tambah catatan"}
+            {notes ? t("Edit") : t("Tambah catatan")}
           </button>
         )}
       </div>
@@ -58,12 +62,12 @@ export function StudentNotesCard({
             value={value}
             onChange={setValue}
             rows={3}
-            placeholder="Catatan opsional tentang mahasiswa ini..."
+            placeholder={t("Catatan opsional tentang mahasiswa ini...")}
           />
-          {error && <Alert variant="error" title="Gagal menyimpan" message={error} />}
+          {error && <Alert variant="error" title={t("Gagal menyimpan")} message={error} />}
           <div className="flex gap-2">
             <Button type="button" size="sm" onClick={handleSave} loading={saving}>
-              Simpan
+              {t("Simpan")}
             </Button>
             <Button
               type="button"
@@ -75,12 +79,12 @@ export function StudentNotesCard({
                 setError("");
               }}
             >
-              Batal
+              {t("Batal")}
             </Button>
           </div>
         </div>
       ) : (
-        <p className="mt-2 text-sm text-gray-500">{notes || "Belum ada catatan (opsional)."}</p>
+        <p className="mt-2 text-sm text-gray-500">{notes || t("Belum ada catatan (opsional).")}</p>
       )}
     </div>
   );

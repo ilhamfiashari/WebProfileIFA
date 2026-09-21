@@ -2,6 +2,7 @@
 
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
+import { useT } from "@/i18n/client";
 import { useState } from "react";
 
 const SLOTS = 3;
@@ -15,6 +16,7 @@ export function FeaturedCoursesCard({
   courses: { id: string; name: string }[];
   initial: string[];
 }) {
+  const t = useT();
   const [picked, setPicked] = useState<string[]>(
     Array.from({ length: SLOTS }, (_, index) => initial[index] ?? NONE),
   );
@@ -44,11 +46,11 @@ export function FeaturedCoursesCard({
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.message || "Failed to save.");
+        throw new Error(t(data?.message || "Failed to save."));
       }
       setSaved(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save.");
+      setError(err instanceof Error ? err.message : t("Failed to save."));
     } finally {
       setSaving(false);
     }
@@ -58,16 +60,19 @@ export function FeaturedCoursesCard({
     <div className="flex flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
       <div>
         <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-          Featured courses on the home page
+          {t("Featured courses on the home page")}
         </p>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          Pick up to three courses to show in the Teaching History section, in order. Leave all
-          empty to use the default picks.
+          {t(
+            "Pick up to three courses to show in the Teaching History section, in order. Leave all empty to use the default picks.",
+          )}
         </p>
       </div>
 
-      {error && <Alert variant="error" title="Error" message={error} />}
-      {saved && <Alert variant="success" title="Saved" message="Featured courses updated." />}
+      {error && <Alert variant="error" title={t("Error")} message={error} />}
+      {saved && (
+        <Alert variant="success" title={t("Saved")} message={t("Featured courses updated.")} />
+      )}
 
       <div className="grid gap-3 sm:grid-cols-3">
         {picked.map((value, slot) => (
@@ -76,7 +81,7 @@ export function FeaturedCoursesCard({
               htmlFor={`featured-course-${slot}`}
               className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400"
             >
-              Course {slot + 1}
+              {t("Course {n}", { n: slot + 1 })}
             </label>
             <select
               id={`featured-course-${slot}`}
@@ -84,7 +89,7 @@ export function FeaturedCoursesCard({
               onChange={(e) => choose(slot, e.target.value)}
               className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
             >
-              <option value={NONE}>— None —</option>
+              <option value={NONE}>{t("— None —")}</option>
               {courses.map((course) => (
                 <option key={course.id} value={course.id}>
                   {course.name}
@@ -97,7 +102,7 @@ export function FeaturedCoursesCard({
 
       <div>
         <Button type="button" size="sm" loading={saving} onClick={save}>
-          Save
+          {t("Save")}
         </Button>
       </div>
     </div>

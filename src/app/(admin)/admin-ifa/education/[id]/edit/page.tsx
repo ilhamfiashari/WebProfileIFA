@@ -1,10 +1,12 @@
-import { notFound } from "next/navigation";
-import { getAdminToken } from "@/lib/adminAuth";
+import { getT } from "@/i18n/server";
 import { getEducationAny } from "@/lib/adminApi";
-import { EducationForm } from "../../EducationForm";
+import { getAdminToken } from "@/lib/adminAuth";
+import { notFound } from "next/navigation";
 import { TranslationEditor } from "../../../_shared/TranslationEditor";
+import { EducationForm } from "../../EducationForm";
 
 export default async function EditEducationPage({ params }: { params: Promise<{ id: string }> }) {
+  const { t } = await getT();
   const { id } = await params;
   const token = await getAdminToken();
   const item = await getEducationAny(token!, id);
@@ -14,7 +16,7 @@ export default async function EditEducationPage({ params }: { params: Promise<{ 
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-        Edit education entry
+        {t("Edit education entry")}
       </h1>
       <EducationForm
         id={item.id}

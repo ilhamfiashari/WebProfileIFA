@@ -1,23 +1,27 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { useLocale, useT } from "@/i18n/client";
+import { type Locale, intlTag } from "@/i18n/config";
+import { msg } from "@/i18n/translate";
 import { TrashBinIcon } from "@/icons";
 import type { AdminFeedbackReport } from "@/lib/adminApi";
-import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import {
+  type AdminSortOption,
   AdminTableEmptyRow,
   AdminTablePagination,
   AdminTableToolbar,
-  type AdminSortOption,
   useAdminTable,
 } from "../_shared/AdminTableTools";
 
-const STATUSES = ["Baru", "Ditinjau", "Selesai"] as const;
+const STATUSES = [msg("Baru"), msg("Ditinjau"), msg("Selesai")] as const;
 
 const STATUS_BADGE: Record<string, string> = {
   Baru: "bg-warning-50 text-warning-600 dark:bg-warning-500/15 dark:text-warning-400",
-  Ditinjau: "bg-blue-light-50 text-blue-light-600 dark:bg-blue-light-500/15 dark:text-blue-light-400",
+  Ditinjau:
+    "bg-blue-light-50 text-blue-light-600 dark:bg-blue-light-500/15 dark:text-blue-light-400",
   Selesai: "bg-success-50 text-success-600 dark:bg-success-500/15 dark:text-success-400",
 };
 
@@ -29,12 +33,12 @@ const TYPE_BADGE: Record<string, string> = {
 const SORTS: AdminSortOption<AdminFeedbackReport>[] = [
   {
     value: "newest",
-    label: "Laporan terbaru",
+    label: msg("Laporan terbaru"),
     compare: (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   },
   {
     value: "oldest",
-    label: "Laporan terlama",
+    label: msg("Laporan terlama"),
     compare: (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
   },
 ];
@@ -42,6 +46,8 @@ const reportSearchText = (item: AdminFeedbackReport) =>
   [item.studentName, item.studentEmail, item.type, item.message].join(" ");
 
 export function ReportsList({ reports }: { reports: AdminFeedbackReport[] }) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
   const table = useAdminTable({
@@ -62,14 +68,19 @@ export function ReportsList({ reports }: { reports: AdminFeedbackReport[] }) {
       if (!res.ok) throw new Error();
       router.refresh();
     } catch {
-      window.alert("Gagal mengubah status. Coba lagi.");
+      window.alert(t("Gagal mengubah status. Coba lagi."));
     } finally {
       setBusyId(null);
     }
   };
 
   const handleDelete = async (report: AdminFeedbackReport) => {
-    if (!window.confirm(`Hapus laporan dari ${report.studentName || report.studentEmail}?`)) return;
+    if (
+      !window.confirm(
+        t("Hapus laporan dari {v}?", { v: report.studentName || report.studentEmail }),
+      )
+    )
+      return;
     setBusyId(report.id);
     try {
       const res = await fetch(`/api/admin/feedback-reports/${encodeURIComponent(report.id)}`, {
@@ -78,7 +89,7 @@ export function ReportsList({ reports }: { reports: AdminFeedbackReport[] }) {
       if (!res.ok) throw new Error();
       router.refresh();
     } catch {
-      window.alert("Gagal menghapus laporan. Coba lagi.");
+      window.alert(t("Gagal menghapus laporan. Coba lagi."));
     } finally {
       setBusyId(null);
     }
@@ -86,28 +97,28 @@ export function ReportsList({ reports }: { reports: AdminFeedbackReport[] }) {
 
   return (
     <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
-      <AdminTableToolbar state={table} sortOptions={SORTS} placeholder="Cari laporan..." />
+      <AdminTableToolbar state={table} sortOptions={SORTS} placeholder={t("Cari laporan...")} />
       <div className="overflow-x-auto">
         <Table>
           <TableHeader className="border-b border-gray-100 dark:border-gray-800">
             <TableRow>
               <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                Pelapor
+                {t("Pelapor")}
               </TableCell>
               <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                Jenis
+                {t("Jenis")}
               </TableCell>
               <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                Pesan
+                {t("Pesan")}
               </TableCell>
               <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                Waktu
+                {t("Waktu")}
               </TableCell>
               <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                Status
+                {t("Status")}
               </TableCell>
               <TableCell isHeader className="px-5 py-3">
-                <span className="sr-only">Aksi</span>
+                <span className="sr-only">{t("Aksi")}</span>
               </TableCell>
             </TableRow>
           </TableHeader>
@@ -127,7 +138,7 @@ export function ReportsList({ reports }: { reports: AdminFeedbackReport[] }) {
                   <span
                     className={`rounded-full px-2.5 py-1 text-xs font-semibold ${TYPE_BADGE[report.type] ?? ""}`}
                   >
-                    {report.type}
+                    {t(report.type)}
                   </span>
                 </TableCell>
                 <TableCell className="max-w-xl px-5 py-4 text-sm text-gray-700 dark:text-gray-300">
@@ -139,12 +150,14 @@ export function ReportsList({ reports }: { reports: AdminFeedbackReport[] }) {
                       rel="noreferrer"
                       className="mt-1 inline-block text-xs font-semibold text-brand-500 hover:underline"
                     >
-                      Lihat screenshot →
+                      {t("Lihat screenshot →")}
                     </a>
                   )}
                 </TableCell>
                 <TableCell className="whitespace-nowrap px-5 py-4 text-xs text-gray-500">
-                  {new Date(report.createdAt).toLocaleString("id-ID")}
+                  {new Date(report.createdAt).toLocaleString(intlTag(locale), {
+                    timeZone: "Asia/Jakarta",
+                  })}
                 </TableCell>
                 <TableCell className="px-5 py-4">
                   <select
@@ -155,7 +168,7 @@ export function ReportsList({ reports }: { reports: AdminFeedbackReport[] }) {
                   >
                     {STATUSES.map((status) => (
                       <option key={status} value={status}>
-                        {status}
+                        {t(status)}
                       </option>
                     ))}
                   </select>
@@ -166,7 +179,7 @@ export function ReportsList({ reports }: { reports: AdminFeedbackReport[] }) {
                     onClick={() => handleDelete(report)}
                     disabled={busyId === report.id}
                     className="ml-auto flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-error-50 hover:text-error-500 disabled:opacity-50"
-                    title="Hapus"
+                    title={t("Hapus")}
                   >
                     <TrashBinIcon className="size-4" />
                   </button>

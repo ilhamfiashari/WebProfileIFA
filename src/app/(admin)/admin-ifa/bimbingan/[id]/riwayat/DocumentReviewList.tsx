@@ -1,10 +1,13 @@
 "use client";
 
+import { useLocale, useT } from "@/i18n/client";
+import { type Locale, intlTag } from "@/i18n/config";
+import { msg } from "@/i18n/translate";
+import type { AdminThesisDocument } from "@/lib/adminApi";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { AdminThesisDocument } from "@/lib/adminApi";
 
-const STATUSES = ["Menunggu", "Disetujui", "Perlu Revisi"] as const;
+const STATUSES = [msg("Menunggu"), msg("Disetujui"), msg("Perlu Revisi")] as const;
 
 const STATUS_BADGE: Record<string, string> = {
   Disetujui: "bg-success-50 text-success-600 dark:bg-success-500/15 dark:text-success-400",
@@ -12,8 +15,8 @@ const STATUS_BADGE: Record<string, string> = {
   Menunggu: "bg-gray-100 text-gray-600 dark:bg-white/5 dark:text-gray-400",
 };
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("id-ID", {
+function formatDate(locale: Locale, value: string) {
+  return new Intl.DateTimeFormat(intlTag(locale), {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -22,6 +25,8 @@ function formatDate(value: string) {
 }
 
 function DocumentCard({ document }: { document: AdminThesisDocument }) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const [status, setStatus] = useState(document.status);
   const [dosenNotes, setDosenNotes] = useState(document.dosenNotes || "");
@@ -43,12 +48,12 @@ function DocumentCard({ document }: { document: AdminThesisDocument }) {
       });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
-        throw new Error(data?.message || "Gagal menyimpan review.");
+        throw new Error(t(data?.message || "Gagal menyimpan review."));
       }
       setSaved(true);
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Gagal menyimpan review.");
+      setError(caught instanceof Error ? caught.message : t("Gagal menyimpan review."));
     } finally {
       setSaving(false);
     }
@@ -59,7 +64,7 @@ function DocumentCard({ document }: { document: AdminThesisDocument }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-brand-500">
-            {document.category}
+            {t(document.category)}
           </p>
           {document.title && (
             <p className="mt-0.5 text-base font-semibold text-gray-800 dark:text-white/90">
@@ -72,20 +77,22 @@ function DocumentCard({ document }: { document: AdminThesisDocument }) {
             rel="noreferrer"
             className="mt-1 inline-block text-sm font-medium text-brand-500 hover:underline"
           >
-            Buka di Google Drive
+            {t("Buka di Google Drive")}
           </a>
-          <p className="mt-1 text-xs text-gray-500">{formatDate(document.createdAt)}</p>
+          <p className="mt-1 text-xs text-gray-500">{formatDate(locale, document.createdAt)}</p>
         </div>
         <span
           className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_BADGE[document.status] ?? ""}`}
         >
-          {document.status}
+          {t(document.status)}
         </span>
       </div>
 
       <div className="mt-4 grid gap-3 border-t border-gray-100 pt-4 dark:border-gray-800 sm:grid-cols-[160px_1fr]">
         <div>
-          <label className="mb-1 block text-xs font-medium text-gray-500">Status review</label>
+          <label className="mb-1 block text-xs font-medium text-gray-500">
+            {t("Status review")}
+          </label>
           <select
             value={status}
             onChange={(event) => setStatus(event.target.value)}
@@ -93,18 +100,20 @@ function DocumentCard({ document }: { document: AdminThesisDocument }) {
           >
             {STATUSES.map((option) => (
               <option key={option} value={option}>
-                {option}
+                {t(option)}
               </option>
             ))}
           </select>
         </div>
         <div>
-          <label className="mb-1 block text-xs font-medium text-gray-500">Catatan dosen</label>
+          <label className="mb-1 block text-xs font-medium text-gray-500">
+            {t("Catatan dosen")}
+          </label>
           <textarea
             value={dosenNotes}
             onChange={(event) => setDosenNotes(event.target.value)}
             rows={2}
-            placeholder="Catatan dosen untuk dokumen ini..."
+            placeholder={t("Catatan dosen untuk dokumen ini...")}
             className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
           />
         </div>
@@ -116,9 +125,9 @@ function DocumentCard({ document }: { document: AdminThesisDocument }) {
           disabled={!dirty || saving}
           className="rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
         >
-          {saving ? "Menyimpan…" : "Simpan review"}
+          {saving ? t("Menyimpan…") : t("Simpan review")}
         </button>
-        {saved && !dirty && <span className="text-xs text-emerald-600">Tersimpan.</span>}
+        {saved && !dirty && <span className="text-xs text-emerald-600">{t("Tersimpan.")}</span>}
         {error && <span className="text-xs text-red-600">{error}</span>}
       </div>
     </div>
@@ -126,8 +135,10 @@ function DocumentCard({ document }: { document: AdminThesisDocument }) {
 }
 
 export function DocumentReviewList({ items }: { items: AdminThesisDocument[] }) {
+  const t = useT();
+  const locale = useLocale();
   if (items.length === 0) {
-    return <p className="mt-3 text-sm text-gray-500">Belum ada dokumen diunggah.</p>;
+    return <p className="mt-3 text-sm text-gray-500">{t("Belum ada dokumen diunggah.")}</p>;
   }
 
   const ordered = [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt));

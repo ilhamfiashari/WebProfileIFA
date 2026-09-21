@@ -1,17 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
 import Label from "@/components/form/Label";
 import Input from "@/components/form/input/InputField";
 import TextArea from "@/components/form/input/TextArea";
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
+import { useT } from "@/i18n/client";
+import { msg } from "@/i18n/translate";
 import { TRANSLATABLE_FIELDS } from "@/lib/content-i18n";
+import { useCallback, useEffect, useState } from "react";
 import { RichTextEditor } from "./RichTextEditor";
 
 const LANGUAGES = [
-  { code: "en", label: "English" },
-  { code: "id", label: "Bahasa Indonesia" },
+  { code: "en", label: msg("English") },
+  { code: "id", label: msg("Bahasa Indonesia") },
 ] as const;
 
 type LanguageCode = (typeof LANGUAGES)[number]["code"];
@@ -31,6 +33,7 @@ export function TranslationEditor({
   /** Fill the available width instead of the narrow form width. */
   wide?: boolean;
 }) {
+  const t = useT();
   const fields = TRANSLATABLE_FIELDS[entity] ?? [];
   const [language, setLanguage] = useState<LanguageCode>("en");
   const [values, setValues] = useState<Record<string, string>>({});
@@ -54,11 +57,11 @@ export function TranslationEditor({
       setValues(data.fields ?? {});
       setVersion((v) => v + 1);
     } catch {
-      setError("Could not load the translation.");
+      setError(t("Could not load the translation."));
     } finally {
       setLoading(false);
     }
-  }, [url]);
+  }, [url, t]);
 
   useEffect(() => {
     void load();
@@ -76,11 +79,11 @@ export function TranslationEditor({
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.message || "Failed to save");
+        throw new Error(t(data?.message || "Failed to save"));
       }
       setSaved(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save");
+      setError(err instanceof Error ? err.message : t("Failed to save"));
     } finally {
       setSaving(false);
     }
@@ -100,14 +103,18 @@ export function TranslationEditor({
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-gray-800 dark:text-white/90">Translation</h2>
+          <h2 className="text-lg font-semibold text-gray-800 dark:text-white/90">
+            {t("Translation")}
+          </h2>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Visitors who pick this language see these texts. Anything left empty shows the original.
+            {t(
+              "Visitors who pick this language see these texts. Anything left empty shows the original.",
+            )}
           </p>
         </div>
         <div
           role="group"
-          aria-label="Language"
+          aria-label={t("Language")}
           className="inline-flex rounded-lg border border-gray-300 p-0.5 dark:border-gray-700"
         >
           {LANGUAGES.map((item) => (
@@ -122,23 +129,25 @@ export function TranslationEditor({
                   : "text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
               }`}
             >
-              {item.label}
+              {t(item.label)}
             </button>
           ))}
         </div>
       </div>
 
-      {error && <Alert variant="error" title="Error" message={error} />}
-      {saved && <Alert variant="success" title="Saved" message="The translation was saved." />}
+      {error && <Alert variant="error" title={t("Error")} message={error} />}
+      {saved && (
+        <Alert variant="success" title={t("Saved")} message={t("The translation was saved.")} />
+      )}
 
       {loading ? (
-        <p className="text-sm text-gray-500">Loading…</p>
+        <p className="text-sm text-gray-500">{t("Loading…")}</p>
       ) : (
         fields.map((field) => {
           const inputId = `tr-${entity}-${field.key}`;
           return (
             <div key={`${language}-${field.key}-${version}`}>
-              <Label htmlFor={inputId}>{field.label}</Label>
+              <Label htmlFor={inputId}>{t(field.label)}</Label>
               {field.kind === "text" && (
                 <Input
                   id={inputId}
@@ -169,7 +178,7 @@ export function TranslationEditor({
 
       <div>
         <Button type="button" size="sm" loading={saving} onClick={save} disabled={loading}>
-          Save translation
+          {t("Save translation")}
         </Button>
       </div>
     </section>

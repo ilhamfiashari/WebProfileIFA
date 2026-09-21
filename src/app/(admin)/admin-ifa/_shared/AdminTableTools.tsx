@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/client";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 
@@ -26,9 +27,9 @@ export function useAdminTable<T>({
   const [pageSize, setPageSizeState] = useState(10);
 
   const filtered = useMemo(() => {
-    const normalized = query.trim().toLocaleLowerCase("id-ID");
+    const normalized = query.trim().toLocaleLowerCase("id");
     const matching = normalized
-      ? items.filter((item) => searchText(item).toLocaleLowerCase("id-ID").includes(normalized))
+      ? items.filter((item) => searchText(item).toLocaleLowerCase("id").includes(normalized))
       : items.slice();
     const selectedSort = sortOptions.find((option) => option.value === sort);
     return selectedSort ? matching.sort(selectedSort.compare) : matching;
@@ -67,12 +68,13 @@ type TableState<T> = ReturnType<typeof useAdminTable<T>>;
 export function AdminTableToolbar<T>({
   state,
   sortOptions,
-  placeholder = "Cari data...",
+  placeholder,
 }: {
   state: TableState<T>;
   sortOptions: AdminSortOption<T>[];
   placeholder?: string;
 }) {
+  const t = useT();
   return (
     <div className="grid grid-cols-1 gap-3 border-b border-gray-200 p-4 dark:border-gray-800 sm:grid-cols-[minmax(0,1fr)_13rem_8rem]">
       <div className="relative">
@@ -82,14 +84,14 @@ export function AdminTableToolbar<T>({
           role="searchbox"
           value={state.query}
           onChange={(event) => state.setQuery(event.target.value)}
-          placeholder={placeholder}
+          placeholder={placeholder ?? t("Cari data...")}
           className="h-10 w-full rounded-lg border border-gray-300 bg-transparent pl-9 pr-9 text-sm text-gray-800 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
         />
         {state.query && (
           <button
             type="button"
             onClick={() => state.setQuery("")}
-            aria-label="Hapus pencarian"
+            aria-label={t("Hapus pencarian")}
             className="absolute right-2 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-white/5"
           >
             <X className="size-4" />
@@ -99,38 +101,43 @@ export function AdminTableToolbar<T>({
       <select
         value={state.sort}
         onChange={(event) => state.setSort(event.target.value)}
-        aria-label="Urutkan data"
+        aria-label={t("Urutkan data")}
         className="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-700 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
       >
         {sortOptions.map((option) => (
           <option key={option.value} value={option.value}>
-            {option.label}
+            {t(option.label)}
           </option>
         ))}
       </select>
       <select
         value={state.pageSize}
         onChange={(event) => state.setPageSize(Number(event.target.value))}
-        aria-label="Jumlah data per halaman"
+        aria-label={t("Jumlah data per halaman")}
         className="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-700 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
       >
-        <option value="5">5 / halaman</option>
-        <option value="10">10 / halaman</option>
-        <option value="25">25 / halaman</option>
-        <option value="50">50 / halaman</option>
+        <option value="5">{t("5 / halaman")}</option>
+        <option value="10">{t("10 / halaman")}</option>
+        <option value="25">{t("25 / halaman")}</option>
+        <option value="50">{t("50 / halaman")}</option>
       </select>
     </div>
   );
 }
 
 export function AdminTablePagination<T>({ state }: { state: TableState<T> }) {
+  const t = useT();
   const start = state.filteredCount === 0 ? 0 : (state.currentPage - 1) * state.pageSize + 1;
   const end = Math.min(state.currentPage * state.pageSize, state.filteredCount);
 
   return (
     <div className="flex flex-col gap-3 border-t border-gray-200 px-4 py-3 text-sm text-gray-500 dark:border-gray-800 dark:text-gray-400 sm:flex-row sm:items-center sm:justify-between">
       <span>
-        Menampilkan {start}–{end} dari {state.filteredCount} data
+        {t("Menampilkan {start}–{end} dari {total} data", {
+          start,
+          end,
+          total: state.filteredCount,
+        })}
       </span>
       <div className="flex items-center gap-2">
         <button
@@ -139,7 +146,7 @@ export function AdminTablePagination<T>({ state }: { state: TableState<T> }) {
           disabled={state.currentPage <= 1}
           className="flex h-9 items-center gap-1 rounded-lg border border-gray-300 px-3 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700"
         >
-          <ChevronLeft className="size-4" /> Sebelumnya
+          <ChevronLeft className="size-4" /> {t("Sebelumnya")}
         </button>
         <span className="min-w-18 text-center">
           {state.currentPage} / {state.pageCount}
@@ -150,7 +157,7 @@ export function AdminTablePagination<T>({ state }: { state: TableState<T> }) {
           disabled={state.currentPage >= state.pageCount}
           className="flex h-9 items-center gap-1 rounded-lg border border-gray-300 px-3 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700"
         >
-          Berikutnya <ChevronRight className="size-4" />
+          {t("Berikutnya")} <ChevronRight className="size-4" />
         </button>
       </div>
     </div>
@@ -158,13 +165,14 @@ export function AdminTablePagination<T>({ state }: { state: TableState<T> }) {
 }
 
 export function AdminTableEmptyRow({ colSpan, filtered }: { colSpan: number; filtered: boolean }) {
+  const t = useT();
   return (
     <tr>
       <td
         colSpan={colSpan}
         className="px-5 py-14 text-center text-sm text-gray-500 dark:text-gray-400"
       >
-        {filtered ? "Data tidak ditemukan." : "Data masih kosong."}
+        {filtered ? t("Data tidak ditemukan.") : t("Data masih kosong.")}
       </td>
     </tr>
   );

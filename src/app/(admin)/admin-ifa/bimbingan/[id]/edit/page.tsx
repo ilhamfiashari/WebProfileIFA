@@ -1,3 +1,4 @@
+import { getT } from "@/i18n/server";
 import { getThesisStudentAny } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
 import Link from "next/link";
@@ -9,6 +10,7 @@ export default async function EditThesisStudentPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const { t } = await getT();
   const { id } = await params;
   const token = await getAdminToken();
   if (!token) redirect("/login-admin-ifa");
@@ -19,13 +21,13 @@ export default async function EditThesisStudentPage({
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-          Edit mahasiswa bimbingan
+          {t("Edit mahasiswa bimbingan")}
         </h1>
         <Link
           href={`/admin-ifa/bimbingan/${item.id}/riwayat`}
           className="text-sm font-semibold text-brand-500 hover:underline"
         >
-          Lihat riwayat & dokumen →
+          {t("Lihat riwayat & dokumen →")}
         </Link>
       </div>
       <ThesisStudentForm
@@ -39,7 +41,9 @@ export default async function EditThesisStudentPage({
           status: item.status as "Berjalan" | "Selesai" | "Berhenti",
           notes: item.notes || "",
           proposalSeminarDone: item.proposalSeminarDone,
-          proposalSeminarDate: item.proposalSeminarDate ? item.proposalSeminarDate.slice(0, 10) : "",
+          proposalSeminarDate: item.proposalSeminarDate
+            ? item.proposalSeminarDate.slice(0, 10)
+            : "",
           finalExamDone: item.finalExamDone,
           finalExamDate: item.finalExamDate ? item.finalExamDate.slice(0, 10) : "",
         }}

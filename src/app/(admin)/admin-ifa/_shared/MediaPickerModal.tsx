@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/client";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -19,6 +20,7 @@ export default function MediaPickerModal({
   onOpenChange: (open: boolean) => void;
   onSelect: (url: string) => void;
 }) {
+  const t = useT();
   const [items, setItems] = useState<MediaEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -29,13 +31,13 @@ export default function MediaPickerModal({
     setError("");
     fetch("/api/admin/uploads/images")
       .then((res) => {
-        if (!res.ok) throw new Error("Gagal memuat media");
+        if (!res.ok) throw new Error(t("Gagal memuat media"));
         return res.json();
       })
       .then((data: MediaEntry[]) => setItems(data))
-      .catch(() => setError("Gagal memuat daftar media."))
+      .catch(() => setError(t("Gagal memuat daftar media.")))
       .finally(() => setLoading(false));
-  }, [open]);
+  }, [open, t]);
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -44,21 +46,21 @@ export default function MediaPickerModal({
         <Dialog.Content className="fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border border-gray-200 bg-white p-6 shadow-xl dark:border-gray-800 dark:bg-gray-900">
           <div className="flex items-center justify-between">
             <Dialog.Title className="text-base font-semibold text-gray-800 dark:text-white/90">
-              Pilih dari Media
+              {t("Pilih dari Media")}
             </Dialog.Title>
             <Dialog.Close
               className="rounded-full p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-white/5 dark:hover:text-gray-300"
-              aria-label="Tutup"
+              aria-label={t("Tutup")}
             >
               <X className="h-4 w-4" />
             </Dialog.Close>
           </div>
 
-          {loading && <p className="text-sm text-gray-500 dark:text-gray-400">Memuat…</p>}
+          {loading && <p className="text-sm text-gray-500 dark:text-gray-400">{t("Memuat…")}</p>}
           {error && <p className="text-sm text-error-500">{error}</p>}
           {!loading && !error && items.length === 0 && (
             <p className="text-sm text-gray-500 dark:text-gray-400">
-              Belum ada gambar yang pernah diunggah.
+              {t("Belum ada gambar yang pernah diunggah.")}
             </p>
           )}
 

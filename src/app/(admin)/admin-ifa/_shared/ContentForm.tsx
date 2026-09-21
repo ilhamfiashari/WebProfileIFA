@@ -7,6 +7,8 @@ import TextArea from "@/components/form/input/TextArea";
 import Switch from "@/components/form/switch/Switch";
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
+import { useT } from "@/i18n/client";
+import { msg } from "@/i18n/translate";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -37,9 +39,9 @@ const EMPTY: ContentValues = {
 };
 
 const CATEGORY_SUGGESTIONS = [
-  "Hibah Prototype",
-  "Hibah Penelitian Dasar Pemula",
-  "Hibah Penelitian Fundamental Reguler",
+  msg("Hibah Prototype"),
+  msg("Hibah Penelitian Dasar Pemula"),
+  msg("Hibah Penelitian Fundamental Reguler"),
 ];
 
 function slugify(value: string): string {
@@ -59,6 +61,7 @@ export function ContentForm({
   initial?: Partial<ContentValues>;
   originalSlug?: string;
 }) {
+  const t = useT();
   const router = useRouter();
   const isEdit = Boolean(originalSlug);
   const [values, setValues] = useState<ContentValues>({ ...EMPTY, ...initial });
@@ -106,31 +109,36 @@ export function ContentForm({
 
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.message || "Failed to save");
+        throw new Error(t(data?.message || "Failed to save"));
       }
 
       router.push(`/admin-ifa/${kind}`);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save");
+      setError(err instanceof Error ? err.message : t("Failed to save"));
       setSubmitting(false);
     }
   };
 
   const handleDelete = async () => {
     if (!originalSlug) return;
-    if (!window.confirm(`Delete "${values.title || originalSlug}"? This cannot be undone.`)) return;
+    if (
+      !window.confirm(
+        t('Delete "{v}"? This cannot be undone.', { v: values.title || originalSlug }),
+      )
+    )
+      return;
 
     setDeleting(true);
     try {
       const res = await fetch(`/api/admin/${kind}/${encodeURIComponent(originalSlug)}`, {
         method: "DELETE",
       });
-      if (!res.ok) throw new Error("Failed to delete");
+      if (!res.ok) throw new Error(t("Failed to delete"));
       router.push(`/admin-ifa/${kind}`);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete");
+      setError(err instanceof Error ? err.message : t("Failed to delete"));
       setDeleting(false);
     }
   };
@@ -141,7 +149,7 @@ export function ContentForm({
       className="flex w-full max-w-2xl flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3"
     >
       <div>
-        <Label htmlFor="content-title">Title</Label>
+        <Label htmlFor="content-title">{t("Title")}</Label>
         <Input
           id="content-title"
           name="title"
@@ -151,7 +159,7 @@ export function ContentForm({
         />
       </div>
       <div>
-        <Label htmlFor="content-slug">Slug</Label>
+        <Label htmlFor="content-slug">{t("Slug")}</Label>
         <Input
           id="content-slug"
           name="slug"
@@ -160,21 +168,21 @@ export function ContentForm({
             setSlugTouched(true);
             set("slug", slugify(e.target.value));
           }}
-          hint="Used in the URL — changing it changes the published link."
+          hint={t("Used in the URL — changing it changes the published link.")}
           required
         />
       </div>
       <div>
-        <Label htmlFor="content-summary">Summary</Label>
+        <Label htmlFor="content-summary">{t("Summary")}</Label>
         <TextArea rows={2} value={values.summary} onChange={(value) => set("summary", value)} />
       </div>
       {kind === "posts" && (
         <div>
-          <Label htmlFor="content-tag">Tag</Label>
+          <Label htmlFor="content-tag">{t("Tag")}</Label>
           <Input
             id="content-tag"
             name="tag"
-            placeholder="e.g. Update"
+            placeholder={t("e.g. Update")}
             value={values.tag}
             onChange={(e) => set("tag", e.target.value)}
           />
@@ -183,52 +191,54 @@ export function ContentForm({
       {kind === "projects" && (
         <>
           <div>
-            <Label htmlFor="content-link">External link</Label>
+            <Label htmlFor="content-link">{t("External link")}</Label>
             <Input
               id="content-link"
               name="link"
-              placeholder="https://…"
+              placeholder={t("https://…")}
               value={values.link}
               onChange={(e) => set("link", e.target.value)}
             />
           </div>
           <div>
-            <Label htmlFor="content-category">Category</Label>
+            <Label htmlFor="content-category">{t("Category")}</Label>
             <Input
               id="content-category"
               name="category"
-              placeholder="e.g. Hibah Prototype"
+              placeholder={t("e.g. Hibah Prototype")}
               value={values.category}
               onChange={(e) => set("category", e.target.value)}
-              hint={`Used to filter projects on the public site. Free text — e.g. ${CATEGORY_SUGGESTIONS.join(", ")}.`}
+              hint={t("Used to filter projects on the public site. Free text — e.g. {v}.", {
+                v: CATEGORY_SUGGESTIONS.join(", "),
+              })}
             />
           </div>
         </>
       )}
       <ImageUploadField
         id="content-image"
-        label="Cover image"
+        label={t("Cover image")}
         value={values.image}
         onChange={(url) => set("image", url)}
       />
       <div>
-        <Label htmlFor="content-body">Content (Markdown)</Label>
+        <Label htmlFor="content-body">{t("Content (Markdown)")}</Label>
         <TextArea rows={14} value={values.content} onChange={(value) => set("content", value)} />
       </div>
 
       <Switch
         key={isEdit ? originalSlug : "new"}
-        label={values.published ? "Published" : "Draft"}
+        label={values.published ? t("Published") : t("Draft")}
         defaultChecked={values.published}
         onChange={(checked) => set("published", checked)}
       />
 
-      {error && <Alert variant="error" title="Something went wrong" message={error} />}
+      {error && <Alert variant="error" title={t("Something went wrong")} message={error} />}
 
       <div className="flex items-center justify-between gap-3">
         <div className="flex gap-3">
           <Button type="submit" size="sm" loading={submitting}>
-            {isEdit ? "Save changes" : "Create"}
+            {isEdit ? t("Save changes") : t("Create")}
           </Button>
           <Button
             type="button"
@@ -236,7 +246,7 @@ export function ContentForm({
             size="sm"
             onClick={() => router.push(`/admin-ifa/${kind}`)}
           >
-            Cancel
+            {t("Cancel")}
           </Button>
         </div>
         {isEdit && (
@@ -247,7 +257,7 @@ export function ContentForm({
             onClick={handleDelete}
             loading={deleting}
           >
-            Delete
+            {t("Delete")}
           </Button>
         )}
       </div>

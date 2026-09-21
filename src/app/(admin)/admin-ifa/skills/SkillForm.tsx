@@ -6,6 +6,7 @@ import TextArea from "@/components/form/input/TextArea";
 import Switch from "@/components/form/switch/Switch";
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
+import { useT } from "@/i18n/client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -33,6 +34,7 @@ const ICON_HINT =
   "shield, cpu, javascript, typescript, nextjs, nestjs, flutter, dart, vite, bootstrap, gmail, linkedin, instagram, threads, gitHub, star";
 
 export function SkillForm({ id, initial }: { id?: string; initial?: Partial<Values> }) {
+  const t = useT();
   const router = useRouter();
   const isEdit = Boolean(id);
   const [values, setValues] = useState<Values>({ ...EMPTY, ...initial });
@@ -68,20 +70,21 @@ export function SkillForm({ id, initial }: { id?: string; initial?: Partial<Valu
 
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.message || "Failed to save");
+        throw new Error(t(data?.message || "Failed to save"));
       }
 
       router.push("/admin-ifa/skills");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save");
+      setError(err instanceof Error ? err.message : t("Failed to save"));
       setSubmitting(false);
     }
   };
 
   const handleDelete = async () => {
     if (!id) return;
-    if (!window.confirm(`Delete "${values.name}"? This cannot be undone.`)) return;
+    if (!window.confirm(t('Delete "{name}"? This cannot be undone.', { name: values.name })))
+      return;
 
     setDeleting(true);
     try {
@@ -90,7 +93,7 @@ export function SkillForm({ id, initial }: { id?: string; initial?: Partial<Valu
       router.push("/admin-ifa/skills");
       router.refresh();
     } catch {
-      setError("Failed to delete. Please try again.");
+      setError(t("Failed to delete. Please try again."));
       setDeleting(false);
     }
   };
@@ -101,7 +104,7 @@ export function SkillForm({ id, initial }: { id?: string; initial?: Partial<Valu
       className="flex w-full max-w-2xl flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3"
     >
       <div>
-        <Label htmlFor="name">Name</Label>
+        <Label htmlFor="name">{t("Name")}</Label>
         <Input
           id="name"
           value={values.name}
@@ -110,7 +113,7 @@ export function SkillForm({ id, initial }: { id?: string; initial?: Partial<Valu
         />
       </div>
       <div>
-        <Label htmlFor="description">Description</Label>
+        <Label htmlFor="description">{t("Description")}</Label>
         <TextArea
           rows={3}
           value={values.description}
@@ -118,22 +121,22 @@ export function SkillForm({ id, initial }: { id?: string; initial?: Partial<Valu
         />
       </div>
       <div>
-        <Label htmlFor="details">Detailed capabilities (one per line)</Label>
+        <Label htmlFor="details">{t("Detailed capabilities (one per line)")}</Label>
         <TextArea rows={8} value={values.details} onChange={(value) => set("details", value)} />
       </div>
       <div>
-        <Label htmlFor="icon">Icon key</Label>
+        <Label htmlFor="icon">{t("Icon key")}</Label>
         <Input
           id="icon"
-          placeholder="e.g. nextjs"
+          placeholder={t("e.g. nextjs")}
           value={values.icon}
           onChange={(e) => set("icon", e.target.value)}
-          hint={`Valid keys: ${ICON_HINT}`}
+          hint={t("Valid keys: {ICON_HINT}", { ICON_HINT })}
           required
         />
       </div>
       <div>
-        <Label htmlFor="rating">Rating (1–5)</Label>
+        <Label htmlFor="rating">{t("Rating (1–5)")}</Label>
         <Input
           id="rating"
           type="number"
@@ -144,29 +147,31 @@ export function SkillForm({ id, initial }: { id?: string; initial?: Partial<Valu
         />
       </div>
       <div>
-        <Label htmlFor="order">Display order</Label>
+        <Label htmlFor="order">{t("Display order")}</Label>
         <Input
           id="order"
           type="number"
           value={values.order}
           onChange={(e) => set("order", e.target.value)}
-          hint="Lower numbers appear first (skills are also sorted by rating on the public site)."
+          hint={t(
+            "Lower numbers appear first (skills are also sorted by rating on the public site).",
+          )}
         />
       </div>
 
       <Switch
         key={isEdit ? id : "new"}
-        label={values.published ? "Published" : "Draft"}
+        label={values.published ? t("Published") : t("Draft")}
         defaultChecked={values.published}
         onChange={(checked) => set("published", checked)}
       />
 
-      {error && <Alert variant="error" title="Something went wrong" message={error} />}
+      {error && <Alert variant="error" title={t("Something went wrong")} message={error} />}
 
       <div className="flex items-center justify-between gap-3">
         <div className="flex gap-3">
           <Button type="submit" size="sm" loading={submitting}>
-            {isEdit ? "Save changes" : "Create"}
+            {isEdit ? t("Save changes") : t("Create")}
           </Button>
           <Button
             type="button"
@@ -174,7 +179,7 @@ export function SkillForm({ id, initial }: { id?: string; initial?: Partial<Valu
             size="sm"
             onClick={() => router.push("/admin-ifa/skills")}
           >
-            Cancel
+            {t("Cancel")}
           </Button>
         </div>
         {isEdit && (
@@ -185,7 +190,7 @@ export function SkillForm({ id, initial }: { id?: string; initial?: Partial<Valu
             onClick={handleDelete}
             loading={deleting}
           >
-            Delete
+            {t("Delete")}
           </Button>
         )}
       </div>

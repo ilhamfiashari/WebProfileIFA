@@ -1,10 +1,12 @@
-import { notFound } from "next/navigation";
-import { getAdminToken } from "@/lib/adminAuth";
+import { getT } from "@/i18n/server";
 import { getExperienceAny } from "@/lib/adminApi";
-import { ExperienceForm } from "../../ExperienceForm";
+import { getAdminToken } from "@/lib/adminAuth";
+import { notFound } from "next/navigation";
 import { TranslationEditor } from "../../../_shared/TranslationEditor";
+import { ExperienceForm } from "../../ExperienceForm";
 
 export default async function EditExperiencePage({ params }: { params: Promise<{ id: string }> }) {
+  const { t } = await getT();
   const { id } = await params;
   const token = await getAdminToken();
   const item = await getExperienceAny(token!, id);
@@ -13,7 +15,9 @@ export default async function EditExperiencePage({ params }: { params: Promise<{
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">Edit experience</h1>
+      <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
+        {t("Edit experience")}
+      </h1>
       <ExperienceForm
         id={item.id}
         initial={{

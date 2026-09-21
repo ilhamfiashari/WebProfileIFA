@@ -1,14 +1,17 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { TrashBinIcon } from "@/icons";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { useLocale, useT } from "@/i18n/client";
+import { type Locale, intlTag } from "@/i18n/config";
+import { msg } from "@/i18n/translate";
+import { TrashBinIcon } from "@/icons";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import {
+  type AdminSortOption,
   AdminTableEmptyRow,
   AdminTablePagination,
   AdminTableToolbar,
-  type AdminSortOption,
   useAdminTable,
 } from "../_shared/AdminTableTools";
 
@@ -23,28 +26,30 @@ type Message = {
 const SORTS: AdminSortOption<Message>[] = [
   {
     value: "newest",
-    label: "Pesan terbaru",
+    label: msg("Pesan terbaru"),
     compare: (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   },
   {
     value: "oldest",
-    label: "Pesan terlama",
+    label: msg("Pesan terlama"),
     compare: (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
   },
   {
     value: "name-asc",
-    label: "Nama A–Z",
-    compare: (a, b) => a.name.localeCompare(b.name, "id-ID"),
+    label: msg("Nama A–Z"),
+    compare: (a, b) => a.name.localeCompare(b.name, "id"),
   },
   {
     value: "name-desc",
-    label: "Nama Z–A",
-    compare: (a, b) => b.name.localeCompare(a.name, "id-ID"),
+    label: msg("Nama Z–A"),
+    compare: (a, b) => b.name.localeCompare(a.name, "id"),
   },
 ];
 const messageSearchText = (item: Message) => [item.name, item.email, item.message].join(" ");
 
 export function MessagesList({ messages }: { messages: Message[] }) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
   const table = useAdminTable({
@@ -55,7 +60,7 @@ export function MessagesList({ messages }: { messages: Message[] }) {
   });
 
   const handleDelete = async (message: Message) => {
-    if (!window.confirm(`Delete message from ${message.name}?`)) return;
+    if (!window.confirm(t("Delete message from {name}?", { name: message.name }))) return;
     setBusyId(message.id);
     try {
       const res = await fetch(`/api/admin/messages/${encodeURIComponent(message.id)}`, {
@@ -64,7 +69,7 @@ export function MessagesList({ messages }: { messages: Message[] }) {
       if (!res.ok) throw new Error();
       router.refresh();
     } catch {
-      window.alert("Failed to delete. Please try again.");
+      window.alert(t("Failed to delete. Please try again."));
     } finally {
       setBusyId(null);
     }
@@ -72,22 +77,22 @@ export function MessagesList({ messages }: { messages: Message[] }) {
 
   return (
     <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
-      <AdminTableToolbar state={table} sortOptions={SORTS} placeholder="Cari pesan..." />
+      <AdminTableToolbar state={table} sortOptions={SORTS} placeholder={t("Cari pesan...")} />
       <div className="overflow-x-auto">
         <Table>
           <TableHeader className="border-b border-gray-100 dark:border-gray-800">
             <TableRow>
               <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                Pengirim
+                {t("Pengirim")}
               </TableCell>
               <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                Pesan
+                {t("Pesan")}
               </TableCell>
               <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                Waktu
+                {t("Waktu")}
               </TableCell>
               <TableCell isHeader className="px-5 py-3">
-                <span className="sr-only">Aksi</span>
+                <span className="sr-only">{t("Aksi")}</span>
               </TableCell>
             </TableRow>
           </TableHeader>
@@ -107,7 +112,9 @@ export function MessagesList({ messages }: { messages: Message[] }) {
                   <p className="whitespace-pre-wrap">{message.message}</p>
                 </TableCell>
                 <TableCell className="whitespace-nowrap px-5 py-4 text-xs text-gray-500">
-                  {new Date(message.createdAt).toLocaleString("id-ID")}
+                  {new Date(message.createdAt).toLocaleString(intlTag(locale), {
+                    timeZone: "Asia/Jakarta",
+                  })}
                 </TableCell>
                 <TableCell className="px-5 py-4">
                   <button
@@ -115,7 +122,7 @@ export function MessagesList({ messages }: { messages: Message[] }) {
                     onClick={() => handleDelete(message)}
                     disabled={busyId === message.id}
                     className="ml-auto flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-error-50 hover:text-error-500 disabled:opacity-50"
-                    title="Hapus"
+                    title={t("Hapus")}
                   >
                     <TrashBinIcon className="size-4" />
                   </button>

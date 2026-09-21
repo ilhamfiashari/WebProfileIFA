@@ -1,27 +1,31 @@
 "use client";
 
+import { useLocale, useT } from "@/i18n/client";
+import { type Locale, intlTag } from "@/i18n/config";
 import type { AdminPerwalianRequest } from "@/lib/adminApi";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export function PerwalianRequestList({ items }: { items: AdminPerwalianRequest[] }) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   const decide = async (id: string, action: "approve" | "reject") => {
-    if (action === "reject" && !window.confirm("Tolak pengajuan perwalian ini?")) return;
+    if (action === "reject" && !window.confirm(t("Tolak pengajuan perwalian ini?"))) return;
     setBusy(id);
     setError("");
     try {
       const res = await fetch(`/api/admin/perwalian/requests/${id}/${action}`, { method: "POST" });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.message || "Gagal memproses pengajuan.");
+        throw new Error(t(data?.message || "Gagal memproses pengajuan."));
       }
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Gagal memproses pengajuan.");
+      setError(caught instanceof Error ? caught.message : t("Gagal memproses pengajuan."));
       setBusy(null);
     }
   };
@@ -31,7 +35,7 @@ export function PerwalianRequestList({ items }: { items: AdminPerwalianRequest[]
       {error && <p className="text-sm text-error-500">{error}</p>}
       {items.length === 0 && (
         <p className="rounded-2xl border border-gray-200 bg-white px-5 py-14 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-white/3">
-          Belum ada pengajuan perwalian.
+          {t("Belum ada pengajuan perwalian.")}
         </p>
       )}
       {items.map((item) => (
@@ -44,12 +48,14 @@ export function PerwalianRequestList({ items }: { items: AdminPerwalianRequest[]
               {item.nim} <span className="font-normal text-gray-500">· {item.email}</span>
             </p>
             <p className="mt-1 text-sm text-gray-500">
-              Angkatan {item.angkatan} · {item.sks == null ? "SKS belum diisi" : `${item.sks} SKS`}
+              {t("Angkatan {year}", { year: item.angkatan })} ·{" "}
+              {item.sks == null ? t("SKS belum diisi") : t("{sks} SKS", { sks: item.sks })}
             </p>
             <p className="mt-1 text-xs text-gray-400">
-              {new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" }).format(
-                new Date(item.createdAt),
-              )}
+              {new Intl.DateTimeFormat(intlTag(locale), {
+                dateStyle: "medium",
+                timeStyle: "short",
+              }).format(new Date(item.createdAt))}
             </p>
           </div>
           {item.status === "Pending" ? (
@@ -60,7 +66,7 @@ export function PerwalianRequestList({ items }: { items: AdminPerwalianRequest[]
                 disabled={busy === item.id}
                 className="rounded-lg bg-brand-500 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
               >
-                {busy === item.id ? "Memproses…" : "Setujui"}
+                {busy === item.id ? t("Memproses…") : t("Setujui")}
               </button>
               <button
                 type="button"
@@ -68,14 +74,14 @@ export function PerwalianRequestList({ items }: { items: AdminPerwalianRequest[]
                 disabled={busy === item.id}
                 className="rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-600 dark:border-gray-700 dark:text-gray-300"
               >
-                Tolak
+                {t("Tolak")}
               </button>
             </div>
           ) : (
             <span
               className={`rounded-full px-3 py-1 text-xs font-semibold ${item.status === "Approved" ? "bg-success-50 text-success-600" : "bg-error-50 text-error-500"}`}
             >
-              {item.status === "Approved" ? "Disetujui" : "Ditolak"}
+              {item.status === "Approved" ? t("Disetujui") : t("Ditolak")}
             </span>
           )}
         </article>

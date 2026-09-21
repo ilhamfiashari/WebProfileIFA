@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/client";
 import { X } from "lucide-react";
 import { useState } from "react";
 
@@ -14,6 +15,7 @@ export default function TagInput({
   onChange: (value: string[]) => void;
   placeholder?: string;
 }) {
+  const t = useT();
   const [draft, setDraft] = useState("");
 
   const commit = () => {
@@ -43,7 +45,7 @@ export default function TagInput({
           <button
             type="button"
             onClick={() => onChange(value.filter((t) => t !== tag))}
-            aria-label={`Hapus tag ${tag}`}
+            aria-label={t("Hapus tag {tag}", { tag })}
             className="text-brand-400 hover:text-brand-600"
           >
             <X className="h-3 w-3" />

@@ -3,6 +3,7 @@
 import Input from "@/components/form/input/InputField";
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
+import { useT } from "@/i18n/client";
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 import { useEffect, useState } from "react";
 import { AdminApiError, adminFetch, errorMessage } from "../_lib/admin-fetch";
@@ -20,6 +21,7 @@ type Props = {
  * login or only unlocks sensitive changes; this just gathers the proof.
  */
 export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
@@ -43,7 +45,7 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
       if (caught instanceof AdminApiError && caught.retryAfterSeconds) {
         setCooldown(caught.retryAfterSeconds);
       }
-      setError(errorMessage(caught));
+      setError(t(errorMessage(caught)));
     } finally {
       setBusy(false);
     }
@@ -57,7 +59,7 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
       await adminFetch("/api/admin/mfa/otp/verify", { method: "POST", body: { code } });
       onVerified();
     } catch (caught) {
-      setError(errorMessage(caught));
+      setError(t(errorMessage(caught)));
       setCode("");
       setBusy(false);
     }
@@ -74,7 +76,7 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
       await adminFetch("/api/admin/mfa/passkey/verify", { method: "POST", body: { response } });
       onVerified();
     } catch (caught) {
-      setError(errorMessage(caught, "Passkey verification failed."));
+      setError(t(errorMessage(caught, "Passkey verification failed.")));
       setBusy(false);
     }
   };
@@ -84,16 +86,16 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
     return (
       <div className="flex flex-col gap-4">
         <p className="text-sm text-gray-500 dark:text-gray-400">
-          Use Face ID, your fingerprint, or your device PIN with the passkey you registered.
+          {t("Use Face ID, your fingerprint, or your device PIN with the passkey you registered.")}
         </p>
         {!supported && (
           <Alert
             variant="error"
-            title="Not supported"
-            message="This browser doesn't support passkeys."
+            title={t("Not supported")}
+            message={t("This browser doesn't support passkeys.")}
           />
         )}
-        {error && <Alert variant="error" title="Couldn't verify" message={error} />}
+        {error && <Alert variant="error" title={t("Couldn't verify")} message={error} />}
         <Button
           className="w-full"
           size="sm"
@@ -101,7 +103,7 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
           loading={busy}
           disabled={!supported}
         >
-          Verify with passkey
+          {t("Verify with passkey")}
         </Button>
       </div>
     );
@@ -110,12 +112,11 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-gray-500 dark:text-gray-400">
-        We'll send a 6-digit code to{" "}
-        <span className="font-medium text-gray-800 dark:text-white">{maskedEmail}</span>.
+        {t("We'll send a 6-digit code to {email}.", { email: maskedEmail })}
       </p>
       {!sent ? (
         <>
-          {error && <Alert variant="error" title="Couldn't send code" message={error} />}
+          {error && <Alert variant="error" title={t("Couldn't send code")} message={error} />}
           <Button
             className="w-full"
             size="sm"
@@ -123,7 +124,7 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
             loading={busy}
             disabled={cooldown > 0}
           >
-            {cooldown > 0 ? `Wait ${cooldown}s` : "Send code"}
+            {cooldown > 0 ? t("Wait {cooldown}s", { cooldown }) : t("Send code")}
           </Button>
         </>
       ) : (
@@ -134,10 +135,10 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
             value={code}
             onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
             autoComplete="one-time-code"
-            placeholder="6-digit code"
+            placeholder={t("6-digit code")}
             required
           />
-          {error && <Alert variant="error" title="Couldn't verify" message={error} />}
+          {error && <Alert variant="error" title={t("Couldn't verify")} message={error} />}
           <Button
             type="submit"
             className="w-full"
@@ -145,7 +146,7 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
             loading={busy}
             disabled={code.length !== 6}
           >
-            Verify
+            {t("Verify")}
           </Button>
           <button
             type="button"
@@ -153,7 +154,7 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
             disabled={busy || cooldown > 0}
             className="text-sm font-medium text-brand-500 hover:text-brand-600 disabled:cursor-not-allowed disabled:text-gray-400"
           >
-            {cooldown > 0 ? `Resend code (${cooldown})` : "Resend code"}
+            {cooldown > 0 ? t("Resend code ({cooldown})", { cooldown }) : t("Resend code")}
           </button>
         </form>
       )}

@@ -1,36 +1,38 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import Badge from "@/components/ui/badge/Badge";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { useT } from "@/i18n/client";
+import { msg } from "@/i18n/translate";
 import { PencilIcon, TrashBinIcon } from "@/icons";
 import type { AdminSkill } from "@/lib/adminApi";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import {
+  type AdminSortOption,
   AdminTableEmptyRow,
   AdminTablePagination,
   AdminTableToolbar,
-  type AdminSortOption,
   useAdminTable,
 } from "../_shared/AdminTableTools";
 
 const SORTS: AdminSortOption<AdminSkill>[] = [
-  { value: "order", label: "Urutan tampilan", compare: (a, b) => a.order - b.order },
+  { value: "order", label: msg("Urutan tampilan"), compare: (a, b) => a.order - b.order },
   {
     value: "name-asc",
-    label: "Nama A–Z",
-    compare: (a, b) => a.name.localeCompare(b.name, "id-ID"),
+    label: msg("Nama A–Z"),
+    compare: (a, b) => a.name.localeCompare(b.name, "id"),
   },
   {
     value: "name-desc",
-    label: "Nama Z–A",
-    compare: (a, b) => b.name.localeCompare(a.name, "id-ID"),
+    label: msg("Nama Z–A"),
+    compare: (a, b) => b.name.localeCompare(a.name, "id"),
   },
-  { value: "rating", label: "Rating tertinggi", compare: (a, b) => b.rating - a.rating },
+  { value: "rating", label: msg("Rating tertinggi"), compare: (a, b) => b.rating - a.rating },
   {
     value: "published",
-    label: "Tayang dahulu",
+    label: msg("Tayang dahulu"),
     compare: (a, b) => Number(b.published) - Number(a.published),
   },
 ];
@@ -38,6 +40,7 @@ const skillSearchText = (item: AdminSkill) =>
   [item.name, item.description, item.details, item.icon].join(" ");
 
 export function SkillTable({ items }: { items: AdminSkill[] }) {
+  const t = useT();
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
   const table = useAdminTable({
@@ -48,7 +51,7 @@ export function SkillTable({ items }: { items: AdminSkill[] }) {
   });
 
   const handleDelete = async (item: AdminSkill) => {
-    if (!window.confirm(`Delete "${item.name}"? This cannot be undone.`)) return;
+    if (!window.confirm(t('Delete "{name}"? This cannot be undone.', { name: item.name }))) return;
     setBusyId(item.id);
     try {
       const res = await fetch(`/api/admin/skills/${encodeURIComponent(item.id)}`, {
@@ -57,7 +60,7 @@ export function SkillTable({ items }: { items: AdminSkill[] }) {
       if (!res.ok) throw new Error();
       router.refresh();
     } catch {
-      window.alert("Failed to delete. Please try again.");
+      window.alert(t("Failed to delete. Please try again."));
     } finally {
       setBusyId(null);
     }
@@ -65,7 +68,7 @@ export function SkillTable({ items }: { items: AdminSkill[] }) {
 
   return (
     <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
-      <AdminTableToolbar state={table} sortOptions={SORTS} placeholder="Cari interest..." />
+      <AdminTableToolbar state={table} sortOptions={SORTS} placeholder={t("Cari interest...")} />
       <div className="overflow-x-auto">
         <Table>
           <TableHeader className="border-b border-gray-100 dark:border-gray-800">
@@ -74,22 +77,22 @@ export function SkillTable({ items }: { items: AdminSkill[] }) {
                 isHeader
                 className="px-5 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400"
               >
-                Name
+                {t("Name")}
               </TableCell>
               <TableCell
                 isHeader
                 className="px-5 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400"
               >
-                Rating
+                {t("Rating")}
               </TableCell>
               <TableCell
                 isHeader
                 className="px-5 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400"
               >
-                Status
+                {t("Status")}
               </TableCell>
               <TableCell isHeader className="px-5 py-3">
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t("Actions")}</span>
               </TableCell>
             </TableRow>
           </TableHeader>
@@ -110,7 +113,7 @@ export function SkillTable({ items }: { items: AdminSkill[] }) {
                 </TableCell>
                 <TableCell className="px-5 py-4">
                   <Badge size="sm" color={item.published ? "success" : "warning"}>
-                    {item.published ? "Published" : "Draft"}
+                    {item.published ? t("Published") : t("Draft")}
                   </Badge>
                 </TableCell>
                 <TableCell className="px-5 py-4">
@@ -118,7 +121,7 @@ export function SkillTable({ items }: { items: AdminSkill[] }) {
                     <Link
                       href={`/admin-ifa/skills/${encodeURIComponent(item.id)}/edit`}
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5"
-                      title="Edit"
+                      title={t("Edit")}
                     >
                       <PencilIcon className="size-4" />
                     </Link>
@@ -127,7 +130,7 @@ export function SkillTable({ items }: { items: AdminSkill[] }) {
                       onClick={() => handleDelete(item)}
                       disabled={busyId === item.id}
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-error-50 hover:text-error-500 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-error-500/10"
-                      title="Delete"
+                      title={t("Delete")}
                     >
                       <TrashBinIcon className="size-4" />
                     </button>

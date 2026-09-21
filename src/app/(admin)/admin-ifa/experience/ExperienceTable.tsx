@@ -1,40 +1,42 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import Badge from "@/components/ui/badge/Badge";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { useT } from "@/i18n/client";
+import { msg } from "@/i18n/translate";
 import { PencilIcon, TrashBinIcon } from "@/icons";
 import type { AdminExperience } from "@/lib/adminApi";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import {
+  type AdminSortOption,
   AdminTableEmptyRow,
   AdminTablePagination,
   AdminTableToolbar,
-  type AdminSortOption,
   useAdminTable,
 } from "../_shared/AdminTableTools";
 
 const SORTS: AdminSortOption<AdminExperience>[] = [
-  { value: "order", label: "Urutan tampilan", compare: (a, b) => a.order - b.order },
+  { value: "order", label: msg("Urutan tampilan"), compare: (a, b) => a.order - b.order },
   {
     value: "position-asc",
-    label: "Posisi A–Z",
-    compare: (a, b) => a.position.localeCompare(b.position, "id-ID"),
+    label: msg("Posisi A–Z"),
+    compare: (a, b) => a.position.localeCompare(b.position, "id"),
   },
   {
     value: "position-desc",
-    label: "Posisi Z–A",
-    compare: (a, b) => b.position.localeCompare(a.position, "id-ID"),
+    label: msg("Posisi Z–A"),
+    compare: (a, b) => b.position.localeCompare(a.position, "id"),
   },
   {
     value: "newest",
-    label: "Terbaru",
+    label: msg("Terbaru"),
     compare: (a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime(),
   },
   {
     value: "published",
-    label: "Tayang dahulu",
+    label: msg("Tayang dahulu"),
     compare: (a, b) => Number(b.published) - Number(a.published),
   },
 ];
@@ -42,6 +44,7 @@ const experienceSearchText = (item: AdminExperience) =>
   [item.position, item.company, item.location, item.description, item.skills].join(" ");
 
 export function ExperienceTable({ items }: { items: AdminExperience[] }) {
+  const t = useT();
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
   const table = useAdminTable({
@@ -52,7 +55,10 @@ export function ExperienceTable({ items }: { items: AdminExperience[] }) {
   });
 
   const handleDelete = async (item: AdminExperience) => {
-    if (!window.confirm(`Delete "${item.position}"? This cannot be undone.`)) return;
+    if (
+      !window.confirm(t('Delete "{position}"? This cannot be undone.', { position: item.position }))
+    )
+      return;
     setBusyId(item.id);
     try {
       const res = await fetch(`/api/admin/experience/${encodeURIComponent(item.id)}`, {
@@ -61,7 +67,7 @@ export function ExperienceTable({ items }: { items: AdminExperience[] }) {
       if (!res.ok) throw new Error();
       router.refresh();
     } catch {
-      window.alert("Failed to delete. Please try again.");
+      window.alert(t("Failed to delete. Please try again."));
     } finally {
       setBusyId(null);
     }
@@ -69,7 +75,7 @@ export function ExperienceTable({ items }: { items: AdminExperience[] }) {
 
   return (
     <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
-      <AdminTableToolbar state={table} sortOptions={SORTS} placeholder="Cari pengalaman..." />
+      <AdminTableToolbar state={table} sortOptions={SORTS} placeholder={t("Cari pengalaman...")} />
       <div className="overflow-x-auto">
         <Table>
           <TableHeader className="border-b border-gray-100 dark:border-gray-800">
@@ -78,16 +84,16 @@ export function ExperienceTable({ items }: { items: AdminExperience[] }) {
                 isHeader
                 className="px-5 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400"
               >
-                Position
+                {t("Position")}
               </TableCell>
               <TableCell
                 isHeader
                 className="px-5 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400"
               >
-                Status
+                {t("Status")}
               </TableCell>
               <TableCell isHeader className="px-5 py-3">
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t("Actions")}</span>
               </TableCell>
             </TableRow>
           </TableHeader>
@@ -105,7 +111,7 @@ export function ExperienceTable({ items }: { items: AdminExperience[] }) {
                 </TableCell>
                 <TableCell className="px-5 py-4">
                   <Badge size="sm" color={item.published ? "success" : "warning"}>
-                    {item.published ? "Published" : "Draft"}
+                    {item.published ? t("Published") : t("Draft")}
                   </Badge>
                 </TableCell>
                 <TableCell className="px-5 py-4">
@@ -113,7 +119,7 @@ export function ExperienceTable({ items }: { items: AdminExperience[] }) {
                     <Link
                       href={`/admin-ifa/experience/${encodeURIComponent(item.id)}/edit`}
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5"
-                      title="Edit"
+                      title={t("Edit")}
                     >
                       <PencilIcon className="size-4" />
                     </Link>
@@ -122,7 +128,7 @@ export function ExperienceTable({ items }: { items: AdminExperience[] }) {
                       onClick={() => handleDelete(item)}
                       disabled={busyId === item.id}
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-error-50 hover:text-error-500 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-error-500/10"
-                      title="Delete"
+                      title={t("Delete")}
                     >
                       <TrashBinIcon className="size-4" />
                     </button>

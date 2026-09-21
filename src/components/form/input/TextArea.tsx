@@ -1,4 +1,6 @@
-import React from "react";
+"use client";
+import { useT } from "@/i18n/client";
+import type React from "react";
 
 interface TextareaProps {
   id?: string; // So a <Label htmlFor> can point at it
@@ -14,7 +16,7 @@ interface TextareaProps {
 
 const TextArea: React.FC<TextareaProps> = ({
   id,
-  placeholder = "Enter your message", // Default placeholder
+  placeholder, // Placeholder text
   rows = 3, // Default number of rows
   value = "", // Default value
   onChange, // Callback for changes
@@ -23,6 +25,7 @@ const TextArea: React.FC<TextareaProps> = ({
   error = false, // Error state
   hint = "", // Default hint text
 }) => {
+  const t = useT();
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     if (onChange) {
       onChange(e.target.value);
@@ -43,7 +46,7 @@ const TextArea: React.FC<TextareaProps> = ({
     <div className="relative">
       <textarea
         id={id}
-        placeholder={placeholder}
+        placeholder={placeholder ?? t("Enter your message")}
         rows={rows}
         value={value}
         onChange={handleChange}

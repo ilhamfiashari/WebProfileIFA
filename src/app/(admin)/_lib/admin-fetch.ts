@@ -1,3 +1,4 @@
+import { msg } from "@/i18n/translate";
 export class AdminApiError extends Error {
   status: number;
   code?: string;
@@ -18,15 +19,15 @@ export function isStepUpRequired(error: unknown): boolean {
 
 export function errorMessage(
   error: unknown,
-  fallback = "Something went wrong. Try again.",
+  fallback = msg("Something went wrong. Try again."),
 ): string {
   if (error instanceof AdminApiError) return error.message;
   // Cancelling the browser's own passkey prompt isn't worth shouting about.
   if (error instanceof Error && error.name === "NotAllowedError") {
-    return "Verification was cancelled or timed out. Try again.";
+    return msg("Verification was cancelled or timed out. Try again.");
   }
   if (error instanceof Error && error.name === "InvalidStateError") {
-    return "This device is already registered as a passkey.";
+    return msg("This device is already registered as a passkey.");
   }
   return fallback;
 }
@@ -44,12 +45,12 @@ export async function adminFetch<T = unknown>(
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     });
   } catch {
-    throw new AdminApiError("Could not reach the server.", 0);
+    throw new AdminApiError(msg("Could not reach the server."), 0);
   }
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     throw new AdminApiError(
-      typeof data?.message === "string" ? data.message : "Request failed.",
+      typeof data?.message === "string" ? data.message : msg("Request failed."),
       response.status,
       typeof data?.code === "string" ? data.code : undefined,
       typeof data?.retryAfterSeconds === "number" ? data.retryAfterSeconds : undefined,

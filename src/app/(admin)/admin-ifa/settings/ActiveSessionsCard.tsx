@@ -1,6 +1,7 @@
 "use client";
 
 import Button from "@/components/ui/button/Button";
+import { useT } from "@/i18n/client";
 import { Laptop, Smartphone } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -10,6 +11,7 @@ import type { AdminSessionItem } from "./types";
 export type SessionView = AdminSessionItem & { createdLabel: string; lastSeenLabel: string };
 
 export function ActiveSessionsList({ sessions }: { sessions: SessionView[] }) {
+  const t = useT();
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -23,7 +25,7 @@ export function ActiveSessionsList({ sessions }: { sessions: SessionView[] }) {
       await action();
       router.refresh();
     } catch (caught) {
-      setError(errorMessage(caught));
+      setError(t(errorMessage(caught)));
     } finally {
       setBusyId(null);
     }
@@ -39,18 +41,18 @@ export function ActiveSessionsList({ sessions }: { sessions: SessionView[] }) {
               <Icon className="h-6 w-6 shrink-0 text-gray-500 dark:text-gray-400" aria-hidden />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-                  {session.browser} on {session.os}
+                  {t("{browser} on {os}", { browser: session.browser, os: session.os })}
                 </p>
                 <p className="text-xs text-gray-500 dark:text-gray-400">
                   {session.ipAddress ? `${session.ipAddress} · ` : ""}
                   {session.current
-                    ? `Signed in ${session.createdLabel}`
-                    : `Last active ${session.lastSeenLabel}`}
+                    ? t("Signed in {createdLabel}", { createdLabel: session.createdLabel })
+                    : t("Last active {lastSeenLabel}", { lastSeenLabel: session.lastSeenLabel })}
                 </p>
               </div>
               {session.current ? (
                 <span className="rounded-full bg-success-50 px-2.5 py-0.5 text-xs font-medium text-success-600 dark:bg-success-500/15 dark:text-success-500">
-                  Active now
+                  {t("Active now")}
                 </span>
               ) : (
                 <button
@@ -65,7 +67,7 @@ export function ActiveSessionsList({ sessions }: { sessions: SessionView[] }) {
                   }
                   className="text-xs font-medium text-error-600 hover:underline disabled:opacity-50"
                 >
-                  {busyId === session.id ? "Signing out…" : "Sign out"}
+                  {busyId === session.id ? t("Signing out…") : t("Sign out")}
                 </button>
               )}
             </li>
@@ -87,13 +89,13 @@ export function ActiveSessionsList({ sessions }: { sessions: SessionView[] }) {
             loading={busyId === "all"}
             disabled={busyId !== null}
             onClick={() => {
-              if (!window.confirm("Sign out from all other sessions?")) return;
+              if (!window.confirm(t("Sign out from all other sessions?"))) return;
               void act("all", () =>
                 adminFetch("/api/admin/security/sessions/revoke-others", { method: "POST" }),
               );
             }}
           >
-            Sign out all other sessions
+            {t("Sign out all other sessions")}
           </Button>
         </div>
       )}

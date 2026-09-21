@@ -1,18 +1,20 @@
 "use client";
 
+import { useT } from "@/i18n/client";
 import {
+  Laptop,
+  type LucideIcon,
   Moon,
   Music,
   Palette,
   Scroll,
   Sparkles,
   SunMedium,
-  Laptop,
   Zap,
-  type LucideIcon,
 } from "lucide-react";
-import React, { useState } from "react";
-import { ADMIN_THEMES, useTheme, type AdminTheme } from "../../context/ThemeContext";
+import type React from "react";
+import { useState } from "react";
+import { ADMIN_THEMES, type AdminTheme, useTheme } from "../../context/ThemeContext";
 import { Dropdown } from "../ui/dropdown/Dropdown";
 import { DropdownItem } from "../ui/dropdown/DropdownItem";
 
@@ -41,6 +43,7 @@ const itemClassName =
 const activeItemClassName = "bg-brand-50 text-brand-500 dark:bg-brand-500/12 dark:text-brand-400";
 
 export const ThemeToggleButton: React.FC = () => {
+  const t = useT();
   const { theme, resolvedTheme, setTheme } = useTheme();
   const [isOpen, setIsOpen] = useState(false);
 
@@ -51,7 +54,7 @@ export const ThemeToggleButton: React.FC = () => {
       <button
         type="button"
         onClick={() => setIsOpen((v) => !v)}
-        aria-label="Ganti tema"
+        aria-label={t("Ganti tema")}
         className="dropdown-toggle flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-white"
       >
         <ActiveIcon className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.75} />
@@ -86,7 +89,7 @@ export const ThemeToggleButton: React.FC = () => {
             className={theme === "system" ? activeItemClassName : ""}
           >
             <Laptop className="h-4 w-4" strokeWidth={1.75} />
-            Sesuai perangkat
+            {t("Sesuai perangkat")}
           </DropdownItem>
         </div>
       </Dropdown>

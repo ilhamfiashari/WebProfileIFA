@@ -1,11 +1,12 @@
 "use client";
 
+import { useT } from "@/i18n/client";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import CharacterCount from "@tiptap/extension-character-count";
 import Image from "@tiptap/extension-image";
 import { TableKit } from "@tiptap/extension-table";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   Bold,
   ChevronDown,
@@ -66,12 +67,15 @@ export function RichTextEditor({
   value: string;
   onChange: (markdown: string) => void;
 }) {
+  const t = useT();
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
 
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      StarterKit.configure({ link: { openOnClick: false, autolink: true, defaultProtocol: "https" } }),
+      StarterKit.configure({
+        link: { openOnClick: false, autolink: true, defaultProtocol: "https" },
+      }),
       Image,
       TableKit.configure({ table: { resizable: false } }),
       CharacterCount,
@@ -109,16 +113,18 @@ export function RichTextEditor({
       editor.chain().focus().unsetLink().run();
       return;
     }
-    const url = window.prompt("URL tautan");
+    const url = window.prompt(t("URL tautan"));
     if (!url) return;
     editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
   };
 
   const insertYoutube = () => {
-    const url = window.prompt("URL video YouTube");
+    const url = window.prompt(t("URL video YouTube"));
     if (!url) return;
     if (!YOUTUBE_URL_RE.test(url)) {
-      window.alert("Masukkan URL YouTube yang valid (youtube.com/watch?v=... atau youtu.be/...).");
+      window.alert(
+        t("Masukkan URL YouTube yang valid (youtube.com/watch?v=... atau youtu.be/...)."),
+      );
       return;
     }
     editor
@@ -145,10 +151,10 @@ export function RichTextEditor({
               className="flex h-8 items-center gap-1 rounded-md px-2 text-sm text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5"
             >
               {editor.isActive("heading", { level: 2 })
-                ? "Heading 2"
+                ? t("Heading 2")
                 : editor.isActive("heading", { level: 3 })
-                  ? "Heading 3"
-                  : "Paragraph"}
+                  ? t("Heading 3")
+                  : t("Paragraph")}
               <ChevronDown className="h-3.5 w-3.5" />
             </button>
           </DropdownMenu.Trigger>
@@ -161,19 +167,19 @@ export function RichTextEditor({
                 onSelect={() => editor.chain().focus().setParagraph().run()}
                 className="cursor-pointer rounded-md px-3 py-1.5 text-sm text-gray-700 outline-hidden hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5"
               >
-                Paragraph
+                {t("Paragraph")}
               </DropdownMenu.Item>
               <DropdownMenu.Item
                 onSelect={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
                 className="cursor-pointer rounded-md px-3 py-1.5 text-sm text-gray-700 outline-hidden hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5"
               >
-                Heading 2
+                {t("Heading 2")}
               </DropdownMenu.Item>
               <DropdownMenu.Item
                 onSelect={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
                 className="cursor-pointer rounded-md px-3 py-1.5 text-sm text-gray-700 outline-hidden hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5"
               >
-                Heading 3
+                {t("Heading 3")}
               </DropdownMenu.Item>
             </DropdownMenu.Content>
           </DropdownMenu.Portal>
@@ -182,24 +188,24 @@ export function RichTextEditor({
         <div className="mx-1 h-5 w-px bg-gray-200 dark:bg-gray-800" />
 
         <ToolbarButton
-          title="Bold"
+          title={t("Bold")}
           active={editor.isActive("bold")}
           onClick={() => editor.chain().focus().toggleBold().run()}
         >
           <Bold className="h-4 w-4" />
         </ToolbarButton>
         <ToolbarButton
-          title="Italic"
+          title={t("Italic")}
           active={editor.isActive("italic")}
           onClick={() => editor.chain().focus().toggleItalic().run()}
         >
           <Italic className="h-4 w-4" />
         </ToolbarButton>
-        <ToolbarButton title="Link" active={editor.isActive("link")} onClick={toggleLink}>
+        <ToolbarButton title={t("Link")} active={editor.isActive("link")} onClick={toggleLink}>
           <Link2 className="h-4 w-4" />
         </ToolbarButton>
         <ToolbarButton
-          title="Quote"
+          title={t("Quote")}
           active={editor.isActive("blockquote")}
           onClick={() => editor.chain().focus().toggleBlockquote().run()}
         >
@@ -209,14 +215,14 @@ export function RichTextEditor({
         <div className="mx-1 h-5 w-px bg-gray-200 dark:bg-gray-800" />
 
         <ToolbarButton
-          title="Bullet list"
+          title={t("Bullet list")}
           active={editor.isActive("bulletList")}
           onClick={() => editor.chain().focus().toggleBulletList().run()}
         >
           <List className="h-4 w-4" />
         </ToolbarButton>
         <ToolbarButton
-          title="Numbered list"
+          title={t("Numbered list")}
           active={editor.isActive("orderedList")}
           onClick={() => editor.chain().focus().toggleOrderedList().run()}
         >
@@ -225,11 +231,11 @@ export function RichTextEditor({
 
         <div className="mx-1 h-5 w-px bg-gray-200 dark:bg-gray-800" />
 
-        <ToolbarButton title="Image" onClick={() => setMediaPickerOpen(true)}>
+        <ToolbarButton title={t("Image")} onClick={() => setMediaPickerOpen(true)}>
           <ImageIcon className="h-4 w-4" />
         </ToolbarButton>
         <ToolbarButton
-          title="Table"
+          title={t("Table")}
           onClick={() =>
             editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
           }
@@ -237,13 +243,13 @@ export function RichTextEditor({
           <Table2 className="h-4 w-4" />
         </ToolbarButton>
         <ToolbarButton
-          title="Code block"
+          title={t("Code block")}
           active={editor.isActive("codeBlock")}
           onClick={() => editor.chain().focus().toggleCodeBlock().run()}
         >
           <Code2 className="h-4 w-4" />
         </ToolbarButton>
-        <ToolbarButton title="YouTube" onClick={insertYoutube}>
+        <ToolbarButton title={t("YouTube")} onClick={insertYoutube}>
           <Video className="h-4 w-4" />
         </ToolbarButton>
       </div>
@@ -251,7 +257,7 @@ export function RichTextEditor({
       <EditorContent editor={editor} />
 
       <div className="border-t border-gray-200 px-4 py-2 text-xs text-gray-400 dark:border-gray-800">
-        {wordCount} kata
+        {t("{count} kata", { count: wordCount })}
       </div>
 
       <MediaPickerModal

@@ -1,3 +1,4 @@
+import { getT } from "@/i18n/server";
 import { PlusIcon } from "@/icons";
 import { listAllScheduleActivities, listAllThesisStudents } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
@@ -37,6 +38,7 @@ function monthKey(year: number, month: number) {
 }
 
 export default async function AdminSchedulePage({ searchParams }: PageProps) {
+  const { t } = await getT();
   const token = await getAdminToken();
   if (!token) redirect("/login-admin-ifa");
   const { category, month: monthParam } = await searchParams;
@@ -62,16 +64,16 @@ export default async function AdminSchedulePage({ searchParams }: PageProps) {
               href="/admin-ifa/schedule"
               className="text-sm text-brand-500 hover:text-brand-600"
             >
-              ← Semua kategori
+              {t("← Semua kategori")}
             </Link>
           )}
           <h1 className="mt-1 text-title-sm font-bold text-gray-800 dark:text-white/90">
-            {category ? `Jadwal ${category}` : "Jadwal kegiatan rutin"}
+            {category ? t("Jadwal {category}", { category }) : t("Jadwal kegiatan rutin")}
           </h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
             {category
-              ? `Kelola jadwal rutin untuk kategori ${category}.`
-              : "Kelola jadwal perkuliahan, praktikum, rapat, dan kegiatan mingguan."}
+              ? t("Kelola jadwal rutin untuk kategori {category}.", { category })
+              : t("Kelola jadwal perkuliahan, praktikum, rapat, dan kegiatan mingguan.")}
           </p>
         </div>
         <Link
@@ -79,7 +81,7 @@ export default async function AdminSchedulePage({ searchParams }: PageProps) {
           className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-brand-600"
         >
           <PlusIcon className="size-4" />
-          Tambah Kegiatan Rutin
+          {t("Tambah Kegiatan Rutin")}
         </Link>
       </div>
 

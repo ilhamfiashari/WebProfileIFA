@@ -10,7 +10,7 @@ export function materialInitialValues(
   material: AdminCourseMaterial,
 ): Partial<MaterialFormValues> {
   const fallback =
-    courseName.trim().toLocaleLowerCase("id-ID") === "keamanan dalam perangkat lunak"
+    courseName.trim().toLocaleLowerCase("id") === "keamanan dalam perangkat lunak"
       ? softwareSecurityMeetings.find((meeting) => meeting.number === material.meetingNumber)
       : undefined;
 

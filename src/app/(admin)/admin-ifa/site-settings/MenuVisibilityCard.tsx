@@ -1,26 +1,29 @@
 "use client";
 
-import Alert from "@/components/ui/alert/Alert";
 import Switch from "@/components/form/switch/Switch";
+import Alert from "@/components/ui/alert/Alert";
+import { useT } from "@/i18n/client";
+import { msg } from "@/i18n/translate";
 import { useState } from "react";
 
 // Keys must match the backend's MENU_KEYS (site-settings/menu-keys.ts) and
 // the public site's routesConfig (app/(public)/_config/routes.ts).
 const MENU_ITEMS: { key: string; label: string; group: string }[] = [
-  { key: "education", label: "Education", group: "Menu utama" },
-  { key: "courses", label: "Course", group: "Menu utama" },
-  { key: "calendar", label: "Calendar", group: "Menu utama" },
-  { key: "supervision", label: "Supervision Monitoring", group: "Menu utama" },
-  { key: "perwalian", label: "Perwalian", group: "Menu utama" },
-  { key: "skills", label: "Interest", group: "Menu utama" },
-  { key: "projects", label: "Projects", group: "Menu utama" },
-  { key: "blogs", label: "Blogs", group: "Menu utama" },
-  { key: "contact", label: "Contact", group: "Menu utama" },
-  { key: "experience", label: "Experience", group: 'Menu "More"' },
-  { key: "certifications", label: "Certifications", group: 'Menu "More"' },
+  { key: "education", label: msg("Education"), group: msg("Menu utama") },
+  { key: "courses", label: msg("Course"), group: msg("Menu utama") },
+  { key: "calendar", label: msg("Calendar"), group: msg("Menu utama") },
+  { key: "supervision", label: msg("Supervision Monitoring"), group: msg("Menu utama") },
+  { key: "perwalian", label: msg("Perwalian"), group: msg("Menu utama") },
+  { key: "skills", label: msg("Interest"), group: msg("Menu utama") },
+  { key: "projects", label: msg("Projects"), group: msg("Menu utama") },
+  { key: "blogs", label: msg("Blogs"), group: msg("Menu utama") },
+  { key: "contact", label: msg("Contact"), group: msg("Menu utama") },
+  { key: "experience", label: msg("Experience"), group: 'Menu "More"' },
+  { key: "certifications", label: msg("Certifications"), group: 'Menu "More"' },
 ];
 
 export function MenuVisibilityCard({ initial }: { initial: Record<string, boolean> }) {
+  const t = useT();
   const [visibility, setVisibility] = useState<Record<string, boolean>>(initial);
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -38,11 +41,11 @@ export function MenuVisibilityCard({ initial }: { initial: Record<string, boolea
       });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
-        throw new Error(data?.message || "Gagal menyimpan pengaturan menu.");
+        throw new Error(t(data?.message || "Gagal menyimpan pengaturan menu."));
       }
     } catch (caught) {
       setVisibility((current) => ({ ...current, [key]: previous }));
-      setError(caught instanceof Error ? caught.message : "Gagal menyimpan pengaturan menu.");
+      setError(caught instanceof Error ? caught.message : t("Gagal menyimpan pengaturan menu."));
     } finally {
       setSavingKey(null);
     }
@@ -53,14 +56,15 @@ export function MenuVisibilityCard({ initial }: { initial: Record<string, boolea
   return (
     <div className="flex flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
       <div>
-        <p className="text-sm font-medium text-gray-800 dark:text-white/90">Menu Publik</p>
+        <p className="text-sm font-medium text-gray-800 dark:text-white/90">{t("Menu Publik")}</p>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          Atur menu apa saja yang ditampilkan di navigasi situs publik. Menu yang dimatikan juga
-          langsung tidak bisa diakses lewat URL-nya (menampilkan halaman tidak ditemukan).
+          {t(
+            "Atur menu apa saja yang ditampilkan di navigasi situs publik. Menu yang dimatikan juga langsung tidak bisa diakses lewat URL-nya (menampilkan halaman tidak ditemukan).",
+          )}
         </p>
       </div>
 
-      {error && <Alert variant="error" title="Gagal menyimpan" message={error} />}
+      {error && <Alert variant="error" title={t("Gagal menyimpan")} message={error} />}
 
       <div className="flex flex-col gap-6">
         {groups.map((group) => (
@@ -73,7 +77,7 @@ export function MenuVisibilityCard({ initial }: { initial: Record<string, boolea
                   className="flex items-center justify-between gap-3 rounded-lg border border-gray-100 px-4 py-3 dark:border-gray-800"
                 >
                   <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                    {item.label}
+                    {t(item.label)}
                   </span>
                   <Switch
                     label=""

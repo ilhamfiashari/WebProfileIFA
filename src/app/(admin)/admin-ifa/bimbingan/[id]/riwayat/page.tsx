@@ -1,3 +1,5 @@
+import { getT } from "@/i18n/server";
+import { msg } from "@/i18n/translate";
 import {
   getThesisStudentAny,
   listRevisionRequestsForAdmin,
@@ -15,11 +17,11 @@ import { RevisionRequestsCard } from "./RevisionRequestsCard";
 import { StudentNotesCard } from "./StudentNotesCard";
 
 const CHAPTERS = [
-  "Bab I - Pendahuluan",
-  "Bab II - Tinjauan Pustaka",
-  "Bab III - Metodologi",
-  "Bab IV - Hasil dan Pembahasan",
-  "Bab V - Penutup",
+  msg("Bab I - Pendahuluan"),
+  msg("Bab II - Tinjauan Pustaka"),
+  msg("Bab III - Metodologi"),
+  msg("Bab IV - Hasil dan Pembahasan"),
+  msg("Bab V - Penutup"),
 ];
 
 function computePhase(documents: { category: string }[]) {
@@ -42,6 +44,7 @@ export default async function ThesisStudentRiwayatPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const { t } = await getT();
   const { id } = await params;
   const token = await getAdminToken();
   if (!token) redirect("/login-admin-ifa");
@@ -71,23 +74,29 @@ export default async function ThesisStudentRiwayatPage({
           href={`/admin-ifa/bimbingan/${id}/edit`}
           className="text-sm text-brand-500 hover:text-brand-600"
         >
-          ← Kembali ke profil mahasiswa
+          {t("← Kembali ke profil mahasiswa")}
         </Link>
         <h1 className="mt-1 text-title-sm font-bold text-gray-800 dark:text-white/90">
-          Riwayat & Dokumen · {student.name || student.nim}
+          {t("Riwayat & Dokumen · {name}", { name: student.name || student.nim })}
         </h1>
       </div>
 
       <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-xs text-gray-500">Posisi progress saat ini</p>
+            <p className="text-xs text-gray-500">{t("Posisi progress saat ini")}</p>
             <p className="mt-1 text-lg font-semibold text-gray-800 dark:text-white/90">
               {phase
-                ? `${phase} (Bab ${chapterIndex} dari ${CHAPTERS.length})`
-                : "Belum ada dokumen"}
+                ? t("{phase} (Bab {chapterIndex} dari {length})", {
+                    phase,
+                    chapterIndex,
+                    length: CHAPTERS.length,
+                  })
+                : t("Belum ada dokumen")}
             </p>
-            <p className="mt-1 text-sm text-gray-500">{progress.length}x bimbingan tercatat</p>
+            <p className="mt-1 text-sm text-gray-500">
+              {t("{count}x bimbingan tercatat", { count: progress.length })}
+            </p>
           </div>
           <div className="flex flex-col items-end gap-1">
             <p className="text-2xl font-bold text-brand-500">{percent}%</p>
@@ -111,18 +120,20 @@ export default async function ThesisStudentRiwayatPage({
 
       <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
         <h2 className="text-base font-semibold text-gray-800 dark:text-white/90">
-          Riwayat Bimbingan
+          {t("Riwayat Bimbingan")}
         </h2>
         <p className="mt-1 text-sm text-gray-500">
-          Beri status dan catatan untuk setiap entri progress yang dikirim mahasiswa.
+          {t("Beri status dan catatan untuk setiap entri progress yang dikirim mahasiswa.")}
         </p>
         <ProgressReviewTable items={progress} />
       </div>
 
       <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
-        <h2 className="text-base font-semibold text-gray-800 dark:text-white/90">Dokumen TA</h2>
+        <h2 className="text-base font-semibold text-gray-800 dark:text-white/90">
+          {t("Dokumen TA")}
+        </h2>
         <p className="mt-1 text-sm text-gray-500">
-          Beri status dan catatan untuk setiap dokumen yang diunggah mahasiswa.
+          {t("Beri status dan catatan untuk setiap dokumen yang diunggah mahasiswa.")}
         </p>
         <DocumentReviewList items={documents} />
       </div>

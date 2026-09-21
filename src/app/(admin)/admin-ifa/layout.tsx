@@ -1,5 +1,5 @@
-import { ReactNode } from "react";
 import { requireAdminUser } from "@/lib/adminAuth";
+import type { ReactNode } from "react";
 import { AdminShell } from "./AdminShell";
 
 export const metadata = {

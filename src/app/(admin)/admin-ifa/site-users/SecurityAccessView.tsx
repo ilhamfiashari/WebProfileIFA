@@ -1,5 +1,9 @@
 "use client";
 
+import { useLocale, useT } from "@/i18n/client";
+import { type Locale, intlTag } from "@/i18n/config";
+import { msg } from "@/i18n/translate";
+import type { SecurityOverview, SiteUser } from "@/lib/adminApi";
 import {
   ArrowUp,
   Ban,
@@ -17,11 +21,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { type Locale, intlTag } from "@/i18n/config";
-import { useLocale, useT } from "@/i18n/client";
-import { msg } from "@/i18n/translate";
-import type { SecurityOverview, SiteUser } from "@/lib/adminApi";
-import { activityDetail, activityTitle, type Translate } from "../activity-logs/describe";
+import { type Translate, activityDetail, activityTitle } from "../activity-logs/describe";
 import type { ActivityItem } from "../activity-logs/labels";
 
 const PAGE_SIZE = 8;

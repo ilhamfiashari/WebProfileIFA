@@ -4,9 +4,11 @@ import { ThemeToggleButton } from "@/components/common/ThemeToggleButton";
 import { NotificationBells } from "@/components/header/NotificationBells";
 import UserDropdown from "@/components/header/UserDropdown";
 import { useSidebar } from "@/context/SidebarContext";
-import React from "react";
+import { useT } from "@/i18n/client";
+import type React from "react";
 
 const AppHeader: React.FC<{ username: string }> = ({ username }) => {
+  const t = useT();
   const { isMobileOpen, toggleSidebar, toggleMobileSidebar } = useSidebar();
 
   const handleToggle = () => {
@@ -23,7 +25,7 @@ const AppHeader: React.FC<{ username: string }> = ({ username }) => {
         <button
           className="flex items-center justify-center w-10 h-10 text-gray-500 border-gray-200 rounded-lg dark:border-gray-800 dark:text-gray-400 lg:h-11 lg:w-11 lg:border"
           onClick={handleToggle}
-          aria-label="Toggle Sidebar"
+          aria-label={t("Toggle Sidebar")}
         >
           {isMobileOpen ? (
             <svg

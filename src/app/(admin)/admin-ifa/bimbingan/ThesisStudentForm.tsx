@@ -5,6 +5,7 @@ import Input from "@/components/form/input/InputField";
 import TextArea from "@/components/form/input/TextArea";
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
+import { useT } from "@/i18n/client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -41,6 +42,7 @@ const EMPTY: Values = {
 };
 
 export function ThesisStudentForm({ id, initial }: { id?: string; initial?: Partial<Values> }) {
+  const t = useT();
   const router = useRouter();
   const isEdit = Boolean(id);
   const [values, setValues] = useState<Values>({ ...EMPTY, ...initial });
@@ -84,18 +86,19 @@ export function ThesisStudentForm({ id, initial }: { id?: string; initial?: Part
       });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
-        throw new Error(data?.message || "Data gagal disimpan");
+        throw new Error(t(data?.message || "Data gagal disimpan"));
       }
       router.push("/admin-ifa/bimbingan/mahasiswa");
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Data gagal disimpan");
+      setError(caught instanceof Error ? caught.message : t("Data gagal disimpan"));
       setSubmitting(false);
     }
   };
 
   const handleDelete = async () => {
-    if (!id || !window.confirm(`Hapus data mahasiswa "${values.name || values.nim}"?`)) return;
+    if (!id || !window.confirm(t('Hapus data mahasiswa "{v}"?', { v: values.name || values.nim })))
+      return;
     setDeleting(true);
     try {
       const response = await fetch(`/api/admin/thesis-students/${encodeURIComponent(id)}`, {
@@ -105,7 +108,7 @@ export function ThesisStudentForm({ id, initial }: { id?: string; initial?: Part
       router.push("/admin-ifa/bimbingan/mahasiswa");
       router.refresh();
     } catch {
-      setError("Data gagal dihapus.");
+      setError(t("Data gagal dihapus."));
       setDeleting(false);
     }
   };
@@ -117,31 +120,31 @@ export function ThesisStudentForm({ id, initial }: { id?: string; initial?: Part
     >
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
-          <Label htmlFor="nim">NIM</Label>
+          <Label htmlFor="nim">{t("NIM")}</Label>
           <Input
             id="nim"
             value={values.nim}
             onChange={(event) => set("nim", event.target.value.replace(/\D/g, ""))}
-            hint="Harus berupa angka"
+            hint={t("Harus berupa angka")}
             required
           />
         </div>
         <div>
-          <Label htmlFor="status">Status</Label>
+          <Label htmlFor="status">{t("Status")}</Label>
           <select
             id="status"
             value={values.status}
             onChange={(event) => set("status", event.target.value as Status)}
             className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
           >
-            <option value="Berjalan">Berjalan</option>
-            <option value="Selesai">Selesai</option>
-            <option value="Berhenti">Berhenti</option>
+            <option value="Berjalan">{t("Berjalan")}</option>
+            <option value="Selesai">{t("Selesai")}</option>
+            <option value="Berhenti">{t("Berhenti")}</option>
           </select>
         </div>
       </div>
       <div>
-        <Label htmlFor="name">Nama (opsional)</Label>
+        <Label htmlFor="name">{t("Nama (opsional)")}</Label>
         <Input
           id="name"
           value={values.name}
@@ -150,19 +153,21 @@ export function ThesisStudentForm({ id, initial }: { id?: string; initial?: Part
       </div>
       <div>
         <Label htmlFor="email">
-          Email (opsional — kosongkan, akan terisi otomatis saat login pertama)
+          {t("Email (opsional — kosongkan, akan terisi otomatis saat login pertama)")}
         </Label>
         <Input
           id="email"
           type="email"
           value={values.email}
           onChange={(event) => set("email", event.target.value)}
-          placeholder="nama.NIM@student.itera.ac.id"
-          hint="Kalau kosong, email mahasiswa yang mengandung NIM ini akan tertaut otomatis saat mereka login pertama kali."
+          placeholder={t("nama.NIM@student.itera.ac.id")}
+          hint={t(
+            "Kalau kosong, email mahasiswa yang mengandung NIM ini akan tertaut otomatis saat mereka login pertama kali.",
+          )}
         />
       </div>
       <div>
-        <Label htmlFor="phone">No HP (opsional)</Label>
+        <Label htmlFor="phone">{t("No HP (opsional)")}</Label>
         <Input
           id="phone"
           type="tel"
@@ -173,7 +178,7 @@ export function ThesisStudentForm({ id, initial }: { id?: string; initial?: Part
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
-          <Label htmlFor="thesisTitle">Judul TA (opsional)</Label>
+          <Label htmlFor="thesisTitle">{t("Judul TA (opsional)")}</Label>
           <Input
             id="thesisTitle"
             value={values.thesisTitle}
@@ -181,15 +186,15 @@ export function ThesisStudentForm({ id, initial }: { id?: string; initial?: Part
           />
         </div>
         <div>
-          <Label htmlFor="scheme">Skema</Label>
+          <Label htmlFor="scheme">{t("Skema")}</Label>
           <select
             id="scheme"
             value={values.scheme}
             onChange={(event) => set("scheme", event.target.value as Scheme)}
             className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
           >
-            <option value="Reguler">Reguler</option>
-            <option value="Capstone">Capstone</option>
+            <option value="Reguler">{t("Reguler")}</option>
+            <option value="Capstone">{t("Capstone")}</option>
           </select>
         </div>
       </div>
@@ -201,7 +206,7 @@ export function ThesisStudentForm({ id, initial }: { id?: string; initial?: Part
               checked={values.proposalSeminarDone}
               onChange={(event) => set("proposalSeminarDone", event.target.checked)}
             />
-            Seminar Proposal selesai
+            {t("Seminar Proposal selesai")}
           </label>
           {values.proposalSeminarDone && (
             <input
@@ -219,7 +224,7 @@ export function ThesisStudentForm({ id, initial }: { id?: string; initial?: Part
               checked={values.finalExamDone}
               onChange={(event) => set("finalExamDone", event.target.checked)}
             />
-            Sidang / Ujian Akhir selesai
+            {t("Sidang / Ujian Akhir selesai")}
           </label>
           {values.finalExamDone && (
             <input
@@ -232,21 +237,21 @@ export function ThesisStudentForm({ id, initial }: { id?: string; initial?: Part
         </div>
       </div>
       <div>
-        <Label htmlFor="notes">Catatan (opsional)</Label>
+        <Label htmlFor="notes">{t("Catatan (opsional)")}</Label>
         <TextArea
           value={values.notes}
           onChange={(value) => set("notes", value)}
           rows={4}
-          placeholder="Catatan progres bimbingan..."
+          placeholder={t("Catatan progres bimbingan...")}
         />
       </div>
 
-      {error && <Alert variant="error" title="Gagal menyimpan" message={error} />}
+      {error && <Alert variant="error" title={t("Gagal menyimpan")} message={error} />}
 
       <div className="flex items-center justify-between gap-3">
         <div className="flex gap-3">
           <Button type="submit" size="sm" loading={submitting}>
-            {isEdit ? "Simpan perubahan" : "Tambah mahasiswa"}
+            {isEdit ? t("Simpan perubahan") : t("Tambah mahasiswa")}
           </Button>
           <Button
             type="button"
@@ -254,7 +259,7 @@ export function ThesisStudentForm({ id, initial }: { id?: string; initial?: Part
             size="sm"
             onClick={() => router.push("/admin-ifa/bimbingan/mahasiswa")}
           >
-            Batal
+            {t("Batal")}
           </Button>
         </div>
         {isEdit && (
@@ -265,7 +270,7 @@ export function ThesisStudentForm({ id, initial }: { id?: string; initial?: Part
             onClick={handleDelete}
             loading={deleting}
           >
-            Hapus
+            {t("Hapus")}
           </Button>
         )}
       </div>

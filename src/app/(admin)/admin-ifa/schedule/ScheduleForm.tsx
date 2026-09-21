@@ -5,6 +5,7 @@ import Input from "@/components/form/input/InputField";
 import Switch from "@/components/form/switch/Switch";
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
+import { useT } from "@/i18n/client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -48,6 +49,7 @@ export function ScheduleForm({
   initial?: Partial<Values>;
   exceptionDates?: string[];
 }) {
+  const t = useT();
   const router = useRouter();
   const isEdit = Boolean(id);
   const [values, setValues] = useState<Values>({ ...EMPTY, ...initial });
@@ -93,18 +95,18 @@ export function ScheduleForm({
       });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
-        throw new Error(data?.message || "Kegiatan gagal disimpan");
+        throw new Error(t(data?.message || "Kegiatan gagal disimpan"));
       }
       router.push("/admin-ifa/schedule");
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Kegiatan gagal disimpan");
+      setError(caught instanceof Error ? caught.message : t("Kegiatan gagal disimpan"));
       setSubmitting(false);
     }
   };
 
   const handleDelete = async () => {
-    if (!id || !window.confirm(`Hapus kegiatan "${values.title}"?`)) return;
+    if (!id || !window.confirm(t('Hapus kegiatan "{title}"?', { title: values.title }))) return;
     setDeleting(true);
     try {
       const response = await fetch(`/api/admin/schedule/${encodeURIComponent(id)}`, {
@@ -114,7 +116,7 @@ export function ScheduleForm({
       router.push("/admin-ifa/schedule");
       router.refresh();
     } catch {
-      setError("Kegiatan gagal dihapus.");
+      setError(t("Kegiatan gagal dihapus."));
       setDeleting(false);
     }
   };
@@ -136,7 +138,7 @@ export function ScheduleForm({
       setNewExceptionDate("");
       router.refresh();
     } catch {
-      setExceptionError("Tanggal gagal ditambahkan.");
+      setExceptionError(t("Tanggal gagal ditambahkan."));
     } finally {
       setSavingException(false);
     }
@@ -154,7 +156,7 @@ export function ScheduleForm({
       setExceptionDates((current) => current.filter((item) => item !== date));
       router.refresh();
     } catch {
-      setExceptionError("Tanggal gagal dihapus.");
+      setExceptionError(t("Tanggal gagal dihapus."));
     }
   };
 
@@ -164,7 +166,7 @@ export function ScheduleForm({
       className="flex w-full max-w-2xl flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3"
     >
       <div>
-        <Label htmlFor="title">Nama mata kuliah / kegiatan</Label>
+        <Label htmlFor="title">{t("Nama mata kuliah / kegiatan")}</Label>
         <Input
           id="title"
           value={values.title}
@@ -174,42 +176,42 @@ export function ScheduleForm({
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
-          <Label htmlFor="category">Kategori</Label>
+          <Label htmlFor="category">{t("Kategori")}</Label>
           <select
             id="category"
             value={values.category}
             onChange={(event) => set("category", event.target.value as Category)}
             className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
           >
-            <option>Perkuliahan</option>
-            <option>Praktikum</option>
-            <option>Rapat</option>
-            <option>Bimbingan</option>
-            <option>Seminar TA</option>
-            <option>Lainnya</option>
+            <option>{t("Perkuliahan")}</option>
+            <option>{t("Praktikum")}</option>
+            <option>{t("Rapat")}</option>
+            <option>{t("Bimbingan")}</option>
+            <option>{t("Seminar TA")}</option>
+            <option>{t("Lainnya")}</option>
           </select>
         </div>
         <div>
-          <Label htmlFor="dayOfWeek">Hari</Label>
+          <Label htmlFor="dayOfWeek">{t("Hari")}</Label>
           <select
             id="dayOfWeek"
             value={values.dayOfWeek}
             onChange={(event) => set("dayOfWeek", event.target.value)}
             className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
           >
-            <option value="1">Senin</option>
-            <option value="2">Selasa</option>
-            <option value="3">Rabu</option>
-            <option value="4">Kamis</option>
-            <option value="5">Jumat</option>
-            <option value="6">Sabtu</option>
-            <option value="7">Minggu</option>
+            <option value="1">{t("Senin")}</option>
+            <option value="2">{t("Selasa")}</option>
+            <option value="3">{t("Rabu")}</option>
+            <option value="4">{t("Kamis")}</option>
+            <option value="5">{t("Jumat")}</option>
+            <option value="6">{t("Sabtu")}</option>
+            <option value="7">{t("Minggu")}</option>
           </select>
         </div>
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
-          <Label htmlFor="startTime">Waktu mulai</Label>
+          <Label htmlFor="startTime">{t("Waktu mulai")}</Label>
           <Input
             id="startTime"
             type="time"
@@ -219,7 +221,7 @@ export function ScheduleForm({
           />
         </div>
         <div>
-          <Label htmlFor="endTime">Waktu selesai</Label>
+          <Label htmlFor="endTime">{t("Waktu selesai")}</Label>
           <Input
             id="endTime"
             type="time"
@@ -231,27 +233,27 @@ export function ScheduleForm({
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
-          <Label htmlFor="className">Kelas (opsional)</Label>
+          <Label htmlFor="className">{t("Kelas (opsional)")}</Label>
           <Input
             id="className"
             value={values.className}
             onChange={(event) => set("className", event.target.value)}
-            placeholder="Contoh: RA"
+            placeholder={t("Contoh: RA")}
           />
         </div>
         <div>
-          <Label htmlFor="location">Ruangan (opsional)</Label>
+          <Label htmlFor="location">{t("Ruangan (opsional)")}</Label>
           <Input
             id="location"
             value={values.location}
             onChange={(event) => set("location", event.target.value)}
-            placeholder="Contoh: GK2 206"
+            placeholder={t("Contoh: GK2 206")}
           />
         </div>
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
-          <Label htmlFor="startDate">Mulai pekan tanggal</Label>
+          <Label htmlFor="startDate">{t("Mulai pekan tanggal")}</Label>
           <Input
             id="startDate"
             type="date"
@@ -261,7 +263,7 @@ export function ScheduleForm({
           />
         </div>
         <div>
-          <Label htmlFor="recurrenceWeeks">Jumlah minggu</Label>
+          <Label htmlFor="recurrenceWeeks">{t("Jumlah minggu")}</Label>
           <Input
             id="recurrenceWeeks"
             type="number"
@@ -270,13 +272,13 @@ export function ScheduleForm({
             value={values.recurrenceWeeks}
             onChange={(event) => set("recurrenceWeeks", event.target.value)}
             required
-            hint="Setiap kegiatan awal dibuat selama 16 minggu."
+            hint={t("Setiap kegiatan awal dibuat selama 16 minggu.")}
           />
         </div>
       </div>
       <div className={isBimbingan ? "grid gap-5 sm:grid-cols-2" : "grid gap-5"}>
         <div>
-          <Label htmlFor="order">Urutan tampilan</Label>
+          <Label htmlFor="order">{t("Urutan tampilan")}</Label>
           <Input
             id="order"
             type="number"
@@ -286,14 +288,14 @@ export function ScheduleForm({
         </div>
         {isBimbingan && (
           <div>
-            <Label htmlFor="quota">Kuota bimbingan (opsional)</Label>
+            <Label htmlFor="quota">{t("Kuota bimbingan (opsional)")}</Label>
             <Input
               id="quota"
               type="number"
               min="0"
               value={values.quota}
               onChange={(event) => set("quota", event.target.value)}
-              hint="Kosongkan untuk tanpa batas. Berlaku sebagai kuota mingguan default."
+              hint={t("Kosongkan untuk tanpa batas. Berlaku sebagai kuota mingguan default.")}
             />
           </div>
         )}
@@ -301,7 +303,7 @@ export function ScheduleForm({
 
       <Switch
         key={isEdit ? id : "new"}
-        label={values.published ? "Ditampilkan di kalender" : "Disembunyikan"}
+        label={values.published ? t("Ditampilkan di kalender") : t("Disembunyikan")}
         defaultChecked={values.published}
         onChange={(checked) => set("published", checked)}
       />
@@ -309,10 +311,11 @@ export function ScheduleForm({
       {isEdit && (
         <div className="flex flex-col gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-800">
           <div>
-            <Label>Tanggal dikecualikan</Label>
+            <Label>{t("Tanggal dikecualikan")}</Label>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              Kegiatan tidak akan muncul di kalender pada tanggal-tanggal ini, meski jatuh pada hari
-              yang berulang.
+              {t(
+                "Kegiatan tidak akan muncul di kalender pada tanggal-tanggal ini, meski jatuh pada hari yang berulang.",
+              )}
             </p>
           </div>
 
@@ -328,7 +331,7 @@ export function ScheduleForm({
                     type="button"
                     onClick={() => handleRemoveException(date)}
                     className="font-semibold text-red-600 hover:text-red-700"
-                    aria-label={`Hapus pengecualian tanggal ${date}`}
+                    aria-label={t("Hapus pengecualian tanggal {date}", { date })}
                   >
                     ×
                   </button>
@@ -352,19 +355,19 @@ export function ScheduleForm({
               loading={savingException}
               onClick={handleAddException}
             >
-              Tambah
+              {t("Tambah")}
             </Button>
           </div>
           {exceptionError && <p className="text-xs text-red-600">{exceptionError}</p>}
         </div>
       )}
 
-      {error && <Alert variant="error" title="Gagal menyimpan" message={error} />}
+      {error && <Alert variant="error" title={t("Gagal menyimpan")} message={error} />}
 
       <div className="flex items-center justify-between gap-3">
         <div className="flex gap-3">
           <Button type="submit" size="sm" loading={submitting}>
-            {isEdit ? "Simpan perubahan" : "Tambah kegiatan"}
+            {isEdit ? t("Simpan perubahan") : t("Tambah kegiatan")}
           </Button>
           <Button
             type="button"
@@ -372,7 +375,7 @@ export function ScheduleForm({
             size="sm"
             onClick={() => router.push("/admin-ifa/schedule")}
           >
-            Batal
+            {t("Batal")}
           </Button>
         </div>
         {isEdit && (
@@ -383,7 +386,7 @@ export function ScheduleForm({
             onClick={handleDelete}
             loading={deleting}
           >
-            Hapus
+            {t("Hapus")}
           </Button>
         )}
       </div>

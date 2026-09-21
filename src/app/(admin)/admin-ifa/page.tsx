@@ -1,6 +1,19 @@
-import Link from "next/link";
-import { getAdminToken } from "@/lib/adminAuth";
+import { getT } from "@/i18n/server";
 import {
+  BoxCubeIcon,
+  ChatIcon,
+  CheckCircleIcon,
+  DocsIcon,
+  FolderIcon,
+  GroupIcon,
+  ListIcon,
+  PageIcon,
+  TaskIcon,
+  UserCircleIcon,
+} from "@/icons";
+import {
+  getSiteUsersSummary,
+  getVisitorAnalytics,
   listAllCertifications,
   listAllCourses,
   listAllEducation,
@@ -9,21 +22,9 @@ import {
   listAllProjects,
   listAllSkills,
   listMessages,
-  getVisitorAnalytics,
-  getSiteUsersSummary,
 } from "@/lib/adminApi";
-import {
-  DocsIcon,
-  BoxCubeIcon,
-  ChatIcon,
-  PageIcon,
-  TaskIcon,
-  ListIcon,
-  FolderIcon,
-  CheckCircleIcon,
-  GroupIcon,
-  UserCircleIcon,
-} from "@/icons";
+import { getAdminToken } from "@/lib/adminAuth";
+import Link from "next/link";
 import { VisitorAnalytics } from "./VisitorAnalytics";
 
 function StatCard({
@@ -57,6 +58,7 @@ function StatCard({
 }
 
 export default async function AdminDashboardPage() {
+  const { t } = await getT();
   const token = await getAdminToken();
   const [
     posts,
@@ -88,78 +90,93 @@ export default async function AdminDashboardPage() {
   return (
     <div className="flex min-w-0 max-w-full flex-col gap-6">
       <div>
-        <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">Dashboard</h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400">Overview of your site content.</p>
+        <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
+          {t("Dashboard")}
+        </h1>
+        <p className="text-sm text-gray-500 dark:text-gray-400">
+          {t("Overview of your site content.")}
+        </p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 md:gap-6">
         <StatCard
-          label="Visitors"
+          label={t("Visitors")}
           value={visitorAnalytics?.summary.totalVisits ?? 0}
-          sub={`${visitorAnalytics?.summary.uniqueVisitors ?? 0} unique IP addresses`}
+          sub={t("{count} unique IP addresses", {
+            count: visitorAnalytics?.summary.uniqueVisitors ?? 0,
+          })}
           href="#visitor-analytics"
           icon={<GroupIcon className="text-gray-800 size-6 dark:text-white/90" />}
         />
         <StatCard
-          label="Posts"
+          label={t("Posts")}
           value={posts.length}
-          sub={`${publishedPosts} published, ${posts.length - publishedPosts} draft`}
+          sub={t("{published} published, {draft} draft", {
+            published: publishedPosts,
+            draft: posts.length - publishedPosts,
+          })}
           href="/admin-ifa/posts"
           icon={<DocsIcon className="text-gray-800 size-6 dark:text-white/90" />}
         />
         <StatCard
-          label="Projects"
+          label={t("Projects")}
           value={projects.length}
-          sub={`${publishedProjects} published, ${projects.length - publishedProjects} draft`}
+          sub={t("{published} published, {draft} draft", {
+            published: publishedProjects,
+            draft: projects.length - publishedProjects,
+          })}
           href="/admin-ifa/projects"
           icon={<BoxCubeIcon className="text-gray-800 size-6 dark:text-white/90" />}
         />
         <StatCard
-          label="Site users"
+          label={t("Site users")}
           value={siteUsersSummary?.totalUsers ?? 0}
-          sub={`${siteUsersSummary?.newUsersThisWeek ?? 0} baru minggu ini, ${siteUsersSummary?.newUsersToday ?? 0} baru hari ini`}
+          sub={t("{week} baru minggu ini, {today} baru hari ini", {
+            week: siteUsersSummary?.newUsersThisWeek ?? 0,
+            today: siteUsersSummary?.newUsersToday ?? 0,
+          })}
           href="/admin-ifa/site-users"
           icon={<UserCircleIcon className="text-gray-800 size-6 dark:text-white/90" />}
         />
         <StatCard
-          label="Contact messages"
+          label={t("Contact messages")}
           value={messages.length}
-          sub="Sent via the public contact form"
+          sub={t("Sent via the public contact form")}
           href="/admin-ifa/messages"
           icon={<ChatIcon className="text-gray-800 size-6 dark:text-white/90" />}
         />
         <StatCard
-          label="Education"
+          label={t("Education")}
           value={education.length}
-          sub="Degrees shown on the public site"
+          sub={t("Degrees shown on the public site")}
           href="/admin-ifa/education"
           icon={<PageIcon className="text-gray-800 size-6 dark:text-white/90" />}
         />
         <StatCard
-          label="Experience"
+          label={t("Experience")}
           value={experience.length}
-          sub="Roles shown on the public site"
+          sub={t("Roles shown on the public site")}
           href="/admin-ifa/experience"
           icon={<TaskIcon className="text-gray-800 size-6 dark:text-white/90" />}
         />
         <StatCard
-          label="Skills"
+          label={t("Skills")}
           value={skills.length}
-          sub="Skills shown on the public site"
+          sub={t("Skills shown on the public site")}
           href="/admin-ifa/skills"
           icon={<ListIcon className="text-gray-800 size-6 dark:text-white/90" />}
         />
         <StatCard
-          label="Courses"
+          label={t("Courses")}
           value={courses.length}
-          sub="Courses shown on the public site"
+          sub={t("Courses shown on the public site")}
           href="/admin-ifa/courses"
           icon={<FolderIcon className="text-gray-800 size-6 dark:text-white/90" />}
         />
         <StatCard
-          label="Certifications"
+          label={t("Certifications")}
           value={certifications.length}
-          sub="Certifications shown on the public site"
+          sub={t("Certifications shown on the public site")}
           href="/admin-ifa/certifications"
           icon={<CheckCircleIcon className="text-gray-800 size-6 dark:text-white/90" />}
         />
@@ -170,17 +187,17 @@ export default async function AdminDashboardPage() {
       <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3 md:p-6">
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">
-            Recent messages
+            {t("Recent messages")}
           </h3>
           <Link
             href="/admin-ifa/messages"
             className="text-sm font-medium text-brand-500 hover:text-brand-600"
           >
-            View all
+            {t("View all")}
           </Link>
         </div>
         {messages.length === 0 ? (
-          <p className="text-sm text-gray-500 dark:text-gray-400">No messages yet.</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">{t("No messages yet.")}</p>
         ) : (
           <div className="flex flex-col gap-3">
             {messages.slice(0, 5).map((m) => (

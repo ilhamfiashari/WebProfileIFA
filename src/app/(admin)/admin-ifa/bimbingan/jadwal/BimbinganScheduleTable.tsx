@@ -1,10 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import Badge from "@/components/ui/badge/Badge";
-import { EyeIcon } from "@/icons";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { useLocale, useT } from "@/i18n/client";
+import { type Locale, intlTag } from "@/i18n/config";
+import { msg } from "@/i18n/translate";
+import { EyeIcon } from "@/icons";
 import type { AdminBimbinganBooking } from "@/lib/adminApi";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
   type AdminSortOption,
@@ -17,37 +20,38 @@ import {
 const SORTS: AdminSortOption<AdminBimbinganBooking>[] = [
   {
     value: "date-asc",
-    label: "Tanggal terdekat",
+    label: msg("Tanggal terdekat"),
     compare: (a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime),
   },
   {
     value: "date-desc",
-    label: "Tanggal terbaru",
+    label: msg("Tanggal terbaru"),
     compare: (a, b) => b.date.localeCompare(a.date) || b.startTime.localeCompare(a.startTime),
   },
   {
     value: "name-asc",
-    label: "Mahasiswa A–Z",
-    compare: (a, b) => a.studentName.localeCompare(b.studentName, "id-ID"),
+    label: msg("Mahasiswa A–Z"),
+    compare: (a, b) => a.studentName.localeCompare(b.studentName, "id"),
   },
 ];
 
 const bookingSearchText = (item: AdminBimbinganBooking) =>
   [item.studentName, item.topic, item.chapter].filter(Boolean).join(" ");
 
-function formatDate(value: string, todayKey: string, tomorrowKey: string) {
-  const weekday = new Intl.DateTimeFormat("id-ID", { weekday: "short", timeZone: "UTC" }).format(
-    new Date(value),
-  );
-  const full = new Intl.DateTimeFormat("id-ID", {
+function formatDate(locale: Locale, value: string, todayKey: string, tomorrowKey: string) {
+  const weekday = new Intl.DateTimeFormat(intlTag(locale), {
+    weekday: "short",
+    timeZone: "UTC",
+  }).format(new Date(value));
+  const full = new Intl.DateTimeFormat(intlTag(locale), {
     day: "numeric",
     month: "short",
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(value));
   let tag: string | null = null;
-  if (value === todayKey) tag = "Hari ini";
-  else if (value === tomorrowKey) tag = "Besok";
+  if (value === todayKey) tag = msg("Hari ini");
+  else if (value === tomorrowKey) tag = msg("Besok");
   return { label: `${weekday}, ${full}`, tag };
 }
 
@@ -60,6 +64,8 @@ export function BimbinganScheduleTable({
   todayKey: string;
   tomorrowKey: string;
 }) {
+  const t = useT();
+  const locale = useLocale();
   const [scope, setScope] = useState<"upcoming" | "past">("upcoming");
 
   const scopedItems = useMemo(() => {
@@ -86,7 +92,7 @@ export function BimbinganScheduleTable({
               : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10"
           }`}
         >
-          Mendatang
+          {t("Mendatang")}
         </button>
         <button
           type="button"
@@ -97,7 +103,7 @@ export function BimbinganScheduleTable({
               : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10"
           }`}
         >
-          Riwayat
+          {t("Riwayat")}
         </button>
       </div>
 
@@ -105,35 +111,35 @@ export function BimbinganScheduleTable({
         <AdminTableToolbar
           state={table}
           sortOptions={SORTS}
-          placeholder="Cari mahasiswa, topik, atau bab..."
+          placeholder={t("Cari mahasiswa, topik, atau bab...")}
         />
         <div className="overflow-x-auto">
           <Table>
             <TableHeader className="border-b border-gray-100 dark:border-gray-800">
               <TableRow>
                 <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                  Tanggal
+                  {t("Tanggal")}
                 </TableCell>
                 <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                  Waktu
+                  {t("Waktu")}
                 </TableCell>
                 <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                  Mahasiswa
+                  {t("Mahasiswa")}
                 </TableCell>
                 <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                  Urutan
+                  {t("Urutan")}
                 </TableCell>
                 <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                  Topik
+                  {t("Topik")}
                 </TableCell>
                 <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                  Bab
+                  {t("Bab")}
                 </TableCell>
                 <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                  Riwayat
+                  {t("Riwayat")}
                 </TableCell>
                 <TableCell isHeader className="px-5 py-3 text-right text-xs text-gray-500">
-                  Aksi
+                  {t("Aksi")}
                 </TableCell>
               </TableRow>
             </TableHeader>
@@ -142,7 +148,7 @@ export function BimbinganScheduleTable({
                 <AdminTableEmptyRow colSpan={7} filtered={Boolean(table.query)} />
               )}
               {table.visibleItems.map((item) => {
-                const { label, tag } = formatDate(item.date, todayKey, tomorrowKey);
+                const { label, tag } = formatDate(locale, item.date, todayKey, tomorrowKey);
                 return (
                   <TableRow
                     key={item.bookingId}
@@ -152,8 +158,8 @@ export function BimbinganScheduleTable({
                       <div className="flex items-center gap-2">
                         <span>{label}</span>
                         {tag && (
-                          <Badge size="sm" color={tag === "Hari ini" ? "primary" : "info"}>
-                            {tag}
+                          <Badge size="sm" color={tag === msg("Hari ini") ? "primary" : "info"}>
+                            {t(tag)}
                           </Badge>
                         )}
                       </div>
@@ -170,8 +176,9 @@ export function BimbinganScheduleTable({
                       </Link>
                     </TableCell>
                     <TableCell className="whitespace-nowrap px-5 py-4 text-sm text-gray-500">
-                      Ke-{item.order}
-                      {item.quota != null ? ` dari ${item.quota}` : ""}
+                      {item.quota != null
+                        ? t("Ke-{order} dari {quota}", { order: item.order, quota: item.quota })
+                        : t("Ke-{order}", { order: item.order })}
                     </TableCell>
                     <TableCell className="px-5 py-4 text-sm text-gray-500">
                       {item.topic || "-"}
@@ -181,17 +188,17 @@ export function BimbinganScheduleTable({
                     </TableCell>
                     <TableCell className="whitespace-nowrap px-5 py-4">
                       <Badge size="sm" color={item.progressSubmitted ? "success" : "warning"}>
-                        {item.progressSubmitted ? "Sudah" : "Belum"}
+                        {item.progressSubmitted ? t("Sudah") : t("Belum")}
                       </Badge>
                     </TableCell>
                     <TableCell className="whitespace-nowrap px-5 py-4 text-right">
                       <Link
                         href={`/admin-ifa/bimbingan/${encodeURIComponent(item.studentId)}/riwayat`}
                         className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-white/5"
-                        title="Lihat riwayat bimbingan dan dokumen mahasiswa"
+                        title={t("Lihat riwayat bimbingan dan dokumen mahasiswa")}
                       >
                         <EyeIcon className="size-4" />
-                        Lihat
+                        {t("Lihat")}
                       </Link>
                     </TableCell>
                   </TableRow>

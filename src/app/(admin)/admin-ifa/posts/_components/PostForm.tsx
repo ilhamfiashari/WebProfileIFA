@@ -1,13 +1,14 @@
 "use client";
 
 import ImageUploadField from "@/components/form/ImageUploadField";
-import Input from "@/components/form/input/InputField";
-import TextArea from "@/components/form/input/TextArea";
 import Label from "@/components/form/Label";
 import TagInput from "@/components/form/TagInput";
+import Input from "@/components/form/input/InputField";
+import TextArea from "@/components/form/input/TextArea";
+import { CustomMDX } from "@/components/mdx";
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
-import { CustomMDX } from "@/components/mdx";
+import { useT } from "@/i18n/client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import GoogleSerpPreview from "../../_shared/GoogleSerpPreview";
@@ -129,6 +130,7 @@ export function PostForm({
   /** Rendered under the main card, in the same column. */
   belowMain?: React.ReactNode;
 }) {
+  const t = useT();
   const router = useRouter();
   const isEdit = Boolean(originalSlug);
   const [values, setValues] = useState<PostValues>(() => fromInitial(initial));
@@ -180,11 +182,11 @@ export function PostForm({
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.message || "Failed to save");
+        throw new Error(t(data?.message || "Failed to save"));
       }
       return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save");
+      setError(err instanceof Error ? err.message : t("Failed to save"));
       return false;
     }
   };
@@ -213,17 +215,22 @@ export function PostForm({
 
   const handleDelete = async () => {
     if (!originalSlug) return;
-    if (!window.confirm(`Delete "${values.title || originalSlug}"? This cannot be undone.`)) return;
+    if (
+      !window.confirm(
+        t('Delete "{v}"? This cannot be undone.', { v: values.title || originalSlug }),
+      )
+    )
+      return;
     setDeleting(true);
     try {
       const res = await fetch(`/api/admin/posts/${encodeURIComponent(originalSlug)}`, {
         method: "DELETE",
       });
-      if (!res.ok) throw new Error("Failed to delete");
+      if (!res.ok) throw new Error(t("Failed to delete"));
       router.push("/admin-ifa/posts");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete");
+      setError(err instanceof Error ? err.message : t("Failed to delete"));
       setDeleting(false);
     }
   };
@@ -260,9 +267,9 @@ export function PostForm({
           {isEdit && (
             <span className="text-xs font-medium text-gray-400">
               {autosaveState === "saving"
-                ? "Menyimpan…"
+                ? t("Menyimpan…")
                 : autosaveState === "saved"
-                  ? "Tersimpan otomatis ✓"
+                  ? t("Tersimpan otomatis ✓")
                   : ""}
             </span>
           )}
@@ -274,14 +281,14 @@ export function PostForm({
               onClick={() => setPreviewWidth("desktop")}
               className={`px-3 py-1.5 text-sm ${previewWidth === "desktop" ? "bg-gray-100 dark:bg-white/10" : ""}`}
             >
-              Desktop
+              {t("Desktop")}
             </button>
             <button
               type="button"
               onClick={() => setPreviewWidth("mobile")}
               className={`px-3 py-1.5 text-sm ${previewWidth === "mobile" ? "bg-gray-100 dark:bg-white/10" : ""}`}
             >
-              Mobile
+              {t("Mobile")}
             </button>
           </div>
           <Button
@@ -290,7 +297,7 @@ export function PostForm({
             variant="outline"
             onClick={() => setPreviewOpen((v) => !v)}
           >
-            {previewOpen ? "Tutup Preview" : "Preview"}
+            {previewOpen ? t("Tutup Preview") : t("Preview")}
           </Button>
           <Button
             type="button"
@@ -298,12 +305,12 @@ export function PostForm({
             loading={submitting}
             onClick={() => handleQuickAction("published")}
           >
-            Publish
+            {t("Publish")}
           </Button>
         </div>
       </div>
 
-      {error && <Alert variant="error" title="Something went wrong" message={error} />}
+      {error && <Alert variant="error" title={t("Something went wrong")} message={error} />}
 
       <form
         onSubmit={handleSubmit}
@@ -312,7 +319,7 @@ export function PostForm({
         <div className="flex min-w-0 flex-col gap-6">
           <div className="flex flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
             <div>
-              <Label htmlFor="post-title">Judul Post</Label>
+              <Label htmlFor="post-title">{t("Judul Post")}</Label>
               <Input
                 id="post-title"
                 value={values.title}
@@ -321,7 +328,7 @@ export function PostForm({
               />
             </div>
             <div>
-              <Label htmlFor="post-slug">Slug</Label>
+              <Label htmlFor="post-slug">{t("Slug")}</Label>
               <Input
                 id="post-slug"
                 value={values.slug}
@@ -329,12 +336,14 @@ export function PostForm({
                   setSlugTouched(true);
                   set("slug", slugify(e.target.value));
                 }}
-                hint="Digunakan pada URL — mengubahnya mengubah tautan yang sudah dipublikasikan."
+                hint={t(
+                  "Digunakan pada URL — mengubahnya mengubah tautan yang sudah dipublikasikan.",
+                )}
                 required
               />
             </div>
             <div>
-              <Label htmlFor="post-summary">Ringkasan Singkat</Label>
+              <Label htmlFor="post-summary">{t("Ringkasan Singkat")}</Label>
               <TextArea
                 rows={2}
                 value={values.summary}
@@ -354,7 +363,7 @@ export function PostForm({
                   <img src={values.image} alt="" className="mb-4 w-full rounded-lg object-cover" />
                 )}
                 <h2 className="mb-2 text-2xl font-bold text-gray-800 dark:text-white/90">
-                  {values.title || "Judul postingan"}
+                  {values.title || t("Judul postingan")}
                 </h2>
                 <p className="mb-4 text-gray-500 dark:text-gray-400">{values.summary}</p>
                 <div className="text-sm text-gray-700 dark:text-gray-300">
@@ -366,7 +375,7 @@ export function PostForm({
                 <div>
                   <ImageUploadField
                     id="post-image"
-                    label="Featured Image"
+                    label={t("Featured Image")}
                     value={values.image}
                     onChange={(url) => set("image", url)}
                   />
@@ -375,12 +384,12 @@ export function PostForm({
                     onClick={() => setMediaPickerOpen(true)}
                     className="mt-2 text-sm font-medium text-brand-500 hover:text-brand-600"
                   >
-                    Pilih dari Media
+                    {t("Pilih dari Media")}
                   </button>
                 </div>
 
                 <div>
-                  <Label htmlFor="post-content">Konten Post</Label>
+                  <Label htmlFor="post-content">{t("Konten Post")}</Label>
                   <RichTextEditor
                     id="post-content"
                     value={values.content}
@@ -393,7 +402,7 @@ export function PostForm({
             <div className="flex items-center justify-between gap-3">
               <div className="flex gap-3">
                 <Button type="submit" size="sm" loading={submitting}>
-                  {isEdit ? "Save changes" : "Create"}
+                  {isEdit ? t("Save changes") : t("Create")}
                 </Button>
                 <Button
                   type="button"
@@ -401,7 +410,7 @@ export function PostForm({
                   size="sm"
                   onClick={() => router.push("/admin-ifa/posts")}
                 >
-                  Cancel
+                  {t("Cancel")}
                 </Button>
               </div>
               {isEdit && (
@@ -412,7 +421,7 @@ export function PostForm({
                   onClick={handleDelete}
                   loading={deleting}
                 >
-                  Delete
+                  {t("Delete")}
                 </Button>
               )}
             </div>
@@ -423,18 +432,26 @@ export function PostForm({
         <div className="flex flex-col gap-5">
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
             <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              Status Publikasi
+              {t("Status Publikasi")}
             </h3>
             <div className="flex flex-col gap-3">
               {(
                 [
                   {
                     value: "draft",
-                    label: "Draft",
-                    hint: "Disimpan sebagai draft dan belum dipublikasikan.",
+                    label: t("Draft"),
+                    hint: t("Disimpan sebagai draft dan belum dipublikasikan."),
                   },
-                  { value: "scheduled", label: "Scheduled", hint: "Jadwalkan waktu publikasi." },
-                  { value: "published", label: "Published", hint: "Langsung dipublikasikan." },
+                  {
+                    value: "scheduled",
+                    label: t("Scheduled"),
+                    hint: t("Jadwalkan waktu publikasi."),
+                  },
+                  {
+                    value: "published",
+                    label: t("Published"),
+                    hint: t("Langsung dipublikasikan."),
+                  },
                 ] as const
               ).map((option) => (
                 <label key={option.value} className="flex cursor-pointer items-start gap-2">
@@ -447,7 +464,7 @@ export function PostForm({
                   />
                   <span>
                     <span className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                      {option.label}
+                      {t(option.label)}
                     </span>
                     <span className="block text-xs text-gray-400">{option.hint}</span>
                   </span>
@@ -458,13 +475,13 @@ export function PostForm({
 
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
             <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              Kategori
+              {t("Kategori")}
             </h3>
             {categoryOptions.length === 0 ? (
               <p className="text-sm text-gray-400">
-                Belum ada kategori — buat di halaman{" "}
+                {t("Belum ada kategori — buat di halaman")}{" "}
                 <a href="/admin-ifa/taxonomy" className="text-brand-500 hover:underline">
-                  Kategori &amp; Tag
+                  {t("Kategori & Tag")}
                 </a>
                 .
               </p>
@@ -490,17 +507,19 @@ export function PostForm({
           </div>
 
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
-            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">Tags</h3>
+            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
+              {t("Tags")}
+            </h3>
             <TagInput
               value={values.tags}
               onChange={(v) => set("tags", v)}
-              placeholder="Tambahkan tag lalu tekan Enter"
+              placeholder={t("Tambahkan tag lalu tekan Enter")}
             />
           </div>
 
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
             <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              Tanggal Publikasi
+              {t("Tanggal Publikasi")}
             </h3>
             <div className="flex gap-2">
               <Input
@@ -516,23 +535,25 @@ export function PostForm({
             </div>
             {values.status !== "scheduled" && (
               <p className="mt-1.5 text-xs text-gray-400">
-                Hanya dipakai kalau status di atas diset ke &quot;Scheduled&quot;.
+                {t('Hanya dipakai kalau status di atas diset ke "Scheduled".')}
               </p>
             )}
           </div>
 
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
-            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">Penulis</h3>
-            <p className="text-sm text-gray-700 dark:text-gray-300">Ilham Firman Ashari</p>
+            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
+              {t("Penulis")}
+            </h3>
+            <p className="text-sm text-gray-700 dark:text-gray-300">{t("Ilham Firman Ashari")}</p>
           </div>
 
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
             <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              SEO Settings
+              {t("SEO Settings")}
             </h3>
             <div className="flex flex-col gap-3">
               <div>
-                <Label htmlFor="post-seo-title">SEO Title</Label>
+                <Label htmlFor="post-seo-title">{t("SEO Title")}</Label>
                 <Input
                   id="post-seo-title"
                   value={values.seoTitle}
@@ -541,7 +562,7 @@ export function PostForm({
                 />
               </div>
               <div>
-                <Label htmlFor="post-meta-description">Meta Description</Label>
+                <Label htmlFor="post-meta-description">{t("Meta Description")}</Label>
                 <TextArea
                   rows={3}
                   value={values.metaDescription}
@@ -559,7 +580,7 @@ export function PostForm({
 
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
             <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              Aksi Cepat
+              {t("Aksi Cepat")}
             </h3>
             <Button
               type="button"
@@ -569,7 +590,7 @@ export function PostForm({
               loading={submitting}
               onClick={() => handleQuickAction("draft")}
             >
-              Save Draft
+              {t("Save Draft")}
             </Button>
           </div>
         </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import Alert from "@/components/ui/alert/Alert";
+import { useT } from "@/i18n/client";
 import { UploadCloud } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -12,6 +13,7 @@ type ImportSummary = {
 };
 
 export function ImportStudentsCard() {
+  const t = useT();
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState(false);
@@ -32,12 +34,12 @@ export function ImportStudentsCard() {
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) {
-        throw new Error(data?.message || "Import gagal.");
+        throw new Error(t(data?.message || "Import gagal."));
       }
       setSummary(data as ImportSummary);
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Import gagal.");
+      setError(caught instanceof Error ? caught.message : t("Import gagal."));
     } finally {
       setImporting(false);
     }
@@ -60,10 +62,12 @@ export function ImportStudentsCard() {
     <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
       <h2 className="flex items-center gap-2 text-base font-semibold text-gray-800 dark:text-white/90">
         <UploadCloud className="h-5 w-5 text-brand-500" strokeWidth={2} />
-        Import Data Mahasiswa
+        {t("Import Data Mahasiswa")}
       </h2>
       <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-        Import data mahasiswa bimbingan dari file Excel (.xlsx) untuk mempercepat pengelolaan data.
+        {t(
+          "Import data mahasiswa bimbingan dari file Excel (.xlsx) untuk mempercepat pengelolaan data.",
+        )}
       </p>
 
       <div
@@ -81,9 +85,9 @@ export function ImportStudentsCard() {
       >
         <UploadCloud className="h-8 w-8 text-gray-400" strokeWidth={1.5} />
         <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
-          {importing ? "Mengimpor…" : "Drag & drop file Excel di sini"}
+          {importing ? t("Mengimpor…") : t("Drag & drop file Excel di sini")}
         </p>
-        <p className="text-xs text-gray-400">atau</p>
+        <p className="text-xs text-gray-400">{t("atau")}</p>
         <input
           ref={fileInputRef}
           type="file"
@@ -97,7 +101,7 @@ export function ImportStudentsCard() {
           disabled={importing}
           className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
         >
-          Pilih File Excel
+          {t("Pilih File Excel")}
         </button>
       </div>
 
@@ -107,21 +111,25 @@ export function ImportStudentsCard() {
           download
           className="font-medium text-brand-500 hover:underline"
         >
-          Download template Excel
+          {t("Download template Excel")}
         </a>
-        <span>Format: .xlsx (Maks. 2 MB)</span>
+        <span>{t("Format: .xlsx (Maks. 2 MB)")}</span>
       </div>
       <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-        Kolom: NIM, NAMA, Email, Judul TA, Skema (opsional — Reguler/Capstone). NIM yang duplikat
-        (di file yang sama atau sudah terdaftar) tidak akan dimasukkan.
+        {t(
+          "Kolom: NIM, NAMA, Email, Judul TA, Skema (opsional — Reguler/Capstone). NIM yang duplikat (di file yang sama atau sudah terdaftar) tidak akan dimasukkan.",
+        )}
       </p>
 
-      {error && <Alert variant="error" title="Import gagal" message={error} />}
+      {error && <Alert variant="error" title={t("Import gagal")} message={error} />}
       {summary && (
         <Alert
           variant={summary.errors.length > 0 ? "warning" : "success"}
-          title="Import selesai"
-          message={`${summary.created} ditambahkan, ${summary.skipped} dilewati (NIM yang sudah ada tidak ditimpa).`}
+          title={t("Import selesai")}
+          message={t(
+            "{created} ditambahkan, {skipped} dilewati (NIM yang sudah ada tidak ditimpa).",
+            { created: summary.created, skipped: summary.skipped },
+          )}
         />
       )}
     </div>

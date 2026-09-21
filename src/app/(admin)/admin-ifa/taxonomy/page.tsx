@@ -7,6 +7,9 @@ import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
 import { Dropdown } from "@/components/ui/dropdown/Dropdown";
 import { DropdownItem } from "@/components/ui/dropdown/DropdownItem";
+import { useLocale, useT } from "@/i18n/client";
+import { type Locale, intlTag } from "@/i18n/config";
+import { msg } from "@/i18n/translate";
 import { PencilIcon, TrashBinIcon } from "@/icons";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
@@ -46,14 +49,14 @@ const SUGGESTED_TAGS = [
   "Riset",
   "Akademik",
   "Mobile",
-  "Artificial Intelligence",
+  msg("Artificial Intelligence"),
   "Database",
-  "Cloud Computing",
+  msg("Cloud Computing"),
   "Linux",
 ];
 
-function formatShortDate(value: string) {
-  return new Date(value).toLocaleDateString("id-ID", {
+function formatShortDate(locale: Locale, value: string) {
+  return new Date(value).toLocaleDateString(intlTag(locale), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -71,6 +74,8 @@ function slugify(value: string): string {
 const EMPTY_CATEGORY_FORM = { name: "", slug: "", parentId: "", description: "" };
 
 export default function TaxonomyPage() {
+  const t = useT();
+  const locale = useLocale();
   const [categories, setCategories] = useState<CategoryEntry[]>([]);
   const [tags, setTags] = useState<TagEntry[]>([]);
   const [postsWithoutTags, setPostsWithoutTags] = useState(0);
@@ -118,7 +123,7 @@ export default function TaxonomyPage() {
       setPostsWithoutTags(stats.postsWithoutTags ?? 0);
       setTotalPosts(stats.totalPosts ?? 0);
     } catch {
-      setError("Gagal memuat data kategori/tag.");
+      setError(t("Gagal memuat data kategori/tag."));
     } finally {
       setLoading(false);
     }
@@ -135,7 +140,7 @@ export default function TaxonomyPage() {
       byParent.set(key, [...(byParent.get(key) ?? []), category]);
     }
     const sortByName = (list: CategoryEntry[]) =>
-      [...list].sort((a, b) => a.name.localeCompare(b.name, "id-ID"));
+      [...list].sort((a, b) => a.name.localeCompare(b.name, "id"));
 
     const rows: { category: CategoryEntry; depth: number }[] = [];
     const visit = (parentId: string | null, depth: number) => {
@@ -214,12 +219,12 @@ export default function TaxonomyPage() {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.message || "Gagal menyimpan kategori");
+        throw new Error(t(data?.message || "Gagal menyimpan kategori"));
       }
       resetCategoryForm();
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal menyimpan kategori");
+      setError(err instanceof Error ? err.message : t("Gagal menyimpan kategori"));
     } finally {
       setCategorySubmitting(false);
     }
@@ -228,7 +233,9 @@ export default function TaxonomyPage() {
   const deleteCategory = async (category: CategoryEntry) => {
     if (
       !window.confirm(
-        `Hapus kategori "${category.name}"? Sub-kategori akan naik jadi kategori utama.`,
+        t('Hapus kategori "{name}"? Sub-kategori akan naik jadi kategori utama.', {
+          name: category.name,
+        }),
       )
     )
       return;
@@ -240,7 +247,7 @@ export default function TaxonomyPage() {
       if (editingCategoryId === category.id) resetCategoryForm();
       await load();
     } catch {
-      window.alert("Gagal menghapus kategori.");
+      window.alert(t("Gagal menghapus kategori."));
     }
   };
 
@@ -256,19 +263,19 @@ export default function TaxonomyPage() {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.message || "Gagal menambah tag");
+        throw new Error(t(data?.message || "Gagal menambah tag"));
       }
       setTagDraft("");
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal menambah tag");
+      setError(err instanceof Error ? err.message : t("Gagal menambah tag"));
     } finally {
       setTagSubmitting(false);
     }
   };
 
   const deleteTag = async (tag: TagEntry) => {
-    if (!window.confirm(`Hapus tag "${tag.name}"?`)) return;
+    if (!window.confirm(t('Hapus tag "{name}"?', { name: tag.name }))) return;
     try {
       const res = await fetch(`/api/admin/tags/${encodeURIComponent(tag.id)}`, {
         method: "DELETE",
@@ -276,12 +283,12 @@ export default function TaxonomyPage() {
       if (!res.ok) throw new Error();
       await load();
     } catch {
-      window.alert("Gagal menghapus tag.");
+      window.alert(t("Gagal menghapus tag."));
     }
   };
 
   const renameTag = async (tag: TagEntry) => {
-    const name = window.prompt("Nama baru untuk tag ini:", tag.name);
+    const name = window.prompt(t("Nama baru untuk tag ini:"), tag.name);
     if (!name || !name.trim() || name.trim() === tag.name) return;
     try {
       const res = await fetch(`/api/admin/tags/${encodeURIComponent(tag.id)}`, {
@@ -292,7 +299,7 @@ export default function TaxonomyPage() {
       if (!res.ok) throw new Error();
       await load();
     } catch {
-      window.alert("Gagal mengganti nama tag.");
+      window.alert(t("Gagal mengganti nama tag."));
     }
   };
 
@@ -327,7 +334,7 @@ export default function TaxonomyPage() {
     let list = tags.filter((t) => !query || t.name.toLowerCase().includes(query));
     list = [...list].sort((a, b) => {
       if (tagListSort === "Terbanyak") return b._count.posts - a._count.posts;
-      if (tagListSort === "A-Z") return a.name.localeCompare(b.name, "id-ID");
+      if (tagListSort === "A-Z") return a.name.localeCompare(b.name, "id");
       return (b.lastUsedAt ?? "").localeCompare(a.lastUsedAt ?? "");
     });
     return list;
@@ -349,7 +356,7 @@ export default function TaxonomyPage() {
       if (!res.ok) throw new Error();
       await load();
     } catch {
-      window.alert("Gagal menggabungkan tag.");
+      window.alert(t("Gagal menggabungkan tag."));
     } finally {
       setMergeBusy(false);
     }
@@ -357,7 +364,12 @@ export default function TaxonomyPage() {
 
   const cleanupUnused = async () => {
     if (unusedTags.length === 0) return;
-    if (!window.confirm(`Hapus ${unusedTags.length} tag yang belum dipakai post manapun?`)) return;
+    if (
+      !window.confirm(
+        t("Hapus {length} tag yang belum dipakai post manapun?", { length: unusedTags.length }),
+      )
+    )
+      return;
     setCleanupBusy(true);
     try {
       await Promise.all(
@@ -367,7 +379,7 @@ export default function TaxonomyPage() {
       );
       await load();
     } catch {
-      window.alert("Gagal membersihkan tag yang tidak terpakai.");
+      window.alert(t("Gagal membersihkan tag yang tidak terpakai."));
     } finally {
       setCleanupBusy(false);
     }
@@ -377,14 +389,14 @@ export default function TaxonomyPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-sm text-gray-400">Posts / Taxonomy</p>
+          <p className="text-sm text-gray-400">{t("Posts / Taxonomy")}</p>
           <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-            Kategori &amp; Tag
+            {t("Kategori & Tag")}
           </h1>
         </div>
         <div className="flex items-center gap-2">
           <Button type="button" size="sm" variant="outline" onClick={() => setPreviewOpen(true)}>
-            Preview Struktur
+            {t("Preview Struktur")}
           </Button>
           <Button
             type="button"
@@ -394,7 +406,7 @@ export default function TaxonomyPage() {
               document.getElementById("category-name")?.focus();
             }}
           >
-            Tambah Kategori
+            {t("Tambah Kategori")}
           </Button>
           <Button
             type="button"
@@ -402,12 +414,12 @@ export default function TaxonomyPage() {
             variant="outline"
             onClick={() => document.getElementById("tag-draft-input")?.focus()}
           >
-            Tambah Tag
+            {t("Tambah Tag")}
           </Button>
         </div>
       </div>
 
-      {error && <Alert variant="error" title="Something went wrong" message={error} />}
+      {error && <Alert variant="error" title={t("Something went wrong")} message={error} />}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
@@ -415,7 +427,7 @@ export default function TaxonomyPage() {
             <TagIcon className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-sm text-gray-500 dark:text-gray-400">Total Kategori</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">{t("Total Kategori")}</p>
             <p className="text-xl font-bold text-gray-800 dark:text-white/90">
               {categories.length}
             </p>
@@ -426,7 +438,7 @@ export default function TaxonomyPage() {
             <TagIcon className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-sm text-gray-500 dark:text-gray-400">Total Tag</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">{t("Total Tag")}</p>
             <p className="text-xl font-bold text-gray-800 dark:text-white/90">{tags.length}</p>
           </div>
         </div>
@@ -435,7 +447,7 @@ export default function TaxonomyPage() {
             <TagIcon className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-sm text-gray-500 dark:text-gray-400">Post Tanpa Tag</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">{t("Post Tanpa Tag")}</p>
             <p className="text-xl font-bold text-gray-800 dark:text-white/90">{postsWithoutTags}</p>
           </div>
         </div>
@@ -444,7 +456,7 @@ export default function TaxonomyPage() {
             <FileText className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-sm text-gray-500 dark:text-gray-400">Total Post</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">{t("Total Post")}</p>
             <p className="text-xl font-bold text-gray-800 dark:text-white/90">{totalPosts}</p>
           </div>
         </div>
@@ -454,10 +466,10 @@ export default function TaxonomyPage() {
         <div className="flex flex-col gap-6">
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
             <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              Manajemen Kategori
+              {t("Manajemen Kategori")}
             </h3>
             <Input
-              placeholder="Cari kategori..."
+              placeholder={t("Cari kategori...")}
               value={categorySearch}
               onChange={(e) => setCategorySearch(e.target.value)}
               className="mb-4"
@@ -466,17 +478,17 @@ export default function TaxonomyPage() {
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-gray-100 text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">
-                    <th className="py-2 pr-3 font-medium">Nama</th>
-                    <th className="py-2 pr-3 font-medium">Slug</th>
-                    <th className="py-2 pr-3 font-medium">Posts</th>
-                    <th className="py-2 pr-3 font-medium">Aksi</th>
+                    <th className="py-2 pr-3 font-medium">{t("Nama")}</th>
+                    <th className="py-2 pr-3 font-medium">{t("Slug")}</th>
+                    <th className="py-2 pr-3 font-medium">{t("Posts")}</th>
+                    <th className="py-2 pr-3 font-medium">{t("Aksi")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
                   {!loading && visibleCategoryRows.length === 0 && (
                     <tr>
                       <td colSpan={4} className="py-4 text-center text-gray-400">
-                        Belum ada kategori.
+                        {t("Belum ada kategori.")}
                       </td>
                     </tr>
                   )}
@@ -497,7 +509,7 @@ export default function TaxonomyPage() {
                             type="button"
                             onClick={() => startEditCategory(category)}
                             className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5"
-                            title="Edit"
+                            title={t("Edit")}
                           >
                             <PencilIcon className="size-4" />
                           </button>
@@ -505,7 +517,7 @@ export default function TaxonomyPage() {
                             type="button"
                             onClick={() => deleteCategory(category)}
                             className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-error-50 hover:text-error-500 dark:text-gray-400 dark:hover:bg-error-500/10"
-                            title="Delete"
+                            title={t("Delete")}
                           >
                             <TrashBinIcon className="size-4" />
                           </button>
@@ -523,21 +535,21 @@ export default function TaxonomyPage() {
             className="flex flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3"
           >
             <h3 className="text-sm font-semibold text-gray-800 dark:text-white/90">
-              {editingCategoryId ? "Edit Kategori" : "Tambah / Edit Kategori"}
+              {editingCategoryId ? t("Edit Kategori") : t("Tambah / Edit Kategori")}
             </h3>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <Label htmlFor="category-name">Nama Kategori</Label>
+                <Label htmlFor="category-name">{t("Nama Kategori")}</Label>
                 <Input
                   id="category-name"
                   value={categoryForm.name}
                   onChange={(e) => handleCategoryNameChange(e.target.value)}
-                  placeholder="Masukkan nama kategori..."
+                  placeholder={t("Masukkan nama kategori...")}
                   required
                 />
               </div>
               <div>
-                <Label htmlFor="category-slug">Slug</Label>
+                <Label htmlFor="category-slug">{t("Slug")}</Label>
                 <Input
                   id="category-slug"
                   value={categoryForm.slug}
@@ -545,20 +557,20 @@ export default function TaxonomyPage() {
                     setCategorySlugTouched(true);
                     setCategoryForm((f) => ({ ...f, slug: slugify(e.target.value) }));
                   }}
-                  placeholder="contoh: nama-kategori"
-                  hint="Gunakan huruf kecil, angka, dan tanda - (strip)."
+                  placeholder={t("contoh: nama-kategori")}
+                  hint={t("Gunakan huruf kecil, angka, dan tanda - (strip).")}
                   required
                 />
               </div>
               <div>
-                <Label htmlFor="category-parent">Parent Category</Label>
+                <Label htmlFor="category-parent">{t("Parent Category")}</Label>
                 <select
                   id="category-parent"
                   value={categoryForm.parentId}
                   onChange={(e) => setCategoryForm((f) => ({ ...f, parentId: e.target.value }))}
                   className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
                 >
-                  <option value="">Tanpa Parent (Kategori Utama)</option>
+                  <option value="">{t("Tanpa Parent (Kategori Utama)")}</option>
                   {parentOptions.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
@@ -567,7 +579,7 @@ export default function TaxonomyPage() {
                 </select>
               </div>
               <div>
-                <Label htmlFor="category-description">Deskripsi Singkat</Label>
+                <Label htmlFor="category-description">{t("Deskripsi Singkat")}</Label>
                 <TextArea
                   rows={2}
                   value={categoryForm.description}
@@ -580,10 +592,10 @@ export default function TaxonomyPage() {
             </div>
             <div className="flex gap-3">
               <Button type="submit" size="sm" loading={categorySubmitting}>
-                Simpan Kategori
+                {t("Simpan Kategori")}
               </Button>
               <Button type="button" size="sm" variant="outline" onClick={resetCategoryForm}>
-                Reset
+                {t("Reset")}
               </Button>
             </div>
           </form>
@@ -592,7 +604,7 @@ export default function TaxonomyPage() {
         <div className="flex flex-col gap-6">
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
             <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              Manajemen Tag
+              {t("Manajemen Tag")}
             </h3>
             <div className="mb-3 flex overflow-hidden rounded-lg border border-gray-200 dark:border-gray-800">
               {(["Semua Tag", "Populer", "Belum Dipakai"] as const).map((tab) => (
@@ -607,10 +619,10 @@ export default function TaxonomyPage() {
                   }`}
                 >
                   {tab === "Semua Tag"
-                    ? `Semua Tag (${tags.length})`
+                    ? t("Semua Tag ({length})", { length: tags.length })
                     : tab === "Belum Dipakai"
-                      ? `Belum Dipakai (${unusedTags.length})`
-                      : tab}
+                      ? t("Belum Dipakai ({length})", { length: unusedTags.length })
+                      : t(tab)}
                 </button>
               ))}
             </div>
@@ -625,16 +637,16 @@ export default function TaxonomyPage() {
                 id="tag-draft-input"
                 value={tagDraft}
                 onChange={(e) => setTagDraft(e.target.value)}
-                placeholder="Tambahkan tag lalu tekan Enter"
+                placeholder={t("Tambahkan tag lalu tekan Enter")}
                 disabled={tagSubmitting}
               />
             </form>
             <p className="mb-2 text-xs font-medium text-gray-500 dark:text-gray-400">
-              Tag saat ini
+              {t("Tag saat ini")}
             </p>
             <div className="flex flex-wrap gap-2">
               {chipFilteredTags.length === 0 && (
-                <p className="text-sm text-gray-400">Tidak ada tag di kategori ini.</p>
+                <p className="text-sm text-gray-400">{t("Tidak ada tag di kategori ini.")}</p>
               )}
               {chipFilteredTags.map((tag) => (
                 <span
@@ -645,7 +657,7 @@ export default function TaxonomyPage() {
                   <button
                     type="button"
                     onClick={() => deleteTag(tag)}
-                    aria-label={`Hapus tag ${tag.name}`}
+                    aria-label={t("Hapus tag {name}", { name: tag.name })}
                     className="text-brand-400 hover:text-brand-600"
                   >
                     <X className="h-3 w-3" />
@@ -658,7 +670,7 @@ export default function TaxonomyPage() {
               <div className="mt-4 border-t border-gray-100 pt-4 dark:border-gray-800">
                 <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-gray-500 dark:text-gray-400">
                   <Lightbulb className="h-3.5 w-3.5 text-warning-500" />
-                  Rekomendasi Tag
+                  {t("Rekomendasi Tag")}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {suggestions.map((name) => (
@@ -679,7 +691,7 @@ export default function TaxonomyPage() {
 
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
             <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              Daftar Tag
+              {t("Daftar Tag")}
             </h3>
             <div className="mb-3 flex items-center gap-2">
               <div className="relative flex-1">
@@ -687,7 +699,7 @@ export default function TaxonomyPage() {
                 <input
                   value={tagListSearch}
                   onChange={(e) => setTagListSearch(e.target.value)}
-                  placeholder="Cari tag..."
+                  placeholder={t("Cari tag...")}
                   className="h-10 w-full rounded-lg border border-gray-300 bg-transparent pl-9 pr-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
                 />
               </div>
@@ -696,19 +708,19 @@ export default function TaxonomyPage() {
                 onChange={(e) => setTagListSort(e.target.value as typeof tagListSort)}
                 className="h-10 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
               >
-                <option value="Terbanyak">Urutkan: Terbanyak</option>
-                <option value="Terbaru">Urutkan: Terbaru Dipakai</option>
-                <option value="A-Z">Urutkan: A-Z</option>
+                <option value="Terbanyak">{t("Urutkan: Terbanyak")}</option>
+                <option value="Terbaru">{t("Urutkan: Terbaru Dipakai")}</option>
+                <option value="A-Z">{t("Urutkan: A-Z")}</option>
               </select>
             </div>
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-gray-100 text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">
-                  <th className="py-2 font-medium">Tag</th>
-                  <th className="py-2 font-medium">Posts</th>
-                  <th className="py-2 font-medium">Terakhir Digunakan</th>
+                  <th className="py-2 font-medium">{t("Tag")}</th>
+                  <th className="py-2 font-medium">{t("Posts")}</th>
+                  <th className="py-2 font-medium">{t("Terakhir Digunakan")}</th>
                   <th className="py-2 font-medium">
-                    <span className="sr-only">Aksi</span>
+                    <span className="sr-only">{t("Aksi")}</span>
                   </th>
                 </tr>
               </thead>
@@ -716,7 +728,7 @@ export default function TaxonomyPage() {
                 {tagListRows.length === 0 && (
                   <tr>
                     <td colSpan={4} className="py-4 text-center text-gray-400">
-                      Tidak ada tag.
+                      {t("Tidak ada tag.")}
                     </td>
                   </tr>
                 )}
@@ -725,14 +737,14 @@ export default function TaxonomyPage() {
                     <td className="py-2 text-gray-800 dark:text-white/90">{tag.name}</td>
                     <td className="py-2 text-gray-500 dark:text-gray-400">{tag._count.posts}</td>
                     <td className="py-2 text-gray-500 dark:text-gray-400">
-                      {tag.lastUsedAt ? formatShortDate(tag.lastUsedAt) : "Belum pernah"}
+                      {tag.lastUsedAt ? formatShortDate(locale, tag.lastUsedAt) : t("Belum pernah")}
                     </td>
                     <td className="relative py-2 text-right">
                       <button
                         type="button"
                         onClick={() => setOpenTagMenuId(openTagMenuId === tag.id ? null : tag.id)}
                         className="dropdown-toggle text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-                        title="Aksi lainnya"
+                        title={t("Aksi lainnya")}
                       >
                         <MoreVertical className="size-4" />
                       </button>
@@ -747,7 +759,7 @@ export default function TaxonomyPage() {
                             renameTag(tag);
                           }}
                         >
-                          Ganti nama
+                          {t("Ganti nama")}
                         </DropdownItem>
                         <DropdownItem
                           onClick={() => {
@@ -756,7 +768,7 @@ export default function TaxonomyPage() {
                           }}
                           className="text-error-500 hover:text-error-600!"
                         >
-                          Hapus
+                          {t("Hapus")}
                         </DropdownItem>
                       </Dropdown>
                     </td>
@@ -770,7 +782,7 @@ export default function TaxonomyPage() {
                 onClick={() => setShowAllTags(true)}
                 className="mt-3 text-sm font-medium text-brand-500 hover:underline"
               >
-                Lihat semua tag ({tagListRows.length}) →
+                {t("Lihat semua tag ({count}) →", { count: tagListRows.length })}
               </button>
             )}
           </div>
@@ -779,7 +791,7 @@ export default function TaxonomyPage() {
             <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
               <h3 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-gray-800 dark:text-white/90">
                 <Sparkles className="h-4 w-4 text-brand-500" />
-                Insight Tag
+                {t("Insight Tag")}
               </h3>
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-lg border border-gray-100 p-3 dark:border-gray-800">
@@ -787,14 +799,14 @@ export default function TaxonomyPage() {
                   <p className="text-lg font-bold text-gray-800 dark:text-white/90">
                     {tags.length}
                   </p>
-                  <p className="text-xs text-gray-400">Total Tag</p>
+                  <p className="text-xs text-gray-400">{t("Total Tag")}</p>
                 </div>
                 <div className="rounded-lg border border-gray-100 p-3 dark:border-gray-800">
                   <FileText className="mb-1.5 h-4 w-4 text-warning-500" />
                   <p className="text-lg font-bold text-gray-800 dark:text-white/90">
                     {unusedTags.length}
                   </p>
-                  <p className="text-xs text-gray-400">Tag Tidak Dipakai</p>
+                  <p className="text-xs text-gray-400">{t("Tag Tidak Dipakai")}</p>
                 </div>
                 <div className="rounded-lg border border-gray-100 p-3 dark:border-gray-800">
                   <Sparkles className="mb-1.5 h-4 w-4 text-yellow-500" />
@@ -802,7 +814,9 @@ export default function TaxonomyPage() {
                     {topTag?.name ?? "-"}
                   </p>
                   <p className="text-xs text-gray-400">
-                    {topTag ? `${topTag._count.posts} posts` : "Tag Paling Banyak"}
+                    {topTag
+                      ? t("{posts} posts", { posts: topTag._count.posts })
+                      : t("Tag Paling Banyak")}
                   </p>
                 </div>
                 <div className="rounded-lg border border-gray-100 p-3 dark:border-gray-800">
@@ -810,14 +824,14 @@ export default function TaxonomyPage() {
                   <p className="text-lg font-bold text-gray-800 dark:text-white/90">
                     {duplicateGroups.length}
                   </p>
-                  <p className="text-xs text-gray-400">Tag Duplikat</p>
+                  <p className="text-xs text-gray-400">{t("Tag Duplikat")}</p>
                 </div>
               </div>
             </div>
 
             <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
               <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-                Tools Tag
+                {t("Tools Tag")}
               </h3>
               <div className="flex flex-col gap-2">
                 <button
@@ -829,9 +843,11 @@ export default function TaxonomyPage() {
                   <Combine className="h-4 w-4 text-brand-500" />
                   <span>
                     <span className="block text-sm text-gray-700 dark:text-gray-300">
-                      Gabungkan Duplikat
+                      {t("Gabungkan Duplikat")}
                     </span>
-                    <span className="block text-xs text-gray-400">Satukan tag yang sama</span>
+                    <span className="block text-xs text-gray-400">
+                      {t("Satukan tag yang sama")}
+                    </span>
                   </span>
                 </button>
                 <button
@@ -843,9 +859,9 @@ export default function TaxonomyPage() {
                   <TrashBinIcon className="size-4 text-error-500" />
                   <span>
                     <span className="block text-sm text-gray-700 dark:text-gray-300">
-                      {cleanupBusy ? "Membersihkan…" : "Bersihkan Tag Tidak Terpakai"}
+                      {cleanupBusy ? t("Membersihkan…") : t("Bersihkan Tag Tidak Terpakai")}
                     </span>
-                    <span className="block text-xs text-gray-400">Hapus tag tanpa post</span>
+                    <span className="block text-xs text-gray-400">{t("Hapus tag tanpa post")}</span>
                   </span>
                 </button>
               </div>
@@ -860,17 +876,19 @@ export default function TaxonomyPage() {
           <Dialog.Content className="fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border border-gray-200 bg-white p-6 shadow-xl dark:border-gray-800 dark:bg-gray-900">
             <div className="flex items-center justify-between">
               <Dialog.Title className="text-base font-semibold text-gray-800 dark:text-white/90">
-                Struktur Kategori
+                {t("Struktur Kategori")}
               </Dialog.Title>
               <Dialog.Close
                 className="rounded-full p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-white/5"
-                aria-label="Tutup"
+                aria-label={t("Tutup")}
               >
                 <X className="h-4 w-4" />
               </Dialog.Close>
             </div>
             <div className="max-h-96 overflow-y-auto text-sm">
-              {categoryTree.length === 0 && <p className="text-gray-400">Belum ada kategori.</p>}
+              {categoryTree.length === 0 && (
+                <p className="text-gray-400">{t("Belum ada kategori.")}</p>
+              )}
               <ul className="flex flex-col gap-1">
                 {categoryTree.map(({ category, depth }) => (
                   <li
@@ -894,17 +912,17 @@ export default function TaxonomyPage() {
           <Dialog.Content className="fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border border-gray-200 bg-white p-6 shadow-xl dark:border-gray-800 dark:bg-gray-900">
             <div className="flex items-center justify-between">
               <Dialog.Title className="text-base font-semibold text-gray-800 dark:text-white/90">
-                Gabungkan Tag Duplikat
+                {t("Gabungkan Tag Duplikat")}
               </Dialog.Title>
               <Dialog.Close
                 className="rounded-full p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-white/5"
-                aria-label="Tutup"
+                aria-label={t("Tutup")}
               >
                 <X className="h-4 w-4" />
               </Dialog.Close>
             </div>
             {duplicateGroups.length === 0 ? (
-              <p className="text-sm text-gray-400">Tidak ada tag duplikat terdeteksi.</p>
+              <p className="text-sm text-gray-400">{t("Tidak ada tag duplikat terdeteksi.")}</p>
             ) : (
               <div className="flex max-h-96 flex-col gap-4 overflow-y-auto">
                 {duplicateGroups.map((group) => {
@@ -915,11 +933,10 @@ export default function TaxonomyPage() {
                       className="rounded-lg border border-gray-200 p-3 dark:border-gray-800"
                     >
                       <p className="mb-2 text-xs text-gray-500 dark:text-gray-400">
-                        {group.length} tag dengan nama sama — akan digabung ke{" "}
-                        <span className="font-medium text-gray-700 dark:text-gray-300">
-                          &quot;{target.name}&quot;
-                        </span>{" "}
-                        ({target._count.posts} posts, paling banyak dipakai).
+                        {t(
+                          '{count} tag dengan nama sama — akan digabung ke "{name}" ({posts} posts, paling banyak dipakai).',
+                          { count: group.length, name: target.name, posts: target._count.posts },
+                        )}
                       </p>
                       <div className="mb-3 flex flex-wrap gap-2">
                         {group.map((tag) => (
@@ -941,7 +958,7 @@ export default function TaxonomyPage() {
                         onClick={() => mergeGroup(group, target.id)}
                         startIcon={<Combine className="h-4 w-4" />}
                       >
-                        Gabungkan
+                        {t("Gabungkan")}
                       </Button>
                     </div>
                   );
@@ -953,7 +970,7 @@ export default function TaxonomyPage() {
       </Dialog.Root>
       <TranslationPicker
         entity="category"
-        title="Category translations"
+        title={t("Category translations")}
         options={categories.map((category) => ({ id: category.id, label: category.name }))}
       />
     </div>

@@ -1,14 +1,15 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
 import ImageUploadField from "@/components/form/ImageUploadField";
 import Label from "@/components/form/Label";
 import Input from "@/components/form/input/InputField";
 import TextArea from "@/components/form/input/TextArea";
 import Switch from "@/components/form/switch/Switch";
-import Button from "@/components/ui/button/Button";
 import Alert from "@/components/ui/alert/Alert";
+import Button from "@/components/ui/button/Button";
+import { useT } from "@/i18n/client";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 
 type Values = {
   position: string;
@@ -43,6 +44,7 @@ const EMPTY: Values = {
 };
 
 export function ExperienceForm({ id, initial }: { id?: string; initial?: Partial<Values> }) {
+  const t = useT();
   const router = useRouter();
   const isEdit = Boolean(id);
   const [values, setValues] = useState<Values>({ ...EMPTY, ...initial });
@@ -78,7 +80,9 @@ export function ExperienceForm({ id, initial }: { id?: string; initial?: Partial
     };
 
     try {
-      const url = isEdit ? `/api/admin/experience/${encodeURIComponent(id!)}` : `/api/admin/experience`;
+      const url = isEdit
+        ? `/api/admin/experience/${encodeURIComponent(id!)}`
+        : `/api/admin/experience`;
       const res = await fetch(url, {
         method: isEdit ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -87,29 +91,36 @@ export function ExperienceForm({ id, initial }: { id?: string; initial?: Partial
 
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.message || "Failed to save");
+        throw new Error(t(data?.message || "Failed to save"));
       }
 
       router.push("/admin-ifa/experience");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save");
+      setError(err instanceof Error ? err.message : t("Failed to save"));
       setSubmitting(false);
     }
   };
 
   const handleDelete = async () => {
     if (!id) return;
-    if (!window.confirm(`Delete "${values.position}"? This cannot be undone.`)) return;
+    if (
+      !window.confirm(
+        t('Delete "{position}"? This cannot be undone.', { position: values.position }),
+      )
+    )
+      return;
 
     setDeleting(true);
     try {
-      const res = await fetch(`/api/admin/experience/${encodeURIComponent(id)}`, { method: "DELETE" });
+      const res = await fetch(`/api/admin/experience/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
       if (!res.ok) throw new Error();
       router.push("/admin-ifa/experience");
       router.refresh();
     } catch {
-      setError("Failed to delete. Please try again.");
+      setError(t("Failed to delete. Please try again."));
       setDeleting(false);
     }
   };
@@ -120,20 +131,35 @@ export function ExperienceForm({ id, initial }: { id?: string; initial?: Partial
       className="flex w-full max-w-2xl flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3"
     >
       <div>
-        <Label htmlFor="position">Position</Label>
-        <Input id="position" value={values.position} onChange={(e) => set("position", e.target.value)} required />
+        <Label htmlFor="position">{t("Position")}</Label>
+        <Input
+          id="position"
+          value={values.position}
+          onChange={(e) => set("position", e.target.value)}
+          required
+        />
       </div>
       <div>
-        <Label htmlFor="company">Company / Institution</Label>
-        <Input id="company" value={values.company} onChange={(e) => set("company", e.target.value)} required />
+        <Label htmlFor="company">{t("Company / Institution")}</Label>
+        <Input
+          id="company"
+          value={values.company}
+          onChange={(e) => set("company", e.target.value)}
+          required
+        />
       </div>
       <div>
-        <Label htmlFor="location">Location</Label>
-        <Input id="location" value={values.location} onChange={(e) => set("location", e.target.value)} required />
+        <Label htmlFor="location">{t("Location")}</Label>
+        <Input
+          id="location"
+          value={values.location}
+          onChange={(e) => set("location", e.target.value)}
+          required
+        />
       </div>
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <Label htmlFor="startDate">Start date</Label>
+          <Label htmlFor="startDate">{t("Start date")}</Label>
           <Input
             id="startDate"
             type="date"
@@ -143,7 +169,7 @@ export function ExperienceForm({ id, initial }: { id?: string; initial?: Partial
           />
         </div>
         <div>
-          <Label htmlFor="endDate">End date</Label>
+          <Label htmlFor="endDate">{t("End date")}</Label>
           <Input
             id="endDate"
             type="date"
@@ -155,61 +181,69 @@ export function ExperienceForm({ id, initial }: { id?: string; initial?: Partial
       </div>
       <Switch
         key={isEdit ? `${id}-present` : "new-present"}
-        label={values.isPresent ? "Currently ongoing (Present)" : "Has an end date"}
+        label={values.isPresent ? t("Currently ongoing (Present)") : t("Has an end date")}
         defaultChecked={values.isPresent}
         onChange={(checked) => set("isPresent", checked)}
       />
       <div>
-        <Label htmlFor="description">Role summary (one bullet per line)</Label>
-        <TextArea rows={4} value={values.description} onChange={(value) => set("description", value)} />
+        <Label htmlFor="description">{t("Role summary (one bullet per line)")}</Label>
+        <TextArea
+          rows={4}
+          value={values.description}
+          onChange={(value) => set("description", value)}
+        />
       </div>
       <div>
-        <Label htmlFor="achievements">Achievements (one bullet per line)</Label>
-        <TextArea rows={4} value={values.achievements} onChange={(value) => set("achievements", value)} />
+        <Label htmlFor="achievements">{t("Achievements (one bullet per line)")}</Label>
+        <TextArea
+          rows={4}
+          value={values.achievements}
+          onChange={(value) => set("achievements", value)}
+        />
       </div>
       <div>
-        <Label htmlFor="skills">Skills (one per line)</Label>
+        <Label htmlFor="skills">{t("Skills (one per line)")}</Label>
         <TextArea rows={3} value={values.skills} onChange={(value) => set("skills", value)} />
       </div>
       <div>
-        <Label htmlFor="companyUrl">Company URL (optional)</Label>
+        <Label htmlFor="companyUrl">{t("Company URL (optional)")}</Label>
         <Input
           id="companyUrl"
-          placeholder="https://…"
+          placeholder={t("https://…")}
           value={values.companyUrl}
           onChange={(e) => set("companyUrl", e.target.value)}
         />
       </div>
       <ImageUploadField
         id="logo"
-        label="Logo (optional)"
+        label={t("Logo (optional)")}
         value={values.logo}
         onChange={(url) => set("logo", url)}
       />
       <div>
-        <Label htmlFor="order">Display order</Label>
+        <Label htmlFor="order">{t("Display order")}</Label>
         <Input
           id="order"
           type="number"
           value={values.order}
           onChange={(e) => set("order", e.target.value)}
-          hint="Lower numbers appear first."
+          hint={t("Lower numbers appear first.")}
         />
       </div>
 
       <Switch
         key={isEdit ? id : "new"}
-        label={values.published ? "Published" : "Draft"}
+        label={values.published ? t("Published") : t("Draft")}
         defaultChecked={values.published}
         onChange={(checked) => set("published", checked)}
       />
 
-      {error && <Alert variant="error" title="Something went wrong" message={error} />}
+      {error && <Alert variant="error" title={t("Something went wrong")} message={error} />}
 
       <div className="flex items-center justify-between gap-3">
         <div className="flex gap-3">
           <Button type="submit" size="sm" loading={submitting}>
-            {isEdit ? "Save changes" : "Create"}
+            {isEdit ? t("Save changes") : t("Create")}
           </Button>
           <Button
             type="button"
@@ -217,12 +251,18 @@ export function ExperienceForm({ id, initial }: { id?: string; initial?: Partial
             size="sm"
             onClick={() => router.push("/admin-ifa/experience")}
           >
-            Cancel
+            {t("Cancel")}
           </Button>
         </div>
         {isEdit && (
-          <Button type="button" variant="danger" size="sm" onClick={handleDelete} loading={deleting}>
-            Delete
+          <Button
+            type="button"
+            variant="danger"
+            size="sm"
+            onClick={handleDelete}
+            loading={deleting}
+          >
+            {t("Delete")}
           </Button>
         )}
       </div>

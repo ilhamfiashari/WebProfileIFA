@@ -1,8 +1,8 @@
 "use client";
 
+import { EyeCloseIcon, EyeIcon } from "@/icons";
 import { useState } from "react";
 import Input from "./InputField";
-import { EyeIcon, EyeCloseIcon } from "@/icons";
 
 interface PasswordFieldProps {
   id: string;

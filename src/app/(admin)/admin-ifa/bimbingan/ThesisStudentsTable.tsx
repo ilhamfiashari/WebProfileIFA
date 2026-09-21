@@ -3,6 +3,8 @@
 import Alert from "@/components/ui/alert/Alert";
 import Badge from "@/components/ui/badge/Badge";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { useT } from "@/i18n/client";
+import { msg } from "@/i18n/translate";
 import { PencilIcon, TrashBinIcon } from "@/icons";
 import type { AdminThesisStudentWithProgress } from "@/lib/adminApi";
 import { CheckCircle2, Eye, RotateCcw, Undo2, Upload } from "lucide-react";
@@ -26,8 +28,8 @@ type ImportSummary = {
 const SORTS: AdminSortOption<AdminThesisStudentWithProgress>[] = [
   {
     value: "name-asc",
-    label: "Nama A–Z",
-    compare: (a, b) => (a.name || a.nim).localeCompare(b.name || b.nim, "id-ID"),
+    label: msg("Nama A–Z"),
+    compare: (a, b) => (a.name || a.nim).localeCompare(b.name || b.nim, "id"),
   },
   {
     value: "nim",
@@ -36,32 +38,32 @@ const SORTS: AdminSortOption<AdminThesisStudentWithProgress>[] = [
   },
   {
     value: "status",
-    label: "Status",
-    compare: (a, b) => a.status.localeCompare(b.status, "id-ID"),
+    label: msg("Status"),
+    compare: (a, b) => a.status.localeCompare(b.status, "id"),
   },
   {
     value: "attention",
-    label: "Perlu Perhatian dulu",
+    label: msg("Perlu Perhatian dulu"),
     compare: (a, b) => Number(b.needsAttention) - Number(a.needsAttention),
   },
   {
     value: "bimbingan-desc",
-    label: "Bimbingan terbanyak",
+    label: msg("Bimbingan terbanyak"),
     compare: (a, b) => b.bimbinganCount - a.bimbinganCount,
   },
   {
     value: "bimbingan-asc",
-    label: "Bimbingan tersedikit",
+    label: msg("Bimbingan tersedikit"),
     compare: (a, b) => a.bimbinganCount - b.bimbinganCount,
   },
   {
     value: "progress-desc",
-    label: "Progress tertinggi",
+    label: msg("Progress tertinggi"),
     compare: (a, b) => b.percent - a.percent,
   },
   {
     value: "progress-asc",
-    label: "Progress terendah",
+    label: msg("Progress terendah"),
     compare: (a, b) => a.percent - b.percent,
   },
 ];
@@ -78,6 +80,7 @@ function statusBadgeColor(status: string) {
 }
 
 export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithProgress[] }) {
+  const t = useT();
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -95,7 +98,7 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
   });
 
   const handleDelete = async (item: AdminThesisStudentWithProgress) => {
-    if (!window.confirm(`Hapus data mahasiswa "${item.name || item.nim}"?`)) return;
+    if (!window.confirm(t('Hapus data mahasiswa "{v}"?', { v: item.name || item.nim }))) return;
     setBusyId(item.id);
     try {
       const response = await fetch(`/api/admin/thesis-students/${encodeURIComponent(item.id)}`, {
@@ -104,7 +107,7 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
       if (!response.ok) throw new Error();
       router.refresh();
     } catch {
-      window.alert("Data gagal dihapus. Silakan coba lagi.");
+      window.alert(t("Data gagal dihapus. Silakan coba lagi."));
     } finally {
       setBusyId(null);
     }
@@ -113,7 +116,10 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
   const handleResetAnnouncement = async (item: AdminThesisStudentWithProgress) => {
     if (
       !window.confirm(
-        `Reset status pengumuman untuk "${item.name || item.nim}"? Mahasiswa ini akan diarahkan ke /announcement-web lagi saat login berikutnya.`,
+        t(
+          'Reset status pengumuman untuk "{v}"? Mahasiswa ini akan diarahkan ke /announcement-web lagi saat login berikutnya.',
+          { v: item.name || item.nim },
+        ),
       )
     ) {
       return;
@@ -127,7 +133,7 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
       if (!response.ok) throw new Error();
       router.refresh();
     } catch {
-      window.alert("Reset gagal. Silakan coba lagi.");
+      window.alert(t("Reset gagal. Silakan coba lagi."));
     } finally {
       setResettingId(null);
     }
@@ -143,8 +149,13 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
     const name = item.name || item.nim;
     const message =
       action === "complete"
-        ? `Tandai bimbingan "${name}" SELESAI?\n\nStatus cek plagiarisme terakhir: ${item.latestPlagiarismStatus ?? "-"}.\nMahasiswa ini tidak akan bisa mengakses sistem bimbingan lagi. Kamu bisa membukanya kembali kapan saja.`
-        : `Buka kembali bimbingan "${name}"? Mahasiswa ini bisa login ke sistem bimbingan lagi.`;
+        ? t(
+            'Tandai bimbingan "{name}" SELESAI?\n\nStatus cek plagiarisme terakhir: {status}.\nMahasiswa ini tidak akan bisa mengakses sistem bimbingan lagi. Kamu bisa membukanya kembali kapan saja.',
+            { name, status: item.latestPlagiarismStatus ? t(item.latestPlagiarismStatus) : "-" },
+          )
+        : t('Buka kembali bimbingan "{name}"? Mahasiswa ini bisa login ke sistem bimbingan lagi.', {
+            name,
+          });
     if (!window.confirm(message)) return;
 
     setFinishingId(item.id);
@@ -155,11 +166,11 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
       );
       if (!response.ok) {
         const data = await response.json().catch(() => null);
-        throw new Error(data?.message || "Gagal memperbarui status.");
+        throw new Error(t(data?.message || "Gagal memperbarui status."));
       }
       router.refresh();
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : "Gagal memperbarui status.");
+      window.alert(error instanceof Error ? error.message : t("Gagal memperbarui status."));
     } finally {
       setFinishingId(null);
     }
@@ -184,12 +195,12 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) {
-        throw new Error(data?.message || "Import gagal.");
+        throw new Error(t(data?.message || "Import gagal."));
       }
       setImportSummary(data as ImportSummary);
       router.refresh();
     } catch (caught) {
-      setImportError(caught instanceof Error ? caught.message : "Import gagal.");
+      setImportError(caught instanceof Error ? caught.message : t("Import gagal."));
     } finally {
       setImporting(false);
     }
@@ -211,7 +222,7 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
           className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-500 hover:underline"
         >
           <Upload className="size-3.5" />
-          {showImport ? "Sembunyikan import Excel" : "Import data dari Excel"}
+          {showImport ? t("Sembunyikan import Excel") : t("Import data dari Excel")}
         </button>
       </div>
 
@@ -223,29 +234,33 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
             disabled={importing}
             className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
           >
-            {importing ? "Mengimpor…" : "Pilih File Excel"}
+            {importing ? t("Mengimpor…") : t("Pilih File Excel")}
           </button>
           <a
             href="/templates/mahasiswa-bimbingan-template.xlsx"
             download
             className="text-sm font-medium text-brand-500 hover:underline"
           >
-            Unduh template
+            {t("Unduh template")}
           </a>
           <span className="text-xs text-gray-500 dark:text-gray-400">
-            Kolom: NIM (wajib), NAMA (opsional), Email (opsional, isi supaya mahasiswa bisa daftar
-            kuota sendiri), Judul TA (opsional)
+            {t(
+              "Kolom: NIM (wajib), NAMA (opsional), Email (opsional, isi supaya mahasiswa bisa daftar kuota sendiri), Judul TA (opsional)",
+            )}
           </span>
         </div>
       )}
 
-      {importError && <Alert variant="error" title="Import gagal" message={importError} />}
+      {importError && <Alert variant="error" title={t("Import gagal")} message={importError} />}
 
       {importSummary && (
         <Alert
           variant={importSummary.errors.length > 0 ? "warning" : "success"}
-          title="Import selesai"
-          message={`${importSummary.created} ditambahkan, ${importSummary.skipped} dilewati (NIM yang sudah ada tidak ditimpa).`}
+          title={t("Import selesai")}
+          message={t(
+            "{created} ditambahkan, {skipped} dilewati (NIM yang sudah ada tidak ditimpa).",
+            { created: importSummary.created, skipped: importSummary.skipped },
+          )}
         />
       )}
       {importSummary && importSummary.errors.length > 0 && (
@@ -260,32 +275,32 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
         <AdminTableToolbar
           state={table}
           sortOptions={SORTS}
-          placeholder="Cari NIM, nama, atau judul TA..."
+          placeholder={t("Cari NIM, nama, atau judul TA...")}
         />
         <div className="overflow-x-auto">
           <Table>
             <TableHeader className="border-b border-gray-100 dark:border-gray-800">
               <TableRow>
                 <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                  Mahasiswa
+                  {t("Mahasiswa")}
                 </TableCell>
                 <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                  Judul TA
+                  {t("Judul TA")}
                 </TableCell>
                 <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                  Progress
+                  {t("Progress")}
                 </TableCell>
                 <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                  Status
+                  {t("Status")}
                 </TableCell>
                 <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                  Perlu Perhatian
+                  {t("Perlu Perhatian")}
                 </TableCell>
                 <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                  Pengumuman
+                  {t("Pengumuman")}
                 </TableCell>
                 <TableCell isHeader className="px-5 py-3">
-                  <span className="sr-only">Aksi</span>
+                  <span className="sr-only">{t("Aksi")}</span>
                 </TableCell>
               </TableRow>
             </TableHeader>
@@ -297,18 +312,19 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
                 <TableRow key={item.id}>
                   <TableCell className="px-5 py-4">
                     <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-                      {item.name || "(nama belum diisi)"}
+                      {item.name || t("(nama belum diisi)")}
                     </p>
                     <p className="text-xs text-gray-500">{item.nim}</p>
                     {item.email && <p className="text-xs text-gray-400">{item.email}</p>}
                   </TableCell>
                   <TableCell className="px-5 py-4 text-sm text-gray-600 dark:text-gray-300">
                     {item.thesisTitle || "-"}
-                    {item.scheme && <p className="mt-1 text-xs text-gray-400">{item.scheme}</p>}
+                    {item.scheme && <p className="mt-1 text-xs text-gray-400">{t(item.scheme)}</p>}
                   </TableCell>
                   <TableCell className="px-5 py-4">
                     <p className="text-xs text-gray-500">
-                      {item.phase || "Belum ada dokumen"} · {item.bimbinganCount}x bimbingan
+                      {item.phase || t("Belum ada dokumen")} ·{" "}
+                      {t("{count}x bimbingan", { count: item.bimbinganCount })}
                     </p>
                     <div className="mt-1.5 h-1.5 w-32 overflow-hidden rounded-full bg-gray-100 dark:bg-white/5">
                       <div
@@ -319,18 +335,22 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
                   </TableCell>
                   <TableCell className="px-5 py-4">
                     <Badge size="sm" color={statusBadgeColor(item.status)}>
-                      {item.status}
+                      {t(item.status)}
                     </Badge>
                     {item.plagiarismCheckCount > 0 && (
                       <p className="mt-1 text-xs text-gray-400">
-                        Turnitin: {item.latestPlagiarismStatus}
+                        {t("Turnitin: {status}", {
+                          status: item.latestPlagiarismStatus
+                            ? t(item.latestPlagiarismStatus)
+                            : "-",
+                        })}
                       </p>
                     )}
                   </TableCell>
                   <TableCell className="px-5 py-4">
                     {item.needsAttention ? (
                       <Badge size="sm" color="error">
-                        {item.attentionStatus}
+                        {item.attentionStatus ? t(item.attentionStatus) : null}
                       </Badge>
                     ) : (
                       <span className="text-xs text-gray-400">-</span>
@@ -342,7 +362,7 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
                   <TableCell className="px-5 py-4">
                     <div className="flex items-center gap-1.5">
                       <Badge size="sm" color={item.announcementAckAt ? "success" : "light"}>
-                        {item.announcementAckAt ? "Sudah" : "Belum"}
+                        {item.announcementAckAt ? t("Sudah") : t("Belum")}
                       </Badge>
                       {item.announcementAckAt && (
                         <button
@@ -350,7 +370,7 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
                           onClick={() => handleResetAnnouncement(item)}
                           disabled={resettingId === item.id}
                           className="flex h-6 w-6 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-gray-600 disabled:opacity-50"
-                          title="Reset — arahkan ke pengumuman lagi saat login berikutnya"
+                          title={t("Reset — arahkan ke pengumuman lagi saat login berikutnya")}
                         >
                           <RotateCcw className="h-3.5 w-3.5" />
                         </button>
@@ -365,7 +385,7 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
                           onClick={() => handleFinish(item, "reopen")}
                           disabled={finishingId === item.id}
                           className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 disabled:opacity-50"
-                          title="Buka kembali bimbingan"
+                          title={t("Buka kembali bimbingan")}
                         >
                           <Undo2 className="h-4 w-4" strokeWidth={1.75} />
                         </button>
@@ -377,8 +397,10 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
                           className="flex h-8 w-8 items-center justify-center rounded-lg text-success-600 hover:bg-success-50 disabled:cursor-not-allowed disabled:text-gray-300 disabled:hover:bg-transparent"
                           title={
                             item.plagiarismCheckCount === 0
-                              ? "Belum bisa diselesaikan: mahasiswa belum mengajukan cek plagiarisme"
-                              : "Tandai selesai bimbingan / sidang"
+                              ? t(
+                                  "Belum bisa diselesaikan: mahasiswa belum mengajukan cek plagiarisme",
+                                )
+                              : t("Tandai selesai bimbingan / sidang")
                           }
                         >
                           <CheckCircle2 className="h-4 w-4" strokeWidth={1.75} />
@@ -387,14 +409,14 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
                       <Link
                         href={`/admin-ifa/bimbingan/${encodeURIComponent(item.id)}/riwayat`}
                         className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"
-                        title="Lihat progress"
+                        title={t("Lihat progress")}
                       >
                         <Eye className="h-4 w-4" strokeWidth={1.75} />
                       </Link>
                       <Link
                         href={`/admin-ifa/bimbingan/${encodeURIComponent(item.id)}/edit`}
                         className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"
-                        title="Edit"
+                        title={t("Edit")}
                       >
                         <PencilIcon className="size-4" />
                       </Link>
@@ -403,7 +425,7 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
                         onClick={() => handleDelete(item)}
                         disabled={busyId === item.id}
                         className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-error-50 hover:text-error-500 disabled:opacity-50"
-                        title="Hapus"
+                        title={t("Hapus")}
                       >
                         <TrashBinIcon className="size-4" />
                       </button>

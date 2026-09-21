@@ -1,10 +1,12 @@
+import { getT } from "@/i18n/server";
 import { getSkillAny } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
 import { notFound, redirect } from "next/navigation";
-import { SkillForm } from "../../SkillForm";
 import { TranslationEditor } from "../../../_shared/TranslationEditor";
+import { SkillForm } from "../../SkillForm";
 
 export default async function EditSkillPage({ params }: { params: Promise<{ id: string }> }) {
+  const { t } = await getT();
   const { id } = await params;
   const token = await getAdminToken();
   if (!token) redirect("/login-admin-ifa");
@@ -15,7 +17,9 @@ export default async function EditSkillPage({ params }: { params: Promise<{ id: 
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">Edit skill</h1>
+      <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
+        {t("Edit skill")}
+      </h1>
       <SkillForm
         id={item.id}
         initial={{

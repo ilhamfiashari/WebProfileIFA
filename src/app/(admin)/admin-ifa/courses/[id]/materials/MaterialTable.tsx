@@ -2,43 +2,46 @@
 
 import Badge from "@/components/ui/badge/Badge";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { useLocale, useT } from "@/i18n/client";
+import { type Locale, intlTag } from "@/i18n/config";
+import { msg } from "@/i18n/translate";
 import { PencilIcon, TrashBinIcon } from "@/icons";
 import type { AdminCourseMaterial } from "@/lib/adminApi";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
+  type AdminSortOption,
   AdminTableEmptyRow,
   AdminTablePagination,
   AdminTableToolbar,
-  type AdminSortOption,
   useAdminTable,
 } from "../../../_shared/AdminTableTools";
 
 const SORTS: AdminSortOption<AdminCourseMaterial>[] = [
   {
     value: "meeting-asc",
-    label: "Pertemuan awal",
+    label: msg("Pertemuan awal"),
     compare: (a, b) => a.meetingNumber - b.meetingNumber,
   },
   {
     value: "meeting-desc",
-    label: "Pertemuan akhir",
+    label: msg("Pertemuan akhir"),
     compare: (a, b) => b.meetingNumber - a.meetingNumber,
   },
   {
     value: "title-asc",
-    label: "Judul A–Z",
-    compare: (a, b) => a.title.localeCompare(b.title, "id-ID"),
+    label: msg("Judul A–Z"),
+    compare: (a, b) => a.title.localeCompare(b.title, "id"),
   },
   {
     value: "release",
-    label: "Rilis terbaru",
+    label: msg("Rilis terbaru"),
     compare: (a, b) => new Date(b.releaseAt || 0).getTime() - new Date(a.releaseAt || 0).getTime(),
   },
   {
     value: "published",
-    label: "Tayang dahulu",
+    label: msg("Tayang dahulu"),
     compare: (a, b) => Number(b.published) - Number(a.published),
   },
 ];
@@ -52,6 +55,8 @@ export function MaterialTable({
   courseId: string;
   items: AdminCourseMaterial[];
 }) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
   const table = useAdminTable({
@@ -62,7 +67,15 @@ export function MaterialTable({
   });
 
   const remove = async (item: AdminCourseMaterial) => {
-    if (!window.confirm(`Hapus materi pertemuan ${item.meetingNumber}: ${item.title}?`)) return;
+    if (
+      !window.confirm(
+        t("Hapus materi pertemuan {meetingNumber}: {title}?", {
+          meetingNumber: item.meetingNumber,
+          title: item.title,
+        }),
+      )
+    )
+      return;
     setBusyId(item.id);
     try {
       const response = await fetch(`/api/admin/course-materials/${encodeURIComponent(item.id)}`, {
@@ -71,7 +84,7 @@ export function MaterialTable({
       if (!response.ok) throw new Error();
       router.refresh();
     } catch {
-      window.alert("Materi gagal dihapus.");
+      window.alert(t("Materi gagal dihapus."));
     } finally {
       setBusyId(null);
     }
@@ -79,25 +92,25 @@ export function MaterialTable({
 
   return (
     <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
-      <AdminTableToolbar state={table} sortOptions={SORTS} placeholder="Cari materi..." />
+      <AdminTableToolbar state={table} sortOptions={SORTS} placeholder={t("Cari materi...")} />
       <div className="overflow-x-auto">
         <Table>
           <TableHeader className="border-b border-gray-100 dark:border-gray-800">
             <TableRow>
               <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                Pertemuan
+                {t("Pertemuan")}
               </TableCell>
               <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                Materi
+                {t("Materi")}
               </TableCell>
               <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                Rilis
+                {t("Rilis")}
               </TableCell>
               <TableCell isHeader className="px-5 py-3 text-left text-xs text-gray-500">
-                Status
+                {t("Status")}
               </TableCell>
               <TableCell isHeader className="px-5 py-3">
-                <span className="sr-only">Aksi</span>
+                <span className="sr-only">{t("Aksi")}</span>
               </TableCell>
             </TableRow>
           </TableHeader>
@@ -114,19 +127,19 @@ export function MaterialTable({
                   <p className="text-sm font-medium text-gray-800 dark:text-white/90">
                     {item.title}
                   </p>
-                  {item.phase && <p className="mt-1 text-xs text-gray-500">{item.phase}</p>}
+                  {item.phase && <p className="mt-1 text-xs text-gray-500">{t(item.phase)}</p>}
                 </TableCell>
                 <TableCell className="px-5 py-4 text-xs text-gray-500">
                   {item.releaseAt
-                    ? new Date(item.releaseAt).toLocaleString("id-ID", {
+                    ? new Date(item.releaseAt).toLocaleString(intlTag(locale), {
                         dateStyle: "medium",
                         timeStyle: "short",
                       })
-                    : "Langsung"}
+                    : t("Langsung")}
                 </TableCell>
                 <TableCell className="px-5 py-4">
                   <Badge size="sm" color={item.published ? "success" : "warning"}>
-                    {item.published ? "Tampil" : "Draft"}
+                    {item.published ? t("Tampil") : t("Draft")}
                   </Badge>
                 </TableCell>
                 <TableCell className="px-5 py-4">
@@ -134,7 +147,7 @@ export function MaterialTable({
                     <Link
                       href={`/admin-ifa/courses/${encodeURIComponent(courseId)}/materials/${encodeURIComponent(item.id)}/edit`}
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700"
-                      title="Edit materi"
+                      title={t("Edit materi")}
                     >
                       <PencilIcon className="size-4" />
                     </Link>
@@ -143,7 +156,7 @@ export function MaterialTable({
                       onClick={() => remove(item)}
                       disabled={busyId === item.id}
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-error-50 hover:text-error-500 disabled:opacity-50"
-                      title="Hapus materi"
+                      title={t("Hapus materi")}
                     >
                       <TrashBinIcon className="size-4" />
                     </button>

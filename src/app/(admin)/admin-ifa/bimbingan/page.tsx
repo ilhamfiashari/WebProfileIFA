@@ -1,3 +1,7 @@
+import { type Locale, intlTag } from "@/i18n/config";
+import { getT } from "@/i18n/server";
+import type { TFunction } from "@/i18n/translate";
+import { translateActivityMessage } from "@/lib/activity-message";
 import {
   getThesisDashboardSummary,
   listPlagiarismChecks,
@@ -24,11 +28,12 @@ import { BimbinganActivityChart } from "./BimbinganActivityChart";
 import { ImportStudentsCard } from "./ImportStudentsCard";
 import { ProgressStageBars } from "./ProgressStageBars";
 
-function formatDate(value: string) {
-  const weekday = new Intl.DateTimeFormat("id-ID", { weekday: "short", timeZone: "UTC" }).format(
-    new Date(value),
-  );
-  const full = new Intl.DateTimeFormat("id-ID", {
+function formatDate(locale: Locale, value: string) {
+  const weekday = new Intl.DateTimeFormat(intlTag(locale), {
+    weekday: "short",
+    timeZone: "UTC",
+  }).format(new Date(value));
+  const full = new Intl.DateTimeFormat(intlTag(locale), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -37,15 +42,15 @@ function formatDate(value: string) {
   return `${weekday}, ${full}`;
 }
 
-function timeAgo(value: string) {
+function timeAgo(t: TFunction, value: string) {
   const diffMs = Date.now() - new Date(value).getTime();
   const minutes = Math.floor(diffMs / 60_000);
-  if (minutes < 1) return "Baru saja";
-  if (minutes < 60) return `${minutes} menit lalu`;
+  if (minutes < 1) return t("Baru saja");
+  if (minutes < 60) return t("{count} menit lalu", { count: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} jam lalu`;
+  if (hours < 24) return t("{count} jam lalu", { count: hours });
   const days = Math.floor(hours / 24);
-  return `${days} hari lalu`;
+  return t("{count} hari lalu", { count: days });
 }
 
 function StatCard({
@@ -80,7 +85,9 @@ function StatCard({
       </span>
       <div className="min-w-0">
         <p className="text-2xl font-bold text-gray-800 dark:text-white/90">{value}</p>
-        <p className="wrap-break-word text-sm font-medium text-gray-700 dark:text-gray-300">{label}</p>
+        <p className="wrap-break-word text-sm font-medium text-gray-700 dark:text-gray-300">
+          {label}
+        </p>
         <p className="wrap-break-word text-xs text-gray-400">{hint}</p>
       </div>
     </div>
@@ -104,7 +111,10 @@ function CardShell({
     <div className="flex flex-col rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white/90">
-          <Icon className={`h-4 w-4 shrink-0 ${iconClassName ?? "text-brand-500"}`} strokeWidth={2} />
+          <Icon
+            className={`h-4 w-4 shrink-0 ${iconClassName ?? "text-brand-500"}`}
+            strokeWidth={2}
+          />
           <span className="truncate">{title}</span>
         </h2>
         {action && (
@@ -147,6 +157,7 @@ export default async function AdminBimbinganPage({
 }: {
   searchParams: Promise<{ jadwal?: string }>;
 }) {
+  const { t, locale } = await getT();
   const token = await getAdminToken();
   if (!token) redirect("/login-admin-ifa");
   const [summary, pendingRequests, plagiarismChecks] = await Promise.all([
@@ -154,14 +165,12 @@ export default async function AdminBimbinganPage({
     listThesisStudentRequests(token, "Pending"),
     listPlagiarismChecks(token),
   ]);
-  const unresolvedPlagiarismChecks = plagiarismChecks.filter(
-    (item) => item.status !== "Disetujui",
-  );
+  const unresolvedPlagiarismChecks = plagiarismChecks.filter((item) => item.status !== "Disetujui");
   const pendingPlagiarismCount = unresolvedPlagiarismChecks.length;
   if (!summary) {
     return (
       <p className="text-sm text-gray-500 dark:text-gray-400">
-        Data ringkasan bimbingan tidak dapat dimuat.
+        {t("Data ringkasan bimbingan tidak dapat dimuat.")}
       </p>
     );
   }
@@ -178,10 +187,10 @@ export default async function AdminBimbinganPage({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-            Bimbingan Tugas Akhir
+            {t("Bimbingan Tugas Akhir")}
           </h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Ringkasan progress mahasiswa, jadwal bimbingan, dan aktivitas terbaru.
+            {t("Ringkasan progress mahasiswa, jadwal bimbingan, dan aktivitas terbaru.")}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -189,13 +198,13 @@ export default async function AdminBimbinganPage({
             href="/admin-ifa/schedule"
             className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
           >
-            Atur jadwal bimbingan
+            {t("Atur jadwal bimbingan")}
           </Link>
           <Link
             href="/admin-ifa/bimbingan/mahasiswa"
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-brand-600"
           >
-            Kelola mahasiswa
+            {t("Kelola mahasiswa")}
           </Link>
         </div>
       </div>
@@ -203,89 +212,89 @@ export default async function AdminBimbinganPage({
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard
           icon={Users}
-          label="Total Mahasiswa"
+          label={t("Total Mahasiswa")}
           value={summary.totalStudents}
-          hint="mahasiswa bimbingan"
+          hint={t("mahasiswa bimbingan")}
           tone="brand"
         />
         <StatCard
           icon={CalendarClock}
-          label="Jadwal Minggu Ini"
+          label={t("Jadwal Minggu Ini")}
           value={summary.weekScheduleCount}
-          hint="sesi bimbingan"
+          hint={t("sesi bimbingan")}
           tone="blue"
         />
         <StatCard
           icon={AlertTriangle}
-          label="Perlu Follow-up"
+          label={t("Perlu Follow-up")}
           value={summary.followUpCount}
-          hint="mahasiswa"
+          hint={t("mahasiswa")}
           tone="error"
         />
         <StatCard
           icon={FileText}
-          label="Dokumen Baru"
+          label={t("Dokumen Baru")}
           value={summary.newDocumentsCount}
-          hint="dalam 7 hari terakhir"
+          hint={t("dalam 7 hari terakhir")}
           tone="warning"
         />
         <StatCard
           icon={ScrollText}
-          label="Siap Seminar Proposal"
+          label={t("Siap Seminar Proposal")}
           value={summary.readyForProposalCount}
-          hint="mahasiswa (Bab I-III selesai)"
+          hint={t("mahasiswa (Bab I-III selesai)")}
           tone="indigo"
         />
         <StatCard
           icon={GraduationCap}
-          label="Siap Sidang Akhir"
+          label={t("Siap Sidang Akhir")}
           value={summary.readyForDefenseCount}
-          hint="mahasiswa (Bab I-V selesai)"
+          hint={t("mahasiswa (Bab I-V selesai)")}
           tone="fuchsia"
         />
         <Link href="/admin-ifa/bimbingan/permintaan" className="block">
           <StatCard
             icon={UserPlus}
-            label="Permintaan Pendaftaran"
+            label={t("Permintaan Pendaftaran")}
             value={pendingRequests.length}
-            hint="menunggu persetujuan"
+            hint={t("menunggu persetujuan")}
             tone="warning"
           />
         </Link>
         <Link href="/admin-ifa/bimbingan/plagiarisme" className="block">
           <StatCard
             icon={ShieldCheck}
-            label="Cek Plagiarisme"
+            label={t("Cek Plagiarisme")}
             value={pendingPlagiarismCount}
-            hint="belum disetujui"
+            hint={t("belum disetujui")}
             tone="warning"
           />
         </Link>
         <Link href="/admin-ifa/bimbingan/plagiarisme" className="block">
           <StatCard
             icon={FileCheck2}
-            label="Total Dokumen BAP"
+            label={t("Total Dokumen BAP")}
             value={plagiarismChecks.length}
-            hint="dokumen terkumpul"
+            hint={t("dokumen terkumpul")}
             tone="success"
           />
         </Link>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <CardShell title="Aktivitas Bimbingan (6 Bulan Terakhir)" icon={CalendarClock}>
+        <CardShell title={t("Aktivitas Bimbingan (6 Bulan Terakhir)")} icon={CalendarClock}>
           <BimbinganActivityChart data={summary.monthlyActivity} />
         </CardShell>
 
-        <CardShell title="Status Progress TA" icon={BellRing}>
+        <CardShell title={t("Status Progress TA")} icon={BellRing}>
           <ProgressStageBars data={summary.progressByStage} />
         </CardShell>
       </div>
 
       <CardShell
-        title="Jadwal Bimbingan Minggu Ini"
+        title={t("Jadwal Bimbingan Minggu Ini")}
         icon={CalendarClock}
-        action={{ href: "/admin-ifa/bimbingan/jadwal", label: "Lihat Semua Jadwal" }}
+        action={{ href: "/admin-ifa/bimbingan/jadwal", label: t("Lihat Semua Jadwal") }}
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex gap-2">
@@ -297,7 +306,7 @@ export default async function AdminBimbinganPage({
                   : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10"
               }`}
             >
-              Semua
+              {t("Semua")}
             </Link>
             <Link
               href="/admin-ifa/bimbingan?jadwal=hari-ini"
@@ -307,31 +316,33 @@ export default async function AdminBimbinganPage({
                   : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10"
               }`}
             >
-              Hari Ini
+              {t("Hari Ini")}
             </Link>
           </div>
           <p className="text-xs text-gray-400">
-            {weekSchedule.length} sesi {showTodayOnly ? "hari ini" : "sisa minggu ini"}
+            {showTodayOnly
+              ? t("{count} sesi hari ini", { count: weekSchedule.length })
+              : t("{count} sesi sisa minggu ini", { count: weekSchedule.length })}
           </p>
         </div>
         {weekSchedule.length === 0 ? (
           <p className="py-6 text-center text-sm text-gray-400">
             {showTodayOnly
-              ? "Tidak ada jadwal bimbingan hari ini."
-              : "Tidak ada jadwal bimbingan sisa minggu ini."}
+              ? t("Tidak ada jadwal bimbingan hari ini.")
+              : t("Tidak ada jadwal bimbingan sisa minggu ini.")}
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-400 dark:border-gray-800">
-                  <th className="py-2 pr-4 font-medium">Tanggal</th>
-                  <th className="py-2 pr-4 font-medium">Waktu</th>
-                  <th className="py-2 pr-4 font-medium">Mahasiswa</th>
-                  <th className="py-2 pr-4 font-medium">Urutan</th>
-                  <th className="py-2 pr-4 font-medium">Topik</th>
-                  <th className="py-2 pr-4 font-medium">Bab</th>
-                  <th className="py-2 font-medium">Riwayat</th>
+                  <th className="py-2 pr-4 font-medium">{t("Tanggal")}</th>
+                  <th className="py-2 pr-4 font-medium">{t("Waktu")}</th>
+                  <th className="py-2 pr-4 font-medium">{t("Mahasiswa")}</th>
+                  <th className="py-2 pr-4 font-medium">{t("Urutan")}</th>
+                  <th className="py-2 pr-4 font-medium">{t("Topik")}</th>
+                  <th className="py-2 pr-4 font-medium">{t("Bab")}</th>
+                  <th className="py-2 font-medium">{t("Riwayat")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -348,10 +359,10 @@ export default async function AdminBimbinganPage({
                   >
                     <td className="whitespace-nowrap py-2.5 pr-4 text-gray-500">
                       <div className="flex items-center gap-2">
-                        <span>{formatDate(item.date)}</span>
+                        <span>{formatDate(locale, item.date)}</span>
                         {item.date === todayKey && (
                           <span className="rounded-full bg-brand-500 px-2 py-0.5 text-[10px] font-semibold text-white">
-                            Hari ini
+                            {t("Hari ini")}
                           </span>
                         )}
                       </div>
@@ -363,11 +374,14 @@ export default async function AdminBimbinganPage({
                       {item.studentName}
                     </td>
                     <td className="whitespace-nowrap py-2.5 pr-4 text-gray-500">
-                      Ke-{item.order}
-                      {item.quota != null ? ` dari ${item.quota}` : ""}
+                      {item.quota != null
+                        ? t("Ke-{order} dari {quota}", { order: item.order, quota: item.quota })
+                        : t("Ke-{order}", { order: item.order })}
                     </td>
                     <td className="py-2.5 pr-4 text-gray-500">{item.topic || "-"}</td>
-                    <td className="whitespace-nowrap py-2.5 pr-4 text-gray-500">{item.chapter || "-"}</td>
+                    <td className="whitespace-nowrap py-2.5 pr-4 text-gray-500">
+                      {item.chapter || "-"}
+                    </td>
                     <td className="whitespace-nowrap py-2.5">
                       <span
                         className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
@@ -376,7 +390,7 @@ export default async function AdminBimbinganPage({
                             : "bg-warning-50 text-warning-600 dark:bg-warning-500/15 dark:text-warning-400"
                         }`}
                       >
-                        {item.progressSubmitted ? "Sudah" : "Belum"}
+                        {item.progressSubmitted ? t("Sudah") : t("Belum")}
                       </span>
                     </td>
                   </tr>
@@ -389,12 +403,14 @@ export default async function AdminBimbinganPage({
 
       <div className="grid gap-4 lg:grid-cols-2">
         <CardShell
-          title="Progress Mahasiswa"
+          title={t("Progress Mahasiswa")}
           icon={Users}
-          action={{ href: "/admin-ifa/bimbingan/mahasiswa", label: "Lihat Semua" }}
+          action={{ href: "/admin-ifa/bimbingan/mahasiswa", label: t("Lihat Semua") }}
         >
           {summary.progress.length === 0 ? (
-            <p className="py-6 text-center text-sm text-gray-400">Belum ada data progress.</p>
+            <p className="py-6 text-center text-sm text-gray-400">
+              {t("Belum ada data progress.")}
+            </p>
           ) : (
             <div className="flex flex-col gap-4">
               {summary.progress.map((item) => (
@@ -403,7 +419,8 @@ export default async function AdminBimbinganPage({
                     {item.studentName}
                   </p>
                   <p className="mt-0.5 truncate text-xs text-gray-400">
-                    {item.phase || "Belum ada dokumen"} · {item.bimbinganCount}x bimbingan
+                    {item.phase || t("Belum ada dokumen")} ·{" "}
+                    {t("{count}x bimbingan", { count: item.bimbinganCount })}
                   </p>
                   <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-white/5">
                     <div
@@ -418,12 +435,12 @@ export default async function AdminBimbinganPage({
         </CardShell>
 
         <CardShell
-          title="Aktivitas Terbaru"
+          title={t("Aktivitas Terbaru")}
           icon={Clock}
-          action={{ href: "/admin-ifa/bimbingan/aktivitas", label: "Lihat Semua" }}
+          action={{ href: "/admin-ifa/bimbingan/aktivitas", label: t("Lihat Semua") }}
         >
           {summary.recentActivity.length === 0 ? (
-            <p className="py-6 text-center text-sm text-gray-400">Belum ada aktivitas.</p>
+            <p className="py-6 text-center text-sm text-gray-400">{t("Belum ada aktivitas.")}</p>
           ) : (
             <ul className="flex flex-col gap-3">
               {summary.recentActivity.map((item, index) => {
@@ -432,15 +449,20 @@ export default async function AdminBimbinganPage({
                 return (
                   <li key={index} className="flex items-start gap-3">
                     <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gray-100 dark:bg-white/5">
-                      <ActivityIcon className={`h-4 w-4 ${activityIcon.className}`} strokeWidth={2} />
+                      <ActivityIcon
+                        className={`h-4 w-4 ${activityIcon.className}`}
+                        strokeWidth={2}
+                      />
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-gray-800 dark:text-white/90">
                         {item.studentName}
                       </p>
-                      <p className="truncate text-xs text-gray-500">{item.message}</p>
+                      <p className="truncate text-xs text-gray-500">
+                        {translateActivityMessage(t, item.message)}
+                      </p>
                     </div>
-                    <span className="shrink-0 text-xs text-gray-400">{timeAgo(item.at)}</span>
+                    <span className="shrink-0 text-xs text-gray-400">{timeAgo(t, item.at)}</span>
                   </li>
                 );
               })}
@@ -451,13 +473,13 @@ export default async function AdminBimbinganPage({
 
       <div className="grid gap-4 lg:grid-cols-2">
         <CardShell
-          title="Permintaan Pendaftaran"
+          title={t("Permintaan Pendaftaran")}
           icon={UserPlus}
-          action={{ href: "/admin-ifa/bimbingan/permintaan", label: "Lihat Semua" }}
+          action={{ href: "/admin-ifa/bimbingan/permintaan", label: t("Lihat Semua") }}
         >
           {pendingRequests.length === 0 ? (
             <p className="py-6 text-center text-sm text-gray-400">
-              Tidak ada permintaan pendaftaran baru.
+              {t("Tidak ada permintaan pendaftaran baru.")}
             </p>
           ) : (
             <ul className="flex flex-col divide-y divide-gray-100 dark:divide-gray-800">
@@ -469,7 +491,9 @@ export default async function AdminBimbinganPage({
                     </p>
                     <p className="truncate text-xs text-gray-500">{item.thesisTitle}</p>
                   </div>
-                  <span className="shrink-0 text-xs text-gray-400">{timeAgo(item.createdAt)}</span>
+                  <span className="shrink-0 text-xs text-gray-400">
+                    {timeAgo(t, item.createdAt)}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -477,13 +501,13 @@ export default async function AdminBimbinganPage({
         </CardShell>
 
         <CardShell
-          title="Cek Plagiarisme"
+          title={t("Cek Plagiarisme")}
           icon={ShieldCheck}
-          action={{ href: "/admin-ifa/bimbingan/plagiarisme", label: "Lihat Semua" }}
+          action={{ href: "/admin-ifa/bimbingan/plagiarisme", label: t("Lihat Semua") }}
         >
           {unresolvedPlagiarismChecks.length === 0 ? (
             <p className="py-6 text-center text-sm text-gray-400">
-              Tidak ada pengajuan cek plagiarisme yang perlu ditinjau.
+              {t("Tidak ada pengajuan cek plagiarisme yang perlu ditinjau.")}
             </p>
           ) : (
             <ul className="flex flex-col divide-y divide-gray-100 dark:divide-gray-800">
@@ -495,13 +519,13 @@ export default async function AdminBimbinganPage({
                       <span className="font-normal text-gray-500">({item.thesisStudent.nim})</span>
                     </p>
                     <p className="truncate text-xs text-gray-500">
-                      Sidang akhir {formatDate(item.examDate)}
+                      {t("Sidang akhir {date}", { date: formatDate(locale, item.examDate) })}
                     </p>
                   </div>
                   <span
                     className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${PLAGIARISM_STATUS_BADGE[item.status] ?? ""}`}
                   >
-                    {item.status}
+                    {t(item.status)}
                   </span>
                 </li>
               ))}
@@ -512,13 +536,15 @@ export default async function AdminBimbinganPage({
 
       <div className="grid gap-4 lg:grid-cols-2">
         <CardShell
-          title="Mahasiswa Perlu Perhatian"
+          title={t("Mahasiswa Perlu Perhatian")}
           icon={AlertTriangle}
           iconClassName="text-error-500"
-          action={{ href: "/admin-ifa/bimbingan/mahasiswa", label: "Lihat Semua" }}
+          action={{ href: "/admin-ifa/bimbingan/mahasiswa", label: t("Lihat Semua") }}
         >
           {summary.followUp.length === 0 ? (
-            <p className="py-6 text-center text-sm text-gray-400">Semua mahasiswa aktif bimbingan.</p>
+            <p className="py-6 text-center text-sm text-gray-400">
+              {t("Semua mahasiswa aktif bimbingan.")}
+            </p>
           ) : (
             <ul className="flex flex-col divide-y divide-gray-100 dark:divide-gray-800">
               {summary.followUp.map((item) => (
@@ -532,7 +558,7 @@ export default async function AdminBimbinganPage({
                   <span
                     className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${FOLLOWUP_BADGE[item.status] ?? ""}`}
                   >
-                    {item.status}
+                    {t(item.status)}
                   </span>
                 </li>
               ))}
@@ -541,12 +567,12 @@ export default async function AdminBimbinganPage({
         </CardShell>
 
         <CardShell
-          title="Link Terbaru"
+          title={t("Link Terbaru")}
           icon={FileText}
-          action={{ href: "/admin-ifa/bimbingan/mahasiswa", label: "Lihat Semua" }}
+          action={{ href: "/admin-ifa/bimbingan/mahasiswa", label: t("Lihat Semua") }}
         >
           {summary.recentDocuments.length === 0 ? (
-            <p className="py-6 text-center text-sm text-gray-400">Belum ada link dokumen.</p>
+            <p className="py-6 text-center text-sm text-gray-400">{t("Belum ada link dokumen.")}</p>
           ) : (
             <ul className="flex flex-col divide-y divide-gray-100 dark:divide-gray-800">
               {summary.recentDocuments.map((document, index) => (
@@ -557,11 +583,13 @@ export default async function AdminBimbinganPage({
                         {document.studentName}
                       </p>
                       <p className="truncate text-xs text-gray-500">
-                        {document.category}
+                        {t(document.category)}
                         {document.title ? ` - ${document.title}` : ""}
                       </p>
                     </div>
-                    <span className="shrink-0 text-xs text-gray-400">{formatDate(document.date)}</span>
+                    <span className="shrink-0 text-xs text-gray-400">
+                      {formatDate(locale, document.date)}
+                    </span>
                   </div>
                   <a
                     href={document.driveLink}
@@ -569,7 +597,7 @@ export default async function AdminBimbinganPage({
                     rel="noreferrer"
                     className="mt-1 inline-block text-xs font-medium text-brand-500 hover:underline"
                   >
-                    Buka Drive →
+                    {t("Buka Drive →")}
                   </a>
                 </li>
               ))}
@@ -582,12 +610,12 @@ export default async function AdminBimbinganPage({
         <ImportStudentsCard />
 
         <CardShell
-          title="Dokumen BAP"
+          title={t("Dokumen BAP")}
           icon={FileCheck2}
-          action={{ href: "/admin-ifa/bimbingan/plagiarisme", label: "Lihat Semua" }}
+          action={{ href: "/admin-ifa/bimbingan/plagiarisme", label: t("Lihat Semua") }}
         >
           {plagiarismChecks.length === 0 ? (
-            <p className="py-6 text-center text-sm text-gray-400">Belum ada dokumen BAP.</p>
+            <p className="py-6 text-center text-sm text-gray-400">{t("Belum ada dokumen BAP.")}</p>
           ) : (
             <ul className="flex flex-col divide-y divide-gray-100 dark:divide-gray-800">
               {plagiarismChecks.slice(0, PREVIEW_LIMIT).map((item) => (
@@ -596,23 +624,25 @@ export default async function AdminBimbinganPage({
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-gray-800 dark:text-white/90">
                         {item.thesisStudent.name || item.thesisStudent.nim}{" "}
-                        <span className="font-normal text-gray-500">({item.thesisStudent.nim})</span>
+                        <span className="font-normal text-gray-500">
+                          ({item.thesisStudent.nim})
+                        </span>
                       </p>
                       <p className="truncate text-xs text-gray-500">
-                        Sidang akhir {formatDate(item.examDate)}
+                        {t("Sidang akhir {date}", { date: formatDate(locale, item.examDate) })}
                       </p>
                     </div>
                     <span
                       className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${PLAGIARISM_STATUS_BADGE[item.status] ?? ""}`}
                     >
-                      {item.status}
+                      {t(item.status)}
                     </span>
                   </div>
                   <a
                     href={`/api/admin/plagiarism-checks/${item.id}/file`}
                     className="mt-1 inline-block text-xs font-medium text-brand-500 hover:underline"
                   >
-                    Unduh BAP →
+                    {t("Unduh BAP →")}
                   </a>
                 </li>
               ))}

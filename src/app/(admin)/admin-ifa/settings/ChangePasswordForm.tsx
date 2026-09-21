@@ -5,33 +5,36 @@ import { PasswordField } from "@/components/form/input/PasswordField";
 import Switch from "@/components/form/switch/Switch";
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
+import { useT } from "@/i18n/client";
+import { msg } from "@/i18n/translate";
 import { CheckCircle2, Circle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { adminFetch, errorMessage } from "../../_lib/admin-fetch";
 
 const RULES = [
-  { label: "At least 12 characters", test: (value: string) => value.length >= 12 },
+  { label: msg("At least 12 characters"), test: (value: string) => value.length >= 12 },
   {
-    label: "Contains uppercase and lowercase letters",
+    label: msg("Contains uppercase and lowercase letters"),
     test: (value: string) => /[a-z]/.test(value) && /[A-Z]/.test(value),
   },
-  { label: "Contains a number", test: (value: string) => /\d/.test(value) },
+  { label: msg("Contains a number"), test: (value: string) => /\d/.test(value) },
   {
-    label: "Contains a special symbol (e.g. !@#$%^&*)",
+    label: msg("Contains a special symbol (e.g. !@#$%^&*)"),
     test: (value: string) => /[^A-Za-z0-9]/.test(value),
   },
 ];
 
 const STRENGTH = [
-  { label: "Too weak", bar: "bg-error-500", text: "text-error-500" },
-  { label: "Weak", bar: "bg-error-500", text: "text-error-500" },
-  { label: "Fair", bar: "bg-warning-500", text: "text-warning-500" },
-  { label: "Good", bar: "bg-success-500", text: "text-success-500" },
-  { label: "Strong", bar: "bg-success-500", text: "text-success-500" },
+  { label: msg("Too weak"), bar: "bg-error-500", text: "text-error-500" },
+  { label: msg("Weak"), bar: "bg-error-500", text: "text-error-500" },
+  { label: msg("Fair"), bar: "bg-warning-500", text: "text-warning-500" },
+  { label: msg("Good"), bar: "bg-success-500", text: "text-success-500" },
+  { label: msg("Strong"), bar: "bg-success-500", text: "text-success-500" },
 ];
 
 export function ChangePasswordForm() {
+  const t = useT();
   const router = useRouter();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -52,11 +55,11 @@ export function ChangePasswordForm() {
     setSuccess("");
 
     if (newPassword !== confirmPassword) {
-      setError("New password and confirmation don't match.");
+      setError(t("New password and confirmation don't match."));
       return;
     }
     if (newPassword.length < 12) {
-      setError("New password must be at least 12 characters long.");
+      setError(t("New password must be at least 12 characters long."));
       return;
     }
 
@@ -75,12 +78,15 @@ export function ChangePasswordForm() {
       const signedOut = result.signedOutSessions ?? 0;
       setSuccess(
         signedOut > 0
-          ? `Password updated. ${signedOut} other session${signedOut === 1 ? " was" : "s were"} signed out.`
-          : "Password updated.",
+          ? t("Password updated. {signedOut} other session{v} signed out.", {
+              signedOut,
+              v: signedOut === 1 ? " was" : "s were",
+            })
+          : t("Password updated."),
       );
       router.refresh();
     } catch (caught) {
-      setError(errorMessage(caught, "Failed to change password."));
+      setError(t(errorMessage(caught, "Failed to change password.")));
     } finally {
       setSubmitting(false);
     }
@@ -89,7 +95,7 @@ export function ChangePasswordForm() {
   return (
     <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4">
       <div>
-        <Label htmlFor="current-password">Current password</Label>
+        <Label htmlFor="current-password">{t("Current password")}</Label>
         <PasswordField
           id="current-password"
           name="currentPassword"
@@ -100,7 +106,7 @@ export function ChangePasswordForm() {
         />
       </div>
       <div>
-        <Label htmlFor="new-password">New password</Label>
+        <Label htmlFor="new-password">{t("New password")}</Label>
         <PasswordField
           id="new-password"
           name="newPassword"
@@ -128,7 +134,7 @@ export function ChangePasswordForm() {
         </div>
       </div>
       <div>
-        <Label htmlFor="confirm-password">Confirm new password</Label>
+        <Label htmlFor="confirm-password">{t("Confirm new password")}</Label>
         <PasswordField
           id="confirm-password"
           name="confirmPassword"
@@ -152,22 +158,22 @@ export function ChangePasswordForm() {
             ) : (
               <Circle className="h-4 w-4" aria-hidden />
             )}
-            {rule.label}
+            {t(rule.label)}
           </li>
         ))}
       </ul>
 
       <div className="rounded-xl border border-gray-200 px-4 py-3 dark:border-gray-800">
-        <Switch label="Log out from other devices" defaultChecked onChange={setLogoutOthers} />
+        <Switch label={t("Log out from other devices")} defaultChecked onChange={setLogoutOthers} />
         <p className="mt-1 pl-14 text-xs text-gray-500 dark:text-gray-400">
-          Sign out from all other active sessions after changing your password.
+          {t("Sign out from all other active sessions after changing your password.")}
         </p>
       </div>
 
-      {error && <Alert variant="error" title="Couldn't change password" message={error} />}
-      {success && <Alert variant="success" title="Done" message={success} />}
+      {error && <Alert variant="error" title={t("Couldn't change password")} message={error} />}
+      {success && <Alert variant="success" title={t("Done")} message={success} />}
       <Button type="submit" size="sm" loading={submitting}>
-        Update Password
+        {t("Update Password")}
       </Button>
     </form>
   );

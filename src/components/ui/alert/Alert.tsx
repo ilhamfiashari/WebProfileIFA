@@ -1,5 +1,7 @@
+"use client";
+import { useT } from "@/i18n/client";
 import Link from "next/link";
-import React from "react";
+import type React from "react";
 
 interface AlertProps {
   variant: "success" | "error" | "warning" | "info"; // Alert type
@@ -16,8 +18,9 @@ const Alert: React.FC<AlertProps> = ({
   message,
   showLink = false,
   linkHref = "#",
-  linkText = "Learn more",
+  linkText,
 }) => {
+  const t = useT();
   // Tailwind classes for each variant
   const variantClasses = {
     success: {
@@ -26,8 +29,7 @@ const Alert: React.FC<AlertProps> = ({
       icon: "text-success-500",
     },
     error: {
-      container:
-        "border-error-500 bg-error-50 dark:border-error-500/30 dark:bg-error-500/15",
+      container: "border-error-500 bg-error-50 dark:border-error-500/30 dark:bg-error-500/15",
       icon: "text-error-500",
     },
     warning: {
@@ -113,18 +115,12 @@ const Alert: React.FC<AlertProps> = ({
   };
 
   return (
-    <div
-      className={`rounded-xl border p-4 ${variantClasses[variant].container}`}
-    >
+    <div className={`rounded-xl border p-4 ${variantClasses[variant].container}`}>
       <div className="flex items-start gap-3">
-        <div className={`-mt-0.5 ${variantClasses[variant].icon}`}>
-          {icons[variant]}
-        </div>
+        <div className={`-mt-0.5 ${variantClasses[variant].icon}`}>{icons[variant]}</div>
 
         <div>
-          <h4 className="mb-1 text-sm font-semibold text-gray-800 dark:text-white/90">
-            {title}
-          </h4>
+          <h4 className="mb-1 text-sm font-semibold text-gray-800 dark:text-white/90">{title}</h4>
 
           <p className="text-sm text-gray-500 dark:text-gray-400">{message}</p>
 
@@ -133,7 +129,7 @@ const Alert: React.FC<AlertProps> = ({
               href={linkHref}
               className="inline-block mt-3 text-sm font-medium text-gray-500 underline dark:text-gray-400"
             >
-              {linkText}
+              {linkText ?? t("Learn more")}
             </Link>
           )}
         </div>

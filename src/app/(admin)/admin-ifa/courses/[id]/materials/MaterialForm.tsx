@@ -6,6 +6,7 @@ import TextArea from "@/components/form/input/TextArea";
 import Switch from "@/components/form/switch/Switch";
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
+import { useT } from "@/i18n/client";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
@@ -72,6 +73,7 @@ export function MaterialForm({
   materialId?: string;
   initial?: Partial<MaterialFormValues>;
 }) {
+  const t = useT();
   const router = useRouter();
   const isEdit = Boolean(materialId);
   const [values, setValues] = useState<MaterialFormValues>({ ...EMPTY, ...initial });
@@ -94,12 +96,14 @@ export function MaterialForm({
     if (!file) return;
 
     if (file.type !== "application/pdf") {
-      setFileError("File harus berformat PDF.");
+      setFileError(t("File harus berformat PDF."));
       event.target.value = "";
       return;
     }
     if (file.size > MAX_MATERIAL_FILE_BYTES) {
-      setFileError(`Ukuran file maksimal 3 MB (file ini ${formatFileSize(file.size)}).`);
+      setFileError(
+        t("Ukuran file maksimal 3 MB (file ini {v}).", { v: formatFileSize(file.size) }),
+      );
       event.target.value = "";
       return;
     }
@@ -119,7 +123,7 @@ export function MaterialForm({
     event.preventDefault();
 
     if (values.accessCodeEnabled && !values.accessCode.trim()) {
-      setError("Isi kode akses, atau klik \"Generate\", sebelum mengaktifkan token akses.");
+      setError(t('Isi kode akses, atau klik "Generate", sebelum mengaktifkan token akses.'));
       return;
     }
 
@@ -157,7 +161,7 @@ export function MaterialForm({
       const data = await response.json().catch(() => null);
       if (!response.ok) {
         const message = Array.isArray(data?.message) ? data.message.join(". ") : data?.message;
-        throw new Error(message || "Materi gagal disimpan");
+        throw new Error(message || t("Materi gagal disimpan"));
       }
 
       const savedId: string = materialId || data.id;
@@ -172,7 +176,9 @@ export function MaterialForm({
         if (!fileResponse.ok) {
           const fileData = await fileResponse.json().catch(() => null);
           throw new Error(
-            `Materi tersimpan, tapi file PDF gagal diunggah: ${fileData?.message || "coba lagi."}`,
+            t("Materi tersimpan, tapi file PDF gagal diunggah: {reason}", {
+              reason: fileData?.message || t("coba lagi."),
+            }),
           );
         }
       } else if (removeExistingFile) {
@@ -184,13 +190,19 @@ export function MaterialForm({
       router.push(backUrl);
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Materi gagal disimpan");
+      setError(caught instanceof Error ? caught.message : t("Materi gagal disimpan"));
       setSubmitting(false);
     }
   };
 
   const handleDelete = async () => {
-    if (!materialId || !window.confirm(`Hapus materi pertemuan ${values.meetingNumber}?`)) return;
+    if (
+      !materialId ||
+      !window.confirm(
+        t("Hapus materi pertemuan {meetingNumber}?", { meetingNumber: values.meetingNumber }),
+      )
+    )
+      return;
     setDeleting(true);
     try {
       const response = await fetch(
@@ -201,7 +213,7 @@ export function MaterialForm({
       router.push(backUrl);
       router.refresh();
     } catch {
-      setError("Materi gagal dihapus.");
+      setError(t("Materi gagal dihapus."));
       setDeleting(false);
     }
   };
@@ -213,7 +225,7 @@ export function MaterialForm({
     >
       <div className="grid gap-5 sm:grid-cols-[10rem_minmax(0,1fr)]">
         <div>
-          <Label htmlFor="meetingNumber">Pertemuan</Label>
+          <Label htmlFor="meetingNumber">{t("Pertemuan")}</Label>
           <Input
             id="meetingNumber"
             type="number"
@@ -225,17 +237,17 @@ export function MaterialForm({
           />
         </div>
         <div>
-          <Label htmlFor="phase">Fase / kelompok materi</Label>
+          <Label htmlFor="phase">{t("Fase / kelompok materi")}</Label>
           <Input
             id="phase"
             value={values.phase}
             onChange={(event) => set("phase", event.target.value)}
-            placeholder="Contoh: Fondasi"
+            placeholder={t("Contoh: Fondasi")}
           />
         </div>
       </div>
       <div>
-        <Label htmlFor="title">Judul materi</Label>
+        <Label htmlFor="title">{t("Judul materi")}</Label>
         <Input
           id="title"
           value={values.title}
@@ -244,36 +256,36 @@ export function MaterialForm({
         />
       </div>
       <div>
-        <Label>Ringkasan</Label>
+        <Label>{t("Ringkasan")}</Label>
         <TextArea rows={3} value={values.overview} onChange={(value) => set("overview", value)} />
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
         <div>
-          <Label>Capaian pembelajaran</Label>
+          <Label>{t("Capaian pembelajaran")}</Label>
           <TextArea
             rows={8}
             value={values.objectives}
             onChange={(value) => set("objectives", value)}
-            hint="Satu capaian per baris."
+            hint={t("Satu capaian per baris.")}
           />
         </div>
         <div>
-          <Label>Materi inti</Label>
+          <Label>{t("Materi inti")}</Label>
           <TextArea
             rows={8}
             value={values.topics}
             onChange={(value) => set("topics", value)}
-            hint="Satu topik per baris."
+            hint={t("Satu topik per baris.")}
           />
         </div>
       </div>
       <div>
-        <Label>Aktivitas pembelajaran</Label>
+        <Label>{t("Aktivitas pembelajaran")}</Label>
         <TextArea rows={4} value={values.activity} onChange={(value) => set("activity", value)} />
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
         <div>
-          <Label>Luaran</Label>
+          <Label>{t("Luaran")}</Label>
           <TextArea
             rows={4}
             value={values.deliverable}
@@ -281,7 +293,7 @@ export function MaterialForm({
           />
         </div>
         <div>
-          <Label>Asesmen</Label>
+          <Label>{t("Asesmen")}</Label>
           <TextArea
             rows={4}
             value={values.assessment}
@@ -291,16 +303,16 @@ export function MaterialForm({
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
         <div>
-          <Label htmlFor="readingScope">Cakupan bacaan</Label>
+          <Label htmlFor="readingScope">{t("Cakupan bacaan")}</Label>
           <Input
             id="readingScope"
             value={values.readingScope}
             onChange={(event) => set("readingScope", event.target.value)}
-            placeholder="Contoh: Bab 1, hal. 1–22"
+            placeholder={t("Contoh: Bab 1, hal. 1–22")}
           />
         </div>
         <div>
-          <Label htmlFor="releaseAt">Jadwal rilis</Label>
+          <Label htmlFor="releaseAt">{t("Jadwal rilis")}</Label>
           <Input
             id="releaseAt"
             type="datetime-local"
@@ -310,16 +322,18 @@ export function MaterialForm({
         </div>
       </div>
       <div>
-        <Label>Referensi tambahan</Label>
+        <Label>{t("Referensi tambahan")}</Label>
         <TextArea
           rows={4}
           value={values.references}
           onChange={(value) => set("references", value)}
-          hint="Satu referensi per baris. Format yang disarankan: Judul | https://alamat-sumber"
+          hint={t(
+            "Satu referensi per baris. Format yang disarankan: Judul | https://alamat-sumber",
+          )}
         />
       </div>
       <div>
-        <Label htmlFor="materialFile">Materi (PDF)</Label>
+        <Label htmlFor="materialFile">{t("Materi (PDF)")}</Label>
 
         {hasExistingFile && !selectedFile && (
           <div className="mb-2 flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-800 dark:bg-white/5">
@@ -329,27 +343,27 @@ export function MaterialForm({
               rel="noreferrer"
               className="text-sm font-medium text-brand-500 hover:text-brand-600"
             >
-              Lihat file yang sudah diunggah
+              {t("Lihat file yang sudah diunggah")}
             </a>
             <button
               type="button"
               onClick={() => setRemoveExistingFile(true)}
               className="text-sm font-medium text-error-500 hover:text-error-600"
             >
-              Hapus file
+              {t("Hapus file")}
             </button>
           </div>
         )}
 
         {removeExistingFile && !selectedFile && (
           <div className="mb-2 flex items-center justify-between gap-3 rounded-lg border border-dashed border-error-300 bg-error-50 px-3 py-2 text-sm text-error-600 dark:border-error-800 dark:bg-error-500/10">
-            <span>File akan dihapus saat disimpan.</span>
+            <span>{t("File akan dihapus saat disimpan.")}</span>
             <button
               type="button"
               onClick={() => setRemoveExistingFile(false)}
               className="font-medium underline"
             >
-              Batalkan
+              {t("Batalkan")}
             </button>
           </div>
         )}
@@ -364,7 +378,7 @@ export function MaterialForm({
               onClick={clearSelectedFile}
               className="shrink-0 text-sm font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
             >
-              Batal
+              {t("Batal")}
             </button>
           </div>
         ) : (
@@ -382,7 +396,7 @@ export function MaterialForm({
           <p className="mt-1 text-sm text-error-500">{fileError}</p>
         ) : (
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            File PDF, maksimal 3 MB.
+            {t("File PDF, maksimal 3 MB.")}
           </p>
         )}
       </div>
@@ -390,19 +404,19 @@ export function MaterialForm({
       <div className="rounded-lg border border-gray-200 p-4 dark:border-gray-800">
         <Switch
           key={`access-${materialId || "new"}`}
-          label={values.accessCodeEnabled ? "Wajib token akses" : "Tanpa token akses"}
+          label={values.accessCodeEnabled ? t("Wajib token akses") : t("Tanpa token akses")}
           defaultChecked={values.accessCodeEnabled}
           onChange={(checked) => set("accessCodeEnabled", checked)}
         />
         {values.accessCodeEnabled && (
           <div className="mt-3">
-            <Label htmlFor="accessCode">Kode akses</Label>
+            <Label htmlFor="accessCode">{t("Kode akses")}</Label>
             <div className="flex gap-2">
               <Input
                 id="accessCode"
                 value={values.accessCode}
                 onChange={(event) => set("accessCode", event.target.value.toUpperCase())}
-                placeholder="Contoh: DTD2026"
+                placeholder={t("Contoh: DTD2026")}
               />
               <Button
                 type="button"
@@ -410,12 +424,13 @@ export function MaterialForm({
                 size="sm"
                 onClick={() => set("accessCode", generateAccessCode())}
               >
-                Generate
+                {t("Generate")}
               </Button>
             </div>
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              Mahasiswa harus memasukkan kode ini sekali sebelum bisa mengunduh materi. Bagikan
-              kode ini secara manual (misal saat kelas berlangsung).
+              {t(
+                "Mahasiswa harus memasukkan kode ini sekali sebelum bisa mengunduh materi. Bagikan kode ini secara manual (misal saat kelas berlangsung).",
+              )}
             </p>
           </div>
         )}
@@ -423,20 +438,20 @@ export function MaterialForm({
 
       <Switch
         key={materialId || "new"}
-        label={values.published ? "Ditampilkan" : "Disembunyikan"}
+        label={values.published ? t("Ditampilkan") : t("Disembunyikan")}
         defaultChecked={values.published}
         onChange={(checked) => set("published", checked)}
       />
 
-      {error && <Alert variant="error" title="Materi belum tersimpan" message={error} />}
+      {error && <Alert variant="error" title={t("Materi belum tersimpan")} message={error} />}
 
       <div className="flex items-center justify-between gap-3">
         <div className="flex gap-3">
           <Button type="submit" size="sm" loading={submitting}>
-            {isEdit ? "Simpan perubahan" : "Tambah materi"}
+            {isEdit ? t("Simpan perubahan") : t("Tambah materi")}
           </Button>
           <Button type="button" variant="outline" size="sm" onClick={() => router.push(backUrl)}>
-            Batal
+            {t("Batal")}
           </Button>
         </div>
         {isEdit && (
@@ -447,7 +462,7 @@ export function MaterialForm({
             onClick={handleDelete}
             loading={deleting}
           >
-            Hapus
+            {t("Hapus")}
           </Button>
         )}
       </div>

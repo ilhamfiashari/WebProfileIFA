@@ -1,10 +1,13 @@
 "use client";
 
+import { useLocale, useT } from "@/i18n/client";
+import { type Locale, intlTag } from "@/i18n/config";
+import { msg } from "@/i18n/translate";
 import type { AdminPlagiarismCheck } from "@/lib/adminApi";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
-const STATUSES = ["Menunggu", "Disetujui", "Perlu Revisi"] as const;
+const STATUSES = [msg("Menunggu"), msg("Disetujui"), msg("Perlu Revisi")] as const;
 
 const STATUS_BADGE: Record<string, string> = {
   Disetujui: "bg-success-50 text-success-600 dark:bg-success-500/15 dark:text-success-400",
@@ -13,14 +16,14 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 const FILTERS: { value: "all" | AdminPlagiarismCheck["status"]; label: string }[] = [
-  { value: "all", label: "Semua" },
-  { value: "Menunggu", label: "Menunggu" },
-  { value: "Perlu Revisi", label: "Perlu Revisi" },
-  { value: "Disetujui", label: "Disetujui" },
+  { value: "all", label: msg("Semua") },
+  { value: "Menunggu", label: msg("Menunggu") },
+  { value: "Perlu Revisi", label: msg("Perlu Revisi") },
+  { value: "Disetujui", label: msg("Disetujui") },
 ];
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("id-ID", {
+function formatDate(locale: Locale, value: string) {
+  return new Intl.DateTimeFormat(intlTag(locale), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -28,6 +31,8 @@ function formatDate(value: string) {
 }
 
 function PlagiarismCheckCard({ item }: { item: AdminPlagiarismCheck }) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const [status, setStatus] = useState(item.status);
   const [dosenNotes, setDosenNotes] = useState(item.dosenNotes || "");
@@ -49,12 +54,12 @@ function PlagiarismCheckCard({ item }: { item: AdminPlagiarismCheck }) {
       });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
-        throw new Error(data?.message || "Gagal menyimpan review.");
+        throw new Error(t(data?.message || "Gagal menyimpan review."));
       }
       setSaved(true);
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Gagal menyimpan review.");
+      setError(caught instanceof Error ? caught.message : t("Gagal menyimpan review."));
     } finally {
       setSaving(false);
     }
@@ -76,29 +81,34 @@ function PlagiarismCheckCard({ item }: { item: AdminPlagiarismCheck }) {
               rel="noreferrer"
               className="font-semibold text-brand-500 hover:underline"
             >
-              Folder Drive
+              {t("Folder Drive")}
             </a>
             <a
               href={`/api/admin/plagiarism-checks/${item.id}/file`}
               className="font-semibold text-brand-500 hover:underline"
             >
-              Dokumen BAP
+              {t("Dokumen BAP")}
             </a>
           </div>
           <p className="mt-2 text-xs text-gray-400">
-            Sidang akhir: {formatDate(item.examDate)} · Diajukan {formatDate(item.createdAt)}
+            {t("Sidang akhir: {exam} · Diajukan {submitted}", {
+              exam: formatDate(locale, item.examDate),
+              submitted: formatDate(locale, item.createdAt),
+            })}
           </p>
         </div>
         <span
           className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_BADGE[item.status] ?? ""}`}
         >
-          {item.status}
+          {t(item.status)}
         </span>
       </div>
 
       <div className="mt-4 grid gap-3 border-t border-gray-100 pt-4 dark:border-gray-800 sm:grid-cols-[160px_1fr]">
         <div>
-          <label className="mb-1 block text-xs font-medium text-gray-500">Status review</label>
+          <label className="mb-1 block text-xs font-medium text-gray-500">
+            {t("Status review")}
+          </label>
           <select
             value={status}
             onChange={(event) => setStatus(event.target.value as AdminPlagiarismCheck["status"])}
@@ -106,20 +116,20 @@ function PlagiarismCheckCard({ item }: { item: AdminPlagiarismCheck }) {
           >
             {STATUSES.map((option) => (
               <option key={option} value={option}>
-                {option}
+                {t(option)}
               </option>
             ))}
           </select>
         </div>
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-500">
-            Catatan dosen (mis. hasil persentase similarity)
+            {t("Catatan dosen (mis. hasil persentase similarity)")}
           </label>
           <textarea
             value={dosenNotes}
             onChange={(event) => setDosenNotes(event.target.value)}
             rows={2}
-            placeholder="Catatan untuk mahasiswa..."
+            placeholder={t("Catatan untuk mahasiswa...")}
             className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
           />
         </div>
@@ -131,9 +141,9 @@ function PlagiarismCheckCard({ item }: { item: AdminPlagiarismCheck }) {
           disabled={!dirty || saving}
           className="rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
         >
-          {saving ? "Menyimpan…" : "Simpan review"}
+          {saving ? t("Menyimpan…") : t("Simpan review")}
         </button>
-        {saved && !dirty && <span className="text-xs text-emerald-600">Tersimpan.</span>}
+        {saved && !dirty && <span className="text-xs text-emerald-600">{t("Tersimpan.")}</span>}
         {error && <span className="text-xs text-red-600">{error}</span>}
       </div>
     </div>
@@ -141,6 +151,8 @@ function PlagiarismCheckCard({ item }: { item: AdminPlagiarismCheck }) {
 }
 
 export function PlagiarismCheckReviewList({ items }: { items: AdminPlagiarismCheck[] }) {
+  const t = useT();
+  const locale = useLocale();
   const [filter, setFilter] = useState<"all" | AdminPlagiarismCheck["status"]>("all");
 
   const visible = useMemo(
@@ -162,7 +174,7 @@ export function PlagiarismCheckReviewList({ items }: { items: AdminPlagiarismChe
                 : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-300 dark:hover:bg-white/10"
             }`}
           >
-            {option.label}
+            {t(option.label)}
           </button>
         ))}
       </div>
@@ -170,7 +182,7 @@ export function PlagiarismCheckReviewList({ items }: { items: AdminPlagiarismChe
       <div className="flex flex-col gap-3">
         {visible.length === 0 && (
           <p className="rounded-2xl border border-gray-200 bg-white px-5 py-14 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-white/3 dark:text-gray-400">
-            Tidak ada pengajuan cek plagiarisme.
+            {t("Tidak ada pengajuan cek plagiarisme.")}
           </p>
         )}
         {visible.map((item) => (

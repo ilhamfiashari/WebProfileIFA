@@ -13,14 +13,17 @@ const STAGE_BAR_CLASS = [
   "bg-brand-950 dark:bg-brand-500",
 ];
 
-export function ProgressStageBars({ data }: { data: StageCount[] }) {
+import { getT } from "@/i18n/server";
+
+export async function ProgressStageBars({ data }: { data: StageCount[] }) {
+  const { t } = await getT();
   const total = data.reduce((sum, item) => sum + item.count, 0);
 
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-gray-500 dark:text-gray-400">
         <span className="text-2xl font-bold text-gray-800 dark:text-white/90">{total}</span>{" "}
-        mahasiswa bimbingan
+        {t("mahasiswa bimbingan")}
       </p>
       <ul className="flex flex-col gap-4">
         {data.map((item, index) => {
@@ -28,7 +31,7 @@ export function ProgressStageBars({ data }: { data: StageCount[] }) {
           return (
             <li key={item.stage}>
               <div className="mb-1.5 flex items-center justify-between gap-2 text-sm">
-                <span className="text-gray-700 dark:text-gray-300">{item.stage}</span>
+                <span className="text-gray-700 dark:text-gray-300">{t(item.stage)}</span>
                 <span className="shrink-0 text-gray-500 dark:text-gray-400">
                   {item.count} ({percent}%)
                 </span>

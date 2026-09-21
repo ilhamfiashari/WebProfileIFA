@@ -1,4 +1,7 @@
+import { LocaleSwitcher } from "@/app/(public)/_components/common/locale-switcher";
 import GridShape from "@/components/common/GridShape";
+import { getT } from "@/i18n/server";
+import { msg } from "@/i18n/translate";
 import { getAdminMfaToken } from "@/lib/adminAuth";
 import { sanitizeRedirectPath } from "@/lib/googleOAuth";
 import Image from "next/image";
@@ -7,10 +10,10 @@ import { VerifyForm } from "./VerifyForm";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
 
-export const metadata = {
-  title: "Verify sign in",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t("Verify sign in"), robots: { index: false, follow: false } };
+}
 
 type Challenge = { state: string; method: "none" | "email_otp" | "passkey"; maskedEmail: string };
 
@@ -19,6 +22,7 @@ export default async function AdminVerifyPage({
 }: {
   searchParams: Promise<{ next?: string }>;
 }) {
+  const { t } = await getT();
   // No half-finished login (never started, expired, or already completed).
   const token = await getAdminMfaToken();
   if (!token) redirect("/login-admin-ifa");
@@ -42,15 +46,18 @@ export default async function AdminVerifyPage({
 
   return (
     <div className="relative z-1 w-full bg-white dark:bg-gray-900">
+      <div className="absolute right-4 top-4 z-10">
+        <LocaleSwitcher />
+      </div>
       <div className="relative flex h-screen w-full flex-col justify-center lg:flex-row lg:justify-normal">
         <div className="flex w-full flex-col justify-center px-6 py-10 lg:w-1/2 lg:py-0">
           <div className="mx-auto w-full max-w-md">
             <div className="mb-8">
               <h1 className="mb-2 text-title-sm font-semibold text-gray-800 dark:text-white/90">
-                Verify it's you
+                {t("Verify it's you")}
               </h1>
               <p className="text-sm text-gray-500 dark:text-gray-400">
-                One more step to finish signing in to the admin panel.
+                {t("One more step to finish signing in to the admin panel.")}
               </p>
             </div>
             <VerifyForm
@@ -66,14 +73,14 @@ export default async function AdminVerifyPage({
             <div className="flex max-w-xs flex-col items-center">
               <Image
                 src="/images/logo.png"
-                alt="IFA"
+                alt={t("IFA")}
                 width={965}
                 height={400}
                 className="mb-4 h-10 w-auto"
                 priority
               />
               <p className="text-center text-gray-400 dark:text-white/60">
-                Content management for the WebProfileIFA site.
+                {t("Content management for the WebProfileIFA site.")}
               </p>
             </div>
           </div>
