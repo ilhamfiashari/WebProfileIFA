@@ -263,6 +263,7 @@ model ThesisStudent {
 
   plagiarismCheckRequests PlagiarismCheckRequest[]
   announcementRecipients  AnnouncementRecipient[]
+  revisionRequests        ProgressRevisionRequest[]
 }
 
 model PlagiarismCheckRequest {
@@ -322,8 +323,9 @@ model ThesisProgress {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  thesisStudent ThesisStudent    @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
-  documents     ThesisDocument[]
+  thesisStudent    ThesisStudent             @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
+  documents        ThesisDocument[]
+  revisionRequests ProgressRevisionRequest[]
 
   @@unique([thesisStudentId, date])
 }
@@ -709,4 +711,27 @@ model AnnouncementRecipient {
   @@unique([announcementId, thesisStudentId])
   @@index([thesisStudentId])
   @@index([emailStatus])
+}
+
+// A student's request to change an entry the supervisor already reviewed (its
+// notes or Drive link). Nothing changes until the supervisor approves.
+model ProgressRevisionRequest {
+  id                String         @id @default(cuid())
+  thesisProgressId  String
+  progress          ThesisProgress @relation(fields: [thesisProgressId], references: [id], onDelete: Cascade)
+  thesisStudentId   String
+  thesisStudent     ThesisStudent  @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
+  // Only the fields the student wants changed are set.
+  proposedNotes     String?
+  proposedDriveLink String?
+  reason            String
+  // Menunggu | Disetujui | Ditolak | Dibatalkan
+  status            String         @default("Menunggu")
+  dosenNotes        String?
+  createdAt         DateTime       @default(now())
+  reviewedAt        DateTime?
+
+  @@index([thesisProgressId, status])
+  @@index([thesisStudentId])
+  @@index([status])
 }

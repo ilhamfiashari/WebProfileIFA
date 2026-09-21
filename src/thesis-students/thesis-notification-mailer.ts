@@ -102,6 +102,27 @@ export class ThesisNotificationMailer {
     }
   }
 
+  async notifyStudentRevisionDecided(params: {
+    to: string;
+    studentName: string;
+    date: string;
+    approved: boolean;
+    dosenNotes: string | null;
+    locale?: string | null;
+  }): Promise<void> {
+    await this.sendStudentEmail(
+      { to: params.to },
+      studentEmailCopy.revisionDecided(normalizeLocale(params.locale), {
+        name: params.studentName,
+        date: params.date,
+        approved: params.approved,
+        dosenNotes: params.dosenNotes,
+        url: dashboardUrl(),
+      }),
+      'revision decision',
+    );
+  }
+
   /** Returns whether the email was actually handed to the SMTP server. */
   async notifyStudentAnnouncement(params: {
     to: string;
@@ -386,6 +407,44 @@ export class ThesisNotificationMailer {
     } catch (error) {
       this.logger.warn(
         `Failed to send new-progress notification: ${(error as Error).message}`,
+      );
+    }
+  }
+
+  async notifyAdminRevisionRequest(params: {
+    studentName: string;
+    nim: string;
+    date: string;
+    reason: string;
+  }): Promise<void> {
+    const to = process.env.ADMIN_EMAIL?.trim();
+    if (!to) return;
+    try {
+      const from = requiredEnvironment('SMTP_FROM');
+      await this.transporter().sendMail({
+        from,
+        to,
+        subject: `Permintaan revisi riwayat dari ${params.studentName}`,
+        text: [
+          `${params.studentName} (${params.nim}) meminta revisi untuk riwayat bimbingan tanggal ${params.date}.`,
+          '',
+          `Alasan: ${params.reason}`,
+          '',
+          'Buka panel admin untuk menyetujui atau menolak.',
+        ].join('\n'),
+        html: `
+          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            ${EMAIL_LOGO_HTML}
+            <h2 style="margin-bottom:8px">Permintaan revisi riwayat</h2>
+            <p><strong>${escapeHtml(params.studentName)}</strong> (${escapeHtml(params.nim)}) meminta revisi untuk riwayat bimbingan tanggal <strong>${escapeHtml(params.date)}</strong>.</p>
+            <p style="margin:4px 0"><strong>Alasan:</strong> ${escapeHtml(params.reason)}</p>
+            <p>Buka panel admin untuk menyetujui atau menolak.</p>
+          </div>
+        `,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Failed to send revision-request notification: ${(error as Error).message}`,
       );
     }
   }

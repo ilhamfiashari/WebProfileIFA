@@ -24,6 +24,9 @@ import {
   assertXlsxArchive,
   contentDispositionHeader,
 } from '../common/upload-safety';
+import { CreateRevisionRequestDto } from './dto/create-revision-request.dto';
+import { DecideRevisionRequestDto } from './dto/decide-revision-request.dto';
+import { ProgressRevisionsService } from './progress-revisions.service';
 import { AcknowledgeAnnouncementDto } from './dto/acknowledge-announcement.dto';
 import { GrantLateFillDto } from './dto/grant-late-fill.dto';
 import { CreateThesisDocumentDto } from './dto/create-thesis-document.dto';
@@ -45,7 +48,10 @@ const MAX_PROGRESS_FILE_BYTES = 1024 * 1024;
 
 @Controller('thesis-students')
 export class ThesisStudentsController {
-  constructor(private readonly service: ThesisStudentsService) {}
+  constructor(
+    private readonly service: ThesisStudentsService,
+    private readonly revisions: ProgressRevisionsService,
+  ) {}
 
   // ---- Public "me" routes: student self-service, gated by email match ----
   // Not guarded by JwtAuthGuard — same trust model as the course-material
@@ -162,6 +168,30 @@ export class ThesisStudentsController {
     @Query('email') email: string,
   ) {
     return this.service.removeProgress(progressId, email);
+  }
+
+  // Revisions of an entry the supervisor already reviewed: the student asks,
+  // the supervisor decides (see ProgressRevisionsService).
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('me/revisions')
+  listMyRevisions(@Query('email') email: string) {
+    return this.revisions.listMine(email);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('me/progress/:progressId/revision')
+  requestRevision(
+    @Param('progressId') progressId: string,
+    @Body() dto: CreateRevisionRequestDto,
+  ) {
+    const { email, ...rest } = dto;
+    return this.revisions.create(progressId, email, rest);
+  }
+
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Delete('me/revisions/:id')
+  cancelMyRevision(@Param('id') id: string, @Query('email') email: string) {
+    return this.revisions.cancel(id, email);
   }
 
   // Scoped to the caller's own entry: without the ownership check any
@@ -289,6 +319,21 @@ export class ThesisStudentsController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Get('revisions')
+  listRevisions(@Query('status') status?: string) {
+    return this.revisions.listForAdmin(status);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('revisions/:id/decide')
+  decideRevision(
+    @Param('id') id: string,
+    @Body() dto: DecideRevisionRequestDto,
+  ) {
+    return this.revisions.decide(id, dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Get('dashboard/summary')
   getDashboardSummary() {
     return this.service.getDashboardSummary();
@@ -337,6 +382,12 @@ export class ThesisStudentsController {
   @Post()
   create(@Body() dto: CreateThesisStudentDto) {
     return this.service.create(dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get(':id/revisions')
+  listStudentRevisions(@Param('id') id: string) {
+    return this.revisions.listForAdmin(undefined, id);
   }
 
   @UseGuards(JwtAuthGuard)

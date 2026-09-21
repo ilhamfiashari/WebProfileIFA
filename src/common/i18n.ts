@@ -21,6 +21,8 @@ const STATUS_EN: Record<string, string> = {
   Berhenti: 'Stopped',
   Baru: 'New',
   Ditinjau: 'Reviewed',
+  Ditolak: 'Declined',
+  Dibatalkan: 'Cancelled',
 };
 
 const CATEGORY_EN: Record<string, string> = {

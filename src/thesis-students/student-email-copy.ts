@@ -14,6 +14,59 @@ type Url = string | null;
  * here — the renderer and the senders don't change.
  */
 export const studentEmailCopy = {
+  revisionDecided(
+    locale: Locale,
+    p: {
+      name: string;
+      date: string;
+      approved: boolean;
+      dosenNotes: string | null;
+      url: Url;
+    },
+  ): EmailSpec {
+    return locale === 'en'
+      ? {
+          subject: p.approved
+            ? `Your revision for ${p.date} was approved`
+            : `Your revision for ${p.date} was declined`,
+          heading: p.approved ? 'Revision approved' : 'Revision declined',
+          greeting: `Hello ${p.name},`,
+          paragraphs: p.approved
+            ? [
+                `Your supervisor approved your revision request for the **${p.date}** session. Your changes are now in your Supervision History and the entry is waiting for review again.`,
+              ]
+            : [
+                `Your supervisor declined your revision request for the **${p.date}** session. The entry stays as it was.`,
+              ],
+          details: p.dosenNotes
+            ? [["Supervisor's note", p.dosenNotes]]
+            : undefined,
+          cta: p.url
+            ? { label: 'Open Student Dashboard', url: p.url }
+            : undefined,
+          textLink: p.url ? `Student Dashboard: ${p.url}` : undefined,
+        }
+      : {
+          subject: p.approved
+            ? `Revisi untuk bimbingan ${p.date} disetujui`
+            : `Revisi untuk bimbingan ${p.date} ditolak`,
+          heading: p.approved ? 'Revisi disetujui' : 'Revisi ditolak',
+          greeting: `Halo ${p.name},`,
+          paragraphs: p.approved
+            ? [
+                `Dosen pembimbing menyetujui permintaan revisi untuk bimbingan tanggal **${p.date}**. Perubahanmu sudah masuk ke Riwayat Bimbingan dan menunggu ditinjau ulang.`,
+              ]
+            : [
+                `Dosen pembimbing menolak permintaan revisi untuk bimbingan tanggal **${p.date}**. Riwayatnya tetap seperti semula.`,
+              ],
+          details: p.dosenNotes ? [['Catatan dosen', p.dosenNotes]] : undefined,
+          cta: p.url
+            ? { label: 'Buka Dashboard Mahasiswa', url: p.url }
+            : undefined,
+          textLink: p.url ? `Dashboard Mahasiswa: ${p.url}` : undefined,
+        };
+  },
+
   announcement(
     locale: Locale,
     p: {

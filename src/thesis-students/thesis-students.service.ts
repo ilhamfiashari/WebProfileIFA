@@ -66,6 +66,7 @@ const NOTIFICATION_COPY: Record<
     report: string;
     document: string;
     urgentPrefix: string;
+    revisionDecided: string;
   }
 > = {
   id: {
@@ -85,6 +86,7 @@ const NOTIFICATION_COPY: Record<
     report: 'Laporan',
     document: 'Dokumen',
     urgentPrefix: 'Penting',
+    revisionDecided: 'Revisi riwayat',
   },
   en: {
     noActivityTitle: 'No supervision sessions recorded yet',
@@ -102,6 +104,7 @@ const NOTIFICATION_COPY: Record<
     report: 'Report',
     document: 'Document',
     urgentPrefix: 'Urgent',
+    revisionDecided: 'History revision',
   },
 };
 
@@ -1582,6 +1585,7 @@ export class ThesisStudentsService {
       pendingReviewCount,
       bookings,
       pendingProgress,
+      pendingRevisions,
     ] = await Promise.all([
       this.prisma.scheduleBooking.count({ where: bookingWhere }),
       this.prisma.thesisProgress.count({ where: reviewWhere }),
@@ -1597,11 +1601,22 @@ export class ThesisStudentsService {
         orderBy: { date: 'desc' },
         take: 8,
       }),
+      this.prisma.progressRevisionRequest.findMany({
+        where: { status: 'Menunggu' },
+        include: { thesisStudent: true, progress: { select: { date: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 8,
+      }),
     ]);
+    const pendingRevisionCount = await this.prisma.progressRevisionRequest.count({
+      where: { status: 'Menunggu' },
+    });
 
     return {
       bookingRequestsCount,
-      pendingReviewCount,
+      // Revision requests wait on the supervisor just like new entries do,
+      // so they share the "to review" bell.
+      pendingReviewCount: pendingReviewCount + pendingRevisionCount,
       bookingRequests: bookings.map((booking) => ({
         id: booking.id,
         studentId: booking.thesisStudentId,
@@ -1612,13 +1627,22 @@ export class ThesisStudentsService {
         location: booking.scheduleActivity.location,
         createdAt: booking.createdAt,
       })),
-      pendingReviews: pendingProgress.map((progress) => ({
-        id: progress.id,
-        studentId: progress.thesisStudentId,
-        studentName: displayName(progress.thesisStudent),
-        date: progress.date.toISOString().slice(0, 10),
-        notes: progress.notes,
-      })),
+      pendingReviews: [
+        ...pendingRevisions.map((revision) => ({
+          id: `revision-${revision.id}`,
+          studentId: revision.thesisStudentId,
+          studentName: displayName(revision.thesisStudent),
+          date: revision.progress.date.toISOString().slice(0, 10),
+          notes: `Permintaan revisi: ${revision.reason}`,
+        })),
+        ...pendingProgress.map((progress) => ({
+          id: progress.id,
+          studentId: progress.thesisStudentId,
+          studentName: displayName(progress.thesisStudent),
+          date: progress.date.toISOString().slice(0, 10),
+          notes: progress.notes,
+        })),
+      ],
     };
   }
 
@@ -1647,6 +1671,7 @@ export class ThesisStudentsService {
       reviewedDocuments,
       upcomingScheduleNotifications,
       announcementRecipients,
+      decidedRevisions,
     ] = await Promise.all([
       this.prisma.thesisProgress.findMany({
         where: {
@@ -1747,6 +1772,16 @@ export class ThesisStudentsService {
         },
         include: { announcement: true },
         orderBy: { announcement: { createdAt: 'desc' } },
+        take: 8,
+      }),
+      this.prisma.progressRevisionRequest.findMany({
+        where: {
+          thesisStudentId: student.id,
+          status: { in: ['Disetujui', 'Ditolak'] },
+          reviewedAt: { gte: windowStart },
+        },
+        include: { progress: { select: { date: true } } },
+        orderBy: { reviewedAt: 'desc' },
         take: 8,
       }),
     ]);
@@ -1855,6 +1890,15 @@ export class ThesisStudentsService {
             : announcement.body,
         occurredAt: announcement.createdAt.toISOString(),
         link: '/dashboard-mahasiswa',
+      })),
+      ...decidedRevisions.map((revision) => ({
+        id: `revision-${revision.id}`,
+        kind: 'revision_decided' as const,
+        title: `${copy.revisionDecided} · ${status(revision.status)}`,
+        message:
+          revision.dosenNotes ?? dateLabel(revision.progress.date),
+        occurredAt: revision.reviewedAt!.toISOString(),
+        link: '/dashboard-mahasiswa/riwayat',
       })),
       ...reviewedDocuments.map(
         (document: {
@@ -1982,6 +2026,7 @@ export class ThesisStudentsService {
           : undefined;
         return {
           bookingId: booking.id,
+          studentId: booking.thesisStudentId,
           date: booking.date.toISOString().slice(0, 10),
           startTime: exception?.startTime ?? activity.startTime,
           endTime: exception?.endTime ?? activity.endTime,
