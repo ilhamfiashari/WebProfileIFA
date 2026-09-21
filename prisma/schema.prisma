@@ -307,6 +307,40 @@ model ThesisStudentRequest {
   @@index([email])
 }
 
+// Access list for the Perwalian chatbot. Kept separate from ThesisStudent:
+// perwalian is available to all IFA students, not only thesis supervisees.
+model PerwalianStudent {
+  id        String   @id @default(cuid())
+  nim       String   @unique
+  email     String   @unique
+  angkatan  Int
+  sks       Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// A student may request chatbot access before an admin adds them to the
+// PerwalianStudent allow-list. NIM is derived server-side from the verified
+// campus email, never supplied by the browser.
+model PerwalianStudentRequest {
+  id              String    @id @default(cuid())
+  nim             String
+  email           String
+  angkatan        Int
+  sks             Int?
+  // Language the student was using, so the decision email matches it.
+  locale          String    @default("id")
+  status          String    @default("Pending") // "Pending" | "Approved" | "Rejected"
+  rejectionReason String?
+  reviewedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([status])
+  @@index([nim])
+  @@index([email])
+}
+
 model ThesisProgress {
   id              String    @id @default(cuid())
   thesisStudentId String

@@ -102,6 +102,65 @@ export class ThesisNotificationMailer {
     }
   }
 
+  async notifyStudentPerwalianDecision(params: {
+    to: string;
+    nim: string;
+    approved: boolean;
+    reason: string | null;
+    locale?: string | null;
+  }): Promise<void> {
+    await this.sendStudentEmail(
+      { to: params.to },
+      studentEmailCopy.perwalianDecision(normalizeLocale(params.locale), {
+        nim: params.nim,
+        approved: params.approved,
+        reason: params.reason,
+        url: dashboardUrl('/perwalian-mhs-ifa'),
+      }),
+      'perwalian decision',
+    );
+  }
+
+  async notifyAdminPerwalianRequest(params: {
+    nim: string;
+    email: string;
+    angkatan: number;
+    sks: number | null;
+  }): Promise<void> {
+    const to = process.env.ADMIN_EMAIL?.trim();
+    if (!to) return;
+    try {
+      const from = requiredEnvironment('SMTP_FROM');
+      await this.transporter().sendMail({
+        from,
+        to,
+        subject: `Pengajuan mahasiswa wali baru: ${params.nim}`,
+        text: [
+          `${params.email} (NIM ${params.nim}) mengajukan diri sebagai mahasiswa wali.`,
+          '',
+          `Angkatan: ${params.angkatan}`,
+          `SKS: ${params.sks ?? 'belum diisi'}`,
+          '',
+          'Buka panel admin (menu Perwalian) untuk menyetujui atau menolak.',
+        ].join('\n'),
+        html: `
+          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            ${EMAIL_LOGO_HTML}
+            <h2 style="margin-bottom:8px">Pengajuan mahasiswa wali baru</h2>
+            <p><strong>${escapeHtml(params.email)}</strong> (NIM ${escapeHtml(params.nim)}) mengajukan diri sebagai mahasiswa wali.</p>
+            <p style="margin:4px 0"><strong>Angkatan:</strong> ${params.angkatan}</p>
+            <p style="margin:4px 0"><strong>SKS:</strong> ${params.sks ?? 'belum diisi'}</p>
+            <p>Buka panel admin (menu Perwalian) untuk menyetujui atau menolak.</p>
+          </div>
+        `,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Failed to send perwalian request notification: ${(error as Error).message}`,
+      );
+    }
+  }
+
   async notifyStudentRevisionDecided(params: {
     to: string;
     studentName: string;

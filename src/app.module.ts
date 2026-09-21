@@ -31,6 +31,7 @@ import { UserAccountModule } from './user-account/user-account.module';
 import { AdminSecurityModule } from './admin-security/admin-security.module';
 import { AnnouncementsModule } from './announcements/announcements.module';
 import { TranslationsModule } from './translations/translations.module';
+import { PerwalianModule } from './perwalian/perwalian.module';
 
 @Module({
   imports: [
@@ -63,6 +64,7 @@ import { TranslationsModule } from './translations/translations.module';
     AdminSecurityModule,
     TranslationsModule,
     AnnouncementsModule,
+    PerwalianModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

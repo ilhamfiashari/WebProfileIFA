@@ -14,6 +14,43 @@ type Url = string | null;
  * here — the renderer and the senders don't change.
  */
 export const studentEmailCopy = {
+  perwalianDecision(
+    locale: Locale,
+    p: { nim: string; approved: boolean; reason: string | null; url: Url },
+  ): EmailSpec {
+    return locale === 'en'
+      ? {
+          subject: p.approved
+            ? 'Your academic advising request was approved'
+            : 'Your academic advising request was declined',
+          heading: p.approved ? 'Request approved' : 'Request declined',
+          greeting: `Hello ${p.nim},`,
+          paragraphs: p.approved
+            ? [
+                'You are now registered as an advisee for the **Perwalian** assistant. Access opens as soon as the chatbot is released.',
+              ]
+            : ['Your request to register as an advisee was declined.'],
+          details: !p.approved && p.reason ? [['Reason', p.reason]] : undefined,
+          cta: p.url ? { label: 'Open Perwalian', url: p.url } : undefined,
+          textLink: p.url ? `Perwalian: ${p.url}` : undefined,
+        }
+      : {
+          subject: p.approved
+            ? 'Pengajuan mahasiswa wali kamu disetujui'
+            : 'Pengajuan mahasiswa wali kamu ditolak',
+          heading: p.approved ? 'Pengajuan disetujui' : 'Pengajuan ditolak',
+          greeting: `Halo ${p.nim},`,
+          paragraphs: p.approved
+            ? [
+                'Kamu sekarang terdaftar sebagai mahasiswa wali untuk asisten **Perwalian**. Akses dibuka begitu chatbot dirilis.',
+              ]
+            : ['Pengajuan kamu sebagai mahasiswa wali ditolak.'],
+          details: !p.approved && p.reason ? [['Alasan', p.reason]] : undefined,
+          cta: p.url ? { label: 'Buka Perwalian', url: p.url } : undefined,
+          textLink: p.url ? `Perwalian: ${p.url}` : undefined,
+        };
+  },
+
   revisionDecided(
     locale: Locale,
     p: {
