@@ -78,7 +78,7 @@ export class ThesisNotificationMailer {
     recipients: { to: string } | { bcc: string[] },
     spec: EmailSpec,
     failureLabel: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     try {
       const from = requiredEnvironment('SMTP_FROM');
       const { subject, text, html } = renderEmail(spec);
@@ -93,11 +93,35 @@ export class ThesisNotificationMailer {
         text,
         html,
       });
+      return true;
     } catch (error) {
       this.logger.warn(
         `Failed to send ${failureLabel}: ${(error as Error).message}`,
       );
+      return false;
     }
+  }
+
+  /** Returns whether the email was actually handed to the SMTP server. */
+  async notifyStudentAnnouncement(params: {
+    to: string;
+    studentName: string;
+    title: string;
+    body: string;
+    urgent: boolean;
+    locale?: string | null;
+  }): Promise<boolean> {
+    return this.sendStudentEmail(
+      { to: params.to },
+      studentEmailCopy.announcement(normalizeLocale(params.locale), {
+        name: params.studentName,
+        title: params.title,
+        body: params.body,
+        urgent: params.urgent,
+        url: dashboardUrl(),
+      }),
+      'announcement',
+    );
   }
 
   /** Recipients may prefer different languages, so each language gets its own

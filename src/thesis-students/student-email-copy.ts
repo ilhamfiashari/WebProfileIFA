@@ -14,6 +14,55 @@ type Url = string | null;
  * here — the renderer and the senders don't change.
  */
 export const studentEmailCopy = {
+  announcement(
+    locale: Locale,
+    p: {
+      name: string;
+      title: string;
+      body: string;
+      urgent: boolean;
+      url: Url;
+    },
+  ): EmailSpec {
+    // The supervisor's own words, in whatever language they wrote them: only
+    // the frame around them follows the student's language.
+    const paragraphs = p.body
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    return locale === 'en'
+      ? {
+          subject: `${p.urgent ? '[URGENT] ' : ''}Announcement: ${p.title}`,
+          heading: p.title,
+          greeting: `Hello ${p.name},`,
+          paragraphs: [
+            ...(p.urgent
+              ? ['**Urgent announcement from your supervisor.**']
+              : []),
+            ...paragraphs,
+          ],
+          cta: p.url
+            ? { label: 'Open Student Dashboard', url: p.url }
+            : undefined,
+          textLink: p.url ? `Student Dashboard: ${p.url}` : undefined,
+        }
+      : {
+          subject: `${p.urgent ? '[PENTING] ' : ''}Pengumuman: ${p.title}`,
+          heading: p.title,
+          greeting: `Halo ${p.name},`,
+          paragraphs: [
+            ...(p.urgent
+              ? ['**Pengumuman penting dari dosen pembimbing.**']
+              : []),
+            ...paragraphs,
+          ],
+          cta: p.url
+            ? { label: 'Buka Dashboard Mahasiswa', url: p.url }
+            : undefined,
+          textLink: p.url ? `Dashboard Mahasiswa: ${p.url}` : undefined,
+        };
+  },
+
   reviewed(
     locale: Locale,
     p: {

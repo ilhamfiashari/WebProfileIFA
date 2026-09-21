@@ -240,6 +240,12 @@ export class ThesisStudentsController {
     return this.service.getMyNotifications(email);
   }
 
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('me/announcements')
+  getMyAnnouncements(@Query('email') email: string) {
+    return this.service.getMyAnnouncements(email);
+  }
+
   // Public self-registration request: a not-yet-registered student asks to
   // become a mahasiswa bimbingan. The email in `dto` is validated for shape
   // only — by the time it reaches the service it has already been

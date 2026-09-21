@@ -29,12 +29,33 @@ export class PostsService {
 
   constructor(private prisma: PrismaService) {}
 
-  findPublished() {
-    return this.prisma.post.findMany({
+  async findPublished() {
+    const posts = await this.prisma.post.findMany({
       where: { published: true },
       orderBy: { publishedAt: 'desc' },
       include: TAXONOMY_INCLUDE,
     });
+    const views = await this.viewCounts(posts.map((post) => post.slug));
+    return posts.map((post) => ({
+      ...post,
+      viewCount: views.get(post.slug) ?? 0,
+    }));
+  }
+
+  /**
+   * Page views per post, from the visitor log (which already drops bots,
+   * private IPs and rapid repeats). Counts start from when tracking began.
+   */
+  private async viewCounts(slugs: string[]): Promise<Map<string, number>> {
+    if (slugs.length === 0) return new Map();
+    const rows = await this.prisma.visitorVisit.groupBy({
+      by: ['path'],
+      where: { path: { in: slugs.map((slug) => `/blogs/${slug}`) } },
+      _count: { _all: true },
+    });
+    return new Map(
+      rows.map((row) => [row.path.replace(/^\/blogs\//, ''), row._count._all]),
+    );
   }
 
   findAll() {
@@ -64,7 +85,13 @@ export class PostsService {
         )
       : false;
 
-    return { ...rest, likeCount: _count.likes, likedByMe };
+    const views = await this.viewCounts([slug]);
+    return {
+      ...rest,
+      likeCount: _count.likes,
+      likedByMe,
+      viewCount: views.get(slug) ?? 0,
+    };
   }
 
   /** Toggles a like for `userEmail` on `slug` — a repeat call un-likes. */

@@ -262,6 +262,7 @@ model ThesisStudent {
   documents       ThesisDocument[]
 
   plagiarismCheckRequests PlagiarismCheckRequest[]
+  announcementRecipients  AnnouncementRecipient[]
 }
 
 model PlagiarismCheckRequest {
@@ -660,4 +661,52 @@ model AccountDeletionRequest {
 
   @@index([email, status])
   @@index([status])
+}
+
+// English (or other language) versions of the CMS text, kept beside the
+// original so a missing translation simply falls back to the original. One row
+// per record and language; `fields` is a JSON object of field name -> text.
+model ContentTranslation {
+  entity    String
+  entityId  String
+  locale    String   @default("en")
+  fields    String
+  updatedAt DateTime @updatedAt
+
+  @@id([entity, entityId, locale])
+}
+
+// A message from the supervisor to some or all supervised students: emailed,
+// and shown in each student's notification bell / dashboard.
+model Announcement {
+  id             String    @id @default(cuid())
+  title          String
+  body           String
+  // Urgent ones are emailed even to students who switched email off.
+  urgent         Boolean   @default(false)
+  // "all" (every active student at the time) | "selected"
+  audience       String
+  // "sending" until every recipient's email has been attempted, then "sent".
+  status         String    @default("sending")
+  recipientCount Int       @default(0)
+  createdAt      DateTime  @default(now())
+  sentAt         DateTime?
+
+  recipients AnnouncementRecipient[]
+
+  @@index([createdAt])
+}
+
+model AnnouncementRecipient {
+  id              String        @id @default(cuid())
+  announcementId  String
+  announcement    Announcement  @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  thesisStudentId String
+  thesisStudent   ThesisStudent @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
+  // pending -> sent | skipped (email off / no address) | failed
+  emailStatus     String        @default("pending")
+
+  @@unique([announcementId, thesisStudentId])
+  @@index([thesisStudentId])
+  @@index([emailStatus])
 }

@@ -65,6 +65,7 @@ const NOTIFICATION_COPY: Record<
     plagiarismReviewed: string;
     report: string;
     document: string;
+    urgentPrefix: string;
   }
 > = {
   id: {
@@ -83,6 +84,7 @@ const NOTIFICATION_COPY: Record<
     plagiarismReviewed: 'Hasil cek plagiarisme',
     report: 'Laporan',
     document: 'Dokumen',
+    urgentPrefix: 'Penting',
   },
   en: {
     noActivityTitle: 'No supervision sessions recorded yet',
@@ -99,6 +101,7 @@ const NOTIFICATION_COPY: Record<
     plagiarismReviewed: 'Plagiarism check result',
     report: 'Report',
     document: 'Document',
+    urgentPrefix: 'Urgent',
   },
 };
 
@@ -114,6 +117,7 @@ const NO_PROGRESS_WINDOW_DAYS = 60;
 const NO_PROGRESS_MAX_COUNT = 2;
 const NO_PROGRESS_MAX_PERCENT = 20;
 const NEW_DOCUMENT_WINDOW_DAYS = 7;
+const ANNOUNCEMENT_WINDOW_DAYS = 30;
 // A student who's had zero bimbingan at all 8 weeks after being
 // registered/imported gets a reminder email, repeated every 7 days
 // thereafter until they finally submit their first progress entry.
@@ -1642,6 +1646,7 @@ export class ThesisStudentsService {
       reviewedFeedbackReports,
       reviewedDocuments,
       upcomingScheduleNotifications,
+      announcementRecipients,
     ] = await Promise.all([
       this.prisma.thesisProgress.findMany({
         where: {
@@ -1729,6 +1734,19 @@ export class ThesisStudentsService {
           },
         },
         orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
+        take: 8,
+      }),
+      this.prisma.announcementRecipient.findMany({
+        where: {
+          thesisStudentId: student.id,
+          announcement: {
+            createdAt: {
+              gte: new Date(Date.now() - ANNOUNCEMENT_WINDOW_DAYS * DAY_MS),
+            },
+          },
+        },
+        include: { announcement: true },
+        orderBy: { announcement: { createdAt: 'desc' } },
         take: 8,
       }),
     ]);
@@ -1825,6 +1843,19 @@ export class ThesisStudentsService {
           link: '/dashboard-mahasiswa/lapor',
         }),
       ),
+      ...announcementRecipients.map(({ announcement }) => ({
+        id: `announcement-${announcement.id}`,
+        kind: 'announcement' as const,
+        title: announcement.urgent
+          ? `${copy.urgentPrefix} · ${announcement.title}`
+          : announcement.title,
+        message:
+          announcement.body.length > 200
+            ? `${announcement.body.slice(0, 200)}…`
+            : announcement.body,
+        occurredAt: announcement.createdAt.toISOString(),
+        link: '/dashboard-mahasiswa',
+      })),
       ...reviewedDocuments.map(
         (document: {
           id: string;
@@ -1844,6 +1875,24 @@ export class ThesisStudentsService {
     ].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
 
     return { count: items.length, items };
+  }
+
+  /** The supervisor's announcements addressed to this student, newest first. */
+  async getMyAnnouncements(email: string) {
+    const student = await this.findByEmail(email);
+    const rows = await this.prisma.announcementRecipient.findMany({
+      where: { thesisStudentId: student.id },
+      include: { announcement: true },
+      orderBy: { announcement: { createdAt: 'desc' } },
+      take: 10,
+    });
+    return rows.map(({ announcement }) => ({
+      id: announcement.id,
+      title: announcement.title,
+      body: announcement.body,
+      urgent: announcement.urgent,
+      createdAt: announcement.createdAt.toISOString(),
+    }));
   }
 
   /**

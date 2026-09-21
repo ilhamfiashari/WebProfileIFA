@@ -29,6 +29,8 @@ import { CommentsModule } from './comments/comments.module';
 import { SeoModule } from './seo/seo.module';
 import { UserAccountModule } from './user-account/user-account.module';
 import { AdminSecurityModule } from './admin-security/admin-security.module';
+import { AnnouncementsModule } from './announcements/announcements.module';
+import { TranslationsModule } from './translations/translations.module';
 
 @Module({
   imports: [
@@ -59,6 +61,8 @@ import { AdminSecurityModule } from './admin-security/admin-security.module';
     SeoModule,
     UserAccountModule,
     AdminSecurityModule,
+    TranslationsModule,
+    AnnouncementsModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

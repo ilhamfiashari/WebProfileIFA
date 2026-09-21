@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Patch, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { UpdateCodeThemeDto } from './dto/update-code-theme.dto';
+import { UpdateFeaturedCoursesDto } from './dto/update-featured-courses.dto';
 import { UpdateMenuVisibilityDto } from './dto/update-menu-visibility.dto';
 import { UpdateSeoDefaultsDto } from './dto/update-seo-defaults.dto';
 import { UpdateStaticPageSeoDto } from './dto/update-static-page-seo.dto';
@@ -34,6 +35,18 @@ export class SiteSettingsController {
   @Patch('code-theme')
   async updateCodeTheme(@Body() dto: UpdateCodeThemeDto) {
     return { theme: await this.service.setCodeTheme(dto.theme) };
+  }
+
+  // Public: which courses the home page features, in order ([] = not chosen).
+  @Get('featured-courses')
+  async getFeaturedCourses() {
+    return { ids: await this.service.getFeaturedCourses() };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('featured-courses')
+  async updateFeaturedCourses(@Body() dto: UpdateFeaturedCoursesDto) {
+    return { ids: await this.service.setFeaturedCourses(dto.ids) };
   }
 
   // Public: the "Template Meta Default" fallback values, read by static page
