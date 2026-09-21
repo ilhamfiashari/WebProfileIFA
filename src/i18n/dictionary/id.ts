@@ -1,6 +1,9 @@
 // Public site: English source sentence -> Indonesian. (Screens written in
 // Indonesian need no entry here; their English lives in public.ts.)
+import { ADMIN_ID } from "./admin";
+
 export const ID: Record<string, string> = {
+  ...ADMIN_ID,
   "Share on Bluesky": "Bagikan ke Bluesky",
   "Share on Facebook": "Bagikan ke Facebook",
   "Share on LinkedIn": "Bagikan ke LinkedIn",

@@ -1,4 +1,5 @@
 "use client";
+import { LocaleSwitcher } from "@/app/(public)/_components/common/locale-switcher";
 import { ThemeToggleButton } from "@/components/common/ThemeToggleButton";
 import { NotificationBells } from "@/components/header/NotificationBells";
 import UserDropdown from "@/components/header/UserDropdown";
@@ -25,7 +26,13 @@ const AppHeader: React.FC<{ username: string }> = ({ username }) => {
           aria-label="Toggle Sidebar"
         >
           {isMobileOpen ? (
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
               <path
                 fillRule="evenodd"
                 clipRule="evenodd"
@@ -34,7 +41,13 @@ const AppHeader: React.FC<{ username: string }> = ({ username }) => {
               />
             </svg>
           ) : (
-            <svg width="16" height="12" viewBox="0 0 16 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <svg
+              width="16"
+              height="12"
+              viewBox="0 0 16 12"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
               <path
                 fillRule="evenodd"
                 clipRule="evenodd"
@@ -46,6 +59,7 @@ const AppHeader: React.FC<{ username: string }> = ({ username }) => {
         </button>
         <div className="flex items-center gap-4">
           <NotificationBells />
+          <LocaleSwitcher />
           <ThemeToggleButton />
           <UserDropdown username={username} />
         </div>

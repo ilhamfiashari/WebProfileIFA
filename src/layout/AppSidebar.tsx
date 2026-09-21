@@ -1,5 +1,6 @@
 "use client";
 import { useSidebar } from "@/context/SidebarContext";
+import { useT } from "@/i18n/client";
 import {
   AlertIcon,
   BoxCubeIcon,
@@ -17,6 +18,7 @@ import {
   PageIcon,
   PieChartIcon,
   PlugInIcon,
+  TimeIcon,
   TableIcon,
   TaskIcon,
   UserCircleIcon,
@@ -92,6 +94,7 @@ const navGroups: NavGroup[] = [
     items: [
       { icon: <GroupIcon />, name: "Site Users", path: "/admin-ifa/site-users" },
       { icon: <UserCircleIcon />, name: "Settings", path: "/admin-ifa/settings" },
+      { icon: <TimeIcon />, name: "Activity Logs", path: "/admin-ifa/activity-logs" },
     ],
   },
 ];
@@ -110,6 +113,7 @@ function readCollapsed(): string[] {
 }
 
 const AppSidebar: React.FC = () => {
+  const t = useT();
   const { isExpanded, isMobileOpen, isHovered, setIsHovered } = useSidebar();
   const pathname = usePathname() ?? "";
   const [collapsed, setCollapsed] = useState<string[]>([]);
@@ -147,7 +151,7 @@ const AppSidebar: React.FC = () => {
         <span className={isActive(item) ? "menu-item-icon-active" : "menu-item-icon-inactive"}>
           {item.icon}
         </span>
-        {showLabels && <span className="menu-item-text">{item.name}</span>}
+        {showLabels && <span className="menu-item-text">{t(item.name)}</span>}
       </Link>
     </li>
   );
@@ -204,7 +208,7 @@ const AppSidebar: React.FC = () => {
                     aria-expanded={!folded}
                     className="mb-2 flex w-full items-center justify-between px-3 text-xs font-medium uppercase tracking-wide text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
                   >
-                    {group.label}
+                    {t(group.label)}
                     <ChevronDownIcon
                       className={`h-4 w-4 transition-transform ${folded ? "-rotate-90" : ""}`}
                     />
@@ -220,7 +224,7 @@ const AppSidebar: React.FC = () => {
             href="/"
             className="mt-auto mb-6 rounded-lg border border-dashed border-gray-200 px-3 py-2.5 text-center text-sm text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:border-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
           >
-            ← View site
+            {t("← View site")}
           </Link>
         )}
       </div>

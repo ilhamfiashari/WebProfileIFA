@@ -214,6 +214,7 @@ const uiDirs = [
   "src/app/(public)/dashboard-mahasiswa",
   "src/app/(public)/announcement-web",
   "src/app/(public)/perwalian-mhs-ifa",
+  "src/app/(admin)/admin-ifa/activity-logs",
   "src/app/(public)/verifikasi-login",
   "src/app/(public)/_components/common/locale-switcher.tsx",
   "src/app/(public)/_components/common/mfa-challenge.tsx",
