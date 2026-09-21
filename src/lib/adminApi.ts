@@ -421,6 +421,21 @@ export function listThesisStudentRequests(token: string, status?: string) {
   );
 }
 
+export type AdminPerwalianRequest = {
+  id: string;
+  nim: string;
+  email: string;
+  angkatan: number;
+  sks: number | null;
+  status: "Pending" | "Approved" | "Rejected";
+  rejectionReason: string | null;
+  createdAt: string;
+};
+
+export function listPerwalianRequests(token: string) {
+  return adminGet<AdminPerwalianRequest[]>(token, "/perwalian/requests").then((r) => r ?? []);
+}
+
 export type AdminPlagiarismCheck = {
   id: string;
   driveFolderLink: string;

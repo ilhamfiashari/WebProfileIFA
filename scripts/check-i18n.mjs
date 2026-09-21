@@ -213,6 +213,7 @@ const isMessageProp = (node) =>
 const uiDirs = [
   "src/app/(public)/dashboard-mahasiswa",
   "src/app/(public)/announcement-web",
+  "src/app/(public)/perwalian-mhs-ifa",
   "src/app/(public)/verifikasi-login",
   "src/app/(public)/_components/common/locale-switcher.tsx",
   "src/app/(public)/_components/common/mfa-challenge.tsx",
@@ -260,6 +261,7 @@ const backendFiles = [
   "src/user-account/user-sessions.service.ts",
   "src/user-account/user-mfa.service.ts",
   "src/user-account/user-service.guard.ts",
+  "src/perwalian/perwalian.service.ts",
   "src/thesis-students/dto/create-thesis-student-request.dto.ts",
 ];
 for (const file of backendFiles) {

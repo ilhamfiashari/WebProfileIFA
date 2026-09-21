@@ -24,6 +24,11 @@ export const routesConfig = {
       key: "supervision",
     },
     {
+      title: msg("Perwalian"),
+      href: "/perwalian-mhs-ifa",
+      key: "perwalian",
+    },
+    {
       title: msg("Interest"),
       href: "/skills",
       key: "skills",

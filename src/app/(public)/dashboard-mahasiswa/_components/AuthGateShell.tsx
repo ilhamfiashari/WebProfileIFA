@@ -3,7 +3,25 @@ import GridShape from "@/components/common/GridShape";
 import { getT } from "@/i18n/server";
 import { LocaleSwitcher } from "../../_components/common/locale-switcher";
 
-export async function AuthGateShell({ children }: { children: React.ReactNode }) {
+/**
+ * The split login screen shared by the student-facing gates (supervision,
+ * perwalian, login verification): form on the left, brand panel on the right.
+ * Defaults are the supervision gate's; other gates pass their own.
+ */
+export async function AuthGateShell({
+  children,
+  brand = "Monitoring Bimbingan IFA",
+  tagline,
+  illustration,
+}: {
+  children: React.ReactNode;
+  /** Product name shown above the form on small screens. */
+  brand?: string;
+  /** Line under the logo on the brand panel. Already translated. */
+  tagline?: string;
+  /** Optional artwork shown above the logo on the brand panel. */
+  illustration?: React.ReactNode;
+}) {
   const { t } = await getT();
   return (
     <div className="relative w-full bg-background">
@@ -22,7 +40,7 @@ export async function AuthGateShell({ children }: { children: React.ReactNode })
                 className="h-12 w-auto"
                 priority
               />
-              <span className="font-heading text-xl text-foreground">Monitoring Bimbingan IFA</span>
+              <span className="font-heading text-xl text-foreground">{brand}</span>
             </div>
             {children}
           </div>
@@ -31,6 +49,7 @@ export async function AuthGateShell({ children }: { children: React.ReactNode })
           <div className="relative z-1 flex items-center justify-center">
             <GridShape />
             <div className="flex max-w-xs flex-col items-center">
+              {illustration}
               <Image
                 src="/images/logo.png"
                 alt="IFA"
@@ -40,7 +59,7 @@ export async function AuthGateShell({ children }: { children: React.ReactNode })
                 priority
               />
               <p className="text-center text-white/60">
-                {t("Pantau jadwal, dokumen, dan progress bimbingan tugas akhir kamu.")}
+                {tagline ?? t("Pantau jadwal, dokumen, dan progress bimbingan tugas akhir kamu.")}
               </p>
             </div>
           </div>

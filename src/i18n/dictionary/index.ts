@@ -9,6 +9,7 @@ import { PANDUAN } from "./panduan";
 import { PENGATURAN } from "./pengaturan";
 import { PLAGIARISME } from "./plagiarisme";
 import { PUBLIC_EN } from "./public";
+import { PERWALIAN } from "./perwalian";
 import { PROFIL } from "./profil";
 import { RIWAYAT } from "./riwayat";
 import { SHELL } from "./shell";
@@ -30,6 +31,7 @@ export const EN: Record<string, string> = {
   ...CALENDAR,
   ...MESSAGES,
   ...PUBLIC_EN,
+  ...PERWALIAN,
 };
 
 // Public site: English source sentences -> Indonesian.

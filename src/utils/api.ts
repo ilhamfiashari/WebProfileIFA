@@ -524,6 +524,39 @@ export async function getMyThesisProfile(
   }
 }
 
+export type PerwalianAccess = {
+  registered: boolean;
+  pending: boolean;
+  nim: string;
+  student: {
+    id: string;
+    nim: string;
+    email: string;
+    angkatan: number;
+    sks: number | null;
+  } | null;
+};
+
+/** Returns the signed-in student's Perwalian access state. The backend also
+ * validates that the address is an eligible ITERA/IF campus account. */
+export async function getPerwalianAccess(
+  email: string,
+): Promise<{ access: PerwalianAccess | null; error: string | null }> {
+  try {
+    const res = await fetch(`${API_URL}/perwalian/me?email=${encodeURIComponent(email)}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      return { access: null, error: data?.message || "Gagal memeriksa akses perwalian." };
+    }
+    return { access: (await res.json()) as PerwalianAccess, error: null };
+  } catch (error) {
+    console.error("Failed to fetch perwalian access:", error);
+    return { access: null, error: "Tidak bisa terhubung ke server." };
+  }
+}
+
 export async function getMyThesisProgress(email: string): Promise<MyThesisProgress[]> {
   try {
     const res = await fetch(

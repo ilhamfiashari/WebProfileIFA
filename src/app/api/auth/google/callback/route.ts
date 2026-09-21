@@ -79,6 +79,11 @@ async function resolveRedirectDestination(
 ): Promise<{ destination: string; locale: string | null }> {
   const { profile } = await getMyThesisProfile(email);
   if (!profile) return { destination: fallback, locale: null };
+  // Signing in from the perwalian page returns there, even for a student who is
+  // also a thesis supervisee.
+  if (fallback.startsWith("/perwalian-mhs-ifa")) {
+    return { destination: fallback, locale: profile.locale ?? null };
+  }
   const locale = profile.locale ?? null;
   if (!profile.hasSeenAnnouncement) {
     return {
