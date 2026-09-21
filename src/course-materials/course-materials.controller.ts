@@ -14,6 +14,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { existsSync, createReadStream } from 'fs';
 import type { Response } from 'express';
@@ -22,7 +23,9 @@ import { assertMatchingSignature } from '../common/upload-safety';
 import { CourseMaterialsService } from './course-materials.service';
 import { CreateCourseMaterialDto } from './dto/create-course-material.dto';
 import { UpdateCourseMaterialDto } from './dto/update-course-material.dto';
+import { VerifyAccessCodeDto } from './dto/verify-access-code.dto';
 import { courseMaterialFilePath } from './course-material-storage';
+import { StudentSelfService } from '../user-account/service-identity';
 
 const MAX_MATERIAL_FILE_BYTES = 3 * 1024 * 1024;
 
@@ -39,6 +42,7 @@ export class CourseMaterialsController {
   // set, the access-code grant) before it streams a file, which it can't do
   // from a material id alone. Never returns the access code itself — only
   // whether one is required and whether this email has already unlocked it.
+  @StudentSelfService()
   @Get(':id/release-info')
   async getReleaseInfo(
     @Param('id') id: string,
@@ -62,12 +66,13 @@ export class CourseMaterialsController {
   // download flow, which has already verified the caller's own session and
   // only ever forwards that caller's own email — the same trust model as
   // :id/file below.
+  // Guessing a short code is the one thing worth throttling harder than the
+  // rest of this API: 10 tries a minute per client.
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @StudentSelfService()
   @Post(':id/verify-access-code')
-  verifyAccessCode(
-    @Param('id') id: string,
-    @Body() body: { code?: string; email?: string },
-  ) {
-    if (!body.code || !body.email) {
+  verifyAccessCode(@Param('id') id: string, @Body() body: VerifyAccessCodeDto) {
+    if (!body.code.trim() || !body.email) {
       return { granted: false };
     }
     return this.service.verifyAccessCode(id, body.code, body.email);
@@ -131,6 +136,7 @@ export class CourseMaterialsController {
   // after it decides the request is entitled. The backend only binds to
   // 127.0.0.1 in production, so it is never reachable directly from the
   // internet — see deploy/README.md.
+  @StudentSelfService()
   @Get(':id/file')
   async getFile(@Param('id') id: string, @Res() res: Response) {
     const material = await this.service.findOneAny(id);

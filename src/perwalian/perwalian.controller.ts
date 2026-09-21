@@ -12,6 +12,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CreatePerwalianRequestDto } from './dto/create-perwalian-request.dto';
 import { RejectPerwalianRequestDto } from './dto/reject-perwalian-request.dto';
 import { PerwalianService } from './perwalian.service';
+import { StudentSelfService } from '../user-account/service-identity';
 
 @Controller('perwalian')
 export class PerwalianController {
@@ -20,12 +21,14 @@ export class PerwalianController {
   // Like the Bimbingan "me" endpoint, the Next.js server verifies the
   // session and forwards its email to this local-only API.
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @StudentSelfService()
   @Get('me')
   findMe(@Query('email') email: string) {
     return this.service.findMe(email);
   }
 
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @StudentSelfService()
   @Post('requests')
   submitRequest(@Body() dto: CreatePerwalianRequestDto) {
     return this.service.submitRequest(dto);

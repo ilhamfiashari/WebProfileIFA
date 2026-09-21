@@ -15,6 +15,7 @@ import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { ToggleLikeDto } from './dto/toggle-like.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { StudentSelfService, OptionalStudentSelfService } from '../user-account/service-identity';
 
 @Controller('posts')
 export class PostsController {
@@ -49,6 +50,7 @@ export class PostsController {
     return this.postsService.findBySlugAny(slug);
   }
 
+  @OptionalStudentSelfService()
   @Get(':slug')
   findOne(
     @Param('slug') slug: string,
@@ -60,6 +62,7 @@ export class PostsController {
   // Public: same trust model as comments — only our own Next.js server can
   // reach this, and it only ever sends the visitor's own verified email.
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @StudentSelfService()
   @Post(':slug/like')
   toggleLike(@Param('slug') slug: string, @Body() dto: ToggleLikeDto) {
     return this.postsService.toggleLike(slug, dto.email);

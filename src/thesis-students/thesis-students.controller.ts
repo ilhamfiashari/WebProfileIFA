@@ -42,6 +42,7 @@ import { UpdateThesisStudentDto } from './dto/update-thesis-student.dto';
 import { normalizeLocale } from '../common/i18n';
 import { extensionForProgressMimetype } from './thesis-progress-storage';
 import { ThesisStudentsService } from './thesis-students.service';
+import { StudentSelfService } from '../user-account/service-identity';
 
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 const MAX_PROGRESS_FILE_BYTES = 1024 * 1024;
@@ -53,15 +54,14 @@ export class ThesisStudentsController {
     private readonly revisions: ProgressRevisionsService,
   ) {}
 
-  // ---- Public "me" routes: student self-service, gated by email match ----
-  // Not guarded by JwtAuthGuard — same trust model as the course-material
-  // file route (see course-materials.controller.ts): the backend only
-  // binds to 127.0.0.1, so these are only ever reached by our own Next.js
-  // server, which has already verified the caller's identity via its own
-  // site-user session cookie before forwarding the email here. Declared
+  // ---- Student "me" routes: self-service for a verified visitor ----
+  // Each carries @StudentSelfService(): the Next.js server vouches for the
+  // visitor with a signed token, and the identity in that token replaces any
+  // email in the query/body (see user-account/service-identity.ts). Declared
   // before the `:id` admin routes below so "me" isn't swallowed by them.
 
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @StudentSelfService()
   @Get('me')
   async findMe(@Query('email') email: string) {
     // The one self-service read that still answers for a finished student, so
@@ -91,18 +91,21 @@ export class ThesisStudentsController {
   }
 
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @StudentSelfService()
   @Patch('me')
   updateMe(@Body() dto: UpdateMyThesisProfileDto) {
     return this.service.updateMyProfile(dto);
   }
 
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @StudentSelfService()
   @Post('me/announcement-ack')
   acknowledgeAnnouncement(@Body() dto: AcknowledgeAnnouncementDto) {
     return this.service.acknowledgeAnnouncement(dto.email);
   }
 
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @StudentSelfService()
   @Get('me/progress')
   async listMyProgress(@Query('email') email: string) {
     const student = await this.service.findByEmail(email);
@@ -110,6 +113,7 @@ export class ThesisStudentsController {
   }
 
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @StudentSelfService()
   @Post('me/progress')
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: MAX_PROGRESS_FILE_BYTES } }),
@@ -149,6 +153,7 @@ export class ThesisStudentsController {
   }
 
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @StudentSelfService()
   @Patch('me/progress/:progressId')
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: MAX_PROGRESS_FILE_BYTES } }),
@@ -162,6 +167,7 @@ export class ThesisStudentsController {
   }
 
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @StudentSelfService()
   @Delete('me/progress/:progressId')
   removeMyProgress(
     @Param('progressId') progressId: string,
@@ -173,12 +179,14 @@ export class ThesisStudentsController {
   // Revisions of an entry the supervisor already reviewed: the student asks,
   // the supervisor decides (see ProgressRevisionsService).
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @StudentSelfService()
   @Get('me/revisions')
   listMyRevisions(@Query('email') email: string) {
     return this.revisions.listMine(email);
   }
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @StudentSelfService()
   @Post('me/progress/:progressId/revision')
   requestRevision(
     @Param('progressId') progressId: string,
@@ -189,6 +197,7 @@ export class ThesisStudentsController {
   }
 
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @StudentSelfService()
   @Delete('me/revisions/:id')
   cancelMyRevision(@Param('id') id: string, @Query('email') email: string) {
     return this.revisions.cancel(id, email);
@@ -198,6 +207,7 @@ export class ThesisStudentsController {
   // logged-in visitor who learned an id could pull down another student's
   // draft. The admin has a separate, JWT-guarded route below.
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @StudentSelfService()
   @Get('me/progress/:progressId/file')
   async getMyProgressFile(
     @Param('progressId') progressId: string,
@@ -242,6 +252,7 @@ export class ThesisStudentsController {
   }
 
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @StudentSelfService()
   @Get('me/documents')
   async listMyDocuments(@Query('email') email: string) {
     const student = await this.service.findByEmail(email);
@@ -249,6 +260,7 @@ export class ThesisStudentsController {
   }
 
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @StudentSelfService()
   @Post('me/documents')
   async addMyDocument(@Body() dto: CreateThesisDocumentDto) {
     const student = await this.service.findByEmail(dto.email);
@@ -256,6 +268,7 @@ export class ThesisStudentsController {
   }
 
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @StudentSelfService()
   @Delete('me/documents/:documentId')
   removeMyDocument(
     @Param('documentId') documentId: string,
@@ -265,12 +278,14 @@ export class ThesisStudentsController {
   }
 
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @StudentSelfService()
   @Get('me/notifications')
   getMyNotifications(@Query('email') email: string) {
     return this.service.getMyNotifications(email);
   }
 
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @StudentSelfService()
   @Get('me/announcements')
   getMyAnnouncements(@Query('email') email: string) {
     return this.service.getMyAnnouncements(email);
@@ -286,6 +301,7 @@ export class ThesisStudentsController {
   // registration exists and it sends an email — same limit as
   // ContactController.create().
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @StudentSelfService()
   @Post('requests')
   submitRequest(@Body() dto: CreateThesisStudentRequestDto) {
     return this.service.submitRequest(dto);

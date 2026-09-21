@@ -231,6 +231,9 @@ function cellToString(value: ExcelJS.CellValue): string {
   return String(value).trim();
 }
 
+// A 2 MB .xlsx is a zip: it can expand to millions of rows, so cap the rows.
+const MAX_IMPORT_ROWS = 5000;
+
 @Injectable()
 export class ThesisStudentsService {
   private readonly logger = new Logger(ThesisStudentsService.name);
@@ -853,6 +856,11 @@ export class ThesisStudentsService {
     // same NIM twice needs its own guard.
     const seenNims = new Set<string>();
 
+    if (worksheet.rowCount > MAX_IMPORT_ROWS + 1) {
+      throw new BadRequestException(
+        `File terlalu besar: maksimal ${MAX_IMPORT_ROWS} baris data.`,
+      );
+    }
     for (let rowNumber = 2; rowNumber <= worksheet.rowCount; rowNumber += 1) {
       const row = worksheet.getRow(rowNumber);
       if (row.cellCount === 0) continue;

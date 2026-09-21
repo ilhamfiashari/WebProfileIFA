@@ -22,6 +22,7 @@ import { ReviewThesisProgressDto } from '../thesis-students/dto/review-thesis-pr
 import { CreatePlagiarismCheckDto } from './dto/create-plagiarism-check.dto';
 import { plagiarismCheckFilePath } from './plagiarism-check-storage';
 import { PlagiarismChecksService } from './plagiarism-checks.service';
+import { StudentSelfService } from '../user-account/service-identity';
 
 const MAX_BAP_BYTES = 1024 * 1024;
 
@@ -42,6 +43,7 @@ export class PlagiarismChecksController {
   // body would break every caller's `res.json()`. Writing the response
   // directly avoids Nest's implicit null-handling entirely.
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @StudentSelfService()
   @Get('me')
   async getMine(@Query('email') email: string, @Res() res: Response) {
     const request = await this.service.getMine(email);
@@ -49,6 +51,7 @@ export class PlagiarismChecksController {
   }
 
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @StudentSelfService()
   @Get('me/file')
   async getMyFile(@Query('email') email: string, @Res() res: Response) {
     const request = await this.service.getOwnFileForDownload(email);
@@ -56,6 +59,7 @@ export class PlagiarismChecksController {
   }
 
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @StudentSelfService()
   @Get('me/history')
   getHistory(@Query('email') email: string) {
     return this.service.getHistory(email);
@@ -64,6 +68,7 @@ export class PlagiarismChecksController {
   // 'me/:id/file' before the admin ':id/file' below, same reasoning as the
   // comment above — otherwise this would never be reached.
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @StudentSelfService()
   @Get('me/:id/file')
   async getMyHistoryFile(
     @Param('id') id: string,
@@ -75,6 +80,7 @@ export class PlagiarismChecksController {
   }
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @StudentSelfService()
   @Post('me')
   @UseInterceptors(
     FileInterceptor('bapDocument', { limits: { fileSize: MAX_BAP_BYTES } }),

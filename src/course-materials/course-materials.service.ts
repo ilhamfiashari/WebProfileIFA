@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { createHash, timingSafeEqual } from 'crypto';
 import { writeFileSync } from 'fs';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -13,6 +14,12 @@ import {
   deleteCourseMaterialFile,
   ensureCourseMaterialsUploadDir,
 } from './course-material-storage';
+
+/** Constant-time comparison, so response timing says nothing about the code. */
+function safeEqual(a: string, b: string): boolean {
+  const digest = (value: string) => createHash('sha256').update(value).digest();
+  return timingSafeEqual(digest(a), digest(b));
+}
 
 @Injectable()
 export class CourseMaterialsService {
@@ -124,7 +131,7 @@ export class CourseMaterialsService {
     if (!material.accessCode) return { granted: false };
 
     const normalized = code.trim().toUpperCase();
-    if (!normalized || normalized !== material.accessCode) {
+    if (!normalized || !safeEqual(normalized, material.accessCode)) {
       return { granted: false };
     }
 

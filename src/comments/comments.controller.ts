@@ -15,6 +15,7 @@ import { CommentsService } from './comments.service';
 import { AdminReplyDto } from './dto/admin-reply.dto';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { ReviewCommentDto } from './dto/review-comment.dto';
+import { StudentSelfService } from '../user-account/service-identity';
 
 @Controller('comments')
 export class CommentsController {
@@ -25,6 +26,7 @@ export class CommentsController {
   // which has already verified the caller's identity via its site-user
   // session cookie before forwarding authorEmail/authorName here.
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @StudentSelfService()
   @Post()
   create(@Body() dto: CreateCommentDto) {
     return this.commentsService.create(dto);

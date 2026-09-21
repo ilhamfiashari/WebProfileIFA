@@ -13,6 +13,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { SiteUserLoginDto } from './dto/site-user-login.dto';
 import { SiteUserLogoutDto } from './dto/site-user-logout.dto';
 import { SiteUsersService } from './site-users.service';
+import { StudentSelfService } from '../user-account/service-identity';
 
 @Controller('site-users')
 export class SiteUsersController {
@@ -28,6 +29,7 @@ export class SiteUsersController {
   }
 
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @StudentSelfService()
   @Post('logout')
   logout(@Body() dto: SiteUserLogoutDto) {
     return this.service.recordLogout(dto.email);

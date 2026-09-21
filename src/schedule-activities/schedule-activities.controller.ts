@@ -24,6 +24,7 @@ import { SelfBookScheduleDto } from './dto/self-book-schedule.dto';
 import { UpdateScheduleActivityDto } from './dto/update-schedule-activity.dto';
 import { ScheduleActivitiesService } from './schedule-activities.service';
 import { SeminarScheduleImportService } from './seminar-schedule-import.service';
+import { StudentSelfService } from '../user-account/service-identity';
 
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 
@@ -134,18 +135,21 @@ export class ScheduleActivitiesController {
   // Public: called only by our own Next.js server, which has already
   // verified the caller's identity via its own site-user session cookie.
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @StudentSelfService()
   @Post(':id/self-booking')
   selfBook(@Param('id') id: string, @Body() dto: SelfBookScheduleDto) {
     return this.service.selfBook(id, dto.date, dto.email);
   }
 
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @StudentSelfService()
   @Get('self-bookings')
   listMyBookings(@Query('email') email: string) {
     return this.service.listMyBookings(email);
   }
 
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @StudentSelfService()
   @Delete('self-booking/:bookingId')
   cancelMyBooking(
     @Param('bookingId') bookingId: string,

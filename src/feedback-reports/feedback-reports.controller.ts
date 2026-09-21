@@ -25,6 +25,7 @@ import { CreateFeedbackReportDto } from './dto/create-feedback-report.dto';
 import { UpdateFeedbackReportDto } from './dto/update-feedback-report.dto';
 import { extensionForScreenshotMimetype } from './feedback-report-storage';
 import { FeedbackReportsService } from './feedback-reports.service';
+import { StudentSelfService } from '../user-account/service-identity';
 
 const MAX_SCREENSHOT_BYTES = 500 * 1024;
 const MIME_TYPE_BY_EXTENSION: Record<string, string> = {
@@ -42,6 +43,7 @@ export class FeedbackReportsController {
   // ever reached by our own Next.js server, which has already verified the
   // caller's identity via its own site-user session cookie.
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @StudentSelfService()
   @Post()
   @UseInterceptors(
     FileInterceptor('screenshot', {
@@ -69,12 +71,14 @@ export class FeedbackReportsController {
   }
 
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @StudentSelfService()
   @Get('me')
   getMine(@Query('email') email: string) {
     return this.service.findByEmail(email);
   }
 
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @StudentSelfService()
   @Get('me/:id/screenshot')
   async getMyScreenshot(
     @Param('id') id: string,
