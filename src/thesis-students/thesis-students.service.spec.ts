@@ -55,6 +55,10 @@ describe('ThesisStudentsService', () => {
       update: jest.fn(),
       delete: jest.fn(),
     },
+    // Other sources the notification bell reads.
+    scheduleAvailabilityNotification: { findMany: jest.fn() },
+    announcementRecipient: { findMany: jest.fn() },
+    progressRevisionRequest: { findMany: jest.fn() },
   };
   const mailer = {
     notifyAdminNewProgress: jest.fn().mockResolvedValue(undefined),
@@ -1572,6 +1576,9 @@ describe('ThesisStudentsService', () => {
       prisma.plagiarismCheckRequest.findMany.mockResolvedValue([]);
       prisma.feedbackReport.findMany.mockResolvedValue([]);
       prisma.thesisDocument.findMany.mockResolvedValue([]);
+      prisma.scheduleAvailabilityNotification.findMany.mockResolvedValue([]);
+      prisma.announcementRecipient.findMany.mockResolvedValue([]);
+      prisma.progressRevisionRequest.findMany.mockResolvedValue([]);
     });
 
     it('returns an empty list when nothing recent happened', async () => {

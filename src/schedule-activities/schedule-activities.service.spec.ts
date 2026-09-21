@@ -2,6 +2,35 @@ import { BadRequestException } from '@nestjs/common';
 import { ScheduleActivitiesService } from './schedule-activities.service';
 
 describe('ScheduleActivitiesService', () => {
+  // Many cases book the week of 7 Sep 2026. Pin "now" just before it so the
+  // suite doesn't start failing the day that date is in the past. Only Date is
+  // faked; timers, promises and ticks stay real.
+  beforeAll(() => {
+    jest.useFakeTimers({
+      now: new Date('2026-09-01T03:00:00.000Z'),
+      doNotFake: [
+        'hrtime',
+        'nextTick',
+        'performance',
+        'queueMicrotask',
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+        'requestIdleCallback',
+        'cancelIdleCallback',
+        'setImmediate',
+        'clearImmediate',
+        'setInterval',
+        'clearInterval',
+        'setTimeout',
+        'clearTimeout',
+      ],
+    });
+  });
+
+  afterAll(() => {
+    jest.useRealTimers();
+  });
+
   const prisma = {
     scheduleActivity: {
       findMany: jest.fn(),
@@ -657,7 +686,8 @@ describe('ScheduleActivitiesService', () => {
   });
 
   it('rejects a schedule whose end time is not after its start time', async () => {
-    expect(() =>
+    // create() is async, so the validation error arrives as a rejection.
+    await expect(
       service.create({
         title: 'Invalid activity',
         category: 'Lainnya',
@@ -667,7 +697,7 @@ describe('ScheduleActivitiesService', () => {
         startDate: '2026-08-31',
         recurrenceWeeks: 16,
       }),
-    ).toThrow(BadRequestException);
+    ).rejects.toThrow(BadRequestException);
     expect(prisma.scheduleActivity.create).not.toHaveBeenCalled();
   });
 
