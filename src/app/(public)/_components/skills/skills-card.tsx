@@ -5,12 +5,14 @@ import * as Dialog from "@radix-ui/react-dialog";
 import type { SkillEntry } from "@/utils/api";
 import { Icons } from "../common/icons";
 import Rating from "./rating";
+import { useT } from "@/i18n/client";
 
 interface SkillsCardProps {
   skills: SkillEntry[];
 }
 
 export default function SkillsCard({ skills }: SkillsCardProps) {
+  const t = useT();
   return (
     <div className="mx-auto grid justify-center gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {skills.map((skill) => {
@@ -26,7 +28,7 @@ export default function SkillsCard({ skills }: SkillsCardProps) {
               <button
                 type="button"
                 className="group relative overflow-hidden rounded-lg border bg-background p-2 text-left transition-all hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-                aria-label={`View details for ${skill.name}`}
+                aria-label={t("View details for {name}", { name: skill.name })}
               >
                 <div className="flex h-57.5 flex-col justify-between rounded-md p-6 sm:h-57.5">
                   <SkillIcon className="h-12.5 w-12.5 transition-transform group-hover:scale-110" />
@@ -36,7 +38,7 @@ export default function SkillsCard({ skills }: SkillsCardProps) {
                     <div className="flex items-end justify-between gap-3">
                       <Rating stars={skill.rating} />
                       <span className="inline-flex items-center text-xs font-medium text-primary">
-                        View details
+                        {t("View details")}
                         <Icons.arrowRight className="ml-1 h-3.5 w-3.5" />
                       </span>
                     </div>
@@ -64,7 +66,7 @@ export default function SkillsCard({ skills }: SkillsCardProps) {
 
                 <div>
                   <h4 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                    Detailed capabilities
+                    {t("Detailed capabilities")}
                   </h4>
                   {details.length > 0 ? (
                     <ul className="grid gap-2 sm:grid-cols-2">
@@ -79,20 +81,22 @@ export default function SkillsCard({ skills }: SkillsCardProps) {
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-sm text-muted-foreground">Details will be added soon.</p>
+                    <p className="text-sm text-muted-foreground">
+                      {t("Details will be added soon.")}
+                    </p>
                   )}
                 </div>
 
                 <div className="flex items-center justify-between border-t pt-4">
                   <Rating stars={skill.rating} />
                   <Dialog.Close className="rounded-lg border px-4 py-2 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                    Close
+                    {t("Close")}
                   </Dialog.Close>
                 </div>
 
                 <Dialog.Close
                   className="absolute right-4 top-4 rounded-full p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  aria-label="Close dialog"
+                  aria-label={t("Close dialog")}
                 >
                   <Icons.close className="h-4 w-4" />
                 </Dialog.Close>

@@ -1,3 +1,5 @@
+import type { Locale } from "@/i18n/config";
+import { type TFunction, createT } from "@/i18n/translate";
 import {
   type SoftwareSecurityMeeting,
   softwareSecurityMeetings,
@@ -18,9 +20,9 @@ function list(items: string[]) {
   return `<ul>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
 }
 
-function references(meeting: SoftwareSecurityMeeting) {
+function references(meeting: SoftwareSecurityMeeting, t: TFunction) {
   if (meeting.readingScope) {
-    return `<p>${escapeHtml(softwareSecurityTextbook.citation)}</p><p>Bagian yang dibahas: ${escapeHtml(meeting.readingScope)}.</p>`;
+    return `<p>${escapeHtml(softwareSecurityTextbook.citation)}</p><p>${escapeHtml(t("Bagian yang dibahas: {scope}.", { scope: meeting.readingScope }))}</p>`;
   }
   return `<ol>${(meeting.references ?? [])
     .map((key) => {
@@ -35,49 +37,55 @@ function references(meeting: SoftwareSecurityMeeting) {
     .join("")}</ol>`;
 }
 
-function meetingArticle(meeting: SoftwareSecurityMeeting, includeHeading = true) {
+function meetingArticle(meeting: SoftwareSecurityMeeting, t: TFunction, includeHeading = true) {
   return `<article class="meeting">
     ${
       includeHeading
         ? `<header class="meeting-header">
-      <span class="eyebrow">Pertemuan ${meeting.number} · ${escapeHtml(meeting.phase)}</span>
+      <span class="eyebrow">${escapeHtml(t("Pertemuan {n}", { n: meeting.number }))} · ${escapeHtml(t(meeting.phase))}</span>
       <h2>${escapeHtml(meeting.title)}</h2>
       <p class="lead">${escapeHtml(meeting.overview)}</p>
     </header>`
         : ""
     }
     <section>
-      <h3>Capaian Pembelajaran</h3>
+      <h3>${t("Capaian Pembelajaran")}</h3>
       ${list(meeting.objectives)}
     </section>
     <section>
-      <h3>Materi Inti</h3>
+      <h3>${t("Materi Inti")}</h3>
       ${list(meeting.topics)}
     </section>
     <div class="practice-grid">
       <section class="panel">
-        <h3>Aktivitas Pembelajaran</h3>
+        <h3>${t("Aktivitas Pembelajaran")}</h3>
         <p>${escapeHtml(meeting.activity)}</p>
       </section>
       <section class="panel">
-        <h3>Luaran</h3>
+        <h3>${t("Luaran")}</h3>
         <p>${escapeHtml(meeting.deliverable)}</p>
       </section>
     </div>
     <section class="assessment">
-      <h3>Asesmen</h3>
+      <h3>${t("Asesmen")}</h3>
       <p>${escapeHtml(meeting.assessment)}</p>
     </section>
     <section>
-      <h3>Referensi Utama</h3>
-      ${references(meeting)}
+      <h3>${t("Referensi Utama")}</h3>
+      ${references(meeting, t)}
     </section>
   </article>`;
 }
 
-function documentShell(title: string, description: string, body: string) {
+function documentShell(
+  title: string,
+  description: string,
+  body: string,
+  t: TFunction,
+  locale: Locale,
+) {
   return `<!doctype html>
-<html lang="id">
+<html lang="${locale}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -116,37 +124,47 @@ function documentShell(title: string, description: string, body: string) {
 <body>
   <main class="document">
     ${body}
-    <footer class="footer">Materi contoh · Keamanan dalam Perangkat Lunak · Ilham Firman Ashari</footer>
+    <footer class="footer">${t("Materi contoh")} · ${t("Keamanan dalam Perangkat Lunak")} · Ilham Firman Ashari</footer>
   </main>
 </body>
 </html>`;
 }
 
-export function buildSoftwareSecurityMeetingHtml(meeting: SoftwareSecurityMeeting) {
-  const title = `Pertemuan ${meeting.number} — ${meeting.title}`;
+export function buildSoftwareSecurityMeetingHtml(
+  meeting: SoftwareSecurityMeeting,
+  locale: Locale = "id",
+) {
+  const t = createT(locale);
+  const title = `${t("Pertemuan {n}", { n: meeting.number })} — ${meeting.title}`;
   return documentShell(
-    `${title} | Keamanan dalam Perangkat Lunak`,
+    `${title} | ${t("Keamanan dalam Perangkat Lunak")}`,
     meeting.overview,
     `<header class="cover">
-      <span class="label">Keamanan dalam Perangkat Lunak · Pertemuan ${meeting.number}</span>
+      <span class="label">${t("Keamanan dalam Perangkat Lunak")} · ${t("Pertemuan {n}", { n: meeting.number })}</span>
       <h1>${escapeHtml(meeting.title)}</h1>
       <p>${escapeHtml(meeting.overview)}</p>
     </header>
-    <div class="content">${meetingArticle(meeting, false)}</div>`,
+    <div class="content">${meetingArticle(meeting, t, false)}</div>`,
+    t,
+    locale,
   );
 }
 
 export function buildSoftwareSecurityCourseHtml(
   meetings: SoftwareSecurityMeeting[] = softwareSecurityMeetings,
+  locale: Locale = "id",
 ) {
+  const t = createT(locale);
   return documentShell(
-    "Materi 16 Pertemuan | Keamanan dalam Perangkat Lunak",
-    "Rencana materi profesional Keamanan dalam Perangkat Lunak untuk 16 pertemuan.",
+    `${t("Materi 16 Pertemuan")} | ${t("Keamanan dalam Perangkat Lunak")}`,
+    t("Rencana materi profesional Keamanan dalam Perangkat Lunak untuk 16 pertemuan."),
     `<header class="cover">
-      <span class="label">Teaching Material · 16 Pertemuan</span>
-      <h1>Keamanan dalam Perangkat Lunak</h1>
-      <p>Pertemuan 1–13 mengikuti buku Khan, Kumar, & Khan (2023), Software Security: Concepts & Practices; Pertemuan 14–16 memperdalam praktik dengan OWASP Top 10:2025, OWASP ASVS 5.0.0, dan NIST SSDF 1.1.</p>
+      <span class="label">Teaching Material · ${t("16 Pertemuan")}</span>
+      <h1>${t("Keamanan dalam Perangkat Lunak")}</h1>
+      <p>${escapeHtml(t("Pertemuan 1–13 mengikuti buku Khan, Kumar, & Khan (2023), Software Security: Concepts & Practices; Pertemuan 14–16 memperdalam praktik dengan OWASP Top 10:2025, OWASP ASVS 5.0.0, dan NIST SSDF 1.1."))}</p>
     </header>
-    <div class="content">${meetings.map((meeting) => meetingArticle(meeting)).join("")}</div>`,
+    <div class="content">${meetings.map((meeting) => meetingArticle(meeting, t)).join("")}</div>`,
+    t,
+    locale,
   );
 }

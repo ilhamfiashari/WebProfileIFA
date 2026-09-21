@@ -7,14 +7,15 @@ import React from "react";
 import { Icons } from "../common/icons";
 import { Button } from "../ui/button";
 import type { ExperienceEntry } from "@/utils/api";
+import { useT } from "@/i18n/client";
 
 const getYearFromDate = (date: string): string => {
   return new Date(date).getFullYear().toString();
 };
 
-const getDurationText = (startDate: string, endDate: string | "Present"): string => {
+const getDurationText = (startDate: string, endDate: string, presentLabel: string): string => {
   const startYear = getYearFromDate(startDate);
-  const endYear = endDate === "Present" ? "Present" : getYearFromDate(endDate);
+  const endYear = endDate === "Present" ? presentLabel : getYearFromDate(endDate);
   return `${startYear} - ${endYear}`;
 };
 
@@ -23,6 +24,7 @@ interface ExperienceCardProps {
 }
 
 const ExperienceCard: React.FC<ExperienceCardProps> = ({ experience }) => {
+  const t = useT();
   return (
     <div className="group relative overflow-hidden rounded-lg border bg-background p-4 sm:p-6 transition-all duration-300">
       <div className="flex items-start gap-3 sm:gap-4">
@@ -61,7 +63,7 @@ const ExperienceCard: React.FC<ExperienceCardProps> = ({ experience }) => {
             </div>
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20">
-                {getDurationText(experience.startDate, experience.endDate)}
+                {getDurationText(experience.startDate, experience.endDate, t("Present"))}
               </span>
             </div>
           </div>
@@ -79,7 +81,7 @@ const ExperienceCard: React.FC<ExperienceCardProps> = ({ experience }) => {
             ))}
             {experience.skills.length > 2 && (
               <span className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-muted text-muted-foreground">
-                +{experience.skills.length - 2} more
+                {t("+{count} more", { count: experience.skills.length - 2 })}
               </span>
             )}
           </div>
@@ -88,7 +90,7 @@ const ExperienceCard: React.FC<ExperienceCardProps> = ({ experience }) => {
       <div className="mt-3 sm:mt-4 flex justify-end">
         <Button variant="outline" size="sm" className="rounded-lg w-full sm:w-auto" asChild>
           <Link href={`/experience/${experience.id}`}>
-            View Details
+            {t("View Details")}
             <Icons.chevronRight className="ml-2 h-4 w-4" />
           </Link>
         </Button>

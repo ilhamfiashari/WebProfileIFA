@@ -1,3 +1,4 @@
+import { formatReleaseDate } from "@/data/software-security-schedule";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -9,6 +10,7 @@ import { Icons } from "../../../../../_components/common/icons";
 import { buttonVariants } from "../../../../../_components/ui/button";
 import { cn } from "../../../../../_lib/utils";
 import { MaterialAccessGate } from "./MaterialAccessGate";
+import { getT } from "@/i18n/server";
 
 // Reads the visitor's session to decide whether to include the real
 // materialUrl in the response, so this page can no longer be statically
@@ -25,6 +27,7 @@ export default async function CourseMaterialPublicPage({
 }: {
   params: Promise<{ courseId: string; meeting: string }>;
 }) {
+  const { t, locale } = await getT();
   const { courseId, meeting } = await params;
   const [courses, materials, user] = await Promise.all([
     getCourses(),
@@ -60,11 +63,11 @@ export default async function CourseMaterialPublicPage({
           href={`/courses/materials/${encodeURIComponent(courseId)}`}
           className="text-sm font-medium text-primary hover:underline"
         >
-          ← Kembali ke semua materi
+          {t("← Kembali ke semua materi")}
         </Link>
         <header className="mt-6 rounded-3xl border border-primary/20 bg-linear-to-br from-primary/15 via-background to-background p-6 sm:p-10">
           <p className="text-sm font-semibold uppercase tracking-wider text-primary">
-            {course.name} · Pertemuan {material.meetingNumber}
+            {t("{name} · Pertemuan {n}", { name: course.name, n: material.meetingNumber })}
           </p>
           <h1 className="mt-2 font-heading text-3xl sm:text-5xl">{material.title}</h1>
           {material.overview && (
@@ -78,7 +81,7 @@ export default async function CourseMaterialPublicPage({
               className={cn(buttonVariants(), "mt-6 gap-2 rounded-lg")}
             >
               <Icons.externalLink className="h-4 w-4" />
-              Buka Materi
+              {t("Buka Materi")}
             </a>
           )}
           {released && material.materialUrl && entitled && !granted && (
@@ -88,15 +91,23 @@ export default async function CourseMaterialPublicPage({
             <div className="mt-6">
               <a
                 href={`/api/auth/google/login?redirect_to=${encodeURIComponent(currentPath)}`}
-                className={cn(buttonVariants(), "h-auto gap-2 rounded-lg whitespace-normal text-center")}
+                className={cn(
+                  buttonVariants(),
+                  "h-auto gap-2 rounded-lg whitespace-normal text-center",
+                )}
               >
                 <Icons.user className="h-4 w-4 shrink-0" />
-                {user ? "Ganti Akun untuk Mengakses Materi" : "Login untuk Mengakses Materi"}
+                {user ? t("Ganti Akun untuk Mengakses Materi") : t("Login untuk Mengakses Materi")}
               </a>
               <p className="mt-2 text-sm text-muted-foreground">
                 {user
-                  ? `Akun ${user.email} tidak memiliki akses. Gunakan akun @if.itera.ac.id atau @student.itera.ac.id.`
-                  : "Materi hanya dapat diakses dengan akun @if.itera.ac.id atau @student.itera.ac.id."}
+                  ? t(
+                      "Akun {email} tidak memiliki akses. Gunakan akun @if.itera.ac.id atau @student.itera.ac.id.",
+                      { email: user.email },
+                    )
+                  : t(
+                      "Materi hanya dapat diakses dengan akun @if.itera.ac.id atau @student.itera.ac.id.",
+                    )}
               </p>
             </div>
           )}
@@ -104,7 +115,7 @@ export default async function CourseMaterialPublicPage({
 
         <div className="mt-8 space-y-6">
           {lines(material.objectives).length > 0 && (
-            <Section title="Capaian Pembelajaran">
+            <Section title={t("Capaian Pembelajaran")}>
               <ul className="list-disc space-y-2 pl-5 text-muted-foreground">
                 {lines(material.objectives).map((item) => (
                   <li key={item}>{item}</li>
@@ -113,7 +124,7 @@ export default async function CourseMaterialPublicPage({
             </Section>
           )}
           {lines(material.topics).length > 0 && (
-            <Section title="Materi Inti">
+            <Section title={t("Materi Inti")}>
               <ol className="list-decimal space-y-2 pl-5 text-muted-foreground">
                 {lines(material.topics).map((item) => (
                   <li key={item}>{item}</li>
@@ -122,29 +133,25 @@ export default async function CourseMaterialPublicPage({
             </Section>
           )}
           {material.activity && (
-            <Section title="Aktivitas Pembelajaran">
+            <Section title={t("Aktivitas Pembelajaran")}>
               <p>{material.activity}</p>
             </Section>
           )}
           {material.deliverable && (
-            <Section title="Luaran">
+            <Section title={t("Luaran")}>
               <p>{material.deliverable}</p>
             </Section>
           )}
           {material.assessment && (
-            <Section title="Asesmen">
+            <Section title={t("Asesmen")}>
               <p>{material.assessment}</p>
             </Section>
           )}
           {!released && material.releaseAt && (
             <section className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-900">
-              Materi akan dibuka pada{" "}
-              {new Date(material.releaseAt).toLocaleString("id-ID", {
-                dateStyle: "full",
-                timeStyle: "short",
-                timeZone: "Asia/Jakarta",
-              })}{" "}
-              WIB.
+              {t("Materi akan dibuka pada {date}.", {
+                date: formatReleaseDate(new Date(material.releaseAt), locale),
+              })}
             </section>
           )}
         </div>

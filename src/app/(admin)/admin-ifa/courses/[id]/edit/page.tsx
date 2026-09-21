@@ -2,6 +2,7 @@ import { getCourseAny } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
 import { notFound, redirect } from "next/navigation";
 import { CourseForm } from "../../CourseForm";
+import { TranslationEditor } from "../../../_shared/TranslationEditor";
 
 export default async function EditCoursePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -27,6 +28,7 @@ export default async function EditCoursePage({ params }: { params: Promise<{ id:
           published: item.published,
         }}
       />
+      <TranslationEditor entity="course" id={item.id} />
     </div>
   );
 }

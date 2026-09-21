@@ -5,11 +5,13 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { CheckCircle2, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { type Locale, intlTag } from "@/i18n/config";
+import { useLocale, useT } from "@/i18n/client";
 
 const MAX_INLINE_REPLIES = 2;
 
-function formatDate(value: string) {
-  return new Date(value).toLocaleDateString("id-ID", {
+function formatDate(value: string, locale: Locale) {
+  return new Date(value).toLocaleDateString(intlTag(locale), {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -41,25 +43,28 @@ function Avatar({ picture, name }: { picture: string | null; name: string | null
 }
 
 function PendingModerationNotice() {
+  const t = useT();
   return (
     <div className="flex items-start gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-foreground/90">
       <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
       <p>
-        Terima kasih, komentar kamu berhasil dikirim! Admin akan meninjau dulu sebelum tampil di
-        halaman ini — biasanya nggak lama, jadi cek lagi nanti ya.
+        {t(
+          "Terima kasih, komentar kamu berhasil dikirim! Admin akan meninjau dulu sebelum tampil di halaman ini — biasanya nggak lama, jadi cek lagi nanti ya.",
+        )}
       </p>
     </div>
   );
 }
 
 function LoginToReplyLink() {
+  const t = useT();
   const pathname = usePathname();
   return (
     <a
       href={`/api/auth/google/login?redirect_to=${encodeURIComponent(pathname || "/")}`}
       className="text-xs font-medium text-primary hover:underline"
     >
-      Login untuk membalas
+      {t("Login untuk membalas")}
     </a>
   );
 }
@@ -71,6 +76,7 @@ function ReplyForm({
   onSubmit: (content: string) => Promise<void>;
   onCancel: () => void;
 }) {
+  const t = useT();
   const [content, setContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -85,7 +91,7 @@ function ReplyForm({
       setContent("");
       setSubmitted(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal mengirim balasan.");
+      setError(err instanceof Error ? err.message : t("Gagal mengirim balasan."));
     } finally {
       setSubmitting(false);
     }
@@ -104,7 +110,7 @@ function ReplyForm({
       <textarea
         value={content}
         onChange={(e) => setContent(e.target.value)}
-        placeholder="Tulis balasan…"
+        placeholder={t("Tulis balasan…")}
         rows={2}
         maxLength={2000}
         required
@@ -118,14 +124,14 @@ function ReplyForm({
           onClick={onCancel}
           className="rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-accent"
         >
-          Batal
+          {t("Batal")}
         </button>
         <button
           type="submit"
           disabled={submitting || !content.trim()}
           className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50"
         >
-          {submitting ? "Mengirim…" : "Balas"}
+          {submitting ? t("Mengirim…") : t("Balas")}
         </button>
       </div>
     </form>
@@ -141,13 +147,19 @@ function CommentBody({
   loggedIn: boolean;
   onReply: (content: string) => Promise<void>;
 }) {
+  const t = useT();
+  const locale = useLocale();
   const [replying, setReplying] = useState(false);
 
   return (
     <div className="flex-1">
       <div className="flex items-center gap-2">
-        <span className="text-sm font-medium text-foreground">{comment.authorName || "Pengguna"}</span>
-        <span className="text-xs text-muted-foreground">{formatDate(comment.createdAt)}</span>
+        <span className="text-sm font-medium text-foreground">
+          {comment.authorName || t("Pengguna")}
+        </span>
+        <span className="text-xs text-muted-foreground">
+          {formatDate(comment.createdAt, locale)}
+        </span>
       </div>
       <p className="mt-1 whitespace-pre-wrap text-sm text-foreground/90">{comment.content}</p>
       <div className="mt-1">
@@ -158,7 +170,7 @@ function CommentBody({
               onClick={() => setReplying(true)}
               className="text-xs font-medium text-muted-foreground hover:text-foreground"
             >
-              Balas
+              {t("Balas")}
             </button>
           )
         ) : (
@@ -192,6 +204,7 @@ function RepliesPopup({
   loggedIn: boolean;
   onReply: (content: string) => Promise<void>;
 }) {
+  const t = useT();
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -199,11 +212,11 @@ function RepliesPopup({
         <Dialog.Content className="fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border border-border bg-background p-6 shadow-xl">
           <div className="flex items-center justify-between">
             <Dialog.Title className="text-sm font-semibold text-foreground">
-              Semua balasan untuk {parentName}
+              {t("Semua balasan untuk {name}", { name: parentName })}
             </Dialog.Title>
             <Dialog.Close
               className="rounded-full p-1.5 text-muted-foreground hover:bg-accent"
-              aria-label="Tutup"
+              aria-label={t("Tutup")}
             >
               <X className="h-4 w-4" />
             </Dialog.Close>
@@ -231,6 +244,7 @@ export function CommentSection({
   initialComments: ApiComment[];
   loggedIn: boolean;
 }) {
+  const t = useT();
   const pathname = usePathname();
   const comments = initialComments;
   const [content, setContent] = useState("");
@@ -248,7 +262,7 @@ export function CommentSection({
     });
     if (!res.ok) {
       const data = await res.json().catch(() => null);
-      throw new Error(data?.message || "Gagal mengirim komentar.");
+      throw new Error(t(data?.message || "Gagal mengirim komentar."));
     }
   };
 
@@ -261,7 +275,7 @@ export function CommentSection({
       setContent("");
       setSubmitted(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal mengirim komentar.");
+      setError(err instanceof Error ? err.message : t("Gagal mengirim komentar."));
     } finally {
       setSubmitting(false);
     }
@@ -271,14 +285,16 @@ export function CommentSection({
 
   return (
     <section className="mt-16 border-t border-border pt-10">
-      <h2 className="mb-6 font-heading text-xl font-bold text-foreground">Komentar ({totalCount})</h2>
+      <h2 className="mb-6 font-heading text-xl font-bold text-foreground">
+        {t("Komentar ({count})", { count: totalCount })}
+      </h2>
 
       {loggedIn ? (
         <form onSubmit={handleSubmit} className="mb-8 flex flex-col gap-3">
           <textarea
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="Tulis komentar…"
+            placeholder={t("Tulis komentar…")}
             rows={3}
             maxLength={2000}
             required
@@ -291,7 +307,7 @@ export function CommentSection({
             disabled={submitting || !content.trim()}
             className="self-end rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity disabled:opacity-50"
           >
-            {submitting ? "Mengirim…" : "Kirim Komentar"}
+            {submitting ? t("Mengirim…") : t("Kirim Komentar")}
           </button>
         </form>
       ) : (
@@ -299,12 +315,14 @@ export function CommentSection({
           href={`/api/auth/google/login?redirect_to=${encodeURIComponent(pathname || "/")}`}
           className="mb-8 inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
         >
-          Login dengan Google untuk berkomentar
+          {t("Login dengan Google untuk berkomentar")}
         </a>
       )}
 
       {comments.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Belum ada komentar. Jadilah yang pertama!</p>
+        <p className="text-sm text-muted-foreground">
+          {t("Belum ada komentar. Jadilah yang pertama!")}
+        </p>
       ) : (
         <ul className="flex flex-col gap-6">
           {comments.map((comment) => {
@@ -319,7 +337,9 @@ export function CommentSection({
                   <CommentBody
                     comment={comment}
                     loggedIn={loggedIn}
-                    onReply={(replyContent) => submitComment({ content: replyContent, parentId: comment.id })}
+                    onReply={(replyContent) =>
+                      submitComment({ content: replyContent, parentId: comment.id })
+                    }
                   />
                 </div>
 
@@ -346,7 +366,7 @@ export function CommentSection({
                     onClick={() => setOpenPopupFor(comment.id)}
                     className="ml-12 self-start text-xs font-medium text-primary hover:underline"
                   >
-                    Lihat semua {replies.length} balasan
+                    {t("Lihat semua {n} balasan", { n: replies.length })}
                   </button>
                 )}
 

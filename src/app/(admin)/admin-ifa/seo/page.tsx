@@ -24,6 +24,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import GoogleSerpPreview from "../_shared/GoogleSerpPreview";
 import { pagesConfig } from "../../../(public)/_config/pages";
+import { TranslationPicker } from "../_shared/TranslationPicker";
 
 // Home and blogs listing intentionally have no dedicated "editable page" —
 // bimbinganSaya is a private student utility page, not public marketing
@@ -235,11 +236,14 @@ export default function SeoAdminPage() {
     try {
       let res: Response;
       if (editRow.type === "Page") {
-        res = await fetch(`/api/admin/site-settings/static-pages/${encodeURIComponent(editRow.key)}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ title: editTitle, description: editDescription }),
-        });
+        res = await fetch(
+          `/api/admin/site-settings/static-pages/${encodeURIComponent(editRow.key)}`,
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title: editTitle, description: editDescription }),
+          },
+        );
       } else {
         const kind = editRow.type === "Post" ? "posts" : "projects";
         res = await fetch(`/api/admin/${kind}/${encodeURIComponent(editRow.key)}`, {
@@ -312,9 +316,7 @@ export default function SeoAdminPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">SEO</h1>
-          {savedFlash && (
-            <span className="text-xs font-medium text-success-500">Tersimpan ✓</span>
-          )}
+          {savedFlash && <span className="text-xs font-medium text-success-500">Tersimpan ✓</span>}
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -345,10 +347,30 @@ export default function SeoAdminPage() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
         {[
-          { label: "SEO Score", value: analyzeData?.seoScore ?? 0, icon: TrendingUp, tone: "success" },
-          { label: "Halaman Terindeks", value: analyzeData?.indexedPages ?? 0, icon: FileText, tone: "brand" },
-          { label: "Meta Kurang", value: analyzeData?.metaMissingCount ?? 0, icon: Clock, tone: "warning" },
-          { label: "Broken Link", value: analyzeData?.brokenLinkCount ?? 0, icon: Link2Off, tone: "error" },
+          {
+            label: "SEO Score",
+            value: analyzeData?.seoScore ?? 0,
+            icon: TrendingUp,
+            tone: "success",
+          },
+          {
+            label: "Halaman Terindeks",
+            value: analyzeData?.indexedPages ?? 0,
+            icon: FileText,
+            tone: "brand",
+          },
+          {
+            label: "Meta Kurang",
+            value: analyzeData?.metaMissingCount ?? 0,
+            icon: Clock,
+            tone: "warning",
+          },
+          {
+            label: "Broken Link",
+            value: analyzeData?.brokenLinkCount ?? 0,
+            icon: Link2Off,
+            tone: "error",
+          },
         ].map((card) => (
           <div
             key={card.label}
@@ -461,7 +483,12 @@ export default function SeoAdminPage() {
                         </Badge>
                       </td>
                       <td className="py-3 pr-3">
-                        <Badge size="sm" color={row.score >= 75 ? "success" : row.score >= 50 ? "warning" : "error"}>
+                        <Badge
+                          size="sm"
+                          color={
+                            row.score >= 75 ? "success" : row.score >= 50 ? "warning" : "error"
+                          }
+                        >
                           {row.score}
                         </Badge>
                       </td>
@@ -511,7 +538,9 @@ export default function SeoAdminPage() {
                   <TextArea
                     rows={2}
                     value={defaults.metaDescriptionDefault}
-                    onChange={(v) => setDefaults({ ...defaults, metaDescriptionDefault: v.slice(0, 160) })}
+                    onChange={(v) =>
+                      setDefaults({ ...defaults, metaDescriptionDefault: v.slice(0, 160) })
+                    }
                     hint={`${defaults.metaDescriptionDefault.length}/160`}
                   />
                 </div>
@@ -520,7 +549,9 @@ export default function SeoAdminPage() {
                   <TextArea
                     rows={2}
                     value={defaults.ogDescriptionDefault}
-                    onChange={(v) => setDefaults({ ...defaults, ogDescriptionDefault: v.slice(0, 200) })}
+                    onChange={(v) =>
+                      setDefaults({ ...defaults, ogDescriptionDefault: v.slice(0, 200) })
+                    }
                     hint={`${defaults.ogDescriptionDefault.length}/200`}
                   />
                 </div>
@@ -539,7 +570,9 @@ export default function SeoAdminPage() {
 
         <div className="flex flex-col gap-6">
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
-            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">Preview Google</h3>
+            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
+              Preview Google
+            </h3>
             <GoogleSerpPreview
               title={editRow?.seoTitle || "Ilham F. Ashari"}
               url={typeof window !== "undefined" ? window.location.origin : ""}
@@ -555,14 +588,26 @@ export default function SeoAdminPage() {
               {[
                 { label: "Sitemap XML aktif", hint: "sitemap.xml dapat diakses", ok: true },
                 { label: "robots.txt tersedia", hint: "robots.txt ditemukan", ok: true },
-                { label: "Struktur URL (slug) rapi", hint: "URL menggunakan kata kunci yang relevan", ok: true },
+                {
+                  label: "Struktur URL (slug) rapi",
+                  hint: "URL menggunakan kata kunci yang relevan",
+                  ok: true,
+                },
                 {
                   label: "Alt text pada gambar",
                   hint: `${analyzeData?.imagesMissingAltCount ?? 0} gambar tanpa alt text`,
                   ok: (analyzeData?.imagesMissingAltCount ?? 0) === 0,
                 },
-                { label: "Canonical URL diatur", hint: "Seluruh halaman memiliki canonical", ok: true },
-                { label: "Mobile friendly", hint: "Tampilan responsif di perangkat mobile", ok: true },
+                {
+                  label: "Canonical URL diatur",
+                  hint: "Seluruh halaman memiliki canonical",
+                  ok: true,
+                },
+                {
+                  label: "Mobile friendly",
+                  hint: "Tampilan responsif di perangkat mobile",
+                  ok: true,
+                },
               ].map((item) => (
                 <li key={item.label} className="flex items-start gap-2">
                   <CheckCircle2
@@ -578,7 +623,9 @@ export default function SeoAdminPage() {
           </div>
 
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
-            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">Keyword Populer</h3>
+            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
+              Keyword Populer
+            </h3>
             <div className="flex flex-wrap gap-2">
               {topKeywords.length === 0 && <p className="text-sm text-gray-400">Belum ada tag.</p>}
               {topKeywords.map((tag) => (
@@ -684,7 +731,11 @@ export default function SeoAdminPage() {
               </div>
               <GoogleSerpPreview
                 title={editTitle}
-                url={typeof window !== "undefined" ? `${window.location.origin}${editRow?.url ?? ""}` : ""}
+                url={
+                  typeof window !== "undefined"
+                    ? `${window.location.origin}${editRow?.url ?? ""}`
+                    : ""
+                }
                 description={editDescription}
               />
               <Button size="sm" loading={editSubmitting} onClick={saveEdit}>
@@ -694,6 +745,11 @@ export default function SeoAdminPage() {
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
+      <TranslationPicker
+        entity="seo"
+        title="Page title & description translations"
+        options={STATIC_PAGE_KEYS.map((key) => ({ id: key, label: pagesConfig[key].title }))}
+      />
     </div>
   );
 }

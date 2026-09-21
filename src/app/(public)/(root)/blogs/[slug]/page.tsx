@@ -18,6 +18,8 @@ import { getPostComments } from "@/utils/api";
 import { CommentSection } from "./_components/CommentSection";
 import { LikeButton } from "./_components/LikeButton";
 import { ShareButton } from "./_components/ShareButton";
+import { intlTag } from "@/i18n/config";
+import { getT } from "@/i18n/server";
 
 interface BlogPostPageProps {
   params: Promise<{ slug: string }>;
@@ -26,7 +28,8 @@ interface BlogPostPageProps {
 export async function generateMetadata({ params }: BlogPostPageProps): Promise<Metadata> {
   const { slug } = await params;
   const post = await getBlogPost(slug);
-  if (!post) return { title: "Blog Post Not Found" };
+  const { t, locale } = await getT();
+  if (!post) return { title: t("Blog Post Not Found") };
 
   const ogImage = post.coverImage ? post.coverImage : siteConfig.ogImage;
   const title = post.seoTitle || post.title;
@@ -55,6 +58,7 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
 }
 
 export default async function BlogPostPage({ params }: BlogPostPageProps) {
+  const { t, locale } = await getT();
   await assertMenuVisible("blogs");
   const { slug } = await params;
   const user = await getCurrentUser();
@@ -66,7 +70,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
 
   const comments = post.postId ? await getPostComments(post.postId) : [];
 
-  const formattedDate = new Date(post.date).toLocaleDateString("en-US", {
+  const formattedDate = new Date(post.date).toLocaleDateString(intlTag(locale), {
     month: "long",
     day: "numeric",
     year: "numeric",
@@ -77,11 +81,11 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
     <ClientPageWrapper>
       <article className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
         <AnimatedText delay={0}>
-          <nav aria-label="Breadcrumb" className="mb-6">
+          <nav aria-label={t("Breadcrumb")} className="mb-6">
             <ol className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <li>
                 <Link href="/" className="hover:text-foreground transition-colors">
-                  Home
+                  {t("Home")}
                 </Link>
               </li>
               <li aria-hidden="true">
@@ -89,7 +93,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
               </li>
               <li>
                 <Link href="/blogs" className="hover:text-foreground transition-colors">
-                  Blogs
+                  {t("Blogs")}
                 </Link>
               </li>
               <li aria-hidden="true">
@@ -144,9 +148,13 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
               {post.readingTime && (
                 <span className="flex items-center gap-1.5">
                   <Icons.clock className="w-4 h-4" />
-                  {post.readingTime} min read
+                  {t("{n} min read", { n: post.readingTime })}
                 </span>
               )}
+              <span className="flex items-center gap-1.5">
+                <Icons.eye className="w-4 h-4" />
+                {t("{n} views", { n: post.viewCount.toLocaleString(intlTag(locale)) })}
+              </span>
             </div>
           </header>
         </AnimatedSection>
@@ -184,18 +192,26 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
 
         <AnimatedSection direction="up" delay={0.15} className="mt-10 pt-8 border-t border-border">
           <footer className="flex items-center justify-between">
-            <Link href="/blogs" className={cn(buttonVariants({ variant: "outline" }), "rounded-lg gap-2")}>
+            <Link
+              href="/blogs"
+              className={cn(buttonVariants({ variant: "outline" }), "rounded-lg gap-2")}
+            >
               <Icons.chevronLeft className="w-4 h-4" />
-              All posts
+              {t("All posts")}
             </Link>
             <div className="text-sm text-muted-foreground">
-              Written by <span className="font-medium text-foreground">{siteConfig.authorName}</span>
+              {t("Written by")}{" "}
+              <span className="font-medium text-foreground">{siteConfig.authorName}</span>
             </div>
           </footer>
         </AnimatedSection>
 
         <AnimatedSection direction="up" delay={0.18}>
-          <CommentSection postId={post.postId} initialComments={comments} loggedIn={Boolean(user)} />
+          <CommentSection
+            postId={post.postId}
+            initialComments={comments}
+            loggedIn={Boolean(user)}
+          />
         </AnimatedSection>
       </article>
     </ClientPageWrapper>

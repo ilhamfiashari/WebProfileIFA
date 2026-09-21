@@ -8,6 +8,7 @@ import {
   Eye,
   FileText,
   MapPin,
+  Megaphone,
   ShieldCheck,
   TrendingUp,
   UploadCloud,
@@ -19,6 +20,7 @@ import { getT } from "@/i18n/server";
 import { msg } from "@/i18n/translate";
 import { getCurrentUser } from "@/lib/userSession";
 import {
+  getMyAnnouncements,
   getMyBookings,
   getMyPlagiarismCheck,
   getMyThesisProfile,
@@ -133,15 +135,23 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
   const { month: monthParam } = await searchParams;
   const selected = selectedMonth(monthParam, current);
 
-  const [{ profile }, progress, bookings, calendar, scheduleResult, plagiarismCheck] =
-    await Promise.all([
-      getMyThesisProfile(user.email),
-      getMyThesisProgress(user.email),
-      getMyBookings(user.email),
-      getPublicCalendarEvents(selected.year, selected.month),
-      getScheduleEvents(selected.year, selected.month),
-      getMyPlagiarismCheck(user.email),
-    ]);
+  const [
+    { profile },
+    progress,
+    bookings,
+    calendar,
+    scheduleResult,
+    plagiarismCheck,
+    announcements,
+  ] = await Promise.all([
+    getMyThesisProfile(user.email),
+    getMyThesisProgress(user.email),
+    getMyBookings(user.email),
+    getPublicCalendarEvents(selected.year, selected.month),
+    getScheduleEvents(selected.year, selected.month),
+    getMyPlagiarismCheck(user.email),
+    getMyAnnouncements(user.email),
+  ]);
   if (!profile) return null;
 
   const plagiarismStatusDisplay = plagiarismCheck
@@ -181,6 +191,51 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
         </h1>
         <p className="text-sm text-muted-foreground">{t("Semangat menyelesaikan Tugas Akhir!")}</p>
       </div>
+
+      {announcements.length > 0 && (
+        <section
+          aria-labelledby="announcements-heading"
+          className="flex flex-col gap-3 rounded-2xl border border-border bg-background p-5"
+        >
+          <h2
+            id="announcements-heading"
+            className="flex items-center gap-2 font-heading text-lg text-foreground"
+          >
+            <Megaphone className="h-5 w-5 text-primary" />
+            {t("Pengumuman")}
+          </h2>
+          <ul className="flex flex-col gap-3">
+            {announcements.slice(0, 3).map((announcement) => (
+              <li
+                key={announcement.id}
+                className={`rounded-xl border p-4 ${
+                  announcement.urgent
+                    ? "border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950/20"
+                    : "border-border bg-muted/40"
+                }`}
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  {announcement.urgent && (
+                    <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">
+                      {t("Penting")}
+                    </span>
+                  )}
+                  <h3 className="font-semibold text-foreground">{announcement.title}</h3>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {new Intl.DateTimeFormat(intlTag(locale), {
+                    dateStyle: "long",
+                    timeZone: "Asia/Jakarta",
+                  }).format(new Date(announcement.createdAt))}
+                </p>
+                <p className="mt-2 whitespace-pre-line text-sm text-foreground">
+                  {announcement.body}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <Link
         href="/dashboard-mahasiswa/panduan"

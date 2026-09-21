@@ -1,15 +1,19 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 
 import { Icons } from "../common/icons";
 import { Button } from "../ui/button";
 import type { Entry } from "@/utils/api";
+import { useT } from "@/i18n/client";
 
 interface ProjectCardProps {
   project: Entry;
 }
 
 export default function ProjectCard({ project }: ProjectCardProps) {
+  const t = useT();
   return (
     <div className="relative p-6 w-full bg-background border border-border rounded-lg h-full flex flex-col">
       {project.metadata.image && (
@@ -36,7 +40,7 @@ export default function ProjectCard({ project }: ProjectCardProps) {
         </p>
         <Link href={`/projects/${project.slug}`} className="mt-auto">
           <Button variant={"default"} className="mt-2 w-full sm:w-auto">
-            Read more
+            {t("Read more")}
             <Icons.chevronRight className="w-4 ml-1" />
           </Button>
         </Link>

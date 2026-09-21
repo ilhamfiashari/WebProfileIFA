@@ -5,12 +5,14 @@ import PageContainer from "../../_components/common/page-container";
 import { pagesConfig } from "../../_config/pages";
 import { assertMenuVisible } from "@/lib/menuGuard";
 import { getStaticPageMetadata } from "../../_lib/static-page-metadata";
+import { getT } from "@/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
   return getStaticPageMetadata("projects");
 }
 
 export default async function ProjectsPage() {
+  const { t } = await getT();
   await assertMenuVisible("projects");
   return (
     <PageContainer
@@ -21,9 +23,9 @@ export default async function ProjectsPage() {
         <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary">
           <Icons.work className="h-7 w-7" />
         </div>
-        <h2 className="text-3xl font-bold text-foreground">Coming Soon</h2>
+        <h2 className="text-3xl font-bold text-foreground">{t("Coming Soon")}</h2>
         <p className="max-w-md leading-relaxed text-muted-foreground">
-          Project details are being prepared and will be available soon.
+          {t("Project details are being prepared and will be available soon.")}
         </p>
       </div>
     </PageContainer>

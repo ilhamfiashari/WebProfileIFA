@@ -551,11 +551,11 @@ export default function MonthlyCalendar({
 
   const handleAddActivity = async (dateKey: string) => {
     if (!newActivity.title.trim()) {
-      setAddError("Judul kegiatan wajib diisi.");
+      setAddError(t("Judul kegiatan wajib diisi."));
       return;
     }
     if (newActivity.startTime >= newActivity.endTime) {
-      setAddError("Waktu selesai harus setelah waktu mulai.");
+      setAddError(t("Waktu selesai harus setelah waktu mulai."));
       return;
     }
     setAddError("");
@@ -581,13 +581,13 @@ export default function MonthlyCalendar({
       });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
-        throw new Error(t(data?.message || "Kegiatan gagal ditambahkan."));
+        throw new Error(t(data?.message || t("Kegiatan gagal ditambahkan.")));
       }
       setNewActivity(EMPTY_NEW_ACTIVITY);
       setShowAddForm(false);
       router.refresh();
     } catch (caught) {
-      setAddError(caught instanceof Error ? caught.message : "Kegiatan gagal ditambahkan.");
+      setAddError(t(caught instanceof Error ? caught.message : "Kegiatan gagal ditambahkan."));
     } finally {
       setAddingActivity(false);
     }
@@ -609,11 +609,11 @@ export default function MonthlyCalendar({
 
   const handleSaveEdit = async (activityId: string, dateKey: string) => {
     if (!editValues.title.trim()) {
-      setEditError("Judul kegiatan wajib diisi.");
+      setEditError(t("Judul kegiatan wajib diisi."));
       return;
     }
     if (editValues.startTime >= editValues.endTime) {
-      setEditError("Waktu selesai harus setelah waktu mulai.");
+      setEditError(t("Waktu selesai harus setelah waktu mulai."));
       return;
     }
     setEditError("");
@@ -640,12 +640,12 @@ export default function MonthlyCalendar({
       });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
-        throw new Error(t(data?.message || "Perubahan gagal disimpan."));
+        throw new Error(t(data?.message || t("Perubahan gagal disimpan.")));
       }
       setEditingEventId(null);
       router.refresh();
     } catch (caught) {
-      setEditError(caught instanceof Error ? caught.message : "Perubahan gagal disimpan.");
+      setEditError(t(caught instanceof Error ? caught.message : "Perubahan gagal disimpan."));
     } finally {
       setSavingEdit(false);
     }

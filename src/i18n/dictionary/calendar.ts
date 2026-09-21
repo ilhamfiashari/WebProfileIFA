@@ -92,4 +92,6 @@ export const CALENDAR: Record<string, string> = {
   "Gagal membatalkan kegiatan. Coba lagi.": "Couldn't cancel the activity. Please try again.",
   "Gagal menghapus mahasiswa dari sesi ini.": "Couldn't remove the student from this session.",
   "Batalkan jadwal bimbingan ini?": "Cancel this supervision slot?",
+  "Judul kegiatan wajib diisi.": "The activity title is required.",
+  "Waktu selesai harus setelah waktu mulai.": "The end time must be after the start time.",
 };

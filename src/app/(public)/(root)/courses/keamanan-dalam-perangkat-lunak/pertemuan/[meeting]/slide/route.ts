@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { NextRequest } from "next/server";
+import { getT } from "@/i18n/server";
 
 import {
   formatManagedReleaseAt,
@@ -16,6 +17,7 @@ type SlideRouteContext = {
 };
 
 export async function GET(request: NextRequest, { params }: SlideRouteContext) {
+  const { t, locale } = await getT();
   const user = await getCurrentUser();
   if (!user) {
     const loginUrl = new URL("/api/auth/google/login", request.url);
@@ -27,7 +29,7 @@ export async function GET(request: NextRequest, { params }: SlideRouteContext) {
   }
   if (!(await canDownloadMaterials(user))) {
     return new Response(
-      "Materi hanya dapat diunduh dengan akun @if.itera.ac.id atau @student.itera.ac.id.",
+      t("Materi hanya dapat diunduh dengan akun @if.itera.ac.id atau @student.itera.ac.id."),
       { status: 403 },
     );
   }
@@ -37,12 +39,15 @@ export async function GET(request: NextRequest, { params }: SlideRouteContext) {
   const meeting = meetings.find((item) => item.number === Number(meetingParam));
 
   if (!meeting) {
-    return new Response("Materi tidak ditemukan.", { status: 404 });
+    return new Response(t("Materi tidak ditemukan."), { status: 404 });
   }
 
   if (!isManagedMeetingReleased(meeting) && !canBypassReleaseGate(user)) {
     return new Response(
-      `Materi Pertemuan ${meeting.number} belum dibuka. Materi akan tersedia mulai ${formatManagedReleaseAt(meeting)}.`,
+      t("Materi Pertemuan {n} belum dibuka. Materi akan tersedia mulai {date}.", {
+        n: meeting.number,
+        date: formatManagedReleaseAt(meeting, locale),
+      }),
       { status: 403 },
     );
   }
@@ -54,7 +59,7 @@ export async function GET(request: NextRequest, { params }: SlideRouteContext) {
   try {
     file = await readFile(path.join(MATERIALS_DIR, fileName));
   } catch {
-    return new Response("Slide untuk pertemuan ini belum diunggah.", { status: 404 });
+    return new Response(t("Slide untuk pertemuan ini belum diunggah."), { status: 404 });
   }
 
   return new Response(new Uint8Array(file), {

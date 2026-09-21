@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getAdminToken } from "@/lib/adminAuth";
 import { getExperienceAny } from "@/lib/adminApi";
 import { ExperienceForm } from "../../ExperienceForm";
+import { TranslationEditor } from "../../../_shared/TranslationEditor";
 
 export default async function EditExperiencePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -31,6 +32,7 @@ export default async function EditExperiencePage({ params }: { params: Promise<{
           published: item.published,
         }}
       />
+      <TranslationEditor entity="experience" id={item.id} />
     </div>
   );
 }

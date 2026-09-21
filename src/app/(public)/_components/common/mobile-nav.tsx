@@ -3,6 +3,7 @@ import Link from "next/link";
 import * as React from "react";
 
 import { siteConfig } from "../../_config/site";
+import { useT } from "@/i18n/client";
 import { cn } from "../../_lib/utils";
 
 const norican = Norican({
@@ -24,6 +25,7 @@ interface MobileNavProps {
 }
 
 export function MobileNav({ items, onClose }: MobileNavProps) {
+  const t = useT();
   return (
     <div
       className={cn(
@@ -47,7 +49,7 @@ export function MobileNav({ items, onClose }: MobileNavProps) {
                 item.disabled && "cursor-not-allowed opacity-60",
               )}
             >
-              {item.title}
+              {t(item.title)}
             </Link>
           ))}
         </nav>

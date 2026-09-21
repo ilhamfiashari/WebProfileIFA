@@ -3,6 +3,7 @@ import { getCourseAny, getCourseMaterialAny } from "@/lib/adminApi";
 import { notFound, redirect } from "next/navigation";
 import { MaterialForm } from "../../MaterialForm";
 import { materialInitialValues } from "../../material-defaults";
+import { TranslationEditor } from "../../../../../_shared/TranslationEditor";
 
 export default async function EditCourseMaterialPage({
   params,
@@ -31,6 +32,7 @@ export default async function EditCourseMaterialPage({
         materialId={material.id}
         initial={materialInitialValues(course.name, material)}
       />
+      <TranslationEditor entity="courseMaterial" id={material.id} />
     </div>
   );
 }

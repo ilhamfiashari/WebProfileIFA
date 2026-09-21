@@ -1,5 +1,5 @@
 import { type Locale } from "./config";
-import { EN } from "./dictionary";
+import { EN, ID } from "./dictionary";
 
 // Source text is Indonesian, and *is* the key: `t("Riwayat Bimbingan")`. The
 // English dictionary maps that exact sentence to its translation, and
@@ -19,11 +19,19 @@ function fill(template: string, vars: Record<string, string | number | undefined
 // pattern, so the same entry translates both `t("Halo {name}", …)` calls and
 // an already-interpolated string that arrives from the server.
 type Pattern = { regex: RegExp; key: string };
-let patterns: Pattern[] | null = null;
+const patternCache = new Map<Locale, Pattern[]>();
 
-function getPatterns(): Pattern[] {
-  if (patterns) return patterns;
-  patterns = Object.keys(EN)
+// Indonesian is the source language of the student dashboard, English of the
+// public site. Each locale therefore has its own dictionary (EN maps
+// Indonesian sentences to English, ID maps English sentences to Indonesian);
+// a sentence with no entry is shown as written.
+const dictionaryFor = (locale: Locale): Record<string, string> => (locale === "en" ? EN : ID);
+
+function getPatterns(locale: Locale): Pattern[] {
+  const cached = patternCache.get(locale);
+  if (cached) return cached;
+  const dictionary = dictionaryFor(locale);
+  const patterns = Object.keys(dictionary)
     .filter((key) => key.includes("{"))
     .map((key) => {
       const source = key
@@ -36,26 +44,26 @@ function getPatterns(): Pattern[] {
       return { regex: new RegExp(`^${source}$`), key };
     })
     // Most specific (longest literal text) first, so a generic pattern never
-    // shadows a precise one.
+    // shadows a longer one.
     .sort((a, b) => b.key.replace(/\{\w+\}/g, "").length - a.key.replace(/\{\w+\}/g, "").length);
+  patternCache.set(locale, patterns);
   return patterns;
 }
 
 export function translate(locale: Locale, source: string, vars?: Vars): string {
-  if (locale !== "en") return vars ? fill(source, vars) : source;
-
-  const exact = EN[source];
+  const dictionary = dictionaryFor(locale);
+  const exact = dictionary[source];
   if (exact !== undefined) return vars ? fill(exact, vars) : exact;
 
-  for (const { regex, key } of getPatterns()) {
+  for (const { regex, key } of getPatterns(locale)) {
     const match = regex.exec(source);
     if (match?.groups) {
       // Nested translation for slots that are themselves known sentences
       // (statuses, chapter names, ...).
       const groups = Object.fromEntries(
-        Object.entries(match.groups).map(([name, value]) => [name, EN[value] ?? value]),
+        Object.entries(match.groups).map(([name, value]) => [name, dictionary[value] ?? value]),
       );
-      return fill(EN[key], groups);
+      return fill(dictionary[key], groups);
     }
   }
   return vars ? fill(source, vars) : source;

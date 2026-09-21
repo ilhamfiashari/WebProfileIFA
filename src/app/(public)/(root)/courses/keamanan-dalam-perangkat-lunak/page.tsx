@@ -13,20 +13,26 @@ import { EnrolKeyDialog } from "../../../_components/common/enrol-key-dialog";
 import { Icons } from "../../../_components/common/icons";
 import { buttonVariants } from "../../../_components/ui/button";
 import { cn } from "../../../_lib/utils";
+import { getT } from "@/i18n/server";
 
 const ENROL_KEY = "SS-IFA-G26";
 
-export const metadata: Metadata = {
-  title: "Materi Keamanan dalam Perangkat Lunak",
-  description:
-    "Rencana materi Keamanan dalam Perangkat Lunak untuk 16 pertemuan, lengkap dengan slide dan deskripsi tiap pertemuan.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return {
+    title: t("Materi Keamanan dalam Perangkat Lunak"),
+    description: t(
+      "Rencana materi Keamanan dalam Perangkat Lunak untuk 16 pertemuan, lengkap dengan slide dan deskripsi tiap pertemuan.",
+    ),
+  };
+}
 
 // Reads the visitor's session to decide whether to show the enrol key, so
 // this page can no longer be statically generated/ISR'd — Next.js renders
 // it dynamically per-request once a dynamic function (getCurrentUser) is used.
 
 export default async function SoftwareSecurityCoursePage() {
+  const { t, locale } = await getT();
   const [meetings, user] = await Promise.all([
     getManagedSoftwareSecurityMeetings(),
     getCurrentUser(),
@@ -38,11 +44,11 @@ export default async function SoftwareSecurityCoursePage() {
   return (
     <ClientPageWrapper>
       <main className="teaching-history-page mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
-        <nav aria-label="Breadcrumb" className="mb-8">
+        <nav aria-label={t("Breadcrumb")} className="mb-8">
           <ol className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
             <li>
               <Link href="/" className="transition-colors hover:text-foreground">
-                Home
+                {t("Home")}
               </Link>
             </li>
             <li aria-hidden="true">
@@ -50,14 +56,14 @@ export default async function SoftwareSecurityCoursePage() {
             </li>
             <li>
               <Link href="/courses" className="transition-colors hover:text-foreground">
-                Teaching History
+                {t("Teaching History")}
               </Link>
             </li>
             <li aria-hidden="true">
               <Icons.chevronRight className="h-3.5 w-3.5" />
             </li>
             <li className="font-medium text-foreground" aria-current="page">
-              Keamanan dalam Perangkat Lunak
+              {t("Keamanan dalam Perangkat Lunak")}
             </li>
           </ol>
         </nav>
@@ -66,21 +72,22 @@ export default async function SoftwareSecurityCoursePage() {
           <header className="overflow-hidden rounded-3xl border border-primary/20 bg-linear-to-br from-primary/15 via-background to-background p-6 sm:p-10">
             <div className="mb-5 flex flex-wrap gap-2">
               <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">
-                MK Wajib
+                {t("MK Wajib")}
               </span>
               <span className="rounded-full border border-border bg-background/70 px-3 py-1 text-xs font-semibold text-muted-foreground">
-                16 Pertemuan
+                {t("16 Pertemuan")}
               </span>
               <span className="rounded-full border border-border bg-background/70 px-3 py-1 text-xs font-semibold text-muted-foreground">
-                Slide & Deskripsi
+                {t("Slide & Deskripsi")}
               </span>
             </div>
             <h1 className="max-w-4xl font-heading text-3xl leading-tight sm:text-5xl">
-              Keamanan dalam Perangkat Lunak
+              {t("Keamanan dalam Perangkat Lunak")}
             </h1>
             <p className="mt-4 max-w-3xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-              Rangkaian pembelajaran profesional dari fondasi secure software development hingga
-              pengujian, DevSecOps, vulnerability management, dan evaluasi keamanan end-to-end.
+              {t(
+                "Rangkaian pembelajaran profesional dari fondasi secure software development hingga pengujian, DevSecOps, vulnerability management, dan evaluasi keamanan end-to-end.",
+              )}
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <a
@@ -88,7 +95,7 @@ export default async function SoftwareSecurityCoursePage() {
                 className={cn(buttonVariants({ size: "lg" }), "gap-2 rounded-xl")}
               >
                 <Icons.download className="h-4 w-4" />
-                Unduh Deskripsi 16 Pertemuan
+                {t("Unduh Deskripsi 16 Pertemuan")}
               </a>
               {entitled ? (
                 <EnrolKeyDialog enrolKey={ENROL_KEY} />
@@ -101,7 +108,7 @@ export default async function SoftwareSecurityCoursePage() {
                   )}
                 >
                   <Icons.key className="h-4 w-4 shrink-0" />
-                  {user ? "Ganti Akun untuk Melihat Enrol Key" : "Lihat Enrol Key LMS"}
+                  {user ? t("Ganti Akun untuk Melihat Enrol Key") : t("Lihat Enrol Key LMS")}
                 </a>
               )}
               <a
@@ -114,7 +121,7 @@ export default async function SoftwareSecurityCoursePage() {
                 )}
               >
                 <Icons.externalLink className="h-4 w-4" />
-                Join LMS
+                {t("Join LMS")}
               </a>
               <Link
                 href="/courses"
@@ -124,15 +131,20 @@ export default async function SoftwareSecurityCoursePage() {
                 )}
               >
                 <Icons.chevronLeft className="h-4 w-4" />
-                Kembali
+                {t("Kembali")}
               </Link>
             </div>
             {!entitled && (
               <p className="mt-4 flex items-start gap-2 text-sm text-muted-foreground">
                 <Icons.user className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                 {user
-                  ? `Akun ${user.email} tidak memiliki akses. Gunakan akun @if.itera.ac.id atau @student.itera.ac.id.`
-                  : "Deskripsi lengkap dan enrol key LMS hanya dapat diakses dengan akun @if.itera.ac.id atau @student.itera.ac.id."}
+                  ? t(
+                      "Akun {email} tidak memiliki akses. Gunakan akun @if.itera.ac.id atau @student.itera.ac.id.",
+                      { email: user.email },
+                    )
+                  : t(
+                      "Deskripsi lengkap dan enrol key LMS hanya dapat diakses dengan akun @if.itera.ac.id atau @student.itera.ac.id.",
+                    )}
               </p>
             )}
           </header>
@@ -141,14 +153,15 @@ export default async function SoftwareSecurityCoursePage() {
         <section className="mt-12" aria-labelledby="meeting-list-title">
           <div className="mb-6">
             <p className="text-sm font-semibold uppercase tracking-wider text-primary">
-              Course Plan
+              {t("Course Plan")}
             </p>
             <h2 id="meeting-list-title" className="mt-1 font-heading text-2xl sm:text-3xl">
-              Materi Pertemuan 1–16
+              {t("Materi Pertemuan 1–16")}
             </h2>
             <p className="mt-2 text-muted-foreground">
-              Setiap pertemuan memiliki capaian, materi inti, aktivitas, luaran, asesmen, dan
-              referensi resmi.
+              {t(
+                "Setiap pertemuan memiliki capaian, materi inti, aktivitas, luaran, asesmen, dan referensi resmi.",
+              )}
             </p>
           </div>
 
@@ -188,7 +201,11 @@ export default async function SoftwareSecurityCoursePage() {
                           )}
                         >
                           <Icons.clock className="h-3 w-3" />
-                          {released ? "Terbuka" : `Terkunci · ${formatManagedReleaseAt(meeting)}`}
+                          {released
+                            ? t("Terbuka")
+                            : t("Terkunci · {date}", {
+                                date: formatManagedReleaseAt(meeting, locale),
+                              })}
                         </span>
                       </div>
                       <h3 className="mt-1 text-lg font-bold leading-snug text-foreground">
@@ -207,7 +224,7 @@ export default async function SoftwareSecurityCoursePage() {
                       className={cn(buttonVariants({ size: "sm" }), "gap-2 rounded-lg")}
                     >
                       <Icons.externalLink className="h-4 w-4" />
-                      Pratinjau Deskripsi
+                      {t("Pratinjau Deskripsi")}
                     </Link>
                     <a
                       href={downloadHref}
@@ -217,7 +234,7 @@ export default async function SoftwareSecurityCoursePage() {
                       )}
                     >
                       <Icons.download className="h-4 w-4" />
-                      Unduh Pratinjau
+                      {t("Unduh Pratinjau")}
                     </a>
                   </div>
                 </article>

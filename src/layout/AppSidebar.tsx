@@ -4,13 +4,14 @@ import {
   AlertIcon,
   BoxCubeIcon,
   CalenderIcon,
+  PaperPlaneIcon,
   ChatIcon,
   CheckCircleIcon,
+  ChevronDownIcon,
   DocsIcon,
   FolderIcon,
   GridIcon,
   GroupIcon,
-  HorizontaLDots,
   ListIcon,
   MailIcon,
   PageIcon,
@@ -25,6 +26,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type React from "react";
+import { useEffect, useState } from "react";
 
 type NavItem = {
   name: string;
@@ -33,35 +35,121 @@ type NavItem = {
   exact?: boolean;
 };
 
-const navItems: NavItem[] = [
-  { icon: <GridIcon />, name: "Dashboard", path: "/admin-ifa", exact: true },
-  { icon: <FolderIcon />, name: "Courses", path: "/admin-ifa/courses" },
-  { icon: <UserIcon />, name: "Bimbingan", path: "/admin-ifa/bimbingan" },
-  { icon: <CalenderIcon />, name: "Schedule", path: "/admin-ifa/schedule" },
-  { icon: <DocsIcon />, name: "Posts", path: "/admin-ifa/posts" },
-  { icon: <TableIcon />, name: "Kategori & Tag", path: "/admin-ifa/taxonomy" },
-  { icon: <MailIcon />, name: "Comments", path: "/admin-ifa/comments" },
-  { icon: <PieChartIcon />, name: "SEO", path: "/admin-ifa/seo" },
-  { icon: <BoxCubeIcon />, name: "Projects", path: "/admin-ifa/projects" },
-  { icon: <PageIcon />, name: "Education", path: "/admin-ifa/education" },
-  { icon: <TaskIcon />, name: "Experience", path: "/admin-ifa/experience" },
-  { icon: <ListIcon />, name: "Skills", path: "/admin-ifa/skills" },
-  { icon: <CheckCircleIcon />, name: "Certifications", path: "/admin-ifa/certifications" },
-  { icon: <ChatIcon />, name: "Messages", path: "/admin-ifa/messages" },
-  { icon: <AlertIcon />, name: "Laporan", path: "/admin-ifa/laporan" },
-  { icon: <GroupIcon />, name: "Site Users", path: "/admin-ifa/site-users" },
-  { icon: <UserCircleIcon />, name: "Settings", path: "/admin-ifa/settings" },
-  { icon: <PlugInIcon />, name: "Site Settings", path: "/admin-ifa/site-settings" },
+type NavGroup = {
+  key: string;
+  label: string;
+  items: NavItem[];
+};
+
+// The Dashboard stands alone at the top; everything else is grouped by what
+// it is for, and each group folds away.
+const dashboardItem: NavItem = {
+  icon: <GridIcon />,
+  name: "Dashboard",
+  path: "/admin-ifa",
+  exact: true,
+};
+
+const navGroups: NavGroup[] = [
+  {
+    key: "academic",
+    label: "Akademik",
+    items: [
+      { icon: <FolderIcon />, name: "Courses", path: "/admin-ifa/courses" },
+      { icon: <CalenderIcon />, name: "Schedule", path: "/admin-ifa/schedule" },
+      { icon: <UserIcon />, name: "Bimbingan", path: "/admin-ifa/bimbingan" },
+      { icon: <PaperPlaneIcon />, name: "Pengumuman", path: "/admin-ifa/announcements" },
+      { icon: <AlertIcon />, name: "Laporan", path: "/admin-ifa/laporan" },
+    ],
+  },
+  {
+    key: "content",
+    label: "Konten Website",
+    items: [
+      { icon: <DocsIcon />, name: "Posts", path: "/admin-ifa/posts" },
+      { icon: <TableIcon />, name: "Kategori & Tag", path: "/admin-ifa/taxonomy" },
+      { icon: <MailIcon />, name: "Comments", path: "/admin-ifa/comments" },
+      { icon: <ChatIcon />, name: "Messages", path: "/admin-ifa/messages" },
+      { icon: <BoxCubeIcon />, name: "Projects", path: "/admin-ifa/projects" },
+      { icon: <PageIcon />, name: "Education", path: "/admin-ifa/education" },
+      { icon: <TaskIcon />, name: "Experience", path: "/admin-ifa/experience" },
+      { icon: <ListIcon />, name: "Skills", path: "/admin-ifa/skills" },
+      { icon: <CheckCircleIcon />, name: "Certifications", path: "/admin-ifa/certifications" },
+    ],
+  },
+  {
+    key: "site",
+    label: "SEO & Situs",
+    items: [
+      { icon: <PieChartIcon />, name: "SEO", path: "/admin-ifa/seo" },
+      { icon: <PlugInIcon />, name: "Site Settings", path: "/admin-ifa/site-settings" },
+    ],
+  },
+  {
+    key: "system",
+    label: "Pengguna & Sistem",
+    items: [
+      { icon: <GroupIcon />, name: "Site Users", path: "/admin-ifa/site-users" },
+      { icon: <UserCircleIcon />, name: "Settings", path: "/admin-ifa/settings" },
+    ],
+  },
 ];
+
+const COLLAPSED_STORAGE_KEY = "admin-sidebar-collapsed-groups";
+
+function readCollapsed(): string[] {
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(COLLAPSED_STORAGE_KEY) ?? "[]");
+    return Array.isArray(parsed)
+      ? parsed.filter((key): key is string => typeof key === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 const AppSidebar: React.FC = () => {
   const { isExpanded, isMobileOpen, isHovered, setIsHovered } = useSidebar();
   const pathname = usePathname() ?? "";
+  const [collapsed, setCollapsed] = useState<string[]>([]);
+
+  // Read after mount: localStorage doesn't exist while rendering on the server.
+  useEffect(() => {
+    setCollapsed(readCollapsed());
+  }, []);
 
   const isActive = (item: NavItem) =>
     item.exact ? pathname === item.path : pathname.startsWith(item.path);
 
   const showLabels = isExpanded || isHovered || isMobileOpen;
+
+  const toggleGroup = (key: string) => {
+    setCollapsed((current) => {
+      const next = current.includes(key) ? current.filter((k) => k !== key) : [...current, key];
+      try {
+        window.localStorage.setItem(COLLAPSED_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Private mode etc.: the groups just won't be remembered.
+      }
+      return next;
+    });
+  };
+
+  const renderItem = (item: NavItem) => (
+    <li key={item.path}>
+      <Link
+        href={item.path}
+        className={`menu-item group ${
+          isActive(item) ? "menu-item-active" : "menu-item-inactive"
+        } ${!showLabels ? "lg:justify-center" : ""}`}
+      >
+        <span className={isActive(item) ? "menu-item-icon-active" : "menu-item-icon-inactive"}>
+          {item.icon}
+        </span>
+        {showLabels && <span className="menu-item-text">{item.name}</span>}
+      </Link>
+    </li>
+  );
 
   return (
     <aside
@@ -100,39 +188,31 @@ const AppSidebar: React.FC = () => {
         </Link>
       </div>
       <div className="flex flex-col overflow-y-auto duration-300 ease-linear no-scrollbar">
-        <nav className="mb-6">
-          <div className="flex flex-col gap-4">
-            <div>
-              <h2
-                className={`mb-4 text-xs uppercase flex leading-5 text-gray-400 ${
-                  !showLabels ? "lg:justify-center" : "justify-start"
-                }`}
-              >
-                {showLabels ? "Menu" : <HorizontaLDots />}
-              </h2>
-              <ul className="flex flex-col gap-4">
-                {navItems.map((item) => (
-                  <li key={item.path}>
-                    <Link
-                      href={item.path}
-                      className={`menu-item group ${
-                        isActive(item) ? "menu-item-active" : "menu-item-inactive"
-                      } ${!showLabels ? "lg:justify-center" : ""}`}
-                    >
-                      <span
-                        className={
-                          isActive(item) ? "menu-item-icon-active" : "menu-item-icon-inactive"
-                        }
-                      >
-                        {item.icon}
-                      </span>
-                      {showLabels && <span className="menu-item-text">{item.name}</span>}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
+        <nav className="mb-6 flex flex-col gap-2">
+          <ul className="flex flex-col gap-1">{renderItem(dashboardItem)}</ul>
+          {navGroups.map((group) => {
+            // A group holding the current page never stays folded.
+            const holdsActive = group.items.some(isActive);
+            const folded = showLabels && collapsed.includes(group.key) && !holdsActive;
+            return (
+              <div key={group.key} className="border-t border-gray-100 pt-3 dark:border-gray-800">
+                {showLabels && (
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.key)}
+                    aria-expanded={!folded}
+                    className="mb-2 flex w-full items-center justify-between px-3 text-xs font-medium uppercase tracking-wide text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                  >
+                    {group.label}
+                    <ChevronDownIcon
+                      className={`h-4 w-4 transition-transform ${folded ? "-rotate-90" : ""}`}
+                    />
+                  </button>
+                )}
+                {!folded && <ul className="flex flex-col gap-1">{group.items.map(renderItem)}</ul>}
+              </div>
+            );
+          })}
         </nav>
         {showLabels && (
           <Link

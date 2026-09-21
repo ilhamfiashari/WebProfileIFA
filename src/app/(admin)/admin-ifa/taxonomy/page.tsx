@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { TranslationPicker } from "../_shared/TranslationPicker";
 
 type CategoryEntry = {
   id: string;
@@ -52,7 +53,11 @@ const SUGGESTED_TAGS = [
 ];
 
 function formatShortDate(value: string) {
-  return new Date(value).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+  return new Date(value).toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 function slugify(value: string): string {
@@ -221,7 +226,11 @@ export default function TaxonomyPage() {
   };
 
   const deleteCategory = async (category: CategoryEntry) => {
-    if (!window.confirm(`Hapus kategori "${category.name}"? Sub-kategori akan naik jadi kategori utama.`))
+    if (
+      !window.confirm(
+        `Hapus kategori "${category.name}"? Sub-kategori akan naik jadi kategori utama.`,
+      )
+    )
       return;
     try {
       const res = await fetch(`/api/admin/categories/${encodeURIComponent(category.id)}`, {
@@ -261,7 +270,9 @@ export default function TaxonomyPage() {
   const deleteTag = async (tag: TagEntry) => {
     if (!window.confirm(`Hapus tag "${tag.name}"?`)) return;
     try {
-      const res = await fetch(`/api/admin/tags/${encodeURIComponent(tag.id)}`, { method: "DELETE" });
+      const res = await fetch(`/api/admin/tags/${encodeURIComponent(tag.id)}`, {
+        method: "DELETE",
+      });
       if (!res.ok) throw new Error();
       await load();
     } catch {
@@ -289,7 +300,8 @@ export default function TaxonomyPage() {
   const suggestions = SUGGESTED_TAGS.filter((s) => !existingTagNames.has(s.toLowerCase()));
 
   const chipFilteredTags = useMemo(() => {
-    if (tagChipFilter === "Populer") return [...tags].sort((a, b) => b._count.posts - a._count.posts).slice(0, 8);
+    if (tagChipFilter === "Populer")
+      return [...tags].sort((a, b) => b._count.posts - a._count.posts).slice(0, 8);
     if (tagChipFilter === "Belum Dipakai") return tags.filter((t) => t._count.posts === 0);
     return tags;
   }, [tags, tagChipFilter]);
@@ -349,7 +361,9 @@ export default function TaxonomyPage() {
     setCleanupBusy(true);
     try {
       await Promise.all(
-        unusedTags.map((tag) => fetch(`/api/admin/tags/${encodeURIComponent(tag.id)}`, { method: "DELETE" })),
+        unusedTags.map((tag) =>
+          fetch(`/api/admin/tags/${encodeURIComponent(tag.id)}`, { method: "DELETE" }),
+        ),
       );
       await load();
     } catch {
@@ -364,7 +378,9 @@ export default function TaxonomyPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-sm text-gray-400">Posts / Taxonomy</p>
-          <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">Kategori &amp; Tag</h1>
+          <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
+            Kategori &amp; Tag
+          </h1>
         </div>
         <div className="flex items-center gap-2">
           <Button type="button" size="sm" variant="outline" onClick={() => setPreviewOpen(true)}>
@@ -400,7 +416,9 @@ export default function TaxonomyPage() {
           </div>
           <div>
             <p className="text-sm text-gray-500 dark:text-gray-400">Total Kategori</p>
-            <p className="text-xl font-bold text-gray-800 dark:text-white/90">{categories.length}</p>
+            <p className="text-xl font-bold text-gray-800 dark:text-white/90">
+              {categories.length}
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
@@ -467,7 +485,9 @@ export default function TaxonomyPage() {
                       <td className="py-2 pr-3 font-medium text-gray-800 dark:text-white/90">
                         <span style={{ paddingLeft: depth * 20 }}>{category.name}</span>
                       </td>
-                      <td className="py-2 pr-3 text-gray-500 dark:text-gray-400">{category.slug}</td>
+                      <td className="py-2 pr-3 text-gray-500 dark:text-gray-400">
+                        {category.slug}
+                      </td>
                       <td className="py-2 pr-3 text-gray-500 dark:text-gray-400">
                         {category._count.posts}
                       </td>
@@ -571,7 +591,9 @@ export default function TaxonomyPage() {
 
         <div className="flex flex-col gap-6">
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
-            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">Manajemen Tag</h3>
+            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
+              Manajemen Tag
+            </h3>
             <div className="mb-3 flex overflow-hidden rounded-lg border border-gray-200 dark:border-gray-800">
               {(["Semua Tag", "Populer", "Belum Dipakai"] as const).map((tab) => (
                 <button
@@ -584,7 +606,11 @@ export default function TaxonomyPage() {
                       : "text-gray-500 dark:text-gray-400"
                   }`}
                 >
-                  {tab === "Semua Tag" ? `Semua Tag (${tags.length})` : tab === "Belum Dipakai" ? `Belum Dipakai (${unusedTags.length})` : tab}
+                  {tab === "Semua Tag"
+                    ? `Semua Tag (${tags.length})`
+                    : tab === "Belum Dipakai"
+                      ? `Belum Dipakai (${unusedTags.length})`
+                      : tab}
                 </button>
               ))}
             </div>
@@ -603,7 +629,9 @@ export default function TaxonomyPage() {
                 disabled={tagSubmitting}
               />
             </form>
-            <p className="mb-2 text-xs font-medium text-gray-500 dark:text-gray-400">Tag saat ini</p>
+            <p className="mb-2 text-xs font-medium text-gray-500 dark:text-gray-400">
+              Tag saat ini
+            </p>
             <div className="flex flex-wrap gap-2">
               {chipFilteredTags.length === 0 && (
                 <p className="text-sm text-gray-400">Tidak ada tag di kategori ini.</p>
@@ -650,7 +678,9 @@ export default function TaxonomyPage() {
           </div>
 
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
-            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">Daftar Tag</h3>
+            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
+              Daftar Tag
+            </h3>
             <div className="mb-3 flex items-center gap-2">
               <div className="relative flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -754,12 +784,16 @@ export default function TaxonomyPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-lg border border-gray-100 p-3 dark:border-gray-800">
                   <TagIcon className="mb-1.5 h-4 w-4 text-brand-500" />
-                  <p className="text-lg font-bold text-gray-800 dark:text-white/90">{tags.length}</p>
+                  <p className="text-lg font-bold text-gray-800 dark:text-white/90">
+                    {tags.length}
+                  </p>
                   <p className="text-xs text-gray-400">Total Tag</p>
                 </div>
                 <div className="rounded-lg border border-gray-100 p-3 dark:border-gray-800">
                   <FileText className="mb-1.5 h-4 w-4 text-warning-500" />
-                  <p className="text-lg font-bold text-gray-800 dark:text-white/90">{unusedTags.length}</p>
+                  <p className="text-lg font-bold text-gray-800 dark:text-white/90">
+                    {unusedTags.length}
+                  </p>
                   <p className="text-xs text-gray-400">Tag Tidak Dipakai</p>
                 </div>
                 <div className="rounded-lg border border-gray-100 p-3 dark:border-gray-800">
@@ -773,14 +807,18 @@ export default function TaxonomyPage() {
                 </div>
                 <div className="rounded-lg border border-gray-100 p-3 dark:border-gray-800">
                   <Link2 className="mb-1.5 h-4 w-4 text-error-500" />
-                  <p className="text-lg font-bold text-gray-800 dark:text-white/90">{duplicateGroups.length}</p>
+                  <p className="text-lg font-bold text-gray-800 dark:text-white/90">
+                    {duplicateGroups.length}
+                  </p>
                   <p className="text-xs text-gray-400">Tag Duplikat</p>
                 </div>
               </div>
             </div>
 
             <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
-              <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">Tools Tag</h3>
+              <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
+                Tools Tag
+              </h3>
               <div className="flex flex-col gap-2">
                 <button
                   type="button"
@@ -790,7 +828,9 @@ export default function TaxonomyPage() {
                 >
                   <Combine className="h-4 w-4 text-brand-500" />
                   <span>
-                    <span className="block text-sm text-gray-700 dark:text-gray-300">Gabungkan Duplikat</span>
+                    <span className="block text-sm text-gray-700 dark:text-gray-300">
+                      Gabungkan Duplikat
+                    </span>
                     <span className="block text-xs text-gray-400">Satukan tag yang sama</span>
                   </span>
                 </button>
@@ -911,6 +951,11 @@ export default function TaxonomyPage() {
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
+      <TranslationPicker
+        entity="category"
+        title="Category translations"
+        options={categories.map((category) => ({ id: category.id, label: category.name }))}
+      />
     </div>
   );
 }

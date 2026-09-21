@@ -33,4 +33,6 @@ export const DASHBOARD: Record<string, string> = {
   "Belum ada progress tercatat.": "No progress recorded yet.",
   "Catatan Bimbingan": "Supervision Note",
   "Kalender Dosen Pembimbing": "Supervisor's Calendar",
+  Pengumuman: "Announcements",
+  Penting: "Important",
 };

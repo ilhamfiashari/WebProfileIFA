@@ -330,6 +330,23 @@ export function getCertificationAny(token: string, id: string) {
   return adminGet<AdminCertification>(token, `/certifications/admin/${encodeURIComponent(id)}`);
 }
 
+export type AdminAnnouncement = {
+  id: string;
+  title: string;
+  body: string;
+  urgent: boolean;
+  audience: "all" | "selected";
+  status: "sending" | "sent";
+  recipientCount: number;
+  createdAt: string;
+  sentAt: string | null;
+  counts: { sent: number; skipped: number; failed: number; pending: number };
+};
+
+export function listAnnouncements(token: string) {
+  return adminGet<AdminAnnouncement[]>(token, "/announcements").then((r) => r ?? []);
+}
+
 export function listAllThesisStudents(token: string) {
   return adminGet<AdminThesisStudent[]>(token, "/thesis-students").then((r) => r ?? []);
 }

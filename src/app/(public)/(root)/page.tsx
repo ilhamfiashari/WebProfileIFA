@@ -9,6 +9,7 @@ import { getCurrentUser } from "@/lib/userSession";
 import {
   getCertifications,
   getCourses,
+  getFeaturedCourseIds,
   getEducation,
   getMenuVisibility,
   getMyThesisProfile,
@@ -30,6 +31,7 @@ import { siteConfig } from "../_config/site";
 import { getFeaturedBlogs } from "../_lib/blogs";
 import { getStaticPageMetadata } from "../_lib/static-page-metadata";
 import { cn } from "../_lib/utils";
+import { getT } from "@/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const seo = await getStaticPageMetadata("home");
@@ -41,29 +43,31 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-function SectionHeading({ title, description }: { title: string; description: string }) {
+async function SectionHeading({ title, description }: { title: string; description: string }) {
+  const { t } = await getT();
   return (
     <div className="mx-auto flex max-w-232 flex-col items-center space-y-4 text-center">
       <AnimatedText as="h2" className="font-heading text-3xl leading-[1.1] sm:text-3xl md:text-6xl">
-        {title}
+        {t(title)}
       </AnimatedText>
       <AnimatedText
         as="p"
         delay={0.2}
         className="max-w-[85%] leading-normal text-muted-foreground sm:text-lg sm:leading-7"
       >
-        {description}
+        {t(description)}
       </AnimatedText>
     </div>
   );
 }
 
-function ViewAllButton({ href }: { href: string }) {
+async function ViewAllButton({ href }: { href: string }) {
+  const { t } = await getT();
   return (
     <AnimatedText delay={0.4} className="flex justify-center">
       <Link href={href}>
         <Button variant="outline" className="rounded-xl">
-          <Icons.chevronDown className="mr-2 h-4 w-4" /> View All
+          <Icons.chevronDown className="mr-2 h-4 w-4" /> {t("View All")}
         </Button>
       </Link>
     </AnimatedText>
@@ -83,6 +87,7 @@ function currentJakartaMonth() {
 }
 
 export default async function IndexPage() {
+  const { t } = await getT();
   const calendarMonth = currentJakartaMonth();
   const [
     featuredBlogs,
@@ -121,18 +126,29 @@ export default async function IndexPage() {
     .slice()
     .sort((a, b) => b.rating - a.rating)
     .slice(0, 6);
+  // The admin's own picks (Site Settings) win; without any, fall back to the
+  // built-in favourites.
+  const chosenIds = await getFeaturedCourseIds();
+  const chosen = chosenIds
+    .map((id) => courses.find((course) => course.id === id))
+    .filter((course): course is (typeof courses)[number] => Boolean(course));
   const featuredCourseOrder = ["keamanan dalam perangkat lunak", "kriptografi", "keamanan siber"];
   const featuredCoursePriority = new Map(
     featuredCourseOrder.map((courseName, index) => [courseName, index]),
   );
-  const featuredCourses = courses
-    .slice()
-    .sort(
-      (a, b) =>
-        (featuredCoursePriority.get(a.name.trim().toLocaleLowerCase("id-ID")) ?? Number.MAX_VALUE) -
-        (featuredCoursePriority.get(b.name.trim().toLocaleLowerCase("id-ID")) ?? Number.MAX_VALUE),
-    )
-    .slice(0, 3);
+  const featuredCourses =
+    chosen.length > 0
+      ? chosen.slice(0, 3)
+      : courses
+          .slice()
+          .sort(
+            (a, b) =>
+              (featuredCoursePriority.get(a.name.trim().toLocaleLowerCase("id-ID")) ??
+                Number.MAX_VALUE) -
+              (featuredCoursePriority.get(b.name.trim().toLocaleLowerCase("id-ID")) ??
+                Number.MAX_VALUE),
+          )
+          .slice(0, 3);
 
   return (
     <ClientPageWrapper>
@@ -144,7 +160,7 @@ export default async function IndexPage() {
             width={965}
             sizes="100vw"
             className="mb-0 h-auto w-[70%] max-w-md md:mb-2"
-            alt="Ilham Firman Ashari"
+            alt={t("Ilham Firman Ashari")}
             priority
           />
           <AnimatedText
@@ -159,12 +175,13 @@ export default async function IndexPage() {
             delay={0.4}
             className="font-heading text-base sm:text-xl md:text-xl lg:text-2xl"
           >
-            Informatics Lecturer
+            {t("Informatics Lecturer")}
           </AnimatedText>
           <div className="mt-4 max-w-168 text-center">
             <p className="leading-normal text-muted-foreground text-sm sm:text-base">
-              Informatics lecturer at Institut Teknologi Sumatera (ITERA), working on cybersecurity,
-              IoT, and web/mobile development.
+              {t(
+                "Informatics lecturer at Institut Teknologi Sumatera (ITERA), working on cybersecurity, IoT, and web/mobile development.",
+              )}
             </p>
           </div>
 
@@ -174,9 +191,9 @@ export default async function IndexPage() {
                 <Link
                   href="/contact"
                   className={cn(buttonVariants({ size: "lg" }))}
-                  aria-label="Contact Ilham Firman Ashari"
+                  aria-label={t("Contact Ilham Firman Ashari")}
                 >
-                  <Icons.contact className="w-4 h-4 mr-2" /> Contact
+                  <Icons.contact className="w-4 h-4 mr-2" /> {t("Contact")}
                 </Link>
               </AnimatedText>
             )}
@@ -185,9 +202,9 @@ export default async function IndexPage() {
                 <Link
                   href="/projects"
                   className={cn(buttonVariants({ variant: "outline", size: "lg" }))}
-                  aria-label="View projects"
+                  aria-label={t("View projects")}
                 >
-                  <Icons.work className="w-4 h-4 mr-2" /> Projects
+                  <Icons.work className="w-4 h-4 mr-2" /> {t("Projects")}
                 </Link>
               </AnimatedText>
             )}
@@ -247,7 +264,7 @@ export default async function IndexPage() {
           {featuredCourses.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-6 text-center">
               <Icons.course className="h-8 w-8 mb-3 text-muted-foreground" />
-              <p className="text-muted-foreground text-sm">Course list coming soon.</p>
+              <p className="text-muted-foreground text-sm">{t("Course list coming soon.")}</p>
             </div>
           ) : (
             <div className="mx-auto grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -283,7 +300,7 @@ export default async function IndexPage() {
           <AnimatedText delay={0.4} className="flex justify-center">
             <Link href="/calendar">
               <Button variant="outline" className="rounded-xl">
-                <Icons.calendar className="mr-2 h-4 w-4" /> View Calendar
+                <Icons.calendar className="mr-2 h-4 w-4" /> {t("View Calendar")}
               </Button>
             </Link>
           </AnimatedText>
@@ -318,9 +335,9 @@ export default async function IndexPage() {
               <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
                 <Icons.work className="h-6 w-6" />
               </div>
-              <h3 className="text-2xl font-bold text-foreground">Coming Soon</h3>
+              <h3 className="text-2xl font-bold text-foreground">{t("Coming Soon")}</h3>
               <p className="text-muted-foreground">
-                Project details are being prepared and will be available soon.
+                {t("Project details are being prepared and will be available soon.")}
               </p>
             </div>
           </AnimatedSection>
@@ -368,9 +385,9 @@ export default async function IndexPage() {
               <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
                 <Icons.work className="h-6 w-6" />
               </div>
-              <h3 className="text-2xl font-bold text-foreground">Coming Soon</h3>
+              <h3 className="text-2xl font-bold text-foreground">{t("Coming Soon")}</h3>
               <p className="text-muted-foreground">
-                Experience details are being prepared and will be available soon.
+                {t("Experience details are being prepared and will be available soon.")}
               </p>
             </div>
           </AnimatedSection>
@@ -391,7 +408,7 @@ export default async function IndexPage() {
           {certifications.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-6 text-center">
               <Icons.certificate className="h-8 w-8 mb-3 text-muted-foreground" />
-              <p className="text-muted-foreground text-sm">Certifications coming soon.</p>
+              <p className="text-muted-foreground text-sm">{t("Certifications coming soon.")}</p>
             </div>
           ) : (
             <div className="mx-auto grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -426,7 +443,7 @@ export default async function IndexPage() {
           <AnimatedText delay={0.3} className="flex justify-center">
             <Link href="/contact">
               <Button className="rounded-xl">
-                <Icons.contact className="mr-2 h-4 w-4" /> Get in Touch
+                <Icons.contact className="mr-2 h-4 w-4" /> {t("Get in Touch")}
               </Button>
             </Link>
           </AnimatedText>

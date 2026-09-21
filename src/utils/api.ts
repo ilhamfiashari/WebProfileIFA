@@ -1,4 +1,6 @@
 import type { PublicCalendarEvent } from "@/lib/google-calendar";
+import { getLocale } from "@/i18n/server";
+import { fetchTranslations, localizeRecords } from "@/lib/content-i18n";
 import { unstable_rethrow } from "next/navigation";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
@@ -11,12 +13,13 @@ type ApiPost = {
   content: string;
   image: string | null;
   tags: { name: string; slug: string }[];
-  categories: { name: string; slug: string }[];
+  categories: { id?: string; name: string; slug: string }[];
   seoTitle: string | null;
   metaDescription: string | null;
   publishedAt: string | null;
   createdAt: string;
   likeCount?: number;
+  viewCount?: number;
   likedByMe?: boolean;
 };
 
@@ -32,6 +35,7 @@ export type ApiComment = {
 };
 
 type ApiProject = {
+  id: string;
   slug: string;
   title: string;
   summary: string;
@@ -62,6 +66,7 @@ export type Entry = {
     link?: string;
     category?: string;
     likeCount?: number;
+    viewCount?: number;
     likedByMe?: boolean;
   };
 };
@@ -201,6 +206,7 @@ function toPostEntry(post: ApiPost): Entry {
       metaDescription: post.metaDescription || "",
       team: [],
       likeCount: post.likeCount ?? 0,
+      viewCount: post.viewCount ?? 0,
       likedByMe: post.likedByMe ?? false,
     },
   };
@@ -223,15 +229,34 @@ function toProjectEntry(project: ApiProject): Entry {
   };
 }
 
+/** Applies the visitor's language to posts: their own translated text, and the
+ * translated names of their categories. */
+async function localizePosts(posts: ApiPost[]): Promise<ApiPost[]> {
+  const locale = await getLocale();
+  const translated = await localizeRecords("post", posts, locale);
+  if (!translated.some((post) => post.categories.some((category) => category.id)))
+    return translated;
+  const names = await fetchTranslations("category", locale);
+  return translated.map((post) => ({
+    ...post,
+    categories: post.categories.map((category) => ({
+      ...category,
+      name: (category.id && names[category.id]?.name) || category.name,
+    })),
+  }));
+}
+
 export async function getBlogPosts(): Promise<Entry[]> {
   const data = await apiFetch<ApiPost[]>("/posts");
-  return (data || []).map(toPostEntry);
+  return (await localizePosts(data || [])).map(toPostEntry);
 }
 
 export async function getBlogPost(slug: string, viewerEmail?: string): Promise<Entry | null> {
   const query = viewerEmail ? `?viewerEmail=${encodeURIComponent(viewerEmail)}` : "";
   const data = await apiFetch<ApiPost>(`/posts/${slug}${query}`);
-  return data ? toPostEntry(data) : null;
+  if (!data) return null;
+  const [post] = await localizePosts([data]);
+  return toPostEntry(post);
 }
 
 export async function getPostComments(postId: string): Promise<ApiComment[]> {
@@ -241,12 +266,14 @@ export async function getPostComments(postId: string): Promise<ApiComment[]> {
 
 export async function getWorkProjects(): Promise<Entry[]> {
   const data = await apiFetch<ApiProject[]>("/projects");
-  return (data || []).map(toProjectEntry);
+  return (await localizeRecords("project", data || [], await getLocale())).map(toProjectEntry);
 }
 
 export async function getWorkProject(slug: string): Promise<Entry | null> {
   const data = await apiFetch<ApiProject>(`/projects/${slug}`);
-  return data ? toProjectEntry(data) : null;
+  if (!data) return null;
+  const [project] = await localizeRecords("project", [data], await getLocale());
+  return toProjectEntry(project);
 }
 
 function toExperienceEntry(item: ApiExperience): ExperienceEntry {
@@ -267,22 +294,26 @@ function toExperienceEntry(item: ApiExperience): ExperienceEntry {
 
 export async function getEducation(): Promise<EducationEntry[]> {
   const data = await apiFetch<ApiEducation[]>("/education");
-  return data || [];
+  return localizeRecords("education", data || [], await getLocale());
 }
 
 export async function getSkills(): Promise<SkillEntry[]> {
   const data = await apiFetch<ApiSkill[]>("/skills");
-  return data || [];
+  return localizeRecords("skill", data || [], await getLocale());
 }
 
 export async function getExperiences(): Promise<ExperienceEntry[]> {
   const data = await apiFetch<ApiExperience[]>("/experience");
-  return (data || []).map(toExperienceEntry);
+  return (await localizeRecords("experience", data || [], await getLocale())).map(
+    toExperienceEntry,
+  );
 }
 
 export async function getExperienceById(id: string): Promise<ExperienceEntry | null> {
   const data = await apiFetch<ApiExperience>(`/experience/${id}`);
-  return data ? toExperienceEntry(data) : null;
+  if (!data) return null;
+  const [item] = await localizeRecords("experience", [data], await getLocale());
+  return toExperienceEntry(item);
 }
 
 export async function getCourses(): Promise<CourseEntry[]> {
@@ -302,7 +333,7 @@ export async function getCourses(): Promise<CourseEntry[]> {
     "pengenalan prodi teknik informatika",
   ]);
 
-  return (data || [])
+  const courses = (data || [])
     .filter((course) => {
       const normalizedName = course.name.trim().replace(/\s+/g, " ").toLocaleLowerCase("id-ID");
       if (seen.has(normalizedName)) return false;
@@ -317,17 +348,19 @@ export async function getCourses(): Promise<CourseEntry[]> {
           course.classification || (requiredCourseNames.has(normalizedName) ? "Wajib" : "Pilihan"),
       };
     });
+  return localizeRecords("course", courses, await getLocale());
 }
 
 export async function getCourseMaterials(courseId: string): Promise<CourseMaterialEntry[] | null> {
-  return apiFetch<CourseMaterialEntry[]>(
+  const data = await apiFetch<CourseMaterialEntry[]>(
     `/course-materials/course/${encodeURIComponent(courseId)}`,
   );
+  return data ? localizeRecords("courseMaterial", data, await getLocale()) : null;
 }
 
 export async function getCertifications(): Promise<CertificationEntry[]> {
   const data = await apiFetch<ApiCertification[]>("/certifications");
-  return data || [];
+  return localizeRecords("certification", data || [], await getLocale());
 }
 
 function monthBoundary(year: number, month: number) {
@@ -351,6 +384,12 @@ export type ScheduleEventsResult = {
 export async function getMenuVisibility(): Promise<Record<string, boolean>> {
   const data = await apiFetch<Record<string, boolean>>("/site-settings/menu-visibility");
   return data || {};
+}
+
+/** Course ids the admin chose to feature on the home page, in order ([] = not chosen). */
+export async function getFeaturedCourseIds(): Promise<string[]> {
+  const data = await apiFetch<{ ids: string[] }>("/site-settings/featured-courses");
+  return data?.ids ?? [];
 }
 
 /** Which Shiki theme blog code blocks render with — set in Site Settings. */
@@ -495,6 +534,29 @@ export async function getMyThesisProgress(email: string): Promise<MyThesisProgre
     return (await res.json()) as MyThesisProgress[];
   } catch (error) {
     console.error("Failed to fetch thesis progress:", error);
+    return [];
+  }
+}
+
+export type MyAnnouncement = {
+  id: string;
+  title: string;
+  body: string;
+  urgent: boolean;
+  createdAt: string;
+};
+
+/** The supervisor's announcements addressed to this student, newest first. */
+export async function getMyAnnouncements(email: string): Promise<MyAnnouncement[]> {
+  try {
+    const res = await fetch(
+      `${API_URL}/thesis-students/me/announcements?email=${encodeURIComponent(email)}`,
+      { cache: "no-store" },
+    );
+    if (!res.ok) return [];
+    return (await res.json()) as MyAnnouncement[];
+  } catch (error) {
+    console.error("Failed to fetch announcements:", error);
     return [];
   }
 }

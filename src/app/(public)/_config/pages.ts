@@ -1,3 +1,4 @@
+import { msg } from "@/i18n/translate";
 import type { ValidPages } from "./constants";
 
 type PagesConfig = {
@@ -13,93 +14,99 @@ type PagesConfig = {
 
 export const pagesConfig: PagesConfig = {
   home: {
-    title: "Home",
-    description: "Welcome to my portfolio website.",
+    title: msg("Home"),
+    description: msg("Welcome to my portfolio website."),
     metadata: {
-      title: "Home",
-      description: "Ilham Firman Ashari's portfolio website.",
+      title: msg("Home"),
+      description: msg("Ilham Firman Ashari's portfolio website."),
     },
   },
   skills: {
-    title: "Interest",
-    description: "Research and teaching expertise in computer science and informatics.",
+    title: msg("Interest"),
+    description: msg("Research and teaching expertise in computer science and informatics."),
     metadata: {
-      title: "Interest",
-      description:
+      title: msg("Interest"),
+      description: msg(
         "Ilham Firman Ashari's expertise in cybersecurity, cryptography and blockchain, IoT, system design, and software development.",
+      ),
     },
   },
   projects: {
-    title: "Projects",
-    description: "Project showcase coming soon.",
+    title: msg("Projects"),
+    description: msg("Project showcase coming soon."),
     metadata: {
-      title: "Projects",
-      description: "Ilham Firman Ashari's project showcase is coming soon.",
+      title: msg("Projects"),
+      description: msg("Ilham Firman Ashari's project showcase is coming soon."),
     },
   },
   contact: {
-    title: "Contact",
-    description: "Let's connect and explore collaborations.",
+    title: msg("Contact"),
+    description: msg("Let's connect and explore collaborations."),
     metadata: {
-      title: "Contact",
-      description: "Contact Ilham Firman Ashari.",
+      title: msg("Contact"),
+      description: msg("Contact Ilham Firman Ashari."),
     },
   },
   blogs: {
-    title: "Blogs",
-    description: "Writing about software, cybersecurity, and academia.",
+    title: msg("Blogs"),
+    description: msg("Writing about software, cybersecurity, and academia."),
     metadata: {
-      title: "Blogs",
-      description:
+      title: msg("Blogs"),
+      description: msg(
         "Ilham Firman Ashari's blog — thoughts on software, cybersecurity, and academia.",
+      ),
     },
   },
   experience: {
-    title: "Experience",
-    description: "Experience showcase coming soon.",
+    title: msg("Experience"),
+    description: msg("Experience showcase coming soon."),
     metadata: {
-      title: "Experience",
-      description: "Ilham Firman Ashari's experience showcase is coming soon.",
+      title: msg("Experience"),
+      description: msg("Ilham Firman Ashari's experience showcase is coming soon."),
     },
   },
   education: {
-    title: "Education",
-    description: "Academic background and degrees.",
+    title: msg("Education"),
+    description: msg("Academic background and degrees."),
     metadata: {
-      title: "Education",
-      description: "Ilham Firman Ashari's academic background and degrees.",
+      title: msg("Education"),
+      description: msg("Ilham Firman Ashari's academic background and degrees."),
     },
   },
   certifications: {
-    title: "Certifications",
-    description: "Professional certifications and credentials.",
+    title: msg("Certifications"),
+    description: msg("Professional certifications and credentials."),
     metadata: {
-      title: "Certifications",
-      description: "Ilham Firman Ashari's professional certifications and credentials.",
+      title: msg("Certifications"),
+      description: msg("Ilham Firman Ashari's professional certifications and credentials."),
     },
   },
   courses: {
-    title: "Teaching History",
-    description: "Courses taught at Institut Teknologi Sumatera (ITERA).",
+    title: msg("Teaching History"),
+    description: msg("Courses taught at Institut Teknologi Sumatera (ITERA)."),
     metadata: {
-      title: "Teaching History",
-      description: "Courses taught by Ilham Firman Ashari at Institut Teknologi Sumatera (ITERA).",
+      title: msg("Teaching History"),
+      description: msg(
+        "Courses taught by Ilham Firman Ashari at Institut Teknologi Sumatera (ITERA).",
+      ),
     },
   },
   calendar: {
-    title: "Calendar",
-    description: "Monthly professional activities and public schedule.",
+    title: msg("Calendar"),
+    description: msg("Monthly professional activities and public schedule."),
     metadata: {
-      title: "Calendar",
-      description: "Ilham Firman Ashari's monthly professional activities and public schedule.",
+      title: msg("Calendar"),
+      description: msg(
+        "Ilham Firman Ashari's monthly professional activities and public schedule.",
+      ),
     },
   },
   bimbinganSaya: {
-    title: "Progress Bimbingan",
-    description: "Pantau dan catat progress bimbingan tugas akhir kamu.",
+    title: msg("Progress Bimbingan"),
+    description: msg("Pantau dan catat progress bimbingan tugas akhir kamu."),
     metadata: {
-      title: "Progress Bimbingan",
-      description: "Halaman progress bimbingan tugas akhir mahasiswa.",
+      title: msg("Progress Bimbingan"),
+      description: msg("Halaman progress bimbingan tugas akhir mahasiswa."),
     },
   },
 };

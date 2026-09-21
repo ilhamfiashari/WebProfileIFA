@@ -11,6 +11,7 @@ export interface BlogMeta {
   metaDescription?: string;
   coverImage?: string;
   readingTime: number;
+  viewCount: number;
 }
 
 export interface BlogPost extends BlogMeta {
@@ -38,12 +39,15 @@ function toBlogMeta(entry: Entry): BlogMeta {
     metaDescription: entry.metadata.metaDescription || undefined,
     coverImage: entry.metadata.image,
     readingTime: estimateReadingTime(entry.content),
+    viewCount: entry.metadata.viewCount ?? 0,
   };
 }
 
 export async function getAllBlogsMeta(): Promise<BlogMeta[]> {
   const posts = await getBlogPosts();
-  return posts.map(toBlogMeta).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  return posts
+    .map(toBlogMeta)
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 }
 
 export async function getBlogPost(slug: string, viewerEmail?: string): Promise<BlogPost | null> {

@@ -2,7 +2,9 @@ import Image from "next/image";
 
 import { getAdminToken, requireAdminUser } from "@/lib/adminAuth";
 import { getCodeTheme, getMenuVisibility } from "@/lib/adminApi";
+import { getCourses, getFeaturedCourseIds } from "@/utils/api";
 import { CodeThemeCard } from "./CodeThemeCard";
+import { FeaturedCoursesCard } from "./FeaturedCoursesCard";
 import { MenuVisibilityCard } from "./MenuVisibilityCard";
 
 export default async function SiteSettingsPage() {
@@ -10,6 +12,7 @@ export default async function SiteSettingsPage() {
   const token = await getAdminToken();
   const visibility = token ? await getMenuVisibility(token) : {};
   const codeTheme = token ? await getCodeTheme(token) : "github-dark";
+  const [courses, featuredIds] = await Promise.all([getCourses(), getFeaturedCourseIds()]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -29,6 +32,10 @@ export default async function SiteSettingsPage() {
       </div>
 
       <MenuVisibilityCard initial={visibility} />
+      <FeaturedCoursesCard
+        courses={courses.map((course) => ({ id: course.id, name: course.name }))}
+        initial={featuredIds}
+      />
       <CodeThemeCard initial={codeTheme} />
     </div>
   );

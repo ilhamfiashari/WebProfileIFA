@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getAdminToken } from "@/lib/adminAuth";
 import { getProjectAny } from "@/lib/adminApi";
 import { ContentForm } from "../../../_shared/ContentForm";
+import { TranslationEditor } from "../../../_shared/TranslationEditor";
 
 export default async function EditProjectPage({
   params,
@@ -31,6 +32,7 @@ export default async function EditProjectPage({
           published: project.published,
         }}
       />
+      <TranslationEditor entity="project" id={project.id} />
     </div>
   );
 }

@@ -18,6 +18,7 @@ import { ClientPageWrapper } from "../../../../../_components/common/client-page
 import { Icons } from "../../../../../_components/common/icons";
 import { buttonVariants } from "../../../../../_components/ui/button";
 import { cn } from "../../../../../_lib/utils";
+import { getT } from "@/i18n/server";
 
 type MeetingPageProps = {
   params: Promise<{ meeting: string }>;
@@ -36,15 +37,17 @@ export async function generateMetadata({ params }: MeetingPageProps): Promise<Me
   const meetings = await getManagedSoftwareSecurityMeetings();
   const meeting = meetings.find((item) => item.number === Number(meetingParam));
 
-  if (!meeting) return { title: "Materi Tidak Ditemukan" };
+  const { t } = await getT();
+  if (!meeting) return { title: t("Materi Tidak Ditemukan") };
 
   return {
-    title: `Pertemuan ${meeting.number}: ${meeting.title}`,
+    title: t("Pertemuan {n}: {title}", { n: meeting.number, title: meeting.title }),
     description: meeting.overview,
   };
 }
 
 export default async function SoftwareSecurityMeetingPage({ params }: MeetingPageProps) {
+  const { t, locale } = await getT();
   const { meeting: meetingParam } = await params;
   const meetings = await getManagedSoftwareSecurityMeetings();
   const meeting = meetings.find((item) => item.number === Number(meetingParam));
@@ -59,18 +62,18 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
   const entitled = await canDownloadMaterials(user);
   const released = isManagedMeetingReleased(meeting) || canBypassReleaseGate(user);
   const slideAvailable = released && (await slideFileExists(meeting.number));
-  const releaseLabel = formatManagedReleaseAt(meeting);
+  const releaseLabel = formatManagedReleaseAt(meeting, locale);
   const currentPath = `/courses/keamanan-dalam-perangkat-lunak/pertemuan/${meeting.number}`;
   const loginHref = `/api/auth/google/login?redirect_to=${encodeURIComponent(currentPath)}`;
 
   return (
     <ClientPageWrapper>
       <main className="teaching-history-page mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
-        <nav aria-label="Breadcrumb" className="mb-8">
+        <nav aria-label={t("Breadcrumb")} className="mb-8">
           <ol className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
             <li>
               <Link href="/courses" className="transition-colors hover:text-foreground">
-                Teaching History
+                {t("Teaching History")}
               </Link>
             </li>
             <li aria-hidden="true">
@@ -81,14 +84,14 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
                 href="/courses/keamanan-dalam-perangkat-lunak"
                 className="transition-colors hover:text-foreground"
               >
-                Keamanan dalam Perangkat Lunak
+                {t("Keamanan dalam Perangkat Lunak")}
               </Link>
             </li>
             <li aria-hidden="true">
               <Icons.chevronRight className="h-3.5 w-3.5" />
             </li>
             <li className="font-medium text-foreground" aria-current="page">
-              Pertemuan {meeting.number}
+              {t("Pertemuan {n}", { n: meeting.number })}
             </li>
           </ol>
         </nav>
@@ -97,13 +100,13 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
           <header className="rounded-3xl border border-primary/20 bg-linear-to-br from-primary/15 via-background to-background p-6 sm:p-10">
             <div className="mb-4 flex flex-wrap gap-2">
               <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">
-                Pertemuan {meeting.number}
+                {t("Pertemuan {n}", { n: meeting.number })}
               </span>
               <span className="rounded-full border border-border bg-background/70 px-3 py-1 text-xs font-semibold text-muted-foreground">
                 {meeting.phase}
               </span>
               <span className="rounded-full border border-border bg-background/70 px-3 py-1 text-xs font-semibold text-muted-foreground">
-                Deskripsi Pertemuan
+                {t("Deskripsi Pertemuan")}
               </span>
             </div>
             <h1 className="font-heading text-3xl leading-tight sm:text-5xl">{meeting.title}</h1>
@@ -116,7 +119,7 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
                 className={cn(buttonVariants({ size: "lg" }), "gap-2 rounded-xl")}
               >
                 <Icons.download className="h-4 w-4" />
-                Unduh Deskripsi Pertemuan
+                {t("Unduh Deskripsi Pertemuan")}
               </a>
               {!entitled ? (
                 <a
@@ -127,7 +130,9 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
                   )}
                 >
                   <Icons.user className="h-4 w-4 shrink-0" />
-                  {user ? "Ganti Akun untuk Mengakses Materi" : "Login untuk Mengakses Materi"}
+                  {user
+                    ? t("Ganti Akun untuk Mengakses Materi")
+                    : t("Login untuk Mengakses Materi")}
                 </a>
               ) : released && meeting.materialUrl ? (
                 <a
@@ -140,7 +145,7 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
                   )}
                 >
                   <Icons.externalLink className="h-4 w-4" />
-                  Lihat Materi
+                  {t("Lihat Materi")}
                 </a>
               ) : slideAvailable ? (
                 <a
@@ -153,7 +158,7 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
                   )}
                 >
                   <Icons.externalLink className="h-4 w-4" />
-                  Lihat Slide (PDF)
+                  {t("Lihat Slide (PDF)")}
                 </a>
               ) : (
                 <span
@@ -164,7 +169,7 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
                   aria-disabled="true"
                 >
                   <Icons.clock className="h-4 w-4" />
-                  {released ? "Slide Belum Diunggah" : "Slide Terkunci"}
+                  {released ? t("Slide Belum Diunggah") : t("Slide Terkunci")}
                 </span>
               )}
             </div>
@@ -172,20 +177,25 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
               <p className="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
                 <Icons.user className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                 {user
-                  ? `Akun ${user.email} tidak memiliki akses. Gunakan akun @if.itera.ac.id atau @student.itera.ac.id.`
-                  : "Login dengan akun @if.itera.ac.id atau @student.itera.ac.id untuk mengakses materi dan slide."}
+                  ? t(
+                      "Akun {email} tidak memiliki akses. Gunakan akun @if.itera.ac.id atau @student.itera.ac.id.",
+                      { email: user.email },
+                    )
+                  : t(
+                      "Login dengan akun @if.itera.ac.id atau @student.itera.ac.id untuk mengakses materi dan slide.",
+                    )}
               </p>
             )}
             {entitled && !released && (
               <p className="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
                 <Icons.clock className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                Slide PDF pertemuan ini akan terbuka pada {releaseLabel}.
+                {t("Slide PDF pertemuan ini akan terbuka pada {date}.", { date: releaseLabel })}
               </p>
             )}
           </header>
 
           <div className="mt-8 space-y-6">
-            <MaterialSection title="Capaian Pembelajaran">
+            <MaterialSection title={t("Capaian Pembelajaran")}>
               <ul className="space-y-3">
                 {meeting.objectives.map((objective) => (
                   <li key={objective} className="flex gap-3 text-sm leading-relaxed sm:text-base">
@@ -196,7 +206,7 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
               </ul>
             </MaterialSection>
 
-            <MaterialSection title="Materi Inti">
+            <MaterialSection title={t("Materi Inti")}>
               <ol className="grid gap-3 sm:grid-cols-2">
                 {meeting.topics.map((topic, index) => (
                   <li
@@ -211,20 +221,22 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
             </MaterialSection>
 
             <div className="grid gap-6 md:grid-cols-2">
-              <MaterialSection title="Aktivitas Pembelajaran">
+              <MaterialSection title={t("Aktivitas Pembelajaran")}>
                 <p className="leading-relaxed text-muted-foreground">{meeting.activity}</p>
               </MaterialSection>
-              <MaterialSection title="Luaran">
+              <MaterialSection title={t("Luaran")}>
                 <p className="leading-relaxed text-muted-foreground">{meeting.deliverable}</p>
               </MaterialSection>
             </div>
 
             <section className="rounded-2xl border border-primary/25 bg-primary/5 p-5 sm:p-7">
-              <p className="text-sm font-semibold uppercase tracking-wider text-primary">Asesmen</p>
+              <p className="text-sm font-semibold uppercase tracking-wider text-primary">
+                {t("Asesmen")}
+              </p>
               <p className="mt-2 leading-relaxed text-foreground">{meeting.assessment}</p>
             </section>
 
-            <MaterialSection title="Referensi Utama">
+            <MaterialSection title={t("Referensi Utama")}>
               {meeting.readingScope ? (
                 <div className="flex items-start gap-3 rounded-xl border border-border bg-muted/30 p-4">
                   <Icons.course className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
@@ -233,7 +245,7 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
                       {softwareSecurityTextbook.citation}
                     </p>
                     <p className="mt-1 text-muted-foreground">
-                      Bagian yang dibahas: {meeting.readingScope}.
+                      {t("Bagian yang dibahas: {scope}.", { scope: meeting.readingScope })}
                     </p>
                   </div>
                 </div>
@@ -281,7 +293,7 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
               className={cn(buttonVariants({ variant: "outline" }), "gap-2 rounded-lg")}
             >
               <Icons.chevronLeft className="h-4 w-4" />
-              Pertemuan {previousMeeting.number}
+              {t("Pertemuan {n}", { n: previousMeeting.number })}
             </Link>
           ) : (
             <span />
@@ -291,7 +303,7 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
               href={`/courses/keamanan-dalam-perangkat-lunak/pertemuan/${nextMeeting.number}`}
               className={cn(buttonVariants({ variant: "outline" }), "gap-2 rounded-lg")}
             >
-              Pertemuan {nextMeeting.number}
+              {t("Pertemuan {n}", { n: nextMeeting.number })}
               <Icons.chevronRight className="h-4 w-4" />
             </Link>
           ) : (
@@ -299,7 +311,7 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
               href="/courses/keamanan-dalam-perangkat-lunak"
               className={cn(buttonVariants({ variant: "outline" }), "gap-2 rounded-lg")}
             >
-              Kembali ke Semua Materi
+              {t("Kembali ke Semua Materi")}
             </Link>
           )}
         </footer>

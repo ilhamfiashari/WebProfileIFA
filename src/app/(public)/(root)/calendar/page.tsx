@@ -4,13 +4,19 @@ import { getAdminToken, getAdminUser } from "@/lib/adminAuth";
 import { listAllThesisStudents } from "@/lib/adminApi";
 import { getPublicCalendarEvents } from "@/lib/google-calendar";
 import { getCurrentUser } from "@/lib/userSession";
-import { getMyBookings, getMyThesisProfile, getMyThesisProgress, getScheduleEvents } from "@/utils/api";
+import {
+  getMyBookings,
+  getMyThesisProfile,
+  getMyThesisProgress,
+  getScheduleEvents,
+} from "@/utils/api";
 import MonthlyCalendar from "../../_components/calendar/monthly-calendar";
 import { Icons } from "../../_components/common/icons";
 import PageContainer from "../../_components/common/page-container";
 import { pagesConfig } from "../../_config/pages";
 import { assertMenuVisible } from "@/lib/menuGuard";
 import { getStaticPageMetadata } from "../../_lib/static-page-metadata";
+import { getT } from "@/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
   return getStaticPageMetadata("calendar");
@@ -48,6 +54,7 @@ function monthKey(year: number, month: number) {
 }
 
 export default async function CalendarPage({ searchParams }: CalendarPageProps) {
+  const { t } = await getT();
   await assertMenuVisible("calendar");
   const current = currentJakartaMonth();
   const { month: monthParam } = await searchParams;
@@ -102,9 +109,9 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
               <div className="flex items-start gap-3 rounded-xl border border-amber-300/50 bg-amber-100/50 p-4 text-sm text-amber-950 dark:bg-amber-950/20 dark:text-amber-100">
                 <Icons.warning className="mt-0.5 h-4 w-4 shrink-0" />
                 <p>
-                  Daftar aktivitas belum dapat dimuat. Coba muat ulang halaman
+                  {t("Daftar aktivitas belum dapat dimuat. Coba muat ulang halaman")}
                   {calendar.calendarId
-                    ? " — tampilan Google Calendar tetap tersedia sebagai fallback."
+                    ? t(" — tampilan Google Calendar tetap tersedia sebagai fallback.")
                     : "."}
                 </p>
               </div>
@@ -126,8 +133,8 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
             {calendar.calendarId && <GoogleCalendarEmbed calendarId={calendar.calendarId} />}
             {calendar.status === "embed-only" && (
               <p className="text-center text-xs text-muted-foreground">
-                Tambahkan server environment <code>GOOGLE_CALENDAR_API_KEY</code> untuk mengaktifkan
-                daftar aktivitas bulanan khusus website.
+                {t("Tambahkan server environment")} <code>GOOGLE_CALENDAR_API_KEY</code>{" "}
+                {t("untuk mengaktifkan daftar aktivitas bulanan khusus website.")}
               </p>
             )}
           </div>
@@ -137,7 +144,8 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
   );
 }
 
-function GoogleCalendarEmbed({ calendarId }: { calendarId: string }) {
+async function GoogleCalendarEmbed({ calendarId }: { calendarId: string }) {
+  const { t } = await getT();
   const params = new URLSearchParams({
     src: calendarId,
     ctz: "Asia/Jakarta",
@@ -155,7 +163,7 @@ function GoogleCalendarEmbed({ calendarId }: { calendarId: string }) {
         src={`https://calendar.google.com/calendar/embed?${params}`}
         className="h-160 w-full"
         style={{ border: 0 }}
-        title="Google Calendar"
+        title={t("Google Calendar")}
       />
     </div>
   );

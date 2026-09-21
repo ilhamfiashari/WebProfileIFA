@@ -16,6 +16,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
+import { useT } from "@/i18n/client";
 
 const norican = Norican({
   weight: ["400"],
@@ -49,6 +50,7 @@ const navItemVariants = {
 };
 
 export function MainNav({ items, moreItems }: MainNavProps) {
+  const t = useT();
   const segment = useSelectedLayoutSegment();
   const [showMobileMenu, setShowMobileMenu] = React.useState<boolean>(false);
   const pathname = usePathname();
@@ -62,9 +64,15 @@ export function MainNav({ items, moreItems }: MainNavProps) {
 
   return (
     <div className="flex gap-6 md:gap-10">
-      <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}>
+      <motion.div
+        initial={{ opacity: 0, scale: 0.9 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.5 }}
+      >
         <Link href="/" className="hidden items-center space-x-2 md:flex">
-          <span className={cn(norican.className, "text-2xl")}>{siteConfig.authorName}</span>
+          <span className={cn(norican.className, "whitespace-nowrap text-2xl")}>
+            {siteConfig.authorName}
+          </span>
         </Link>
       </motion.div>
       {items?.length ? (
@@ -82,12 +90,12 @@ export function MainNav({ items, moreItems }: MainNavProps) {
               <Link
                 href={item.disabled ? "#" : item.href}
                 className={cn(
-                  "flex items-center text-lg font-medium transition-colors hover:text-foreground/80 sm:text-sm",
+                  "flex items-center whitespace-nowrap text-lg font-medium transition-colors hover:text-foreground/80 sm:text-sm",
                   item.href.startsWith(`/${segment}`) ? "text-foreground" : "text-foreground/60",
                   item.disabled && "cursor-not-allowed opacity-80",
                 )}
               >
-                {item.title}
+                {t(item.title)}
               </Link>
             </motion.div>
           ))}
@@ -107,14 +115,14 @@ export function MainNav({ items, moreItems }: MainNavProps) {
                       isMoreActive ? "text-foreground" : "text-foreground/60",
                     )}
                   >
-                    More
+                    {t("More")}
                     <Icons.chevronDown className="h-3.5 w-3.5" />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   {moreItems.map((item) => (
                     <DropdownMenuItem key={item.href} asChild>
-                      <Link href={item.href}>{item.title}</Link>
+                      <Link href={item.href}>{t(item.title)}</Link>
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>
@@ -130,7 +138,7 @@ export function MainNav({ items, moreItems }: MainNavProps) {
         whileTap={{ scale: 0.95 }}
       >
         {showMobileMenu ? <Icons.close /> : <Icons.menu />}
-        <span className="font-bold">Menu</span>
+        <span className="font-bold">{t("Menu")}</span>
       </motion.button>
       {showMobileMenu && allItems.length > 0 && (
         <MobileNav items={allItems} onClose={() => setShowMobileMenu(false)} />

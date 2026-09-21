@@ -1,14 +1,63 @@
+import type { Locale } from "@/i18n/config";
 import {
   type SoftwareSecurityMeeting,
   softwareSecurityMeetings,
 } from "@/data/software-security-course";
 import {
+  formatReleaseDate,
   formatSoftwareSecurityReleaseAt,
   isSoftwareSecurityMeetingReleased,
 } from "@/data/software-security-schedule";
+import {
+  softwareSecurityMeetingsEn,
+  softwareSecurityPhaseEn,
+} from "@/data/software-security-course.en";
+import { getLocale } from "@/i18n/server";
 import { getCourseMaterials, getCourses } from "@/utils/api";
 
+const TEXT_FIELDS = [
+  "title",
+  "overview",
+  "activity",
+  "deliverable",
+  "assessment",
+  "readingScope",
+] as const;
+const LIST_FIELDS = ["objectives", "topics"] as const;
+
+/**
+ * The built-in plan is written in Indonesian. For English visitors each field
+ * that still holds that original text is swapped for the built-in English text;
+ * anything the admin rewrote or translated in the CMS is left exactly as is.
+ */
+function withBuiltInEnglish(meeting: SoftwareSecurityMeeting): SoftwareSecurityMeeting {
+  const original = softwareSecurityMeetings.find((item) => item.number === meeting.number);
+  const english = softwareSecurityMeetingsEn[meeting.number];
+  if (!original || !english) return meeting;
+
+  const result: SoftwareSecurityMeeting = { ...meeting };
+  for (const field of TEXT_FIELDS) {
+    const translated = english[field];
+    if (translated && meeting[field] === original[field]) result[field] = translated;
+  }
+  for (const field of LIST_FIELDS) {
+    if (JSON.stringify(meeting[field]) === JSON.stringify(original[field])) {
+      result[field] = english[field];
+    }
+  }
+  result.phase = softwareSecurityPhaseEn[meeting.phase] ?? meeting.phase;
+  return result;
+}
+
+async function localizeMeetings(meetings: SoftwareSecurityMeeting[]) {
+  return (await getLocale()) === "en" ? meetings.map(withBuiltInEnglish) : meetings;
+}
+
 export async function getManagedSoftwareSecurityMeetings(): Promise<SoftwareSecurityMeeting[]> {
+  return localizeMeetings(await loadManagedMeetings());
+}
+
+async function loadManagedMeetings(): Promise<SoftwareSecurityMeeting[]> {
   const courses = await getCourses();
   const course = courses.find(
     (item) => item.name.trim().toLocaleLowerCase("id-ID") === "keamanan dalam perangkat lunak",
@@ -61,11 +110,7 @@ export function isManagedMeetingReleased(meeting: SoftwareSecurityMeeting, now =
   return new Date(meeting.releaseAt).getTime() <= now.getTime();
 }
 
-export function formatManagedReleaseAt(meeting: SoftwareSecurityMeeting) {
-  if (!meeting.releaseAt) return formatSoftwareSecurityReleaseAt(meeting.number);
-  return `${new Intl.DateTimeFormat("id-ID", {
-    timeZone: "Asia/Jakarta",
-    dateStyle: "full",
-    timeStyle: "short",
-  }).format(new Date(meeting.releaseAt))} WIB`;
+export function formatManagedReleaseAt(meeting: SoftwareSecurityMeeting, locale: Locale = "id") {
+  if (!meeting.releaseAt) return formatSoftwareSecurityReleaseAt(meeting.number, locale);
+  return formatReleaseDate(new Date(meeting.releaseAt), locale);
 }

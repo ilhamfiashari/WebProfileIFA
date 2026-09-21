@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import { Icons } from "./icons";
+import { useT } from "@/i18n/client";
 
 type CurrentUser = {
   email: string;
@@ -26,6 +27,7 @@ type CurrentUser = {
 } | null;
 
 export function UserAuthMenu() {
+  const t = useT();
   const pathname = usePathname();
   const router = useRouter();
   const [user, setUser] = React.useState<CurrentUser>(null);
@@ -51,7 +53,7 @@ export function UserAuthMenu() {
   }, []);
 
   const handleLogout = async () => {
-    if (!window.confirm("Log out of your account?")) return;
+    if (!window.confirm(t("Log out of your account?"))) return;
 
     setLoggingOut(true);
     try {
@@ -75,7 +77,7 @@ export function UserAuthMenu() {
         className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-2 rounded-lg")}
       >
         <Icons.gmail className="h-4 w-4" />
-        Login
+        {t("Login")}
       </a>
     );
   }
@@ -94,7 +96,7 @@ export function UserAuthMenu() {
             "hidden rounded-lg md:inline-flex",
           )}
         >
-          Dashboard Admin
+          {t("Dashboard Admin")}
         </Link>
       )}
       {user.isThesisStudent && (
@@ -105,7 +107,7 @@ export function UserAuthMenu() {
             "hidden rounded-lg md:inline-flex",
           )}
         >
-          Dashboard Mahasiswa
+          {t("Dashboard Mahasiswa")}
         </Link>
       )}
       <DropdownMenu>
@@ -124,22 +126,22 @@ export function UserAuthMenu() {
           </DropdownMenuLabel>
           {!user.canDownloadMaterials && (
             <DropdownMenuLabel className="max-w-64 whitespace-normal text-xs font-normal text-muted-foreground">
-              Gunakan akun @if.itera.ac.id atau @student.itera.ac.id untuk mengunduh materi.
+              {t("Gunakan akun @if.itera.ac.id atau @student.itera.ac.id untuk mengunduh materi.")}
             </DropdownMenuLabel>
           )}
           <DropdownMenuSeparator />
           {user.isSiteOwner && (
             <DropdownMenuItem asChild className="md:hidden">
-              <Link href="/admin-ifa">Dashboard Admin</Link>
+              <Link href="/admin-ifa">{t("Dashboard Admin")}</Link>
             </DropdownMenuItem>
           )}
           {user.isThesisStudent && (
             <DropdownMenuItem asChild className="md:hidden">
-              <Link href="/dashboard-mahasiswa">Dashboard Mahasiswa</Link>
+              <Link href="/dashboard-mahasiswa">{t("Dashboard Mahasiswa")}</Link>
             </DropdownMenuItem>
           )}
           <DropdownMenuItem onSelect={handleLogout} disabled={loggingOut}>
-            {loggingOut ? "Logging out..." : "Logout"}
+            {loggingOut ? t("Logging out...") : t("Logout")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

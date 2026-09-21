@@ -1,56 +1,57 @@
+import { msg } from "@/i18n/translate";
 // `key` must match the backend's MENU_KEYS (site-settings/menu-keys.ts) —
 // it's what admin's menu-visibility toggle and each guarded page key off of.
 export const routesConfig = {
   mainNav: [
     {
-      title: "Education",
+      title: msg("Education"),
       href: "/education",
       key: "education",
     },
     {
-      title: "Course",
+      title: msg("Course"),
       href: "/courses",
       key: "courses",
     },
     {
-      title: "Calendar",
+      title: msg("Calendar"),
       href: "/calendar",
       key: "calendar",
     },
     {
-      title: "Supervision Monitoring",
+      title: msg("Supervision Monitoring"),
       href: "/dashboard-mahasiswa",
       key: "supervision",
     },
     {
-      title: "Interest",
+      title: msg("Interest"),
       href: "/skills",
       key: "skills",
     },
     {
-      title: "Projects",
+      title: msg("Projects"),
       href: "/projects",
       key: "projects",
     },
     {
-      title: "Blogs",
+      title: msg("Blogs"),
       href: "/blogs",
       key: "blogs",
     },
     {
-      title: "Contact",
+      title: msg("Contact"),
       href: "/contact",
       key: "contact",
     },
   ],
   moreNav: [
     {
-      title: "Experience",
+      title: msg("Experience"),
       href: "/experience",
       key: "experience",
     },
     {
-      title: "Certifications",
+      title: msg("Certifications"),
       href: "/certifications",
       key: "certifications",
     },

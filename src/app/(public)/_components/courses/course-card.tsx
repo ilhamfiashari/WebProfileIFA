@@ -1,11 +1,15 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 
 import type { CourseEntry } from "@/utils/api";
 import { Icons } from "../common/icons";
 import { buttonVariants } from "../ui/button";
+import { useT } from "@/i18n/client";
 
 export default function CourseCard({ course }: { course: CourseEntry }) {
+  const t = useT();
   const classification = course.classification === "Wajib" ? "Wajib" : "Pilihan";
   const hasMaterials = Boolean(course.hasMaterials);
 
@@ -15,7 +19,7 @@ export default function CourseCard({ course }: { course: CourseEntry }) {
         {course.image ? (
           <Image
             src={course.image}
-            alt={`Illustration for ${course.name}`}
+            alt={t("Illustration for {name}", { name: course.name })}
             fill
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
             className="object-cover transition-transform duration-500 group-hover:scale-105"
@@ -35,7 +39,7 @@ export default function CourseCard({ course }: { course: CourseEntry }) {
               : "border border-border text-muted-foreground"
           }`}
         >
-          MK {classification}
+          {course.classification === "Wajib" ? t("MK Wajib") : t("MK Pilihan")}
         </span>
 
         <h3 className="text-lg font-bold leading-snug text-foreground">{course.name}</h3>
@@ -61,7 +65,7 @@ export default function CourseCard({ course }: { course: CourseEntry }) {
             className={buttonVariants({ className: "mt-1 w-full gap-2 rounded-lg" })}
           >
             <Icons.course className="h-4 w-4" />
-            Lihat Materi
+            {t("Lihat Materi")}
           </Link>
         )}
       </div>

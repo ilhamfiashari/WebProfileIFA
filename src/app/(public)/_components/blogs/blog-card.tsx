@@ -1,15 +1,21 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 
 import { Icons } from "../common/icons";
 import { BlogMeta } from "../../_lib/blogs";
+import { intlTag } from "@/i18n/config";
+import { useLocale, useT } from "@/i18n/client";
 
 interface BlogCardProps {
   blog: BlogMeta;
 }
 
 export default function BlogCard({ blog }: BlogCardProps) {
-  const formattedDate = new Date(blog.date).toLocaleDateString("en-US", {
+  const t = useT();
+  const locale = useLocale();
+  const formattedDate = new Date(blog.date).toLocaleDateString(intlTag(locale), {
     month: "long",
     day: "numeric",
     year: "numeric",
@@ -36,7 +42,7 @@ export default function BlogCard({ blog }: BlogCardProps) {
         )}
 
         <div className="p-5 flex flex-col grow gap-3">
-          <div className="flex flex-wrap gap-1.5" aria-label="Tags">
+          <div className="flex flex-wrap gap-1.5" aria-label={t("Tags")}>
             {blog.tags.slice(0, 3).map((tag) => (
               <span
                 key={tag}
@@ -56,7 +62,7 @@ export default function BlogCard({ blog }: BlogCardProps) {
           </p>
 
           <div className="flex items-center justify-between pt-2 border-t border-border mt-auto">
-            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
               <time dateTime={isoDate} className="flex items-center gap-1">
                 <Icons.calendar className="w-3.5 h-3.5" />
                 {formattedDate}
@@ -64,15 +70,19 @@ export default function BlogCard({ blog }: BlogCardProps) {
               {blog.readingTime && (
                 <span className="flex items-center gap-1">
                   <Icons.clock className="w-3.5 h-3.5" />
-                  {blog.readingTime} min read
+                  {t("{n} min read", { n: blog.readingTime })}
                 </span>
               )}
+              <span className="flex items-center gap-1">
+                <Icons.eye className="w-3.5 h-3.5" />
+                {t("{n} views", { n: blog.viewCount.toLocaleString(intlTag(locale)) })}
+              </span>
             </div>
             <span
               className="inline-flex items-center gap-0.5 text-xs font-medium text-muted-foreground group-hover:text-primary transition-colors duration-200"
               aria-hidden="true"
             >
-              Read
+              {t("Read")}
               <Icons.chevronRight className="w-3 h-3 transition-transform duration-200 group-hover:translate-x-0.5" />
             </span>
           </div>

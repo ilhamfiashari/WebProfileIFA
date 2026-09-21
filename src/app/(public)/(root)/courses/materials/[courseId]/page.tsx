@@ -6,6 +6,7 @@ import { Icons } from "../../../../_components/common/icons";
 import { buttonVariants } from "../../../../_components/ui/button";
 import { cn } from "../../../../_lib/utils";
 import { getCourseMaterials, getCourses } from "@/utils/api";
+import { getT } from "@/i18n/server";
 
 export const revalidate = 60;
 
@@ -14,6 +15,7 @@ export default async function CourseMaterialsPublicPage({
 }: {
   params: Promise<{ courseId: string }>;
 }) {
+  const { t } = await getT();
   const { courseId } = await params;
   const [courses, materials] = await Promise.all([getCourses(), getCourseMaterials(courseId)]);
   const course = courses.find((item) => item.id === courseId);
@@ -23,11 +25,11 @@ export default async function CourseMaterialsPublicPage({
     <ClientPageWrapper>
       <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
         <Link href="/courses" className="text-sm font-medium text-primary hover:underline">
-          ← Kembali ke Teaching History
+          {t("← Kembali ke Teaching History")}
         </Link>
         <header className="mt-6 rounded-3xl border border-primary/20 bg-linear-to-br from-primary/15 via-background to-background p-6 sm:p-10">
           <p className="text-sm font-semibold uppercase tracking-wider text-primary">
-            Materi Kuliah
+            {t("Materi Kuliah")}
           </p>
           <h1 className="mt-2 font-heading text-3xl sm:text-5xl">{course.name}</h1>
           {course.description && (
@@ -43,7 +45,7 @@ export default async function CourseMaterialsPublicPage({
             return (
               <article key={material.id} className="rounded-2xl border border-border p-5 sm:p-6">
                 <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-                  Pertemuan {material.meetingNumber}
+                  {t("Pertemuan {n}", { n: material.meetingNumber })}
                   {material.phase ? ` · ${material.phase}` : ""}
                 </p>
                 <h2 className="mt-2 text-xl font-bold">{material.title}</h2>
@@ -61,7 +63,7 @@ export default async function CourseMaterialsPublicPage({
                   ) : (
                     <Icons.clock className="h-4 w-4" />
                   )}
-                  {released ? "Lihat Materi" : "Lihat Deskripsi"}
+                  {released ? t("Lihat Materi") : t("Lihat Deskripsi")}
                 </Link>
               </article>
             );

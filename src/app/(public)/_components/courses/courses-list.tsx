@@ -6,6 +6,7 @@ import type { CourseEntry } from "@/utils/api";
 import { AnimatedSection } from "../common/animated-section";
 import { Icons } from "../common/icons";
 import CourseCard from "./course-card";
+import { useT } from "@/i18n/client";
 
 type SortOption =
   | "default"
@@ -21,6 +22,7 @@ function hasMaterials(course: CourseEntry) {
 }
 
 export default function CoursesList({ courses }: { courses: CourseEntry[] }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<SortOption>("default");
   const normalizedQuery = query.trim().toLocaleLowerCase("id-ID");
@@ -62,8 +64,8 @@ export default function CoursesList({ courses }: { courses: CourseEntry[] }) {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-center">
         <Icons.course className="mb-4 h-10 w-10 text-muted-foreground" />
-        <h3 className="mb-2 text-xl font-semibold text-foreground">No courses listed yet</h3>
-        <p className="text-sm text-muted-foreground">Check back soon.</p>
+        <h3 className="mb-2 text-xl font-semibold text-foreground">{t("No courses listed yet")}</h3>
+        <p className="text-sm text-muted-foreground">{t("Check back soon.")}</p>
       </div>
     );
   }
@@ -74,7 +76,7 @@ export default function CoursesList({ courses }: { courses: CourseEntry[] }) {
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_15rem]">
           <div>
             <label htmlFor="course-search" className="sr-only">
-              Cari mata kuliah
+              {t("Cari mata kuliah")}
             </label>
             <div className="relative">
               <Icons.search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
@@ -84,7 +86,7 @@ export default function CoursesList({ courses }: { courses: CourseEntry[] }) {
                 role="searchbox"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Cari mata kuliah..."
+                placeholder={t("Cari mata kuliah...")}
                 className="h-12 w-full rounded-xl border border-border bg-background pl-12 pr-12 text-sm text-foreground shadow-sm outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
               {query && (
@@ -92,7 +94,7 @@ export default function CoursesList({ courses }: { courses: CourseEntry[] }) {
                   type="button"
                   onClick={() => setQuery("")}
                   className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  aria-label="Hapus pencarian"
+                  aria-label={t("Hapus pencarian")}
                 >
                   <Icons.close className="h-4 w-4" />
                 </button>
@@ -101,7 +103,7 @@ export default function CoursesList({ courses }: { courses: CourseEntry[] }) {
           </div>
           <div>
             <label htmlFor="course-sort" className="sr-only">
-              Urutkan mata kuliah
+              {t("Urutkan mata kuliah")}
             </label>
             <select
               id="course-sort"
@@ -109,18 +111,18 @@ export default function CoursesList({ courses }: { courses: CourseEntry[] }) {
               onChange={(event) => setSortBy(event.target.value as SortOption)}
               className="h-12 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground shadow-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
             >
-              <option value="default">Urutan utama</option>
-              <option value="name-asc">Nama A–Z</option>
-              <option value="name-desc">Nama Z–A</option>
-              <option value="materials-first">Ada materi dahulu</option>
-              <option value="no-materials-first">Belum ada materi dahulu</option>
-              <option value="required-first">MK Wajib dahulu</option>
-              <option value="elective-first">MK Pilihan dahulu</option>
+              <option value="default">{t("Urutan utama")}</option>
+              <option value="name-asc">{t("Nama A–Z")}</option>
+              <option value="name-desc">{t("Nama Z–A")}</option>
+              <option value="materials-first">{t("Ada materi dahulu")}</option>
+              <option value="no-materials-first">{t("Belum ada materi dahulu")}</option>
+              <option value="required-first">{t("MK Wajib dahulu")}</option>
+              <option value="elective-first">{t("MK Pilihan dahulu")}</option>
             </select>
           </div>
         </div>
         <p className="mt-2 text-center text-xs text-muted-foreground" aria-live="polite">
-          {visibleCourses.length} mata kuliah ditemukan
+          {t("{count} mata kuliah ditemukan", { count: visibleCourses.length })}
         </p>
       </div>
 
@@ -140,10 +142,10 @@ export default function CoursesList({ courses }: { courses: CourseEntry[] }) {
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border py-20 text-center">
           <Icons.search className="mb-4 h-10 w-10 text-muted-foreground" />
           <h3 className="mb-2 text-lg font-semibold text-foreground">
-            Mata kuliah tidak ditemukan
+            {t("Mata kuliah tidak ditemukan")}
           </h3>
           <p className="max-w-md px-6 text-sm text-muted-foreground">
-            Coba gunakan nama atau kata kunci mata kuliah yang berbeda.
+            {t("Coba gunakan nama atau kata kunci mata kuliah yang berbeda.")}
           </p>
         </div>
       )}

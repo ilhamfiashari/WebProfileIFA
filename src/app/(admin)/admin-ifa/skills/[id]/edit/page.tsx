@@ -2,6 +2,7 @@ import { getSkillAny } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
 import { notFound, redirect } from "next/navigation";
 import { SkillForm } from "../../SkillForm";
+import { TranslationEditor } from "../../../_shared/TranslationEditor";
 
 export default async function EditSkillPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -27,6 +28,7 @@ export default async function EditSkillPage({ params }: { params: Promise<{ id: 
           published: item.published,
         }}
       />
+      <TranslationEditor entity="skill" id={item.id} />
     </div>
   );
 }

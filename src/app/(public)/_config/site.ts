@@ -1,9 +1,11 @@
+import { msg } from "@/i18n/translate";
 export const siteConfig = {
-  name: "Ilham Firman Ashari — Informatics Lecturer",
+  name: msg("Ilham Firman Ashari — Informatics Lecturer"),
   authorName: "Ilham Firman Ashari",
   username: "ilhamfiashari",
-  description:
+  description: msg(
     "Ilham Firman Ashari — Informatics lecturer at Institut Teknologi Sumatera (ITERA), working on cybersecurity, IoT, and web/mobile development. Explore his writing and academic profile.",
+  ),
   url: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3001",
   links: {
     github: "https://github.com/ilhamfiashari",

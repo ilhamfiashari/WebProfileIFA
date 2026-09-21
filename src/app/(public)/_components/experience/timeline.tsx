@@ -8,14 +8,15 @@ import { AnimatedSection } from "../common/animated-section";
 import { Icons } from "../common/icons";
 import { Button } from "../ui/button";
 import type { ExperienceEntry } from "@/utils/api";
+import { useT } from "@/i18n/client";
 
 const getYearFromDate = (date: string): string => {
   return new Date(date).getFullYear().toString();
 };
 
-const getDurationText = (startDate: string, endDate: string | "Present"): string => {
+const getDurationText = (startDate: string, endDate: string, presentLabel: string): string => {
   const startYear = getYearFromDate(startDate);
-  const endYear = endDate === "Present" ? "Present" : getYearFromDate(endDate);
+  const endYear = endDate === "Present" ? presentLabel : getYearFromDate(endDate);
   return `${startYear} - ${endYear}`;
 };
 
@@ -24,6 +25,7 @@ interface TimelineProps {
 }
 
 const Timeline: React.FC<TimelineProps> = ({ experiences }) => {
+  const t = useT();
   const sortedExperiences = [...experiences].sort((a, b) => {
     const dateA = a.endDate === "Present" ? new Date() : new Date(a.endDate);
     const dateB = b.endDate === "Present" ? new Date() : new Date(b.endDate);
@@ -54,7 +56,7 @@ const Timeline: React.FC<TimelineProps> = ({ experiences }) => {
                       {experience.position}
                     </h3>
                     <span className="inline-flex items-center px-3 py-1 rounded-full text-xs sm:text-sm font-medium bg-primary/10 text-primary border border-primary/20 w-fit">
-                      {getDurationText(experience.startDate, experience.endDate)}
+                      {getDurationText(experience.startDate, experience.endDate, t("Present"))}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 mb-1">
@@ -80,7 +82,7 @@ const Timeline: React.FC<TimelineProps> = ({ experiences }) => {
               </div>
               <Button variant="outline" size="sm" className="rounded-lg w-full sm:w-auto" asChild>
                 <Link href={`/experience/${experience.id}`}>
-                  View Details
+                  {t("View Details")}
                   <Icons.chevronRight className="ml-2 h-4 w-4" />
                 </Link>
               </Button>

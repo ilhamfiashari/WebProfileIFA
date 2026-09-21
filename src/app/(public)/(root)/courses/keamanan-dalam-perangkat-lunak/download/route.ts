@@ -2,8 +2,10 @@ import { getManagedSoftwareSecurityMeetings } from "@/lib/managed-software-secur
 import { buildSoftwareSecurityCourseHtml } from "@/lib/software-security-html";
 import { canDownloadMaterials, getCurrentUser } from "@/lib/userSession";
 import type { NextRequest } from "next/server";
+import { getT } from "@/i18n/server";
 
 export async function GET(request: NextRequest) {
+  const { t, locale } = await getT();
   const user = await getCurrentUser();
   if (!user) {
     const loginUrl = new URL("/api/auth/google/login", request.url);
@@ -15,13 +17,13 @@ export async function GET(request: NextRequest) {
   }
   if (!(await canDownloadMaterials(user))) {
     return new Response(
-      "Materi hanya dapat diunduh dengan akun @if.itera.ac.id atau @student.itera.ac.id.",
+      t("Materi hanya dapat diunduh dengan akun @if.itera.ac.id atau @student.itera.ac.id."),
       { status: 403 },
     );
   }
 
   const meetings = await getManagedSoftwareSecurityMeetings();
-  return new Response(buildSoftwareSecurityCourseHtml(meetings), {
+  return new Response(buildSoftwareSecurityCourseHtml(meetings, locale), {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Content-Disposition":

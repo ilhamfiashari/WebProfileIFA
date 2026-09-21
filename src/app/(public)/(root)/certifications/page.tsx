@@ -7,12 +7,14 @@ import { pagesConfig } from "../../_config/pages";
 import { getCertifications } from "@/utils/api";
 import { assertMenuVisible } from "@/lib/menuGuard";
 import { getStaticPageMetadata } from "../../_lib/static-page-metadata";
+import { getT } from "@/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
   return getStaticPageMetadata("certifications");
 }
 
 export default async function CertificationsPage() {
+  const { t } = await getT();
   await assertMenuVisible("certifications");
   const certifications = await getCertifications();
 
@@ -24,8 +26,10 @@ export default async function CertificationsPage() {
       {certifications.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-24 text-center">
           <Icons.certificate className="h-10 w-10 mb-4 text-muted-foreground" />
-          <h3 className="text-xl font-semibold text-foreground mb-2">No certifications yet</h3>
-          <p className="text-muted-foreground text-sm">Check back soon.</p>
+          <h3 className="text-xl font-semibold text-foreground mb-2">
+            {t("No certifications yet")}
+          </h3>
+          <p className="text-muted-foreground text-sm">{t("Check back soon.")}</p>
         </div>
       ) : (
         <div className="mx-auto grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -44,7 +48,7 @@ export default async function CertificationsPage() {
                     rel="noopener noreferrer"
                     className="mt-auto inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
                   >
-                    View credential
+                    {t("View credential")}
                     <Icons.externalLink className="h-3.5 w-3.5" />
                   </a>
                 )}

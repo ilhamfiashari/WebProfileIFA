@@ -2,12 +2,14 @@ import { getManagedSoftwareSecurityMeetings } from "@/lib/managed-software-secur
 import { buildSoftwareSecurityMeetingHtml } from "@/lib/software-security-html";
 import { canDownloadMaterials, getCurrentUser } from "@/lib/userSession";
 import type { NextRequest } from "next/server";
+import { getT } from "@/i18n/server";
 
 type DownloadRouteContext = {
   params: Promise<{ meeting: string }>;
 };
 
 export async function GET(request: NextRequest, { params }: DownloadRouteContext) {
+  const { t, locale } = await getT();
   const user = await getCurrentUser();
   if (!user) {
     const loginUrl = new URL("/api/auth/google/login", request.url);
@@ -19,7 +21,7 @@ export async function GET(request: NextRequest, { params }: DownloadRouteContext
   }
   if (!(await canDownloadMaterials(user))) {
     return new Response(
-      "Materi hanya dapat diunduh dengan akun @if.itera.ac.id atau @student.itera.ac.id.",
+      t("Materi hanya dapat diunduh dengan akun @if.itera.ac.id atau @student.itera.ac.id."),
       { status: 403 },
     );
   }
@@ -29,12 +31,12 @@ export async function GET(request: NextRequest, { params }: DownloadRouteContext
   const meeting = meetings.find((item) => item.number === Number(meetingParam));
 
   if (!meeting) {
-    return new Response("Materi tidak ditemukan.", { status: 404 });
+    return new Response(t("Materi tidak ditemukan."), { status: 404 });
   }
 
   const meetingNumber = String(meeting.number).padStart(2, "0");
 
-  return new Response(buildSoftwareSecurityMeetingHtml(meeting), {
+  return new Response(buildSoftwareSecurityMeetingHtml(meeting, locale), {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Content-Disposition": `attachment; filename="keamanan-perangkat-lunak-pertemuan-${meetingNumber}.html"`,

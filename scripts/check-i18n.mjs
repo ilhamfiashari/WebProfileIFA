@@ -30,9 +30,10 @@ function loadDictionary() {
     new Function("exports", "require", "module", outputText)(mod.exports, localRequire, mod);
     return mod.exports;
   };
-  return load(join(dir, "index.ts")).EN;
+  const exports = load(join(dir, "index.ts"));
+  return { EN: exports.EN, ID: exports.ID };
 }
-const EN = loadDictionary();
+const { EN, ID } = loadDictionary();
 
 const normalise = (text) => text.replace(/\$\{[^}]*\}|\{\w+\}/g, "{}");
 const normalisedKeys = new Set(Object.keys(EN).map(normalise));
@@ -89,7 +90,7 @@ function isNonVisible(node) {
 }
 
 // Calls whose string arguments end up on screen.
-const VISIBLE_CALLS = /(?:^|\.)(setError|setNotice|setMessage|setSuccess|setStatusMessage|alert|confirm|prompt|Error|AccountApiError)$/;
+const VISIBLE_CALLS = /(?:^|\.)(set\w*(Error|Notice|Message|Success|Status|Feedback)\w*|alert|confirm|prompt|Error|AccountApiError)$/;
 const VISIBLE_PROPS = /^(label|title|description|message|placeholder|hint|text|heading|caption|name|emptyText|helper)$/;
 const NEVER_VISIBLE_PROPS = /^(className|href|src|type|id|kind|method|headers|Content-Type|accent|dot|badge|icon|key|timeZone|weekday|month|year|day|hour|minute|dateStyle|timeStyle|sameSite|path|cache|credentials|mode|rel|target|role|variant|size|status|category|state|pill|tone|value|name|autoComplete|inputMode|htmlFor|for|action|width|height|style|color|bg|border)$/;
 
@@ -127,13 +128,13 @@ function isVisibleLiteral(node) {
   return null; // undecided
 }
 
-function scanUi(file) {
+function scanUi(file, dict = EN, publicMode = false) {
   const source = readFileSync(file, "utf8");
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const rel = relative(root, file);
   const checkKey = (text) => {
     usedKeys.add(text);
-    if (!(text in EN)) problems.missing.push(`${rel}: "${text}"`);
+    if (!(text in dict) && !ALLOW.has(text)) problems.missing.push(`${rel}: "${text}"`);
   };
   const visit = (node) => {
     if (isTCall(node) || (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "msg")) {
@@ -163,7 +164,11 @@ function scanUi(file) {
       if (text.length > 1 && /[A-Za-zÀ-ÿ]/.test(text) && !ALLOW.has(text)) {
         const visible = isVisibleLiteral(node);
         const codeish = /^[a-z0-9_\-/:.[\]#@$%&?=, ]+$/.test(text) || /^[A-Z_]+$/.test(text);
-        const flagged = visible === true ? !codeish || INDONESIAN.test(text) : visible === null ? INDONESIAN.test(text) && !codeish : false;
+        // The public site is written in English, so an undecided literal is
+        // suspicious when it reads like a sentence rather than an identifier.
+        const sentence = /^[A-Z][A-Za-z'’,.\- ]* [A-Za-z'’,.\- ]+/.test(text) && !codeish;
+        const undecided = publicMode ? sentence || (INDONESIAN.test(text) && !codeish) : INDONESIAN.test(text) && !codeish;
+        const flagged = visible === true ? !codeish || INDONESIAN.test(text) : visible === null ? undecided : false;
         if (flagged) {
           problems.raw.push(`${rel}:${sf.getLineAndCharacterOfPosition(node.getStart()).line + 1}: literal "${text}"`);
         }
@@ -217,6 +222,32 @@ for (const entry of uiDirs) {
   const full = join(root, entry);
   if (!existsSync(full)) continue;
   for (const file of statSync(full).isDirectory() ? walk(full) : [full]) scanUi(file);
+}
+
+// Public site: mostly English source text (Indonesian dictionary), with some
+// Indonesian-language pages (course materials), so either dictionary counts.
+const publicDirs = [
+  "src/app/(public)/(root)",
+  "src/app/(public)/layout.tsx",
+  "src/app/(public)/not-found.tsx",
+  "src/app/not-found.tsx",
+  "src/app/(public)/_components",
+  "src/app/(public)/_config",
+  "src/lib/software-security-html.ts",
+];
+const dashboardPrefixes = [
+  "src/app/(public)/_components/calendar",
+  "src/app/(public)/_components/common/mfa-challenge.tsx",
+  "src/app/(public)/_components/common/locale-switcher.tsx",
+];
+for (const entry of publicDirs) {
+  const full = join(root, entry);
+  if (!existsSync(full)) continue;
+  for (const file of statSync(full).isDirectory() ? walk(full) : [full]) {
+    const rel = relative(root, file);
+    if (dashboardPrefixes.some((prefix) => rel.startsWith(prefix))) continue;
+    scanUi(file, { ...EN, ...ID }, true);
+  }
 }
 
 const backendFiles = [

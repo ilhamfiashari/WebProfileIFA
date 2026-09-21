@@ -15,8 +15,8 @@ const MENU_ITEMS: { key: string; label: string; group: string }[] = [
   { key: "projects", label: "Projects", group: "Menu utama" },
   { key: "blogs", label: "Blogs", group: "Menu utama" },
   { key: "contact", label: "Contact", group: "Menu utama" },
-  { key: "experience", label: "Experience", group: "Menu \"More\"" },
-  { key: "certifications", label: "Certifications", group: "Menu \"More\"" },
+  { key: "experience", label: "Experience", group: 'Menu "More"' },
+  { key: "certifications", label: "Certifications", group: 'Menu "More"' },
 ];
 
 export function MenuVisibilityCard({ initial }: { initial: Record<string, boolean> }) {

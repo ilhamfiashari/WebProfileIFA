@@ -1,4 +1,5 @@
 import { getMenuVisibility } from "@/utils/api";
+import { LocaleSwitcher } from "../_components/common/locale-switcher";
 import { MainNav } from "../_components/common/main-nav";
 import { ModeToggle } from "../_components/common/mode-toggle";
 import { SiteFooter } from "../_components/common/site-footer";
@@ -22,6 +23,7 @@ export default async function MarketingLayout({ children }: { children: React.Re
           <MainNav items={mainNav} moreItems={moreNav} />
           <nav className="flex items-center gap-5">
             <UserAuthMenu />
+            <LocaleSwitcher />
             <ModeToggle />
           </nav>
         </div>

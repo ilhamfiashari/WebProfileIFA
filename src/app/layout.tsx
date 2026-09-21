@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { getLocale } from "@/i18n/server";
+
 export const metadata: Metadata = {
   icons: {
     icon: [{ url: "/images/logo-square.png", type: "image/png" }],
@@ -8,9 +10,10 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const locale = await getLocale();
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang={locale} suppressHydrationWarning>
       <body>{children}</body>
     </html>
   );

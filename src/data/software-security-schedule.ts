@@ -1,3 +1,5 @@
+import { type Locale, intlTag } from "@/i18n/config";
+
 const WEEK_1_RELEASE_AT = new Date("2026-09-02T23:00:00+07:00");
 const WEEK_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -12,12 +14,17 @@ export function isSoftwareSecurityMeetingReleased(
   return now.getTime() >= getSoftwareSecurityMeetingReleaseAt(meetingNumber).getTime();
 }
 
-const releaseDateFormatter = new Intl.DateTimeFormat("id-ID", {
-  timeZone: "Asia/Jakarta",
-  dateStyle: "full",
-  timeStyle: "short",
-});
+export function formatReleaseDate(date: Date, locale: Locale = "id"): string {
+  return `${new Intl.DateTimeFormat(intlTag(locale), {
+    timeZone: "Asia/Jakarta",
+    dateStyle: "full",
+    timeStyle: "short",
+  }).format(date)} WIB`;
+}
 
-export function formatSoftwareSecurityReleaseAt(meetingNumber: number): string {
-  return `${releaseDateFormatter.format(getSoftwareSecurityMeetingReleaseAt(meetingNumber))} WIB`;
+export function formatSoftwareSecurityReleaseAt(
+  meetingNumber: number,
+  locale: Locale = "id",
+): string {
+  return formatReleaseDate(getSoftwareSecurityMeetingReleaseAt(meetingNumber), locale);
 }
