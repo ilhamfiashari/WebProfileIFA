@@ -1,13 +1,13 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { type Locale, intlTag } from "@/i18n/config";
+import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
+import { useLocale, useT } from "@/i18n/client";
 import type { MyRevisionRequest, MyThesisProgress } from "@/utils/api";
 import { buttonVariants } from "../../_components/ui/button";
 import { StatusBadge } from "../_components/StatusBadge";
-import { useLocale, useT } from "@/i18n/client";
 
 const MAX_FILE_BYTES = 1024 * 1024;
 
@@ -343,8 +343,8 @@ export function ThesisProgressList({
           </div>
         ) : (
           <>
-            <div className="flex items-start justify-between gap-2">
-              <div>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
                 <p className="text-xs font-semibold uppercase tracking-wide text-primary">
                   {t("Bimbingan {n}", { n: activeIndex + 1 })}
                 </p>

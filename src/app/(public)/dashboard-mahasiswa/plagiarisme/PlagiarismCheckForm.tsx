@@ -1,12 +1,12 @@
 "use client";
 
-import type { MyPlagiarismCheck } from "@/utils/api";
+import { useLocale, useT } from "@/i18n/client";
 import { type Locale, intlTag } from "@/i18n/config";
+import type { MyPlagiarismCheck } from "@/utils/api";
 import { AlertTriangle, CheckCircle2, Info } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { buttonVariants } from "../../_components/ui/button";
-import { useLocale, useT } from "@/i18n/client";
 
 const MAX_FILE_BYTES = 1024 * 1024;
 
@@ -87,7 +87,7 @@ export function PlagiarismCheckForm({ existing }: { existing: MyPlagiarismCheck 
             <dt className="text-xs font-medium text-muted-foreground">
               {t("Link Folder Drive TA")}
             </dt>
-            <dd className="text-foreground">{existing?.driveFolderLink}</dd>
+            <dd className="break-all text-foreground">{existing?.driveFolderLink}</dd>
           </div>
           <div>
             <dt className="text-xs font-medium text-muted-foreground">
