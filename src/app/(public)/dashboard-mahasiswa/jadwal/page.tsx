@@ -27,11 +27,6 @@ type PageProps = {
   searchParams: Promise<{ month?: string; tab?: string; lokasi?: string }>;
 };
 
-// Single-owner site — every Bimbingan slot is with the same lecturer, so
-// there's no per-slot "Dosen" field to read (mirrors SITE_OWNER_NAME in the
-// backend's comments.service.ts).
-const DOSEN_NAME = "Ilham Firman Ashari";
-
 function currentJakartaMonth() {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "Asia/Jakarta",
@@ -379,7 +374,6 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                       <th className="px-4 py-3">{t("Waktu")}</th>
                       <th className="px-4 py-3">{t("Lokasi/Media")}</th>
                       <th className="px-4 py-3">{t("Mode Bimbingan")}</th>
-                      <th className="px-4 py-3">{t("Dosen")}</th>
                       <th className="px-4 py-3">{t("Kuota")}</th>
                       <th className="px-4 py-3">{t("Status")}</th>
                       <th className="px-4 py-3">{t("Aksi")}</th>
@@ -388,7 +382,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                   <tbody>
                     {filteredEvents.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
+                        <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
                           {t("Tidak ada jadwal bimbingan bulan ini.")}
                         </td>
                       </tr>
@@ -435,7 +429,6 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                             <td className="px-4 py-3">
                               <BimbinganModeBadge mode={event.bimbinganMode} t={t} />
                             </td>
-                            <td className="px-4 py-3 text-muted-foreground">{DOSEN_NAME}</td>
                             <td className="px-4 py-3 text-muted-foreground">
                               <div>
                                 {bookedCount}/{event.quota}
