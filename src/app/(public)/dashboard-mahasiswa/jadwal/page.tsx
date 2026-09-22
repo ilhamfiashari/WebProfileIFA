@@ -137,7 +137,9 @@ type Tone = keyof typeof STATUS_TONES;
 
 function StatusPill({ tone, children }: { tone: Tone; children: React.ReactNode }) {
   return (
-    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_TONES[tone].pill}`}>
+    <span
+      className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_TONES[tone].pill}`}
+    >
       {children}
     </span>
   );
@@ -167,7 +169,9 @@ function BimbinganModeBadge({
   }
   const style = BIMBINGAN_MODE_STYLES[mode];
   return (
-    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${style.pill}`}>
+    <span
+      className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${style.pill}`}
+    >
       {t(style.label)}
     </span>
   );
@@ -416,10 +420,12 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                             key={event.id}
                             className={`border-b border-border last:border-0 ${index % 2 === 1 ? "bg-muted/20" : ""}`}
                           >
-                            <td className="px-4 py-3 font-medium text-foreground">
+                            <td className="whitespace-nowrap px-4 py-3 font-medium text-foreground">
                               {formatDate(locale, dateKey)}
                             </td>
-                            <td className="px-4 py-3 text-muted-foreground">{timeLabel}</td>
+                            <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                              {timeLabel}
+                            </td>
                             <td className="px-4 py-3 text-muted-foreground">
                               <span className="flex items-center gap-1.5">
                                 <LocationIcon location={event.location} />
@@ -516,10 +522,10 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                             key={booking.bookingId}
                             className={`border-b border-border last:border-0 ${index % 2 === 1 ? "bg-muted/20" : ""}`}
                           >
-                            <td className="px-4 py-3 font-medium text-foreground">
+                            <td className="whitespace-nowrap px-4 py-3 font-medium text-foreground">
                               {formatDate(locale, booking.date)}
                             </td>
-                            <td className="px-4 py-3 text-muted-foreground">
+                            <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
                               {booking.startTime} - {booking.endTime}
                             </td>
                             <td className="px-4 py-3 text-muted-foreground">
@@ -566,8 +572,10 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                             key={booking.bookingId}
                             className={`border-b border-border text-muted-foreground last:border-0 ${index % 2 === 1 ? "bg-muted/20" : ""}`}
                           >
-                            <td className="px-4 py-3">{formatDate(locale, booking.date)}</td>
-                            <td className="px-4 py-3">
+                            <td className="whitespace-nowrap px-4 py-3">
+                              {formatDate(locale, booking.date)}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3">
                               {booking.startTime} - {booking.endTime}
                             </td>
                             <td className="px-4 py-3">{booking.location || "-"}</td>
@@ -621,8 +629,10 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                             key={booking.bookingId}
                             className={`border-b border-border text-muted-foreground last:border-0 ${index % 2 === 1 ? "bg-muted/20" : ""}`}
                           >
-                            <td className="px-4 py-3">{formatDate(locale, booking.date)}</td>
-                            <td className="px-4 py-3">
+                            <td className="whitespace-nowrap px-4 py-3">
+                              {formatDate(locale, booking.date)}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3">
                               {booking.startTime} - {booking.endTime}
                             </td>
                             <td className="px-4 py-3">{booking.location || "-"}</td>
