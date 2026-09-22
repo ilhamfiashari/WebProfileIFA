@@ -6,6 +6,7 @@ import {
 } from '../admin-security/admin-security.constants';
 import { PrismaService } from '../prisma/prisma.service';
 import { describeUserAgent } from '../user-account/user-agent';
+import { UserSessionsService } from '../user-account/user-sessions.service';
 import { verifyGoogleIdToken } from '../auth/google-token-verifier';
 import {
   fetchGeoLocation,
@@ -15,8 +16,6 @@ import {
 } from '../common/geo-lookup';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-// A visitor who hasn't signed in for this long is shown as inactive.
-const ACTIVE_WINDOW_MS = 30 * DAY_MS;
 
 export type SiteRole = 'admin' | 'dosen' | 'mahasiswa' | 'lainnya';
 
@@ -37,6 +36,7 @@ export function roleOf(email: string): SiteRole {
 type RecordLoginInput = {
   idToken: string;
   ipAddress?: string;
+  userAgent?: string;
 };
 
 function jakartaDateKey(date: Date) {
@@ -71,6 +71,7 @@ export class SiteUsersService {
   constructor(
     private prisma: PrismaService,
     private activityLog: ActivityLogService,
+    private sessions: UserSessionsService,
   ) {}
 
   /**
@@ -120,25 +121,45 @@ export class SiteUsersService {
       },
     });
 
+    // So "Log Aktivitas" isn't admin-only: every dosen/mahasiswa/other Google
+    // sign-in shows up there too, the same way an admin's own login does.
+    void this.activityLog.record({
+      category: 'auth',
+      action: 'auth.login_success',
+      actor: email,
+      ipAddress: ipAddress ?? undefined,
+      userAgent: input.userAgent,
+    });
+
     return { recorded: true };
   }
 
   async recordLogout(email: string) {
+    const normalized = email.trim().toLowerCase();
     await this.prisma.siteUser.updateMany({
-      where: { email: email.trim().toLowerCase() },
+      where: { email: normalized },
       data: { lastLogoutAt: new Date() },
+    });
+    void this.activityLog.record({
+      category: 'auth',
+      action: 'auth.logout',
+      actor: normalized,
     });
     return { recorded: true };
   }
 
   async list() {
-    const users = await this.prisma.siteUser.findMany({
-      orderBy: { lastLoginAt: 'desc' },
-    });
+    const [users, activeEmails] = await Promise.all([
+      this.prisma.siteUser.findMany({ orderBy: { lastLoginAt: 'desc' } }),
+      this.sessions.activeEmailSet(),
+    ]);
     return users.map((user) => ({
       ...user,
       role: roleOf(user.email),
-      active: Date.now() - user.lastLoginAt.getTime() <= ACTIVE_WINDOW_MS,
+      // Real-time: does this email have a session right now that's signed
+      // in and hasn't logged out, expired, or idled out — not just "signed
+      // in recently".
+      active: activeEmails.has(user.email),
     }));
   }
 

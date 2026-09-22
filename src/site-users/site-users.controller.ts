@@ -25,6 +25,7 @@ export class SiteUsersController {
     return this.service.recordLogin({
       idToken: dto.idToken,
       ipAddress: request.ip,
+      userAgent: request.headers['user-agent'],
     });
   }
 

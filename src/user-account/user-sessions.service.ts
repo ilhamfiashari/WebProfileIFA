@@ -57,6 +57,26 @@ export class UserSessionsService {
     return { session, state: this.classify(session, email) };
   }
 
+  /**
+   * Every email with at least one session that would classify() as 'active'
+   * right now — i.e. actually signed in, not merely "signed in recently".
+   * Used by the admin's Site Users list so "Sedang aktif" reflects a live
+   * session rather than a 30-day login window.
+   */
+  async activeEmailSet(): Promise<Set<string>> {
+    const now = Date.now();
+    const sessions = await this.prisma.userSession.findMany({
+      where: {
+        revokedAt: null,
+        expiresAt: { gt: new Date(now) },
+        lastSeenAt: { gt: new Date(now - SESSION_IDLE_MS) },
+        OR: [{ mfaRequired: false }, { mfaVerifiedAt: { not: null } }],
+      },
+      select: { email: true },
+    });
+    return new Set(sessions.map((session) => session.email));
+  }
+
   async createSession(
     email: string,
     meta: { userAgent?: string; ipAddress?: string },

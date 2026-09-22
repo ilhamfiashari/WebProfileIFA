@@ -20,5 +20,6 @@ import { UserSettingsService } from './user-settings.service';
     UserMfaService,
     UserSettingsService,
   ],
+  exports: [UserSessionsService],
 })
 export class UserAccountModule {}

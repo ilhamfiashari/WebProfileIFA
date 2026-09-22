@@ -356,6 +356,29 @@ describe('user-account', () => {
       });
       expect(await sessions.list(ALICE, undefined)).toHaveLength(10);
     });
+
+    it('activeEmailSet only counts emails with a real, live session', async () => {
+      const alice = await sessions.createSession(ALICE, {});
+      await sessions.createSession(BOB, {});
+      const idle = await sessions.createSession('idle@example.com', {});
+      await prisma.userSession.update({
+        where: { id: idle.sessionId },
+        data: { lastSeenAt: new Date(Date.now() - 3 * 60 * 60_000) },
+      });
+      await sessions.revoke(BOB, (await sessions.list(BOB, undefined))[0].id);
+      await enableOtp('pending@example.com');
+      await sessions.createSession('pending@example.com', {});
+
+      const active = await sessions.activeEmailSet();
+
+      expect(active.has(ALICE)).toBe(true);
+      expect(active.has(BOB)).toBe(false);
+      expect(active.has('idle@example.com')).toBe(false);
+      expect(active.has('pending@example.com')).toBe(false);
+      expect(active.size).toBe(1);
+      // Confirms the fixture actually created Alice's session, not a fluke.
+      expect(alice.mfaRequired).toBe(false);
+    });
   });
 
   describe('MFA login gate', () => {

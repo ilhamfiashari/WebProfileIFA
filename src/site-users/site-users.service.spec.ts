@@ -18,8 +18,16 @@ describe('SiteUsersService', () => {
     },
     userSession: { findMany: jest.fn(), updateMany: jest.fn() },
   };
-  const activityLog = { recent: jest.fn().mockResolvedValue([]) };
-  const service = new SiteUsersService(prisma as never, activityLog as never);
+  const activityLog = {
+    recent: jest.fn().mockResolvedValue([]),
+    record: jest.fn(),
+  };
+  const sessions = { activeEmailSet: jest.fn().mockResolvedValue(new Set()) };
+  const service = new SiteUsersService(
+    prisma as never,
+    activityLog as never,
+    sessions as never,
+  );
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -44,6 +52,32 @@ describe('SiteUsersService', () => {
 
     expect(result).toEqual({ recorded: false, reason: 'email-not-verified' });
     expect(prisma.siteUser.upsert).not.toHaveBeenCalled();
+  });
+
+  it('logs a successful login on the Activity Logs page, actor = the email', async () => {
+    mockedVerify.mockResolvedValue({
+      email: 'Someone@Example.com',
+      emailVerified: true,
+    });
+
+    await service.recordLogin({ idToken: 'token', userAgent: 'ua' });
+
+    expect(activityLog.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        category: 'auth',
+        action: 'auth.login_success',
+        actor: 'someone@example.com',
+        userAgent: 'ua',
+      }),
+    );
+  });
+
+  it('does not log anything for a token that fails verification', async () => {
+    mockedVerify.mockRejectedValue(new Error('bad signature'));
+
+    await service.recordLogin({ idToken: 'garbage' });
+
+    expect(activityLog.record).not.toHaveBeenCalled();
   });
 
   it('upserts by lowercased email and reuses a cached location for a known IP', async () => {
@@ -101,13 +135,20 @@ describe('SiteUsersService', () => {
     );
   });
 
-  it('records a logout by lowercased email', async () => {
+  it('records a logout by lowercased email, and logs it too', async () => {
     await service.recordLogout('Someone@Example.com');
 
     expect(prisma.siteUser.updateMany).toHaveBeenCalledWith({
       where: { email: 'someone@example.com' },
       data: { lastLogoutAt: expect.any(Date) },
     });
+    expect(activityLog.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        category: 'auth',
+        action: 'auth.logout',
+        actor: 'someone@example.com',
+      }),
+    );
   });
 
   describe('roles', () => {
@@ -126,13 +167,17 @@ describe('SiteUsersService', () => {
     });
   });
 
-  it('marks visitors who have not signed in for 30 days as inactive', async () => {
-    const day = 24 * 60 * 60 * 1000;
+  it('marks a visitor active only while they have a live session right now', async () => {
     prisma.siteUser.findMany.mockResolvedValue([
       { email: 'a@if.itera.ac.id', lastLoginAt: new Date() },
-      { email: 'b@gmail.com', lastLoginAt: new Date(Date.now() - 45 * day) },
+      // Logged in a minute ago is not "active" without a live session —
+      // e.g. they already logged out, or the session idled out.
+      { email: 'b@gmail.com', lastLoginAt: new Date() },
     ]);
+    sessions.activeEmailSet.mockResolvedValue(new Set(['a@if.itera.ac.id']));
+
     const users = await service.list();
+
     expect(users.map((user) => [user.role, user.active])).toEqual([
       ['dosen', true],
       ['lainnya', false],

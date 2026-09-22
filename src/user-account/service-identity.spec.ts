@@ -24,16 +24,17 @@ async function run(
     seen = { query: req.query, body: req.body };
     res.json(seen);
   });
-  const call = body
-    ? request(app).post(url).send(body)
-    : request(app).get(url);
+  const call = body ? request(app).post(url).send(body) : request(app).get(url);
   await call;
   return seen;
 }
 
 describe('ServiceIdentityInterceptor', () => {
   it('replaces a client-supplied email in the query with the token identity', async () => {
-    const seen = await run('me@student.itera.ac.id', '/probe?email=victim@x.id&page=2');
+    const seen = await run(
+      'me@student.itera.ac.id',
+      '/probe?email=victim@x.id&page=2',
+    );
     expect(seen?.query).toEqual({ email: 'me@student.itera.ac.id', page: '2' });
   });
 
