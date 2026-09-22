@@ -8,6 +8,7 @@ import {
   softwareSecurityReferences,
   softwareSecurityTextbook,
 } from "@/data/software-security-course";
+import { getT } from "@/i18n/server";
 import {
   formatManagedReleaseAt,
   getManagedSoftwareSecurityMeetings,
@@ -18,7 +19,6 @@ import { ClientPageWrapper } from "../../../../../_components/common/client-page
 import { Icons } from "../../../../../_components/common/icons";
 import { buttonVariants } from "../../../../../_components/ui/button";
 import { cn } from "../../../../../_lib/utils";
-import { getT } from "@/i18n/server";
 
 type MeetingPageProps = {
   params: Promise<{ meeting: string }>;
@@ -134,19 +134,22 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
                     ? t("Ganti Akun untuk Mengakses Materi")
                     : t("Login untuk Mengakses Materi")}
                 </a>
-              ) : released && meeting.materialUrl ? (
-                <a
-                  href={meeting.materialUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={cn(
-                    buttonVariants({ size: "lg", variant: "outline" }),
-                    "gap-2 rounded-xl",
-                  )}
-                >
-                  <Icons.externalLink className="h-4 w-4" />
-                  {t("Lihat Materi")}
-                </a>
+              ) : released && meeting.files && meeting.files.length > 0 ? (
+                meeting.files.map((file, index, files) => (
+                  <a
+                    key={file.id}
+                    href={`/courses/materials/file/${file.materialId}/${file.id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={cn(
+                      buttonVariants({ size: "lg", variant: "outline" }),
+                      "gap-2 rounded-xl",
+                    )}
+                  >
+                    <Icons.externalLink className="h-4 w-4" />
+                    {files.length > 1 ? t("Lihat Materi {n}", { n: index + 1 }) : t("Lihat Materi")}
+                  </a>
+                ))
               ) : slideAvailable ? (
                 <a
                   href={`/courses/keamanan-dalam-perangkat-lunak/pertemuan/${meeting.number}/slide`}

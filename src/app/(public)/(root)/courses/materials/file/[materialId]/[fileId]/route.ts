@@ -1,12 +1,12 @@
 import { getCourseMaterialReleaseInfo } from "@/lib/courseMaterialAccess";
+import { serviceFetch } from "@/lib/serviceFetch";
 import { canBypassReleaseGate, canDownloadMaterials, getCurrentUser } from "@/lib/userSession";
 import type { NextRequest } from "next/server";
-import { serviceFetch } from "@/lib/serviceFetch";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
 
 type RouteContext = {
-  params: Promise<{ materialId: string }>;
+  params: Promise<{ materialId: string; fileId: string }>;
 };
 
 export async function GET(request: NextRequest, { params }: RouteContext) {
@@ -26,12 +26,13 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
     );
   }
 
-  const { materialId } = await params;
+  const { materialId, fileId } = await params;
 
   // This route is addressable with nothing but a material id, so the release
   // schedule (and, if set, the access-code grant) has to be checked here too
   // — the pages that link here already hide unreleased/locked materials, but
-  // that only removes the link, not the file.
+  // that only removes the link, not the file. The gate applies to the whole
+  // material, the same for every file under it.
   if (!canBypassReleaseGate(user)) {
     const gate = await getCourseMaterialReleaseInfo(materialId, user.email);
     if (!gate) return new Response("Materi tidak ditemukan.", { status: 404 });
@@ -49,8 +50,9 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
 
   let upstream: Response;
   try {
-    upstream = await serviceFetch(user.email, 
-      `${API_URL}/course-materials/${encodeURIComponent(materialId)}/file`,
+    upstream = await serviceFetch(
+      user.email,
+      `${API_URL}/course-materials/${encodeURIComponent(materialId)}/files/${encodeURIComponent(fileId)}`,
       { cache: "no-store" },
     );
   } catch (error) {
@@ -66,7 +68,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
     headers: {
       "Content-Type": upstream.headers.get("Content-Type") || "application/pdf",
       "Content-Disposition":
-        upstream.headers.get("Content-Disposition") || "attachment; filename=\"materi.pdf\"",
+        upstream.headers.get("Content-Disposition") || 'attachment; filename="materi.pdf"',
       "Cache-Control": "private, no-store",
     },
   });

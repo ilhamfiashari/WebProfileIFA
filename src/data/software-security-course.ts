@@ -59,7 +59,7 @@ export type SoftwareSecurityMeeting = {
   references?: SoftwareSecurityReferenceKey[];
   customReferences?: { title: string; url: string }[];
   releaseAt?: string;
-  materialUrl?: string;
+  files?: { id: string; originalName: string | null; materialId: string }[];
 };
 
 export const softwareSecurityMeetings: SoftwareSecurityMeeting[] = [

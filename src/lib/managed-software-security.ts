@@ -1,17 +1,17 @@
-import type { Locale } from "@/i18n/config";
 import {
   type SoftwareSecurityMeeting,
   softwareSecurityMeetings,
 } from "@/data/software-security-course";
 import {
+  softwareSecurityMeetingsEn,
+  softwareSecurityPhaseEn,
+} from "@/data/software-security-course.en";
+import {
   formatReleaseDate,
   formatSoftwareSecurityReleaseAt,
   isSoftwareSecurityMeetingReleased,
 } from "@/data/software-security-schedule";
-import {
-  softwareSecurityMeetingsEn,
-  softwareSecurityPhaseEn,
-} from "@/data/software-security-course.en";
+import type { Locale } from "@/i18n/config";
 import { getLocale } from "@/i18n/server";
 import { getCourseMaterials, getCourses } from "@/utils/api";
 
@@ -100,7 +100,10 @@ async function loadManagedMeetings(): Promise<SoftwareSecurityMeeting[]> {
       references: item.references ? undefined : fallback?.references,
       customReferences: customReferences.length ? customReferences : undefined,
       releaseAt: item.releaseAt || undefined,
-      materialUrl: item.materialUrl || undefined,
+      files:
+        item.files.length > 0
+          ? item.files.map((file) => ({ ...file, materialId: item.id }))
+          : undefined,
     };
   });
 }

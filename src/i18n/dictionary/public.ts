@@ -65,6 +65,7 @@ export const PUBLIC_EN: Record<string, string> = {
   "Ganti Akun untuk Mengakses Materi": "Switch Account to Access the Material",
   "Login untuk Mengakses Materi": "Log in to Access the Material",
   "Lihat Materi": "View Material",
+  "Lihat Materi {n}": "View Material {n}",
   "Lihat Slide (PDF)": "View Slides (PDF)",
   "Slide Belum Diunggah": "Slides Not Uploaded Yet",
   "Slide Terkunci": "Slides Locked",
@@ -85,6 +86,7 @@ export const PUBLIC_EN: Record<string, string> = {
   "Slide untuk pertemuan ini belum diunggah.":
     "The slides for this session haven't been uploaded yet.",
   "Buka Materi": "Open Material",
+  "Buka Materi {n}": "Open Material {n}",
   "Masukkan Kode Akses": "Enter Access Code",
   "Contoh: DTD2026": "Example: DTD2026",
   "Kode akses salah. Coba lagi.": "Wrong access code. Try again.",

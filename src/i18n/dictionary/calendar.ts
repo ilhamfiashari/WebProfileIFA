@@ -94,4 +94,18 @@ export const CALENDAR: Record<string, string> = {
   "Batalkan jadwal bimbingan ini?": "Cancel this supervision slot?",
   "Judul kegiatan wajib diisi.": "The activity title is required.",
   "Waktu selesai harus setelah waktu mulai.": "The end time must be after the start time.",
+  "Mode bimbingan": "Supervision mode",
+  "— Tidak ditentukan —": "— Not set —",
+  "— Pilih mode bimbingan —": "— Choose a supervision mode —",
+  Asynchronous: "Asynchronous",
+  "Sync Luring": "In-person Sync",
+  "Sync Daring": "Live Online Sync",
+  "Link Google Meet": "Google Meet Link",
+  Ruangan: "Room",
+  "Contoh: https://meet.google.com/xxx-xxxx-xxx": "e.g. https://meet.google.com/xxx-xxxx-xxx",
+  "Bimbingan async dapat dilakukan minimal 1-2 x bimbingan luring.":
+    "Async supervision must still include at least 1-2 in-person sessions.",
+  "Bimbingan: Sync Luring": "Supervision: In-person Sync",
+  "Bimbingan: Sync Daring": "Supervision: Live Online Sync",
+  "Bimbingan: Asynchronous": "Supervision: Asynchronous",
 };

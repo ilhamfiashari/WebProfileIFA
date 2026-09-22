@@ -1,3 +1,8 @@
+import { type Locale, intlTag } from "@/i18n/config";
+import { getT } from "@/i18n/server";
+import { msg } from "@/i18n/translate";
+import { getCurrentUser } from "@/lib/userSession";
+import { getMyBookings, getMyThesisProgress, getScheduleEvents } from "@/utils/api";
 import {
   AlertTriangle,
   CalendarClock,
@@ -13,15 +18,10 @@ import {
   MapPin,
   Video,
 } from "lucide-react";
-import { type Locale, intlTag } from "@/i18n/config";
 import Link from "next/link";
-import { getCurrentUser } from "@/lib/userSession";
-import { getMyBookings, getMyThesisProgress, getScheduleEvents } from "@/utils/api";
 import { CancelBookingButton } from "../_components/CancelBookingButton";
 import { LocationFilter } from "./LocationFilter";
 import { SelfBookButton } from "./SelfBookButton";
-import { getT } from "@/i18n/server";
-import { msg } from "@/i18n/translate";
 
 type PageProps = {
   searchParams: Promise<{ month?: string; tab?: string; lokasi?: string }>;
@@ -139,6 +139,36 @@ function StatusPill({ tone, children }: { tone: Tone; children: React.ReactNode 
   return (
     <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_TONES[tone].pill}`}>
       {children}
+    </span>
+  );
+}
+
+const BIMBINGAN_MODE_STYLES: Record<string, { label: string; pill: string }> = {
+  async: {
+    label: msg("Asynchronous"),
+    pill: "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-400",
+  },
+  sync_luring: {
+    label: msg("Sync Luring"),
+    pill: "bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-400",
+  },
+  sync_daring: {
+    label: msg("Sync Daring"),
+    pill: "bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-400",
+  },
+};
+
+function BimbinganModeBadge({
+  mode,
+  t,
+}: { mode: string | null | undefined; t: (s: string) => string }) {
+  if (!mode || !BIMBINGAN_MODE_STYLES[mode]) {
+    return <span className="text-xs text-muted-foreground">—</span>;
+  }
+  const style = BIMBINGAN_MODE_STYLES[mode];
+  return (
+    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${style.pill}`}>
+      {t(style.label)}
     </span>
   );
 }
@@ -344,6 +374,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                       <th className="px-4 py-3">{t("Tanggal")}</th>
                       <th className="px-4 py-3">{t("Waktu")}</th>
                       <th className="px-4 py-3">{t("Lokasi/Media")}</th>
+                      <th className="px-4 py-3">{t("Mode Bimbingan")}</th>
                       <th className="px-4 py-3">{t("Dosen")}</th>
                       <th className="px-4 py-3">{t("Kuota")}</th>
                       <th className="px-4 py-3">{t("Status")}</th>
@@ -353,7 +384,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                   <tbody>
                     {filteredEvents.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                        <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
                           {t("Tidak ada jadwal bimbingan bulan ini.")}
                         </td>
                       </tr>
@@ -394,6 +425,9 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                                 <LocationIcon location={event.location} />
                                 {event.location || "-"}
                               </span>
+                            </td>
+                            <td className="px-4 py-3">
+                              <BimbinganModeBadge mode={event.bimbinganMode} t={t} />
                             </td>
                             <td className="px-4 py-3 text-muted-foreground">{DOSEN_NAME}</td>
                             <td className="px-4 py-3 text-muted-foreground">

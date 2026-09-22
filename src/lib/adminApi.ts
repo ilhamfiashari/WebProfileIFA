@@ -93,6 +93,14 @@ export type AdminCourse = {
   updatedAt: string;
 };
 
+export type AdminCourseMaterialFile = {
+  id: string;
+  materialId: string;
+  originalName: string | null;
+  order: number;
+  createdAt: string;
+};
+
 export type AdminCourseMaterial = {
   id: string;
   courseId: string;
@@ -107,7 +115,7 @@ export type AdminCourseMaterial = {
   assessment: string;
   readingScope: string | null;
   references: string;
-  materialUrl: string | null;
+  files: AdminCourseMaterialFile[];
   releaseAt: string | null;
   published: boolean;
   accessCode: string | null;
@@ -163,6 +171,7 @@ export type AdminScheduleActivity = {
   order: number;
   published: boolean;
   quota: number | null;
+  bimbinganMode: "async" | "sync_luring" | "sync_daring" | null;
   createdAt: string;
   updatedAt: string;
   exceptions?: { id: string; date: string }[];
@@ -599,6 +608,40 @@ export function listActivityBookings(token: string, activityId: string) {
     token,
     `/schedule-activities/${encodeURIComponent(activityId)}/bookings/all`,
   ).then((r) => r ?? []);
+}
+
+export type AdminCommentSummary = { id: string; status: string };
+
+/** Just enough of each comment to count how many need moderation — the
+ * dashboard doesn't render the list itself. */
+export function listCommentsForAdmin(token: string, status?: string) {
+  const query = status ? `?status=${encodeURIComponent(status)}` : "";
+  return adminGet<AdminCommentSummary[]>(token, `/comments/admin/all${query}`).then((r) => r ?? []);
+}
+
+export type AdminActivityLogEntry = {
+  id: string;
+  category: string;
+  action: string;
+  actor: string;
+  targetType: string | null;
+  targetId: string | null;
+  detail: string | null;
+  success: boolean;
+  ipAddress: string | null;
+  browser: string | null;
+  os: string | null;
+  userAgent: string | null;
+  createdAt: string;
+};
+
+/** The most recent activity across the whole site, for the dashboard's feed —
+ * same rows the Activity Logs page lists, just the first page of them. */
+export function getRecentActivity(token: string, pageSize = 6) {
+  return adminGet<{ items: AdminActivityLogEntry[] }>(
+    token,
+    `/activity-logs?pageSize=${pageSize}`,
+  ).then((r) => r?.items ?? []);
 }
 
 export function getVisitorAnalytics(token: string, days = 30, limit = 25) {

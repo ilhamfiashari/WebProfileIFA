@@ -3,18 +3,18 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useState } from "react";
 
+import { useT } from "@/i18n/client";
 import { Icons } from "../../../../../_components/common/icons";
 import { buttonVariants } from "../../../../../_components/ui/button";
 import { Input } from "../../../../../_components/ui/input";
 import { cn } from "../../../../../_lib/utils";
-import { useT } from "@/i18n/client";
 
 export function MaterialAccessGate({
   materialId,
-  downloadUrl,
+  files,
 }: {
   materialId: string;
-  downloadUrl: string;
+  files: { url: string; label: string }[];
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -25,15 +25,20 @@ export function MaterialAccessGate({
 
   if (unlocked) {
     return (
-      <a
-        href={downloadUrl}
-        target="_blank"
-        rel="noreferrer"
-        className={cn(buttonVariants(), "mt-6 gap-2 rounded-lg")}
-      >
-        <Icons.externalLink className="h-4 w-4" />
-        {t("Buka Materi")}
-      </a>
+      <div className="mt-6 flex flex-wrap gap-2">
+        {files.map((file) => (
+          <a
+            key={file.url}
+            href={file.url}
+            target="_blank"
+            rel="noreferrer"
+            className={cn(buttonVariants(), "gap-2 rounded-lg")}
+          >
+            <Icons.externalLink className="h-4 w-4" />
+            {file.label}
+          </a>
+        ))}
+      </div>
     );
   }
 
@@ -56,7 +61,9 @@ export function MaterialAccessGate({
       }
       setUnlocked(true);
       setOpen(false);
-      window.open(downloadUrl, "_blank", "noopener,noreferrer");
+      // Several files may now exist — opening each in a new tab automatically
+      // would just get blocked as a popup, so show the list below instead
+      // and let the visitor click through themselves.
     } catch {
       setError(t("Gagal memeriksa kode akses. Coba lagi."));
     } finally {

@@ -33,6 +33,7 @@ export default async function EditCourseMaterialPage({
         courseId={id}
         materialId={material.id}
         initial={materialInitialValues(course.name, material)}
+        existingFiles={material.files}
       />
       <TranslationEditor entity="courseMaterial" id={material.id} />
     </div>

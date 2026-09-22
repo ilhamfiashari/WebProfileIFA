@@ -6,14 +6,17 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Login ke situs dengan Google": "Signed in to the site with Google",
   "Keluar dari situs": "Signed out of the site",
   "{count} passkey akan dihapus. ": "{count} passkey will be deleted. ",
-  "Reset MFA untuk \"{email}\"? {passkeyNote}Semua sesi login perangkat ini akan diakhiri, dan mereka harus login ulang lalu mengatur MFA dari awal jika perlu.": "Reset MFA for \"{email}\"? {passkeyNote}All of their device sessions will be ended, and they will need to sign in again and set up MFA from scratch if they want it.",
+  'Reset MFA untuk "{email}"? {passkeyNote}Semua sesi login perangkat ini akan diakhiri, dan mereka harus login ulang lalu mengatur MFA dari awal jika perlu.':
+    'Reset MFA for "{email}"? {passkeyNote}All of their device sessions will be ended, and they will need to sign in again and set up MFA from scratch if they want it.',
   "MFA gagal direset. Coba lagi.": "Failed to reset MFA. Try again.",
   "Keamanan Akun": "Account Security",
   "Metode MFA": "MFA Method",
   "Passkey terdaftar": "Registered passkeys",
-  "MFA sudah direset. Pengguna bisa login lagi tanpa MFA.": "MFA has been reset. The user can sign in again without MFA.",
+  "MFA sudah direset. Pengguna bisa login lagi tanpa MFA.":
+    "MFA has been reset. The user can sign in again without MFA.",
   "Mereset…": "Resetting…",
-  "Gunakan ini kalau pengguna tidak bisa login karena passkey/OTP-nya bermasalah. Menghapus passkey terdaftar dan mematikan MFA sampai mereka mengaturnya lagi.": "Use this when a user can't sign in because their passkey/OTP isn't working. It deletes their registered passkeys and turns MFA off until they set it up again.",
+  "Gunakan ini kalau pengguna tidak bisa login karena passkey/OTP-nya bermasalah. Menghapus passkey terdaftar dan mematikan MFA sampai mereka mengaturnya lagi.":
+    "Use this when a user can't sign in because their passkey/OTP isn't working. It deletes their registered passkeys and turns MFA off until they set it up again.",
   "Data keamanan tidak bisa dimuat.": "Security data could not be loaded.",
   "File terlalu besar: maksimal {max} baris data.": "File too large: at most {max} data rows.",
   mahasiswa: "students",
@@ -703,6 +706,36 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "← Kembali ke profil mahasiswa": "← Back to student profile",
   "← Kembali ke ringkasan": "← Back to overview",
   "← Semua kategori": "← All categories",
+  "Tulis Artikel": "Write Article",
+  "Kirim Pengumuman": "Send Announcement",
+  "Kelola Mahasiswa": "Manage Students",
+  "Laporan baru": "New reports",
+  "Permintaan pendaftaran": "Registration requests",
+  "Pengajuan perwalian": "Advising requests",
+  "Ringkasan Konten": "Content Overview",
+  "Notifikasi ({count} baru)": "Notifications ({count} new)",
+  Notifikasi: "Notifications",
+  "Mode bimbingan": "Supervision mode",
+  "— Tidak ditentukan —": "— Not set —",
+  "— Pilih mode bimbingan —": "— Choose a supervision mode —",
+  Asynchronous: "Asynchronous",
+  "Sync Luring": "In-person Sync",
+  "Sync Daring": "Live Online Sync",
+  "Link Google Meet": "Google Meet Link",
+  Ruangan: "Room",
+  "Contoh: https://meet.google.com/xxx-xxxx-xxx": "e.g. https://meet.google.com/xxx-xxxx-xxx",
+  "Pilih mode bimbingan dahulu.": "Choose a supervision mode first.",
+  "Bimbingan async dapat dilakukan minimal 1-2 x bimbingan luring.":
+    "Async supervision must still include at least 1-2 in-person sessions.",
+  "Maksimal {n} file per materi.": "Maximum {n} files per material.",
+  'Ukuran file maksimal 1 MB (file "{name}" {v}).':
+    'File size limit is 1 MB (file "{name}" is {v}).',
+  "Hapus file ini?": "Delete this file?",
+  "File gagal dihapus. Coba lagi.": "Couldn't delete the file. Try again.",
+  "Bisa unggah beberapa file sekaligus. Setiap file PDF maksimal 1 MB.":
+    "You can upload several files at once. Each PDF is limited to 1 MB.",
+  "Maksimal ${MAX_FILES_PER_UPLOAD} file per unggahan.":
+    "Maximum ${MAX_FILES_PER_UPLOAD} files per upload.",
 };
 
 // English source sentence -> Indonesian.

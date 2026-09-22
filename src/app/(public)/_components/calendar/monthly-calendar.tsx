@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 
-import type { PublicCalendarEvent } from "@/lib/google-calendar";
-import { Icons } from "../common/icons";
-import { buttonVariants } from "../ui/button";
 import { useLocale, useT } from "@/i18n/client";
 import { type Locale, intlTag } from "@/i18n/config";
 import { type TFunction, msg } from "@/i18n/translate";
+import type { PublicCalendarEvent } from "@/lib/google-calendar";
+import { Icons } from "../common/icons";
+import { buttonVariants } from "../ui/button";
 
 const TIME_ZONE = "Asia/Jakarta";
 // Monday-first short weekday names in the reader's language (2024-01-01 is a Monday).
@@ -64,6 +64,7 @@ type ActivityFields = {
   className: string;
   location: string;
   quota: string;
+  bimbinganMode: string;
 };
 
 const EMPTY_NEW_ACTIVITY: ActivityFields = {
@@ -74,6 +75,7 @@ const EMPTY_NEW_ACTIVITY: ActivityFields = {
   className: "",
   location: "",
   quota: "",
+  bimbinganMode: "",
 };
 
 type CalendarThesisStudent = {
@@ -95,6 +97,7 @@ function ActivityFieldsForm({
   onCancel,
   submitting,
   submitLabel,
+  showBimbinganMode = false,
 }: {
   values: ActivityFields;
   onChange: (values: ActivityFields) => void;
@@ -103,6 +106,11 @@ function ActivityFieldsForm({
   onCancel: () => void;
   submitting: boolean;
   submitLabel: string;
+  // Mode only makes sense for a whole recurring series (see the "guidance"
+  // color-fallback comment above CATEGORY_STYLES) — the per-date "Edit"
+  // popover writes a ScheduleException, which has no mode field of its own,
+  // so that instance of this form leaves this prop false.
+  showBimbinganMode?: boolean;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -183,38 +191,93 @@ function ActivityFieldsForm({
           </div>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      {values.category !== "Bimbingan" && (
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label
+              htmlFor={fieldId("class-name")}
+              className="mb-1 block text-xs font-medium text-muted-foreground"
+            >
+              {t("Kelas (opsional)")}
+            </label>
+            <input
+              id={fieldId("class-name")}
+              type="text"
+              value={values.className}
+              onChange={(event) => set("className", event.target.value)}
+              className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor={fieldId("location")}
+              className="mb-1 block text-xs font-medium text-muted-foreground"
+            >
+              {t("Ruangan (opsional)")}
+            </label>
+            <input
+              id={fieldId("location")}
+              type="text"
+              value={values.location}
+              onChange={(event) => set("location", event.target.value)}
+              className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+            />
+          </div>
+        </div>
+      )}
+
+      {showBimbinganMode && values.category === "Bimbingan" && (
         <div>
           <label
-            htmlFor={fieldId("class-name")}
+            htmlFor={fieldId("bimbingan-mode")}
             className="mb-1 block text-xs font-medium text-muted-foreground"
           >
-            {t("Kelas (opsional)")}
+            {t("Mode bimbingan")}
           </label>
-          <input
-            id={fieldId("class-name")}
-            type="text"
-            value={values.className}
-            onChange={(event) => set("className", event.target.value)}
-            className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
-          />
-        </div>
-        <div>
-          <label
-            htmlFor={fieldId("location")}
-            className="mb-1 block text-xs font-medium text-muted-foreground"
+          <select
+            id={fieldId("bimbingan-mode")}
+            value={values.bimbinganMode}
+            onChange={(event) => {
+              set("bimbinganMode", event.target.value);
+              set("location", "");
+            }}
+            className="h-9 w-full rounded-lg border border-border bg-background px-2 text-sm text-foreground"
           >
-            {t("Ruangan (opsional)")}
-          </label>
-          <input
-            id={fieldId("location")}
-            type="text"
-            value={values.location}
-            onChange={(event) => set("location", event.target.value)}
-            className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
-          />
+            <option value="">{t("— Pilih mode bimbingan —")}</option>
+            <option value="async">{t("Asynchronous")}</option>
+            <option value="sync_luring">{t("Sync Luring")}</option>
+            <option value="sync_daring">{t("Sync Daring")}</option>
+          </select>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {t("Bimbingan async dapat dilakukan minimal 1-2 x bimbingan luring.")}
+          </p>
         </div>
-      </div>
+      )}
+
+      {values.category === "Bimbingan" &&
+        (values.bimbinganMode === "sync_luring" || values.bimbinganMode === "sync_daring") && (
+          <div>
+            <label
+              htmlFor={fieldId("location")}
+              className="mb-1 block text-xs font-medium text-muted-foreground"
+            >
+              {values.bimbinganMode === "sync_daring" ? t("Link Google Meet") : t("Ruangan")}
+            </label>
+            <input
+              id={fieldId("location")}
+              type="text"
+              value={values.location}
+              onChange={(event) => set("location", event.target.value)}
+              placeholder={
+                values.bimbinganMode === "sync_daring"
+                  ? t("Contoh: https://meet.google.com/xxx-xxxx-xxx")
+                  : t("Contoh: GK2 206")
+              }
+              className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+            />
+          </div>
+        )}
+
       <div>
         <label
           htmlFor={fieldId("quota")}
@@ -226,9 +289,10 @@ function ActivityFieldsForm({
           id={fieldId("quota")}
           type="number"
           min="0"
+          disabled={showBimbinganMode && values.category === "Bimbingan" && !values.bimbinganMode}
           value={values.quota}
           onChange={(event) => set("quota", event.target.value)}
-          className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+          className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground disabled:opacity-50"
         />
       </div>
 
@@ -268,11 +332,32 @@ const CATEGORY_STYLES = {
     card: "border-emerald-200 bg-emerald-50/70 dark:border-emerald-800 dark:bg-emerald-950/30",
     badge: "bg-emerald-100 text-emerald-950 dark:bg-emerald-900 dark:text-emerald-100",
   },
+  // Bimbingan with no mode set (legacy rows) falls back to this — same color
+  // as "sync_luring" since in-person was always the assumed default before
+  // this field existed.
   guidance: {
     pill: "border-orange-300 bg-orange-100 text-orange-950 dark:border-orange-700 dark:bg-orange-950/70 dark:text-orange-100",
     dot: "bg-orange-600 dark:bg-orange-400",
     card: "border-orange-200 bg-orange-50/70 dark:border-orange-800 dark:bg-orange-950/30",
     badge: "bg-orange-100 text-orange-950 dark:bg-orange-900 dark:text-orange-100",
+  },
+  guidanceSync: {
+    pill: "border-orange-300 bg-orange-100 text-orange-950 dark:border-orange-700 dark:bg-orange-950/70 dark:text-orange-100",
+    dot: "bg-orange-600 dark:bg-orange-400",
+    card: "border-orange-200 bg-orange-50/70 dark:border-orange-800 dark:bg-orange-950/30",
+    badge: "bg-orange-100 text-orange-950 dark:bg-orange-900 dark:text-orange-100",
+  },
+  guidanceSyncDaring: {
+    pill: "border-teal-300 bg-teal-100 text-teal-950 dark:border-teal-700 dark:bg-teal-950/70 dark:text-teal-100",
+    dot: "bg-teal-600 dark:bg-teal-400",
+    card: "border-teal-200 bg-teal-50/70 dark:border-teal-800 dark:bg-teal-950/30",
+    badge: "bg-teal-100 text-teal-950 dark:bg-teal-900 dark:text-teal-100",
+  },
+  guidanceAsync: {
+    pill: "border-violet-300 bg-violet-100 text-violet-950 dark:border-violet-700 dark:bg-violet-950/70 dark:text-violet-100",
+    dot: "bg-violet-600 dark:bg-violet-400",
+    card: "border-violet-200 bg-violet-50/70 dark:border-violet-800 dark:bg-violet-950/30",
+    badge: "bg-violet-100 text-violet-950 dark:bg-violet-900 dark:text-violet-100",
   },
   seminar: {
     pill: "border-amber-300 bg-amber-100 text-amber-950 dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-100",
@@ -288,13 +373,24 @@ const CATEGORY_STYLES = {
   },
 };
 
-function categoryStyle(category?: string) {
+function categoryStyle(category?: string, bimbinganMode?: string | null) {
   if (category === "Perkuliahan" || category === "Praktikum") return CATEGORY_STYLES.lecture;
   if (category === "Rapat") return CATEGORY_STYLES.meeting;
-  if (category === "Bimbingan") return CATEGORY_STYLES.guidance;
+  if (category === "Bimbingan") {
+    if (bimbinganMode === "async") return CATEGORY_STYLES.guidanceAsync;
+    if (bimbinganMode === "sync_luring") return CATEGORY_STYLES.guidanceSync;
+    if (bimbinganMode === "sync_daring") return CATEGORY_STYLES.guidanceSyncDaring;
+    return CATEGORY_STYLES.guidance;
+  }
   if (category === "Seminar TA") return CATEGORY_STYLES.seminar;
   return CATEGORY_STYLES.default;
 }
+
+const BIMBINGAN_MODE_LABELS: Record<string, string> = {
+  async: msg("Asynchronous"),
+  sync_luring: msg("Sync Luring"),
+  sync_daring: msg("Sync Daring"),
+};
 
 // Plain colored outline icons kept fading into the category pill's own
 // background (a green check on the orange Bimbingan pill was barely
@@ -576,7 +672,15 @@ export default function MonthlyCalendar({
           recurrenceWeeks: 1,
           order: 0,
           published: true,
-          quota: newActivity.quota.trim() ? Number(newActivity.quota) : undefined,
+          quota:
+            (newActivity.category !== "Bimbingan" || newActivity.bimbinganMode) &&
+            newActivity.quota.trim()
+              ? Number(newActivity.quota)
+              : undefined,
+          bimbinganMode:
+            newActivity.category === "Bimbingan" && newActivity.bimbinganMode
+              ? newActivity.bimbinganMode
+              : undefined,
         }),
       });
       if (!response.ok) {
@@ -604,6 +708,10 @@ export default function MonthlyCalendar({
       className: event.className || "",
       location: event.location || "",
       quota: event.quota === null || event.quota === undefined ? "" : String(event.quota),
+      // Not editable here — see the showBimbinganMode comment on
+      // ActivityFieldsForm — but the field still has to exist to satisfy
+      // ActivityFields.
+      bimbinganMode: event.bimbinganMode || "",
     });
   };
 
@@ -910,6 +1018,20 @@ export default function MonthlyCalendar({
               );
             })}
           </fieldset>
+          <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
+            <span className="flex items-center gap-1.5">
+              <span className={`h-2 w-2 rounded-full ${CATEGORY_STYLES.guidanceSync.dot}`} />
+              {t("Bimbingan: Sync Luring")}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className={`h-2 w-2 rounded-full ${CATEGORY_STYLES.guidanceSyncDaring.dot}`} />
+              {t("Bimbingan: Sync Daring")}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className={`h-2 w-2 rounded-full ${CATEGORY_STYLES.guidanceAsync.dot}`} />
+              {t("Bimbingan: Asynchronous")}
+            </span>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -1001,7 +1123,7 @@ export default function MonthlyCalendar({
 
                   <div className="mt-1 flex flex-wrap gap-1 sm:hidden">
                     {dayEvents.slice(0, 3).map((event) => {
-                      const styles = categoryStyle(event.category);
+                      const styles = categoryStyle(event.category, event.bimbinganMode);
                       return (
                         <span key={event.id} className={`h-1.5 w-1.5 rounded-full ${styles.dot}`} />
                       );
@@ -1010,7 +1132,7 @@ export default function MonthlyCalendar({
 
                   <div className="mt-1 hidden space-y-1 sm:block">
                     {dayEvents.slice(0, 3).map((event) => {
-                      const styles = categoryStyle(event.category);
+                      const styles = categoryStyle(event.category, event.bimbinganMode);
                       return (
                         <div
                           key={event.id}
@@ -1065,7 +1187,7 @@ export default function MonthlyCalendar({
 
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 {selectedDateEvents.map((event) => {
-                  const styles = categoryStyle(event.category);
+                  const styles = categoryStyle(event.category, event.bimbinganMode);
                   const activityId = event.activityId;
 
                   if (editingEventId === event.id && activityId) {
@@ -1104,6 +1226,9 @@ export default function MonthlyCalendar({
                             className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${styles.badge}`}
                           >
                             {t(event.category)}
+                            {event.category === "Bimbingan" && event.bimbinganMode
+                              ? ` · ${t(BIMBINGAN_MODE_LABELS[event.bimbinganMode])}`
+                              : ""}
                           </span>
                         )}
                       </div>
@@ -1446,6 +1571,7 @@ export default function MonthlyCalendar({
                         setShowAddForm(false);
                         setAddError("");
                       }}
+                      showBimbinganMode
                     />
                   )}
                 </div>
@@ -1492,7 +1618,7 @@ export default function MonthlyCalendar({
                     </h3>
                     <div className="space-y-2">
                       {dateEvents.map((event) => {
-                        const styles = categoryStyle(event.category);
+                        const styles = categoryStyle(event.category, event.bimbinganMode);
                         const content = (
                           <div key={event.id}>
                             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1508,6 +1634,9 @@ export default function MonthlyCalendar({
                                   className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${styles.badge}`}
                                 >
                                   {t(event.category)}
+                                  {event.category === "Bimbingan" && event.bimbinganMode
+                                    ? ` · ${t(BIMBINGAN_MODE_LABELS[event.bimbinganMode])}`
+                                    : ""}
                                 </span>
                               )}
                             </div>

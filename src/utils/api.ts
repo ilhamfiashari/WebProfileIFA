@@ -115,6 +115,12 @@ type ApiCourse = {
   hasMaterials?: boolean;
 };
 
+export type CourseMaterialFileEntry = {
+  id: string;
+  originalName: string | null;
+  order: number;
+};
+
 export type CourseMaterialEntry = {
   id: string;
   courseId: string;
@@ -129,7 +135,7 @@ export type CourseMaterialEntry = {
   assessment: string;
   readingScope: string | null;
   references: string;
-  materialUrl: string | null;
+  files: CourseMaterialFileEntry[];
   releaseAt: string | null;
   accessCodeEnabled: boolean;
 };
@@ -155,6 +161,7 @@ type ApiScheduleEvent = {
   allDay: false;
   quota: number | null;
   bookedCount: number;
+  bimbinganMode: string | null;
 };
 
 export type EducationEntry = ApiEducation;
@@ -435,6 +442,7 @@ export async function getScheduleEvents(
       location: event.location || undefined,
       quota: event.quota,
       bookedCount: event.bookedCount,
+      bimbinganMode: event.bimbinganMode,
       start: event.start,
       end: event.end,
       allDay: event.allDay,

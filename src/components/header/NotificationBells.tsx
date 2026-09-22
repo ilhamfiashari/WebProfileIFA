@@ -3,9 +3,9 @@
 import { Dropdown } from "@/components/ui/dropdown/Dropdown";
 import { useLocale, useT } from "@/i18n/client";
 import { intlTag } from "@/i18n/config";
-import { BellRing, Bug, ClipboardCheck, Info, MessageSquare } from "lucide-react";
+import { Bell, BellRing, Bug, ClipboardCheck, Info, MessageSquare } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 type BookingRequest = {
   id: string;
@@ -95,6 +95,8 @@ type FeedbackReport = {
   createdAt: string;
 };
 
+type Category = "bookings" | "reviews" | "info" | "comments" | "feedback";
+
 const POLL_INTERVAL_MS = 60_000;
 const SEEN_BOOKINGS_KEY = "admin-notif-seen-bookings";
 const SEEN_REVIEWS_KEY = "admin-notif-seen-reviews";
@@ -157,6 +159,11 @@ export function NotificationBells() {
   const [seenInfoIds, setSeenInfoIds] = useState<Set<string>>(new Set());
   const [seenCommentIds, setSeenCommentIds] = useState<Set<string>>(new Set());
   const [seenFeedbackIds, setSeenFeedbackIds] = useState<Set<string>>(new Set());
+  // On mobile, the 5 icons collapse into one bell that opens an accordion of
+  // the same 5 categories — this tracks that single bell and which section
+  // (if any) is expanded inside it.
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileSection, setMobileSection] = useState<Category | null>(null);
 
   useEffect(() => {
     // localStorage isn't available during SSR, so seed these client-side.
@@ -311,6 +318,53 @@ export function NotificationBells() {
   const unseenComments = pendingComments.filter((item) => !seenCommentIds.has(item.id)).length;
   const unseenFeedback = newFeedbackReports.filter((item) => !seenFeedbackIds.has(item.id)).length;
 
+  const markSeen = (category: Category) => {
+    switch (category) {
+      case "bookings":
+        if (bookingRequests.length > 0) {
+          const next = new Set(seenBookingIds);
+          bookingRequests.forEach((item) => next.add(item.id));
+          setSeenBookingIds(next);
+          saveSeenIds(SEEN_BOOKINGS_KEY, next);
+        }
+        break;
+      case "reviews":
+        if (pendingReviews.length > 0) {
+          const next = new Set(seenReviewIds);
+          pendingReviews.forEach((item) => next.add(item.id));
+          setSeenReviewIds(next);
+          saveSeenIds(SEEN_REVIEWS_KEY, next);
+        }
+        break;
+      case "info":
+        if (infoItems.length > 0) {
+          const next = new Set(seenInfoIds);
+          infoItems.forEach((item) => next.add(item.id));
+          setSeenInfoIds(next);
+          saveSeenIds(SEEN_INFO_KEY, next);
+        }
+        break;
+      case "comments":
+        if (pendingComments.length > 0) {
+          const next = new Set(seenCommentIds);
+          pendingComments.forEach((item) => next.add(item.id));
+          setSeenCommentIds(next);
+          saveSeenIds(SEEN_COMMENTS_KEY, next);
+        }
+        break;
+      case "feedback":
+        if (newFeedbackReports.length > 0) {
+          const next = new Set(seenFeedbackIds);
+          newFeedbackReports.forEach((item) => next.add(item.id));
+          setSeenFeedbackIds(next);
+          saveSeenIds(SEEN_FEEDBACK_KEY, next);
+        }
+        break;
+      default:
+        break;
+    }
+  };
+
   const toggleBookings = () => {
     const opening = !openBookings;
     setOpenBookings(opening);
@@ -318,12 +372,7 @@ export function NotificationBells() {
     setOpenInfo(false);
     setOpenComments(false);
     setOpenFeedback(false);
-    if (opening && bookingRequests.length > 0) {
-      const next = new Set(seenBookingIds);
-      bookingRequests.forEach((item) => next.add(item.id));
-      setSeenBookingIds(next);
-      saveSeenIds(SEEN_BOOKINGS_KEY, next);
-    }
+    if (opening) markSeen("bookings");
   };
 
   const toggleReviews = () => {
@@ -333,12 +382,7 @@ export function NotificationBells() {
     setOpenInfo(false);
     setOpenComments(false);
     setOpenFeedback(false);
-    if (opening && pendingReviews.length > 0) {
-      const next = new Set(seenReviewIds);
-      pendingReviews.forEach((item) => next.add(item.id));
-      setSeenReviewIds(next);
-      saveSeenIds(SEEN_REVIEWS_KEY, next);
-    }
+    if (opening) markSeen("reviews");
   };
 
   const toggleInfo = () => {
@@ -348,12 +392,7 @@ export function NotificationBells() {
     setOpenReviews(false);
     setOpenComments(false);
     setOpenFeedback(false);
-    if (opening && infoItems.length > 0) {
-      const next = new Set(seenInfoIds);
-      infoItems.forEach((item) => next.add(item.id));
-      setSeenInfoIds(next);
-      saveSeenIds(SEEN_INFO_KEY, next);
-    }
+    if (opening) markSeen("info");
   };
 
   const toggleComments = () => {
@@ -363,12 +402,7 @@ export function NotificationBells() {
     setOpenReviews(false);
     setOpenInfo(false);
     setOpenFeedback(false);
-    if (opening && pendingComments.length > 0) {
-      const next = new Set(seenCommentIds);
-      pendingComments.forEach((item) => next.add(item.id));
-      setSeenCommentIds(next);
-      saveSeenIds(SEEN_COMMENTS_KEY, next);
-    }
+    if (opening) markSeen("comments");
   };
 
   const toggleFeedback = () => {
@@ -378,249 +412,389 @@ export function NotificationBells() {
     setOpenReviews(false);
     setOpenInfo(false);
     setOpenComments(false);
-    if (opening && newFeedbackReports.length > 0) {
-      const next = new Set(seenFeedbackIds);
-      newFeedbackReports.forEach((item) => next.add(item.id));
-      setSeenFeedbackIds(next);
-      saveSeenIds(SEEN_FEEDBACK_KEY, next);
-    }
+    if (opening) markSeen("feedback");
   };
+
+  // Mobile: one bell, an accordion of the 5 categories inside it.
+  const totalUnseen = unseenBookings + unseenReviews + unseenInfo + unseenComments + unseenFeedback;
+
+  const toggleMobile = () => {
+    const opening = !mobileOpen;
+    setMobileOpen(opening);
+    if (!opening) setMobileSection(null);
+  };
+
+  const toggleMobileSection = (category: Category) => {
+    const next = mobileSection === category ? null : category;
+    setMobileSection(next);
+    if (next) markSeen(next);
+  };
+
+  const closeMobile = () => {
+    setMobileOpen(false);
+    setMobileSection(null);
+  };
+
+  const renderBookingsList = (onNavigate: () => void) => (
+    <ul className="flex max-h-80 flex-col gap-0.5 overflow-y-auto pt-2">
+      {bookingRequests.length === 0 ? (
+        <li className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
+          {t("Belum ada permintaan baru.")}
+        </li>
+      ) : (
+        bookingRequests.map((item) => (
+          <li key={item.id}>
+            <Link
+              href={`/admin-ifa/schedule/${item.activityId}/bookings`}
+              onClick={onNavigate}
+              className="flex flex-col gap-0.5 rounded-lg px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-white/5"
+            >
+              <span className="font-medium text-gray-800 dark:text-white/90">
+                {item.studentName}
+              </span>
+              <span className="text-xs text-gray-500 dark:text-gray-400">
+                {item.activityTitle} · {formatDate(item.date)}
+                {item.location ? ` · ${item.location}` : ""}
+              </span>
+            </Link>
+          </li>
+        ))
+      )}
+    </ul>
+  );
+
+  const renderReviewsList = (onNavigate: () => void) => (
+    <ul className="flex max-h-80 flex-col gap-0.5 overflow-y-auto pt-2">
+      {pendingReviews.length === 0 ? (
+        <li className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
+          {t("Tidak ada progress menunggu review.")}
+        </li>
+      ) : (
+        pendingReviews.map((item) => (
+          <li key={item.id}>
+            <Link
+              href={`/admin-ifa/bimbingan/${item.studentId}/riwayat`}
+              onClick={onNavigate}
+              className="flex flex-col gap-0.5 rounded-lg px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-white/5"
+            >
+              <span className="font-medium text-gray-800 dark:text-white/90">
+                {item.studentName}
+              </span>
+              <span className="text-xs text-gray-500 dark:text-gray-400">
+                {formatDate(item.date)}
+                {item.notes ? ` · ${item.notes}` : ""}
+              </span>
+            </Link>
+          </li>
+        ))
+      )}
+    </ul>
+  );
+
+  const renderInfoList = (onNavigate: () => void) => (
+    <ul className="flex max-h-80 flex-col gap-0.5 overflow-y-auto pt-2">
+      {infoItems.length === 0 ? (
+        <li className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
+          {t("Tidak ada info baru.")}
+        </li>
+      ) : (
+        infoItems.map((item) => (
+          <li key={item.id}>
+            <Link
+              href={item.link}
+              onClick={onNavigate}
+              className="flex flex-col gap-0.5 rounded-lg px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-white/5"
+            >
+              <span className="font-medium text-gray-800 dark:text-white/90">{item.title}</span>
+              <span className="text-xs text-gray-500 dark:text-gray-400">{item.message}</span>
+            </Link>
+          </li>
+        ))
+      )}
+    </ul>
+  );
+
+  const renderCommentsList = (onNavigate: () => void) => (
+    <ul className="flex max-h-80 flex-col gap-0.5 overflow-y-auto pt-2">
+      {pendingComments.length === 0 ? (
+        <li className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
+          {t("Tidak ada komentar menunggu moderasi.")}
+        </li>
+      ) : (
+        pendingComments.map((item) => (
+          <li key={item.id}>
+            <Link
+              href="/admin-ifa/comments"
+              onClick={onNavigate}
+              className="flex flex-col gap-0.5 rounded-lg px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-white/5"
+            >
+              <span className="font-medium text-gray-800 dark:text-white/90">
+                {item.authorName || item.authorEmail}
+              </span>
+              <span className="line-clamp-1 text-xs text-gray-500 dark:text-gray-400">
+                {item.content}
+              </span>
+              <span className="text-xs text-gray-400">{item.post.title}</span>
+            </Link>
+          </li>
+        ))
+      )}
+    </ul>
+  );
+
+  const renderFeedbackList = (onNavigate: () => void) => (
+    <ul className="flex max-h-80 flex-col gap-0.5 overflow-y-auto pt-2">
+      {newFeedbackReports.length === 0 ? (
+        <li className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
+          {t("Tidak ada laporan baru.")}
+        </li>
+      ) : (
+        newFeedbackReports.map((item) => (
+          <li key={item.id}>
+            <Link
+              href="/admin-ifa/laporan"
+              onClick={onNavigate}
+              className="flex flex-col gap-0.5 rounded-lg px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-white/5"
+            >
+              <span className="font-medium text-gray-800 dark:text-white/90">
+                {t(item.type)} · {item.studentName || item.studentEmail}
+              </span>
+              <span className="line-clamp-1 text-xs text-gray-500 dark:text-gray-400">
+                {item.message}
+              </span>
+              <span className="text-xs text-gray-400">{formatDate(item.createdAt)}</span>
+            </Link>
+          </li>
+        ))
+      )}
+    </ul>
+  );
+
+  const categoryDefs: {
+    key: Category;
+    label: string;
+    Icon: typeof BellRing;
+    count: number;
+    render: (onNavigate: () => void) => ReactNode;
+  }[] = [
+    {
+      key: "bookings",
+      label: t("Permintaan bimbingan"),
+      Icon: BellRing,
+      count: unseenBookings,
+      render: renderBookingsList,
+    },
+    {
+      key: "reviews",
+      label: t("Menunggu catatan dosen"),
+      Icon: ClipboardCheck,
+      count: unseenReviews,
+      render: renderReviewsList,
+    },
+    {
+      key: "info",
+      label: t("Info lainnya"),
+      Icon: Info,
+      count: unseenInfo,
+      render: renderInfoList,
+    },
+    {
+      key: "comments",
+      label: t("Komentar menunggu moderasi"),
+      Icon: MessageSquare,
+      count: unseenComments,
+      render: renderCommentsList,
+    },
+    {
+      key: "feedback",
+      label: t("Laporan saran & bug baru"),
+      Icon: Bug,
+      count: unseenFeedback,
+      render: renderFeedbackList,
+    },
+  ];
 
   return (
     <div className="flex items-center gap-1">
-      <div className="relative">
+      {/* Mobile: one bell replaces all 5 icons — an accordion inside it opens
+          whichever category the admin taps. sm: and up shows the full row
+          instead (below), so nothing here duplicates functionality, only
+          how much of it is visible at once. */}
+      <div className="relative flex sm:hidden">
         <button
           type="button"
-          onClick={toggleBookings}
-          aria-label={t("Permintaan bimbingan dari mahasiswa ({unseenBookings} baru)", {
-            unseenBookings,
-          })}
-          title={t("Permintaan bimbingan dari mahasiswa")}
+          onClick={toggleMobile}
+          aria-label={t("Notifikasi ({count} baru)", { count: totalUnseen })}
+          title={t("Notifikasi")}
           className={bellButtonClass}
         >
-          <BellRing className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.75} />
-          <Badge count={unseenBookings} />
+          <Bell className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.75} />
+          <Badge count={totalUnseen} />
         </button>
-        <Dropdown isOpen={openBookings} onClose={() => setOpenBookings(false)} className="w-80 p-2">
-          <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800">
-            <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-              {t("Permintaan bimbingan")}
-            </p>
-            <p className="text-xs text-gray-500 dark:text-gray-400">{t("7 hari terakhir")}</p>
+        <Dropdown isOpen={mobileOpen} onClose={closeMobile} className="w-72 p-2">
+          <div className="flex flex-col gap-0.5">
+            {categoryDefs.map((cat) => (
+              <div key={cat.key}>
+                <button
+                  type="button"
+                  onClick={() => toggleMobileSection(cat.key)}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-gray-100 dark:hover:bg-white/5"
+                >
+                  <cat.Icon
+                    className="h-[1.05rem] w-[1.05rem] shrink-0 text-gray-500 dark:text-gray-400"
+                    strokeWidth={1.75}
+                  />
+                  <span className="flex-1 font-medium text-gray-700 dark:text-gray-300">
+                    {cat.label}
+                  </span>
+                  {cat.count > 0 && (
+                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-none text-white">
+                      {cat.count > 99 ? "99+" : cat.count}
+                    </span>
+                  )}
+                </button>
+                {mobileSection === cat.key && (
+                  <div className="border-t border-gray-100 pl-1 dark:border-gray-800">
+                    {cat.render(closeMobile)}
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
-          <ul className="flex max-h-80 flex-col gap-0.5 overflow-y-auto pt-2">
-            {bookingRequests.length === 0 ? (
-              <li className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
-                {t("Belum ada permintaan baru.")}
-              </li>
-            ) : (
-              bookingRequests.map((item) => (
-                <li key={item.id}>
-                  <Link
-                    href={`/admin-ifa/schedule/${item.activityId}/bookings`}
-                    onClick={() => setOpenBookings(false)}
-                    className="flex flex-col gap-0.5 rounded-lg px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-white/5"
-                  >
-                    <span className="font-medium text-gray-800 dark:text-white/90">
-                      {item.studentName}
-                    </span>
-                    <span className="text-xs text-gray-500 dark:text-gray-400">
-                      {item.activityTitle} · {formatDate(item.date)}
-                      {item.location ? ` · ${item.location}` : ""}
-                    </span>
-                  </Link>
-                </li>
-              ))
-            )}
-          </ul>
         </Dropdown>
       </div>
 
-      <div className="relative">
-        <button
-          type="button"
-          onClick={toggleReviews}
-          aria-label={t("Progress menunggu catatan dosen ({unseenReviews})", { unseenReviews })}
-          title={t("Progress menunggu catatan dosen")}
-          className={bellButtonClass}
-        >
-          <ClipboardCheck className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.75} />
-          <Badge count={unseenReviews} />
-        </button>
-        <Dropdown isOpen={openReviews} onClose={() => setOpenReviews(false)} className="w-80 p-2">
-          <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800">
-            <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-              {t("Menunggu catatan dosen")}
-            </p>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              {t("Progress yang belum direview")}
-            </p>
-          </div>
-          <ul className="flex max-h-80 flex-col gap-0.5 overflow-y-auto pt-2">
-            {pendingReviews.length === 0 ? (
-              <li className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
-                {t("Tidak ada progress menunggu review.")}
-              </li>
-            ) : (
-              pendingReviews.map((item) => (
-                <li key={item.id}>
-                  <Link
-                    href={`/admin-ifa/bimbingan/${item.studentId}/riwayat`}
-                    onClick={() => setOpenReviews(false)}
-                    className="flex flex-col gap-0.5 rounded-lg px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-white/5"
-                  >
-                    <span className="font-medium text-gray-800 dark:text-white/90">
-                      {item.studentName}
-                    </span>
-                    <span className="text-xs text-gray-500 dark:text-gray-400">
-                      {formatDate(item.date)}
-                      {item.notes ? ` · ${item.notes}` : ""}
-                    </span>
-                  </Link>
-                </li>
-              ))
-            )}
-          </ul>
-        </Dropdown>
-      </div>
+      {/* sm: and up — the original 5 independent bells, unchanged. */}
+      <div className="hidden items-center gap-1 sm:flex">
+        <div className="relative">
+          <button
+            type="button"
+            onClick={toggleBookings}
+            aria-label={t("Permintaan bimbingan dari mahasiswa ({unseenBookings} baru)", {
+              unseenBookings,
+            })}
+            title={t("Permintaan bimbingan dari mahasiswa")}
+            className={bellButtonClass}
+          >
+            <BellRing className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.75} />
+            <Badge count={unseenBookings} />
+          </button>
+          <Dropdown
+            isOpen={openBookings}
+            onClose={() => setOpenBookings(false)}
+            className="w-80 p-2"
+          >
+            <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800">
+              <p className="text-sm font-medium text-gray-800 dark:text-white/90">
+                {t("Permintaan bimbingan")}
+              </p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">{t("7 hari terakhir")}</p>
+            </div>
+            {renderBookingsList(() => setOpenBookings(false))}
+          </Dropdown>
+        </div>
 
-      <div className="relative">
-        <button
-          type="button"
-          onClick={toggleInfo}
-          aria-label={t("Info lainnya ({unseenInfo} baru)", { unseenInfo })}
-          title={t("Kuota kosong, permintaan pendaftaran, dan pengajuan plagiarisme baru")}
-          className={bellButtonClass}
-        >
-          <Info className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.75} />
-          <Badge count={unseenInfo} />
-        </button>
-        <Dropdown isOpen={openInfo} onClose={() => setOpenInfo(false)} className="w-80 p-2">
-          <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800">
-            <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-              {t("Info lainnya")}
-            </p>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              {t("Kuota kosong, pendaftaran, dan cek plagiarisme")}
-            </p>
-          </div>
-          <ul className="flex max-h-80 flex-col gap-0.5 overflow-y-auto pt-2">
-            {infoItems.length === 0 ? (
-              <li className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
-                {t("Tidak ada info baru.")}
-              </li>
-            ) : (
-              infoItems.map((item) => (
-                <li key={item.id}>
-                  <Link
-                    href={item.link}
-                    onClick={() => setOpenInfo(false)}
-                    className="flex flex-col gap-0.5 rounded-lg px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-white/5"
-                  >
-                    <span className="font-medium text-gray-800 dark:text-white/90">
-                      {item.title}
-                    </span>
-                    <span className="text-xs text-gray-500 dark:text-gray-400">{item.message}</span>
-                  </Link>
-                </li>
-              ))
-            )}
-          </ul>
-        </Dropdown>
-      </div>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={toggleReviews}
+            aria-label={t("Progress menunggu catatan dosen ({unseenReviews})", { unseenReviews })}
+            title={t("Progress menunggu catatan dosen")}
+            className={bellButtonClass}
+          >
+            <ClipboardCheck className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.75} />
+            <Badge count={unseenReviews} />
+          </button>
+          <Dropdown isOpen={openReviews} onClose={() => setOpenReviews(false)} className="w-80 p-2">
+            <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800">
+              <p className="text-sm font-medium text-gray-800 dark:text-white/90">
+                {t("Menunggu catatan dosen")}
+              </p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                {t("Progress yang belum direview")}
+              </p>
+            </div>
+            {renderReviewsList(() => setOpenReviews(false))}
+          </Dropdown>
+        </div>
 
-      <div className="relative">
-        <button
-          type="button"
-          onClick={toggleComments}
-          aria-label={t("Komentar blog menunggu moderasi ({unseenComments} baru)", {
-            unseenComments,
-          })}
-          title={t("Komentar blog menunggu moderasi")}
-          className={bellButtonClass}
-        >
-          <MessageSquare className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.75} />
-          <Badge count={unseenComments} />
-        </button>
-        <Dropdown isOpen={openComments} onClose={() => setOpenComments(false)} className="w-80 p-2">
-          <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800">
-            <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-              {t("Komentar menunggu moderasi")}
-            </p>
-            <p className="text-xs text-gray-500 dark:text-gray-400">{t("Komentar blog baru")}</p>
-          </div>
-          <ul className="flex max-h-80 flex-col gap-0.5 overflow-y-auto pt-2">
-            {pendingComments.length === 0 ? (
-              <li className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
-                {t("Tidak ada komentar menunggu moderasi.")}
-              </li>
-            ) : (
-              pendingComments.map((item) => (
-                <li key={item.id}>
-                  <Link
-                    href="/admin-ifa/comments"
-                    onClick={() => setOpenComments(false)}
-                    className="flex flex-col gap-0.5 rounded-lg px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-white/5"
-                  >
-                    <span className="font-medium text-gray-800 dark:text-white/90">
-                      {item.authorName || item.authorEmail}
-                    </span>
-                    <span className="line-clamp-1 text-xs text-gray-500 dark:text-gray-400">
-                      {item.content}
-                    </span>
-                    <span className="text-xs text-gray-400">{item.post.title}</span>
-                  </Link>
-                </li>
-              ))
-            )}
-          </ul>
-        </Dropdown>
-      </div>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={toggleInfo}
+            aria-label={t("Info lainnya ({unseenInfo} baru)", { unseenInfo })}
+            title={t("Kuota kosong, permintaan pendaftaran, dan pengajuan plagiarisme baru")}
+            className={bellButtonClass}
+          >
+            <Info className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.75} />
+            <Badge count={unseenInfo} />
+          </button>
+          <Dropdown isOpen={openInfo} onClose={() => setOpenInfo(false)} className="w-80 p-2">
+            <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800">
+              <p className="text-sm font-medium text-gray-800 dark:text-white/90">
+                {t("Info lainnya")}
+              </p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                {t("Kuota kosong, pendaftaran, dan cek plagiarisme")}
+              </p>
+            </div>
+            {renderInfoList(() => setOpenInfo(false))}
+          </Dropdown>
+        </div>
 
-      <div className="relative">
-        <button
-          type="button"
-          onClick={toggleFeedback}
-          aria-label={t("Laporan saran/bug baru ({unseenFeedback})", { unseenFeedback })}
-          title={t("Laporan saran/bug baru")}
-          className={bellButtonClass}
-        >
-          <Bug className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.75} />
-          <Badge count={unseenFeedback} />
-        </button>
-        <Dropdown isOpen={openFeedback} onClose={() => setOpenFeedback(false)} className="w-80 p-2">
-          <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800">
-            <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-              {t("Laporan saran & bug baru")}
-            </p>
-            <p className="text-xs text-gray-500 dark:text-gray-400">{t("Belum ditinjau")}</p>
-          </div>
-          <ul className="flex max-h-80 flex-col gap-0.5 overflow-y-auto pt-2">
-            {newFeedbackReports.length === 0 ? (
-              <li className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
-                {t("Tidak ada laporan baru.")}
-              </li>
-            ) : (
-              newFeedbackReports.map((item) => (
-                <li key={item.id}>
-                  <Link
-                    href="/admin-ifa/laporan"
-                    onClick={() => setOpenFeedback(false)}
-                    className="flex flex-col gap-0.5 rounded-lg px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-white/5"
-                  >
-                    <span className="font-medium text-gray-800 dark:text-white/90">
-                      {t(item.type)} · {item.studentName || item.studentEmail}
-                    </span>
-                    <span className="line-clamp-1 text-xs text-gray-500 dark:text-gray-400">
-                      {item.message}
-                    </span>
-                    <span className="text-xs text-gray-400">{formatDate(item.createdAt)}</span>
-                  </Link>
-                </li>
-              ))
-            )}
-          </ul>
-        </Dropdown>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={toggleComments}
+            aria-label={t("Komentar blog menunggu moderasi ({unseenComments} baru)", {
+              unseenComments,
+            })}
+            title={t("Komentar blog menunggu moderasi")}
+            className={bellButtonClass}
+          >
+            <MessageSquare className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.75} />
+            <Badge count={unseenComments} />
+          </button>
+          <Dropdown
+            isOpen={openComments}
+            onClose={() => setOpenComments(false)}
+            className="w-80 p-2"
+          >
+            <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800">
+              <p className="text-sm font-medium text-gray-800 dark:text-white/90">
+                {t("Komentar menunggu moderasi")}
+              </p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">{t("Komentar blog baru")}</p>
+            </div>
+            {renderCommentsList(() => setOpenComments(false))}
+          </Dropdown>
+        </div>
+
+        <div className="relative">
+          <button
+            type="button"
+            onClick={toggleFeedback}
+            aria-label={t("Laporan saran/bug baru ({unseenFeedback})", { unseenFeedback })}
+            title={t("Laporan saran/bug baru")}
+            className={bellButtonClass}
+          >
+            <Bug className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.75} />
+            <Badge count={unseenFeedback} />
+          </button>
+          <Dropdown
+            isOpen={openFeedback}
+            onClose={() => setOpenFeedback(false)}
+            className="w-80 p-2"
+          >
+            <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800">
+              <p className="text-sm font-medium text-gray-800 dark:text-white/90">
+                {t("Laporan saran & bug baru")}
+              </p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">{t("Belum ditinjau")}</p>
+            </div>
+            {renderFeedbackList(() => setOpenFeedback(false))}
+          </Dropdown>
+        </div>
       </div>
     </div>
   );

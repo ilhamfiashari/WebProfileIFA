@@ -19,8 +19,11 @@ export const UPLOAD_LIMITS = {
   feedbackScreenshot: 500 * 1024,
   /** .xlsx imports (students, seminar schedule) */
   excelImport: 2 * 1024 * 1024,
-  /** course material PDF */
-  courseMaterial: 3 * 1024 * 1024,
+  /** course material PDF — one file */
+  courseMaterial: 1024 * 1024,
+  /** course material upload — the whole multi-file request body, up to
+   * MAX_FILES_PER_UPLOAD (10) files at the per-file cap above. */
+  courseMaterialBatch: 10 * 1024 * 1024,
   /** admin content image */
   image: 1024 * 1024,
 } as const;
@@ -37,10 +40,7 @@ const MULTIPART_OVERHEAD_BYTES = 64 * 1024;
  * uploads are still bounded by the post-parse `isWithinLimit` check below and
  * by the backend's own multer limit.
  */
-export function rejectOversizedBody(
-  request: NextRequest,
-  maxBytes: number,
-): NextResponse | null {
+export function rejectOversizedBody(request: NextRequest, maxBytes: number): NextResponse | null {
   const declared = Number(request.headers.get("content-length"));
   if (!Number.isFinite(declared) || declared <= 0) return null;
   if (declared <= maxBytes + MULTIPART_OVERHEAD_BYTES) return null;

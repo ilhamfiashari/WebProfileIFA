@@ -69,6 +69,12 @@ function categoryBadgeColor(category: AdminScheduleActivity["category"]) {
   return "light" as const;
 }
 
+const BIMBINGAN_MODE_LABELS = {
+  async: msg("Asynchronous"),
+  sync_luring: msg("Sync Luring"),
+  sync_daring: msg("Sync Daring"),
+} as const;
+
 export function ScheduleTable({ items }: { items: AdminScheduleActivity[] }) {
   const t = useT();
   const locale = useLocale();
@@ -135,6 +141,20 @@ export function ScheduleTable({ items }: { items: AdminScheduleActivity[] }) {
                     <Badge size="sm" color={categoryBadgeColor(item.category)}>
                       {t(item.category)}
                     </Badge>
+                    {item.category === "Bimbingan" && item.bimbinganMode && (
+                      <Badge
+                        size="sm"
+                        color={
+                          item.bimbinganMode === "async"
+                            ? "info"
+                            : item.bimbinganMode === "sync_daring"
+                              ? "success"
+                              : "primary"
+                        }
+                      >
+                        {t(BIMBINGAN_MODE_LABELS[item.bimbinganMode])}
+                      </Badge>
+                    )}
                     {item.className && (
                       <span className="text-xs text-gray-500">
                         {t("Kelas {name}", { name: item.className })}

@@ -2,6 +2,7 @@ import { formatReleaseDate } from "@/data/software-security-schedule";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { getT } from "@/i18n/server";
 import { getCourseMaterialReleaseInfo } from "@/lib/courseMaterialAccess";
 import { canBypassReleaseGate, canDownloadMaterials, getCurrentUser } from "@/lib/userSession";
 import { getCourseMaterials, getCourses } from "@/utils/api";
@@ -10,10 +11,9 @@ import { Icons } from "../../../../../_components/common/icons";
 import { buttonVariants } from "../../../../../_components/ui/button";
 import { cn } from "../../../../../_lib/utils";
 import { MaterialAccessGate } from "./MaterialAccessGate";
-import { getT } from "@/i18n/server";
 
-// Reads the visitor's session to decide whether to include the real
-// materialUrl in the response, so this page can no longer be statically
+// Reads the visitor's session to decide whether to include real download
+// links in the response, so this page can no longer be statically
 // revalidated on a timer — see the plan's rendering note.
 
 const lines = (value: string) =>
@@ -42,13 +42,19 @@ export default async function CourseMaterialPublicPage({
     !material.releaseAt || new Date(material.releaseAt) <= new Date() || canBypassReleaseGate(user);
   const currentPath = `/courses/materials/${encodeURIComponent(courseId)}/${meeting}`;
 
+  const hasFiles = material.files.length > 0;
+  const downloadFiles = material.files.map((file, index) => ({
+    url: `/courses/materials/file/${material.id}/${file.id}`,
+    label: material.files.length > 1 ? t("Buka Materi {n}", { n: index + 1 }) : t("Buka Materi"),
+  }));
+
   // Only fetch the access-code grant when it's actually relevant, and skip it
   // for the superadmin preview bypass — same trust boundary as the download
   // route, so the button shown here never promises more than that route allows.
   const needsAccessCodeCheck =
     released &&
     entitled &&
-    !!material.materialUrl &&
+    hasFiles &&
     material.accessCodeEnabled &&
     !canBypassReleaseGate(user) &&
     !!user;
@@ -73,21 +79,26 @@ export default async function CourseMaterialPublicPage({
           {material.overview && (
             <p className="mt-4 leading-relaxed text-muted-foreground">{material.overview}</p>
           )}
-          {released && material.materialUrl && entitled && granted && (
-            <a
-              href={material.materialUrl}
-              target="_blank"
-              rel="noreferrer"
-              className={cn(buttonVariants(), "mt-6 gap-2 rounded-lg")}
-            >
-              <Icons.externalLink className="h-4 w-4" />
-              {t("Buka Materi")}
-            </a>
+          {released && hasFiles && entitled && granted && (
+            <div className="mt-6 flex flex-wrap gap-2">
+              {downloadFiles.map((file) => (
+                <a
+                  key={file.url}
+                  href={file.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={cn(buttonVariants(), "gap-2 rounded-lg")}
+                >
+                  <Icons.externalLink className="h-4 w-4" />
+                  {file.label}
+                </a>
+              ))}
+            </div>
           )}
-          {released && material.materialUrl && entitled && !granted && (
-            <MaterialAccessGate materialId={material.id} downloadUrl={material.materialUrl} />
+          {released && hasFiles && entitled && !granted && (
+            <MaterialAccessGate materialId={material.id} files={downloadFiles} />
           )}
-          {released && material.materialUrl && !entitled && (
+          {released && hasFiles && !entitled && (
             <div className="mt-6">
               <a
                 href={`/api/auth/google/login?redirect_to=${encodeURIComponent(currentPath)}`}

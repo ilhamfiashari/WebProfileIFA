@@ -19,11 +19,12 @@ export const ADMIN_ID: Record<string, string> = {
   Posts: "Artikel",
   Comments: "Komentar",
   Messages: "Pesan",
-  Skills: "Skill",
+  Skills: "Minat",
   "Site Settings": "Pengaturan Situs",
   "Media Library": "Pustaka Media",
   "Security & Access": "Keamanan & Akses",
   Settings: "Pengaturan",
   "Activity Logs": "Log Aktivitas",
   "← View site": "← Lihat situs",
+  "File {n}": "File {n}",
 };

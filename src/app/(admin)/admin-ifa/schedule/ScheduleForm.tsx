@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 type Category = "Perkuliahan" | "Praktikum" | "Rapat" | "Bimbingan" | "Seminar TA" | "Lainnya";
+type BimbinganMode = "" | "async" | "sync_luring" | "sync_daring";
 type Values = {
   title: string;
   category: Category;
@@ -23,6 +24,7 @@ type Values = {
   order: string;
   published: boolean;
   quota: string;
+  bimbinganMode: BimbinganMode;
 };
 
 const EMPTY: Values = {
@@ -38,6 +40,7 @@ const EMPTY: Values = {
   order: "0",
   published: true,
   quota: "",
+  bimbinganMode: "",
 };
 
 export function ScheduleForm({
@@ -65,6 +68,12 @@ export function ScheduleForm({
     setValues((current) => ({ ...current, [key]: value }));
 
   const isBimbingan = values.category === "Bimbingan";
+  // Room/link only makes sense once a mode says whether there is one at all,
+  // and which kind: a physical room (Sync Luring) or a Meet link (Sync
+  // Daring) — Async is handled straight through the system, no room/link.
+  const needsLocation =
+    isBimbingan &&
+    (values.bimbinganMode === "sync_luring" || values.bimbinganMode === "sync_daring");
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -77,13 +86,17 @@ export function ScheduleForm({
       dayOfWeek: Number(values.dayOfWeek),
       startTime: values.startTime,
       endTime: values.endTime,
-      className: values.className || undefined,
-      location: values.location || undefined,
+      className: isBimbingan ? undefined : values.className || undefined,
+      location: !isBimbingan || needsLocation ? values.location || undefined : undefined,
       startDate: values.startDate,
       recurrenceWeeks: Number(values.recurrenceWeeks),
       order: Number(values.order) || 0,
       published: values.published,
-      quota: values.quota.trim() ? Number(values.quota) : undefined,
+      quota:
+        isBimbingan && values.bimbinganMode && values.quota.trim()
+          ? Number(values.quota)
+          : undefined,
+      bimbinganMode: isBimbingan && values.bimbinganMode ? values.bimbinganMode : undefined,
     };
 
     try {
@@ -231,26 +244,71 @@ export function ScheduleForm({
           />
         </div>
       </div>
-      <div className="grid gap-5 sm:grid-cols-2">
+      {isBimbingan ? (
         <div>
-          <Label htmlFor="className">{t("Kelas (opsional)")}</Label>
-          <Input
-            id="className"
-            value={values.className}
-            onChange={(event) => set("className", event.target.value)}
-            placeholder={t("Contoh: RA")}
-          />
+          <Label htmlFor="bimbinganMode">{t("Mode bimbingan")}</Label>
+          <select
+            id="bimbinganMode"
+            value={values.bimbinganMode}
+            onChange={(event) => {
+              // Room/link belongs to a specific mode — dropping it whenever
+              // the mode changes keeps a stale room from surviving a switch
+              // to Async or the other sync mode.
+              set("bimbinganMode", event.target.value as BimbinganMode);
+              set("location", "");
+            }}
+            className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+          >
+            <option value="">{t("— Pilih mode bimbingan —")}</option>
+            <option value="async">{t("Asynchronous")}</option>
+            <option value="sync_luring">{t("Sync Luring")}</option>
+            <option value="sync_daring">{t("Sync Daring")}</option>
+          </select>
+          <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+            {t("Bimbingan async dapat dilakukan minimal 1-2 x bimbingan luring.")}
+          </p>
         </div>
+      ) : (
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="className">{t("Kelas (opsional)")}</Label>
+            <Input
+              id="className"
+              value={values.className}
+              onChange={(event) => set("className", event.target.value)}
+              placeholder={t("Contoh: RA")}
+            />
+          </div>
+          <div>
+            <Label htmlFor="location">{t("Ruangan (opsional)")}</Label>
+            <Input
+              id="location"
+              value={values.location}
+              onChange={(event) => set("location", event.target.value)}
+              placeholder={t("Contoh: GK2 206")}
+            />
+          </div>
+        </div>
+      )}
+
+      {needsLocation && (
         <div>
-          <Label htmlFor="location">{t("Ruangan (opsional)")}</Label>
+          <Label htmlFor="location">
+            {values.bimbinganMode === "sync_daring" ? t("Link Google Meet") : t("Ruangan")}
+          </Label>
           <Input
             id="location"
             value={values.location}
             onChange={(event) => set("location", event.target.value)}
-            placeholder={t("Contoh: GK2 206")}
+            placeholder={
+              values.bimbinganMode === "sync_daring"
+                ? t("Contoh: https://meet.google.com/xxx-xxxx-xxx")
+                : t("Contoh: GK2 206")
+            }
           />
         </div>
-      </div>
+      )}
+
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
           <Label htmlFor="startDate">{t("Mulai pekan tanggal")}</Label>
@@ -293,9 +351,14 @@ export function ScheduleForm({
               id="quota"
               type="number"
               min="0"
+              disabled={!values.bimbinganMode}
               value={values.quota}
               onChange={(event) => set("quota", event.target.value)}
-              hint={t("Kosongkan untuk tanpa batas. Berlaku sebagai kuota mingguan default.")}
+              hint={
+                values.bimbinganMode
+                  ? t("Kosongkan untuk tanpa batas. Berlaku sebagai kuota mingguan default.")
+                  : t("Pilih mode bimbingan dahulu.")
+              }
             />
           </div>
         )}

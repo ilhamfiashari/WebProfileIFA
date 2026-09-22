@@ -76,4 +76,8 @@ export const JADWAL: Record<string, string> = {
   "Kalau Riwayat belum diisi tepat waktu, jadwal otomatis dibatalkan.":
     "If the history isn't filled in on time, the slot is cancelled automatically.",
   "Sepanjang hari": "All day",
+  "Mode Bimbingan": "Supervision Mode",
+  Asynchronous: "Asynchronous",
+  "Sync Luring": "In-person Sync",
+  "Sync Daring": "Live Online Sync",
 };

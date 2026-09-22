@@ -35,6 +35,8 @@ export type PublicCalendarEvent = {
   allDay: boolean;
   quota?: number | null;
   bookedCount?: number;
+  // Only set for category "Bimbingan": "async" | "sync_luring" | "sync_daring".
+  bimbinganMode?: string | null;
 };
 
 export type PublicCalendarResult = {

@@ -31,7 +31,6 @@ export function materialInitialValues(
     assessment: material.assessment || fallback?.assessment || "",
     readingScope: material.readingScope || fallback?.readingScope || "",
     references: material.references || referenceLines?.join("\n") || "",
-    materialUrl: material.materialUrl || "",
     releaseAt: toLocalDateTimeInput(material.releaseAt),
     published: material.published,
     accessCode: material.accessCode || "",

@@ -7,10 +7,12 @@ import Switch from "@/components/form/switch/Switch";
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
 import { useT } from "@/i18n/client";
+import type { AdminCourseMaterialFile } from "@/lib/adminApi";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
-const MAX_MATERIAL_FILE_BYTES = 3 * 1024 * 1024;
+const MAX_MATERIAL_FILE_BYTES = 1 * 1024 * 1024;
+const MAX_FILES_PER_UPLOAD = 10;
 
 export type MaterialFormValues = {
   meetingNumber: string;
@@ -24,7 +26,6 @@ export type MaterialFormValues = {
   assessment: string;
   readingScope: string;
   references: string;
-  materialUrl: string;
   releaseAt: string;
   published: boolean;
   accessCode: string;
@@ -43,7 +44,6 @@ const EMPTY: MaterialFormValues = {
   assessment: "",
   readingScope: "",
   references: "",
-  materialUrl: "",
   releaseAt: "",
   published: true,
   accessCode: "",
@@ -68,17 +68,22 @@ export function MaterialForm({
   courseId,
   materialId,
   initial,
+  existingFiles: initialExistingFiles,
 }: {
   courseId: string;
   materialId?: string;
   initial?: Partial<MaterialFormValues>;
+  existingFiles?: AdminCourseMaterialFile[];
 }) {
   const t = useT();
   const router = useRouter();
   const isEdit = Boolean(materialId);
   const [values, setValues] = useState<MaterialFormValues>({ ...EMPTY, ...initial });
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [removeExistingFile, setRemoveExistingFile] = useState(false);
+  const [existingFiles, setExistingFiles] = useState<AdminCourseMaterialFile[]>(
+    initialExistingFiles ?? [],
+  );
+  const [deletingFileId, setDeletingFileId] = useState<string | null>(null);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [fileError, setFileError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -89,34 +94,59 @@ export function MaterialForm({
     setValues((current) => ({ ...current, [key]: value }));
 
   const backUrl = `/admin-ifa/courses/${encodeURIComponent(courseId)}/materials`;
-  const hasExistingFile = Boolean(values.materialUrl) && !removeExistingFile;
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(event.target.files ?? []);
+    if (files.length === 0) return;
 
-    if (file.type !== "application/pdf") {
-      setFileError(t("File harus berformat PDF."));
+    if (existingFiles.length + selectedFiles.length + files.length > MAX_FILES_PER_UPLOAD) {
+      setFileError(t("Maksimal {n} file per materi.", { n: MAX_FILES_PER_UPLOAD }));
       event.target.value = "";
       return;
     }
-    if (file.size > MAX_MATERIAL_FILE_BYTES) {
-      setFileError(
-        t("Ukuran file maksimal 3 MB (file ini {v}).", { v: formatFileSize(file.size) }),
-      );
-      event.target.value = "";
-      return;
+    for (const file of files) {
+      if (file.type !== "application/pdf") {
+        setFileError(t("File harus berformat PDF."));
+        event.target.value = "";
+        return;
+      }
+      if (file.size > MAX_MATERIAL_FILE_BYTES) {
+        setFileError(
+          t('Ukuran file maksimal 1 MB (file "{name}" {v}).', {
+            name: file.name,
+            v: formatFileSize(file.size),
+          }),
+        );
+        event.target.value = "";
+        return;
+      }
     }
 
     setFileError("");
-    setSelectedFile(file);
-    setRemoveExistingFile(false);
+    setSelectedFiles((current) => [...current, ...files]);
+    event.target.value = "";
   };
 
-  const clearSelectedFile = () => {
-    setSelectedFile(null);
-    setFileError("");
-    if (fileInputRef.current) fileInputRef.current.value = "";
+  const removeSelectedFile = (index: number) => {
+    setSelectedFiles((current) => current.filter((_, i) => i !== index));
+  };
+
+  const handleDeleteExistingFile = async (fileId: string) => {
+    if (!materialId || !window.confirm(t("Hapus file ini?"))) return;
+    setDeletingFileId(fileId);
+    try {
+      const response = await fetch(
+        `/api/admin/course-materials/${encodeURIComponent(materialId)}/files/${encodeURIComponent(fileId)}`,
+        { method: "DELETE" },
+      );
+      if (!response.ok) throw new Error();
+      setExistingFiles((current) => current.filter((file) => file.id !== fileId));
+      router.refresh();
+    } catch {
+      window.alert(t("File gagal dihapus. Coba lagi."));
+    } finally {
+      setDeletingFileId(null);
+    }
   };
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -166,11 +196,11 @@ export function MaterialForm({
 
       const savedId: string = materialId || data.id;
 
-      if (selectedFile) {
+      if (selectedFiles.length > 0) {
         const fileFormData = new FormData();
-        fileFormData.append("file", selectedFile);
+        for (const file of selectedFiles) fileFormData.append("files", file);
         const fileResponse = await fetch(
-          `/api/admin/course-materials/${encodeURIComponent(savedId)}/file`,
+          `/api/admin/course-materials/${encodeURIComponent(savedId)}/files`,
           { method: "POST", body: fileFormData },
         );
         if (!fileResponse.ok) {
@@ -181,10 +211,6 @@ export function MaterialForm({
             }),
           );
         }
-      } else if (removeExistingFile) {
-        await fetch(`/api/admin/course-materials/${encodeURIComponent(savedId)}/file`, {
-          method: "DELETE",
-        });
       }
 
       router.push(backUrl);
@@ -335,58 +361,63 @@ export function MaterialForm({
       <div>
         <Label htmlFor="materialFile">{t("Materi (PDF)")}</Label>
 
-        {hasExistingFile && !selectedFile && (
-          <div className="mb-2 flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-800 dark:bg-white/5">
-            <a
-              href={values.materialUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="text-sm font-medium text-brand-500 hover:text-brand-600"
-            >
-              {t("Lihat file yang sudah diunggah")}
-            </a>
-            <button
-              type="button"
-              onClick={() => setRemoveExistingFile(true)}
-              className="text-sm font-medium text-error-500 hover:text-error-600"
-            >
-              {t("Hapus file")}
-            </button>
-          </div>
+        {existingFiles.length > 0 && (
+          <ul className="mb-2 flex flex-col gap-1.5">
+            {existingFiles.map((file, index) => (
+              <li
+                key={file.id}
+                className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-800 dark:bg-white/5"
+              >
+                <a
+                  href={`/courses/materials/file/${encodeURIComponent(materialId ?? "")}/${file.id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="truncate text-sm font-medium text-brand-500 hover:text-brand-600"
+                >
+                  {file.originalName || t("File {n}", { n: index + 1 })}
+                </a>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteExistingFile(file.id)}
+                  disabled={deletingFileId === file.id}
+                  className="shrink-0 text-sm font-medium text-error-500 hover:text-error-600 disabled:opacity-50"
+                >
+                  {t("Hapus file")}
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
 
-        {removeExistingFile && !selectedFile && (
-          <div className="mb-2 flex items-center justify-between gap-3 rounded-lg border border-dashed border-error-300 bg-error-50 px-3 py-2 text-sm text-error-600 dark:border-error-800 dark:bg-error-500/10">
-            <span>{t("File akan dihapus saat disimpan.")}</span>
-            <button
-              type="button"
-              onClick={() => setRemoveExistingFile(false)}
-              className="font-medium underline"
-            >
-              {t("Batalkan")}
-            </button>
-          </div>
+        {selectedFiles.length > 0 && (
+          <ul className="mb-2 flex flex-col gap-1.5">
+            {selectedFiles.map((file, index) => (
+              <li
+                key={`${file.name}-${index}`}
+                className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-800"
+              >
+                <span className="truncate text-sm text-gray-700 dark:text-gray-300">
+                  {file.name} ({formatFileSize(file.size)})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => removeSelectedFile(index)}
+                  className="shrink-0 text-sm font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                >
+                  {t("Batal")}
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
 
-        {selectedFile ? (
-          <div className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-800">
-            <span className="truncate text-sm text-gray-700 dark:text-gray-300">
-              {selectedFile.name} ({formatFileSize(selectedFile.size)})
-            </span>
-            <button
-              type="button"
-              onClick={clearSelectedFile}
-              className="shrink-0 text-sm font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-            >
-              {t("Batal")}
-            </button>
-          </div>
-        ) : (
+        {existingFiles.length + selectedFiles.length < MAX_FILES_PER_UPLOAD && (
           <input
             ref={fileInputRef}
             id="materialFile"
             type="file"
             accept="application/pdf"
+            multiple
             onChange={handleFileChange}
             className="block w-full rounded-lg border border-gray-200 text-sm text-gray-500 file:mr-4 file:rounded-lg file:border-0 file:bg-brand-50 file:px-4 file:py-2.5 file:text-sm file:font-medium file:text-brand-500 hover:file:bg-brand-100 dark:border-gray-800 dark:text-gray-400 dark:file:bg-brand-500/10 dark:file:text-brand-400"
           />
@@ -396,7 +427,7 @@ export function MaterialForm({
           <p className="mt-1 text-sm text-error-500">{fileError}</p>
         ) : (
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            {t("File PDF, maksimal 3 MB.")}
+            {t("Bisa unggah beberapa file sekaligus. Setiap file PDF maksimal 1 MB.")}
           </p>
         )}
       </div>
