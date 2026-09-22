@@ -3,6 +3,16 @@
 
 // Indonesian source sentence -> English.
 export const ADMIN_UI_EN: Record<string, string> = {
+  "{count} passkey akan dihapus. ": "{count} passkey will be deleted. ",
+  "Reset MFA untuk \"{email}\"? {passkeyNote}Semua sesi login perangkat ini akan diakhiri, dan mereka harus login ulang lalu mengatur MFA dari awal jika perlu.": "Reset MFA for \"{email}\"? {passkeyNote}All of their device sessions will be ended, and they will need to sign in again and set up MFA from scratch if they want it.",
+  "MFA gagal direset. Coba lagi.": "Failed to reset MFA. Try again.",
+  "Keamanan Akun": "Account Security",
+  "Metode MFA": "MFA Method",
+  "Passkey terdaftar": "Registered passkeys",
+  "MFA sudah direset. Pengguna bisa login lagi tanpa MFA.": "MFA has been reset. The user can sign in again without MFA.",
+  "Mereset…": "Resetting…",
+  "Gunakan ini kalau pengguna tidak bisa login karena passkey/OTP-nya bermasalah. Menghapus passkey terdaftar dan mematikan MFA sampai mereka mengaturnya lagi.": "Use this when a user can't sign in because their passkey/OTP isn't working. It deletes their registered passkeys and turns MFA off until they set it up again.",
+  "Data keamanan tidak bisa dimuat.": "Security data could not be loaded.",
   "File terlalu besar: maksimal {max} baris data.": "File too large: at most {max} data rows.",
   mahasiswa: "students",
   dosen: "lecturers",

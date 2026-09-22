@@ -20,11 +20,22 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { type Translate, activityDetail, activityTitle } from "../activity-logs/describe";
 import type { ActivityItem } from "../activity-logs/labels";
 
 const PAGE_SIZE = 8;
+
+type MfaState = {
+  method: "none" | "email_otp" | "passkey";
+  passkeys: { id: string; deviceName: string | null }[];
+};
+
+const MFA_METHOD_LABELS: Record<MfaState["method"], string> = {
+  none: msg("Nonaktif"),
+  email_otp: msg("Email OTP"),
+  passkey: msg("Passkey"),
+};
 
 const TABS = [
   { key: "users", label: msg("Pengguna Situs"), icon: Users },
@@ -136,6 +147,33 @@ export function SecurityAccessView({
   const [detail, setDetail] = useState<SiteUser | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [mfaState, setMfaState] = useState<MfaState | null>(null);
+  const [mfaLoading, setMfaLoading] = useState(false);
+  const [mfaResetDone, setMfaResetDone] = useState(false);
+
+  useEffect(() => {
+    if (!detail) {
+      setMfaState(null);
+      setMfaResetDone(false);
+      return;
+    }
+    let cancelled = false;
+    setMfaLoading(true);
+    fetch(`/api/admin/user-account/mfa-state?email=${encodeURIComponent(detail.email)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: MfaState | null) => {
+        if (!cancelled) setMfaState(data);
+      })
+      .catch(() => {
+        if (!cancelled) setMfaState(null);
+      })
+      .finally(() => {
+        if (!cancelled) setMfaLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [detail]);
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -171,6 +209,46 @@ export function SecurityAccessView({
       router.refresh();
     } catch {
       setError(t("Sesi tidak bisa diakhiri. Coba lagi."));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // Locks a visitor out of every device they were signed in on and clears
+  // their registered passkey(s) — the recovery for someone whose passkey no
+  // longer works on the device they're using (lost phone, re-registered
+  // fingerprint, browser data cleared). They can sign in again right away
+  // with just their Google account and set MFA up again from scratch.
+  const resetMfa = async () => {
+    if (!detail || !mfaState) return;
+    const passkeyNote =
+      mfaState.passkeys.length > 0
+        ? t("{count} passkey akan dihapus. ", { count: mfaState.passkeys.length })
+        : "";
+    if (
+      !window.confirm(
+        t(
+          'Reset MFA untuk "{email}"? {passkeyNote}Semua sesi login perangkat ini akan diakhiri, dan mereka harus login ulang lalu mengatur MFA dari awal jika perlu.',
+          { email: detail.email, passkeyNote },
+        ),
+      )
+    ) {
+      return;
+    }
+    setBusy("mfa-reset");
+    setError("");
+    try {
+      const res = await fetch("/api/admin/user-account/mfa-reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: detail.email }),
+      });
+      if (!res.ok) throw new Error();
+      setMfaState({ method: "none", passkeys: [] });
+      setMfaResetDone(true);
+      router.refresh();
+    } catch {
+      setError(t("MFA gagal direset. Coba lagi."));
     } finally {
       setBusy(null);
     }
@@ -840,10 +918,58 @@ export function SecurityAccessView({
                 </div>
               ))}
             </dl>
+
+            <div className="mt-5 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white/90">
+                <ShieldCheck className="h-4 w-4 text-brand-500" />
+                {t("Keamanan Akun")}
+              </h3>
+              {mfaLoading ? (
+                <p className="mt-2 text-sm text-gray-400">{t("Memuat…")}</p>
+              ) : mfaState ? (
+                <>
+                  <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
+                    <dt className="text-gray-500">{t("Metode MFA")}</dt>
+                    <dd className="text-gray-800 dark:text-white/90">
+                      {t(MFA_METHOD_LABELS[mfaState.method])}
+                    </dd>
+                    <dt className="text-gray-500">{t("Passkey terdaftar")}</dt>
+                    <dd className="text-gray-800 dark:text-white/90">{mfaState.passkeys.length}</dd>
+                  </dl>
+                  {mfaResetDone ? (
+                    <p className="mt-3 text-sm text-success-600 dark:text-success-400">
+                      {t("MFA sudah direset. Pengguna bisa login lagi tanpa MFA.")}
+                    </p>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={resetMfa}
+                      disabled={
+                        busy === "mfa-reset" ||
+                        (mfaState.method === "none" && mfaState.passkeys.length === 0)
+                      }
+                      className="mt-3 h-9 rounded-lg border border-error-300 px-3 text-sm font-medium text-error-600 hover:bg-error-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-error-800 dark:text-error-400 dark:hover:bg-error-500/10"
+                    >
+                      {busy === "mfa-reset" ? t("Mereset…") : t("Reset MFA")}
+                    </button>
+                  )}
+                  <p className="mt-2 text-xs text-gray-400">
+                    {t(
+                      "Gunakan ini kalau pengguna tidak bisa login karena passkey/OTP-nya bermasalah. Menghapus passkey terdaftar dan mematikan MFA sampai mereka mengaturnya lagi.",
+                    )}
+                  </p>
+                </>
+              ) : (
+                <p className="mt-2 text-sm text-gray-400">
+                  {t("Data keamanan tidak bisa dimuat.")}
+                </p>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={() => setDetail(null)}
-              className="mt-6 h-11 w-full rounded-lg border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
+              className="mt-4 h-11 w-full rounded-lg border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
             >
               {t("Tutup")}
             </button>
