@@ -356,6 +356,8 @@ export class ScheduleActivitiesService {
         date: bookingDateKey,
         startTime,
         endTime: exception?.endTime ?? activity.endTime,
+        location: exception?.location ?? activity.location,
+        bimbinganMode: activity.bimbinganMode,
       });
       await this.prisma.scheduleBooking.update({
         where: { id: booking.id },
@@ -441,6 +443,7 @@ export class ScheduleActivitiesService {
         startTime,
         endTime: exception?.endTime ?? activity.endTime,
         location: exception?.location ?? activity.location,
+        bimbinganMode: activity.bimbinganMode,
         nextChapter,
       });
       await this.prisma.scheduleBooking.update({

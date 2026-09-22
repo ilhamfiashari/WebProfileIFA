@@ -8,6 +8,38 @@ import type { EmailSpec } from './student-email';
 
 type Url = string | null;
 
+const BIMBINGAN_MODE_LABEL: Record<string, Record<Locale, string>> = {
+  async: { id: 'Asynchronous', en: 'Asynchronous' },
+  sync_luring: { id: 'Sync Luring', en: 'In-person Sync' },
+  sync_daring: { id: 'Sync Daring', en: 'Live Online Sync' },
+};
+
+/** Only meaningful for category "Bimbingan": a "Mode Bimbingan" row, plus a
+ * second row for the room (Sync Luring) or Google Meet link (Sync Daring) —
+ * Async has neither, its session runs directly through the system. */
+function bimbinganModeDetails(
+  locale: Locale,
+  mode: string | null,
+  location: string | null,
+): [string, string][] {
+  const label = mode ? BIMBINGAN_MODE_LABEL[mode]?.[locale] : undefined;
+  if (!label) return [];
+  const rows: [string, string][] = [
+    [locale === 'en' ? 'Supervision Mode' : 'Mode Bimbingan', label],
+  ];
+  if (location && mode === 'sync_daring') {
+    rows.push([locale === 'en' ? 'Google Meet Link' : 'Link Google Meet', location]);
+  } else if (location && mode === 'sync_luring') {
+    rows.push([locale === 'en' ? 'Room' : 'Ruangan', location]);
+  }
+  return rows;
+}
+
+const ASYNC_MODE_NOTE: Record<Locale, string> = {
+  id: 'Pastikan sudah melalui bimbingan luring sebelumnya dan mendapat persetujuan dari dosen pembimbing untuk mode Async. Harap menunggu 2-3 hari kerja untuk koreksi dari dosen.',
+  en: "Make sure you've already had an in-person supervision session and your supervisor approved Async mode for you. Please allow 2-3 business days for your supervisor's feedback.",
+};
+
 /**
  * Every student-facing email, in both languages. Indonesian is the original
  * wording; English mirrors it. Adding a language means adding one more branch
@@ -246,9 +278,20 @@ export const studentEmailCopy = {
 
   fillReminder(
     locale: Locale,
-    p: { name: string; date: string; start: string; end: string; url: Url },
+    p: {
+      name: string;
+      date: string;
+      start: string;
+      end: string;
+      location: string | null;
+      bimbinganMode: string | null;
+      url: Url;
+    },
   ): EmailSpec {
     const day = formatDayLabel(p.date, locale);
+    const details = bimbinganModeDetails(locale, p.bimbinganMode, p.location);
+    const asyncNote =
+      p.bimbinganMode === 'async' ? [ASYNC_MODE_NOTE[locale]] : [];
     return locale === 'en'
       ? {
           subject:
@@ -259,6 +302,8 @@ export const studentEmailCopy = {
             `Your supervision session on **${day}** at **${p.start}-${p.end}** starts in 2 hours, but you haven't filled in the Supervision History for this date.`,
             'Please fill it in **at least 1 hour before the session starts** — otherwise this session is automatically treated as missed and cannot be booked again for the same date.',
           ],
+          details,
+          closing: asyncNote,
           cta: p.url
             ? { label: 'Fill in Supervision History', url: p.url }
             : undefined,
@@ -274,6 +319,8 @@ export const studentEmailCopy = {
             `Jadwal bimbinganmu tanggal **${p.date}** pukul **${p.start}-${p.end}** tinggal 2 jam lagi, tapi kamu belum mengisi Riwayat Bimbingan untuk tanggal ini.`,
             'Segera isi sebelum **1 jam sebelum jadwal dimulai** — kalau tidak, jadwal ini otomatis dianggap tidak diikuti dan tidak bisa didaftar ulang untuk tanggal yang sama.',
           ],
+          details,
+          closing: asyncNote,
           cta: p.url
             ? { label: 'Isi Riwayat Bimbingan', url: p.url }
             : undefined,
@@ -291,22 +338,33 @@ export const studentEmailCopy = {
       start: string;
       end: string;
       location: string | null;
+      bimbinganMode: string | null;
       nextChapter: string | null;
       url: Url;
     },
   ): EmailSpec {
     const day = formatDayLabel(p.date, locale);
-    const details = (
-      locale === 'en'
-        ? [
-            p.location ? ['Room', p.location] : null,
-            p.nextChapter ? ['Chapter to prepare', p.nextChapter] : null,
-          ]
-        : [
-            p.location ? ['Ruangan', p.location] : null,
-            p.nextChapter ? ['Bab yang perlu disiapkan', p.nextChapter] : null,
-          ]
-    ).filter((row): row is [string, string] => row !== null);
+    // A mode row (plus room/Meet link) replaces the old plain "Room" row —
+    // Async has neither, so it falls through to the chapter row alone.
+    const details = [
+      ...bimbinganModeDetails(locale, p.bimbinganMode, p.location),
+      ...(p.bimbinganMode === null && p.location
+        ? ([[locale === 'en' ? 'Room' : 'Ruangan', p.location]] as [
+            string,
+            string,
+          ][])
+        : []),
+      ...(p.nextChapter
+        ? ([
+            [
+              locale === 'en' ? 'Chapter to prepare' : 'Bab yang perlu disiapkan',
+              p.nextChapter,
+            ],
+          ] as [string, string][])
+        : []),
+    ];
+    const closingAsync =
+      p.bimbinganMode === 'async' ? [ASYNC_MODE_NOTE[locale]] : [];
     return locale === 'en'
       ? {
           subject: 'Reminder: your supervision session starts in 1 hour',
@@ -318,6 +376,7 @@ export const studentEmailCopy = {
           details,
           closing: [
             "You've already filled in the Supervision History for this date — see you at the session!",
+            ...closingAsync,
           ],
           cta: p.url ? { label: 'View Schedule', url: p.url } : undefined,
           textLink: p.url ? `View your schedule: ${p.url}` : undefined,
@@ -332,6 +391,7 @@ export const studentEmailCopy = {
           details,
           closing: [
             'Riwayat Bimbingan untuk tanggal ini sudah kamu isi — sampai jumpa di sesi bimbingan!',
+            ...closingAsync,
           ],
           cta: p.url ? { label: 'Lihat Jadwal', url: p.url } : undefined,
           textLink: p.url ? `Lihat jadwalmu: ${p.url}` : undefined,

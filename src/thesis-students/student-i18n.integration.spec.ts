@@ -257,6 +257,8 @@ describe('student language (id / en)', () => {
         date: '2026-09-16',
         start: '09:00',
         end: '10:00',
+        location: 'Lab 1',
+        bimbinganMode: 'sync_luring',
         url,
       }),
       sessionReminder: studentEmailCopy.sessionReminder(locale, {
@@ -265,6 +267,7 @@ describe('student language (id / en)', () => {
         start: '09:00',
         end: '10:00',
         location: 'Lab 1',
+        bimbinganMode: 'sync_luring',
         nextChapter: 'Bab II - Tinjauan Pustaka',
         url,
       }),

@@ -283,6 +283,8 @@ export class ThesisNotificationMailer {
     date: string;
     startTime: string;
     endTime: string;
+    location: string | null;
+    bimbinganMode: string | null;
     locale?: string | null;
   }): Promise<void> {
     await this.sendStudentEmail(
@@ -292,6 +294,8 @@ export class ThesisNotificationMailer {
         date: params.date,
         start: params.startTime,
         end: params.endTime,
+        location: params.location,
+        bimbinganMode: params.bimbinganMode,
         url: dashboardUrl('/dashboard-mahasiswa/riwayat'),
       }),
       'fill-riwayat reminder',
@@ -299,8 +303,8 @@ export class ThesisNotificationMailer {
   }
 
   /** H-1: riwayat already filled in — a heads-up that the session is close,
-   * with the day, room, and the chapter to bring so it's actionable rather
-   * than just a "see you soon". */
+   * with the day, mode (room or Meet link), and the chapter to bring so
+   * it's actionable rather than just a "see you soon". */
   async notifyStudentSessionReminder(params: {
     to: string;
     studentName: string;
@@ -308,6 +312,7 @@ export class ThesisNotificationMailer {
     startTime: string;
     endTime: string;
     location: string | null;
+    bimbinganMode: string | null;
     nextChapter: string | null;
     locale?: string | null;
   }): Promise<void> {
@@ -319,6 +324,7 @@ export class ThesisNotificationMailer {
         start: params.startTime,
         end: params.endTime,
         location: params.location,
+        bimbinganMode: params.bimbinganMode,
         nextChapter: params.nextChapter,
         url: dashboardUrl('/dashboard-mahasiswa/jadwal'),
       }),
