@@ -20,6 +20,12 @@ export const SCHEDULE_CATEGORIES = [
   'Lainnya',
 ] as const;
 
+// Only meaningful when category is "Bimbingan":
+// - "async": handled directly through the system, no room/link needed.
+// - "sync_luring": in person — `location` holds the room.
+// - "sync_daring": live online — `location` holds the Google Meet link.
+export const BIMBINGAN_MODES = ['async', 'sync_luring', 'sync_daring'] as const;
+
 export class CreateScheduleActivityDto {
   @IsString()
   @MaxLength(200)
@@ -69,4 +75,8 @@ export class CreateScheduleActivityDto {
   @IsInt()
   @Min(0)
   quota?: number;
+
+  @IsOptional()
+  @IsIn(BIMBINGAN_MODES)
+  bimbinganMode?: string;
 }

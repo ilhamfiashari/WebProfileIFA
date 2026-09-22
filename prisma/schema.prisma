@@ -184,6 +184,10 @@ model CourseMaterial {
   assessment    String    @default("")
   readingScope  String?
   references    String    @default("")
+  // Deprecated: superseded by the CourseMaterialFile relation below (one
+  // meeting can now hold several PDFs). Kept, unused, so old rows and any
+  // in-flight code from before this field existed don't break; new uploads
+  // never write to it.
   materialUrl   String?
   releaseAt     DateTime?
   published     Boolean   @default(true)
@@ -191,13 +195,28 @@ model CourseMaterial {
   updatedAt     DateTime  @updatedAt
 
   // Optional "quiz code"-style gate: one shared code per material that a
-  // student must enter once before they can download it.
+  // student must enter once before they can download it — applies to every
+  // file below, there's no per-file code.
   accessCode        String?
   accessCodeEnabled Boolean                     @default(false)
   accessGrants      CourseMaterialAccessGrant[]
+  files             CourseMaterialFile[]
 
   @@unique([courseId, meetingNumber])
   @@index([courseId, published, meetingNumber])
+}
+
+// One PDF among possibly several for the same meeting. Each row's own id
+// also names its file on disk (see course-material-storage.ts).
+model CourseMaterialFile {
+  id           String         @id @default(cuid())
+  materialId   String
+  material     CourseMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  originalName String?
+  order        Int            @default(0)
+  createdAt    DateTime       @default(now())
+
+  @@index([materialId, order])
 }
 
 // Records that a given student email has already unlocked a given material,
@@ -394,6 +413,10 @@ model ScheduleActivity {
   order           Int      @default(0)
   published       Boolean  @default(true)
   quota           Int?
+  // Only meaningful for category "Bimbingan": "async" | "sync_luring" |
+  // "sync_daring". Null for every other category, and for older Bimbingan rows created
+  // before this field existed.
+  bimbinganMode   String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 

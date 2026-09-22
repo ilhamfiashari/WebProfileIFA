@@ -10,12 +10,12 @@ import {
   Post,
   Query,
   Res,
-  UploadedFile,
+  UploadedFiles,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { FilesInterceptor } from '@nestjs/platform-express';
 import { existsSync, createReadStream } from 'fs';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -24,10 +24,13 @@ import { CourseMaterialsService } from './course-materials.service';
 import { CreateCourseMaterialDto } from './dto/create-course-material.dto';
 import { UpdateCourseMaterialDto } from './dto/update-course-material.dto';
 import { VerifyAccessCodeDto } from './dto/verify-access-code.dto';
-import { courseMaterialFilePath } from './course-material-storage';
+import { courseMaterialFileDiskPath } from './course-material-storage';
 import { StudentSelfService } from '../user-account/service-identity';
 
-const MAX_MATERIAL_FILE_BYTES = 3 * 1024 * 1024;
+// Per file — matches the "1 pdf maksimal 1 mb" rule even though several can
+// be uploaded in the same request.
+const MAX_MATERIAL_FILE_BYTES = 1 * 1024 * 1024;
+const MAX_FILES_PER_UPLOAD = 10;
 
 @Controller('course-materials')
 export class CourseMaterialsController {
@@ -109,26 +112,38 @@ export class CourseMaterialsController {
   }
 
   @UseGuards(JwtAuthGuard)
-  @Post(':id/file')
-  @UseInterceptors(
-    FileInterceptor('file', { limits: { fileSize: MAX_MATERIAL_FILE_BYTES } }),
-  )
-  uploadFile(
-    @Param('id') id: string,
-    @UploadedFile() file?: Express.Multer.File,
-  ) {
-    if (!file) throw new BadRequestException('No file uploaded');
-    if (file.mimetype !== 'application/pdf') {
-      throw new BadRequestException('Only PDF files are accepted');
-    }
-    assertMatchingSignature(file, 'File content is not a valid PDF');
-    return this.service.saveFile(id, file);
+  @Get(':id/files')
+  listFiles(@Param('id') id: string) {
+    return this.service.listFiles(id);
   }
 
   @UseGuards(JwtAuthGuard)
-  @Delete(':id/file')
-  removeFile(@Param('id') id: string) {
-    return this.service.removeFile(id);
+  @Post(':id/files')
+  @UseInterceptors(
+    FilesInterceptor('files', MAX_FILES_PER_UPLOAD, {
+      limits: { fileSize: MAX_MATERIAL_FILE_BYTES },
+    }),
+  )
+  uploadFiles(
+    @Param('id') id: string,
+    @UploadedFiles() files?: Express.Multer.File[],
+  ) {
+    if (!files || files.length === 0) {
+      throw new BadRequestException('No file uploaded');
+    }
+    for (const file of files) {
+      if (file.mimetype !== 'application/pdf') {
+        throw new BadRequestException('Only PDF files are accepted');
+      }
+      assertMatchingSignature(file, 'File content is not a valid PDF');
+    }
+    return this.service.addFiles(id, files);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete(':id/files/:fileId')
+  removeFile(@Param('id') id: string, @Param('fileId') fileId: string) {
+    return this.service.removeFile(id, fileId);
   }
 
   // Not guarded: this is fetched server-to-server by the public Next.js
@@ -137,14 +152,22 @@ export class CourseMaterialsController {
   // 127.0.0.1 in production, so it is never reachable directly from the
   // internet — see deploy/README.md.
   @StudentSelfService()
-  @Get(':id/file')
-  async getFile(@Param('id') id: string, @Res() res: Response) {
+  @Get(':id/files/:fileId')
+  async getFile(
+    @Param('id') id: string,
+    @Param('fileId') fileId: string,
+    @Res() res: Response,
+  ) {
     const material = await this.service.findOneAny(id);
-    const path = courseMaterialFilePath(id);
+    const file = await this.service.getFileRecord(id, fileId);
+    const path = courseMaterialFileDiskPath(file.id);
     if (!existsSync(path)) {
       throw new NotFoundException('Material file not found');
     }
-    const filename = `pertemuan-${material.meetingNumber}-${material.title}`
+    const baseName = file.originalName
+      ? file.originalName.replace(/\.pdf$/i, '')
+      : `pertemuan-${material.meetingNumber}-${material.title}`;
+    const filename = baseName
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');

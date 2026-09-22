@@ -57,7 +57,7 @@ const STUDENT = new Set([
   'POST /posts/:slug/like',
   'GET /course-materials/:id/release-info',
   'POST /course-materials/:id/verify-access-code',
-  'GET /course-materials/:id/file',
+  'GET /course-materials/:id/files/:fileId',
   'POST /schedule-activities/:id/self-booking',
   'GET /schedule-activities/self-bookings',
   'DELETE /schedule-activities/self-booking/:bookingId',

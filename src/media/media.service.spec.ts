@@ -33,7 +33,7 @@ function setup() {
     thesisProgress: { findMany: empty() },
     plagiarismCheckRequest: { findMany: empty() },
     thesisDocument: { findMany: empty() },
-    courseMaterial: { findMany: empty() },
+    courseMaterialFile: { findMany: empty() },
   };
   return { prisma, service: new MediaService(prisma as never) };
 }

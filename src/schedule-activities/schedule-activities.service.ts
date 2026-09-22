@@ -55,6 +55,7 @@ type ScheduleOccurrence = {
   allDay: false;
   quota: number | null;
   bookedCount: number;
+  bimbinganMode: string | null;
 };
 
 export function dateAtUtcMidnight(value: string | Date) {
@@ -1007,6 +1008,7 @@ export class ScheduleActivitiesService {
         allDay: false,
         quota: effectiveQuota(activity, exception),
         bookedCount: bookedCountByDate.get(occurrenceDate) ?? 0,
+        bimbinganMode: activity.bimbinganMode,
       });
     }
 

@@ -15,11 +15,15 @@ export function ensureCourseMaterialsUploadDir(): void {
   }
 }
 
-export function courseMaterialFilePath(materialId: string): string {
-  return join(COURSE_MATERIALS_UPLOAD_DIR, `${materialId}.pdf`);
+// One meeting can now hold several PDFs (CourseMaterialFile) — each file is
+// named on disk by its own row id, not the material's id. Pre-migration
+// files keep working because the backfill reused the material's id as its
+// one file's id (see the add_course_material_files migration).
+export function courseMaterialFileDiskPath(fileId: string): string {
+  return join(COURSE_MATERIALS_UPLOAD_DIR, `${fileId}.pdf`);
 }
 
-export function deleteCourseMaterialFile(materialId: string): void {
-  const path = courseMaterialFilePath(materialId);
+export function deleteCourseMaterialFileFromDisk(fileId: string): void {
+  const path = courseMaterialFileDiskPath(fileId);
   if (existsSync(path)) unlinkSync(path);
 }

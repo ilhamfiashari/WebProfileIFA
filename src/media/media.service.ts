@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { existsSync, statSync, unlinkSync } from 'fs';
 import { extname } from 'path';
+import { courseMaterialFileDiskPath } from '../course-materials/course-material-storage';
 import { plagiarismCheckFilePath } from '../plagiarism-checks/plagiarism-check-storage';
 import { PrismaService } from '../prisma/prisma.service';
 import { thesisProgressFilePath } from '../thesis-students/thesis-progress-storage';
@@ -175,15 +176,19 @@ export class MediaService {
             thesisStudent: { select: { name: true, nim: true } },
           },
         }),
-        this.prisma.courseMaterial.findMany({
-          where: { materialUrl: { not: null } },
+        this.prisma.courseMaterialFile.findMany({
           select: {
             id: true,
-            meetingNumber: true,
-            title: true,
-            materialUrl: true,
+            materialId: true,
+            originalName: true,
             createdAt: true,
-            course: { select: { name: true } },
+            material: {
+              select: {
+                meetingNumber: true,
+                title: true,
+                course: { select: { name: true } },
+              },
+            },
           },
         }),
       ]);
@@ -292,18 +297,19 @@ export class MediaService {
       });
     }
 
-    for (const material of materials) {
-      if (!material.materialUrl) continue;
+    for (const file of materials) {
       items.push({
-        id: `drive-mat:${material.id}`,
-        kind: 'drive',
-        name: `${material.course.name} · ${material.title}`,
-        ext: 'drive',
-        size: null,
-        url: material.materialUrl,
-        createdAt: material.createdAt.toISOString(),
+        id: `mat:${file.id}`,
+        kind: 'document',
+        name: file.originalName || `${file.material.course.name} · ${file.material.title}`,
+        ext: 'pdf',
+        size: fileSize(courseMaterialFileDiskPath(file.id)),
+        url: `/courses/materials/file/${file.materialId}/${file.id}`,
+        createdAt: file.createdAt.toISOString(),
         owner: null,
-        usedIn: [{ type: 'material', label: String(material.meetingNumber) }],
+        usedIn: [
+          { type: 'material', label: String(file.material.meetingNumber) },
+        ],
         altText: null,
         description: null,
       });
