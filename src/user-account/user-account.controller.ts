@@ -236,6 +236,14 @@ export class UserAccountAdminController {
     return this.settings.markDeletionProcessed(id);
   }
 
+  // Lets the admin panel show what it's about to reset (method, passkey
+  // count) before the confirm dialog, and confirm the outcome after.
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('mfa-state')
+  getMfaState(@Query('email') email: string) {
+    return this.mfa.getState((email || '').trim().toLowerCase());
+  }
+
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('mfa-reset')
   resetMfa(@Body() dto: AdminResetMfaDto) {
