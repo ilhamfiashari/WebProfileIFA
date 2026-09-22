@@ -421,10 +421,10 @@ export function SecurityAccessView({
                         onClick={() => setDetail(user)}
                         className="cursor-pointer border-b border-gray-100 last:border-0 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-white/5"
                       >
-                        <td className="px-3 py-3">
-                          <span className="flex items-center gap-2 font-medium text-gray-800 dark:text-white/90">
+                        <td className="max-w-48 px-3 py-3">
+                          <span className="flex min-w-0 items-center gap-2 font-medium text-gray-800 dark:text-white/90">
                             <Avatar user={user} />
-                            {user.name || user.email}
+                            <span className="truncate">{user.name || user.email}</span>
                           </span>
                         </td>
                         <td className="max-w-56 truncate px-3 py-3 text-gray-600 dark:text-gray-300">
