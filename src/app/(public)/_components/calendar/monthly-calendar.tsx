@@ -237,10 +237,14 @@ function ActivityFieldsForm({
           <select
             id={fieldId("bimbingan-mode")}
             value={values.bimbinganMode}
-            onChange={(event) => {
-              set("bimbinganMode", event.target.value);
-              set("location", "");
-            }}
+            onChange={(event) =>
+              // A single combined update — two separate set() calls here would
+              // each read the same stale `values` closure (set() isn't a
+              // functional updater), so the second call would silently
+              // overwrite the first and the mode change would appear to do
+              // nothing.
+              onChange({ ...values, bimbinganMode: event.target.value, location: "" })
+            }
             className="h-9 w-full rounded-lg border border-border bg-background px-2 text-sm text-foreground"
           >
             <option value="">{t("— Pilih mode bimbingan —")}</option>

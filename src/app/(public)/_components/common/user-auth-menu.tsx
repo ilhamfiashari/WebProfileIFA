@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
 
+import { useT } from "@/i18n/client";
 import { cn } from "../../_lib/utils";
 import { buttonVariants } from "../ui/button";
 import {
@@ -15,7 +16,6 @@ import {
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import { Icons } from "./icons";
-import { useT } from "@/i18n/client";
 
 type CurrentUser = {
   email: string;
@@ -117,7 +117,10 @@ export function UserAuthMenu() {
             className="flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent"
           >
             <Icons.user className="h-4 w-4" />
-            <span className="max-w-36 truncate">{user.name || user.email}</span>
+            {/* Name text only from sm: up — on mobile it crowds right up
+                against the hamburger's "Menu" label in the same row, so the
+                pill stays icon-only there. */}
+            <span className="hidden max-w-36 truncate sm:inline">{user.name || user.email}</span>
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">

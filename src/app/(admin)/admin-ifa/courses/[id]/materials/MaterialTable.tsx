@@ -7,6 +7,7 @@ import { type Locale, intlTag } from "@/i18n/config";
 import { msg } from "@/i18n/translate";
 import { PencilIcon, TrashBinIcon } from "@/icons";
 import type { AdminCourseMaterial } from "@/lib/adminApi";
+import { Eye } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -144,6 +145,15 @@ export function MaterialTable({
                 </TableCell>
                 <TableCell className="px-5 py-4">
                   <div className="flex items-center justify-end gap-1">
+                    <Link
+                      href={`/courses/materials/${encodeURIComponent(courseId)}/${item.meetingNumber}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700"
+                      title={t("Lihat halaman publik")}
+                    >
+                      <Eye className="h-4 w-4" strokeWidth={1.75} />
+                    </Link>
                     <Link
                       href={`/admin-ifa/courses/${encodeURIComponent(courseId)}/materials/${encodeURIComponent(item.id)}/edit`}
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700"

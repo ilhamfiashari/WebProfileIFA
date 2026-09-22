@@ -391,6 +391,7 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Lihat file yang sudah diunggah": "View uploaded file",
   "Lihat grafik": "View chart",
   "Lihat mahasiswa terdaftar": "View registered students",
+  "Lihat halaman publik": "View public page",
   "Lihat progress": "View progress",
   "Lihat riwayat & dokumen →": "View history & documents →",
   "Lihat riwayat bimbingan dan dokumen mahasiswa":
