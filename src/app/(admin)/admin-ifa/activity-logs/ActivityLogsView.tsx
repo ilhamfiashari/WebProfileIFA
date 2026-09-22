@@ -545,10 +545,13 @@ export function ActivityLogsView() {
                       <td className="whitespace-nowrap px-3 py-3 text-gray-600 dark:text-gray-300">
                         {formatTime(locale, item.createdAt)}
                       </td>
-                      <td className="px-3 py-3">
-                        <span className="flex items-center gap-2 text-gray-800 dark:text-white/90">
+                      <td className="max-w-48 px-3 py-3">
+                        <span
+                          className="flex min-w-0 items-center gap-2 text-gray-800 dark:text-white/90"
+                          title={item.actor}
+                        >
                           <Avatar name={item.actor} />
-                          {item.actor}
+                          <span className="truncate">{item.actor}</span>
                         </span>
                       </td>
                       <td className="px-3 py-3">

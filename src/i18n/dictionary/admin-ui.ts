@@ -3,6 +3,8 @@
 
 // Indonesian source sentence -> English.
 export const ADMIN_UI_EN: Record<string, string> = {
+  "Login ke situs dengan Google": "Signed in to the site with Google",
+  "Keluar dari situs": "Signed out of the site",
   "{count} passkey akan dihapus. ": "{count} passkey will be deleted. ",
   "Reset MFA untuk \"{email}\"? {passkeyNote}Semua sesi login perangkat ini akan diakhiri, dan mereka harus login ulang lalu mengatur MFA dari awal jika perlu.": "Reset MFA for \"{email}\"? {passkeyNote}All of their device sessions will be ended, and they will need to sign in again and set up MFA from scratch if they want it.",
   "MFA gagal direset. Coba lagi.": "Failed to reset MFA. Try again.",

@@ -20,8 +20,13 @@ export function activityTitle(item: ActivityItem, t: Translate) {
 }
 
 export function activityDetail(item: ActivityItem, t: Translate) {
+  // The admin signs in with a short username; every other principal (dosen,
+  // mahasiswa, or any other visitor) is identified by their Google email —
+  // that's also the only way they ever sign in, so the wording differs.
+  const isSiteUser = item.actor.includes("@");
   switch (item.action) {
     case "auth.login_success": {
+      if (isSiteUser) return t("Login ke situs dengan Google");
       const method = item.detail ? LOGIN_METHODS[item.detail] : undefined;
       return method
         ? t("Login ke admin panel lewat {method}", { method: t(method) })
@@ -30,7 +35,7 @@ export function activityDetail(item: ActivityItem, t: Translate) {
     case "auth.login_failed":
       return t("Password salah");
     case "auth.logout":
-      return t("Keluar dari admin panel");
+      return isSiteUser ? t("Keluar dari situs") : t("Keluar dari admin panel");
     case "activityLog.exported":
       return t("Mengunduh log aktivitas ({detail})", { detail: item.detail ?? "" });
     default:
