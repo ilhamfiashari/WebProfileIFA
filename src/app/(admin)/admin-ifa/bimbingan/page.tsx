@@ -108,7 +108,7 @@ function CardShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
+    <div className="flex min-w-0 flex-col rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white/90">
           <Icon
@@ -412,9 +412,9 @@ export default async function AdminBimbinganPage({
               {t("Belum ada data progress.")}
             </p>
           ) : (
-            <div className="flex flex-col gap-4">
+            <div className="flex min-w-0 flex-col gap-4">
               {summary.progress.map((item) => (
-                <div key={item.studentId}>
+                <div key={item.studentId} className="min-w-0">
                   <p className="truncate text-sm font-medium text-gray-800 dark:text-white/90">
                     {item.studentName}
                   </p>
