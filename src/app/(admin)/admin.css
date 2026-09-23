@@ -204,6 +204,34 @@
 }
 
 /*
+  The shadcn-style aliases above (--color-background, --color-border, ...)
+  only ever pointed at the light-mode grays — every other admin component
+  goes dark via its own explicit `dark:bg-gray-900`-style classes, but the
+  components reused from app/(public)/_components (e.g. the shared
+  calendar) only know these semantic tokens, so they stayed stuck on the
+  light aliases when the admin theme switched to dark. Repoint them here,
+  onto the same dark surface/border grays those explicit dark: classes
+  already use elsewhere (bg-gray-900 page/card surfaces, border-gray-800
+  dividers), so those reused components go dark too.
+*/
+.dark {
+  --color-background: var(--color-gray-900);
+  --color-foreground: var(--color-gray-25);
+  --color-card: var(--color-gray-800);
+  --color-card-foreground: var(--color-gray-25);
+  --color-popover: var(--color-gray-800);
+  --color-popover-foreground: var(--color-gray-25);
+  --color-secondary: var(--color-gray-800);
+  --color-secondary-foreground: var(--color-gray-25);
+  --color-muted: var(--color-gray-800);
+  --color-muted-foreground: var(--color-gray-400);
+  --color-accent: var(--color-gray-800);
+  --color-accent-foreground: var(--color-gray-25);
+  --color-border: var(--color-gray-800);
+  --color-input: var(--color-gray-700);
+}
+
+/*
   Extra themes (beyond light/dark) reuse the same neutral + brand color
   tokens above but repoint them at each theme's own surface/ink/accent
   hues, derived from the matching theme in app/(public)/public.css. Because
