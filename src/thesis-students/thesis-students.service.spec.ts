@@ -36,6 +36,7 @@ describe('ThesisStudentsService', () => {
       findUnique: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn(),
       delete: jest.fn(),
     },
     scheduleBooking: {
@@ -62,6 +63,7 @@ describe('ThesisStudentsService', () => {
   };
   const mailer = {
     notifyAdminNewProgress: jest.fn().mockResolvedValue(undefined),
+    notifyAdminProgressPendingReview: jest.fn().mockResolvedValue(undefined),
     notifyStudentReviewed: jest.fn().mockResolvedValue(undefined),
     notifyStudentNoActivity: jest.fn().mockResolvedValue(undefined),
     notifyAdminNewRegistrationRequest: jest.fn().mockResolvedValue(undefined),
@@ -1342,6 +1344,66 @@ describe('ThesisStudentsService', () => {
         { lastNoActivityReminderAt: null },
         { lastNoActivityReminderAt: { lte: expect.any(Date) } },
       ]);
+    });
+  });
+
+  describe('checkAndSendProgressPendingReviewReminder', () => {
+    it('emails and marks entries filled in over 24h ago with no dosen notes yet', async () => {
+      const filledAt = new Date(Date.now() - 30 * 60 * 60 * 1000);
+      prisma.thesisProgress.findMany.mockResolvedValue([
+        {
+          id: 'p1',
+          date: new Date('2026-09-20T00:00:00.000Z'),
+          notes: 'Sudah revisi Bab II',
+          createdAt: filledAt,
+          thesisStudent: { nim: '12345', name: 'Budi' },
+        },
+      ]);
+
+      const count = await service.checkAndSendProgressPendingReviewReminder();
+
+      expect(count).toBe(1);
+      expect(mailer.notifyAdminProgressPendingReview).toHaveBeenCalledWith({
+        entries: [
+          {
+            studentName: 'Budi',
+            nim: '12345',
+            date: '2026-09-20',
+            notes: 'Sudah revisi Bab II',
+          },
+        ],
+      });
+      expect(prisma.thesisProgress.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['p1'] } },
+        data: { dosenReminderSentAt: expect.any(Date) },
+      });
+    });
+
+    it('only queries unreviewed entries not yet reminded, at least 24h old', async () => {
+      prisma.thesisProgress.findMany.mockResolvedValue([]);
+
+      await service.checkAndSendProgressPendingReviewReminder();
+
+      expect(prisma.thesisProgress.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            status: 'Menunggu',
+            dosenNotes: null,
+            dosenReminderSentAt: null,
+            createdAt: { lte: expect.any(Date) },
+          },
+        }),
+      );
+    });
+
+    it('does nothing when there are no overdue entries', async () => {
+      prisma.thesisProgress.findMany.mockResolvedValue([]);
+
+      const count = await service.checkAndSendProgressPendingReviewReminder();
+
+      expect(count).toBe(0);
+      expect(mailer.notifyAdminProgressPendingReview).not.toHaveBeenCalled();
+      expect(prisma.thesisProgress.updateMany).not.toHaveBeenCalled();
     });
   });
 

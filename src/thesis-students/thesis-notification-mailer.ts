@@ -476,6 +476,79 @@ export class ThesisNotificationMailer {
     }
   }
 
+  /** Daily sweep reminder: riwayat entries the student filled in more than
+   * 24h ago that the dosen still hasn't left a note on. Batched into one
+   * email (like notifyAdminMissingQuota) instead of one per entry, since a
+   * busy day could otherwise mean several separate emails. */
+  async notifyAdminProgressPendingReview(params: {
+    entries: {
+      studentName: string;
+      nim: string;
+      date: string;
+      notes: string | null;
+    }[];
+  }): Promise<void> {
+    if (params.entries.length === 0) return;
+    const to = process.env.ADMIN_EMAIL?.trim();
+    if (!to) return;
+    try {
+      const from = requiredEnvironment('SMTP_FROM');
+      const url = dashboardUrl('/admin-ifa/bimbingan/aktivitas');
+      const list = params.entries.map(
+        (entry) =>
+          `- ${entry.studentName} (${entry.nim}), tanggal ${entry.date}${
+            entry.notes ? ` — "${entry.notes}"` : ''
+          }`,
+      );
+      const listHtml = params.entries
+        .map(
+          (entry) =>
+            `<li><strong>${escapeHtml(entry.studentName)}</strong> (${escapeHtml(entry.nim)}), tanggal ${escapeHtml(entry.date)}${
+              entry.notes
+                ? ` — &ldquo;${escapeHtml(entry.notes)}&rdquo;`
+                : ''
+            }</li>`,
+        )
+        .join('');
+      await this.transporter().sendMail({
+        from,
+        to,
+        subject: `${params.entries.length} riwayat bimbingan menunggu catatan lebih dari 24 jam`,
+        text: [
+          'Riwayat bimbingan berikut sudah diisi mahasiswa lebih dari 24 jam lalu dan belum diberi catatan:',
+          '',
+          ...list,
+          '',
+          'Buka panel admin untuk meninjau dan memberi catatan.',
+          url ? url : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        html: `
+          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            ${EMAIL_LOGO_HTML}
+            <h2 style="margin-bottom:8px">Riwayat bimbingan menunggu catatan</h2>
+            <p>Riwayat bimbingan berikut sudah diisi mahasiswa lebih dari 24 jam lalu dan belum diberi catatan:</p>
+            <ul>${listHtml}</ul>
+            ${
+              url
+                ? `<p style="margin:24px 0">
+                    <a href="${url}" style="background:#101828;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">
+                      Tinjau di Panel Admin
+                    </a>
+                  </p>`
+                : ''
+            }
+          </div>
+        `,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Failed to send progress-pending-review reminder: ${(error as Error).message}`,
+      );
+    }
+  }
+
   async notifyAdminRevisionRequest(params: {
     studentName: string;
     nim: string;

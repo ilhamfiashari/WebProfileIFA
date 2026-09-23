@@ -127,6 +127,10 @@ const ANNOUNCEMENT_WINDOW_DAYS = 30;
 // thereafter until they finally submit their first progress entry.
 const NO_ACTIVITY_REMINDER_WEEKS = 8;
 const NO_ACTIVITY_REMINDER_REPEAT_DAYS = 7;
+// A riwayat entry the dosen still hasn't left a note on, this long after the
+// student filled it in, gets the dosen a reminder email — once per entry
+// (dosenReminderSentAt), not repeated.
+const PROGRESS_REVIEW_REMINDER_HOURS = 24;
 
 const CHAPTER_WEIGHT = new Map<string, number>(
   THESIS_DOCUMENT_CATEGORIES.map((category, index) => [
@@ -305,6 +309,64 @@ export class ThesisStudentsService {
       sent += 1;
     }
     return sent;
+  }
+
+  @Cron(CronExpression.EVERY_DAY_AT_8AM)
+  async sendProgressPendingReviewReminder() {
+    try {
+      const sent = await this.checkAndSendProgressPendingReviewReminder();
+      if (sent > 0) {
+        this.logger.log(
+          `Sent progress-pending-review reminder for ${sent} entr${sent === 1 ? 'y' : 'ies'}.`,
+        );
+      }
+    } catch (error) {
+      this.logger.error(
+        'Failed to run progress-pending-review reminder sweep',
+        error as Error,
+      );
+    }
+  }
+
+  /** Riwayat entries filled in at least PROGRESS_REVIEW_REMINDER_HOURS ago
+   * that the dosen still hasn't left a note on (dosenNotes null, status
+   * still "Menunggu") get bundled into one reminder email to the dosen.
+   * dosenReminderSentAt marks the entry so it's only ever reminded once —
+   * reviewing it doesn't need to "clear" anything since requireNotReviewed
+   * makes a reviewed entry immutable, so there's nothing left to re-remind. */
+  async checkAndSendProgressPendingReviewReminder(): Promise<number> {
+    const now = new Date();
+    const cutoff = new Date(
+      now.getTime() - PROGRESS_REVIEW_REMINDER_HOURS * 60 * 60 * 1000,
+    );
+
+    const candidates = await this.prisma.thesisProgress.findMany({
+      where: {
+        status: 'Menunggu',
+        dosenNotes: null,
+        dosenReminderSentAt: null,
+        createdAt: { lte: cutoff },
+      },
+      include: { thesisStudent: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    if (candidates.length === 0) return 0;
+
+    await this.mailer.notifyAdminProgressPendingReview({
+      entries: candidates.map((entry) => ({
+        studentName: entry.thesisStudent.name || entry.thesisStudent.nim,
+        nim: entry.thesisStudent.nim,
+        date: entry.date.toISOString().slice(0, 10),
+        notes: entry.notes,
+      })),
+    });
+
+    await this.prisma.thesisProgress.updateMany({
+      where: { id: { in: candidates.map((entry) => entry.id) } },
+      data: { dosenReminderSentAt: now },
+    });
+
+    return candidates.length;
   }
 
   findAll() {

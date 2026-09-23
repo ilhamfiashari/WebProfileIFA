@@ -373,6 +373,10 @@ model ThesisProgress {
   // the entry (file, notes, linked documents) can only be completed until
   // then, and the dosen sees it flagged as late.
   lateFillUntil   DateTime?
+  // Set once the "dosen hasn't reviewed within 24h" reminder email has gone
+  // out for this entry, so the daily sweep sends it exactly once instead of
+  // re-firing every day the entry stays unreviewed.
+  dosenReminderSentAt DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
