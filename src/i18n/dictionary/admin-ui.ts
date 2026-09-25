@@ -268,6 +268,16 @@ export const ADMIN_UI_EN: Record<string, string> = {
     'Only used when the status above is set to "Scheduled".',
   'Hapus data mahasiswa "{v}"?': 'Delete the data of student "{v}"?',
   "Hapus file": "Delete file",
+  "Materi (PDF atau tautan)": "Material (PDF or link)",
+  "Unggah file": "Upload file",
+  "Pakai tautan": "Use a link",
+  "Tambah tautan": "Add link",
+  "Judul tautan (opsional)": "Link title (optional)",
+  "Tautan harus diawali http:// atau https://": "The link must start with http:// or https://",
+  "Materi tersimpan, tapi tautan gagal ditambahkan: {reason}":
+    "Material saved, but the link could not be added: {reason}",
+  "Tautan ke dokumen di luar (misal Google Drive). Mahasiswa dialihkan ke tautan ini.":
+    "Link to an external document (e.g. Google Drive). Students are redirected to this link.",
   'Hapus kategori "{name}"? Sub-kategori akan naik jadi kategori utama.':
     'Delete the category "{name}"? Its sub-categories will become top-level categories.',
   'Hapus kegiatan "{title}"?': 'Delete the activity "{title}"?',
@@ -872,6 +882,7 @@ export const ADMIN_UI_ID: Record<string, string> = {
   "Currently: {method}": "Saat ini: {method}",
   Degree: "Gelar",
   Delete: "Hapus",
+  View: "Lihat",
   'Delete "{institution}"? This cannot be undone.':
     'Hapus "{institution}"? Tindakan ini tidak dapat dibatalkan.',
   'Delete "{name}"? This cannot be undone.': 'Hapus "{name}"? Tindakan ini tidak dapat dibatalkan.',

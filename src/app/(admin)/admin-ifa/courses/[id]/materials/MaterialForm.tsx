@@ -84,6 +84,10 @@ export function MaterialForm({
   );
   const [deletingFileId, setDeletingFileId] = useState<string | null>(null);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [sourceMode, setSourceMode] = useState<"upload" | "link">("upload");
+  const [pendingLinks, setPendingLinks] = useState<{ url: string; title: string }[]>([]);
+  const [linkUrl, setLinkUrl] = useState("");
+  const [linkTitle, setLinkTitle] = useState("");
   const [fileError, setFileError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -95,11 +99,36 @@ export function MaterialForm({
 
   const backUrl = `/admin-ifa/courses/${encodeURIComponent(courseId)}/materials`;
 
+  const totalEntries = existingFiles.length + selectedFiles.length + pendingLinks.length;
+
+  const handleAddLink = () => {
+    const url = linkUrl.trim();
+    let valid = false;
+    try {
+      const parsed = new URL(url);
+      valid = parsed.protocol === "http:" || parsed.protocol === "https:";
+    } catch {
+      valid = false;
+    }
+    if (!valid) {
+      setFileError(t("Tautan harus diawali http:// atau https://"));
+      return;
+    }
+    if (totalEntries >= MAX_FILES_PER_UPLOAD) {
+      setFileError(t("Maksimal {n} file per materi.", { n: MAX_FILES_PER_UPLOAD }));
+      return;
+    }
+    setFileError("");
+    setPendingLinks((current) => [...current, { url, title: linkTitle.trim() }]);
+    setLinkUrl("");
+    setLinkTitle("");
+  };
+
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
     if (files.length === 0) return;
 
-    if (existingFiles.length + selectedFiles.length + files.length > MAX_FILES_PER_UPLOAD) {
+    if (totalEntries + files.length > MAX_FILES_PER_UPLOAD) {
       setFileError(t("Maksimal {n} file per materi.", { n: MAX_FILES_PER_UPLOAD }));
       event.target.value = "";
       return;
@@ -195,6 +224,28 @@ export function MaterialForm({
       }
 
       const savedId: string = materialId || data.id;
+
+      for (const link of pendingLinks) {
+        const linkResponse = await fetch(
+          `/api/admin/course-materials/${encodeURIComponent(savedId)}/links`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url: link.url, title: link.title || undefined }),
+          },
+        );
+        if (!linkResponse.ok) {
+          const linkData = await linkResponse.json().catch(() => null);
+          const reason = Array.isArray(linkData?.message)
+            ? linkData.message.join(". ")
+            : linkData?.message;
+          throw new Error(
+            t("Materi tersimpan, tapi tautan gagal ditambahkan: {reason}", {
+              reason: reason || t("coba lagi."),
+            }),
+          );
+        }
+      }
 
       if (selectedFiles.length > 0) {
         const fileFormData = new FormData();
@@ -359,7 +410,7 @@ export function MaterialForm({
         />
       </div>
       <div>
-        <Label htmlFor="materialFile">{t("Materi (PDF)")}</Label>
+        <Label htmlFor="materialFile">{t("Materi (PDF atau tautan)")}</Label>
 
         {existingFiles.length > 0 && (
           <ul className="mb-2 flex flex-col gap-1.5">
@@ -374,7 +425,7 @@ export function MaterialForm({
                   rel="noreferrer"
                   className="truncate text-sm font-medium text-brand-500 hover:text-brand-600"
                 >
-                  {file.originalName || t("File {n}", { n: index + 1 })}
+                  {file.originalName || file.externalUrl || t("File {n}", { n: index + 1 })}
                 </a>
                 <button
                   type="button"
@@ -411,7 +462,73 @@ export function MaterialForm({
           </ul>
         )}
 
-        {existingFiles.length + selectedFiles.length < MAX_FILES_PER_UPLOAD && (
+        {pendingLinks.length > 0 && (
+          <ul className="mb-2 flex flex-col gap-1.5">
+            {pendingLinks.map((link, index) => (
+              <li
+                key={`${link.url}-${index}`}
+                className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-800"
+              >
+                <span className="truncate text-sm text-gray-700 dark:text-gray-300">
+                  {link.title ? `${link.title} — ${link.url}` : link.url}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPendingLinks((current) => current.filter((_, i) => i !== index))
+                  }
+                  className="shrink-0 text-sm font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                >
+                  {t("Batal")}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="mb-2 inline-flex rounded-lg border border-gray-200 p-0.5 dark:border-gray-800">
+          {(["upload", "link"] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => {
+                setSourceMode(mode);
+                setFileError("");
+              }}
+              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                sourceMode === mode
+                  ? "bg-brand-500 text-white"
+                  : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+              }`}
+            >
+              {mode === "upload" ? t("Unggah file") : t("Pakai tautan")}
+            </button>
+          ))}
+        </div>
+
+        {sourceMode === "link" && totalEntries < MAX_FILES_PER_UPLOAD && (
+          <div className="flex flex-col gap-2">
+            <Input
+              id="materialLink"
+              type="url"
+              value={linkUrl}
+              onChange={(event) => setLinkUrl(event.target.value)}
+              placeholder="https://drive.google.com/…"
+            />
+            <div className="flex gap-2">
+              <Input
+                value={linkTitle}
+                onChange={(event) => setLinkTitle(event.target.value)}
+                placeholder={t("Judul tautan (opsional)")}
+              />
+              <Button type="button" variant="outline" size="sm" onClick={handleAddLink}>
+                {t("Tambah tautan")}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {sourceMode === "upload" && totalEntries < MAX_FILES_PER_UPLOAD && (
           <input
             ref={fileInputRef}
             id="materialFile"
@@ -427,7 +544,11 @@ export function MaterialForm({
           <p className="mt-1 text-sm text-error-500">{fileError}</p>
         ) : (
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            {t("Bisa unggah beberapa file sekaligus. Setiap file PDF maksimal 1 MB.")}
+            {sourceMode === "link"
+              ? t(
+                  "Tautan ke dokumen di luar (misal Google Drive). Mahasiswa dialihkan ke tautan ini.",
+                )
+              : t("Bisa unggah beberapa file sekaligus. Setiap file PDF maksimal 1 MB.")}
           </p>
         )}
       </div>

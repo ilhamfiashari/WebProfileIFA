@@ -64,6 +64,16 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
     return new Response("Materi tidak ditemukan.", { status: 404 });
   }
 
+  // Link entries: the backend answers with the target instead of a PDF stream.
+  if ((upstream.headers.get("Content-Type") || "").includes("application/json")) {
+    const data = (await upstream.json().catch(() => null)) as { externalUrl?: string } | null;
+    if (!data?.externalUrl) return new Response("Materi tidak ditemukan.", { status: 404 });
+    return new Response(null, {
+      status: 302,
+      headers: { Location: data.externalUrl, "Cache-Control": "private, no-store" },
+    });
+  }
+
   return new Response(upstream.body, {
     headers: {
       "Content-Type": upstream.headers.get("Content-Type") || "application/pdf",

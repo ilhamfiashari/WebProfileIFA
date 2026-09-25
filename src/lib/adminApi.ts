@@ -97,6 +97,7 @@ export type AdminCourseMaterialFile = {
   id: string;
   materialId: string;
   originalName: string | null;
+  externalUrl: string | null;
   order: number;
   createdAt: string;
 };
