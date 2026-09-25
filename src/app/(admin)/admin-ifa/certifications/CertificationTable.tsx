@@ -4,7 +4,7 @@ import Badge from "@/components/ui/badge/Badge";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/i18n/client";
 import { msg } from "@/i18n/translate";
-import { PencilIcon, TrashBinIcon } from "@/icons";
+import { EyeIcon, PencilIcon, TrashBinIcon } from "@/icons";
 import type { AdminCertification } from "@/lib/adminApi";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -113,6 +113,15 @@ export function CertificationTable({ items }: { items: AdminCertification[] }) {
                 </TableCell>
                 <TableCell className="px-5 py-4">
                   <div className="flex items-center justify-end gap-1">
+                    <Link
+                      href="/certifications"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5"
+                      title={t("View")}
+                    >
+                      <EyeIcon className="size-4" />
+                    </Link>
                     <Link
                       href={`/admin-ifa/certifications/${encodeURIComponent(item.id)}/edit`}
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5"
