@@ -18,7 +18,9 @@ export const pagesConfig: PagesConfig = {
     description: msg("Welcome to my portfolio website."),
     metadata: {
       title: msg("Home"),
-      description: msg("Ilham Firman Ashari's portfolio website."),
+      description: msg(
+        "Ilham Firman Ashari's portfolio website: research, teaching, projects, and writing in informatics.",
+      ),
     },
   },
   skills: {
@@ -44,7 +46,9 @@ export const pagesConfig: PagesConfig = {
     description: msg("Let's connect and explore collaborations."),
     metadata: {
       title: msg("Contact"),
-      description: msg("Contact Ilham Firman Ashari."),
+      description: msg(
+        "Get in touch with Ilham Firman Ashari for collaborations, research, teaching, and academic inquiries.",
+      ),
     },
   },
   blogs: {

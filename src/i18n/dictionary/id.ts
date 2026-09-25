@@ -115,7 +115,8 @@ export const ID: Record<string, string> = {
   "Select option": "Pilih opsi",
   Breadcrumb: "Breadcrumb",
   "Welcome to my portfolio website.": "Selamat datang di situs portofolio saya.",
-  "Ilham Firman Ashari's portfolio website.": "Situs portofolio Ilham Firman Ashari.",
+  "Ilham Firman Ashari's portfolio website: research, teaching, projects, and writing in informatics.":
+    "Situs portofolio Ilham Firman Ashari: riset, pengajaran, proyek, dan tulisan di bidang informatika.",
   Interest: "Minat",
   "Research and teaching expertise in computer science and informatics.":
     "Keahlian riset dan pengajaran di bidang ilmu komputer dan informatika.",
@@ -125,7 +126,8 @@ export const ID: Record<string, string> = {
   "Ilham Firman Ashari's project showcase is coming soon.":
     "Etalase proyek Ilham Firman Ashari segera hadir.",
   "Let's connect and explore collaborations.": "Mari terhubung dan menjajaki kolaborasi.",
-  "Contact Ilham Firman Ashari.": "Hubungi Ilham Firman Ashari.",
+  "Get in touch with Ilham Firman Ashari for collaborations, research, teaching, and academic inquiries.":
+    "Hubungi Ilham Firman Ashari untuk kolaborasi, riset, pengajaran, dan pertanyaan akademik.",
   "Writing about software, cybersecurity, and academia.":
     "Tulisan tentang perangkat lunak, keamanan siber, dan dunia akademik.",
   "Ilham Firman Ashari's blog — thoughts on software, cybersecurity, and academia.":
