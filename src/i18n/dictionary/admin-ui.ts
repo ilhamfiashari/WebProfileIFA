@@ -581,6 +581,7 @@ export const ADMIN_UI_EN: Record<string, string> = {
   Tampil: "Shown",
   "Tampilan responsif di perangkat mobile": "Responsive layout on mobile devices",
   "Tandai sebagai Spam": "Mark as Spam",
+  "Bukan Spam": "Not Spam",
   "Tandai sebagai spam komentar yang tidak pantas": "Mark inappropriate comments as spam",
   "Tandai selesai bimbingan / sidang": "Mark supervision / defense as finished",
   "Tanggal Publikasi": "Publication Date",

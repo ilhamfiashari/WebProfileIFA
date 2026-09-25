@@ -600,7 +600,16 @@ export default function AdminCommentsPage() {
                     <CornerUpLeft className="mr-1.5 h-4 w-4" />
                     {t("Reply")}
                   </Button>
-                  {detailComment.status !== "Spam" && (
+                  {detailComment.status === "Spam" ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      loading={busyId === detailComment.id}
+                      onClick={() => updateStatus(detailComment.id, "Pending")}
+                    >
+                      {t("Bukan Spam")}
+                    </Button>
+                  ) : (
                     <Button
                       size="sm"
                       variant="danger"
