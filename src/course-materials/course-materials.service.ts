@@ -158,9 +158,26 @@ export class CourseMaterialsService {
     return created;
   }
 
+  async addLink(materialId: string, url: string, title?: string) {
+    const material = await this.findOneAny(materialId);
+    if (material.files.length >= MAX_FILES_PER_MATERIAL) {
+      throw new BadRequestException(
+        `A meeting can hold at most ${MAX_FILES_PER_MATERIAL} files`,
+      );
+    }
+    return this.prisma.courseMaterialFile.create({
+      data: {
+        materialId,
+        originalName: title?.trim() || null,
+        externalUrl: url,
+        order: material.files.length,
+      },
+    });
+  }
+
   async removeFile(materialId: string, fileId: string) {
     const file = await this.getFileRecord(materialId, fileId);
-    deleteCourseMaterialFileFromDisk(file.id);
+    if (!file.externalUrl) deleteCourseMaterialFileFromDisk(file.id);
     await this.prisma.courseMaterialFile.delete({ where: { id: file.id } });
     return { success: true };
   }

@@ -23,6 +23,7 @@ import { assertMatchingSignature } from '../common/upload-safety';
 import { CourseMaterialsService } from './course-materials.service';
 import { CreateCourseMaterialDto } from './dto/create-course-material.dto';
 import { UpdateCourseMaterialDto } from './dto/update-course-material.dto';
+import { AddCourseMaterialLinkDto } from './dto/add-course-material-link.dto';
 import { VerifyAccessCodeDto } from './dto/verify-access-code.dto';
 import { courseMaterialFileDiskPath } from './course-material-storage';
 import { StudentSelfService } from '../user-account/service-identity';
@@ -141,6 +142,12 @@ export class CourseMaterialsController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Post(':id/links')
+  addLink(@Param('id') id: string, @Body() dto: AddCourseMaterialLinkDto) {
+    return this.service.addLink(id, dto.url, dto.title);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Delete(':id/files/:fileId')
   removeFile(@Param('id') id: string, @Param('fileId') fileId: string) {
     return this.service.removeFile(id, fileId);
@@ -160,6 +167,11 @@ export class CourseMaterialsController {
   ) {
     const material = await this.service.findOneAny(id);
     const file = await this.service.getFileRecord(id, fileId);
+    // Link entries have no file on disk; hand the target back so the Next.js
+    // route (which has already done the access checks) can redirect to it.
+    if (file.externalUrl) {
+      return res.json({ externalUrl: file.externalUrl });
+    }
     const path = courseMaterialFileDiskPath(file.id);
     if (!existsSync(path)) {
       throw new NotFoundException('Material file not found');

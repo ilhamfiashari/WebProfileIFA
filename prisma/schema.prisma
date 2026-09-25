@@ -213,6 +213,9 @@ model CourseMaterialFile {
   materialId   String
   material     CourseMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)
   originalName String?
+  // Set for link entries (no PDF on disk); such a row is a pointer to an
+  // external document instead of an uploaded file.
+  externalUrl  String?
   order        Int            @default(0)
   createdAt    DateTime       @default(now())
 
