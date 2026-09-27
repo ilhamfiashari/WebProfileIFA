@@ -111,6 +111,36 @@ describe('PerwalianService', () => {
     });
   });
 
+  it('allows an explicitly approved student with a personal email', async () => {
+    const { prisma, service } = setup();
+    const student = {
+      id: 'edi-test',
+      nim: '122128123',
+      email: 'edi.mulyadi3432@gmail.com',
+      angkatan: 0,
+      sks: null,
+    };
+    prisma.perwalianStudent.findUnique.mockResolvedValue(student);
+
+    await expect(service.findMe(' EDI.MULYADI3432@GMAIL.COM ')).resolves.toEqual({
+      registered: true,
+      pending: false,
+      nim: student.nim,
+      student,
+    });
+    expect(prisma.perwalianStudent.findUnique).toHaveBeenCalledWith({
+      where: { email: student.email },
+    });
+    expect(prisma.perwalianStudentRequest.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('still rejects an unapproved personal email', async () => {
+    const { service } = setup();
+    await expect(service.findMe('other.student@gmail.com')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+
   describe('decisions', () => {
     const pending = {
       id: 'r1',

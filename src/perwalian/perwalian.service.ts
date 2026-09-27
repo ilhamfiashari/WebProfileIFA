@@ -49,10 +49,12 @@ export class PerwalianService {
 
   async findMe(email: string) {
     const normalized = normalizePerwalianEmail(email);
-    const nim = assertPerwalianEmail(normalized);
     const student = await this.prisma.perwalianStudent.findUnique({
       where: { email: normalized },
     });
+    // An explicit approval may use a student's personal address. Only
+    // unregistered accounts must satisfy the campus-email registration rule.
+    const nim = student?.nim ?? assertPerwalianEmail(normalized);
     const pending = !student
       ? await this.prisma.perwalianStudentRequest.findFirst({
           where: { email: normalized, status: 'Pending' },
