@@ -1,6 +1,29 @@
 // Chrome shared by every student screen: sidebar, header, login gates,
 // notification bell, registration dialog.
 export const SHELL: Record<string, string> = {
+  Monitoring: "Monitoring",
+  "Bimbingan IFA": "IFA Supervision",
+  "SELAMAT DATANG DI": "WELCOME TO",
+  "Pantau jadwal, riwayat bimbingan, dokumen tugas akhir, dan progres akademik dalam satu sistem.":
+    "Track schedules, supervision history, thesis documents, and academic progress in one system.",
+  "Cek jadwal dan catatan bimbingan.": "Check supervision schedules and notes.",
+  "Lihat riwayat bimbingan sebelumnya.": "View your previous supervision history.",
+  "Akses seluruh dokumen tugas akhir.": "Access all thesis documents.",
+  "Kembali ke situs": "Back to the site",
+  "Permintaan akan ditinjau oleh dosen pembimbing atau admin.":
+    "Your request will be reviewed by your supervisor or an administrator.",
+  "Teman Bimbingan Akademikmu": "Your Academic Supervision Companion",
+  "Pantau jadwal, dokumen, dan progress bimbingan tugas akhirmu.":
+    "Track the schedule, documents, and progress of your thesis supervision.",
+  "Asisten bimbingan": "Supervision assistant",
+  "Pratinjau dashboard bimbingan mahasiswa": "Student supervision dashboard preview",
+  EM: "EM",
+  MB: "MB",
+  Mahasiswa: "Student",
+  ID: "ID",
+  EN: "EN",
+  "Belum paham alur bimbingan semester ini?": "Not sure how supervision works this semester?",
+  "Baca Panduan Mekanisme Bimbingan →": "Read the Supervision Guide →",
   Bahasa: "Language",
   // sidebar / header
   Menu: "Menu",
@@ -29,6 +52,10 @@ export const SHELL: Record<string, string> = {
   "Masuk sebagai": "Signed in as",
   "Email kamu belum terdaftar sebagai mahasiswa bimbingan. Ajukan sebagai mahasiswa bimbingan melalui tombol di bawah ini.":
     "Your email isn't registered as a supervised student. Apply to be a supervised student using the button below.",
+  "Email kamu belum terdaftar sebagai mahasiswa bimbingan.":
+    "Your email isn't registered as a supervised student.",
+  "Ajukan sebagai mahasiswa bimbingan melalui tombol di bawah ini.":
+    "Apply as a supervised student using the button below.",
   "Bimbingan Selesai": "Supervision Completed",
   "Bimbingan tugas akhir kamu sudah dinyatakan selesai oleh dosen pembimbing, jadi akses ke sistem monitoring bimbingan sudah ditutup. Terima kasih dan selamat!":
     "Your thesis supervision has been marked as completed by your supervisor, so access to the supervision monitoring system is now closed. Thank you, and congratulations!",
