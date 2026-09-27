@@ -41,8 +41,8 @@ export const SECURITY: Record<string, string> = {
     "Every admin panel feature, all materials without waiting for the release schedule, and admin login.",
   "Mengunduh materi kuliah, berkomentar, dan menyukai artikel.":
     "Download course materials, comment, and like articles.",
-  "Mengunduh materi kuliah, berkomentar, menyukai artikel, dan membuka Dashboard Mahasiswa jika sudah terdaftar sebagai mahasiswa bimbingan.":
-    "Download course materials, comment, like articles, and open the Student Dashboard if registered as a supervisee.",
+  "Mengunduh materi kuliah, berkomentar, dan menyukai artikel. Dashboard Bimbingan dan Chatbot Perwalian adalah dua akses terpisah — masing-masing baru terbuka setelah mahasiswa mengajukan dan disetujui dosen/admin secara tersendiri; menjadi mahasiswa bimbingan tidak otomatis menjadikannya mahasiswa wali, begitu juga sebaliknya.":
+    "Download course materials, comment, and like articles. The Supervision Dashboard and the Advising Chatbot are two separate accesses — each only opens once the student has requested it and a lecturer/admin has approved that specific one; being a thesis supervisee doesn't automatically make them an advisee, and the reverse is also true.",
   "Berkomentar dan menyukai artikel. Materi kuliah tidak bisa diunduh.":
     "Comment and like articles. Course materials can't be downloaded.",
   "Aturan keamanan yang sedang berlaku di sistem ini.":

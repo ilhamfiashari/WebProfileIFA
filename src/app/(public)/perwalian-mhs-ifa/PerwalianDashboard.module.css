@@ -116,6 +116,37 @@ a.navItem:not(.navCurrent):hover { color: #0866ec; background: #f2f6ff; }
 .composer > span:nth-child(2) { flex: 1; }
 .sendButton { display: grid; width: 39px; height: 39px; place-items: center; border-radius: 10px; color: #fff; background: #a8c7f6; }
 .composerArea > p { margin-top: 8px; color: #8494b0; font-size: 10px; text-align: center; }
+.composerError { color: #d0384f !important; }
+
+.chatMessages { display: flex; flex: 1; flex-direction: column; gap: 16px; padding: 4px 2px 14px; }
+.bubbleGroup { display: flex; flex-direction: column; max-width: 78%; gap: 5px; }
+.bubbleRow { display: flex; align-items: flex-end; gap: 8px; }
+.bubbleRowUser { flex-direction: row-reverse; align-self: flex-end; }
+.bubbleTimestamp { font-size: 10px; color: #97a6c2; }
+.bubbleRowUser .bubbleGroup { align-items: flex-end; }
+.avatarBot { display: grid; flex: none; width: 30px; height: 30px; place-items: center; border-radius: 50%; color: #fff; background: linear-gradient(145deg, #4a7bf0, #1a49d6); }
+.avatarUser { display: grid; flex: none; width: 30px; height: 30px; place-items: center; overflow: hidden; border-radius: 50%; color: #fff; background: #7c8bab; font-size: 11px; font-weight: 700; }
+.avatarUser img { width: 100%; height: 100%; object-fit: cover; }
+.bubble { padding: 10px 14px; border-radius: 16px; font-size: 13px; line-height: 1.55; }
+.bubble p { margin: 0; white-space: pre-wrap; }
+.bubbleUser { color: #fff; background: #1768f2; border-bottom-right-radius: 4px; }
+.bubbleAssistant { color: var(--ink); background: #f1f4fa; border-bottom-left-radius: 4px; }
+.bubbleModeTag { display: block; margin-bottom: 5px; font-size: 10px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: #7f91b3; }
+.bubbleUser .bubbleModeTag { color: #d7e6ff; }
+.bubbleSources { display: grid; gap: 3px; margin-top: 8px; }
+.bubbleSource { font-size: 11px; color: #5c74ab; }
+.bubbleActions { display: flex; align-items: center; gap: 2px; padding-left: 2px; }
+.bubbleActionButton { display: grid; width: 26px; height: 26px; place-items: center; border: none; border-radius: 8px; color: #97a6c2; background: transparent; cursor: pointer; }
+.bubbleActionButton:hover { color: #5c74ab; background: #eef2f9; }
+.bubbleActionButton:disabled { cursor: not-allowed; opacity: .55; }
+.bubbleActionButton:disabled:hover { background: transparent; }
+
+.composerForm { display: flex; align-items: flex-end; gap: 8px; }
+.attachButton { display: grid; flex: none; width: 42px; height: 42px; place-items: center; border: 1px solid #dae5f6; border-radius: 11px; color: #8494b0; background: transparent; cursor: not-allowed; }
+.composerInput { flex: 1; min-height: 48px; max-height: 140px; padding: 13px 14px; border: 1px solid #dae5f6; border-radius: 13px; color: var(--ink); font-family: inherit; font-size: 13px; background: var(--surface); resize: none; }
+.composerInput:disabled { opacity: .6; }
+.sendButtonActive { display: grid; flex: none; width: 42px; height: 42px; place-items: center; border: none; border-radius: 11px; color: #fff; background: #1768f2; cursor: pointer; }
+.sendButtonActive:disabled { cursor: not-allowed; background: #a8c7f6; }
 
 .rightRail { display: flex; flex-direction: column; gap: 13px; padding: 23px 17px 23px 0; }
 .semesterCard { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 13px; border-radius: 14px; color: #5076b2; background: #e9f1ff; }
@@ -279,6 +310,10 @@ a.navItem:not(.navCurrent):hover { color: #0866ec; background: #f2f6ff; }
 :global(.dark) .semesterCard,
 :global(.dark) .quickAction,
 :global(.dark) .composer { background: #1b2946; }
+:global(.dark) .bubbleAssistant { background: #1b2946; }
+:global(.dark) .composerInput { border-color: #38547d; }
+:global(.dark) .attachButton { border-color: #38547d; }
+:global(.dark) .bubbleActionButton:hover { background: #1b2946; }
 :global(.dark) .quickAction strong { color: var(--ink); }
 :global(.dark) .robotFrame { background: radial-gradient(circle, #1d416b, #111d37 70%); }
 :global(.dark) a.navItem:not(.navCurrent):hover { background: #1b2946; }

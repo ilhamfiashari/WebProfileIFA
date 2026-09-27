@@ -748,6 +748,88 @@ export const ADMIN_UI_EN: Record<string, string> = {
     "You can upload several files at once. Each PDF is limited to 1 MB.",
   "Maksimal ${MAX_FILES_PER_UPLOAD} file per unggahan.":
     "Maximum ${MAX_FILES_PER_UPLOAD} files per upload.",
+
+  // Chatbot Perwalian admin page
+  "Kelola dokumen acuan, pengaturan AI, dan pantau pertanyaan mahasiswa.":
+    "Manage reference documents, AI settings, and monitor student questions.",
+  "Mode AI aktif": "AI mode active",
+  "Mode kutipan dokumen": "Document-excerpt mode",
+  "Dokumen Terindeks": "Indexed Documents",
+  "Pertanyaan Hari Ini": "Questions Today",
+  "Mahasiswa Aktif": "Active Students",
+  "Dokumen Acuan": "Reference Documents",
+  "Pertanyaan Terbaru": "Recent Questions",
+  Pertanyaan: "Question",
+  Mode: "Mode",
+  "Belum ada pertanyaan.": "No questions yet.",
+  AI: "AI",
+  Kutipan: "Excerpt",
+  "Pilih file PDF terlebih dahulu.": "Choose a PDF file first.",
+  "Ukuran file maksimal 15 MB.": "The file must be 15 MB or smaller.",
+  "Dokumen gagal diunggah.": "The document couldn't be uploaded.",
+  'Hapus "{title}"? Ini tidak bisa dibatalkan.': 'Delete "{title}"? This cannot be undone.',
+  "Judul dokumen (opsional, default nama file)":
+    "Document title (optional, defaults to the file name)",
+  "PDF maksimal 15 MB. Isinya diekstrak otomatis supaya bisa dicari.":
+    "PDF up to 15 MB. Its text is extracted automatically so it can be searched.",
+  Dokumen: "Document",
+  Terbit: "Published",
+  "Belum ada dokumen.": "No documents yet.",
+  bagian: "chunks",
+  halaman: "pages",
+  Siap: "Ready",
+  Gagal: "Failed",
+  Memproses: "Processing",
+  "Index ulang": "Reindex",
+  "Unggah Dokumen": "Upload Document",
+  "Aktifkan Jawaban AI (Mode 2)": "Enable AI Answers (Mode 2)",
+  "Kalau nonaktif atau API key belum diisi, chatbot tetap jalan dengan kutipan dokumen langsung (Mode 1).":
+    "When off, or if no API key is set, the chatbot still works by quoting documents directly (Mode 1).",
+  "Penyedia LLM": "LLM Provider",
+  "Belum dipilih": "Not selected",
+  "Model (opsional)": "Model (optional)",
+  "API Key": "API Key",
+  "•••••••• (tersimpan, isi untuk mengganti)": "•••••••• (saved, type to replace)",
+  "Belum diisi": "Not set",
+  "Disimpan terenkripsi. Kosongkan kolom ini untuk memakai key yang sudah tersimpan.":
+    "Stored encrypted. Leave this blank to keep using the saved key.",
+  "Instruksi Sistem": "System Instructions",
+  "Kosongkan untuk memakai instruksi bawaan.": "Leave blank to use the default instructions.",
+  "Batas pertanyaan per mahasiswa / hari": "Question limit per student / day",
+  "Pengaturan gagal disimpan.": "The settings couldn't be saved.",
+  "Pengaturan chatbot diperbarui.": "Chatbot settings updated.",
+  "Google Gemini": "Google Gemini",
+  "https://drive.google.com/…": "https://drive.google.com/…",
+
+  // Unified Chatbot Perwalian admin page (students + documents + settings + log tabs)
+  "Kelola akses mahasiswa, dokumen acuan, pengaturan AI, dan pantau pertanyaan — semua di satu tempat.":
+    "Manage student access, reference documents, AI settings, and monitor questions — all in one place.",
+  "Pengajuan Tertunda": "Pending Requests",
+  "Mahasiswa Perwalian": "Advisee Students",
+
+  // Document source types (PDF/PPTX upload + Google Docs/Sheets/Slides links)
+  "Google Docs": "Google Docs",
+  slide: "slide",
+  "Pilih file PDF atau PowerPoint terlebih dahulu.": "Choose a PDF or PowerPoint file first.",
+  "File harus berformat PDF atau PowerPoint (.pptx).":
+    "The file must be a PDF or PowerPoint (.pptx).",
+  "Tautan harus link Google Docs, Sheets, atau Slides.":
+    "The link must be a Google Docs, Sheets, or Slides link.",
+  "Tautan gagal ditambahkan.": "The link couldn't be added.",
+  "Pakai tautan Google": "Use a Google link",
+  "PDF atau PowerPoint, maksimal 5 MB per file. Bisa unggah beberapa sekaligus. Isinya diekstrak otomatis supaya bisa dicari.":
+    "PDF or PowerPoint, up to 5 MB per file. You can upload several at once. Its text is extracted automatically so it can be searched.",
+  "Maksimal {n} file per unggahan.": "Maximum {n} files per upload.",
+  'Ukuran file "{name}" melebihi 5 MB.': 'File "{name}" is larger than 5 MB.',
+  "Judul (hanya dipakai untuk 1 file)": "Title (only used for 1 file)",
+  "{n} file dipilih.": "{n} files selected.",
+  "Judul dokumen (opsional)": "Document title (optional)",
+  "Tambah Tautan": "Add Link",
+  'Link Google Docs, Sheets (semua sheet ikut terbaca), atau Slides. Dokumen harus dibagikan sebagai "Siapa saja yang memiliki link".':
+    'Google Docs, Sheets (every sheet is read, not just the first), or Slides link. The document must be shared as "Anyone with the link".',
+  "Buka tautan asli": "Open the original link",
+  Sinkronkan: "Sync",
+  "https://docs.google.com/document/d/…": "https://docs.google.com/document/d/…",
 };
 
 // English source sentence -> Indonesian.

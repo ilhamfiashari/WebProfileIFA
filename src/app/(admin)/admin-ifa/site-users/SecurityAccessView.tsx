@@ -552,7 +552,7 @@ export function SecurityAccessView({
                           "mahasiswa",
                           "@student.itera.ac.id",
                           msg(
-                            "Mengunduh materi kuliah, berkomentar, menyukai artikel, dan membuka Dashboard Mahasiswa jika sudah terdaftar sebagai mahasiswa bimbingan.",
+                            "Mengunduh materi kuliah, berkomentar, dan menyukai artikel. Dashboard Bimbingan dan Chatbot Perwalian adalah dua akses terpisah — masing-masing baru terbuka setelah mahasiswa mengajukan dan disetujui dosen/admin secara tersendiri; menjadi mahasiswa bimbingan tidak otomatis menjadikannya mahasiswa wali, begitu juga sebaliknya.",
                           ),
                         ],
                         [

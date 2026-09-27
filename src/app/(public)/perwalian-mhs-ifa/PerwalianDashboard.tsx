@@ -1,5 +1,7 @@
-import Image from "next/image";
-import Link from "next/link";
+import { getT } from "@/i18n/server";
+import type { TFunction } from "@/i18n/translate";
+import type { SessionUser } from "@/lib/userSession";
+import type { PerwalianAccess } from "@/utils/api";
 import {
   AlertTriangle,
   Bell,
@@ -13,22 +15,19 @@ import {
   ClipboardList,
   Clock3,
   GraduationCap,
-  LockKeyhole,
   MessageCircle,
   MessageSquare,
   Paperclip,
   Plus,
   Search,
-  Send,
   UserRound,
 } from "lucide-react";
-import { getT } from "@/i18n/server";
-import type { TFunction } from "@/i18n/translate";
-import type { SessionUser } from "@/lib/userSession";
-import type { PerwalianAccess } from "@/utils/api";
+import Image from "next/image";
+import Link from "next/link";
 import { LocaleSwitcher } from "../_components/common/locale-switcher";
-import { PerwalianLogout } from "./PerwalianLogout";
+import { PerwalianChatPanel } from "./PerwalianChatPanel";
 import styles from "./PerwalianDashboard.module.css";
+import { PerwalianLogout } from "./PerwalianLogout";
 
 type Student = NonNullable<PerwalianAccess["student"]>;
 
@@ -223,7 +222,7 @@ export async function PerwalianDashboard({ user, student, view, filter }: Props)
                 icon={MessageCircle}
                 tone="mint"
                 title={t("Mulai chat baru")}
-                subtitle={t("Segera hadir")}
+                subtitle={t("Tanya sekarang")}
               />
               <Link href="/perwalian-mhs-ifa?view=history" className={styles.quickActionLink}>
                 <QuickAction
@@ -254,28 +253,7 @@ export async function PerwalianDashboard({ user, student, view, filter }: Props)
               </Link>
             </div>
 
-            <div className={styles.emptyConversation}>
-              <span className={styles.emptyIcon}>
-                <MessageSquare size={25} aria-hidden="true" />
-              </span>
-              <h2>{t("Ruang chat sedang disiapkan")}</h2>
-              <p>
-                {t(
-                  "Saat layanan chatbot aktif, percakapan dan jawaban perwalian akan muncul di sini.",
-                )}
-              </p>
-            </div>
-
-            <div className={styles.composerArea}>
-              <div className={styles.composer}>
-                <LockKeyhole size={18} aria-hidden="true" />
-                <span>{t("Chatbot akan tersedia segera")}</span>
-                <span className={styles.sendButton} aria-hidden="true">
-                  <Send size={18} />
-                </span>
-              </div>
-              <p>{t("Dashboard ini hanya untuk mahasiswa yang sudah disetujui.")}</p>
-            </div>
+            <PerwalianChatPanel userName={name} userPicture={user.picture} />
           </section>
         )}
       </main>

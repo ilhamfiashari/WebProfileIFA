@@ -11,7 +11,8 @@ export const PERWALIAN: Record<string, string> = {
     "View past conversations, continue a discussion, or save important chats.",
   "Daftar histori chat": "Chat history list",
   "Cari percakapan...": "Search conversations...",
-  "Pencarian tersedia setelah chatbot aktif.": "Search will be available once the chatbot is active.",
+  "Pencarian tersedia setelah chatbot aktif.":
+    "Search will be available once the chatbot is active.",
   "Filter histori chat": "Filter chat history",
   Semua: "All",
   Jadwal: "Schedule",
@@ -199,4 +200,25 @@ export const PERWALIAN: Record<string, string> = {
   "Perwalian belum dibuka.": "Academic advising isn't open yet.",
   "Login dulu dengan akun kampus.": "Log in with your campus account first.",
   "Gagal memeriksa akses perwalian.": "Couldn't check your advising access.",
+  "Pertanyaan tidak boleh kosong.": "The question can't be empty.",
+  "Tidak bisa menghubungi server.": "Couldn't reach the server.",
+
+  // Chat panel (dashboard "Chatbot Perwalian" view)
+  "Tanya sekarang": "Ask now",
+  "Pertanyaan gagal dikirim. Coba lagi.": "The question couldn't be sent. Try again.",
+  "Pertanyaan gagal dikirim.": "The question couldn't be sent.",
+  "Mulai percakapan": "Start a conversation",
+  "Tanyakan seputar KRS, jadwal, atau kurikulum. Jawaban diambil dari dokumen perwalian resmi.":
+    "Ask about course registration, schedules, or the curriculum. Answers come from official advising documents.",
+  "Jawaban AI": "AI answer",
+  "Kutipan Dokumen": "Document excerpt",
+  "Sumber:": "Source:",
+  "(hal. {page})": "(p. {page})",
+  "Salin jawaban": "Copy answer",
+  "Penilaian jawaban belum tersedia": "Rating answers isn't available yet",
+  "Mengetik…": "Typing…",
+  "Lampiran belum tersedia": "Attachments aren't available yet",
+  Kirim: "Send",
+  "Jawaban dibuat dari dokumen perwalian resmi, bukan dosen wali secara langsung.":
+    "Answers are generated from official advising documents, not directly from your academic advisor.",
 };

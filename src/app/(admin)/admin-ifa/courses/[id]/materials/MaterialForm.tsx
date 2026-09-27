@@ -513,7 +513,7 @@ export function MaterialForm({
               type="url"
               value={linkUrl}
               onChange={(event) => setLinkUrl(event.target.value)}
-              placeholder="https://drive.google.com/…"
+              placeholder={t("https://drive.google.com/…")}
             />
             <div className="flex gap-2">
               <Input

@@ -26,6 +26,11 @@ export const UPLOAD_LIMITS = {
   courseMaterialBatch: 10 * 1024 * 1024,
   /** admin content image */
   image: 1024 * 1024,
+  /** Perwalian chatbot reference document (PDF/PPTX) — one file */
+  perwalianDocument: 5 * 1024 * 1024,
+  /** Perwalian chatbot upload — the whole multi-file request body, up to
+   * MAX_FILES_PER_UPLOAD (10) files at the per-file cap above. */
+  perwalianDocumentBatch: 30 * 1024 * 1024,
 } as const;
 
 /**

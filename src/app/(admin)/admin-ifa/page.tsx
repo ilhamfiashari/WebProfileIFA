@@ -265,7 +265,7 @@ export default async function AdminDashboardPage() {
             icon={UserPlus}
             label={t("Pengajuan perwalian")}
             count={pendingPerwalianCount}
-            href="/admin-ifa/perwalian"
+            href="/admin-ifa/chatbot-perwalian?tab=mahasiswa"
           />
         </div>
       </div>

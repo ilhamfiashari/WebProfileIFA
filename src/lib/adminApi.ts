@@ -688,6 +688,70 @@ export type AdminStudentBooking = {
   lateFillNote: string | null;
 };
 
+export type AdminPerwalianDocument = {
+  id: string;
+  title: string;
+  originalName: string | null;
+  sourceType: "pdf" | "pptx" | "google_docs" | "google_sheets" | "google_slides";
+  sourceUrl: string | null;
+  order: number;
+  published: boolean;
+  pageCount: number | null;
+  status: "Processing" | "Ready" | "Failed";
+  errorMessage: string | null;
+  createdAt: string;
+  updatedAt: string;
+  _count: { chunks: number };
+};
+
+export function listPerwalianDocuments(token: string) {
+  return adminGet<AdminPerwalianDocument[]>(token, "/perwalian-chatbot/documents").then(
+    (r) => r ?? [],
+  );
+}
+
+export type AdminPerwalianChatSettings = {
+  enabled: boolean;
+  provider: string | null;
+  model: string | null;
+  systemPrompt: string;
+  dailyQuestionLimit: number;
+  hasApiKey: boolean;
+  updatedAt: string | null;
+};
+
+export function getPerwalianChatSettings(token: string) {
+  return adminGet<AdminPerwalianChatSettings>(token, "/perwalian-chatbot/settings");
+}
+
+export type AdminPerwalianChatLog = {
+  id: string;
+  studentEmail: string;
+  question: string;
+  answer: string;
+  mode: "search" | "llm";
+  sourcesJson: string;
+  createdAt: string;
+};
+
+export function listPerwalianChatLogs(token: string, take = 50) {
+  return adminGet<AdminPerwalianChatLog[]>(token, `/perwalian-chatbot/logs?take=${take}`).then(
+    (r) => r ?? [],
+  );
+}
+
+export type AdminPerwalianChatStats = {
+  totalQuestions: number;
+  questionsToday: number;
+  uniqueStudents: number;
+};
+
+export function getPerwalianChatStats(token: string) {
+  return adminGet<AdminPerwalianChatStats>(token, "/perwalian-chatbot/stats").then(
+    (r) => r ?? { totalQuestions: 0, questionsToday: 0, uniqueStudents: 0 },
+  );
+}
+
 export function listStudentBookingsForAdmin(token: string, studentId: string) {
   return adminGet<AdminStudentBooking[]>(
     token,
