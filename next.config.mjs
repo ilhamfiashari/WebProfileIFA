@@ -12,8 +12,10 @@ const csp = [
   "font-src 'self' data:",
   "connect-src 'self'",
   // Public pages embed Google Calendar, the office location from Google Maps,
-  // and YouTube videos inserted through the blog post editor.
-  "frame-src https://calendar.google.com https://www.google.com https://maps.google.com https://www.youtube-nocookie.com",
+  // and YouTube videos inserted through the blog post editor. 'self' is for
+  // the admin Perwalian chatbot's own PDF preview modal, which iframes one
+  // of our own routes.
+  "frame-src 'self' https://calendar.google.com https://www.google.com https://maps.google.com https://www.youtube-nocookie.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
