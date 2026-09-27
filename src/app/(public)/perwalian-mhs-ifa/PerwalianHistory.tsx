@@ -5,6 +5,7 @@ import {
   ArrowDownUp,
   Bookmark,
   CalendarDays,
+  ChevronLeft,
   ChevronRight,
   ClipboardList,
   Clock3,
@@ -18,14 +19,22 @@ import { useCallback, useEffect, useState } from "react";
 import styles from "./PerwalianDashboard.module.css";
 import {
   CHAT_STORAGE_EVENT,
-  readConversation,
-  setConversationSaved,
   type StoredConversation,
+  readConversation,
+  readConversations,
+  selectConversation,
+  setConversationSaved,
 } from "./perwalianChatStorage";
 
-function useConversation(accountId: string) {
-  const [conversation, setConversation] = useState<StoredConversation | null>(null);
-  const refresh = useCallback(() => setConversation(readConversation(accountId)), [accountId]);
+function useConversations(accountId: string) {
+  const [data, setData] = useState<{
+    conversations: StoredConversation[];
+    activeId: string | null;
+  }>({ conversations: [], activeId: null });
+  const refresh = useCallback(() => {
+    const active = readConversation(accountId);
+    setData({ conversations: readConversations(accountId), activeId: active?.id ?? null });
+  }, [accountId]);
 
   useEffect(() => {
     refresh();
@@ -37,7 +46,7 @@ function useConversation(accountId: string) {
     };
   }, [refresh]);
 
-  return conversation;
+  return data;
 }
 
 function formatDate(at: number) {
@@ -52,6 +61,7 @@ function formatDate(at: number) {
 
 type TimeRange = "all" | "today" | "7days" | "30days";
 type SortOrder = "newest" | "oldest";
+const PAGE_SIZE_OPTIONS = [5, 10, 20] as const;
 
 function matchesCategory(conversation: StoredConversation, filter: string) {
   if (filter === "all") return true;
@@ -87,24 +97,42 @@ export function PerwalianHistoryPanel({
   filter: string;
 }) {
   const t = useT();
-  const conversation = useConversation(accountId);
+  const { conversations } = useConversations(accountId);
   const [query, setQuery] = useState("");
   const [timeRange, setTimeRange] = useState<TimeRange>("all");
   const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
+  const [pageSize, setPageSize] = useState<number>(PAGE_SIZE_OPTIONS[0]);
+  const [page, setPage] = useState(1);
   const normalizedQuery = query.trim().toLocaleLowerCase();
-  const matchesQuery = conversation
-    ? [conversation.title, ...conversation.messages.map((message) => message.content)]
+  const filteredConversations = conversations
+    .filter((item) => matchesCategory(item, filter))
+    .filter((item) => matchesTimeRange(item, timeRange))
+    .filter((item) =>
+      [item.title, ...item.messages.map((message) => message.content)]
         .join(" ")
         .toLocaleLowerCase()
-        .includes(normalizedQuery)
-    : false;
-  const visibleConversation =
-    conversation &&
-    matchesCategory(conversation, filter) &&
-    matchesTimeRange(conversation, timeRange) &&
-    matchesQuery
-      ? conversation
-      : null;
+        .includes(normalizedQuery),
+    )
+    .sort((first, second) =>
+      sortOrder === "newest"
+        ? second.updatedAt - first.updatedAt
+        : first.updatedAt - second.updatedAt,
+    );
+  const totalItems = filteredConversations.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const pageStartIndex = (currentPage - 1) * pageSize;
+  const paginatedConversations = filteredConversations.slice(
+    pageStartIndex,
+    pageStartIndex + pageSize,
+  );
+  const rangeStart = totalItems === 0 ? 0 : pageStartIndex + 1;
+  const rangeEnd = Math.min(pageStartIndex + pageSize, totalItems);
+  const pageWindowStart = Math.max(1, Math.min(currentPage - 2, totalPages - 4));
+  const visiblePages = Array.from(
+    { length: Math.min(5, totalPages) },
+    (_, index) => pageWindowStart + index,
+  );
   const filtersActive = filter !== "all" || timeRange !== "all" || normalizedQuery.length > 0;
   const filters = [
     { value: "all", label: t("Semua") },
@@ -113,8 +141,6 @@ export function PerwalianHistoryPanel({
     { value: "issues", label: t("Kendala") },
     { value: "saved", label: t("Tersimpan") },
   ];
-  const lastMessage = visibleConversation?.messages.at(-1)?.content;
-
   return (
     <section className={styles.historyPanel} aria-label={t("Daftar histori chat")}>
       <div className={styles.historyToolbar}>
@@ -126,7 +152,10 @@ export function PerwalianHistoryPanel({
           <input
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setPage(1);
+            }}
             placeholder={t("Cari percakapan...")}
             aria-label={t("Cari percakapan...")}
           />
@@ -155,7 +184,10 @@ export function PerwalianHistoryPanel({
           <span className={styles.srOnly}>{t("Rentang waktu")}</span>
           <select
             value={timeRange}
-            onChange={(event) => setTimeRange(event.target.value as TimeRange)}
+            onChange={(event) => {
+              setTimeRange(event.target.value as TimeRange);
+              setPage(1);
+            }}
             aria-label={t("Rentang waktu")}
           >
             <option value="all">{t("Semua waktu")}</option>
@@ -169,7 +201,10 @@ export function PerwalianHistoryPanel({
           <span className={styles.srOnly}>{t("Urutan percakapan")}</span>
           <select
             value={sortOrder}
-            onChange={(event) => setSortOrder(event.target.value as SortOrder)}
+            onChange={(event) => {
+              setSortOrder(event.target.value as SortOrder);
+              setPage(1);
+            }}
             aria-label={t("Urutan percakapan")}
           >
             <option value="newest">{t("Terbaru dulu")}</option>
@@ -180,62 +215,66 @@ export function PerwalianHistoryPanel({
 
       <div className={styles.historySectionHeading}>
         <h2>{filter === "saved" ? t("Chat Tersimpan") : t("Percakapan Saya")}</h2>
-        <span>{t("{count} percakapan", { count: visibleConversation ? 1 : 0 })}</span>
+        <span>{t("{count} percakapan", { count: totalItems })}</span>
       </div>
 
-      {visibleConversation ? (
-        <article className={styles.historyConversationCard}>
-          <span className={styles.historyConversationIcon} aria-hidden="true">
-            <MessageSquare size={23} />
-          </span>
-          <div className={styles.historyConversationBody}>
-            <div className={styles.historyConversationTitle}>
-              <h3>{visibleConversation.title}</h3>
-              {visibleConversation.saved && <span>{t("Tersimpan")}</span>}
-            </div>
-            <p>{lastMessage}</p>
-            <small>
-              <CalendarDays size={13} aria-hidden="true" />
-              {formatDate(visibleConversation.updatedAt)} · {visibleConversation.messages.length}{" "}
-              {t("pesan")}
-            </small>
-          </div>
-          <div className={styles.historyConversationActions}>
-            <button
-              type="button"
-              className={visibleConversation.saved ? styles.historySavedButton : ""}
-              onClick={() => setConversationSaved(accountId, !visibleConversation.saved)}
-              aria-label={
-                visibleConversation.saved ? t("Hapus dari chat tersimpan") : t("Simpan Chat")
-              }
-              title={visibleConversation.saved ? t("Hapus dari chat tersimpan") : t("Simpan Chat")}
-            >
-              <Bookmark
-                size={17}
-                fill={visibleConversation.saved ? "currentColor" : "none"}
-                aria-hidden="true"
-              />
-            </button>
-            <Link href="/perwalian-mhs-ifa">
-              {t("Buka")}
-              <ChevronRight size={15} aria-hidden="true" />
-            </Link>
-          </div>
-        </article>
+      {paginatedConversations.length > 0 ? (
+        <div className={styles.historyConversationList}>
+          {paginatedConversations.map((item) => (
+            <article key={item.id} className={styles.historyConversationCard}>
+              <span className={styles.historyConversationIcon} aria-hidden="true">
+                <MessageSquare size={23} />
+              </span>
+              <div className={styles.historyConversationBody}>
+                <div className={styles.historyConversationTitle}>
+                  <h3>{item.title}</h3>
+                  {item.saved && <span>{t("Tersimpan")}</span>}
+                </div>
+                <p>{item.messages.at(-1)?.content}</p>
+                <small>
+                  <CalendarDays size={13} aria-hidden="true" />
+                  {formatDate(item.updatedAt)} · {item.messages.length} {t("pesan")}
+                </small>
+              </div>
+              <div className={styles.historyConversationActions}>
+                <button
+                  type="button"
+                  className={item.saved ? styles.historySavedButton : ""}
+                  onClick={() => setConversationSaved(accountId, !item.saved, item.id)}
+                  aria-label={item.saved ? t("Hapus dari chat tersimpan") : t("Simpan Chat")}
+                  title={item.saved ? t("Hapus dari chat tersimpan") : t("Simpan Chat")}
+                >
+                  <Bookmark
+                    size={17}
+                    fill={item.saved ? "currentColor" : "none"}
+                    aria-hidden="true"
+                  />
+                </button>
+                <Link
+                  href="/perwalian-mhs-ifa"
+                  onClick={() => selectConversation(accountId, item.id)}
+                >
+                  {t("Buka")}
+                  <ChevronRight size={15} aria-hidden="true" />
+                </Link>
+              </div>
+            </article>
+          ))}
+        </div>
       ) : (
         <div className={styles.historyEmpty}>
           <div className={styles.historyEmptyArtwork} aria-hidden="true">
             <MessageSquare size={34} />
           </div>
           <h3>
-            {filtersActive && conversation
+            {filtersActive && conversations.length > 0
               ? t("Tidak ada percakapan sesuai filter")
               : filter === "saved"
                 ? t("Belum ada chat tersimpan")
                 : t("Belum ada riwayat percakapan")}
           </h3>
           <p>
-            {filtersActive && conversation
+            {filtersActive && conversations.length > 0
               ? t("Coba ubah kata kunci, kategori, atau rentang waktu yang dipilih.")
               : filter === "saved"
                 ? t("Tekan ikon simpan pada ruang chat agar percakapan muncul di sini.")
@@ -243,13 +282,14 @@ export function PerwalianHistoryPanel({
                     "Mulai percakapan di chatbot. Riwayat tetap tersedia saat kamu berpindah menu.",
                   )}
           </p>
-          {filtersActive && conversation ? (
+          {filtersActive && conversations.length > 0 ? (
             <Link
               href="/perwalian-mhs-ifa?view=history"
               className={styles.backToChat}
               onClick={() => {
                 setQuery("");
                 setTimeRange("all");
+                setPage(1);
               }}
             >
               {t("Atur ulang filter")}
@@ -263,18 +303,92 @@ export function PerwalianHistoryPanel({
           )}
         </div>
       )}
+
+      {totalItems > 0 && (
+        <nav className={styles.historyPagination} aria-label={t("Navigasi halaman riwayat")}>
+          <label className={styles.historyPageSize}>
+            <span>{t("Item per halaman")}</span>
+            <select
+              value={pageSize}
+              onChange={(event) => {
+                setPageSize(Number(event.target.value));
+                setPage(1);
+              }}
+            >
+              {PAGE_SIZE_OPTIONS.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className={styles.historyPageSummary}>
+            {t("Menampilkan {start}–{end} dari {total}", {
+              start: rangeStart,
+              end: rangeEnd,
+              total: totalItems,
+            })}
+          </span>
+          <div className={styles.historyPageButtons}>
+            <button
+              type="button"
+              disabled={currentPage === 1}
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+              aria-label={t("Halaman sebelumnya")}
+              title={t("Halaman sebelumnya")}
+            >
+              <ChevronLeft size={16} aria-hidden="true" />
+            </button>
+            {visiblePages.map((pageNumber) => (
+              <button
+                key={pageNumber}
+                type="button"
+                className={pageNumber === currentPage ? styles.historyPageActive : ""}
+                onClick={() => setPage(pageNumber)}
+                aria-current={pageNumber === currentPage ? "page" : undefined}
+                aria-label={t("Buka halaman {page}", { page: pageNumber })}
+              >
+                {pageNumber}
+              </button>
+            ))}
+            <button
+              type="button"
+              disabled={currentPage === totalPages}
+              onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+              aria-label={t("Halaman berikutnya")}
+              title={t("Halaman berikutnya")}
+            >
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          </div>
+          <span className={styles.srOnly} aria-live="polite">
+            {t("Halaman {page} dari {total}", { page: currentPage, total: totalPages })}
+          </span>
+        </nav>
+      )}
     </section>
   );
 }
 
-export function PerwalianHistoryDetails({ accountId }: { accountId: string }) {
+export function PerwalianHistoryDetails({
+  accountId,
+  savedOnly = false,
+}: {
+  accountId: string;
+  savedOnly?: boolean;
+}) {
   const t = useT();
-  const conversation = useConversation(accountId);
+  const { conversations, activeId } = useConversations(accountId);
+  const activeConversation =
+    conversations.find((item) => item.id === activeId) ?? conversations[0] ?? null;
+  const conversation = savedOnly
+    ? (conversations.find((item) => item.saved) ?? null)
+    : activeConversation;
 
   return (
     <>
       <section className={styles.historyDetailCard} aria-label={t("Detail Riwayat")}>
-        <h2>{t("Detail Riwayat")}</h2>
+        <h2>{savedOnly ? t("Detail Chat Tersimpan") : t("Detail Riwayat")}</h2>
         {conversation ? (
           <div className={styles.historyDetailContent}>
             <span className={styles.detailEmptyIcon} aria-hidden="true">
@@ -299,12 +413,20 @@ export function PerwalianHistoryDetails({ accountId }: { accountId: string }) {
               <MessageSquare size={23} />
             </span>
             <strong>{t("Belum ada percakapan dipilih")}</strong>
-            <p>{t("Detail dan ringkasan akan muncul setelah kamu membuka riwayat chat.")}</p>
+            <p>
+              {savedOnly
+                ? t("Simpan percakapan dari ruang chat agar detailnya muncul di sini.")
+                : t("Detail dan ringkasan akan muncul setelah kamu membuka riwayat chat.")}
+            </p>
           </div>
         )}
         <div className={styles.historyDetailActions}>
           {conversation ? (
-            <Link href="/perwalian-mhs-ifa" className={styles.detailPrimary}>
+            <Link
+              href="/perwalian-mhs-ifa"
+              className={styles.detailPrimary}
+              onClick={() => selectConversation(accountId, conversation.id)}
+            >
               <MessageCircle size={16} aria-hidden="true" />
               {t("Lanjutkan Chat")}
             </Link>
@@ -317,7 +439,9 @@ export function PerwalianHistoryDetails({ accountId }: { accountId: string }) {
           <button
             type="button"
             disabled={!conversation}
-            onClick={() => conversation && setConversationSaved(accountId, !conversation.saved)}
+            onClick={() =>
+              conversation && setConversationSaved(accountId, !conversation.saved, conversation.id)
+            }
           >
             <Bookmark
               size={16}
