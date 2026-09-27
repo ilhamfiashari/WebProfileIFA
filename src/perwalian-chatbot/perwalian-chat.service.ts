@@ -22,6 +22,11 @@ export type ChatAnswer = {
 };
 
 const SEARCH_TOP_K = 5;
+// Only the top few excerpts are shown inline in a Mode 1 answer — the
+// `sources` list returned alongside it still names every hit in SEARCH_TOP_K,
+// this just keeps the citation dump itself from becoming a wall of text.
+const SEARCH_ANSWER_MAX_EXCERPTS = 3;
+const SEARCH_ANSWER_SNIPPET_CHARS = 320;
 
 @Injectable()
 export class PerwalianChatService {
@@ -34,7 +39,11 @@ export class PerwalianChatService {
     private readonly providerFactory: LlmProviderFactory,
   ) {}
 
-  async ask(email: string, question: string): Promise<ChatAnswer> {
+  async ask(
+    email: string,
+    question: string,
+    preferredMode?: 'llm' | 'search',
+  ): Promise<ChatAnswer> {
     const normalized = normalizePerwalianEmail(email);
     const student = await this.prisma.perwalianStudent.findUnique({
       where: { email: normalized },
@@ -63,7 +72,15 @@ export class PerwalianChatService {
     let answer = this.buildSearchAnswer(hits);
     let mode: 'search' | 'llm' = 'search';
 
-    if (settings.enabled && settings.provider && hits.length > 0) {
+    // A student who explicitly asked for the search-only citation view
+    // skips the LLM call entirely — never a way to force AI mode on, only
+    // ever a way to opt out of it for this one question.
+    if (
+      preferredMode !== 'search' &&
+      settings.enabled &&
+      settings.provider &&
+      hits.length > 0
+    ) {
       const provider = this.providerFactory.get(settings.provider);
       const apiKey = await this.settingsService.getDecryptedApiKey();
       if (provider && apiKey) {
@@ -149,6 +166,27 @@ export class PerwalianChatService {
     return sources;
   }
 
+  /** A chunk built by the Google Sheets extractor (or any other source that
+   * already emits a real Markdown table) starts with a `| ... |` header row
+   * immediately followed by a `| --- | ... |` separator — optionally after
+   * one leading "Sheet: X" label line. Detected so that content is shown as
+   * an actual table instead of being blockquoted/truncated, either of which
+   * would break the `| --- |` syntax remark-gfm needs to render it. */
+  private tableHeaderStart(content: string): number {
+    const lines = content.split('\n');
+    for (let i = 0; i < Math.min(lines.length - 1, 2); i++) {
+      const header = lines[i].trim();
+      const separator = lines[i + 1].trim();
+      if (
+        /^\|.+\|$/.test(header) &&
+        /^\|(\s*:?-{3,}:?\s*\|)+$/.test(separator)
+      ) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
   private buildSearchAnswer(hits: SearchHit[]): string {
     if (hits.length === 0) {
       return (
@@ -156,10 +194,35 @@ export class PerwalianChatService {
         'pertanyaan ini. Coba pakai kata kunci lain, atau tanyakan langsung ke dosen wali.'
       );
     }
+    // Markdown, not plain text: the frontend renders this through
+    // react-markdown, so a bold source label + blockquote reads as a real
+    // citation instead of a single quoted line — important once `hit.content`
+    // spans several lines (e.g. a spreadsheet-sourced chunk). Only the top
+    // few excerpts are shown inline so the citation dump stays readable;
+    // `toSources()` (called separately, on the full hit list) still names
+    // every match underneath.
     return hits
+      .slice(0, SEARCH_ANSWER_MAX_EXCERPTS)
       .map((hit, index) => {
         const location = hit.page ? ` (hal. ${hit.page})` : '';
-        return `[${index + 1}] ${hit.documentTitle}${location}\n"${hit.content}"`;
+        const label = `**[${index + 1}] ${hit.documentTitle}${location}**`;
+        const tableStart = this.tableHeaderStart(hit.content);
+        if (tableStart >= 0) {
+          // Keep the table whole and unquoted — a real table, not a
+          // truncated citation, so it renders as one.
+          return `${label}\n${hit.content}`;
+        }
+        const snippet =
+          hit.content.length > SEARCH_ANSWER_SNIPPET_CHARS
+            ? `${hit.content
+                .slice(0, SEARCH_ANSWER_SNIPPET_CHARS)
+                .replace(/\s+\S*$/, '')}…`
+            : hit.content;
+        const quoted = snippet
+          .split('\n')
+          .map((line) => `> ${line}`)
+          .join('\n');
+        return `${label}\n${quoted}`;
       })
       .join('\n\n');
   }

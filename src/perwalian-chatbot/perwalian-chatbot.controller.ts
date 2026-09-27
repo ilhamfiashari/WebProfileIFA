@@ -65,7 +65,18 @@ export class PerwalianChatbotController {
   @StudentSelfService()
   @Post('ask')
   ask(@Body() dto: AskQuestionDto, @CurrentServiceUser() user: ServiceUser) {
-    return this.chat.ask(user.email, dto.question);
+    return this.chat.ask(user.email, dto.question, dto.preferredMode);
+  }
+
+  // Lets the chat composer show/hide its AI-vs-search-only toggle — a
+  // student is never told an internal reason, just whether the choice
+  // exists right now (admin has AI mode on and a key configured).
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @StudentSelfService()
+  @Get('mode')
+  async getMode() {
+    const settings = await this.settings.getPublic();
+    return { aiAvailable: settings.enabled && settings.hasApiKey };
   }
 
   // ---- Admin ---------------------------------------------------------------
