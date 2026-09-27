@@ -6,8 +6,12 @@ import Switch from "@/components/form/switch/Switch";
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
 import { useT } from "@/i18n/client";
+import { Calendar, Clock, Eye as EyeIcon, ListOrdered, MapPin, Repeat, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AdminFormLayout } from "../_shared/AdminFormLayout";
+import { AdminPreviewCard } from "../_shared/AdminPreviewCard";
+import { AdminTipsCard } from "../_shared/AdminTipsCard";
 
 type Category = "Perkuliahan" | "Praktikum" | "Rapat" | "Bimbingan" | "Seminar TA" | "Lainnya";
 type BimbinganMode = "" | "async" | "sync_luring" | "sync_daring";
@@ -173,286 +177,363 @@ export function ScheduleForm({
     }
   };
 
+  const dayLabels: Record<string, string> = {
+    "1": t("Senin"),
+    "2": t("Selasa"),
+    "3": t("Rabu"),
+    "4": t("Kamis"),
+    "5": t("Jumat"),
+    "6": t("Sabtu"),
+    "7": t("Minggu"),
+  };
+
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="flex w-full max-w-2xl flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3"
-    >
-      <div>
-        <Label htmlFor="title">{t("Nama mata kuliah / kegiatan")}</Label>
-        <Input
-          id="title"
-          value={values.title}
-          onChange={(event) => set("title", event.target.value)}
-          required
-        />
-      </div>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <div>
-          <Label htmlFor="category">{t("Kategori")}</Label>
-          <select
-            id="category"
-            value={values.category}
-            onChange={(event) => set("category", event.target.value as Category)}
-            className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
-          >
-            <option>{t("Perkuliahan")}</option>
-            <option>{t("Praktikum")}</option>
-            <option>{t("Rapat")}</option>
-            <option>{t("Bimbingan")}</option>
-            <option>{t("Seminar TA")}</option>
-            <option>{t("Lainnya")}</option>
-          </select>
-        </div>
-        <div>
-          <Label htmlFor="dayOfWeek">{t("Hari")}</Label>
-          <select
-            id="dayOfWeek"
-            value={values.dayOfWeek}
-            onChange={(event) => set("dayOfWeek", event.target.value)}
-            className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
-          >
-            <option value="1">{t("Senin")}</option>
-            <option value="2">{t("Selasa")}</option>
-            <option value="3">{t("Rabu")}</option>
-            <option value="4">{t("Kamis")}</option>
-            <option value="5">{t("Jumat")}</option>
-            <option value="6">{t("Sabtu")}</option>
-            <option value="7">{t("Minggu")}</option>
-          </select>
-        </div>
-      </div>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <div>
-          <Label htmlFor="startTime">{t("Waktu mulai")}</Label>
-          <Input
-            id="startTime"
-            type="time"
-            value={values.startTime}
-            onChange={(event) => set("startTime", event.target.value)}
-            required
-          />
-        </div>
-        <div>
-          <Label htmlFor="endTime">{t("Waktu selesai")}</Label>
-          <Input
-            id="endTime"
-            type="time"
-            value={values.endTime}
-            onChange={(event) => set("endTime", event.target.value)}
-            required
-          />
-        </div>
-      </div>
-      {isBimbingan ? (
-        <div>
-          <Label htmlFor="bimbinganMode">{t("Mode bimbingan")}</Label>
-          <select
-            id="bimbinganMode"
-            value={values.bimbinganMode}
-            onChange={(event) => {
-              // Room/link belongs to a specific mode — dropping it whenever
-              // the mode changes keeps a stale room from surviving a switch
-              // to Async or the other sync mode.
-              set("bimbinganMode", event.target.value as BimbinganMode);
-              set("location", "");
-            }}
-            className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
-          >
-            <option value="">{t("— Pilih mode bimbingan —")}</option>
-            <option value="async">{t("Asynchronous")}</option>
-            <option value="sync_luring">{t("Sync Luring")}</option>
-            <option value="sync_daring">{t("Sync Daring")}</option>
-          </select>
-          <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-            {t("Bimbingan async dapat dilakukan minimal 1-2 x bimbingan luring.")}
-          </p>
-        </div>
-      ) : (
-        <div className="grid gap-5 sm:grid-cols-2">
+    <AdminFormLayout
+      form={
+        <form
+          onSubmit={handleSubmit}
+          className="flex w-full flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3"
+        >
+          <div className="flex items-center gap-3 border-b border-gray-100 pb-4 dark:border-gray-800">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
+              <Calendar className="h-5 w-5" />
+            </span>
+            <div>
+              <h2 className="font-semibold text-gray-800 dark:text-white/90">
+                {t("Informasi kegiatan")}
+              </h2>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                {t("Lengkapi detail kegiatan rutin yang akan ditambahkan ke dalam jadwal.")}
+              </p>
+            </div>
+          </div>
+
           <div>
-            <Label htmlFor="className">{t("Kelas (opsional)")}</Label>
+            <Label htmlFor="title">{t("Nama mata kuliah / kegiatan")}</Label>
             <Input
-              id="className"
-              value={values.className}
-              onChange={(event) => set("className", event.target.value)}
-              placeholder={t("Contoh: RA")}
+              id="title"
+              value={values.title}
+              onChange={(event) => set("title", event.target.value)}
+              required
             />
           </div>
-          <div>
-            <Label htmlFor="location">{t("Ruangan (opsional)")}</Label>
-            <Input
-              id="location"
-              value={values.location}
-              onChange={(event) => set("location", event.target.value)}
-              placeholder={t("Contoh: GK2 206")}
-            />
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="category">{t("Kategori")}</Label>
+              <select
+                id="category"
+                value={values.category}
+                onChange={(event) => set("category", event.target.value as Category)}
+                className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+              >
+                <option>{t("Perkuliahan")}</option>
+                <option>{t("Praktikum")}</option>
+                <option>{t("Rapat")}</option>
+                <option>{t("Bimbingan")}</option>
+                <option>{t("Seminar TA")}</option>
+                <option>{t("Lainnya")}</option>
+              </select>
+            </div>
+            <div>
+              <Label htmlFor="dayOfWeek">{t("Hari")}</Label>
+              <select
+                id="dayOfWeek"
+                value={values.dayOfWeek}
+                onChange={(event) => set("dayOfWeek", event.target.value)}
+                className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+              >
+                <option value="1">{t("Senin")}</option>
+                <option value="2">{t("Selasa")}</option>
+                <option value="3">{t("Rabu")}</option>
+                <option value="4">{t("Kamis")}</option>
+                <option value="5">{t("Jumat")}</option>
+                <option value="6">{t("Sabtu")}</option>
+                <option value="7">{t("Minggu")}</option>
+              </select>
+            </div>
           </div>
-        </div>
-      )}
-
-      {needsLocation && (
-        <div>
-          <Label htmlFor="location">
-            {values.bimbinganMode === "sync_daring" ? t("Link Google Meet") : t("Ruangan")}
-          </Label>
-          <Input
-            id="location"
-            value={values.location}
-            onChange={(event) => set("location", event.target.value)}
-            placeholder={
-              values.bimbinganMode === "sync_daring"
-                ? t("Contoh: https://meet.google.com/xxx-xxxx-xxx")
-                : t("Contoh: GK2 206")
-            }
-          />
-        </div>
-      )}
-
-      <div className="grid gap-5 sm:grid-cols-2">
-        <div>
-          <Label htmlFor="startDate">{t("Mulai pekan tanggal")}</Label>
-          <Input
-            id="startDate"
-            type="date"
-            value={values.startDate}
-            onChange={(event) => set("startDate", event.target.value)}
-            required
-          />
-        </div>
-        <div>
-          <Label htmlFor="recurrenceWeeks">{t("Jumlah minggu")}</Label>
-          <Input
-            id="recurrenceWeeks"
-            type="number"
-            min="1"
-            max="52"
-            value={values.recurrenceWeeks}
-            onChange={(event) => set("recurrenceWeeks", event.target.value)}
-            required
-            hint={t("Setiap kegiatan awal dibuat selama 16 minggu.")}
-          />
-        </div>
-      </div>
-      <div className={isBimbingan ? "grid gap-5 sm:grid-cols-2" : "grid gap-5"}>
-        <div>
-          <Label htmlFor="order">{t("Urutan tampilan")}</Label>
-          <Input
-            id="order"
-            type="number"
-            value={values.order}
-            onChange={(event) => set("order", event.target.value)}
-          />
-        </div>
-        {isBimbingan && (
-          <div>
-            <Label htmlFor="quota">{t("Kuota bimbingan (opsional)")}</Label>
-            <Input
-              id="quota"
-              type="number"
-              min="0"
-              disabled={!values.bimbinganMode}
-              value={values.quota}
-              onChange={(event) => set("quota", event.target.value)}
-              hint={
-                values.bimbinganMode
-                  ? t("Kosongkan untuk tanpa batas. Berlaku sebagai kuota mingguan default.")
-                  : t("Pilih mode bimbingan dahulu.")
-              }
-            />
-          </div>
-        )}
-      </div>
-
-      <Switch
-        key={isEdit ? id : "new"}
-        label={values.published ? t("Ditampilkan di kalender") : t("Disembunyikan")}
-        defaultChecked={values.published}
-        onChange={(checked) => set("published", checked)}
-      />
-
-      {isEdit && (
-        <div className="flex flex-col gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-800">
-          <div>
-            <Label>{t("Tanggal dikecualikan")}</Label>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              {t(
-                "Kegiatan tidak akan muncul di kalender pada tanggal-tanggal ini, meski jatuh pada hari yang berulang.",
-              )}
-            </p>
-          </div>
-
-          {exceptionDates.length > 0 && (
-            <ul className="flex flex-wrap gap-2">
-              {exceptionDates.map((date) => (
-                <li
-                  key={date}
-                  className="flex items-center gap-2 rounded-full border border-gray-300 bg-gray-50 px-3 py-1 text-xs text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
-                >
-                  {date}
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveException(date)}
-                    className="font-semibold text-red-600 hover:text-red-700"
-                    aria-label={t("Hapus pengecualian tanggal {date}", { date })}
-                  >
-                    ×
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <div className="flex items-end gap-2">
-            <div className="flex-1">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="startTime">{t("Waktu mulai")}</Label>
               <Input
-                type="date"
-                value={newExceptionDate}
-                onChange={(event) => setNewExceptionDate(event.target.value)}
+                id="startTime"
+                type="time"
+                value={values.startTime}
+                onChange={(event) => set("startTime", event.target.value)}
+                required
               />
             </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              loading={savingException}
-              onClick={handleAddException}
-            >
-              {t("Tambah")}
-            </Button>
+            <div>
+              <Label htmlFor="endTime">{t("Waktu selesai")}</Label>
+              <Input
+                id="endTime"
+                type="time"
+                value={values.endTime}
+                onChange={(event) => set("endTime", event.target.value)}
+                required
+              />
+            </div>
           </div>
-          {exceptionError && <p className="text-xs text-red-600">{exceptionError}</p>}
-        </div>
-      )}
+          {isBimbingan ? (
+            <div>
+              <Label htmlFor="bimbinganMode">{t("Mode bimbingan")}</Label>
+              <select
+                id="bimbinganMode"
+                value={values.bimbinganMode}
+                onChange={(event) => {
+                  // Room/link belongs to a specific mode — dropping it whenever
+                  // the mode changes keeps a stale room from surviving a switch
+                  // to Async or the other sync mode.
+                  set("bimbinganMode", event.target.value as BimbinganMode);
+                  set("location", "");
+                }}
+                className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+              >
+                <option value="">{t("— Pilih mode bimbingan —")}</option>
+                <option value="async">{t("Asynchronous")}</option>
+                <option value="sync_luring">{t("Sync Luring")}</option>
+                <option value="sync_daring">{t("Sync Daring")}</option>
+              </select>
+              <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                {t("Bimbingan async dapat dilakukan minimal 1-2 x bimbingan luring.")}
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="className">{t("Kelas (opsional)")}</Label>
+                <Input
+                  id="className"
+                  value={values.className}
+                  onChange={(event) => set("className", event.target.value)}
+                  placeholder={t("Contoh: RA")}
+                />
+              </div>
+              <div>
+                <Label htmlFor="location">{t("Ruangan (opsional)")}</Label>
+                <Input
+                  id="location"
+                  value={values.location}
+                  onChange={(event) => set("location", event.target.value)}
+                  placeholder={t("Contoh: GK2 206")}
+                />
+              </div>
+            </div>
+          )}
 
-      {error && <Alert variant="error" title={t("Gagal menyimpan")} message={error} />}
+          {needsLocation && (
+            <div>
+              <Label htmlFor="location">
+                {values.bimbinganMode === "sync_daring" ? t("Link Google Meet") : t("Ruangan")}
+              </Label>
+              <Input
+                id="location"
+                value={values.location}
+                onChange={(event) => set("location", event.target.value)}
+                placeholder={
+                  values.bimbinganMode === "sync_daring"
+                    ? t("Contoh: https://meet.google.com/xxx-xxxx-xxx")
+                    : t("Contoh: GK2 206")
+                }
+              />
+            </div>
+          )}
 
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex gap-3">
-          <Button type="submit" size="sm" loading={submitting}>
-            {isEdit ? t("Simpan perubahan") : t("Tambah kegiatan")}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => router.push("/admin-ifa/schedule")}
-          >
-            {t("Batal")}
-          </Button>
-        </div>
-        {isEdit && (
-          <Button
-            type="button"
-            variant="danger"
-            size="sm"
-            onClick={handleDelete}
-            loading={deleting}
-          >
-            {t("Hapus")}
-          </Button>
-        )}
-      </div>
-    </form>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="startDate">{t("Mulai pekan tanggal")}</Label>
+              <Input
+                id="startDate"
+                type="date"
+                value={values.startDate}
+                onChange={(event) => set("startDate", event.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <Label htmlFor="recurrenceWeeks">{t("Jumlah minggu")}</Label>
+              <Input
+                id="recurrenceWeeks"
+                type="number"
+                min="1"
+                max="52"
+                value={values.recurrenceWeeks}
+                onChange={(event) => set("recurrenceWeeks", event.target.value)}
+                required
+                hint={t("Setiap kegiatan awal dibuat selama 16 minggu.")}
+              />
+            </div>
+          </div>
+          <div className={isBimbingan ? "grid gap-5 sm:grid-cols-2" : "grid gap-5"}>
+            <div>
+              <Label htmlFor="order">{t("Urutan tampilan")}</Label>
+              <Input
+                id="order"
+                type="number"
+                value={values.order}
+                onChange={(event) => set("order", event.target.value)}
+              />
+            </div>
+            {isBimbingan && (
+              <div>
+                <Label htmlFor="quota">{t("Kuota bimbingan (opsional)")}</Label>
+                <Input
+                  id="quota"
+                  type="number"
+                  min="0"
+                  disabled={!values.bimbinganMode}
+                  value={values.quota}
+                  onChange={(event) => set("quota", event.target.value)}
+                  hint={
+                    values.bimbinganMode
+                      ? t("Kosongkan untuk tanpa batas. Berlaku sebagai kuota mingguan default.")
+                      : t("Pilih mode bimbingan dahulu.")
+                  }
+                />
+              </div>
+            )}
+          </div>
+
+          <Switch
+            key={isEdit ? id : "new"}
+            label={values.published ? t("Ditampilkan di kalender") : t("Disembunyikan")}
+            defaultChecked={values.published}
+            onChange={(checked) => set("published", checked)}
+          />
+
+          {isEdit && (
+            <div className="flex flex-col gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-800">
+              <div>
+                <Label>{t("Tanggal dikecualikan")}</Label>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  {t(
+                    "Kegiatan tidak akan muncul di kalender pada tanggal-tanggal ini, meski jatuh pada hari yang berulang.",
+                  )}
+                </p>
+              </div>
+
+              {exceptionDates.length > 0 && (
+                <ul className="flex flex-wrap gap-2">
+                  {exceptionDates.map((date) => (
+                    <li
+                      key={date}
+                      className="flex items-center gap-2 rounded-full border border-gray-300 bg-gray-50 px-3 py-1 text-xs text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+                    >
+                      {date}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveException(date)}
+                        className="font-semibold text-red-600 hover:text-red-700"
+                        aria-label={t("Hapus pengecualian tanggal {date}", { date })}
+                      >
+                        ×
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <div className="flex items-end gap-2">
+                <div className="flex-1">
+                  <Input
+                    type="date"
+                    value={newExceptionDate}
+                    onChange={(event) => setNewExceptionDate(event.target.value)}
+                  />
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  loading={savingException}
+                  onClick={handleAddException}
+                >
+                  {t("Tambah")}
+                </Button>
+              </div>
+              {exceptionError && <p className="text-xs text-red-600">{exceptionError}</p>}
+            </div>
+          )}
+
+          {error && <Alert variant="error" title={t("Gagal menyimpan")} message={error} />}
+
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex gap-3">
+              <Button type="submit" size="sm" loading={submitting}>
+                {isEdit ? t("Simpan perubahan") : t("Tambah kegiatan")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => router.push("/admin-ifa/schedule")}
+              >
+                {t("Batal")}
+              </Button>
+            </div>
+            {isEdit && (
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                onClick={handleDelete}
+                loading={deleting}
+              >
+                {t("Hapus")}
+              </Button>
+            )}
+          </div>
+        </form>
+      }
+      aside={
+        <>
+          <AdminTipsCard
+            title={t("Tips pengisian")}
+            items={[
+              { text: t("Gunakan nama mata kuliah/kegiatan yang jelas dan mudah dikenali.") },
+              { text: t("Pilih kategori dan hari yang sesuai.") },
+              { text: t("Pastikan waktu mulai dan selesai sudah benar.") },
+              { text: t("Kelas dan ruangan bersifat opsional, isi jika tersedia.") },
+              {
+                text: t(
+                  "Jumlah minggu akan menentukan berapa lama kegiatan ini ditampilkan di kalender.",
+                ),
+              },
+            ]}
+          />
+          <AdminPreviewCard
+            title={t("Preview ringkas")}
+            description={t("Berikut adalah gambaran kegiatan yang akan dibuat.")}
+            rows={[
+              { icon: Calendar, label: t("Nama kegiatan"), value: values.title },
+              { icon: ListOrdered, label: t("Kategori"), value: t(values.category) },
+              { icon: Calendar, label: t("Hari"), value: dayLabels[values.dayOfWeek] },
+              {
+                icon: Clock,
+                label: t("Waktu"),
+                value:
+                  values.startTime && values.endTime
+                    ? `${values.startTime} – ${values.endTime}`
+                    : "",
+              },
+              { icon: Users, label: t("Kelas"), value: values.className },
+              { icon: MapPin, label: t("Ruangan"), value: values.location },
+              { icon: Calendar, label: t("Mulai pekan"), value: values.startDate },
+              {
+                icon: Repeat,
+                label: t("Jumlah minggu"),
+                value: values.recurrenceWeeks ? `${values.recurrenceWeeks} minggu` : "",
+              },
+              { icon: ListOrdered, label: t("Urutan tampilan"), value: values.order },
+              {
+                icon: EyeIcon,
+                label: t("Ditampilkan di kalender"),
+                value: values.published ? t("Ya") : t("Tidak"),
+              },
+            ]}
+          />
+        </>
+      }
+    />
   );
 }

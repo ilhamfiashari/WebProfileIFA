@@ -807,6 +807,166 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Pengajuan Tertunda": "Pending Requests",
   "Mahasiswa Perwalian": "Advisee Students",
 
+  // Shared "add new" form layout: header card, Tips/Panduan sidebar, live
+  // preview sidebar — Education, Certifications, Skills, Experience,
+  // Schedule, and Projects (see AdminFormHeader/AdminTipsCard/AdminPreviewCard).
+  "Akan dipublikasikan": "Will be published",
+  Diterbitkan: "Published",
+  "Urutan tampil": "Display order",
+  "Sertifikasi baru": "New Certification",
+  Institusi: "Institution",
+  Gelar: "Degree",
+  Kolom: "Field",
+  Sekarang: "Present",
+  Tidak: "No",
+  "Anda bisa menggunakan heading, list, kode, gambar, dan format lainnya dengan Markdown.":
+    "You can use headings, lists, code, images, and other formatting with Markdown.",
+  "Beberapa tips untuk membantu Anda mengisi informasi pengalaman.":
+    "A few tips to help you fill in your experience details.",
+  "Beberapa tips untuk mengisi riwayat pendidikan dengan baik.":
+    "A few tips for filling in an education entry well.",
+  "Berikan rating 1–5 sesuai tingkat penguasaan atau relevansi. Atur urutan tampil untuk menentukan posisi di halaman publik.":
+    "Give a 1–5 rating based on proficiency or relevance. Set the display order to control its position on the public page.",
+  "Berikut adalah contoh tampilan minat ini di website.":
+    "Here's an example of how this interest will look on the website.",
+  "Berikut adalah contoh tampilan pengalaman di website.":
+    "Here's an example of how this experience will look on the website.",
+  "Berikut adalah contoh tampilan sertifikasi ini di website.":
+    "Here's an example of how this certification will look on the website.",
+  "Berikut adalah gambaran kegiatan yang akan dibuat.":
+    "Here's an outline of the activity that will be created.",
+  "Berikut adalah pratinjau riwayat pendidikan yang akan ditampilkan.":
+    "Here's a preview of the education entry that will be shown.",
+  "Buat kegiatan rutin untuk penjadwalan perkuliahan, praktikum, atau aktivitas akademik lainnya.":
+    "Create a recurring activity for scheduling classes, labs, or other academic activities.",
+  "Cantumkan gelar akademik secara lengkap, misalnya Magister Teknik (M.T.).":
+    "Write the full academic degree, e.g. Master of Engineering (M.T.).",
+  "Cantumkan lokasi institusi": "Include the institution's location",
+  "Cantumkan nama lembaga atau organisasi penerbit sertifikasi.":
+    "Include the name of the institution or organization that issued the certification.",
+  "Contoh tampilan proyek di situs publik.":
+    "Example of how this project looks on the public site.",
+  Cover: "Cover",
+  "Gunakan deskripsi singkat untuk menambahkan informasi penting seperti fokus studi, pencapaian, atau topik penelitian.":
+    "Use a short description to add important details like your area of focus, achievements, or research topic.",
+  "Gunakan gambar berukuran 1200 × 630 piksel (rasio 1.91:1), format PNG atau JPG, maksimal 1 MB.":
+    "Use a 1200 × 630px image (1.91:1 ratio), PNG or JPG, up to 1 MB.",
+  "Gunakan judul posisi yang jelas": "Use a clear position title",
+  "Gunakan judul yang deskriptif dan mudah dipahami oleh pengunjung.":
+    "Use a descriptive title that's easy for visitors to understand.",
+  "Gunakan konten Markdown": "Use Markdown content",
+  "Gunakan kunci ikon dari library yang tersedia, misalnya: nextjs, react, flutter, dart, atau ikon sosial media seperti linkedin, github, instagram.":
+    "Use an icon key from the available library, e.g. nextjs, react, flutter, dart, or a social icon like linkedin, github, instagram.",
+  "Gunakan logo atau gambar sertifikasi dengan kualitas baik (format PNG/JPG, maksimal 1 MB).":
+    "Use a good-quality certification logo or image (PNG/JPG, up to 1 MB).",
+  "Gunakan nama institusi yang resmi": "Use the institution's official name",
+  "Gunakan nama mata kuliah/kegiatan yang jelas dan mudah dikenali.":
+    "Use a clear, recognizable course/activity name.",
+  "Gunakan nama sertifikasi yang resmi": "Use the certification's official name",
+  'Gunakan nama yang singkat, jelas, dan mudah dipahami, misalnya "Pengembangan Web" atau "Desain UI/UX".':
+    'Use a short, clear, easy-to-understand name, e.g. "Web Development" or "UI/UX Design".',
+  "Gunakan slug yang SEO friendly": "Use an SEO-friendly slug",
+  "Gunakan tanggal yang jelas": "Use a clear date",
+  "Hanya huruf kecil, angka, dan tanda strip (-). Contoh: aplikasi-manajemen-siswa.":
+    "Lowercase letters, numbers, and hyphens (-) only. Example: aplikasi-manajemen-siswa.",
+  "Ikuti panduan berikut agar data minat sesuai dan mudah ditemukan.":
+    "Follow this guide so the interest entry is accurate and easy to find.",
+  "Ikuti panduan berikut agar data sertifikasi mudah ditemukan dan terlihat profesional.":
+    "Follow this guide so the certification is easy to find and looks professional.",
+  "Ikuti panduan berikut untuk hasil yang lebih baik.": "Follow this guide for a better result.",
+  Ikon: "Icon",
+  "Informasi kegiatan": "Activity Information",
+  "Informasi minat": "Interest Information",
+  "Informasi pendidikan": "Education Information",
+  "Informasi pengalaman": "Experience Information",
+  "Informasi proyek": "Project Information",
+  "Informasi sertifikasi": "Certification Information",
+  "Isi kolom dengan bidang ilmu atau program studi yang relevan dengan pendidikan yang ditempuh.":
+    "Fill in the field with the discipline or program relevant to this education.",
+  "Isi penerbit dengan benar": "Fill in the issuer correctly",
+  "Jika tersedia, sertakan link ke website perusahaan dan unggah logo untuk memperkaya tampilan di website.":
+    "If available, include a link to the company's website and upload a logo to enrich the listing.",
+  "Jumlah minggu akan menentukan berapa lama kegiatan ini ditampilkan di kalender.":
+    "The number of weeks determines how long this activity stays on the calendar.",
+  "Kelas dan ruangan bersifat opsional, isi jika tersedia.":
+    "Class and room are optional — fill them in if available.",
+  "Kemampuan terperinci": "Detailed capabilities",
+  "Kunci ikon": "Icon key",
+  "Lengkapi detail kegiatan rutin yang akan ditambahkan ke dalam jadwal.":
+    "Fill in the details of the recurring activity to add to the schedule.",
+  "Lengkapi detail proyek yang akan dipublikasikan.":
+    "Fill in the details of the project to publish.",
+  "Lengkapi informasi berikut dengan detail yang relevan dan akurat.":
+    "Fill in the following information with relevant, accurate details.",
+  "Lengkapi informasi riwayat pendidikan dengan benar dan jelas.":
+    "Fill in the education details correctly and clearly.",
+  "Link ke demo, repositori GitHub, atau website terkait untuk memberikan referensi tambahan.":
+    "A link to a demo, GitHub repository, or related website, for extra reference.",
+  "Masukkan tautan verifikasi yang valid agar pengunjung dapat memeriksa keaslian sertifikasi.":
+    "Provide a valid verification link so visitors can check the certification is genuine.",
+  "Minat baru": "New Interest",
+  "Mulai pekan": "Starting week",
+  "Nama kegiatan": "Activity name",
+  "Nama minat": "Interest name",
+  "Nama sertifikasi": "Certification name",
+  "Panduan pengisian": "Filling guide",
+  "Panduan penulisan": "Writing guide",
+  "Pastikan waktu mulai dan selesai sudah benar.": "Make sure the start and end times are correct.",
+  Penerbit: "Issuer",
+  "Pengalaman baru": "New Experience",
+  Perusahaan: "Company",
+  "Pilih bidang studi yang sesuai": "Choose the right field of study",
+  "Pilih kategori dan hari yang sesuai.": "Choose the right category and day.",
+  Posisi: "Position",
+  "Preview ringkas": "Quick preview",
+  "Proyek baru": "New Project",
+  "Rating dan urutan tampil": "Rating and display order",
+  "Riwayat pendidikan baru": "New Education Entry",
+  "Sebutkan hasil atau dampak nyata dari pekerjaan Anda, misalnya peningkatan persentase, jumlah pengguna, atau penghargaan yang diraih.":
+    "State a real result or impact from your work, e.g. a percentage improvement, user count, or award received.",
+  "Sertakan skill yang relevan": "List relevant skills",
+  "Siapkan gambar sampul yang representatif": "Prepare a representative cover image",
+  "Sudah dipilih": "Selected",
+  "Tambahkan URL kredensial (jika ada)": "Add a credential URL (if any)",
+  "Tambahkan deskripsi (opsional)": "Add a description (optional)",
+  "Tambahkan data sertifikasi untuk ditampilkan pada profil atau website.":
+    "Add certification details to show on the profile or website.",
+  "Tambahkan link atau logo perusahaan": "Add the company's link or logo",
+  "Tambahkan minat baru untuk ditampilkan di profil atau halaman website.":
+    "Add a new interest to show on the profile or website.",
+  "Tambahkan pengalaman kerja, organisasi, atau kegiatan profesional untuk profil atau website.":
+    "Add work, organizational, or professional experience for the profile or website.",
+  "Tambahkan proyek baru untuk ditampilkan di situs publik.":
+    "Add a new project to show on the public site.",
+  "Tambahkan riwayat pendidikan untuk ditampilkan pada profil atau website.":
+    "Add an education entry to show on the profile or website.",
+  "Tambahkan tautan eksternal (opsional)": "Add an external link (optional)",
+  "Tanggal terbit": "Issue date",
+  "Tautan kredensial": "Credential link",
+  Tautan: "Link",
+  "Tips pengisian": "Filling tips",
+  "Tulis deskripsi singkat yang menjelaskan minat ini secara umum dan menarik.":
+    "Write a short, engaging description of this interest in general.",
+  "Tulis gelar dengan lengkap": "Write the full degree",
+  "Tulis judul yang jelas dan menarik": "Write a clear, engaging title",
+  "Tulis kota dan negara institusi, misalnya Bandung, Indonesia.":
+    "Write the institution's city and country, e.g. Bandung, Indonesia.",
+  "Tulis nama institusi sesuai dengan dokumen resmi, hindari singkatan yang tidak umum.":
+    "Write the institution's name as it appears on official documents; avoid uncommon abbreviations.",
+  "Tulis pencapaian yang terukur": "Write a measurable achievement",
+  "Tulis tahun atau bulan dan tahun sesuai dengan dokumen sertifikasi.":
+    "Write the year, or month and year, as it appears on the certification.",
+  "Tuliskan kemampuan yang relevan, satu per baris. Setiap baris akan ditampilkan sebagai poin terpisah di halaman publik.":
+    "List relevant capabilities, one per line. Each line becomes a separate bullet on the public page.",
+  "Tuliskan nama sertifikasi sesuai dengan yang tertera pada dokumen resmi.":
+    "Write the certification name exactly as it appears on the official document.",
+  'Tuliskan posisi atau peran Anda dengan spesifik dan mudah dipahami, misalnya "Frontend Developer" atau "Ketua Divisi".':
+    'Write your position or role clearly and specifically, e.g. "Frontend Developer" or "Division Head".',
+  "Tuliskan skill sesuai dengan peran dan bidang Anda. Gunakan satu skill per baris agar mudah dibaca.":
+    "List skills relevant to your role and field. Use one skill per line for readability.",
+  "Unggah gambar yang representatif": "Upload a representative image",
+  Ya: "Yes",
+
   // Document source types (PDF/PPTX upload + Google Docs/Sheets/Slides links)
   "Google Docs": "Google Docs",
   slide: "slide",

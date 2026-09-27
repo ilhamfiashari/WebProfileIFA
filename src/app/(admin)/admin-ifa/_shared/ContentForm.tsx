@@ -9,8 +9,21 @@ import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
 import { useT } from "@/i18n/client";
 import { msg } from "@/i18n/translate";
+import {
+  Box,
+  Eye as EyeIcon,
+  FileText,
+  Image as ImageIcon,
+  Link as LinkIcon,
+  ListChecks,
+  PenLine,
+  Tag,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AdminFormLayout } from "./AdminFormLayout";
+import { AdminPreviewCard } from "./AdminPreviewCard";
+import { AdminTipsCard } from "./AdminTipsCard";
 
 type Kind = "posts" | "projects";
 
@@ -143,11 +156,31 @@ export function ContentForm({
     }
   };
 
-  return (
+  // Projects gets the header card + tips/preview sidebar (see the
+  // screenshots this matches); Posts keeps its existing plain layout —
+  // scope was explicitly limited to the examples shown, not every kind
+  // this shared form serves.
+  const formCard = (
     <form
       onSubmit={handleSubmit}
-      className="flex w-full max-w-2xl flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3"
+      className={`flex w-full flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3 ${kind === "posts" ? "max-w-2xl" : ""}`}
     >
+      {kind === "projects" && (
+        <div className="flex items-center gap-3 border-b border-gray-100 pb-4 dark:border-gray-800">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
+            <FileText className="h-5 w-5" />
+          </span>
+          <div>
+            <h2 className="font-semibold text-gray-800 dark:text-white/90">
+              {t("Informasi proyek")}
+            </h2>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              {t("Lengkapi detail proyek yang akan dipublikasikan.")}
+            </p>
+          </div>
+        </div>
+      )}
+
       <div>
         <Label htmlFor="content-title">{t("Title")}</Label>
         <Input
@@ -262,5 +295,79 @@ export function ContentForm({
         )}
       </div>
     </form>
+  );
+
+  if (kind !== "projects") return formCard;
+
+  return (
+    <AdminFormLayout
+      form={formCard}
+      aside={
+        <>
+          <AdminTipsCard
+            title={t("Panduan penulisan")}
+            description={t("Ikuti panduan berikut untuk hasil yang lebih baik.")}
+            items={[
+              {
+                icon: PenLine,
+                title: t("Tulis judul yang jelas dan menarik"),
+                text: t("Gunakan judul yang deskriptif dan mudah dipahami oleh pengunjung."),
+              },
+              {
+                icon: ListChecks,
+                title: t("Gunakan slug yang SEO friendly"),
+                text: t(
+                  "Hanya huruf kecil, angka, dan tanda strip (-). Contoh: aplikasi-manajemen-siswa.",
+                ),
+              },
+              {
+                icon: ImageIcon,
+                title: t("Siapkan gambar sampul yang representatif"),
+                text: t(
+                  "Gunakan gambar berukuran 1200 × 630 piksel (rasio 1.91:1), format PNG atau JPG, maksimal 1 MB.",
+                ),
+              },
+              {
+                icon: LinkIcon,
+                title: t("Tambahkan tautan eksternal (opsional)"),
+                text: t(
+                  "Link ke demo, repositori GitHub, atau website terkait untuk memberikan referensi tambahan.",
+                ),
+              },
+              {
+                icon: FileText,
+                title: t("Gunakan konten Markdown"),
+                text: t(
+                  "Anda bisa menggunakan heading, list, kode, gambar, dan format lainnya dengan Markdown.",
+                ),
+              },
+            ]}
+          />
+          <AdminPreviewCard
+            title={t("Preview ringkas")}
+            description={t("Contoh tampilan proyek di situs publik.")}
+            rows={[
+              { icon: PenLine, label: t("Judul"), value: values.title },
+              { icon: Tag, label: t("Kategori"), value: values.category },
+              {
+                icon: EyeIcon,
+                label: t("Status"),
+                value: values.published ? t("Akan dipublikasikan") : t("Draft"),
+              },
+              {
+                icon: LinkIcon,
+                label: t("Tautan"),
+                value: values.link,
+              },
+              {
+                icon: Box,
+                label: t("Cover"),
+                value: values.image ? t("Sudah dipilih") : "",
+              },
+            ]}
+          />
+        </>
+      }
+    />
   );
 }
