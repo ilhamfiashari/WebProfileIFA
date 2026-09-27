@@ -6,6 +6,7 @@ export const PERWALIAN: Record<string, string> = {
   "Halo,": "Hello,",
   "Halo, {name}!": "Hello, {name}!",
   NIM: "Student ID",
+  KRS: "KRS",
   "Histori Chat": "History Chat",
   "Lihat percakapan sebelumnya, lanjutkan diskusi, atau simpan percakapan penting.":
     "View past conversations, continue a discussion, or save important chats.",
@@ -20,6 +21,18 @@ export const PERWALIAN: Record<string, string> = {
   Tersimpan: "Saved",
   "Percakapan Saya": "My Conversations",
   "0 percakapan": "0 conversations",
+  "{count} percakapan": "{count} conversations",
+  pesan: "messages",
+  "Pencarian percakapan lokal": "Local conversation search",
+  "Filter lanjutan": "Advanced filters",
+  "Rentang waktu": "Time range",
+  "Semua waktu": "All time",
+  "Urutan percakapan": "Conversation order",
+  "Tidak ada percakapan sesuai filter": "No conversations match the filters",
+  "Coba ubah kata kunci, kategori, atau rentang waktu yang dipilih.":
+    "Try changing the keyword, category, or selected time range.",
+  "Atur ulang filter": "Reset filters",
+  Dibuat: "Created",
   "Belum ada riwayat percakapan": "No conversation history yet",
   "Riwayat chat akan muncul di sini setelah layanan chatbot perwalian tersedia dan kamu memulai percakapan.":
     "Your chat history will appear here once the advising chatbot is available and you start a conversation.",
@@ -31,6 +44,16 @@ export const PERWALIAN: Record<string, string> = {
     "Details and summaries will appear when you open a chat from your history.",
   "Lanjutkan Chat": "Continue Chat",
   "Simpan Chat": "Save Chat",
+  "Hapus dari chat tersimpan": "Remove from saved chats",
+  "Hapus dari Tersimpan": "Remove from Saved",
+  "Belum ada chat tersimpan": "No saved chats yet",
+  "Tekan ikon simpan pada ruang chat agar percakapan muncul di sini.":
+    "Select the save icon in the chat area to make a conversation appear here.",
+  "Mulai percakapan di chatbot. Riwayat tetap tersedia saat kamu berpindah menu.":
+    "Start a conversation in the chatbot. Your history remains available when you switch menus.",
+  "Penyimpanan Riwayat": "History Storage",
+  "Riwayat disimpan khusus untuk akun ini pada perangkat yang sedang digunakan.":
+    "History is stored for this account on the device currently in use.",
   "Unduh Rekap (PDF)": "Download Summary (PDF)",
   "Topik Sering Dicari": "Frequently Searched Topics",
   "Topik akan terlihat setelah percakapan tersedia.":
@@ -47,6 +70,31 @@ export const PERWALIAN: Record<string, string> = {
   "Laporkan dan pantau permasalahan akademik atau perkuliahan Anda.":
     "Report and track academic or coursework issues.",
   "Laporkan Kendala Baru": "Report a New Issue",
+  "Jelaskan kendala akademik atau perkuliahan yang sedang kamu alami.":
+    "Describe the academic or coursework issue you are experiencing.",
+  "Kategori Kendala": "Issue Category",
+  "Pilih kategori": "Select a category",
+  Prioritas: "Priority",
+  Rendah: "Low",
+  Sedang: "Medium",
+  Tinggi: "High",
+  "Judul Kendala": "Issue Title",
+  "Contoh: KRS tidak bisa disimpan": "Example: KRS cannot be saved",
+  "Ceritakan Kendala": "Describe the Issue",
+  "Tuliskan kronologi, pesan kesalahan, dan langkah yang sudah kamu coba.":
+    "Describe the timeline, error messages, and steps you have already tried.",
+  "Jangan cantumkan kata sandi atau kode verifikasi.":
+    "Do not include passwords or verification codes.",
+  "Lampiran (opsional)": "Attachment (optional)",
+  "Lampiran akan tersedia setelah layanan penyimpanan laporan aktif.":
+    "Attachments will be available once report storage is active.",
+  "Pilih File": "Choose File",
+  "Laporan hanya boleh memuat informasi yang diperlukan untuk membantu penyelesaian kendala.":
+    "Reports should only contain information needed to help resolve the issue.",
+  "Formulir sudah lengkap, tetapi laporan belum dikirim karena layanan penyimpanan masih disiapkan.":
+    "The form is complete, but the report was not sent because report storage is still being prepared.",
+  Batal: "Cancel",
+  "Kirim Laporan": "Send Report",
   "Pelaporan kendala belum tersedia.": "Issue reporting is not available yet.",
   "Lihat kendala": "View issues",
   "Daftar kendala kuliah": "Study issues list",
@@ -81,6 +129,77 @@ export const PERWALIAN: Record<string, string> = {
   "Solusi terkait akan muncul saat panduan tersedia.":
     "Related solutions will appear when guidance is available.",
   "Panduan & FAQ": "Guide & FAQ",
+  "Panduan layanan perwalian dan jawaban pertanyaan umum.":
+    "Advising guides and answers to common questions.",
+  "Daftar panduan dan FAQ": "Guides and FAQ list",
+  "Pencarian panduan belum tersedia.": "Guide search is not available yet.",
+  "Cari panduan atau pertanyaan...": "Search guides or questions...",
+  "Cari panduan atau pertanyaan": "Search guides or questions",
+  "Filter panduan": "Filter guides",
+  Akademik: "Academic",
+  "Panduan Populer": "Popular Guides",
+  "Panduan Pengisian KRS": "KRS Registration Guide",
+  "Panduan langkah demi langkah mengisi KRS melalui sistem akademik.":
+    "A step-by-step guide to completing KRS through the academic system.",
+  "Siapkan daftar mata kuliah sesuai kurikulum dan semester aktif.":
+    "Prepare a course list that matches the curriculum and current semester.",
+  "Periksa prasyarat, kuota, serta kemungkinan bentrok jadwal.":
+    "Check prerequisites, capacity, and possible schedule conflicts.",
+  "Konsultasikan beban studi dengan dosen wali jika diperlukan.":
+    "Consult your academic advisor about your study load when needed.",
+  "Simpan dan periksa kembali status KRS pada sistem akademik resmi.":
+    "Save and verify the KRS status in the official academic system.",
+  "Cara Melihat Jadwal Kuliah": "How to View Your Class Schedule",
+  "Pelajari cara mengecek dan memahami jadwal kuliah yang sudah diambil.":
+    "Learn how to check and understand the schedule for your selected classes.",
+  "Buka jadwal pada sistem akademik resmi.": "Open the schedule in the official academic system.",
+  "Pastikan kelas, hari, jam, dan ruang sudah sesuai.":
+    "Make sure the class, day, time, and room are correct.",
+  "Periksa kembali jadwal setelah ada pengumuman perubahan kelas.":
+    "Check the schedule again after a class-change announcement.",
+  "Prosedur Konsultasi Dosen Wali": "Academic Advisor Consultation Procedure",
+  "Panduan melakukan konsultasi dengan dosen wali melalui sistem.":
+    "A guide to consulting your academic advisor through the system.",
+  "Siapkan topik dan data akademik yang ingin dikonsultasikan.":
+    "Prepare the topics and academic information you want to discuss.",
+  "Gunakan kanal dan jadwal konsultasi yang diumumkan dosen wali.":
+    "Use the consultation channel and schedule announced by your advisor.",
+  "Catat hasil konsultasi dan tindak lanjut yang disepakati.":
+    "Record the consultation outcome and agreed follow-up actions.",
+  "Aturan Perubahan Mata Kuliah": "Course Change Rules",
+  "Informasi umum mengenai perubahan kelas atau mata kuliah.":
+    "General information about changing classes or courses.",
+  "Periksa periode perubahan KRS yang berlaku.": "Check the applicable KRS change period.",
+  "Pastikan perubahan tidak melanggar prasyarat atau batas beban studi.":
+    "Make sure the change does not violate prerequisites or study-load limits.",
+  "Konfirmasikan perubahan melalui sistem akademik dan pihak terkait.":
+    "Confirm the change through the academic system and relevant staff.",
+  "Lihat detail": "View details",
+  "Belum ada panduan pada kategori ini.": "No guides are available in this category yet.",
+  "Pertanyaan yang Sering Diajukan": "Frequently Asked Questions",
+  "Gunakan sistem akademik resmi, pilih mata kuliah sesuai kurikulum, periksa prasyarat dan bentrok jadwal, lalu simpan dan pastikan status KRS berhasil.":
+    "Use the official academic system, choose courses according to the curriculum, check prerequisites and schedule conflicts, then save and confirm the KRS status.",
+  "Kapan jadwal perwalian dibuka?": "When does academic advising open?",
+  "Ikuti jadwal resmi yang diumumkan program studi, fakultas, atau dosen wali.":
+    "Follow the official schedule announced by the study program, faculty, or academic advisor.",
+  "Bagaimana jika mata kuliah bentrok?": "What should I do if classes conflict?",
+  "Jangan finalisasi pilihan yang bentrok. Siapkan alternatif kelas dan konsultasikan dengan dosen wali atau bagian akademik.":
+    "Do not finalize conflicting choices. Prepare an alternative class and consult your advisor or academic office.",
+  "Bagaimana melihat chat tersimpan?": "How do I view saved chats?",
+  "Buka menu Chat Tersimpan pada dashboard Perwalian.":
+    "Open Saved Chats from the Advising dashboard.",
+  "Apa yang dilakukan jika KRS tidak bisa disimpan?": "What should I do if KRS cannot be saved?",
+  "Periksa pesan validasi, koneksi, prasyarat, dan kuota. Jika tetap gagal, simpan bukti kendala dan hubungi bagian akademik.":
+    "Check validation messages, connectivity, prerequisites, and capacity. If it still fails, save evidence and contact the academic office.",
+  "Detail Panduan / FAQ": "Guide / FAQ Details",
+  "Poin Penting dalam Panduan Ini": "Key Points in This Guide",
+  "Buka Panduan": "Open Guide",
+  "Dokumen PDF belum tersedia.": "The PDF document is not available yet.",
+  "Unduh PDF": "Download PDF",
+  "Hubungi Bantuan": "Contact Support",
+  "Topik Populer": "Popular Topics",
+  Konsultasi: "Consultation",
+  "Kendala Sistem": "System Issues",
   "Butuh bantuan?": "Need help?",
   "Layanan konsultasi akan tersedia di halaman ini.": "Advising support will be available here.",
   "Akses disetujui": "Access approved",
@@ -217,6 +336,8 @@ export const PERWALIAN: Record<string, string> = {
   "Salin jawaban": "Copy answer",
   "Penilaian jawaban belum tersedia": "Rating answers isn't available yet",
   "Mengetik…": "Typing…",
+  "Riwayat tersimpan otomatis di perangkat ini": "History is automatically stored on this device",
+  "Percakapan baru": "New conversation",
   "Lampiran belum tersedia": "Attachments aren't available yet",
   Kirim: "Send",
   "Jawaban dibuat dari dokumen perwalian resmi, bukan dosen wali secara langsung.":

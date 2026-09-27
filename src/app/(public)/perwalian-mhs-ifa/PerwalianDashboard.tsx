@@ -14,12 +14,16 @@ import {
   CircleHelp,
   ClipboardList,
   Clock3,
+  Download,
+  ExternalLink,
   GraduationCap,
+  Headphones,
   MessageCircle,
   MessageSquare,
   Paperclip,
-  Plus,
+  RefreshCw,
   Search,
+  UsersRound,
   UserRound,
 } from "lucide-react";
 import Image from "next/image";
@@ -27,6 +31,8 @@ import Link from "next/link";
 import { LocaleSwitcher } from "../_components/common/locale-switcher";
 import { PerwalianChatPanel } from "./PerwalianChatPanel";
 import styles from "./PerwalianDashboard.module.css";
+import { PerwalianHistoryDetails, PerwalianHistoryPanel } from "./PerwalianHistory";
+import { PerwalianIssueDialog } from "./PerwalianIssueDialog";
 import { PerwalianLogout } from "./PerwalianLogout";
 
 type Student = NonNullable<PerwalianAccess["student"]>;
@@ -34,15 +40,17 @@ type Student = NonNullable<PerwalianAccess["student"]>;
 type Props = {
   user: SessionUser;
   student: Student;
-  view: "chat" | "history" | "issues";
+  view: "chat" | "history" | "issues" | "guide";
   filter: string;
+  guideId: string;
 };
 
 /** Rendered only after the server has confirmed an approved allow-list entry. */
-export async function PerwalianDashboard({ user, student, view, filter }: Props) {
+export async function PerwalianDashboard({ user, student, view, filter, guideId }: Props) {
   const { t } = await getT();
   const name = user.name?.trim() || student.email.split("@")[0];
   const firstName = name.split(/\s+/)[0];
+  const chatAccountId = `${student.nim}:${user.email.trim().toLowerCase()}`;
 
   const navigation = [
     {
@@ -69,7 +77,12 @@ export async function PerwalianDashboard({ user, student, view, filter }: Props)
       current: view === "issues",
       href: "/perwalian-mhs-ifa?view=issues",
     },
-    { label: t("Panduan & FAQ"), icon: CircleHelp },
+    {
+      label: t("Panduan & FAQ"),
+      icon: CircleHelp,
+      current: view === "guide",
+      href: "/perwalian-mhs-ifa?view=guide",
+    },
   ];
 
   return (
@@ -142,7 +155,9 @@ export async function PerwalianDashboard({ user, student, view, filter }: Props)
                   ? t("Histori Chat")
                   : view === "issues"
                     ? t("Kendala Kuliah")
-                    : t("Chatbot Perwalian")}
+                    : view === "guide"
+                      ? t("Panduan & FAQ")
+                      : t("Chatbot Perwalian")}
               </h1>
               {view === "chat" && (
                 <span className={styles.approvedBadge}>
@@ -158,23 +173,15 @@ export async function PerwalianDashboard({ user, student, view, filter }: Props)
                   )
                 : view === "issues"
                   ? t("Laporkan dan pantau permasalahan akademik atau perkuliahan Anda.")
-                  : t(
-                      "Tanya seputar KRS, jadwal, kurikulum, perwalian, dan informasi akademik lainnya.",
-                    )}
+                  : view === "guide"
+                    ? t("Panduan layanan perwalian dan jawaban pertanyaan umum.")
+                    : t(
+                        "Tanya seputar KRS, jadwal, kurikulum, perwalian, dan informasi akademik lainnya.",
+                      )}
             </p>
           </div>
           <div className={styles.topActions}>
-            {view === "issues" && (
-              <button
-                type="button"
-                disabled
-                className={styles.newIssueButton}
-                title={t("Pelaporan kendala belum tersedia.")}
-              >
-                <Plus size={18} aria-hidden="true" />
-                {t("Laporkan Kendala Baru")}
-              </button>
-            )}
+            {view === "issues" && <PerwalianIssueDialog />}
             <LocaleSwitcher className={styles.localeSwitcher} />
             <span
               className={styles.iconButton}
@@ -190,9 +197,11 @@ export async function PerwalianDashboard({ user, student, view, filter }: Props)
         </header>
 
         {view === "history" ? (
-          <HistoryPanel filter={filter} t={t} />
+          <PerwalianHistoryPanel accountId={chatAccountId} filter={filter} />
         ) : view === "issues" ? (
           <IssuesPanel filter={filter} t={t} />
+        ) : view === "guide" ? (
+          <GuidePanel filter={filter} guideId={guideId} t={t} />
         ) : (
           <section className={styles.chatPanel} aria-label={t("Area chatbot perwalian")}>
             <div className={styles.welcome}>
@@ -253,7 +262,11 @@ export async function PerwalianDashboard({ user, student, view, filter }: Props)
               </Link>
             </div>
 
-            <PerwalianChatPanel userName={name} userPicture={user.picture} />
+            <PerwalianChatPanel
+              accountId={chatAccountId}
+              userName={name}
+              userPicture={user.picture}
+            />
           </section>
         )}
       </main>
@@ -268,9 +281,11 @@ export async function PerwalianDashboard({ user, student, view, filter }: Props)
         </div>
 
         {view === "history" ? (
-          <HistoryDetails t={t} />
+          <PerwalianHistoryDetails accountId={chatAccountId} />
         ) : view === "issues" ? (
           <IssueDetails t={t} />
+        ) : view === "guide" ? (
+          <GuideDetails guideId={guideId} t={t} />
         ) : (
           <>
             <section className={styles.infoCard}>
@@ -329,106 +344,6 @@ export async function PerwalianDashboard({ user, student, view, filter }: Props)
 }
 
 type IconType = typeof MessageCircle;
-
-function HistoryPanel({ filter, t }: { filter: string; t: TFunction }) {
-  const filters = [
-    { value: "all", label: t("Semua") },
-    { value: "krs", label: "KRS" },
-    { value: "schedule", label: t("Jadwal") },
-    { value: "issues", label: t("Kendala") },
-    { value: "saved", label: t("Tersimpan") },
-  ];
-
-  return (
-    <section className={styles.historyPanel} aria-label={t("Daftar histori chat")}>
-      <div className={styles.historyToolbar}>
-        <div
-          className={styles.historySearch}
-          title={t("Pencarian tersedia setelah chatbot aktif.")}
-        >
-          <Search size={19} aria-hidden="true" />
-          <input
-            type="search"
-            disabled
-            placeholder={t("Cari percakapan...")}
-            aria-label={t("Cari percakapan...")}
-          />
-        </div>
-        <div className={styles.historyFilters} aria-label={t("Filter histori chat")}>
-          {filters.map(({ value, label }) => (
-            <Link
-              key={value}
-              href={{
-                pathname: "/perwalian-mhs-ifa",
-                query: { view: "history", filter: value },
-              }}
-              className={`${styles.filterPill} ${filter === value ? styles.filterActive : ""}`}
-              aria-current={filter === value ? "true" : undefined}
-            >
-              {label}
-            </Link>
-          ))}
-        </div>
-      </div>
-
-      <div className={styles.historySectionHeading}>
-        <h2>{filter === "saved" ? t("Chat Tersimpan") : t("Percakapan Saya")}</h2>
-        <span>{t("0 percakapan")}</span>
-      </div>
-      <div className={styles.historyEmpty}>
-        <div className={styles.historyEmptyArtwork} aria-hidden="true">
-          <MessageSquare size={34} />
-        </div>
-        <h3>{t("Belum ada riwayat percakapan")}</h3>
-        <p>
-          {t(
-            "Riwayat chat akan muncul di sini setelah layanan chatbot perwalian tersedia dan kamu memulai percakapan.",
-          )}
-        </p>
-        <Link href="/perwalian-mhs-ifa" className={styles.backToChat}>
-          <MessageCircle size={17} aria-hidden="true" />
-          {t("Kembali ke Chatbot")}
-          <ChevronRight size={16} aria-hidden="true" />
-        </Link>
-      </div>
-    </section>
-  );
-}
-
-function HistoryDetails({ t }: { t: TFunction }) {
-  return (
-    <>
-      <section className={styles.historyDetailCard} aria-label={t("Detail Riwayat")}>
-        <h2>{t("Detail Riwayat")}</h2>
-        <div className={styles.historyDetailEmpty}>
-          <span className={styles.detailEmptyIcon} aria-hidden="true">
-            <MessageSquare size={23} />
-          </span>
-          <strong>{t("Belum ada percakapan dipilih")}</strong>
-          <p>{t("Detail dan ringkasan akan muncul setelah kamu membuka riwayat chat.")}</p>
-        </div>
-        <div className={styles.historyDetailActions}>
-          <button type="button" disabled className={styles.detailPrimary}>
-            <MessageCircle size={16} aria-hidden="true" />
-            {t("Lanjutkan Chat")}
-          </button>
-          <button type="button" disabled>
-            <Bookmark size={16} aria-hidden="true" />
-            {t("Simpan Chat")}
-          </button>
-          <button type="button" disabled>
-            <ClipboardList size={16} aria-hidden="true" />
-            {t("Unduh Rekap (PDF)")}
-          </button>
-        </div>
-      </section>
-      <section className={styles.historyTopicsCard}>
-        <h2>{t("Topik Sering Dicari")}</h2>
-        <p>{t("Topik akan terlihat setelah percakapan tersedia.")}</p>
-      </section>
-    </>
-  );
-}
 
 function IssuesPanel({ filter, t }: { filter: string; t: TFunction }) {
   const filters = [
@@ -535,6 +450,274 @@ function IssueDetails({ t }: { t: TFunction }) {
       <section className={styles.issueSolutionsCard}>
         <h2>{t("Solusi Terkait")}</h2>
         <p>{t("Solusi terkait akan muncul saat panduan tersedia.")}</p>
+      </section>
+    </>
+  );
+}
+
+type GuideEntry = {
+  id: string;
+  category: string;
+  tag: string;
+  title: string;
+  description: string;
+  icon: IconType;
+  tone: "blue" | "violet" | "mint" | "peach";
+  points: string[];
+};
+
+function getGuideEntries(t: TFunction): GuideEntry[] {
+  return [
+    {
+      id: "krs",
+      category: "krs",
+      tag: "KRS",
+      title: t("Panduan Pengisian KRS"),
+      description: t("Panduan langkah demi langkah mengisi KRS melalui sistem akademik."),
+      icon: ClipboardList,
+      tone: "blue",
+      points: [
+        t("Siapkan daftar mata kuliah sesuai kurikulum dan semester aktif."),
+        t("Periksa prasyarat, kuota, serta kemungkinan bentrok jadwal."),
+        t("Konsultasikan beban studi dengan dosen wali jika diperlukan."),
+        t("Simpan dan periksa kembali status KRS pada sistem akademik resmi."),
+      ],
+    },
+    {
+      id: "schedule",
+      category: "schedule",
+      tag: t("Jadwal"),
+      title: t("Cara Melihat Jadwal Kuliah"),
+      description: t("Pelajari cara mengecek dan memahami jadwal kuliah yang sudah diambil."),
+      icon: CalendarDays,
+      tone: "violet",
+      points: [
+        t("Buka jadwal pada sistem akademik resmi."),
+        t("Pastikan kelas, hari, jam, dan ruang sudah sesuai."),
+        t("Periksa kembali jadwal setelah ada pengumuman perubahan kelas."),
+      ],
+    },
+    {
+      id: "consultation",
+      category: "advising",
+      tag: t("Perwalian"),
+      title: t("Prosedur Konsultasi Dosen Wali"),
+      description: t("Panduan melakukan konsultasi dengan dosen wali melalui sistem."),
+      icon: UsersRound,
+      tone: "mint",
+      points: [
+        t("Siapkan topik dan data akademik yang ingin dikonsultasikan."),
+        t("Gunakan kanal dan jadwal konsultasi yang diumumkan dosen wali."),
+        t("Catat hasil konsultasi dan tindak lanjut yang disepakati."),
+      ],
+    },
+    {
+      id: "course-change",
+      category: "academic",
+      tag: t("Akademik"),
+      title: t("Aturan Perubahan Mata Kuliah"),
+      description: t("Informasi umum mengenai perubahan kelas atau mata kuliah."),
+      icon: RefreshCw,
+      tone: "peach",
+      points: [
+        t("Periksa periode perubahan KRS yang berlaku."),
+        t("Pastikan perubahan tidak melanggar prasyarat atau batas beban studi."),
+        t("Konfirmasikan perubahan melalui sistem akademik dan pihak terkait."),
+      ],
+    },
+  ];
+}
+
+function GuidePanel({ filter, guideId, t }: { filter: string; guideId: string; t: TFunction }) {
+  const filters = [
+    { value: "all", label: t("Semua") },
+    { value: "krs", label: "KRS" },
+    { value: "schedule", label: t("Jadwal") },
+    { value: "advising", label: t("Perwalian") },
+    { value: "academic", label: t("Akademik") },
+    { value: "system", label: t("Sistem") },
+  ];
+  const guides = getGuideEntries(t);
+  const visibleGuides =
+    filter === "all" ? guides : guides.filter((guide) => guide.category === filter);
+  const faqs = [
+    {
+      question: t("Bagaimana cara mengisi KRS?"),
+      answer: t(
+        "Gunakan sistem akademik resmi, pilih mata kuliah sesuai kurikulum, periksa prasyarat dan bentrok jadwal, lalu simpan dan pastikan status KRS berhasil.",
+      ),
+    },
+    {
+      question: t("Kapan jadwal perwalian dibuka?"),
+      answer: t("Ikuti jadwal resmi yang diumumkan program studi, fakultas, atau dosen wali."),
+    },
+    {
+      question: t("Bagaimana jika mata kuliah bentrok?"),
+      answer: t(
+        "Jangan finalisasi pilihan yang bentrok. Siapkan alternatif kelas dan konsultasikan dengan dosen wali atau bagian akademik.",
+      ),
+    },
+    {
+      question: t("Bagaimana melihat chat tersimpan?"),
+      answer: t("Buka menu Chat Tersimpan pada dashboard Perwalian."),
+    },
+    {
+      question: t("Apa yang dilakukan jika KRS tidak bisa disimpan?"),
+      answer: t(
+        "Periksa pesan validasi, koneksi, prasyarat, dan kuota. Jika tetap gagal, simpan bukti kendala dan hubungi bagian akademik.",
+      ),
+    },
+  ];
+
+  return (
+    <section className={styles.guidePanel} aria-label={t("Daftar panduan dan FAQ")}>
+      <div className={styles.historyToolbar}>
+        <div className={styles.historySearch} title={t("Pencarian panduan belum tersedia.")}>
+          <Search size={19} aria-hidden="true" />
+          <input
+            type="search"
+            disabled
+            placeholder={t("Cari panduan atau pertanyaan...")}
+            aria-label={t("Cari panduan atau pertanyaan")}
+          />
+        </div>
+        <div className={styles.historyFilters} aria-label={t("Filter panduan")}>
+          {filters.map(({ value, label }) => (
+            <Link
+              key={value}
+              href={{ pathname: "/perwalian-mhs-ifa", query: { view: "guide", filter: value } }}
+              className={`${styles.filterPill} ${filter === value ? styles.filterActive : ""}`}
+              aria-current={filter === value ? "true" : undefined}
+            >
+              {label}
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      <div className={styles.guideSectionHeading}>
+        <h2>{t("Panduan Populer")}</h2>
+      </div>
+      {visibleGuides.length ? (
+        <div className={styles.guideGrid}>
+          {visibleGuides.map((guide) => {
+            const Icon = guide.icon;
+            const selected = guide.id === guideId;
+            return (
+              <article
+                key={guide.id}
+                className={`${styles.guideCard} ${selected ? styles.guideCardSelected : ""}`}
+              >
+                <span className={`${styles.guideCardIcon} ${styles[`guideTone${guide.tone}`]}`}>
+                  <Icon size={25} aria-hidden="true" />
+                </span>
+                <div className={styles.guideCardBody}>
+                  <h3>{guide.title}</h3>
+                  <span className={styles.guideTag}>{guide.tag}</span>
+                  <p>{guide.description}</p>
+                  <Link
+                    href={{
+                      pathname: "/perwalian-mhs-ifa",
+                      query: { view: "guide", filter, guide: guide.id },
+                    }}
+                    className={styles.guideOpenButton}
+                    aria-current={selected ? "true" : undefined}
+                  >
+                    {t("Lihat detail")}
+                    <ChevronRight size={15} aria-hidden="true" />
+                  </Link>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <div className={styles.guideNoResults}>
+          <CircleHelp size={28} aria-hidden="true" />
+          <p>{t("Belum ada panduan pada kategori ini.")}</p>
+        </div>
+      )}
+
+      <div className={styles.guideSectionHeading}>
+        <h2>{t("Pertanyaan yang Sering Diajukan")}</h2>
+      </div>
+      <div className={styles.faqList}>
+        {faqs.map((faq, index) => (
+          <details key={faq.question} className={styles.faqItem} open={index === 0}>
+            <summary>
+              <span>{index + 1}</span>
+              <strong>{faq.question}</strong>
+              <ChevronDown size={17} aria-hidden="true" />
+            </summary>
+            <p>{faq.answer}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function GuideDetails({ guideId, t }: { guideId: string; t: TFunction }) {
+  const guides = getGuideEntries(t);
+  const guide = guides.find((item) => item.id === guideId) ?? guides[0];
+  const Icon = guide.icon;
+
+  return (
+    <>
+      <section id="panduan-detail" className={styles.guideDetailCard}>
+        <h2>{t("Detail Panduan / FAQ")}</h2>
+        <div className={styles.guideDetailHeading}>
+          <span className={`${styles.guideCardIcon} ${styles[`guideTone${guide.tone}`]}`}>
+            <Icon size={26} aria-hidden="true" />
+          </span>
+          <span>
+            <strong>{guide.title}</strong>
+            <small>{guide.tag}</small>
+          </span>
+        </div>
+        <p className={styles.guideDetailDescription}>{guide.description}</p>
+        <h3>{t("Poin Penting dalam Panduan Ini")}</h3>
+        <ol className={styles.guidePoints}>
+          {guide.points.map((point) => (
+            <li key={point}>{point}</li>
+          ))}
+        </ol>
+        <div className={styles.guideDetailActions}>
+          <a href="#panduan-detail" className={styles.guidePrimaryAction}>
+            <ExternalLink size={16} aria-hidden="true" />
+            {t("Buka Panduan")}
+          </a>
+          <button type="button" disabled title={t("Dokumen PDF belum tersedia.")}>
+            <Download size={16} aria-hidden="true" />
+            {t("Unduh PDF")}
+          </button>
+          <Link href="/contact">
+            <Headphones size={16} aria-hidden="true" />
+            {t("Hubungi Bantuan")}
+          </Link>
+        </div>
+      </section>
+      <section className={styles.guideTopicsCard}>
+        <h2>{t("Topik Populer")}</h2>
+        <div className={styles.guideTopicsList}>
+          {[
+            { category: "krs", label: "KRS", icon: ClipboardList },
+            { category: "schedule", label: t("Jadwal Kuliah"), icon: CalendarDays },
+            { category: "advising", label: t("Konsultasi"), icon: UsersRound },
+            { category: "system", label: t("Kendala Sistem"), icon: AlertTriangle },
+          ].map(({ category, label, icon: TopicIcon }) => (
+            <Link
+              key={category}
+              href={{ pathname: "/perwalian-mhs-ifa", query: { view: "guide", filter: category } }}
+            >
+              <span>
+                <TopicIcon size={16} aria-hidden="true" />
+              </span>
+              <strong>{label}</strong>
+              <ChevronRight size={15} aria-hidden="true" />
+            </Link>
+          ))}
+        </div>
       </section>
     </>
   );

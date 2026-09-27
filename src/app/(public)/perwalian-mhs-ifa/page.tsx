@@ -30,18 +30,26 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PerwalianPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; filter?: string }>;
+  searchParams: Promise<{ view?: string; filter?: string; guide?: string }>;
 }) {
   const { t } = await getT();
   await assertMenuVisible("perwalian");
 
   const params = await searchParams;
-  const view = params.view === "history" || params.view === "issues" ? params.view : "chat";
+  const view =
+    params.view === "history" || params.view === "issues" || params.view === "guide"
+      ? params.view
+      : "chat";
   const allowedFilters =
     view === "issues"
       ? ["all", "krs", "schedule", "lecturer", "system", "administration", "resolved"]
-      : ["all", "krs", "schedule", "issues", "saved"];
+      : view === "guide"
+        ? ["all", "krs", "schedule", "advising", "academic", "system"]
+        : ["all", "krs", "schedule", "issues", "saved"];
   const filter = allowedFilters.includes(params.filter || "") ? params.filter! : "all";
+  const guideId = ["krs", "schedule", "consultation", "course-change"].includes(params.guide || "")
+    ? params.guide!
+    : "krs";
   const requestedPath = view === "chat" ? PATH : `${PATH}?view=${view}`;
 
   const user = PERWALIAN_OPEN ? await getCurrentUser() : null;
@@ -55,7 +63,15 @@ export default async function PerwalianPage({
   // Only the server-verified allow-list entry created by an approval grants
   // access. A pending request and a signed-in campus account are not enough.
   if (user && access?.registered && access.student) {
-    return <PerwalianDashboard user={user} student={access.student} view={view} filter={filter} />;
+    return (
+      <PerwalianDashboard
+        user={user}
+        student={access.student}
+        view={view}
+        filter={filter}
+        guideId={guideId}
+      />
+    );
   }
 
   let callToAction: React.ReactNode = (

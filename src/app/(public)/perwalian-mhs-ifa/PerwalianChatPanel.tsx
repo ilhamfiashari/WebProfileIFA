@@ -3,6 +3,7 @@
 import { useT } from "@/i18n/client";
 import {
   Bot,
+  Bookmark,
   Check,
   Copy,
   LockKeyhole,
@@ -12,15 +13,9 @@ import {
   ThumbsDown,
   ThumbsUp,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import styles from "./PerwalianDashboard.module.css";
-
-type ChatSource = { documentId: string; title: string; page: number | null };
-type ChatMessage = {
-  role: "user" | "assistant";
-  content: string;
-  at: number;
-} & ({ role: "user" } | { role: "assistant"; mode: "search" | "llm"; sources: ChatSource[] });
+import { type ChatMessage, readConversation, writeConversation } from "./perwalianChatStorage";
 
 function formatTime(at: number) {
   return new Date(at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
@@ -56,9 +51,11 @@ function CopyButton({ text, label }: { text: string; label: string }) {
 }
 
 export function PerwalianChatPanel({
+  accountId,
   userName,
   userPicture,
 }: {
+  accountId: string;
   userName?: string;
   userPicture?: string;
 }) {
@@ -67,7 +64,21 @@ export function PerwalianChatPanel({
   const [question, setQuestion] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [historyReady, setHistoryReady] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const conversation = readConversation(accountId);
+    setMessages(conversation?.messages ?? []);
+    setSaved(conversation?.saved ?? false);
+    setHistoryReady(true);
+  }, [accountId]);
+
+  useEffect(() => {
+    if (!historyReady) return;
+    writeConversation(accountId, messages, saved);
+  }, [accountId, historyReady, messages, saved]);
 
   const send = async () => {
     const trimmed = question.trim();
@@ -115,6 +126,25 @@ export function PerwalianChatPanel({
 
   return (
     <>
+      <div className={styles.chatConversationToolbar}>
+        <span>
+          {messages.length > 0
+            ? t("Riwayat tersimpan otomatis di perangkat ini")
+            : t("Percakapan baru")}
+        </span>
+        <button
+          type="button"
+          className={saved ? styles.chatSaveButtonActive : ""}
+          disabled={!historyReady || messages.length === 0}
+          onClick={() => setSaved((current) => !current)}
+          aria-label={saved ? t("Hapus dari chat tersimpan") : t("Simpan Chat")}
+          title={saved ? t("Hapus dari chat tersimpan") : t("Simpan Chat")}
+        >
+          <Bookmark size={17} fill={saved ? "currentColor" : "none"} aria-hidden="true" />
+          <span>{saved ? t("Tersimpan") : t("Simpan")}</span>
+        </button>
+      </div>
+
       {messages.length === 0 ? (
         <div className={styles.emptyConversation}>
           <span className={styles.emptyIcon} aria-hidden="true">
