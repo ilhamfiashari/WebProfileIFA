@@ -363,6 +363,85 @@ model PerwalianStudentRequest {
   @@index([email])
 }
 
+// A reference document the Perwalian chatbot answers from. An uploaded file
+// (pdf/pptx) lives on disk (see perwalian-document-storage.ts), named by this
+// row's id — same pattern as CourseMaterialFile. A Google link has no local
+// file: sourceUrl is re-fetched from Google every time it's (re)indexed.
+model PerwalianDocument {
+  id           String   @id @default(cuid())
+  title        String
+  originalName String?
+  // "pdf" | "pptx" | "google_docs" | "google_sheets" | "google_slides"
+  sourceType   String   @default("pdf")
+  // Only set when sourceType is one of the google_* kinds.
+  sourceUrl    String?
+  order        Int      @default(0)
+  published    Boolean  @default(true)
+  // Pages (pdf), slides (pptx), or sheets (google_sheets) — whatever unit
+  // this source type counts in. Null for docs/slides text exports, which
+  // have no reliable unit boundary.
+  pageCount    Int?
+  // "Processing" | "Ready" | "Failed" — set once text extraction finishes
+  // (or fails), so the admin list never claims a document is searchable
+  // before its chunks actually exist.
+  status       String   @default("Processing")
+  errorMessage String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  chunks PerwalianDocumentChunk[]
+
+  @@index([order])
+}
+
+// One searchable slice of a PerwalianDocument's extracted text. Plain rows,
+// not a virtual FTS5 table: the corpus is small enough that scoring every
+// chunk in application code (see perwalian-search.service.ts) is simpler to
+// reason about than keeping an external-content FTS index in sync.
+model PerwalianDocumentChunk {
+  id         String            @id @default(cuid())
+  documentId String
+  document   PerwalianDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  chunkIndex Int
+  page       Int?
+  content    String
+  createdAt  DateTime          @default(now())
+
+  @@index([documentId, chunkIndex])
+}
+
+// Singleton row (id is always "default") holding the Perwalian chatbot's
+// LLM configuration. apiKeyCiphertext is AES-256-GCM-encrypted at rest (see
+// secret-crypto.ts) and is never sent back to the browser in plaintext —
+// the admin API only ever reports whether a key is set.
+model PerwalianChatSetting {
+  id                 String   @id @default("default")
+  enabled            Boolean  @default(false)
+  provider           String?
+  model              String?
+  apiKeyCiphertext   String?
+  systemPrompt       String?
+  dailyQuestionLimit Int      @default(20)
+  updatedAt          DateTime @updatedAt
+}
+
+// One question/answer pair, kept for the admin's recent-activity view and to
+// enforce dailyQuestionLimit per student. Not a chat history feature for
+// students — the dashboard's "Histori Chat" view remains out of scope here.
+model PerwalianChatLog {
+  id           String   @id @default(cuid())
+  studentEmail String
+  question     String
+  answer       String
+  // "search" (Mode 1: cited excerpts only) | "llm" (Mode 2: LLM-composed)
+  mode         String
+  // JSON-encoded [{ documentId, title, page }]
+  sourcesJson  String
+  createdAt    DateTime @default(now())
+
+  @@index([studentEmail, createdAt])
+}
+
 model ThesisProgress {
   id              String    @id @default(cuid())
   thesisStudentId String

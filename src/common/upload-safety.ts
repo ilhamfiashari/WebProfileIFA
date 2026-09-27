@@ -36,6 +36,12 @@ const SIGNATURES_BY_MIMETYPE: Record<string, Signature[]> = {
     { offset: 0, bytes: [0x50, 0x4b, 0x05, 0x06] },
     { offset: 0, bytes: [0x50, 0x4b, 0x07, 0x08] },
   ],
+  // PPTX is the same ZIP container as DOCX/XLSX.
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': [
+    { offset: 0, bytes: [0x50, 0x4b, 0x03, 0x04] },
+    { offset: 0, bytes: [0x50, 0x4b, 0x05, 0x06] },
+    { offset: 0, bytes: [0x50, 0x4b, 0x07, 0x08] },
+  ],
   // \x89PNG\r\n\x1a\n
   'image/png': [
     { offset: 0, bytes: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] },

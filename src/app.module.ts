@@ -34,6 +34,7 @@ import { MediaModule } from './media/media.module';
 import { AnnouncementsModule } from './announcements/announcements.module';
 import { TranslationsModule } from './translations/translations.module';
 import { PerwalianModule } from './perwalian/perwalian.module';
+import { PerwalianChatbotModule } from './perwalian-chatbot/perwalian-chatbot.module';
 
 @Module({
   imports: [
@@ -69,6 +70,7 @@ import { PerwalianModule } from './perwalian/perwalian.module';
     MediaModule,
     AnnouncementsModule,
     PerwalianModule,
+    PerwalianChatbotModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
