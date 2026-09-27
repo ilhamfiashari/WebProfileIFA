@@ -20,12 +20,13 @@ export async function POST(request: NextRequest) {
   if (!question.trim()) {
     return NextResponse.json({ message: "Pertanyaan tidak boleh kosong." }, { status: 400 });
   }
+  const preferredMode = body?.preferredMode === "search" ? "search" : undefined;
 
   try {
     const res = await serviceFetch(user.email, `${API_URL}/perwalian-chatbot/ask`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...clientIpHeaders(request) },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question, ...(preferredMode ? { preferredMode } : {}) }),
       cache: "no-store",
     });
     const text = await res.text();

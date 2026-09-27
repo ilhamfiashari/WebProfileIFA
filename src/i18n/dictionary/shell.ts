@@ -28,6 +28,7 @@ export const SHELL: Record<string, string> = {
   // sidebar / header
   Menu: "Menu",
   Dashboard: "Dashboard",
+  "Dashboard Chatbot": "Chatbot Dashboard",
   "Jadwal Bimbingan": "Supervision Schedule",
   "Riwayat Bimbingan": "Supervision History",
   "Dokumen Tugas Akhir": "Thesis Documents",

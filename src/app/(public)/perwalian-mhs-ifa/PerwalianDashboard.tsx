@@ -1,302 +1,223 @@
+import type { Locale } from "@/i18n/config";
 import { getT } from "@/i18n/server";
-import type { TFunction } from "@/i18n/translate";
-import type { SessionUser } from "@/lib/userSession";
-import type { PerwalianAccess } from "@/utils/api";
+import { type TFunction, msg } from "@/i18n/translate";
+import { callUserAccount } from "@/lib/userAccountApi";
+import { type SessionUser, getCurrentSession } from "@/lib/userSession";
+import { type MyFeedbackReport, type PerwalianAccess, getMyFeedbackReports } from "@/utils/api";
 import {
+  AlertCircle,
   AlertTriangle,
-  Bell,
-  Bookmark,
   CalendarDays,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
   CircleHelp,
   ClipboardList,
-  Clock3,
+  Clock,
   Download,
   ExternalLink,
   GraduationCap,
   Headphones,
+  Info,
+  Lock,
+  Mail,
   MessageCircle,
-  MessageSquare,
   Paperclip,
   RefreshCw,
   Search,
+  ShieldCheck,
   UserRound,
   UsersRound,
 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
-import { LocaleSwitcher } from "../_components/common/locale-switcher";
+import { FeedbackHistoryTable } from "../dashboard-mahasiswa/lapor/FeedbackHistoryTable";
+import { LaporForm } from "../dashboard-mahasiswa/lapor/LaporForm";
+import { LanguagePreference } from "../dashboard-mahasiswa/pengaturan/_components/LanguagePreference";
+import { MfaSettings } from "../dashboard-mahasiswa/pengaturan/_components/MfaSettings";
+import {
+  SettingsBadge,
+  SettingsCard,
+  SettingsRow,
+} from "../dashboard-mahasiswa/pengaturan/_components/SettingsRow";
+import { ThemePreference } from "../dashboard-mahasiswa/pengaturan/_components/ThemePreference";
+import { SessionsList } from "../dashboard-mahasiswa/pengaturan/sesi/SessionsList";
+import {
+  type AccountSettings,
+  type ActiveSession,
+  formatDateTime,
+} from "../dashboard-mahasiswa/pengaturan/types";
 import { PerwalianChatPanel } from "./PerwalianChatPanel";
 import { PerwalianChatTools } from "./PerwalianChatTools";
 import styles from "./PerwalianDashboard.module.css";
 import { PerwalianHistoryDetails, PerwalianHistoryPanel } from "./PerwalianHistory";
 import { PerwalianIssueDialog } from "./PerwalianIssueDialog";
-import { PerwalianLogout } from "./PerwalianLogout";
+import { PerwalianShell } from "./PerwalianShell";
 
 type Student = NonNullable<PerwalianAccess["student"]>;
+
+type View =
+  | "chat"
+  | "history"
+  | "issues"
+  | "guide"
+  | "report"
+  | "profile"
+  | "settings"
+  | "sessions";
 
 type Props = {
   user: SessionUser;
   student: Student;
-  view: "chat" | "history" | "issues" | "guide";
+  view: View;
   filter: string;
   guideId: string;
 };
 
+const TITLES: Partial<Record<View, string>> = {
+  chat: msg("Chatbot Perwalian"),
+  issues: msg("Kendala Kuliah"),
+  guide: msg("Panduan & FAQ"),
+  report: msg("Lapor Saran/Bug"),
+  profile: msg("Profil"),
+  settings: msg("Settings"),
+  sessions: msg("Sesi Login Aktif"),
+};
+
+const DESCRIPTIONS: Partial<Record<View, string>> = {
+  chat: msg("Tanya seputar KRS, jadwal, kurikulum, perwalian, dan informasi akademik lainnya."),
+  issues: msg("Laporkan dan pantau permasalahan akademik atau perkuliahan Anda."),
+  guide: msg("Panduan layanan perwalian dan jawaban pertanyaan umum."),
+  report: msg("Sampaikan saran, masukan, atau laporkan bug/kendala yang kamu temui."),
+  profile: msg("Lihat data akun perwalian kamu — email, NIM, angkatan, dan beban SKS."),
+  settings: msg("Atur keamanan akun (MFA, sesi login) dan preferensi tampilan."),
+  sessions: msg("Lihat dan kelola perangkat yang sedang login ke akun kamu."),
+};
+
 /** Rendered only after the server has confirmed an approved allow-list entry. */
 export async function PerwalianDashboard({ user, student, view, filter, guideId }: Props) {
-  const { t } = await getT();
+  const { t, locale } = await getT();
   const name = user.name?.trim() || student.email.split("@")[0];
-  const firstName = name.split(/\s+/)[0];
   const chatAccountId = `${student.nim}:${user.email.trim().toLowerCase()}`;
+  // Profil/Pengaturan/Lapor/Sesi build their own full-width, Tailwind-styled
+  // layout (matching the thesis dashboard's equivalent pages) instead of the
+  // narrow main+rightRail split the chat views use.
+  const isAccountView =
+    view === "profile" || view === "settings" || view === "sessions" || view === "report";
 
-  const navigation = [
-    {
-      label: t("Chatbot Perwalian"),
-      icon: MessageSquare,
-      current: view === "chat",
-      href: "/perwalian-mhs-ifa",
-    },
-    {
-      label: t("Histori Chat"),
-      icon: Clock3,
-      current: view === "history" && filter !== "saved",
-      href: "/perwalian-mhs-ifa?view=history",
-    },
-    {
-      label: t("Chat Tersimpan"),
-      icon: Bookmark,
-      current: view === "history" && filter === "saved",
-      href: "/perwalian-mhs-ifa?view=history&filter=saved",
-    },
-    {
-      label: t("Kendala Kuliah"),
-      icon: AlertTriangle,
-      current: view === "issues",
-      href: "/perwalian-mhs-ifa?view=issues",
-    },
-    {
-      label: t("Panduan & FAQ"),
-      icon: CircleHelp,
-      current: view === "guide",
-      href: "/perwalian-mhs-ifa?view=guide",
-    },
-  ];
+  // Account-level views (settings/sessions) reuse the same generic account
+  // service dashboard-mahasiswa's own Pengaturan page calls — it's keyed by
+  // email/session, not by bimbingan status, so it works the same here.
+  let accountSettings: AccountSettings | null = null;
+  let activeSessions: ActiveSession[] | null = null;
+  if (view === "settings" || view === "sessions") {
+    const session = await getCurrentSession();
+    if (session) {
+      const identity = { email: session.user.email, sid: session.sid };
+      if (view === "settings") {
+        const result = await callUserAccount<AccountSettings>("/settings", { identity });
+        accountSettings = result.ok ? result.data : null;
+      } else {
+        const result = await callUserAccount<ActiveSession[]>("/sessions", { identity });
+        activeSessions = result.ok && Array.isArray(result.data) ? result.data : null;
+      }
+    }
+  }
+  const feedbackHistory = view === "report" ? await getMyFeedbackReports(user.email) : null;
+
+  const title =
+    view === "history"
+      ? filter === "saved"
+        ? t("Chat Tersimpan")
+        : t("Histori Chat")
+      : t(TITLES[view] ?? "Chatbot Perwalian");
+  const description =
+    view === "history"
+      ? filter === "saved"
+        ? t("Kelola percakapan penting yang telah kamu simpan agar mudah dibuka kembali.")
+        : t("Lihat percakapan sebelumnya, lanjutkan diskusi, atau simpan percakapan penting.")
+      : t(
+          DESCRIPTIONS[view] ??
+            "Tanya seputar KRS, jadwal, kurikulum, perwalian, dan informasi akademik lainnya.",
+        );
 
   return (
-    <div className={styles.dashboard}>
-      <aside className={styles.sidebar} aria-label={t("Menu perwalian")}>
-        <Link href="/" className={styles.brand} aria-label={t("Kembali ke situs utama")}>
-          <Image src="/images/logo.png" alt="IFA" width={965} height={400} priority />
-          <span>{t("Perwalian Mahasiswa")}</span>
-        </Link>
-
-        <div className={styles.studentCard}>
-          <span className={styles.avatar} aria-hidden="true">
-            <UserRound size={24} />
-          </span>
-          <span className={styles.studentCardText}>
-            <small>{t("Halo,")}</small>
-            <strong>{name}</strong>
-            <small>
-              {t("NIM")} {student.nim}
-            </small>
-          </span>
-          <ChevronRight size={17} aria-hidden="true" />
-        </div>
-
-        <nav className={styles.navigation} aria-label={t("Menu perwalian")}>
-          {navigation.map(({ label, icon: Icon, current, href }) =>
-            href ? (
-              <Link
-                key={label}
-                href={href}
-                className={`${styles.navItem} ${current ? styles.navCurrent : ""}`}
-                aria-current={current ? "page" : undefined}
-              >
-                <Icon size={20} aria-hidden="true" />
-                <span>{label}</span>
-              </Link>
-            ) : (
-              <span
-                key={label}
-                className={`${styles.navItem} ${styles.navUnavailable}`}
-                title={t("Segera hadir")}
-              >
-                <Icon size={20} aria-hidden="true" />
-                <span>{label}</span>
-              </span>
-            ),
-          )}
-        </nav>
-
-        <div className={styles.sidebarBottom}>
-          <div className={styles.helpCard}>
-            <span className={styles.helpIcon}>
-              <GraduationCap size={26} aria-hidden="true" />
-            </span>
+    <PerwalianShell
+      user={{ name, email: user.email, picture: user.picture, nim: student.nim }}
+      view={view}
+      filter={filter}
+    >
+      <div
+        className={`${styles.dashboard} ${view === "chat" ? styles.dashboardChat : ""} ${isAccountView ? styles.dashboardFull : ""}`}
+      >
+        <main
+          id="perwalian-chat"
+          className={`${styles.main} ${view === "chat" ? styles.mainChat : ""}`}
+        >
+          <header className={styles.topBar}>
             <div>
-              <strong>{t("Butuh bantuan?")}</strong>
-              <p>{t("Layanan konsultasi akan tersedia di halaman ini.")}</p>
-            </div>
-          </div>
-          <PerwalianLogout />
-        </div>
-      </aside>
-
-      <main id="perwalian-chat" className={styles.main}>
-        <header className={styles.topBar}>
-          <div>
-            <div className={styles.headingRow}>
-              <h1>
-                {view === "history"
-                  ? filter === "saved"
-                    ? t("Chat Tersimpan")
-                    : t("Histori Chat")
-                  : view === "issues"
-                    ? t("Kendala Kuliah")
-                    : view === "guide"
-                      ? t("Panduan & FAQ")
-                      : t("Chatbot Perwalian")}
-              </h1>
-              {view === "chat" && (
-                <span className={styles.approvedBadge}>
-                  <span />
-                  {t("Online")}
-                </span>
-              )}
-            </div>
-            <p>
-              {view === "history"
-                ? filter === "saved"
-                  ? t("Kelola percakapan penting yang telah kamu simpan agar mudah dibuka kembali.")
-                  : t(
-                      "Lihat percakapan sebelumnya, lanjutkan diskusi, atau simpan percakapan penting.",
-                    )
-                : view === "issues"
-                  ? t("Laporkan dan pantau permasalahan akademik atau perkuliahan Anda.")
-                  : view === "guide"
-                    ? t("Panduan layanan perwalian dan jawaban pertanyaan umum.")
-                    : t(
-                        "Tanya seputar KRS, jadwal, kurikulum, perwalian, dan informasi akademik lainnya.",
-                      )}
-            </p>
-          </div>
-          <div className={styles.topActions}>
-            {view === "issues" && <PerwalianIssueDialog />}
-            <LocaleSwitcher className={styles.localeSwitcher} />
-            <span
-              className={styles.iconButton}
-              title={t("Notifikasi belum tersedia")}
-              aria-hidden="true"
-            >
-              <Bell size={20} />
-            </span>
-            <span className={styles.mobileLogout}>
-              <PerwalianLogout />
-            </span>
-          </div>
-        </header>
-
-        {view === "history" ? (
-          <PerwalianHistoryPanel accountId={chatAccountId} filter={filter} />
-        ) : view === "issues" ? (
-          <IssuesPanel filter={filter} t={t} />
-        ) : view === "guide" ? (
-          <GuidePanel filter={filter} guideId={guideId} t={t} />
-        ) : (
-          <section className={styles.chatPanel} aria-label={t("Area chatbot perwalian")}>
-            <div className={styles.welcome}>
-              <div className={styles.robotFrame}>
-                <Image
-                  src="/images/perwalian-chatbot-hero.png"
-                  alt={t("Asisten chatbot perwalian")}
-                  fill
-                  sizes="(max-width: 540px) 112px, (max-width: 900px) 150px, 205px"
-                  className={styles.robotImage}
-                  priority
-                />
+              <div className={styles.headingRow}>
+                <h1>{title}</h1>
+                {view === "chat" && (
+                  <span className={styles.approvedBadge}>
+                    <span />
+                    {t("Online")}
+                  </span>
+                )}
               </div>
-              <div className={styles.welcomeBubble}>
-                <h2>{t("Halo, {name}!", { name: firstName })} 👋</h2>
-                <p>
-                  {t(
-                    "Saya chatbot perwalian IFA. Saya siap membantu kamu dengan pertanyaan seputar perkuliahan, perwalian, dan konsultasi akademik. Ada yang bisa saya bantu?",
-                  )}
-                </p>
-              </div>
+              <p>{description}</p>
+            </div>
+            <div className={styles.topActions}>{view === "issues" && <PerwalianIssueDialog />}</div>
+          </header>
+
+          {view === "history" ? (
+            <PerwalianHistoryPanel accountId={chatAccountId} filter={filter} />
+          ) : view === "issues" ? (
+            <IssuesPanel filter={filter} t={t} />
+          ) : view === "guide" ? (
+            <GuidePanel filter={filter} guideId={guideId} t={t} />
+          ) : view === "report" ? (
+            <ReportPanel history={feedbackHistory ?? []} t={t} />
+          ) : view === "profile" ? (
+            <ProfilePanel student={student} name={name} email={user.email} t={t} />
+          ) : view === "settings" ? (
+            <SettingsPanel settings={accountSettings} t={t} />
+          ) : view === "sessions" ? (
+            <SessionsPanel sessions={activeSessions} locale={locale} t={t} />
+          ) : (
+            <section className={styles.chatPanel} aria-label={t("Area chatbot perwalian")}>
+              <PerwalianChatPanel
+                accountId={chatAccountId}
+                userName={name}
+                userPicture={user.picture}
+              />
+            </section>
+          )}
+        </main>
+
+        {!isAccountView && (
+          <aside className={styles.rightRail} aria-label={t("Ringkasan perwalian")}>
+            <div className={styles.semesterCard}>
+              <CalendarDays size={20} aria-hidden="true" />
+              <span>
+                <small>{t("Semester aktif")}</small>
+                <strong>{t("Data belum tersedia")}</strong>
+              </span>
             </div>
 
-            <h2 className={styles.sectionLabel}>{t("Pilih layanan chatbot:")}</h2>
-            <div className={styles.quickActions}>
-              <a href="#perwalian-composer" className={styles.quickActionLink}>
-                <QuickAction
-                  icon={MessageCircle}
-                  tone="mint"
-                  title={t("Mulai chat baru")}
-                  subtitle={t("Tanya apa saja")}
-                />
-              </a>
-              <Link href="/perwalian-mhs-ifa?view=history" className={styles.quickActionLink}>
-                <QuickAction
-                  icon={Clock3}
-                  tone="violet"
-                  title={t("Lihat histori")}
-                  subtitle={t("Chat sebelumnya")}
-                />
-              </Link>
-              <Link
-                href="/perwalian-mhs-ifa?view=history&filter=saved"
-                className={styles.quickActionLink}
-              >
-                <QuickAction
-                  icon={Bookmark}
-                  tone="blue"
-                  title={t("Buka chat tersimpan")}
-                  subtitle={t("Lihat percakapan")}
-                />
-              </Link>
-              <Link href="/perwalian-mhs-ifa?view=issues" className={styles.quickActionLink}>
-                <QuickAction
-                  icon={AlertTriangle}
-                  tone="peach"
-                  title={t("Laporkan kendala")}
-                  subtitle={t("Sampaikan masalah")}
-                />
-              </Link>
-            </div>
-
-            <PerwalianChatPanel
-              accountId={chatAccountId}
-              userName={name}
-              userPicture={user.picture}
-            />
-          </section>
+            {view === "history" ? (
+              <PerwalianHistoryDetails accountId={chatAccountId} savedOnly={filter === "saved"} />
+            ) : view === "issues" ? (
+              <IssueDetails t={t} />
+            ) : view === "guide" ? (
+              <GuideDetails guideId={guideId} t={t} />
+            ) : view === "chat" ? (
+              <PerwalianChatTools accountId={chatAccountId} />
+            ) : null}
+          </aside>
         )}
-      </main>
-
-      <aside className={styles.rightRail} aria-label={t("Ringkasan perwalian")}>
-        <div className={styles.semesterCard}>
-          <CalendarDays size={20} aria-hidden="true" />
-          <span>
-            <small>{t("Semester aktif")}</small>
-            <strong>{t("Data belum tersedia")}</strong>
-          </span>
-        </div>
-
-        {view === "history" ? (
-          <PerwalianHistoryDetails accountId={chatAccountId} savedOnly={filter === "saved"} />
-        ) : view === "issues" ? (
-          <IssueDetails t={t} />
-        ) : view === "guide" ? (
-          <GuideDetails guideId={guideId} t={t} />
-        ) : (
-          <PerwalianChatTools accountId={chatAccountId} />
-        )}
-      </aside>
-    </div>
+      </div>
+    </PerwalianShell>
   );
 }
 
@@ -410,32 +331,334 @@ function IssueDetails({ t }: { t: TFunction }) {
   );
 }
 
-type IconType = typeof MessageCircle;
+const REPORT_TIPS = [
+  msg("Gunakan deskripsi yang jelas dan lengkap."),
+  msg("Sertakan tangkapan layar (screenshot) jika ada."),
+  msg("Jangan mencantumkan data sensitif (password, NIM orang lain, dll)."),
+  msg("Laporan kamu akan diproses secepatnya."),
+];
+const REPORT_ADMIN_EMAIL = "firman.ashari@if.itera.ac.id";
 
-function QuickAction({
+function ReportStatCard({
   icon: Icon,
-  tone,
-  title,
-  subtitle,
+  label,
+  value,
+  caption,
+  accent,
 }: {
   icon: IconType;
-  tone: "mint" | "violet" | "blue" | "peach";
-  title: string;
-  subtitle: string;
+  label: string;
+  value: string;
+  caption: string;
+  accent: string;
 }) {
   return (
-    <div className={`${styles.quickAction} ${styles[tone]}`}>
-      <span className={styles.quickIcon} aria-hidden="true">
-        <Icon size={22} />
+    <div className="flex items-start gap-4 rounded-2xl border border-border bg-background p-5 shadow-sm">
+      <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${accent}`}>
+        <Icon className="h-5 w-5" />
       </span>
-      <span>
-        <strong>{title}</strong>
-        <small>{subtitle}</small>
-      </span>
-      <ChevronRight className={styles.quickActionArrow} size={15} aria-hidden="true" />
+      <div>
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className="mt-0.5 text-xl font-semibold text-foreground">{value}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{caption}</p>
+      </div>
     </div>
   );
 }
+
+/** Same shape as dashboard-mahasiswa's own Lapor page (stat cards, form,
+ * history, tips sidebar) — reusing its LaporForm/FeedbackHistoryTable
+ * directly, since feedback reports were already account-generic, not
+ * thesis-specific. */
+function ReportPanel({ history, t }: { history: MyFeedbackReport[]; t: TFunction }) {
+  const selesaiCount = history.filter((item) => item.status === "Selesai").length;
+  const ditinjauCount = history.filter((item) => item.status === "Ditinjau").length;
+  const baruCount = history.filter((item) => item.status === "Baru").length;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="grid gap-4 sm:grid-cols-4">
+        <ReportStatCard
+          icon={MessageCircle}
+          label={t("Total Laporan")}
+          value={`${history.length}`}
+          caption={t("dari awal penggunaan")}
+          accent="bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400"
+        />
+        <ReportStatCard
+          icon={CheckCircle2}
+          label={t("Selesai")}
+          value={`${selesaiCount}`}
+          caption={t("laporan")}
+          accent="bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400"
+        />
+        <ReportStatCard
+          icon={Clock}
+          label={t("Ditinjau")}
+          value={`${ditinjauCount}`}
+          caption={t("laporan")}
+          accent="bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400"
+        />
+        <ReportStatCard
+          icon={AlertCircle}
+          label={t("Baru")}
+          value={`${baruCount}`}
+          caption={t("laporan")}
+          accent="bg-red-100 text-red-600 dark:bg-red-950 dark:text-red-400"
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
+        <div className="flex flex-col gap-6">
+          <div>
+            <h2 className="mb-1 font-heading text-lg text-foreground">{t("Buat Laporan Baru")}</h2>
+            <p className="mb-3 text-sm text-muted-foreground">
+              {t("Sampaikan saran, masukan, atau laporkan bug/kendala yang kamu temui.")}
+            </p>
+            <LaporForm />
+          </div>
+
+          <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+            <h2 className="flex items-center gap-2 font-heading text-lg text-foreground">
+              <Clock className="h-4 w-4 text-primary" />
+              {t("Riwayat Laporan")}
+            </h2>
+            <FeedbackHistoryTable items={history} />
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-6">
+          <div className="rounded-2xl border border-blue-300/50 bg-blue-50 p-5 dark:border-blue-800 dark:bg-blue-950/20">
+            <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
+              <Info className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+              {t("Informasi Penting")}
+            </h2>
+            <ul className="flex flex-col gap-2.5 text-xs text-foreground">
+              {REPORT_TIPS.map((tip) => (
+                <li key={tip} className="flex items-start gap-2">
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
+                  {t(tip)}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="rounded-2xl border border-emerald-300/50 bg-emerald-50 p-5 dark:border-emerald-800 dark:bg-emerald-950/20">
+            <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground">
+              <Headphones className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              {t("Butuh Bantuan Cepat?")}
+            </h2>
+            <p className="mb-3 text-xs text-muted-foreground">
+              {t("Untuk kendala mendesak, kamu juga bisa menghubungi admin lewat email.")}
+            </p>
+            <a
+              href={`mailto:${REPORT_ADMIN_EMAIL}`}
+              className="inline-flex items-center gap-2 rounded-lg border border-emerald-300/60 bg-background px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
+            >
+              <Mail className="h-3.5 w-3.5" />
+              {REPORT_ADMIN_EMAIL}
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function initials(value: string) {
+  return value
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
+}
+
+/** Perwalian's own take on "Profil" — a bimbingan/thesis student's profile
+ * page shows thesis-specific fields (judul skripsi, dosen pembimbing, …)
+ * and lets the student edit some of them; a Perwalian account has neither —
+ * just NIM/angkatan/SKS handed down from the allow-list approval, so this is
+ * a read-only info card instead. */
+function ProfilePanel({
+  student,
+  name,
+  email,
+  t,
+}: {
+  student: Student;
+  name: string;
+  email: string;
+  t: TFunction;
+}) {
+  const rows: { icon: IconType; label: string; value: string }[] = [
+    { icon: ClipboardList, label: t("NIM"), value: student.nim },
+    { icon: Mail, label: t("Email"), value: email },
+    { icon: GraduationCap, label: t("Angkatan"), value: String(student.angkatan) },
+    {
+      icon: CalendarDays,
+      label: t("Beban SKS"),
+      value: student.sks !== null ? t("{sks} SKS", { sks: student.sks }) : t("Belum tersedia"),
+    },
+  ];
+
+  return (
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-background p-6 shadow-sm">
+          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-muted text-lg font-semibold text-foreground">
+            {initials(name) || "?"}
+          </span>
+          <div>
+            <h2 className="font-heading text-xl text-foreground">{name}</h2>
+            <p className="text-sm text-muted-foreground">
+              {t("NIM")} {student.nim}
+            </p>
+          </div>
+        </div>
+
+        <SettingsCard
+          icon={UserRound}
+          title={t("Informasi Profil")}
+          description={t("Data akun perwalian kamu.")}
+        >
+          {rows.map((row) => (
+            <SettingsRow
+              key={row.label}
+              icon={row.icon}
+              title={row.label}
+              description=""
+              trailing={<span className="text-sm font-semibold text-foreground">{row.value}</span>}
+            />
+          ))}
+        </SettingsCard>
+      </div>
+
+      <div className="rounded-2xl border border-blue-300/50 bg-blue-50 p-5 dark:border-blue-800 dark:bg-blue-950/20">
+        <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
+          <Info className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+          {t("Informasi Profil")}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {t(
+            "Data ini dikelola oleh admin perwalian dan diambil dari data pengajuan yang disetujui. Jika ada kesalahan, hubungi admin.",
+          )}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function SettingsPanel({ settings, t }: { settings: AccountSettings | null; t: TFunction }) {
+  if (!settings) {
+    return (
+      <section className={styles.infoCard}>
+        <p>{t("Pengaturan belum bisa dimuat. Coba muat ulang halaman.")}</p>
+      </section>
+    );
+  }
+  return (
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_340px]">
+      <SettingsCard
+        icon={Lock}
+        title={t("Akun & Keamanan")}
+        description={t("Kelola keamanan akun dan akses login kamu.")}
+      >
+        <SettingsRow
+          icon={Mail}
+          title={t("Verifikasi Email")}
+          description={t("Email dari akun Google yang kamu pakai login.")}
+          trailing={
+            <SettingsBadge tone={settings.emailVerified ? "success" : "muted"}>
+              {settings.emailVerified ? t("Terverifikasi") : t("Belum terverifikasi")}
+            </SettingsBadge>
+          }
+        />
+        <MfaSettings initial={settings.mfa} />
+        <SettingsRow
+          icon={UserRound}
+          title={t("Sesi Login Aktif")}
+          description={t("Lihat dan kelola perangkat yang sedang login.")}
+          href="/perwalian-mhs-ifa?view=sessions"
+          chevron
+          trailing={
+            <span className="text-xs text-muted-foreground">
+              {t("{count} aktif", { count: settings.activeSessionCount })}
+            </span>
+          }
+        />
+      </SettingsCard>
+
+      <SettingsCard
+        icon={CalendarDays}
+        title={t("Preferensi Aplikasi")}
+        description={t("Atur tampilan sesuai kebutuhan.")}
+      >
+        <ThemePreference />
+        <LanguagePreference />
+      </SettingsCard>
+
+      <aside className="flex flex-col gap-6 xl:col-start-3 xl:row-span-2 xl:row-start-1">
+        <div className="rounded-2xl border border-blue-300/50 bg-blue-50 p-5 dark:border-blue-800 dark:bg-blue-950/20">
+          <h2 className="mb-3 flex items-center gap-2 font-heading text-lg text-foreground">
+            <Info className="h-5 w-5 text-blue-600 dark:text-blue-400" aria-hidden />
+            {t("Informasi Pengaturan")}
+          </h2>
+          <p className="mb-3 text-sm text-muted-foreground">
+            {t(
+              "Pengaturan di halaman ini hanya berlaku untuk preferensi akun kamu sebagai pengguna.",
+            )}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {t(
+              "Data perwalian seperti NIM, angkatan, dan beban SKS tetap dikelola oleh admin perwalian.",
+            )}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-emerald-300/50 bg-emerald-50 p-5 dark:border-emerald-800 dark:bg-emerald-950/20">
+          <h2 className="mb-3 flex items-center gap-2 font-heading text-lg text-foreground">
+            <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400" aria-hidden />
+            {t("Tips Keamanan Akun")}
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {t(
+              "Aktifkan Multi-Factor Authentication (MFA) untuk keamanan akun yang lebih baik. Selalu pastikan email kamu tetap aktif agar tidak ketinggalan informasi penting.",
+            )}
+          </p>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function SessionsPanel({
+  sessions,
+  locale,
+  t,
+}: {
+  sessions: ActiveSession[] | null;
+  locale: Locale;
+  t: TFunction;
+}) {
+  if (!sessions) {
+    return (
+      <section className={styles.infoCard}>
+        <p>{t("Gagal memuat daftar sesi. Coba muat ulang halaman.")}</p>
+      </section>
+    );
+  }
+  return (
+    <SessionsList
+      sessions={sessions.map((item) => ({
+        ...item,
+        createdLabel: formatDateTime(locale, item.createdAt),
+        lastSeenLabel: formatDateTime(locale, item.lastSeenAt),
+      }))}
+    />
+  );
+}
+
+type IconType = typeof MessageCircle;
 
 type GuideEntry = {
   id: string;

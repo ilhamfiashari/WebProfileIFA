@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
@@ -23,6 +24,7 @@ type CurrentUser = {
   picture?: string;
   canDownloadMaterials: boolean;
   isThesisStudent: boolean;
+  isPerwalianStudent: boolean;
   isSiteOwner: boolean;
 } | null;
 
@@ -82,12 +84,21 @@ export function UserAuthMenu() {
     );
   }
 
+  // Each account can hold both a bimbingan (thesis) and a Perwalian (advising
+  // chatbot) seat at once — rather than two competing pill buttons, a
+  // student with both gets one "Dashboard" pill that opens a picker.
+  const dashboardLinks = [
+    user.isThesisStudent && { href: "/dashboard-mahasiswa", label: t("Dashboard Mahasiswa") },
+    user.isPerwalianStudent && { href: "/perwalian-mhs-ifa", label: t("Dashboard Chatbot") },
+  ].filter((link): link is { href: string; label: string } => Boolean(link));
+
   return (
     <div className="flex items-center gap-2">
-      {/* Standalone button only on md+: on mobile it collides with the
+      {/* Standalone button(s) only on md+: on mobile they collide with the
           hamburger's "Menu" label in the same fixed-height header row, so
-          it moves inside the dropdown below instead. Only shown to emails
-          actually registered as a bimbingan student. */}
+          they move inside the dropdown below instead. Only shown to emails
+          actually registered as a bimbingan student and/or approved Perwalian
+          user. */}
       {user.isSiteOwner && (
         <Link
           href="/admin-ifa"
@@ -99,16 +110,39 @@ export function UserAuthMenu() {
           {t("Dashboard Admin")}
         </Link>
       )}
-      {user.isThesisStudent && (
+      {dashboardLinks.length === 1 && (
         <Link
-          href="/dashboard-mahasiswa"
+          href={dashboardLinks[0].href}
           className={cn(
             buttonVariants({ variant: "outline", size: "sm" }),
             "hidden rounded-lg md:inline-flex",
           )}
         >
-          {t("Dashboard Mahasiswa")}
+          {dashboardLinks[0].label}
         </Link>
+      )}
+      {dashboardLinks.length > 1 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "hidden gap-1 rounded-lg md:inline-flex",
+              )}
+            >
+              {t("Dashboard")}
+              <ChevronDown className="h-3.5 w-3.5" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {dashboardLinks.map((link) => (
+              <DropdownMenuItem key={link.href} asChild>
+                <Link href={link.href}>{link.label}</Link>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -138,11 +172,11 @@ export function UserAuthMenu() {
               <Link href="/admin-ifa">{t("Dashboard Admin")}</Link>
             </DropdownMenuItem>
           )}
-          {user.isThesisStudent && (
-            <DropdownMenuItem asChild className="md:hidden">
-              <Link href="/dashboard-mahasiswa">{t("Dashboard Mahasiswa")}</Link>
+          {dashboardLinks.map((link) => (
+            <DropdownMenuItem key={link.href} asChild className="md:hidden">
+              <Link href={link.href}>{link.label}</Link>
             </DropdownMenuItem>
-          )}
+          ))}
           <DropdownMenuItem onSelect={handleLogout} disabled={loggingOut}>
             {loggingOut ? t("Logging out...") : t("Logout")}
           </DropdownMenuItem>

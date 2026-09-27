@@ -2,14 +2,10 @@
 
 import { useT } from "@/i18n/client";
 import {
-  AlertTriangle,
-  BookOpen,
   Bookmark,
   Bot,
-  CalendarDays,
   Check,
   Copy,
-  GraduationCap,
   LockKeyhole,
   MessageSquare,
   Paperclip,
@@ -17,28 +13,47 @@ import {
   Plus,
   Search,
   Send,
+  Sparkles,
   ThumbsDown,
   ThumbsUp,
+  Trash2,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import ReactMarkdown, { type Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
 import styles from "./PerwalianDashboard.module.css";
 import {
   CHAT_STORAGE_EVENT,
   type ChatMessage,
-  type ChatTopicSettings,
-  TOPIC_STORAGE_EVENT,
   createConversation,
-  readChatTopicSettings,
   readConversation,
   readConversations,
+  removeConversation,
   renameConversation,
   selectConversation,
-  writeChatTopicSettings,
   writeConversation,
 } from "./perwalianChatStorage";
 
-const EMPTY_TOPIC_SETTINGS: ChatTopicSettings = { names: {}, custom: [] };
+// Assistant answers are Markdown (the system prompt now asks the model — and
+// Mode 1's own citation dump doubles as — bullet lists, tables, and **bold**
+// key points instead of an unbroken wall of text). Only `table` needs a
+// custom renderer, to keep a wide table scrollable inside the narrow bubble
+// instead of blowing out the layout; everything else is styled by the
+// `.bubbleAssistant …` descendant rules in PerwalianDashboard.module.css.
+// External links open in a new tab since the bubble itself isn't navigable.
+const markdownComponents: Components = {
+  table: ({ children }) => (
+    <div className={styles.bubbleTableWrap}>
+      <table className={styles.bubbleTable}>{children}</table>
+    </div>
+  ),
+  a: ({ children, href }) => (
+    <a href={href} target="_blank" rel="noreferrer noopener">
+      {children}
+    </a>
+  ),
+};
 
 function formatTime(at: number) {
   return new Date(at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
@@ -101,17 +116,18 @@ export function PerwalianChatPanel({
   const [saved, setSaved] = useState(false);
   const [historyReady, setHistoryReady] = useState(false);
   const [topicQuery, setTopicQuery] = useState("");
-  const [topicSettings, setTopicSettings] = useState<ChatTopicSettings>(EMPTY_TOPIC_SETTINGS);
   const [conversationName, setConversationName] = useState("");
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [conversations, setConversations] = useState(
     () => [] as ReturnType<typeof readConversations>,
   );
-  const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
   const [editingTopicId, setEditingTopicId] = useState<string | null>(null);
   const [draftTopicName, setDraftTopicName] = useState("");
+  const [aiAvailable, setAiAvailable] = useState(false);
+  const [preferredMode, setPreferredMode] = useState<"llm" | "search">("llm");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const conversationIdRef = useRef<string | null>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const conversation = readConversation(accountId);
@@ -123,6 +139,24 @@ export function PerwalianChatPanel({
     setConversations(readConversations(accountId));
     setHistoryReady(true);
   }, [accountId]);
+
+  // Whether the AI-vs-search-only toggle has anything to offer — the admin
+  // may have Mode 2 off entirely, in which case there's no real choice and
+  // the toggle stays hidden rather than offering a button that does nothing.
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/perwalian/mode", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : { aiAvailable: false }))
+      .then((data: { aiAvailable?: boolean }) => {
+        if (!cancelled) setAiAvailable(Boolean(data.aiAvailable));
+      })
+      .catch(() => {
+        if (!cancelled) setAiAvailable(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const syncConversation = () => {
@@ -147,17 +181,6 @@ export function PerwalianChatPanel({
   }, [accountId]);
 
   useEffect(() => {
-    const syncTopics = () => setTopicSettings(readChatTopicSettings(accountId));
-    syncTopics();
-    window.addEventListener(TOPIC_STORAGE_EVENT, syncTopics);
-    window.addEventListener("storage", syncTopics);
-    return () => {
-      window.removeEventListener(TOPIC_STORAGE_EVENT, syncTopics);
-      window.removeEventListener("storage", syncTopics);
-    };
-  }, [accountId]);
-
-  useEffect(() => {
     if (!historyReady) return;
     const stored = writeConversation(accountId, messages, saved, conversationId, t("Chat"));
     if (stored && !conversationId) {
@@ -167,6 +190,17 @@ export function PerwalianChatPanel({
     }
     setConversations(readConversations(accountId));
   }, [accountId, conversationId, historyReady, messages, saved, t]);
+
+  // Jump straight to the newest message (question, answer, or the "typing…"
+  // indicator) — this is the only part of the dashboard that scrolls, so a
+  // fresh exchange should land in view without the visitor scrolling for it.
+  // Older messages are still reachable by scrolling this box up manually.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: messages/sending are only re-run triggers, not read in the body
+  useEffect(() => {
+    const el = messagesRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+  }, [messages, sending]);
 
   const send = async () => {
     const trimmed = question.trim();
@@ -181,7 +215,10 @@ export function PerwalianChatPanel({
       const res = await fetch("/api/perwalian/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: trimmed }),
+        body: JSON.stringify({
+          question: trimmed,
+          ...(aiAvailable ? { preferredMode } : {}),
+        }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
@@ -229,58 +266,17 @@ export function PerwalianChatPanel({
     t("Jadwal perwalian semester ini?"),
     t("Bagaimana jika mata kuliah bentrok?"),
   ];
-  const builtInTopics = [
-    {
-      id: "krs",
-      conversationId: undefined,
-      title: topicSettings.names.krs || t("Pengisian KRS"),
-      category: t("KRS"),
-      question: t("Cara mengisi KRS bagaimana?"),
-      icon: BookOpen,
+  const topics = conversations
+    .filter((conversation) => conversation.id !== conversationId)
+    .map((conversation) => ({
+      id: `conversation:${conversation.id}`,
+      conversationId: conversation.id,
+      title: conversation.title,
+      category: t("Percakapan sebelumnya"),
+      question: "",
+      icon: MessageSquare,
       tone: styles.chatTopicBlue,
-    },
-    {
-      id: "schedule",
-      conversationId: undefined,
-      title: topicSettings.names.schedule || t("Jadwal Perwalian"),
-      category: t("Jadwal"),
-      question: t("Jadwal perwalian semester ini?"),
-      icon: CalendarDays,
-      tone: styles.chatTopicViolet,
-    },
-    {
-      id: "courses",
-      conversationId: undefined,
-      title: topicSettings.names.courses || t("Mata Kuliah Pilihan"),
-      category: t("Akademik"),
-      question: t("Syarat pengambilan mata kuliah?"),
-      icon: GraduationCap,
-      tone: styles.chatTopicMint,
-    },
-    {
-      id: "conflict",
-      conversationId: undefined,
-      title: topicSettings.names.conflict || t("Bentrok Jadwal"),
-      category: t("Kendala"),
-      question: t("Bagaimana jika mata kuliah bentrok?"),
-      icon: AlertTriangle,
-      tone: styles.chatTopicPeach,
-    },
-  ];
-  const topics = [
-    ...builtInTopics,
-    ...conversations
-      .filter((conversation) => conversation.id !== conversationId)
-      .map((conversation) => ({
-        id: `conversation:${conversation.id}`,
-        conversationId: conversation.id,
-        title: conversation.title,
-        category: t("Percakapan sebelumnya"),
-        question: "",
-        icon: MessageSquare,
-        tone: styles.chatTopicBlue,
-      })),
-  ];
+    }));
   const filteredTopics = topics.filter((topic) =>
     `${topic.title} ${topic.category} ${topic.question}`
       .toLocaleLowerCase()
@@ -308,33 +304,23 @@ export function PerwalianChatPanel({
       const id = editingTopicId.slice("conversation:".length);
       renameConversation(accountId, title, id);
       setConversations(readConversations(accountId));
-    } else {
-      if (editingTopicId === "new") {
-        const conversation = createConversation(accountId, title);
-        if (!conversation) return;
-        setHistoryReady(false);
-        setConversationId(conversation.id);
-        conversationIdRef.current = conversation.id;
-        setConversationName(conversation.title);
-        setMessages([]);
-        setSaved(false);
-        setError("");
-        setQuestion("");
-        setConversations(readConversations(accountId));
-        setSelectedTopicId(null);
-        setTopicQuery("");
-        window.requestAnimationFrame(() => {
-          setHistoryReady(true);
-          textareaRef.current?.focus();
-        });
-      } else {
-        const next = {
-          ...topicSettings,
-          names: { ...topicSettings.names, [editingTopicId]: title },
-        };
-        setTopicSettings(next);
-        writeChatTopicSettings(accountId, next);
-      }
+    } else if (editingTopicId === "new") {
+      const conversation = createConversation(accountId, title);
+      if (!conversation) return;
+      setHistoryReady(false);
+      setConversationId(conversation.id);
+      conversationIdRef.current = conversation.id;
+      setConversationName(conversation.title);
+      setMessages([]);
+      setSaved(false);
+      setError("");
+      setQuestion("");
+      setConversations(readConversations(accountId));
+      setTopicQuery("");
+      window.requestAnimationFrame(() => {
+        setHistoryReady(true);
+        textareaRef.current?.focus();
+      });
     }
     cancelRename();
   };
@@ -350,12 +336,27 @@ export function PerwalianChatPanel({
     setSaved(conversation.saved);
     setQuestion("");
     setError("");
-    setSelectedTopicId(null);
     setConversations(readConversations(accountId));
     window.requestAnimationFrame(() => {
       setHistoryReady(true);
       document.getElementById("perwalian-composer")?.focus();
     });
+  };
+
+  // The storage-change listener registered above (syncConversation) already
+  // reacts to this — it re-reads the conversation list and, if the deleted
+  // conversation was the active one, loads whatever removeConversation
+  // promoted next (or clears to a blank conversation). No manual state
+  // juggling needed here beyond firing the storage write itself.
+  const deleteConversation = (id: string, title: string) => {
+    if (
+      !window.confirm(
+        t('Hapus percakapan "{title}"? Riwayat chat ini akan hilang permanen.', { title }),
+      )
+    ) {
+      return;
+    }
+    removeConversation(accountId, id);
   };
 
   const onTopicNameKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -480,15 +481,26 @@ export function PerwalianChatPanel({
                 </button>
               </span>
             ) : (
-              <button
-                type="button"
-                className={styles.chatTopicRename}
-                onClick={() => beginRename("active", conversationTitle)}
-                aria-label={t("Ubah nama topik {name}", { name: conversationTitle })}
-                title={t("Ubah nama topik")}
-              >
-                <Pencil size={15} aria-hidden="true" />
-              </button>
+              <span className={styles.chatTopicItemActions}>
+                <button
+                  type="button"
+                  className={styles.chatTopicRename}
+                  onClick={() => beginRename("active", conversationTitle)}
+                  aria-label={t("Ubah nama topik {name}", { name: conversationTitle })}
+                  title={t("Ubah nama topik")}
+                >
+                  <Pencil size={15} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className={styles.chatTopicDelete}
+                  onClick={() => deleteConversation(conversationId, conversationTitle)}
+                  aria-label={t("Hapus topik {name}", { name: conversationTitle })}
+                  title={t("Hapus topik")}
+                >
+                  <Trash2 size={15} aria-hidden="true" />
+                </button>
+              </span>
             )}
           </div>
         )}
@@ -497,10 +509,7 @@ export function PerwalianChatPanel({
             filteredTopics.map((topic) => {
               const Icon = topic.icon;
               return (
-                <div
-                  key={topic.id}
-                  className={`${styles.chatTopicItem} ${selectedTopicId === topic.id ? styles.chatTopicItemSelected : ""}`}
-                >
+                <div key={topic.id} className={styles.chatTopicItem}>
                   {editingTopicId === topic.id ? (
                     <div className={styles.chatTopicSelect}>
                       <span className={`${styles.chatTopicIcon} ${topic.tone}`} aria-hidden="true">
@@ -523,15 +532,7 @@ export function PerwalianChatPanel({
                     <button
                       type="button"
                       className={styles.chatTopicSelect}
-                      onClick={() => {
-                        if (topic.conversationId) {
-                          openConversation(topic.conversationId);
-                          return;
-                        }
-                        setSelectedTopicId(topic.id);
-                        setQuestion(topic.question);
-                        textareaRef.current?.focus();
-                      }}
+                      onClick={() => openConversation(topic.conversationId)}
                       disabled={sending}
                     >
                       <span className={`${styles.chatTopicIcon} ${topic.tone}`} aria-hidden="true">
@@ -540,7 +541,6 @@ export function PerwalianChatPanel({
                       <span className={styles.chatTopicItemText}>
                         <strong>{topic.title}</strong>
                         <small>{topic.category}</small>
-                        {topic.question ? <span>{topic.question}</span> : null}
                       </span>
                     </button>
                   )}
@@ -565,15 +565,26 @@ export function PerwalianChatPanel({
                       </button>
                     </span>
                   ) : (
-                    <button
-                      type="button"
-                      className={styles.chatTopicRename}
-                      onClick={() => beginRename(topic.id, topic.title)}
-                      aria-label={t("Ubah nama topik {name}", { name: topic.title })}
-                      title={t("Ubah nama topik")}
-                    >
-                      <Pencil size={15} aria-hidden="true" />
-                    </button>
+                    <span className={styles.chatTopicItemActions}>
+                      <button
+                        type="button"
+                        className={styles.chatTopicRename}
+                        onClick={() => beginRename(topic.id, topic.title)}
+                        aria-label={t("Ubah nama topik {name}", { name: topic.title })}
+                        title={t("Ubah nama topik")}
+                      >
+                        <Pencil size={15} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.chatTopicDelete}
+                        onClick={() => deleteConversation(topic.conversationId, topic.title)}
+                        aria-label={t("Hapus topik {name}", { name: topic.title })}
+                        title={t("Hapus topik")}
+                      >
+                        <Trash2 size={15} aria-hidden="true" />
+                      </button>
+                    </span>
                   )}
                 </div>
               );
@@ -624,7 +635,7 @@ export function PerwalianChatPanel({
             </p>
           </div>
         ) : (
-          <div className={styles.chatMessages}>
+          <div ref={messagesRef} className={styles.chatMessages}>
             {messages.map((message, index) => {
               const isUser = message.role === "user";
               return (
@@ -659,7 +670,13 @@ export function PerwalianChatPanel({
                           {message.mode === "llm" ? t("Jawaban AI") : t("Kutipan Dokumen")}
                         </span>
                       )}
-                      <p>{message.content}</p>
+                      {isUser ? (
+                        <p>{message.content}</p>
+                      ) : (
+                        <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+                          {message.content}
+                        </ReactMarkdown>
+                      )}
                       {!isUser && message.sources.length > 0 && (
                         <div className={styles.bubbleSources}>
                           {message.sources.map((source, sourceIndex) => (
@@ -716,6 +733,31 @@ export function PerwalianChatPanel({
         )}
 
         <div className={styles.composerArea}>
+          {/* Only shown when the admin actually has AI mode configured —
+           * otherwise there's no real choice to offer, just a button that
+           * would silently do nothing. */}
+          {aiAvailable && (
+            <div className={styles.modeToggle} aria-label={t("Mode jawaban")}>
+              <button
+                type="button"
+                aria-pressed={preferredMode === "llm"}
+                className={`${styles.modeToggleButton} ${preferredMode === "llm" ? styles.modeToggleActive : ""}`}
+                onClick={() => setPreferredMode("llm")}
+              >
+                <Sparkles size={13} aria-hidden="true" />
+                {t("Jawaban AI")}
+              </button>
+              <button
+                type="button"
+                aria-pressed={preferredMode === "search"}
+                className={`${styles.modeToggleButton} ${preferredMode === "search" ? styles.modeToggleActive : ""}`}
+                onClick={() => setPreferredMode("search")}
+              >
+                <Search size={13} aria-hidden="true" />
+                {t("Kutipan Dokumen")}
+              </button>
+            </div>
+          )}
           <form
             className={styles.composerForm}
             onSubmit={(event) => {

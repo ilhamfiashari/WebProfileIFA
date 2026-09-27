@@ -6,6 +6,23 @@ export const PERWALIAN: Record<string, string> = {
   "Menu perwalian": "Advising menu",
   "Halo,": "Hello,",
   "Halo, {name}!": "Hello, {name}!",
+  "Profil Mahasiswa": "Student Profile",
+  "Lihat data akun perwalian kamu — email, NIM, angkatan, dan beban SKS.":
+    "See your advising account details — email, student ID, cohort year, and credit load.",
+  "Atur keamanan akun (MFA, sesi login) dan preferensi tampilan.":
+    "Manage account security (MFA, login sessions) and display preferences.",
+  "Atur tampilan sesuai kebutuhan.": "Adjust the display to your liking.",
+  "Beban SKS": "Credit Load",
+  "Belum tersedia": "Not available yet",
+  "Jangan mencantumkan data sensitif (password, NIM orang lain, dll).":
+    "Don't include sensitive data (passwords, other students' IDs, etc.).",
+  "Data akun perwalian kamu.": "Your advising account details.",
+  "Data ini dikelola oleh admin perwalian dan diambil dari data pengajuan yang disetujui. Jika ada kesalahan, hubungi admin.":
+    "This data is managed by the advising admin and comes from your approved application. Contact the admin if anything is wrong.",
+  "Data perwalian seperti NIM, angkatan, dan beban SKS tetap dikelola oleh admin perwalian.":
+    "Advising data such as student ID, cohort year, and credit load is still managed by the advising admin.",
+  "Aktifkan Multi-Factor Authentication (MFA) untuk keamanan akun yang lebih baik. Selalu pastikan email kamu tetap aktif agar tidak ketinggalan informasi penting.":
+    "Turn on Multi-Factor Authentication (MFA) for better account security. Make sure your email stays active so you don't miss anything important.",
   NIM: "Student ID",
   KRS: "KRS",
   "Histori Chat": "History Chat",
@@ -277,6 +294,7 @@ export const PERWALIAN: Record<string, string> = {
   "Bahasa natural, seperti mengobrol dengan teman.":
     "Natural language, just like chatting with a friend.",
   "Kembali ke situs utama": "Back to the main site",
+  "← Kembali ke situs utama": "← Back to the main site",
   "Teman Perjalanan Studi Anda": "Your Study Companion",
   Online: "Online",
   "Saya chatbot perwalian IFA.": "I'm the IFA student-advising chatbot.",
@@ -352,6 +370,7 @@ export const PERWALIAN: Record<string, string> = {
     "Ask about course registration, schedules, or the curriculum. Answers come from official advising documents.",
   "Jawaban AI": "AI answer",
   "Kutipan Dokumen": "Document excerpt",
+  "Mode jawaban": "Answer mode",
   "Sumber:": "Source:",
   "(hal. {page})": "(p. {page})",
   "Salin jawaban": "Copy answer",
@@ -367,6 +386,10 @@ export const PERWALIAN: Record<string, string> = {
   "Topik pribadi": "Personal topic",
   "Ubah nama topik": "Rename topic",
   "Ubah nama topik {name}": "Rename topic {name}",
+  "Hapus topik": "Delete topic",
+  "Hapus topik {name}": "Delete topic {name}",
+  'Hapus percakapan "{title}"? Riwayat chat ini akan hilang permanen.':
+    'Delete "{title}"? This chat history will be gone for good.',
   "Simpan nama topik": "Save topic name",
   "Batal ubah nama topik": "Cancel topic rename",
   "Saya ingin bertanya tentang": "I would like to ask about",

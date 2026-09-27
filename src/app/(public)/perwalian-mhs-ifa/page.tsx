@@ -1,20 +1,20 @@
-import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
-import { redirect } from "next/navigation";
-import { ArrowRight, Bot, CalendarDays, FileText, MessageCircle } from "lucide-react";
 import { getT } from "@/i18n/server";
 import { assertMenuVisible } from "@/lib/menuGuard";
 import { PERWALIAN_OPEN } from "@/lib/perwalian";
 import { getCurrentUser, getPendingMfaSession } from "@/lib/userSession";
 import { getPerwalianAccess } from "@/utils/api";
-import { LocaleSwitcher } from "../_components/common/locale-switcher";
+import { ArrowRight, Bot, CalendarDays, FileText, MessageCircle } from "lucide-react";
+import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Icons } from "../_components/common/icons";
+import { LocaleSwitcher } from "../_components/common/locale-switcher";
 import { buttonVariants } from "../_components/ui/button";
 import { cn } from "../_lib/utils";
+import { PerwalianDashboard } from "./PerwalianDashboard";
 import { PerwalianLogout } from "./PerwalianLogout";
 import { PerwalianRegistrationDialog } from "./PerwalianRegistrationDialog";
-import { PerwalianDashboard } from "./PerwalianDashboard";
 
 const PATH = "/perwalian-mhs-ifa";
 
@@ -37,7 +37,13 @@ export default async function PerwalianPage({
 
   const params = await searchParams;
   const view =
-    params.view === "history" || params.view === "issues" || params.view === "guide"
+    params.view === "history" ||
+    params.view === "issues" ||
+    params.view === "guide" ||
+    params.view === "report" ||
+    params.view === "profile" ||
+    params.view === "settings" ||
+    params.view === "sessions"
       ? params.view
       : "chat";
   const allowedFilters =

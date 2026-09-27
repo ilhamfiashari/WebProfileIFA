@@ -31,18 +31,10 @@ type StoredChatState = {
   conversations: StoredConversation[];
 };
 
-export type StoredChatTopic = { id: string; title: string };
-export type ChatTopicSettings = {
-  names: Record<string, string>;
-  custom: StoredChatTopic[];
-};
-
 export const CHAT_STORAGE_EVENT = "perwalian-chat-storage-change";
-export const TOPIC_STORAGE_EVENT = "perwalian-topic-storage-change";
 
 const LEGACY_STORAGE_PREFIX = "perwalian:chat:v1:";
 const STORAGE_PREFIX = "perwalian:chats:v2:";
-const TOPIC_STORAGE_PREFIX = "perwalian:topics:v1:";
 const MAX_CONVERSATIONS = 50;
 const MAX_MESSAGES = 100;
 const MAX_CONTENT_LENGTH = 8_000;
@@ -53,10 +45,6 @@ function legacyStorageKey(accountId: string) {
 
 function storageKey(accountId: string) {
   return `${STORAGE_PREFIX}${encodeURIComponent(accountId)}`;
-}
-
-function topicStorageKey(accountId: string) {
-  return `${TOPIC_STORAGE_PREFIX}${encodeURIComponent(accountId)}`;
 }
 
 function isMessage(value: unknown): value is ChatMessage {
@@ -269,42 +257,4 @@ export function removeConversation(accountId: string, conversationId?: string) {
   if (conversations.length === state.conversations.length) return false;
   const activeId = state.activeId === id ? (conversations[0]?.id ?? null) : state.activeId;
   return persistState(accountId, { ...state, activeId, conversations });
-}
-
-export function readChatTopicSettings(accountId: string): ChatTopicSettings {
-  const empty = { names: {}, custom: [] };
-  if (typeof window === "undefined") return empty;
-  try {
-    const raw = window.localStorage.getItem(topicStorageKey(accountId));
-    if (!raw) return empty;
-    const value = JSON.parse(raw) as Partial<ChatTopicSettings>;
-    const names: Record<string, string> = {};
-    if (value.names && typeof value.names === "object" && !Array.isArray(value.names)) {
-      for (const [id, title] of Object.entries(value.names)) {
-        if (
-          (id === "krs" || id === "schedule" || id === "courses" || id === "conflict") &&
-          typeof title === "string" &&
-          title.trim()
-        ) {
-          names[id] = title.trim().slice(0, 60);
-        }
-      }
-    }
-    return { names, custom: [] };
-  } catch {
-    return empty;
-  }
-}
-
-export function writeChatTopicSettings(accountId: string, settings: ChatTopicSettings) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(
-      topicStorageKey(accountId),
-      JSON.stringify({ names: settings.names, custom: [] }),
-    );
-    window.dispatchEvent(new Event(TOPIC_STORAGE_EVENT));
-  } catch {
-    // The starter topic list stays usable in memory when browser storage is unavailable.
-  }
 }
