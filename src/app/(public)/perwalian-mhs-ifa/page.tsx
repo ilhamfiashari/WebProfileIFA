@@ -14,6 +14,7 @@ import { buttonVariants } from "../_components/ui/button";
 import { cn } from "../_lib/utils";
 import { PerwalianLogout } from "./PerwalianLogout";
 import { PerwalianRegistrationDialog } from "./PerwalianRegistrationDialog";
+import { PerwalianDashboard } from "./PerwalianDashboard";
 
 const PATH = "/perwalian-mhs-ifa";
 
@@ -26,17 +27,36 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function PerwalianPage() {
+export default async function PerwalianPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string; filter?: string }>;
+}) {
   const { t } = await getT();
   await assertMenuVisible("perwalian");
 
+  const params = await searchParams;
+  const view = params.view === "history" || params.view === "issues" ? params.view : "chat";
+  const allowedFilters =
+    view === "issues"
+      ? ["all", "krs", "schedule", "lecturer", "system", "administration", "resolved"]
+      : ["all", "krs", "schedule", "issues", "saved"];
+  const filter = allowedFilters.includes(params.filter || "") ? params.filter! : "all";
+  const requestedPath = view === "chat" ? PATH : `${PATH}?view=${view}`;
+
   const user = PERWALIAN_OPEN ? await getCurrentUser() : null;
   if (!user && PERWALIAN_OPEN && (await getPendingMfaSession())) {
-    redirect(`/verifikasi-login?next=${encodeURIComponent(PATH)}`);
+    redirect(`/verifikasi-login?next=${encodeURIComponent(requestedPath)}`);
   }
   const { access, error } = user
     ? await getPerwalianAccess(user.email)
     : { access: null, error: null };
+
+  // Only the server-verified allow-list entry created by an approval grants
+  // access. A pending request and a signed-in campus account are not enough.
+  if (user && access?.registered && access.student) {
+    return <PerwalianDashboard user={user} student={access.student} view={view} filter={filter} />;
+  }
 
   let callToAction: React.ReactNode = (
     <button type="button" disabled className={ctaClass}>
@@ -49,14 +69,14 @@ export default async function PerwalianPage() {
   if (PERWALIAN_OPEN && !user) {
     callToAction = (
       <a
-        href={`/api/auth/google/login?redirect_to=${encodeURIComponent(PATH)}`}
+        href={`/api/auth/google/login?redirect_to=${encodeURIComponent(requestedPath)}`}
         className={cn(ctaClass, "cursor-pointer opacity-100")}
       >
         <Icons.gmail className="mr-3 h-5 w-5" />
         {t("Masuk dengan Gmail")}
       </a>
     );
-    statusNote = t("Gunakan akun @student.itera.ac.id atau @if.itera.ac.id.");
+    statusNote = t("Gunakan akun kampus atau akun yang sudah disetujui.");
   } else if (user && !access) {
     callToAction = (
       <div className="w-full rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 sm:max-w-[550px]">
@@ -66,12 +86,11 @@ export default async function PerwalianPage() {
     statusNote = `${t("Masuk sebagai")} ${user.email}`;
   } else if (access?.registered) {
     callToAction = (
-      <button type="button" disabled className={ctaClass}>
-        <MessageCircle className="mr-3 h-5 w-5" />
-        {t("Segera hadir")}
-      </button>
+      <div className="w-full rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 sm:max-w-[550px]">
+        {t("Profil perwalian belum dapat dimuat. Coba buka ulang halaman ini.")}
+      </div>
     );
-    statusNote = t("Kamu sudah terdaftar sebagai mahasiswa wali. Chatbot akan segera tersedia.");
+    statusNote = `${t("Masuk sebagai")} ${user?.email}`;
   } else if (access?.pending) {
     callToAction = (
       <div className="w-full rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 sm:max-w-[550px]">
@@ -102,7 +121,7 @@ export default async function PerwalianPage() {
             </h1>
             <p className="mt-4 max-w-[530px] text-[15px] leading-[1.45] text-[#60759b] sm:text-[17px]">
               {t(
-                "Masuk dengan akun Gmail kampus Anda untuk mulai konsultasi perwalian, melihat informasi akademik, dan mendapatkan jawaban cepat seputar studi Anda.",
+                "Masuk dengan Gmail untuk membuka Perwalian. Akun baru memerlukan persetujuan admin.",
               )}
             </p>
             <div className="mt-6">{callToAction}</div>
@@ -152,14 +171,14 @@ function Feature({
 }: { icon: React.ReactNode; color: string; title: string; description: string }) {
   return (
     <div className="flex min-h-[156px] gap-3 px-3 py-4 first:border-r first:border-[#e8edf6] sm:px-4">
-      <span
-        className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl", color)}
-      >
+      <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl", color)}>
         {icon}
       </span>
       <div>
         <h2 className="text-[13px] font-bold leading-5 text-[#0a1740] sm:text-sm">{title}</h2>
-        <p className="mt-1 text-[12px] leading-[1.45] text-[#7182a0] sm:text-[13px]">{description}</p>
+        <p className="mt-1 text-[12px] leading-[1.45] text-[#7182a0] sm:text-[13px]">
+          {description}
+        </p>
       </div>
     </div>
   );
@@ -202,7 +221,7 @@ function PerwalianHeroArt({ t }: { t: (source: string) => string }) {
             <p className="font-bold text-[#081b4d]">{t("Chatbot Perwalian")}</p>
             <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[#5b6a89]">
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-              {t("Online")}
+              {t("Pratinjau")}
             </p>
           </div>
         </div>

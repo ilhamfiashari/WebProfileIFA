@@ -554,8 +554,9 @@ export type PerwalianAccess = {
   } | null;
 };
 
-/** Returns the signed-in student's Perwalian access state. The backend also
- * validates that the address is an eligible ITERA/IF campus account. */
+/** Returns the signed-in student's Perwalian access state. Unregistered
+ * accounts need an ITERA/IF campus address; an explicitly approved account
+ * may use its registered personal address. */
 export async function getPerwalianAccess(
   email: string,
 ): Promise<{ access: PerwalianAccess | null; error: string | null }> {
