@@ -181,6 +181,17 @@ function stageLabel(percent: number): string {
 // existed.
 export const STUDENT_EMAIL_DOMAIN = '@student.itera.ac.id';
 
+// Lets a handful of internal/test accounts (a developer's own personal
+// login, a QA tester) exist as real Capstone-scheme rows for testing
+// without ever showing up as an invitable "teammate" to real students —
+// set only where that actually matters (e.g. production), never in code.
+function hiddenCapstoneTeammateNims(): string[] {
+  return (process.env.CAPSTONE_TEAMMATE_HIDDEN_NIMS ?? '')
+    .split(',')
+    .map((nim) => nim.trim())
+    .filter(Boolean);
+}
+
 function isValidStudentEmail(email: string, nim: string): boolean {
   const normalized = email.trim().toLowerCase();
   if (!normalized.endsWith(STUDENT_EMAIL_DOMAIN)) return false;
@@ -413,6 +424,34 @@ export class ThesisStudentsService {
       );
     }
     return item;
+  }
+
+  /**
+   * Student self-service: the Capstone teammates a caller can pick from
+   * when inviting someone onto a shared bimbingan sitting (see
+   * ScheduleActivitiesService.createBookingInvites). Only name + NIM are
+   * returned — never email or any other profile field — since this is
+   * shown to a fellow student, not an admin. A non-Capstone or unregistered
+   * caller just gets an empty list rather than an error: the invite step
+   * itself already ignores this for anyone but a Capstone student.
+   */
+  async listCapstoneTeammates(email: string) {
+    const normalized = email.trim().toLowerCase();
+    const caller = await this.prisma.thesisStudent.findUnique({
+      where: { email: normalized },
+    });
+    if (!caller || caller.scheme !== 'Capstone') return [];
+
+    return this.prisma.thesisStudent.findMany({
+      where: {
+        scheme: 'Capstone',
+        id: { not: caller.id },
+        status: { not: FINISHED_STATUS },
+        nim: { notIn: hiddenCapstoneTeammateNims() },
+      },
+      select: { nim: true, name: true },
+      orderBy: { nim: 'asc' },
+    });
   }
 
   /**
@@ -709,6 +748,7 @@ export class ThesisStudentsService {
         name,
         email,
         thesisTitle,
+        scheme: dto.scheme,
         status: 'Pending',
         locale: normalizeLocale(dto.locale),
       },
@@ -766,6 +806,7 @@ export class ThesisStudentsService {
             name: request.name,
             email: request.email,
             thesisTitle: request.thesisTitle,
+            scheme: request.scheme,
           },
         });
       } catch (error) {
@@ -781,6 +822,7 @@ export class ThesisStudentsService {
           name: student.name || request.name,
           email: student.email || request.email,
           thesisTitle: student.thesisTitle || request.thesisTitle,
+          scheme: student.scheme || request.scheme,
         },
       });
     }
@@ -2025,7 +2067,11 @@ export class ThesisStudentsService {
       thesisStudentId: string;
       scheduleActivityId: string;
       createdAt: Date;
-      thesisStudent: { name: string | null; nim: string };
+      thesisStudent: {
+        name: string | null;
+        nim: string;
+        scheme: string | null;
+      };
       scheduleActivity: {
         startTime: string;
         endTime: string;
@@ -2102,6 +2148,7 @@ export class ThesisStudentsService {
           startTime: exception?.startTime ?? activity.startTime,
           endTime: exception?.endTime ?? activity.endTime,
           studentName: displayName(booking.thesisStudent),
+          studentScheme: booking.thesisStudent.scheme,
           topic: sessionProgress?.notes || null,
           chapter: chapterDocument?.category ?? null,
           progressSubmitted: Boolean(sessionProgress),

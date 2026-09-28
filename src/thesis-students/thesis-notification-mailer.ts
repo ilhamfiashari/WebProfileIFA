@@ -399,6 +399,61 @@ export class ThesisNotificationMailer {
     );
   }
 
+  /** Capstone-only: the invitation letter emailed to a teammate. Both links
+   * point at the same token-secured confirmation page (no login required —
+   * see respondToBookingInvite() in schedule-activities.service.ts); the
+   * `?action=` query only pre-selects which button that page highlights —
+   * the actual accept/decline still requires an explicit click there, so
+   * merely opening the email link never changes anything by itself. */
+  async notifyStudentGroupInvite(params: {
+    to: string;
+    locale?: string | null;
+    inviterName: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    location: string | null;
+    token: string;
+  }): Promise<void> {
+    await this.sendStudentEmail(
+      { to: params.to },
+      studentEmailCopy.groupInviteReceived(normalizeLocale(params.locale), {
+        inviterName: params.inviterName,
+        date: params.date,
+        startTime: params.startTime,
+        endTime: params.endTime,
+        location: params.location,
+        acceptUrl: dashboardUrl(
+          `/undangan-bimbingan/${params.token}?action=accept`,
+        ),
+        declineUrl: dashboardUrl(
+          `/undangan-bimbingan/${params.token}?action=decline`,
+        ),
+      }),
+      'group invite',
+    );
+  }
+
+  /** Tells the inviter once their teammate has accepted/declined. */
+  async notifyStudentGroupInviteResponse(params: {
+    to: string;
+    locale?: string | null;
+    teammateName: string;
+    accepted: boolean;
+    date: string;
+  }): Promise<void> {
+    await this.sendStudentEmail(
+      { to: params.to },
+      studentEmailCopy.groupInviteResponded(normalizeLocale(params.locale), {
+        teammateName: params.teammateName,
+        accepted: params.accepted,
+        date: params.date,
+        url: dashboardUrl('/dashboard-mahasiswa/jadwal'),
+      }),
+      'group invite response',
+    );
+  }
+
   async notifyStudentRequestRejected(params: {
     to: string;
     studentName: string;
@@ -504,9 +559,7 @@ export class ThesisNotificationMailer {
         .map(
           (entry) =>
             `<li><strong>${escapeHtml(entry.studentName)}</strong> (${escapeHtml(entry.nim)}), tanggal ${escapeHtml(entry.date)}${
-              entry.notes
-                ? ` — &ldquo;${escapeHtml(entry.notes)}&rdquo;`
-                : ''
+              entry.notes ? ` — &ldquo;${escapeHtml(entry.notes)}&rdquo;` : ''
             }</li>`,
         )
         .join('');

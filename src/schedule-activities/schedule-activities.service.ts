@@ -17,10 +17,18 @@ import {
   FINISHED_STATUS,
   ThesisStudentsService,
 } from '../thesis-students/thesis-students.service';
+import {
+  generateBookingInviteToken,
+  hashBookingInviteToken,
+} from './booking-invite-token';
 import { CreateScheduleActivityDto } from './dto/create-schedule-activity.dto';
 import { CreateScheduleBookingDto } from './dto/create-schedule-booking.dto';
 import { CreateScheduleExceptionDto } from './dto/create-schedule-exception.dto';
 import { UpdateScheduleActivityDto } from './dto/update-schedule-activity.dto';
+
+// Capstone-only: how many teammates one booking may invite onto the same
+// sitting, mirroring @ArrayMaxSize on SelfBookScheduleDto.inviteNims.
+const MAX_INVITES_PER_BOOKING = 4;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -562,7 +570,11 @@ export class ScheduleActivitiesService {
     });
   }
 
-  async addBooking(activityId: string, dto: CreateScheduleBookingDto) {
+  async addBooking(
+    activityId: string,
+    dto: CreateScheduleBookingDto,
+    options?: { originInviteId?: string },
+  ) {
     const activity = await this.findOneAny(activityId);
     const day = dateAtUtcMidnight(dto.date);
     const dayKeyStr = dateKey(day);
@@ -574,13 +586,22 @@ export class ScheduleActivitiesService {
       throw new BadRequestException('Tanggal ini sedang dibatalkan');
     }
 
-    const quota = effectiveQuota(activity, exception);
-    if (quota !== null) {
-      const bookedCount = activity.bookings.filter(
-        (booking) => dateKey(booking.date) === dayKeyStr && !booking.noShowAt,
-      ).length;
-      if (bookedCount >= quota) {
-        throw new BadRequestException('Kuota sudah penuh');
+    // A booking created by accepting a Capstone teammate's invite joins an
+    // existing sitting rather than claiming a new slot of its own, so it
+    // never counts against — or is blocked by — that slot's quota (see
+    // ScheduleBooking.originInviteId).
+    if (!options?.originInviteId) {
+      const quota = effectiveQuota(activity, exception);
+      if (quota !== null) {
+        const bookedCount = activity.bookings.filter(
+          (booking) =>
+            dateKey(booking.date) === dayKeyStr &&
+            !booking.noShowAt &&
+            !booking.originInviteId,
+        ).length;
+        if (bookedCount >= quota) {
+          throw new BadRequestException('Kuota sudah penuh');
+        }
       }
     }
 
@@ -590,6 +611,7 @@ export class ScheduleActivitiesService {
           scheduleActivityId: activityId,
           date: day,
           thesisStudentId: dto.thesisStudentId,
+          originInviteId: options?.originInviteId,
         },
         include: { thesisStudent: true },
       });
@@ -635,7 +657,12 @@ export class ScheduleActivitiesService {
    * is that the email belongs to a thesis student the admin has already
    * registered; unregistered emails are rejected rather than auto-enrolled.
    */
-  async selfBook(activityId: string, date: string, email: string) {
+  async selfBook(
+    activityId: string,
+    date: string,
+    email: string,
+    inviteNims?: string[],
+  ) {
     const normalizedEmail = email.trim().toLowerCase();
     const student = await this.prisma.thesisStudent.findUnique({
       where: { email: normalizedEmail },
@@ -727,10 +754,256 @@ export class ScheduleActivitiesService {
       );
     }
 
-    return this.addBooking(activityId, {
+    const booking = await this.addBooking(activityId, {
       date,
       thesisStudentId: student.id,
     });
+
+    // Capstone-only, and silently ignored (rather than rejected) for a
+    // Reguler student who somehow sends inviteNims — the booking itself has
+    // already succeeded by this point regardless.
+    let invites: {
+      sent: string[];
+      skipped: { nim: string; reason: string }[];
+    } | null = null;
+    if (student.scheme === 'Capstone' && inviteNims?.length) {
+      invites = await this.createBookingInvites(
+        booking,
+        student,
+        activity,
+        exception,
+        inviteNims,
+      );
+    }
+
+    return invites ? { ...booking, invites } : booking;
+  }
+
+  /**
+   * Capstone-only: after the host's own booking above has succeeded, invite
+   * up to MAX_INVITES_PER_BOOKING teammates (also Capstone) onto that same
+   * sitting. A teammate who can't be invited (not found, not Capstone, no
+   * email on file, already booked/invited for this date) is skipped with a
+   * reason rather than failing the whole booking.
+   */
+  private async createBookingInvites(
+    hostBooking: ScheduleBooking,
+    host: { id: string; nim: string; name: string | null },
+    activity: Pick<
+      ScheduleActivity,
+      'title' | 'startTime' | 'endTime' | 'location'
+    >,
+    exception:
+      Pick<ScheduleException, 'startTime' | 'endTime' | 'location'> | undefined,
+    nims: string[],
+  ): Promise<{ sent: string[]; skipped: { nim: string; reason: string }[] }> {
+    const uniqueNims = Array.from(
+      new Set(nims.map((nim) => nim.trim()).filter(Boolean)),
+    ).slice(0, MAX_INVITES_PER_BOOKING);
+
+    const sent: string[] = [];
+    const skipped: { nim: string; reason: string }[] = [];
+
+    for (const nim of uniqueNims) {
+      if (nim === host.nim) {
+        skipped.push({ nim, reason: 'Tidak bisa mengundang diri sendiri.' });
+        continue;
+      }
+      const invitee = await this.prisma.thesisStudent.findUnique({
+        where: { nim },
+      });
+      if (!invitee) {
+        skipped.push({ nim, reason: 'NIM tidak ditemukan.' });
+        continue;
+      }
+      if (invitee.scheme !== 'Capstone') {
+        skipped.push({ nim, reason: 'Bukan mahasiswa skema Capstone.' });
+        continue;
+      }
+      if (!invitee.email) {
+        skipped.push({
+          nim,
+          reason: 'Belum ada email terdaftar untuk mahasiswa ini.',
+        });
+        continue;
+      }
+      const alreadyBooked = await this.prisma.scheduleBooking.findUnique({
+        where: {
+          scheduleActivityId_date_thesisStudentId: {
+            scheduleActivityId: hostBooking.scheduleActivityId,
+            date: hostBooking.date,
+            thesisStudentId: invitee.id,
+          },
+        },
+      });
+      if (alreadyBooked) {
+        skipped.push({ nim, reason: 'Sudah terdaftar pada sesi ini.' });
+        continue;
+      }
+      const existingInvite = await this.prisma.scheduleBookingInvite.findUnique(
+        {
+          where: {
+            hostBookingId_invitedStudentId: {
+              hostBookingId: hostBooking.id,
+              invitedStudentId: invitee.id,
+            },
+          },
+        },
+      );
+      if (existingInvite) {
+        skipped.push({ nim, reason: 'Sudah pernah diundang untuk sesi ini.' });
+        continue;
+      }
+
+      const token = generateBookingInviteToken();
+      await this.prisma.scheduleBookingInvite.create({
+        data: {
+          hostBookingId: hostBooking.id,
+          invitedStudentId: invitee.id,
+          tokenHash: hashBookingInviteToken(token),
+        },
+      });
+      sent.push(nim);
+
+      // Fire-and-forget, like every other notification in this codebase —
+      // a flaky SMTP server must not fail a booking that has already
+      // succeeded and whose invite row already exists.
+      void this.mailer
+        .notifyStudentGroupInvite({
+          to: invitee.email,
+          locale: invitee.locale,
+          inviterName: host.name || host.nim,
+          date: dateKey(hostBooking.date),
+          startTime: exception?.startTime ?? activity.startTime,
+          endTime: exception?.endTime ?? activity.endTime,
+          location: exception?.location ?? activity.location,
+          token,
+        })
+        .catch(() => undefined);
+    }
+
+    return { sent, skipped };
+  }
+
+  /**
+   * Reads one invite by its raw (unhashed) token, for the public
+   * confirmation page — never mutates anything, so simply opening the
+   * emailed link is always safe.
+   */
+  async getBookingInvite(token: string) {
+    const invite = await this.prisma.scheduleBookingInvite.findUnique({
+      where: { tokenHash: hashBookingInviteToken(token) },
+      include: {
+        hostBooking: {
+          include: { thesisStudent: true, scheduleActivity: true },
+        },
+        invitedStudent: true,
+      },
+    });
+    if (!invite) {
+      throw new NotFoundException(
+        'Undangan tidak ditemukan atau sudah kedaluwarsa.',
+      );
+    }
+    const { hostBooking } = invite;
+    return {
+      status: invite.status,
+      inviterName:
+        hostBooking.thesisStudent.name || hostBooking.thesisStudent.nim,
+      invitedName: invite.invitedStudent.name || invite.invitedStudent.nim,
+      date: dateKey(hostBooking.date),
+      startTime: hostBooking.scheduleActivity.startTime,
+      endTime: hostBooking.scheduleActivity.endTime,
+      location: hostBooking.scheduleActivity.location,
+    };
+  }
+
+  /**
+   * Accept/decline a booking invite via its token — no login required, the
+   * token itself is the authentication (same trust model as the admin
+   * password-reset link). Declining leaves the host's own booking exactly
+   * as it was, per product decision: a teammate backing out never touches
+   * anyone else's booking.
+   */
+  async respondToBookingInvite(token: string, action: 'accept' | 'decline') {
+    const invite = await this.prisma.scheduleBookingInvite.findUnique({
+      where: { tokenHash: hashBookingInviteToken(token) },
+      include: {
+        hostBooking: {
+          include: { thesisStudent: true, scheduleActivity: true },
+        },
+        invitedStudent: true,
+      },
+    });
+    if (!invite) {
+      throw new NotFoundException(
+        'Undangan tidak ditemukan atau sudah kedaluwarsa.',
+      );
+    }
+    if (invite.status !== 'Pending') {
+      throw new BadRequestException('Undangan ini sudah direspons sebelumnya.');
+    }
+
+    if (action === 'decline') {
+      await this.prisma.scheduleBookingInvite.update({
+        where: { id: invite.id },
+        data: { status: 'Declined', respondedAt: new Date() },
+      });
+      this.notifyInviter(invite, false);
+      return { status: 'Declined' as const };
+    }
+
+    this.assertGuidanceOpen(invite.invitedStudent);
+    const { hostBooking } = invite;
+    if (dateAtUtcMidnight(hostBooking.date) < dateAtUtcMidnight(new Date())) {
+      throw new BadRequestException('Sesi ini sudah lewat.');
+    }
+
+    try {
+      await this.addBooking(
+        hostBooking.scheduleActivityId,
+        {
+          date: dateKey(hostBooking.date),
+          thesisStudentId: invite.invitedStudentId,
+        },
+        { originInviteId: invite.id },
+      );
+    } catch (error) {
+      // Already booked this date some other way (e.g. self-booked in the
+      // meantime) — treat that as the accept having already taken effect
+      // rather than surfacing a confusing "sudah terdaftar" error here.
+      if (!(error instanceof BadRequestException)) throw error;
+    }
+
+    await this.prisma.scheduleBookingInvite.update({
+      where: { id: invite.id },
+      data: { status: 'Accepted', respondedAt: new Date() },
+    });
+    this.notifyInviter(invite, true);
+    return { status: 'Accepted' as const };
+  }
+
+  private notifyInviter(
+    invite: {
+      invitedStudent: { name: string | null; nim: string; locale: string };
+      hostBooking: {
+        date: Date;
+        thesisStudent: { email: string | null; locale: string };
+      };
+    },
+    accepted: boolean,
+  ) {
+    const inviterEmail = invite.hostBooking.thesisStudent.email;
+    if (!inviterEmail) return;
+    void this.mailer
+      .notifyStudentGroupInviteResponse({
+        to: inviterEmail,
+        locale: invite.hostBooking.thesisStudent.locale,
+        teammateName: invite.invitedStudent.name || invite.invitedStudent.nim,
+        accepted,
+        date: dateKey(invite.hostBooking.date),
+      })
+      .catch(() => undefined);
   }
 
   /** Public self-service: student's own upcoming/past bookings, resolved by
@@ -773,6 +1046,29 @@ export class ScheduleActivitiesService {
           },
         });
 
+        // Capstone-only, both directions: teammates who accepted *this*
+        // student's own invite, and — if this booking itself came from
+        // accepting someone else's invite — who that inviter was.
+        const hostedInvites = await this.prisma.scheduleBookingInvite.findMany({
+          where: { hostBookingId: booking.id, status: 'Accepted' },
+          include: { invitedStudent: true },
+        });
+        const teammates = hostedInvites.map((invite) => ({
+          name: invite.invitedStudent.name || invite.invitedStudent.nim,
+          nim: invite.invitedStudent.nim,
+        }));
+        let invitedByName: string | null = null;
+        if (booking.originInviteId) {
+          const origin = await this.prisma.scheduleBookingInvite.findUnique({
+            where: { id: booking.originInviteId },
+            include: { hostBooking: { include: { thesisStudent: true } } },
+          });
+          invitedByName = origin
+            ? origin.hostBooking.thesisStudent.name ||
+              origin.hostBooking.thesisStudent.nim
+            : null;
+        }
+
         return {
           bookingId: booking.id,
           activityId: activity.id,
@@ -791,6 +1087,8 @@ export class ScheduleActivitiesService {
             : null,
           order: earlierCount + 1,
           quota: effectiveQuota(activity, exception),
+          teammates,
+          invitedByName,
         };
       }),
     );
@@ -983,7 +1281,9 @@ export class ScheduleActivitiesService {
     );
     const bookedCountByDate = new Map<string, number>();
     for (const booking of activity.bookings) {
-      if (booking.noShowAt) continue;
+      // A teammate who joined via an accepted invite doesn't occupy a
+      // separate quota slot — see ScheduleBooking.originInviteId.
+      if (booking.noShowAt || booking.originInviteId) continue;
       const key = dateKey(booking.date);
       bookedCountByDate.set(key, (bookedCountByDate.get(key) ?? 0) + 1);
     }

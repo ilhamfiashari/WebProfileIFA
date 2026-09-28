@@ -286,6 +286,9 @@ model ThesisStudent {
   plagiarismCheckRequests PlagiarismCheckRequest[]
   announcementRecipients  AnnouncementRecipient[]
   revisionRequests        ProgressRevisionRequest[]
+  // Capstone-only: invitations received to join a teammate's booked
+  // bimbingan sitting (see ScheduleBookingInvite).
+  bookingInvites          ScheduleBookingInvite[]
 }
 
 model PlagiarismCheckRequest {
@@ -311,6 +314,10 @@ model ThesisStudentRequest {
   name               String
   email              String
   thesisTitle        String
+  // Chosen by the applicant themselves at registration ("Reguler" |
+  // "Capstone"); the admin can still correct it afterwards on the
+  // resulting ThesisStudent row.
+  scheme             String    @default("Reguler")
   status             String    @default("Pending") // "Pending" | "Approved" | "Rejected"
   // Language the applicant was using, so the approve/reject email matches it.
   locale             String    @default("id")
@@ -361,6 +368,34 @@ model PerwalianStudentRequest {
   @@index([status])
   @@index([nim])
   @@index([email])
+}
+
+// A study issue ("kendala kuliah") reported by an approved perwalian student
+// for the admin to check and follow up. The optional attachment (png/jpg/pdf,
+// max 1MB) lives on disk under this row's id — see perwalian-issue-storage.ts;
+// attachmentName is the sanitized original name, for display only.
+model PerwalianIssue {
+  id             String    @id @default(cuid())
+  studentEmail   String
+  nim            String
+  // "krs" | "schedule" | "lecturer" | "system" | "administration"
+  category       String
+  // "low" | "medium" | "high"
+  priority       String    @default("medium")
+  title          String
+  description    String
+  attachmentName String?
+  // ".png" | ".jpg" | ".pdf"
+  attachmentExt  String?
+  status         String    @default("Baru") // "Baru" | "Diproses" | "Selesai"
+  // Follow-up note from the admin, shown to the student as progress.
+  adminNote      String?
+  reviewedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([studentEmail, createdAt])
+  @@index([status])
 }
 
 // A reference document the Perwalian chatbot answers from. An uploaded file
@@ -549,12 +584,46 @@ model ScheduleBooking {
   lateFillGrantedAt      DateTime?
   lateFillUntil          DateTime?
   lateFillNote           String?
+  // Set when this booking was created by accepting a Capstone teammate's
+  // invite rather than by self-booking directly — a booking like this is
+  // excluded from the slot's quota count (a team joining one sitting is
+  // still one slot from the dosen's side, see effectiveQuota's callers in
+  // schedule-activities.service.ts). Deliberately not a @relation, same
+  // reasoning as ThesisStudentRequest.resultingStudentId: the invite row
+  // this points to may later be deleted (e.g. cascaded from the host
+  // booking being cancelled) without that ever invalidating this booking.
+  originInviteId         String?   @unique
   createdAt              DateTime  @default(now())
 
   scheduleActivity ScheduleActivity @relation(fields: [scheduleActivityId], references: [id], onDelete: Cascade)
   thesisStudent    ThesisStudent    @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
+  hostedInvites    ScheduleBookingInvite[] @relation("HostBookingInvites")
 
   @@unique([scheduleActivityId, date, thesisStudentId])
+}
+
+// A Capstone student's invite for a teammate (also Capstone) to join the
+// same bimbingan sitting they just booked — one shared session with the
+// dosen, not a separate quota slot each. Sent as an emailed "invitation
+// letter"; the invited student approves/declines via a token link, no login
+// required (see schedule-activities.service.ts respondToBookingInvite()).
+model ScheduleBookingInvite {
+  id               String    @id @default(cuid())
+  hostBookingId    String
+  invitedStudentId String
+  // SHA-256 of the random token in the invitation email/link — only the
+  // hash is stored, same as AdminUser.passwordResetTokenHash, so a DB leak
+  // alone can't be used to accept someone else's invite.
+  tokenHash        String    @unique
+  status           String    @default("Pending") // "Pending" | "Accepted" | "Declined"
+  respondedAt      DateTime?
+  createdAt        DateTime  @default(now())
+
+  hostBooking    ScheduleBooking @relation("HostBookingInvites", fields: [hostBookingId], references: [id], onDelete: Cascade)
+  invitedStudent ThesisStudent   @relation(fields: [invitedStudentId], references: [id], onDelete: Cascade)
+
+  @@unique([hostBookingId, invitedStudentId])
+  @@index([invitedStudentId])
 }
 
 model ScheduleAvailabilityNotification {

@@ -294,6 +294,80 @@ describe('ThesisStudentsService', () => {
     expect(prisma.thesisStudent.update).not.toHaveBeenCalled();
   });
 
+  describe('listCapstoneTeammates', () => {
+    it('returns an empty list for an unregistered email', async () => {
+      prisma.thesisStudent.findUnique.mockResolvedValue(null);
+
+      expect(
+        await service.listCapstoneTeammates('unknown@example.com'),
+      ).toEqual([]);
+      expect(prisma.thesisStudent.findMany).not.toHaveBeenCalled();
+    });
+
+    it('returns an empty list for a Reguler caller', async () => {
+      prisma.thesisStudent.findUnique.mockResolvedValue({
+        id: 'x1',
+        scheme: 'Reguler',
+      });
+
+      expect(await service.listCapstoneTeammates('budi@example.com')).toEqual(
+        [],
+      );
+      expect(prisma.thesisStudent.findMany).not.toHaveBeenCalled();
+    });
+
+    it('lists other Capstone students (name + NIM only), excluding the caller and finished students', async () => {
+      prisma.thesisStudent.findUnique.mockResolvedValue({
+        id: 'x1',
+        scheme: 'Capstone',
+      });
+      prisma.thesisStudent.findMany.mockResolvedValue([
+        { nim: '121140002', name: 'Mate' },
+      ]);
+
+      const result = await service.listCapstoneTeammates(' Budi@Example.com ');
+
+      expect(prisma.thesisStudent.findUnique).toHaveBeenCalledWith({
+        where: { email: 'budi@example.com' },
+      });
+      expect(prisma.thesisStudent.findMany).toHaveBeenCalledWith({
+        where: {
+          scheme: 'Capstone',
+          id: { not: 'x1' },
+          status: { not: 'Selesai' },
+          nim: { notIn: [] },
+        },
+        select: { nim: true, name: true },
+        orderBy: { nim: 'asc' },
+      });
+      expect(result).toEqual([{ nim: '121140002', name: 'Mate' }]);
+    });
+
+    it('excludes NIMs listed in CAPSTONE_TEAMMATE_HIDDEN_NIMS (e.g. internal test accounts)', async () => {
+      const original = process.env.CAPSTONE_TEAMMATE_HIDDEN_NIMS;
+      process.env.CAPSTONE_TEAMMATE_HIDDEN_NIMS = ' 122128123 , 12114002 ';
+      try {
+        prisma.thesisStudent.findUnique.mockResolvedValue({
+          id: 'x1',
+          scheme: 'Capstone',
+        });
+        prisma.thesisStudent.findMany.mockResolvedValue([]);
+
+        await service.listCapstoneTeammates('budi@example.com');
+
+        expect(prisma.thesisStudent.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({
+              nim: { notIn: ['122128123', '12114002'] },
+            }),
+          }),
+        );
+      } finally {
+        process.env.CAPSTONE_TEAMMATE_HIDDEN_NIMS = original;
+      }
+    });
+  });
+
   it('records the announcement acknowledgement timestamp', async () => {
     prisma.thesisStudent.findUnique.mockResolvedValue({
       id: 'x1',
@@ -1413,6 +1487,7 @@ describe('ThesisStudentsService', () => {
       name: 'Agus',
       email: 'agus.121140104@student.itera.ac.id',
       thesisTitle: 'Sistem Deteksi X',
+      scheme: 'Reguler',
     };
 
     it('rejects an email/NIM that fails the student-email rule', async () => {
@@ -1456,6 +1531,7 @@ describe('ThesisStudentsService', () => {
           name: dto.name,
           email: dto.email,
           thesisTitle: dto.thesisTitle,
+          scheme: dto.scheme,
           status: 'Pending',
           // Defaults to Indonesian when the applicant didn't send a language.
           locale: 'id',
@@ -1467,6 +1543,18 @@ describe('ThesisStudentsService', () => {
         email: dto.email,
         thesisTitle: dto.thesisTitle,
       });
+    });
+
+    it('persists the scheme the applicant chose', async () => {
+      prisma.thesisStudentRequest.create.mockResolvedValue({ id: 'req-1' });
+
+      await service.submitRequest({ ...dto, scheme: 'Capstone' });
+
+      expect(prisma.thesisStudentRequest.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ scheme: 'Capstone' }),
+        }),
+      );
     });
   });
 
@@ -1527,6 +1615,46 @@ describe('ThesisStudentsService', () => {
         to: request.email,
         studentName: request.name,
       });
+    });
+
+    it('carries the scheme the applicant chose onto the new ThesisStudent row', async () => {
+      prisma.thesisStudentRequest.findUnique.mockResolvedValue({
+        ...request,
+        scheme: 'Capstone',
+      });
+      prisma.thesisStudent.findFirst.mockResolvedValue(null);
+      prisma.thesisStudent.create.mockResolvedValue({ id: 'stu-1' });
+
+      await service.approveRequest(request.id);
+
+      expect(prisma.thesisStudent.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ scheme: 'Capstone' }),
+        }),
+      );
+    });
+
+    it("does not overwrite an existing student row's scheme with the request's", async () => {
+      prisma.thesisStudentRequest.findUnique.mockResolvedValue({
+        ...request,
+        scheme: 'Capstone',
+      });
+      prisma.thesisStudent.findFirst.mockResolvedValue({
+        id: 'stu-existing',
+        name: 'Agus',
+        email: request.email,
+        thesisTitle: 'Judul lama',
+        scheme: 'Reguler',
+      });
+      prisma.thesisStudent.update.mockResolvedValue({ id: 'stu-existing' });
+
+      await service.approveRequest(request.id);
+
+      expect(prisma.thesisStudent.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ scheme: 'Reguler' }),
+        }),
+      );
     });
 
     it('reuses an already-existing student row instead of erroring (race/duplicate)', async () => {

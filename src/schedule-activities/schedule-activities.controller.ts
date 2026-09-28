@@ -19,6 +19,7 @@ import { assertXlsxArchive } from '../common/upload-safety';
 import { CreateScheduleActivityDto } from './dto/create-schedule-activity.dto';
 import { CreateScheduleBookingDto } from './dto/create-schedule-booking.dto';
 import { CreateScheduleExceptionDto } from './dto/create-schedule-exception.dto';
+import { RespondBookingInviteDto } from './dto/respond-booking-invite.dto';
 import { ScheduleRangeDto } from './dto/schedule-range.dto';
 import { SelfBookScheduleDto } from './dto/self-book-schedule.dto';
 import { UpdateScheduleActivityDto } from './dto/update-schedule-activity.dto';
@@ -138,7 +139,25 @@ export class ScheduleActivitiesController {
   @StudentSelfService()
   @Post(':id/self-booking')
   selfBook(@Param('id') id: string, @Body() dto: SelfBookScheduleDto) {
-    return this.service.selfBook(id, dto.date, dto.email);
+    return this.service.selfBook(id, dto.date, dto.email, dto.inviteNims);
+  }
+
+  // Public: the token itself is the authentication, same trust model as the
+  // admin password-reset link — no site-user session required to open the
+  // confirmation page or to accept/decline.
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('booking-invites/:token')
+  getBookingInvite(@Param('token') token: string) {
+    return this.service.getBookingInvite(token);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('booking-invites/:token/respond')
+  respondToBookingInvite(
+    @Param('token') token: string,
+    @Body() dto: RespondBookingInviteDto,
+  ) {
+    return this.service.respondToBookingInvite(token, dto.action);
   }
 
   @Throttle({ default: { limit: 30, ttl: 60_000 } })

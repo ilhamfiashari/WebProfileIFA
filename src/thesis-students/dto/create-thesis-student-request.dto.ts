@@ -9,6 +9,7 @@ import {
 } from 'class-validator';
 
 import { LOCALES } from '../../common/i18n';
+import { THESIS_STUDENT_SCHEMES } from './create-thesis-student.dto';
 
 export class CreateThesisStudentRequestDto {
   @IsString()
@@ -35,6 +36,11 @@ export class CreateThesisStudentRequestDto {
   @IsNotEmpty()
   @MaxLength(300)
   thesisTitle: string;
+
+  // The applicant chooses this themselves at registration time; the admin
+  // can still correct it afterwards on the resulting ThesisStudent row.
+  @IsIn(THESIS_STUDENT_SCHEMES)
+  scheme: string;
 
   // The applicant's UI language, so the approve/reject email matches it.
   @IsOptional()

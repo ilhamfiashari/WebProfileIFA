@@ -53,9 +53,17 @@ describe('ScheduleActivitiesService', () => {
     thesisProgress: {
       findUnique: jest.fn(),
     },
+    scheduleBookingInvite: {
+      findUnique: jest.fn(),
+      findMany: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+    },
   };
   const mailer = {
     notifyAdminMissingQuota: jest.fn().mockResolvedValue(undefined),
+    notifyStudentGroupInvite: jest.fn().mockResolvedValue(undefined),
+    notifyStudentGroupInviteResponse: jest.fn().mockResolvedValue(undefined),
   };
   const thesisStudentsService = {
     getNextChapterToPrepare: jest.fn().mockResolvedValue(null),
@@ -603,6 +611,418 @@ describe('ScheduleActivitiesService', () => {
       service.selfCancelBooking('booking-9', 'siswa@example.com'),
     ).rejects.toThrow('sudah otomatis dibatalkan');
     expect(prisma.scheduleBooking.delete).not.toHaveBeenCalled();
+  });
+
+  describe('Capstone teammate invites', () => {
+    const capstoneActivity = {
+      id: 'schedule-bimbingan-senin',
+      title: 'Bimbingan Senin',
+      startTime: '09:00',
+      endTime: '10:00',
+      location: 'Ruang 101',
+      category: 'Bimbingan',
+      quota: 5,
+      exceptions: [],
+      bookings: [],
+    };
+
+    it('creates an invite for each valid teammate NIM and ignores invalid ones, without failing the booking', async () => {
+      prisma.thesisStudent.findUnique.mockImplementation(
+        ({ where }: { where: { email?: string; nim?: string } }) => {
+          if (where.email)
+            return { id: 'host-1', nim: '111', scheme: 'Capstone' };
+          if (where.nim === '222')
+            return {
+              id: 'mate-1',
+              nim: '222',
+              scheme: 'Capstone',
+              email: 'mate@example.com',
+              locale: 'id',
+            };
+          if (where.nim === '333') return null; // not found
+          if (where.nim === '444')
+            return {
+              id: 'reg-1',
+              nim: '444',
+              scheme: 'Reguler',
+              email: 'reg@example.com',
+            };
+          return null;
+        },
+      );
+      prisma.scheduleActivity.findUnique.mockResolvedValue(capstoneActivity);
+      prisma.scheduleBooking.create.mockResolvedValue({
+        id: 'booking-host',
+        scheduleActivityId: capstoneActivity.id,
+        date: new Date('2026-09-07T00:00:00.000Z'),
+      });
+      prisma.scheduleBooking.findUnique.mockResolvedValue(null); // no one already booked
+      prisma.scheduleBookingInvite.findUnique.mockResolvedValue(null); // no prior invite
+      prisma.scheduleBookingInvite.create.mockResolvedValue({ id: 'invite-1' });
+
+      // Exactly MAX_INVITES_PER_BOOKING (4) NIMs — the cap itself has its
+      // own test below.
+      const result = await service.selfBook(
+        capstoneActivity.id,
+        '2026-09-07',
+        'host@example.com',
+        ['222', '111', '333', '444'],
+      );
+
+      expect(result).toMatchObject({
+        id: 'booking-host',
+        invites: {
+          sent: ['222'],
+          skipped: [
+            { nim: '111', reason: 'Tidak bisa mengundang diri sendiri.' },
+            { nim: '333', reason: 'NIM tidak ditemukan.' },
+            { nim: '444', reason: 'Bukan mahasiswa skema Capstone.' },
+          ],
+        },
+      });
+      expect(prisma.scheduleBookingInvite.create).toHaveBeenCalledTimes(1);
+      expect(prisma.scheduleBookingInvite.create).toHaveBeenCalledWith({
+        data: {
+          hostBookingId: 'booking-host',
+          invitedStudentId: 'mate-1',
+          tokenHash: expect.any(String),
+        },
+      });
+      expect(mailer.notifyStudentGroupInvite).toHaveBeenCalledWith(
+        expect.objectContaining({ to: 'mate@example.com', inviterName: '111' }),
+      );
+    });
+
+    it('skips a teammate who has no email on file, without contacting the mailer', async () => {
+      prisma.thesisStudent.findUnique.mockImplementation(
+        ({ where }: { where: { email?: string; nim?: string } }) =>
+          where.email
+            ? { id: 'host-1', nim: '111', scheme: 'Capstone' }
+            : { id: 'nomail-1', nim: '555', scheme: 'Capstone', email: null },
+      );
+      prisma.scheduleActivity.findUnique.mockResolvedValue(capstoneActivity);
+      prisma.scheduleBooking.create.mockResolvedValue({
+        id: 'booking-host',
+        scheduleActivityId: capstoneActivity.id,
+        date: new Date('2026-09-07T00:00:00.000Z'),
+      });
+
+      const result = await service.selfBook(
+        capstoneActivity.id,
+        '2026-09-07',
+        'host@example.com',
+        ['555'],
+      );
+
+      expect(result).toMatchObject({
+        invites: {
+          sent: [],
+          skipped: [
+            {
+              nim: '555',
+              reason: 'Belum ada email terdaftar untuk mahasiswa ini.',
+            },
+          ],
+        },
+      });
+      expect(prisma.scheduleBookingInvite.create).not.toHaveBeenCalled();
+      expect(mailer.notifyStudentGroupInvite).not.toHaveBeenCalled();
+    });
+
+    it('caps invites at MAX_INVITES_PER_BOOKING and silently drops NIMs beyond that', async () => {
+      prisma.thesisStudent.findUnique.mockImplementation(
+        ({ where }: { where: { email?: string; nim?: string } }) =>
+          where.email
+            ? { id: 'host-1', nim: '111', scheme: 'Capstone' }
+            : {
+                id: `mate-${where.nim}`,
+                nim: where.nim,
+                scheme: 'Capstone',
+                email: `${where.nim}@example.com`,
+              },
+      );
+      prisma.scheduleActivity.findUnique.mockResolvedValue(capstoneActivity);
+      prisma.scheduleBooking.create.mockResolvedValue({
+        id: 'booking-host',
+        scheduleActivityId: capstoneActivity.id,
+        date: new Date('2026-09-07T00:00:00.000Z'),
+      });
+      prisma.scheduleBooking.findUnique.mockResolvedValue(null);
+      prisma.scheduleBookingInvite.findUnique.mockResolvedValue(null);
+      prisma.scheduleBookingInvite.create.mockResolvedValue({ id: 'invite-x' });
+
+      const result = await service.selfBook(
+        capstoneActivity.id,
+        '2026-09-07',
+        'host@example.com',
+        ['201', '202', '203', '204', '205'],
+      );
+
+      expect(result).toMatchObject({
+        invites: { sent: ['201', '202', '203', '204'] },
+      });
+      expect(prisma.scheduleBookingInvite.create).toHaveBeenCalledTimes(4);
+    });
+
+    it('does not invite anyone for a Reguler student, even if inviteNims is sent', async () => {
+      prisma.thesisStudent.findUnique.mockResolvedValue({
+        id: 'host-1',
+        nim: '111',
+        scheme: 'Reguler',
+      });
+      prisma.scheduleActivity.findUnique.mockResolvedValue(capstoneActivity);
+      prisma.scheduleBooking.create.mockResolvedValue({ id: 'booking-host' });
+
+      const result = await service.selfBook(
+        capstoneActivity.id,
+        '2026-09-07',
+        'host@example.com',
+        ['222'],
+      );
+
+      expect(result).toEqual({ id: 'booking-host' });
+      expect(prisma.scheduleBookingInvite.create).not.toHaveBeenCalled();
+      expect(mailer.notifyStudentGroupInvite).not.toHaveBeenCalled();
+    });
+
+    it('skips a teammate already booked or already invited for the same sitting', async () => {
+      prisma.thesisStudent.findUnique.mockImplementation(
+        ({ where }: { where: { email?: string; nim?: string } }) =>
+          where.email
+            ? { id: 'host-1', nim: '111', scheme: 'Capstone' }
+            : {
+                id: 'mate-1',
+                nim: '222',
+                scheme: 'Capstone',
+                email: 'mate@example.com',
+              },
+      );
+      prisma.scheduleActivity.findUnique.mockResolvedValue(capstoneActivity);
+      prisma.scheduleBooking.create.mockResolvedValue({
+        id: 'booking-host',
+        scheduleActivityId: capstoneActivity.id,
+        date: new Date('2026-09-07T00:00:00.000Z'),
+      });
+      prisma.scheduleBooking.findUnique.mockResolvedValue({
+        id: 'already-booked',
+      });
+
+      const result = await service.selfBook(
+        capstoneActivity.id,
+        '2026-09-07',
+        'host@example.com',
+        ['222'],
+      );
+
+      expect(result).toMatchObject({
+        invites: {
+          sent: [],
+          skipped: [{ nim: '222', reason: 'Sudah terdaftar pada sesi ini.' }],
+        },
+      });
+      expect(prisma.scheduleBookingInvite.create).not.toHaveBeenCalled();
+    });
+
+    it('reads an invite by its raw token without mutating anything', async () => {
+      prisma.scheduleBookingInvite.findUnique.mockResolvedValue({
+        status: 'Pending',
+        hostBooking: {
+          date: new Date('2026-09-07T00:00:00.000Z'),
+          thesisStudent: { name: 'Host Name', nim: '111' },
+          scheduleActivity: {
+            startTime: '09:00',
+            endTime: '10:00',
+            location: 'Ruang 101',
+          },
+        },
+        invitedStudent: { name: null, nim: '222' },
+      });
+
+      const invite = await service.getBookingInvite('raw-token');
+
+      expect(invite).toEqual({
+        status: 'Pending',
+        inviterName: 'Host Name',
+        invitedName: '222',
+        date: '2026-09-07',
+        startTime: '09:00',
+        endTime: '10:00',
+        location: 'Ruang 101',
+      });
+      expect(prisma.scheduleBookingInvite.update).not.toHaveBeenCalled();
+      expect(prisma.scheduleBooking.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects reading an invite whose token does not match any row', async () => {
+      prisma.scheduleBookingInvite.findUnique.mockResolvedValue(null);
+
+      await expect(service.getBookingInvite('bad-token')).rejects.toThrow(
+        'tidak ditemukan atau sudah kedaluwarsa',
+      );
+    });
+
+    it('accepting an invite creates the teammate a booking that bypasses quota', async () => {
+      const invite = {
+        id: 'invite-1',
+        status: 'Pending',
+        invitedStudentId: 'mate-1',
+        invitedStudent: {
+          id: 'mate-1',
+          nim: '222',
+          name: 'Mate',
+          status: 'Berjalan',
+        },
+        hostBooking: {
+          id: 'booking-host',
+          scheduleActivityId: 'schedule-bimbingan-senin',
+          date: new Date('2026-09-07T00:00:00.000Z'),
+          thesisStudent: {
+            email: null,
+            name: 'Host',
+            nim: '111',
+            locale: 'id',
+          },
+        },
+      };
+      prisma.scheduleBookingInvite.findUnique.mockResolvedValue(invite);
+      // Quota already full with the host's own booking — the invite-accept
+      // path must still succeed, since it never checks quota at all.
+      prisma.scheduleActivity.findUnique.mockResolvedValue({
+        ...capstoneActivity,
+        quota: 1,
+        bookings: [
+          {
+            date: invite.hostBooking.date,
+            noShowAt: null,
+            originInviteId: null,
+          },
+        ],
+      });
+      prisma.scheduleBooking.create.mockResolvedValue({ id: 'booking-mate' });
+
+      const result = await service.respondToBookingInvite(
+        'raw-token',
+        'accept',
+      );
+
+      expect(result).toEqual({ status: 'Accepted' });
+      expect(prisma.scheduleBooking.create).toHaveBeenCalledWith({
+        data: {
+          scheduleActivityId: 'schedule-bimbingan-senin',
+          date: invite.hostBooking.date,
+          thesisStudentId: 'mate-1',
+          originInviteId: 'invite-1',
+        },
+        include: { thesisStudent: true },
+      });
+      expect(prisma.scheduleBookingInvite.update).toHaveBeenCalledWith({
+        where: { id: 'invite-1' },
+        data: { status: 'Accepted', respondedAt: expect.any(Date) },
+      });
+      // Host has no email on file in this fixture — notifyInviter must not
+      // attempt a send at all rather than erroring on a null recipient.
+      expect(mailer.notifyStudentGroupInviteResponse).not.toHaveBeenCalled();
+    });
+
+    it('notifies the inviter (when they have an email) once a teammate responds', async () => {
+      const invite = {
+        id: 'invite-1',
+        status: 'Pending',
+        invitedStudentId: 'mate-1',
+        invitedStudent: {
+          id: 'mate-1',
+          nim: '222',
+          name: 'Mate',
+          status: 'Berjalan',
+        },
+        hostBooking: {
+          id: 'booking-host',
+          scheduleActivityId: 'schedule-bimbingan-senin',
+          date: new Date('2026-09-07T00:00:00.000Z'),
+          thesisStudent: {
+            email: 'host@example.com',
+            name: 'Host',
+            nim: '111',
+            locale: 'id',
+          },
+        },
+      };
+      prisma.scheduleBookingInvite.findUnique.mockResolvedValue(invite);
+
+      await service.respondToBookingInvite('raw-token', 'decline');
+
+      expect(prisma.scheduleBooking.create).not.toHaveBeenCalled();
+      expect(prisma.scheduleBookingInvite.update).toHaveBeenCalledWith({
+        where: { id: 'invite-1' },
+        data: { status: 'Declined', respondedAt: expect.any(Date) },
+      });
+      expect(mailer.notifyStudentGroupInviteResponse).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'host@example.com',
+          teammateName: 'Mate',
+          accepted: false,
+        }),
+      );
+    });
+
+    it('rejects responding to an invite that was already responded to', async () => {
+      prisma.scheduleBookingInvite.findUnique.mockResolvedValue({
+        id: 'invite-1',
+        status: 'Accepted',
+      });
+
+      await expect(
+        service.respondToBookingInvite('raw-token', 'decline'),
+      ).rejects.toThrow('sudah direspons sebelumnya');
+      expect(prisma.scheduleBookingInvite.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects accepting an invite for a session date that has already passed', async () => {
+      prisma.scheduleBookingInvite.findUnique.mockResolvedValue({
+        id: 'invite-1',
+        status: 'Pending',
+        invitedStudent: { id: 'mate-1', nim: '222', status: 'Berjalan' },
+        hostBooking: {
+          id: 'booking-host',
+          scheduleActivityId: 'schedule-bimbingan-senin',
+          date: new Date('2020-01-01T00:00:00.000Z'),
+          thesisStudent: { email: null },
+        },
+      });
+
+      await expect(
+        service.respondToBookingInvite('raw-token', 'accept'),
+      ).rejects.toThrow('sudah lewat');
+      expect(prisma.scheduleBooking.create).not.toHaveBeenCalled();
+    });
+
+    it('excludes an invite-originated booking from the slot quota count', async () => {
+      prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'student-9' });
+      prisma.scheduleActivity.findUnique.mockResolvedValue({
+        id: 'schedule-bimbingan-senin',
+        category: 'Bimbingan',
+        quota: 1,
+        exceptions: [],
+        // Already at "1" if this counted, but it's a teammate booking, so
+        // the slot must still read as open.
+        bookings: [
+          {
+            date: new Date('2026-09-07T00:00:00.000Z'),
+            noShowAt: null,
+            originInviteId: 'some-other-invite',
+          },
+        ],
+      });
+      prisma.scheduleBooking.create.mockResolvedValue({ id: 'booking-9' });
+
+      await service.selfBook(
+        'schedule-bimbingan-senin',
+        '2026-09-07',
+        'siswa@example.com',
+      );
+
+      expect(prisma.scheduleBooking.create).toHaveBeenCalled();
+    });
   });
 
   describe('cancelOverdueNoShowBookings', () => {

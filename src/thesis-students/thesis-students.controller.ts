@@ -97,6 +97,15 @@ export class ThesisStudentsController {
     return this.service.updateMyProfile(dto);
   }
 
+  // Capstone-only picker for the "invite a teammate" step on self-booking —
+  // see ScheduleActivitiesService.createBookingInvites.
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @StudentSelfService()
+  @Get('me/capstone-teammates')
+  listCapstoneTeammates(@Query('email') email: string) {
+    return this.service.listCapstoneTeammates(email);
+  }
+
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @StudentSelfService()
   @Post('me/announcement-ack')

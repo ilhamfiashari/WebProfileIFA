@@ -28,7 +28,10 @@ function bimbinganModeDetails(
     [locale === 'en' ? 'Supervision Mode' : 'Mode Bimbingan', label],
   ];
   if (location && mode === 'sync_daring') {
-    rows.push([locale === 'en' ? 'Google Meet Link' : 'Link Google Meet', location]);
+    rows.push([
+      locale === 'en' ? 'Google Meet Link' : 'Link Google Meet',
+      location,
+    ]);
   } else if (location && mode === 'sync_luring') {
     rows.push([locale === 'en' ? 'Room' : 'Ruangan', location]);
   }
@@ -357,7 +360,9 @@ export const studentEmailCopy = {
       ...(p.nextChapter
         ? ([
             [
-              locale === 'en' ? 'Chapter to prepare' : 'Bab yang perlu disiapkan',
+              locale === 'en'
+                ? 'Chapter to prepare'
+                : 'Bab yang perlu disiapkan',
               p.nextChapter,
             ],
           ] as [string, string][])
@@ -538,6 +543,105 @@ export const studentEmailCopy = {
           ],
           cta: p.url ? { label: 'Login Sekarang', url: p.url } : undefined,
           textLink: p.url ? `Login di sini: ${p.url}` : undefined,
+        };
+  },
+
+  /** Capstone-only: a teammate invites this student onto the same booked
+   * bimbingan sitting. Two separate action links (accept/decline) instead
+   * of the usual single `cta`, since the whole point is choosing between
+   * them — `cta` carries the primary "Setujui" action, and the decline
+   * link travels as a plain markdown-lite link in its own paragraph. */
+  groupInviteReceived(
+    locale: Locale,
+    p: {
+      inviterName: string;
+      date: string;
+      startTime: string;
+      endTime: string;
+      location: string | null;
+      acceptUrl: Url;
+      declineUrl: Url;
+    },
+  ): EmailSpec {
+    const day = formatDayLabel(p.date, locale);
+    const when = `${day}, ${p.startTime}-${p.endTime}${p.location ? ` · ${p.location}` : ''}`;
+    return locale === 'en'
+      ? {
+          subject: `${p.inviterName} invited you to a supervision session`,
+          heading: 'Supervision session invitation',
+          greeting: 'Hello,',
+          paragraphs: [
+            `**${p.inviterName}** invited you, as a fellow Capstone teammate, to join their supervision slot on **${when}**.`,
+            'This joins their existing slot — it does not use up a separate quota slot of its own.',
+          ],
+          cta: p.acceptUrl
+            ? { label: 'Accept Invitation', url: p.acceptUrl }
+            : undefined,
+          closing: p.declineUrl
+            ? [`Can't make it? [Decline the invitation](${p.declineUrl}).`]
+            : undefined,
+          textLink: p.acceptUrl ? `Accept here: ${p.acceptUrl}` : undefined,
+        }
+      : {
+          subject: `${p.inviterName} mengundangmu ke sesi bimbingan`,
+          heading: 'Undangan sesi bimbingan',
+          greeting: 'Halo,',
+          paragraphs: [
+            `**${p.inviterName}** mengundangmu, sebagai teman satu tim Capstone, untuk bergabung ke jadwal bimbingannya pada **${when}**.`,
+            'Ini bergabung ke jadwal yang sudah ada — tidak memakai kuota terpisah.',
+          ],
+          cta: p.acceptUrl
+            ? { label: 'Setujui Undangan', url: p.acceptUrl }
+            : undefined,
+          closing: p.declineUrl
+            ? [`Tidak bisa hadir? [Tolak undangan ini](${p.declineUrl}).`]
+            : undefined,
+          textLink: p.acceptUrl ? `Setujui di sini: ${p.acceptUrl}` : undefined,
+        };
+  },
+
+  /** Notifies the inviter once their teammate has responded. */
+  groupInviteResponded(
+    locale: Locale,
+    p: { teammateName: string; accepted: boolean; date: string; url: Url },
+  ): EmailSpec {
+    const day = formatDayLabel(p.date, locale);
+    return locale === 'en'
+      ? {
+          subject: p.accepted
+            ? `${p.teammateName} accepted your supervision invitation`
+            : `${p.teammateName} declined your supervision invitation`,
+          heading: p.accepted ? 'Invitation accepted' : 'Invitation declined',
+          greeting: 'Hello,',
+          paragraphs: p.accepted
+            ? [
+                `**${p.teammateName}** will join your supervision session on **${day}**.`,
+              ]
+            : [
+                `**${p.teammateName}** won't be joining your supervision session on **${day}**. Your session itself is unaffected.`,
+              ],
+          cta: p.url
+            ? { label: 'Open Supervision Schedule', url: p.url }
+            : undefined,
+          textLink: p.url ? `View your schedule: ${p.url}` : undefined,
+        }
+      : {
+          subject: p.accepted
+            ? `${p.teammateName} menyetujui undangan bimbinganmu`
+            : `${p.teammateName} menolak undangan bimbinganmu`,
+          heading: p.accepted ? 'Undangan disetujui' : 'Undangan ditolak',
+          greeting: 'Halo,',
+          paragraphs: p.accepted
+            ? [
+                `**${p.teammateName}** akan bergabung di sesi bimbinganmu pada **${day}**.`,
+              ]
+            : [
+                `**${p.teammateName}** tidak jadi bergabung di sesi bimbinganmu pada **${day}**. Jadwal bimbinganmu sendiri tidak terpengaruh.`,
+              ],
+          cta: p.url
+            ? { label: 'Buka Jadwal Bimbingan', url: p.url }
+            : undefined,
+          textLink: p.url ? `Lihat jadwalmu: ${p.url}` : undefined,
         };
   },
 
