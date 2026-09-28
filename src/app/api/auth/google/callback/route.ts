@@ -1,3 +1,4 @@
+import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, normalizeLocale } from "@/i18n/config";
 import { setAdminMfaPendingCookie, setAdminSessionCookie } from "@/lib/adminAuth";
 import { clientIpHeaders, clientUserAgentHeader, getClientIp } from "@/lib/clientIp";
 import {
@@ -7,9 +8,10 @@ import {
   verifyGoogleIdToken,
   verifyOAuthState,
 } from "@/lib/googleOAuth";
+import { openBackendSession } from "@/lib/openUserSession";
+import { PERWALIAN_OPEN } from "@/lib/perwalian";
 import { getPublicOrigin } from "@/lib/sameOrigin";
 import { trackSiteUserLogin } from "@/lib/siteUserTracking";
-import { openBackendSession } from "@/lib/openUserSession";
 import {
   USER_SESSION_COOKIE,
   USER_SESSION_MAX_AGE_SECONDS,
@@ -17,8 +19,7 @@ import {
   signUserSession,
 } from "@/lib/userSession";
 import { USER_SESSION_MFA_PENDING_SECONDS } from "@/lib/userSessionToken";
-import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, normalizeLocale } from "@/i18n/config";
-import { getMyThesisProfile } from "@/utils/api";
+import { getMyThesisProfile, getPerwalianAccess } from "@/utils/api";
 import { type NextRequest, NextResponse } from "next/server";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
@@ -63,13 +64,23 @@ async function setUserSessionCookie(
   trackSiteUserLogin(idToken, getClientIp(request));
 }
 
-// A registered thesis student always lands on their dashboard after login,
+// A student who has exactly one kind of access (thesis supervision OR
+// Perwalian) always lands straight on that dashboard after login,
 // regardless of where the login link was clicked from (calendar widget,
-// course-material gate, etc.) — the dashboard is the one place that shows
-// everything (jadwal, dokumen, riwayat), so there's no reason to send them
-// back to the calendar just because that's where they happened to log in.
+// course-material gate, the main site's own header, etc.) — that dashboard
+// is the one place that's actually useful to them, so there's no reason to
+// send them back to wherever they happened to log in.
 //
-// The very first time a student ever logs in, they're routed through
+// A student with BOTH kinds of access is different: neither dashboard is
+// the obvious single destination, so they land on the main site instead
+// and pick from the header's own "Dashboard" dropdown (see UserAuthMenu).
+//
+// Signing in from one of the two dashboards' own login gate is the one
+// exception either way — clicking "Login" on that specific page means "let
+// me into this one", not "ask me which one I meant", so it's always
+// honored even for a dual-access student.
+//
+// The very first time a thesis student ever logs in, they're routed through
 // /announcement-web first instead — it records its own acknowledgement via
 // hasSeenAnnouncement, so every login after that goes straight to the
 // dashboard as before.
@@ -77,21 +88,33 @@ async function resolveRedirectDestination(
   email: string,
   fallback: string,
 ): Promise<{ destination: string; locale: string | null }> {
-  const { profile } = await getMyThesisProfile(email);
-  if (!profile) return { destination: fallback, locale: null };
-  // Signing in from the perwalian page returns there, even for a student who is
-  // also a thesis supervisee.
+  const [{ profile }, perwalian] = await Promise.all([
+    getMyThesisProfile(email),
+    PERWALIAN_OPEN ? getPerwalianAccess(email) : Promise.resolve({ access: null, error: null }),
+  ]);
+  const isThesisStudent = profile !== null;
+  const isPerwalianStudent = Boolean(perwalian.access?.registered && perwalian.access.student);
+  const locale = profile?.locale ?? null;
+
+  const toDashboardMahasiswa = () =>
+    profile && !profile.hasSeenAnnouncement
+      ? {
+          destination: `/announcement-web?next=${encodeURIComponent("/dashboard-mahasiswa")}`,
+          locale,
+        }
+      : { destination: "/dashboard-mahasiswa", locale };
+
   if (fallback.startsWith("/perwalian-mhs-ifa")) {
-    return { destination: fallback, locale: profile.locale ?? null };
+    return { destination: fallback, locale };
   }
-  const locale = profile.locale ?? null;
-  if (!profile.hasSeenAnnouncement) {
-    return {
-      destination: `/announcement-web?next=${encodeURIComponent("/dashboard-mahasiswa")}`,
-      locale,
-    };
+  if (fallback.startsWith("/dashboard-mahasiswa")) {
+    return isThesisStudent ? toDashboardMahasiswa() : { destination: fallback, locale };
   }
-  return { destination: "/dashboard-mahasiswa", locale };
+
+  if (isThesisStudent && isPerwalianStudent) return { destination: fallback, locale };
+  if (isPerwalianStudent) return { destination: "/perwalian-mhs-ifa", locale };
+  if (isThesisStudent) return toDashboardMahasiswa();
+  return { destination: fallback, locale };
 }
 
 // A browser with no language choice yet adopts the one saved on the account, so
