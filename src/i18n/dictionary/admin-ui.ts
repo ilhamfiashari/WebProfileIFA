@@ -967,6 +967,64 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Unggah gambar yang representatif": "Upload a representative image",
   Ya: "Yes",
 
+  // Same "add new" form layout extended to Courses and Course Materials.
+  "Informasi mata kuliah": "Course Information",
+  "Lengkapi informasi mata kuliah dengan benar dan jelas.":
+    "Fill in the course details correctly and clearly.",
+  "Beberapa tips untuk mengisi mata kuliah dengan baik.":
+    "A few tips for filling in a course well.",
+  "Gunakan nama mata kuliah resmi": "Use the course's official name",
+  "Tulis nama mata kuliah sesuai kurikulum program studi.":
+    "Write the course name according to the study program's curriculum.",
+  "Pilih klasifikasi yang tepat": "Choose the right classification",
+  "Tentukan apakah mata kuliah ini termasuk MK Wajib atau MK Pilihan sesuai kurikulum.":
+    "Determine whether this is a Required or Elective course per the curriculum.",
+  "Institusi bersifat opsional": "Institution is optional",
+  "Defaultnya Institut Teknologi Sumatera — ubah hanya jika mata kuliah berasal dari institusi lain, misalnya kelas daring eksternal.":
+    "Defaults to Institut Teknologi Sumatera — change it only if the course is from another institution, e.g. an external online class.",
+  "Tulis deskripsi singkat": "Write a short description",
+  "Ringkas tujuan dan cakupan mata kuliah agar mahasiswa memahami gambaran umumnya.":
+    "Summarize the course's goals and scope so students understand the overview.",
+  "Unggah gambar sampul (opsional)": "Upload a cover image (optional)",
+  "Gambar sampul yang representatif membuat halaman mata kuliah lebih menarik (format PNG/JPG, maksimal 1 MB).":
+    "A representative cover image makes the course page more appealing (PNG/JPG, up to 1 MB).",
+  "Berikut adalah pratinjau mata kuliah yang akan ditampilkan.":
+    "Here's a preview of the course that will be shown.",
+  "Nama mata kuliah": "Course name",
+  Klasifikasi: "Classification",
+  "Mata kuliah baru": "New Course",
+  "Tambahkan mata kuliah baru untuk ditampilkan di situs publik.":
+    "Add a new course to show on the public site.",
+  "Informasi materi": "Material Information",
+  "Lengkapi informasi materi pertemuan dengan benar dan jelas.":
+    "Fill in the meeting material details correctly and clearly.",
+  "Beberapa tips untuk mengisi materi pertemuan dengan baik.":
+    "A few tips for filling in meeting material well.",
+  "Nomor pertemuan & fase": "Meeting number & phase",
+  "Urutkan sesuai RPS. Isi fase bila kurikulum program studi menggunakan pengelompokan bertahap.":
+    "Order it to match the syllabus (RPS). Fill in the phase if the study program's curriculum uses staged grouping.",
+  "Judul & ringkasan yang jelas": "A clear title & overview",
+  "Tulis judul singkat dan ringkasan 1-2 kalimat gambaran pertemuan ini.":
+    "Write a short title and a 1-2 sentence overview of this meeting.",
+  "Capaian & materi inti": "Learning outcomes & core topics",
+  "Satu poin per baris agar rapi ditampilkan sebagai daftar ke mahasiswa.":
+    "One point per line so it displays neatly as a list for students.",
+  "Unggah file atau tautan": "Upload a file or link",
+  "PDF maksimal 1 MB per file. Untuk file lebih besar, gunakan tautan eksternal (misal Google Drive).":
+    "PDF up to 1 MB per file. For larger files, use an external link (e.g. Google Drive).",
+  "Token akses bersifat opsional": "Access token is optional",
+  "Aktifkan hanya bila ingin membatasi akses materi, lalu bagikan kodenya secara manual.":
+    "Turn it on only to restrict access to the material, then share the code manually.",
+  "Jadwal rilis bersifat opsional": "Release schedule is optional",
+  "Materi baru terlihat oleh mahasiswa setelah waktu rilis tercapai.":
+    "New material becomes visible to students once the release time is reached.",
+  "Berikut adalah pratinjau materi yang akan ditampilkan.":
+    "Here's a preview of the material that will be shown.",
+  Fase: "Phase",
+  "File / tautan": "File / link",
+  "{n} file": "{n} file(s)",
+  "Token akses": "Access token",
+
   // Document source types (PDF/PPTX upload + Google Docs/Sheets/Slides links)
   "Google Docs": "Google Docs",
   slide: "slide",

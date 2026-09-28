@@ -1,7 +1,9 @@
 import { getT } from "@/i18n/server";
 import { getCourseAny, listCourseMaterials } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
+import { FileText } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
+import { AdminFormHeader } from "../../../../_shared/AdminFormHeader";
 import { MaterialForm } from "../MaterialForm";
 
 export default async function NewCourseMaterialPage({
@@ -23,12 +25,7 @@ export default async function NewCourseMaterialPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-          {t("Tambah materi")}
-        </h1>
-        <p className="mt-1 text-sm text-gray-500">{course.name}</p>
-      </div>
+      <AdminFormHeader icon={FileText} title={t("Tambah materi")} description={course.name} />
       <MaterialForm courseId={id} initial={{ meetingNumber: String(nextMeeting) }} />
     </div>
   );
