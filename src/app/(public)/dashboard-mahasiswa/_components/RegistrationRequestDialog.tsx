@@ -22,6 +22,7 @@ export function RegistrationRequestDialog({ email }: { email: string }) {
   const [nim, setNim] = useState("");
   const [name, setName] = useState("");
   const [thesisTitle, setThesisTitle] = useState("");
+  const [scheme, setScheme] = useState<"Reguler" | "Capstone">("Reguler");
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -33,7 +34,7 @@ export function RegistrationRequestDialog({ email }: { email: string }) {
         headers: { "Content-Type": "application/json" },
         // Email is intentionally omitted here — the server always uses the
         // caller's verified session email, never a client-supplied value.
-        body: JSON.stringify({ nim, name, thesisTitle, locale }),
+        body: JSON.stringify({ nim, name, thesisTitle, scheme, locale }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
@@ -131,6 +132,25 @@ export function RegistrationRequestDialog({ email }: { email: string }) {
                   maxLength={300}
                   rows={3}
                 />
+              </div>
+
+              <div className="grid gap-1.5">
+                <Label htmlFor="registration-scheme">{t("Skema Tugas Akhir")}</Label>
+                <select
+                  id="registration-scheme"
+                  value={scheme}
+                  onChange={(event) => setScheme(event.target.value as "Reguler" | "Capstone")}
+                  required
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                >
+                  <option value="Reguler">{t("Reguler")}</option>
+                  <option value="Capstone">{t("Capstone")}</option>
+                </select>
+                <p className="text-xs text-muted-foreground">
+                  {t(
+                    "Mahasiswa Capstone dapat mengundang rekan satu tim (sesama Capstone) untuk bergabung pada jadwal bimbingan yang sama.",
+                  )}
+                </p>
               </div>
 
               <p className="rounded-lg border border-dashed border-primary/40 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">

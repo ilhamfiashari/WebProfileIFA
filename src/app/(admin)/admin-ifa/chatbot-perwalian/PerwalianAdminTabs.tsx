@@ -5,11 +5,13 @@ import type {
   AdminPerwalianChatLog,
   AdminPerwalianChatSettings,
   AdminPerwalianDocument,
+  AdminPerwalianIssue,
   AdminPerwalianRequest,
 } from "@/lib/adminApi";
-import { FileText, History, SlidersHorizontal, Users } from "lucide-react";
+import { AlertTriangle, FileText, History, SlidersHorizontal, Users } from "lucide-react";
 import { useState } from "react";
 import { PerwalianDocumentsPanel } from "./PerwalianDocumentsPanel";
+import { PerwalianIssueList } from "./PerwalianIssueList";
 import { PerwalianLogsTable } from "./PerwalianLogsTable";
 import { PerwalianRequestList } from "./PerwalianRequestList";
 import { PerwalianSettingsPanel } from "./PerwalianSettingsPanel";
@@ -25,6 +27,7 @@ export function PerwalianAdminTabs({
   initialTab,
   pendingCount,
   requests,
+  issues,
   documents,
   settings,
   logs,
@@ -32,12 +35,15 @@ export function PerwalianAdminTabs({
   initialTab: PerwalianAdminTab;
   pendingCount: number;
   requests: AdminPerwalianRequest[];
+  issues: AdminPerwalianIssue[];
   documents: AdminPerwalianDocument[];
   settings: AdminPerwalianChatSettings | null;
   logs: AdminPerwalianChatLog[];
 }) {
   const t = useT();
   const [tab, setTab] = useState<PerwalianAdminTab>(initialTab);
+  const newIssueCount = issues.filter((issue) => issue.status === "Baru").length;
+  const openIssueCount = issues.filter((issue) => issue.status !== "Selesai").length;
 
   const tabs: {
     key: PerwalianAdminTab;
@@ -46,6 +52,12 @@ export function PerwalianAdminTabs({
     badge?: number;
   }[] = [
     { key: "mahasiswa", label: t("Mahasiswa"), icon: Users, badge: pendingCount || undefined },
+    {
+      key: "kendala",
+      label: t("Kendala"),
+      icon: AlertTriangle,
+      badge: newIssueCount || undefined,
+    },
     { key: "dokumen", label: t("Dokumen"), icon: FileText },
     { key: "pengaturan", label: t("Pengaturan"), icon: SlidersHorizontal },
     { key: "riwayat", label: t("Riwayat"), icon: History },
@@ -54,7 +66,7 @@ export function PerwalianAdminTabs({
   return (
     <div className="flex flex-col gap-4">
       <div
-        className="grid grid-cols-4 gap-1 rounded-2xl border border-gray-200 bg-white p-2 dark:border-gray-800 dark:bg-white/3 sm:flex"
+        className="grid grid-cols-5 gap-1 rounded-2xl border border-gray-200 bg-white p-2 dark:border-gray-800 dark:bg-white/3 sm:flex"
         role="tablist"
       >
         {tabs.map(({ key, label, icon: Icon, badge }) => (
@@ -73,7 +85,7 @@ export function PerwalianAdminTabs({
             }`}
           >
             <Icon className="h-4 w-4 shrink-0" />
-            {/* Full label from sm: up; below that, four full-word labels
+            {/* Full label from sm: up; below that, five full-word labels
              * never fit a phone-width bar, so it's icon-only there (still
              * reachable via aria-label/title) rather than clipping the
              * last tab. */}
@@ -101,6 +113,22 @@ export function PerwalianAdminTabs({
               </p>
             </div>
             <PerwalianRequestList items={requests} />
+          </>
+        )}
+
+        {tab === "kendala" && (
+          <>
+            <div className="mb-4">
+              <h2 className="font-semibold text-gray-800 dark:text-white/90">
+                {t("Kendala Mahasiswa")}
+              </h2>
+              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                {t("{count} kendala belum selesai — cek dan beri tindak lanjut.", {
+                  count: openIssueCount,
+                })}
+              </p>
+            </div>
+            <PerwalianIssueList items={issues} />
           </>
         )}
 

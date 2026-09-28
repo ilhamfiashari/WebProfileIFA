@@ -2,6 +2,7 @@
 
 import { useT } from "@/i18n/client";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 
 export type AdminSortOption<T> = {
@@ -69,14 +70,25 @@ export function AdminTableToolbar<T>({
   state,
   sortOptions,
   placeholder,
+  extraFilter,
 }: {
   state: TableState<T>;
   sortOptions: AdminSortOption<T>[];
   placeholder?: string;
+  /** An additional filter control (e.g. a scheme/status dropdown) rendered
+   * between the search box and the sort select. Optional — most tables
+   * don't need one, so the grid only grows a column when one is passed. */
+  extraFilter?: ReactNode;
 }) {
   const t = useT();
   return (
-    <div className="grid grid-cols-1 gap-3 border-b border-gray-200 p-4 dark:border-gray-800 sm:grid-cols-[minmax(0,1fr)_13rem_8rem]">
+    <div
+      className={
+        extraFilter
+          ? "grid grid-cols-1 gap-3 border-b border-gray-200 p-4 dark:border-gray-800 sm:grid-cols-[minmax(0,1fr)_10rem_13rem_8rem]"
+          : "grid grid-cols-1 gap-3 border-b border-gray-200 p-4 dark:border-gray-800 sm:grid-cols-[minmax(0,1fr)_13rem_8rem]"
+      }
+    >
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
         <input
@@ -98,6 +110,7 @@ export function AdminTableToolbar<T>({
           </button>
         )}
       </div>
+      {extraFilter}
       <select
         value={state.sort}
         onChange={(event) => state.setSort(event.target.value)}

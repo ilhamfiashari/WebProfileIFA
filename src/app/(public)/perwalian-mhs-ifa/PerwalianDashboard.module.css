@@ -93,7 +93,12 @@
 .issueAttachmentBox > svg { justify-self: center; }
 .issueAttachmentBox strong { color: #24416f; font-size: 11px; }
 .issueAttachmentBox p { margin-top: 3px; color: #7487a9; font-size: 10px; line-height: 1.4; }
-.issueAttachmentBox button { min-height: 34px; padding: 0 10px; border: 1px solid #c6d6ee; border-radius: 9px; color: #6e83aa; background: #fff; font-size: 10px; font-weight: 700; cursor: not-allowed; opacity: .65; }
+.issueAttachmentBox button { min-height: 34px; padding: 0 10px; border: 1px solid #c6d6ee; border-radius: 9px; color: #2866cf; background: #fff; font-size: 10px; font-weight: 700; cursor: pointer; }
+.issueAttachmentBox button:disabled { color: #6e83aa; cursor: not-allowed; opacity: .65; }
+.issueAttachmentBox p.issueAttachmentError { color: #d33b3b; font-weight: 650; }
+.issueAttachmentActions { display: flex; gap: 6px; }
+.issueDialogError { padding: 10px 12px; border: 1px solid #f5b5b5; border-radius: 11px; color: #a42828; background: #fff1f1; font-size: 11px; line-height: 1.45; }
+.issueDialogSubmit:disabled { cursor: progress; opacity: .7; }
 .issuePrivacyNote { display: flex; align-items: flex-start; gap: 9px; padding: 10px 12px; border-radius: 11px; color: #725126; background: #fff7e8; }
 .issuePrivacyNote svg { flex: none; margin-top: 1px; }
 .issuePrivacyNote p { font-size: 10px; line-height: 1.45; }
@@ -396,6 +401,31 @@
 .issueDetailActions .issueMessageButton { border-color: #1267f2; color: #fff; background: #1267f2; }
 .issueDetailActions .issueCloseButton { grid-column: 1 / -1; border-color: #ff7777; color: #e03c3c; }
 .issueSolutionsCard p { margin-top: 15px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.issueList { display: grid; gap: 9px; margin-top: 15px; }
+.issueItem { display: grid; gap: 7px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 13px; color: inherit; background: var(--surface); transition: border-color .16s ease, background .16s ease; }
+.issueItem:hover { border-color: #bfd2fa; background: var(--soft); }
+.issueItemActive,
+.issueItemActive:hover { border-color: #1267f2; background: #f2f7ff; }
+.issueItemTop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.issueItem strong { font-size: 13px; font-weight: 800; line-height: 1.35; }
+.issueItem p { display: -webkit-box; overflow: hidden; color: var(--muted); font-size: 11px; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.issueItemMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--muted); font-size: 10px; }
+.issueItemMeta span { display: inline-flex; align-items: center; gap: 4px; }
+.issueBadge { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: 99px; color: #21427d; background: #edf3fd; font-size: 10px; font-weight: 750; white-space: nowrap; }
+.issueStatusBaru { color: #b4520f; background: #fff0e3; }
+.issueStatusDiproses { color: #1558c9; background: #e6f0ff; }
+.issueStatusSelesai { color: #0f7a55; background: #e2f7ee; }
+.issuePriorityHigh { color: #c02a2a; background: #ffeaea; }
+.issueFilteredEmpty { margin-top: 30px; color: var(--muted); font-size: 12px; text-align: center; }
+.issueDetailHeader { display: grid; gap: 8px; margin-top: 13px; }
+.issueDetailHeader strong { font-size: 14px; font-weight: 800; line-height: 1.35; }
+.issueDetailSection p.issueDetailText { color: var(--ink); white-space: pre-wrap; word-break: break-word; }
+.issueDetailFacts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 12px; margin-top: 8px; font-size: 11px; }
+.issueDetailFacts dt { color: var(--muted); }
+.issueDetailFacts dd { margin: 0; font-weight: 650; }
+.issueAdminNote { margin-top: 8px; padding: 10px 11px; border-radius: 10px; background: var(--soft); font-size: 11px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+.issueAttachmentLink { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin-top: 8px; color: #1267f2; font-size: 11px; font-weight: 700; }
+.issueAttachmentLink span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .guidePanel { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 620px; padding: 17px; }
 .guideSectionHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 25px; }
@@ -594,6 +624,17 @@
 :global(.dark) .issueDialogCancel { border-color: #38547d; color: #eaf1ff; background: #111d37; }
 :global(.dark) .issueAttachmentBox { border-color: #38547d; color: #b8cae7; background: #172542; }
 :global(.dark) .issueAttachmentBox strong { color: #eaf1ff; }
+:global(.dark) .issueItemActive,
+:global(.dark) .issueItemActive:hover { border-color: #385f9f; background: #1b2b49; }
+:global(.dark) .issueItem:hover { border-color: #38547d; }
+:global(.dark) .issueBadge { color: #c4d8f8; background: #203557; }
+:global(.dark) .issueStatusBaru { color: #ffc08f; background: #473027; }
+:global(.dark) .issueStatusDiproses { color: #a9c9ff; background: #203557; }
+:global(.dark) .issueStatusSelesai { color: #78e8c5; background: #123e39; }
+:global(.dark) .issuePriorityHigh { color: #ff9aa8; background: #472329; }
+:global(.dark) .issueAttachmentLink { color: #8fb8ff; }
+:global(.dark) .issueDialogError { border-color: #6b2c33; color: #ffb3bd; background: #3a1c22; }
+:global(.dark) .issueAttachmentBox p.issueAttachmentError { color: #ff9aa8; }
 :global(.dark) .issueAttachmentBox p { color: #9db1d1; }
 :global(.dark) .issuePrivacyNote,
 :global(.dark) .issueDialogNotice { color: #ffd8a4; background: #45351e; border-color: #695127; }

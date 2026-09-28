@@ -421,4 +421,29 @@ export const PERWALIAN: Record<string, string> = {
   Kirim: "Send",
   "Jawaban dibuat dari dokumen perwalian resmi, bukan dosen wali secara langsung.":
     "Answers are generated from official advising documents, not directly from your academic advisor.",
+  // Kendala kuliah: reporting + follow-up status
+  "Menunggu Dicek": "Awaiting Review",
+  "Sedang Ditindaklanjuti": "In Follow-up",
+  "{count} Kendala Kuliah": "{count} Study Issues",
+  "Gunakan tombol Laporkan Kendala Baru untuk menyampaikan kendala. Status dan tindak lanjutnya akan muncul di sini.":
+    "Use the Report a New Issue button to submit an issue. Its status and follow-up will appear here.",
+  "Tidak ada kendala pada filter ini.": "No issues match this filter.",
+  "Prioritas Tinggi": "High Priority",
+  "Ada lampiran": "Has attachment",
+  "Ada tanggapan": "Has a response",
+  Dilaporkan: "Reported",
+  "Diperbarui {date}": "Updated {date}",
+  "Laporan sudah diterima dan menunggu dicek oleh dosen wali.":
+    "Your report was received and is awaiting review by your academic advisor.",
+  "Belum ada catatan tindak lanjut.": "No follow-up notes yet.",
+  "Tipe file tidak didukung. Gunakan PNG, JPG, atau PDF.":
+    "Unsupported file type. Use PNG, JPG, or PDF.",
+  "Isi file tidak cocok dengan tipe PNG, JPG, atau PDF.":
+    "The file's content doesn't match a PNG, JPG, or PDF file.",
+  "Ukuran lampiran maksimal 1 MB.": "Attachments can be at most 1 MB.",
+  "Laporan gagal dikirim. Coba lagi.": "The report couldn't be sent. Please try again.",
+  "Format PNG, JPG, atau PDF. Maksimal 1 MB.": "PNG, JPG, or PDF. Max 1 MB.",
+  "Ganti File": "Change File",
+  "Kendala tidak ditemukan.": "Issue not found.",
+  "Lampiran tidak ditemukan.": "Attachment not found.",
 };

@@ -2,7 +2,7 @@ import { getT } from "@/i18n/server";
 import { PlusIcon } from "@/icons";
 import { listThesisStudentsWithProgress } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
-import { AlertTriangle, CheckCircle2, Clock, Users } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, GraduationCap, Rocket, Users } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ThesisStudentsTable } from "../ThesisStudentsTable";
@@ -16,13 +16,15 @@ function StatChip({
   icon: React.ElementType;
   label: string;
   value: number;
-  tone: "brand" | "success" | "error" | "warning";
+  tone: "brand" | "success" | "error" | "warning" | "indigo" | "purple";
 }) {
   const tones = {
     brand: "bg-brand-50 text-brand-500 dark:bg-brand-500/15 dark:text-brand-400",
     success: "bg-success-50 text-success-600 dark:bg-success-500/15 dark:text-success-400",
     error: "bg-error-50 text-error-500 dark:bg-error-500/15 dark:text-error-400",
     warning: "bg-warning-50 text-warning-600 dark:bg-warning-500/15 dark:text-warning-400",
+    indigo: "bg-indigo-50 text-indigo-500 dark:bg-indigo-500/15 dark:text-indigo-400",
+    purple: "bg-purple-50 text-purple-600 dark:bg-purple-500/15 dark:text-purple-400",
   } as const;
 
   return (
@@ -47,6 +49,8 @@ export default async function AdminBimbinganMahasiswaPage() {
   const items = await listThesisStudentsWithProgress(token);
 
   const activeCount = items.filter((item) => item.status === "Berjalan").length;
+  const regulerCount = items.filter((item) => (item.scheme || "Reguler") === "Reguler").length;
+  const capstoneCount = items.filter((item) => item.scheme === "Capstone").length;
   const doneCount = items.filter((item) => item.status === "Selesai").length;
   const needsAttentionCount = items.filter((item) => item.needsAttention).length;
 
@@ -81,7 +85,7 @@ export default async function AdminBimbinganMahasiswaPage() {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <StatChip icon={Users} label={t("Total mahasiswa")} value={items.length} tone="brand" />
         <StatChip icon={Clock} label={t("Sedang berjalan")} value={activeCount} tone="warning" />
         <StatChip
@@ -96,6 +100,8 @@ export default async function AdminBimbinganMahasiswaPage() {
           value={doneCount}
           tone="success"
         />
+        <StatChip icon={GraduationCap} label={t("Skema Reguler")} value={regulerCount} tone="indigo" />
+        <StatChip icon={Rocket} label={t("Skema Capstone")} value={capstoneCount} tone="purple" />
       </div>
 
       <ThesisStudentsTable items={items} />

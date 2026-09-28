@@ -509,6 +509,10 @@ export type MyBooking = {
   lateFillUntil?: string | null;
   order: number;
   quota: number | null;
+  /** Capstone-only: teammates who accepted this student's own invite onto this sitting. */
+  teammates: { name: string; nim: string }[];
+  /** Capstone-only: set when this booking itself came from accepting someone else's invite. */
+  invitedByName: string | null;
 };
 
 export async function getMyThesisProfile(
@@ -576,6 +580,33 @@ export async function getPerwalianAccess(
   } catch (error) {
     console.error("Failed to fetch perwalian access:", error);
     return { access: null, error: "Tidak bisa terhubung ke server." };
+  }
+}
+
+export type MyPerwalianIssue = {
+  id: string;
+  category: string;
+  priority: "low" | "medium" | "high";
+  title: string;
+  description: string;
+  attachmentName: string | null;
+  attachmentExt: string | null;
+  status: "Baru" | "Diproses" | "Selesai";
+  adminNote: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+};
+
+export async function getMyPerwalianIssues(email: string): Promise<MyPerwalianIssue[]> {
+  try {
+    const res = await serviceFetch(email, `${API_URL}/perwalian/issues/me`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    return (await res.json()) as MyPerwalianIssue[];
+  } catch (error) {
+    console.error("Failed to fetch perwalian issues:", error);
+    return [];
   }
 }
 
@@ -742,5 +773,40 @@ export async function getMyBookings(email: string): Promise<MyBooking[]> {
   } catch (error) {
     console.error("Failed to fetch my bookings:", error);
     return [];
+  }
+}
+
+export type BookingInviteDetails = {
+  status: "Pending" | "Accepted" | "Declined";
+  inviterName: string;
+  invitedName: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  location: string | null;
+};
+
+/** Public, token-authenticated — no site-user session involved (the token
+ * itself is the secret), so this is a plain unauthenticated fetch, unlike
+ * every other function in this file. */
+export async function getBookingInvite(
+  token: string,
+): Promise<{ invite: BookingInviteDetails | null; error: string | null }> {
+  try {
+    const res = await fetch(
+      `${API_URL}/schedule-activities/booking-invites/${encodeURIComponent(token)}`,
+      { cache: "no-store" },
+    );
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      return {
+        invite: null,
+        error: data?.message || "Undangan tidak ditemukan atau sudah kedaluwarsa.",
+      };
+    }
+    return { invite: (await res.json()) as BookingInviteDetails, error: null };
+  } catch (error) {
+    console.error("Failed to fetch booking invite:", error);
+    return { invite: null, error: "Tidak bisa terhubung ke server." };
   }
 }

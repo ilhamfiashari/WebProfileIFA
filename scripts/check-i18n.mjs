@@ -294,6 +294,7 @@ const uiDirs = [
   "src/app/(public)/dashboard-mahasiswa",
   "src/app/(public)/announcement-web",
   "src/app/(public)/perwalian-mhs-ifa",
+  "src/app/(public)/undangan-bimbingan",
   "src/app/(admin)/admin-ifa/activity-logs",
   "src/app/(admin)/admin-ifa/site-users",
   "src/app/(admin)/admin-ifa/media",

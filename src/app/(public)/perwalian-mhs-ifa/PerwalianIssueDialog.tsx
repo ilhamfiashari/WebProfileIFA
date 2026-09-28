@@ -2,18 +2,90 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { AlertTriangle, Paperclip, Send, X } from "lucide-react";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
 import { useT } from "@/i18n/client";
 import styles from "./PerwalianDashboard.module.css";
 
+// Mirrors the backend's multer limit and mimetype allow-list; the server
+// re-checks both (plus the file's magic bytes), this only saves a round trip.
+const MAX_ATTACHMENT_BYTES = 1024 * 1024;
+const ACCEPTED_TYPES = ["image/png", "image/jpeg", "application/pdf"];
+
 export function PerwalianIssueDialog() {
   const t = useT();
-  const [notice, setNotice] = useState("");
+  const router = useRouter();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState("");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const reset = () => {
+    setFile(null);
+    setFileError("");
+    setError("");
+    if (fileInput.current) fileInput.current.value = "";
+  };
+
+  const pickFile = (picked: File | undefined) => {
+    setFileError("");
+    if (!picked) {
+      setFile(null);
+      return;
+    }
+    if (!ACCEPTED_TYPES.includes(picked.type)) {
+      setFileError(t("Tipe file tidak didukung. Gunakan PNG, JPG, atau PDF."));
+    } else if (picked.size > MAX_ATTACHMENT_BYTES) {
+      setFileError(t("Ukuran lampiran maksimal 1 MB."));
+    } else {
+      setFile(picked);
+      return;
+    }
+    setFile(null);
+    if (fileInput.current) fileInput.current.value = "";
+  };
+
+  const submit = async (form: HTMLFormElement) => {
+    setSubmitting(true);
+    setError("");
+    const data = new FormData(form);
+    data.delete("attachment");
+    if (file) data.set("attachment", file, file.name);
+    try {
+      const res = await fetch("/api/perwalian/issues", { method: "POST", body: data });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(
+          res.status === 413
+            ? t("Ukuran lampiran maksimal 1 MB.")
+            : t(
+                typeof body?.message === "string"
+                  ? body.message
+                  : "Laporan gagal dikirim. Coba lagi.",
+              ),
+        );
+      }
+      form.reset();
+      reset();
+      setOpen(false);
+      router.push(`/perwalian-mhs-ifa?view=issues${body?.id ? `&issue=${body.id}` : ""}`);
+      router.refresh();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : t("Laporan gagal dikirim. Coba lagi."));
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <Dialog.Root
-      onOpenChange={(open) => {
-        if (!open) setNotice("");
+      open={open}
+      onOpenChange={(next) => {
+        if (submitting) return;
+        setOpen(next);
+        if (!next) reset();
       }}
     >
       <Dialog.Trigger asChild>
@@ -47,11 +119,7 @@ export function PerwalianIssueDialog() {
             className={styles.issueDialogForm}
             onSubmit={(event) => {
               event.preventDefault();
-              setNotice(
-                t(
-                  "Formulir sudah lengkap, tetapi laporan belum dikirim karena layanan penyimpanan masih disiapkan.",
-                ),
-              );
+              if (!submitting) void submit(event.currentTarget);
             }}
           >
             <div className={styles.issueDialogGrid}>
@@ -109,12 +177,39 @@ export function PerwalianIssueDialog() {
             <div className={styles.issueAttachmentBox}>
               <Paperclip size={19} aria-hidden="true" />
               <div>
-                <strong>{t("Lampiran (opsional)")}</strong>
-                <p>{t("Lampiran akan tersedia setelah layanan penyimpanan laporan aktif.")}</p>
+                <strong>{file ? file.name : t("Lampiran (opsional)")}</strong>
+                {fileError ? (
+                  <p className={styles.issueAttachmentError} role="alert">
+                    {fileError}
+                  </p>
+                ) : (
+                  <p>{t("Format PNG, JPG, atau PDF. Maksimal 1 MB.")}</p>
+                )}
               </div>
-              <button type="button" disabled>
-                {t("Pilih File")}
-              </button>
+              <input
+                ref={fileInput}
+                type="file"
+                name="attachment"
+                accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf"
+                className={styles.srOnly}
+                tabIndex={-1}
+                aria-hidden="true"
+                onChange={(event) => pickFile(event.target.files?.[0])}
+              />
+              <div className={styles.issueAttachmentActions}>
+                {file && (
+                  <button type="button" onClick={reset} disabled={submitting}>
+                    {t("Hapus")}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => fileInput.current?.click()}
+                  disabled={submitting}
+                >
+                  {file ? t("Ganti File") : t("Pilih File")}
+                </button>
+              </div>
             </div>
 
             <div className={styles.issuePrivacyNote}>
@@ -126,21 +221,21 @@ export function PerwalianIssueDialog() {
               </p>
             </div>
 
-            {notice && (
-              <p className={styles.issueDialogNotice} role="status">
-                {notice}
+            {error && (
+              <p className={styles.issueDialogError} role="alert">
+                {error}
               </p>
             )}
 
             <div className={styles.issueDialogFooter}>
               <Dialog.Close asChild>
-                <button type="button" className={styles.issueDialogCancel}>
+                <button type="button" className={styles.issueDialogCancel} disabled={submitting}>
                   {t("Batal")}
                 </button>
               </Dialog.Close>
-              <button type="submit" className={styles.issueDialogSubmit}>
+              <button type="submit" className={styles.issueDialogSubmit} disabled={submitting}>
                 <Send size={16} aria-hidden="true" />
-                {t("Kirim Laporan")}
+                {submitting ? t("Mengirim…") : t("Kirim Laporan")}
               </button>
             </div>
           </form>

@@ -31,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PerwalianPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; filter?: string; guide?: string }>;
+  searchParams: Promise<{ view?: string; filter?: string; guide?: string; issue?: string }>;
 }) {
   const { t } = await getT();
   await assertMenuVisible("perwalian");
@@ -57,6 +57,8 @@ export default async function PerwalianPage({
   const guideId = ["krs", "schedule", "consultation", "course-change"].includes(params.guide || "")
     ? params.guide!
     : "krs";
+  // Ids are cuids; anything else can't match a row, so it isn't passed on.
+  const issueId = /^[a-z0-9]{10,40}$/.test(params.issue || "") ? params.issue! : "";
   const requestedPath = view === "chat" ? PATH : `${PATH}?view=${view}`;
 
   const user = PERWALIAN_OPEN ? await getCurrentUser() : null;
@@ -77,6 +79,7 @@ export default async function PerwalianPage({
         view={view}
         filter={filter}
         guideId={guideId}
+        issueId={issueId}
       />
     );
   }

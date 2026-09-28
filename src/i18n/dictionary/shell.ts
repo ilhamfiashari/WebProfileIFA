@@ -92,6 +92,10 @@ export const SHELL: Record<string, string> = {
   NIM: "Student ID (NIM)",
   Nama: "Name",
   "Judul TA": "Thesis title",
+  "Skema Tugas Akhir": "Thesis Scheme",
+  Capstone: "Capstone",
+  "Mahasiswa Capstone dapat mengundang rekan satu tim (sesama Capstone) untuk bergabung pada jadwal bimbingan yang sama.":
+    "Capstone students can invite teammates (also Capstone) to join the same supervision slot.",
   "Jika disetujui dosen pembimbing maka kamu dapat melakukan login.":
     "Once your supervisor approves, you'll be able to log in.",
   "Kirim Permintaan": "Send Request",

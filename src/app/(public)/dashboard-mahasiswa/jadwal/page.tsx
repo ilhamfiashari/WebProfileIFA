@@ -2,7 +2,12 @@ import { type Locale, intlTag } from "@/i18n/config";
 import { getT } from "@/i18n/server";
 import { msg } from "@/i18n/translate";
 import { getCurrentUser } from "@/lib/userSession";
-import { getMyBookings, getMyThesisProgress, getScheduleEvents } from "@/utils/api";
+import {
+  getMyBookings,
+  getMyThesisProfile,
+  getMyThesisProgress,
+  getScheduleEvents,
+} from "@/utils/api";
 import {
   AlertTriangle,
   CalendarClock,
@@ -16,6 +21,7 @@ import {
   Info,
   ListChecks,
   MapPin,
+  Users,
   Video,
 } from "lucide-react";
 import Link from "next/link";
@@ -213,11 +219,13 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
   const selected = selectedMonth(monthParam, current);
   const tab = tabParam === "saya" ? "saya" : "tersedia";
 
-  const [{ events }, bookings, progress] = await Promise.all([
+  const [{ events }, bookings, progress, { profile }] = await Promise.all([
     getScheduleEvents(selected.year, selected.month),
     getMyBookings(user.email),
     getMyThesisProgress(user.email),
+    getMyThesisProfile(user.email),
   ]);
+  const scheme = profile?.scheme ?? null;
   const progressDates = new Set(progress.map((entry) => entry.date.slice(0, 10)));
 
   // Only show occurrences that have an actual quota configured — a
@@ -272,10 +280,31 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="font-heading text-2xl text-foreground">{t("Jadwal Bimbingan")}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="font-heading text-2xl text-foreground">{t("Jadwal Bimbingan")}</h1>
+          {scheme && (
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                scheme === "Capstone"
+                  ? "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300"
+                  : "bg-muted text-muted-foreground"
+              }`}
+            >
+              <Users className="h-3 w-3" />
+              {t("Skema {scheme}", { scheme: t(scheme) })}
+            </span>
+          )}
+        </div>
         <p className="text-sm text-muted-foreground">
           {t("Pilih jadwal yang tersedia dengan dosen dan waktu yang disediakan.")}
         </p>
+        {scheme === "Capstone" && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            {t(
+              "Sebagai mahasiswa Capstone, kamu bisa mengundang rekan satu tim (sesama Capstone) saat mendaftar jadwal — mereka menerima email undangan untuk menyetujui bimbingan bersama.",
+            )}
+          </p>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -473,7 +502,11 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                               ) : (
                                 canPick &&
                                 event.activityId && (
-                                  <SelfBookButton activityId={event.activityId} date={dateKey} />
+                                  <SelfBookButton
+                                    activityId={event.activityId}
+                                    date={dateKey}
+                                    scheme={scheme}
+                                  />
                                 )
                               )}
                             </td>
@@ -517,6 +550,20 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                           >
                             <td className="whitespace-nowrap px-4 py-3 font-medium text-foreground">
                               {formatDate(locale, booking.date)}
+                              {booking.invitedByName && (
+                                <p className="mt-0.5 flex items-center gap-1 text-xs font-normal text-muted-foreground">
+                                  <Users className="h-3 w-3" />
+                                  {t("Diundang oleh {name}", { name: booking.invitedByName })}
+                                </p>
+                              )}
+                              {booking.teammates.length > 0 && (
+                                <p className="mt-0.5 flex items-center gap-1 text-xs font-normal text-muted-foreground">
+                                  <Users className="h-3 w-3" />
+                                  {t("Bersama: {names}", {
+                                    names: booking.teammates.map((mate) => mate.name).join(", "),
+                                  })}
+                                </p>
+                              )}
                             </td>
                             <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
                               {booking.startTime} - {booking.endTime}

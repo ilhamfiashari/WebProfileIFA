@@ -80,4 +80,50 @@ export const JADWAL: Record<string, string> = {
   Asynchronous: "Asynchronous",
   "Sync Luring": "In-person Sync",
   "Sync Daring": "Live Online Sync",
+
+  // Capstone team invites
+  "Skema {scheme}": "{scheme} Scheme",
+  "Sebagai mahasiswa Capstone, kamu bisa mengundang rekan satu tim (sesama Capstone) saat mendaftar jadwal — mereka menerima email undangan untuk menyetujui bimbingan bersama.":
+    "As a Capstone student, you can invite teammates (also Capstone) when booking a slot — they'll receive an email invitation to join the session.",
+  "Diundang oleh {name}": "Invited by {name}",
+  "Bersama: {names}": "With: {names}",
+  "Undang Teman Satu Tim (opsional)": "Invite Teammates (optional)",
+  "Untuk jadwal": "For the slot on",
+  ". Pilih rekan Capstone yang ikut bimbingan sesi ini bersamamu — mereka akan menerima email undangan untuk menyetujui. Ini tidak menambah pemakaian kuota.":
+    ". Pick the Capstone teammates joining this session with you — they'll get an email invitation to accept. This doesn't use up any extra quota.",
+  "Memuat daftar rekan Capstone…": "Loading Capstone teammates…",
+  "Belum ada mahasiswa Capstone lain yang terdaftar.": "No other Capstone students are registered yet.",
+  "Atau ketik NIM lain yang belum ada di daftar di atas:":
+    "Or type another NIM not in the list above:",
+  "Contoh: 121140001, 121140002": "Example: 121140001, 121140002",
+  "Maksimal {n} NIM (dipilih dan/atau diketik).": "At most {n} NIMs (picked and/or typed).",
+  "Daftar Tanpa Undangan": "Book Without Inviting",
+  Daftar: "Book",
+  "Undangan terkirim ke NIM: {list}": "Invitations sent to NIM: {list}",
+  "Tidak bisa mengundang diri sendiri.": "You can't invite yourself.",
+  "NIM tidak ditemukan.": "NIM not found.",
+  "Bukan mahasiswa skema Capstone.": "Not a Capstone-scheme student.",
+  "Belum ada email terdaftar untuk mahasiswa ini.": "This student has no email on file yet.",
+  "Sudah terdaftar pada sesi ini.": "Already booked for this session.",
+  "Sudah pernah diundang untuk sesi ini.": "Already invited to this session.",
+
+  // Booking invite confirmation page (/undangan-bimbingan/[token])
+  "Undangan Sesi Bimbingan": "Supervision Session Invitation",
+  "Undangan Tidak Ditemukan": "Invitation Not Found",
+  "Undangan tidak ditemukan atau sudah kedaluwarsa.": "Invitation not found, or it has expired.",
+  "{name} mengundangmu untuk bergabung ke jadwal bimbingannya sebagai rekan satu tim Capstone.":
+    "{name} invited you to join their supervision slot as a fellow Capstone teammate.",
+  "Bergabung ke sesi ini tidak memakai kuota terpisah — kamu tetap dihitung menghadiri bimbingan pada tanggal tersebut.":
+    "Joining this session doesn't use a separate quota slot — you're still counted as attending supervision on that date.",
+  "Kamu sudah menyetujui undangan ini sebelumnya.": "You've already accepted this invitation.",
+  "Kamu sudah menolak undangan ini sebelumnya.": "You've already declined this invitation.",
+  "Setujui Undangan": "Accept Invitation",
+  "Gagal memproses undangan.": "Failed to process the invitation.",
+  "Undangan disetujui. Sampai jumpa di sesi bimbingan tersebut!":
+    "Invitation accepted. See you at the session!",
+  "Undangan ditolak. Jadwal tuan rumah tidak terpengaruh.":
+    "Invitation declined. The host's slot is unaffected.",
+  "Undangan ini sudah direspons sebelumnya.": "This invitation has already been responded to.",
+  "Sesi ini sudah lewat.": "This session has already passed.",
+  "Aksi tidak valid.": "Invalid action.",
 };

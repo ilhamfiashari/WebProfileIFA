@@ -214,6 +214,7 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "File harus berformat PDF.": "The file must be a PDF.",
   "File harus berformat PNG atau JPG.": "The file must be PNG or JPG.",
   "Filter Spam": "Spam Filter",
+  "Filter skema": "Filter by scheme",
   "Folder Drive": "Drive Folder",
   "Format: .xlsx (Maks. 2 MB)": "Format: .xlsx (Max. 2 MB)",
   Gabungkan: "Merge",
@@ -542,6 +543,7 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Seminar Proposal selesai": "Proposal Seminar completed",
   "Semua Jadwal Bimbingan": "All Supervision Schedules",
   "Semua Post": "All Posts",
+  "Semua Skema": "All Schemes",
   "Semua Tag ({length})": "All Tags ({length})",
   "Semua mahasiswa aktif bimbingan.": "All actively supervised students.",
   Senin: "Monday",
@@ -561,6 +563,9 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Simpan Pengaturan": "Save Settings",
   "Simpan review": "Save review",
   "Sitemap XML aktif": "XML sitemap is active",
+  "Skema Reguler": "Reguler Scheme",
+  "Skema Capstone": "Capstone Scheme",
+  "Skema gagal diubah. Silakan coba lagi.": "Failed to change the scheme. Please try again.",
   Skor: "Score",
   "Spam / Diblokir": "Spam / Blocked",
   "Statistik kunjungan publik dan lokasi perkiraan berdasarkan alamat IP.":
@@ -806,6 +811,22 @@ export const ADMIN_UI_EN: Record<string, string> = {
     "Manage student access, reference documents, AI settings, and monitor questions — all in one place.",
   "Pengajuan Tertunda": "Pending Requests",
   "Mahasiswa Perwalian": "Advisee Students",
+  "Kendala Mahasiswa": "Student Issues",
+  "{count} kendala belum selesai — cek dan beri tindak lanjut.":
+    "{count} unresolved issues — review and follow up.",
+  Diproses: "In Progress",
+  "Belum Selesai": "Unresolved",
+  "Belum ada kendala yang dilaporkan mahasiswa.": "No issues have been reported by students yet.",
+  "Gagal menyimpan tindak lanjut.": "Failed to save the follow-up.",
+  "Hapus laporan kendala ini beserta lampirannya?": "Delete this issue report and its attachment?",
+  "Gagal menghapus laporan.": "Failed to delete the report.",
+  "Prioritas {level}": "{level} priority",
+  "Status tindak lanjut": "Follow-up status",
+  "Catatan untuk mahasiswa": "Note for the student",
+  "Contoh: Sudah diteruskan ke bagian akademik, cek lagi besok.":
+    "Example: Forwarded to the academic office, check again tomorrow.",
+  "Tindak lanjut tersimpan.": "Follow-up saved.",
+  "Terakhir ditindaklanjuti {date}": "Last followed up {date}",
 
   // Shared "add new" form layout: header card, Tips/Panduan sidebar, live
   // preview sidebar — Education, Certifications, Skills, Experience,

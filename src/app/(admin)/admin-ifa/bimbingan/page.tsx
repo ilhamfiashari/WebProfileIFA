@@ -371,7 +371,20 @@ export default async function AdminBimbinganPage({
                       {item.startTime} - {item.endTime}
                     </td>
                     <td className="py-2.5 pr-4 font-medium text-gray-800 dark:text-white/90">
-                      {item.studentName}
+                      <div className="flex items-center gap-1.5">
+                        <span>{item.studentName}</span>
+                        {item.studentScheme && (
+                          <span
+                            className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                              item.studentScheme === "Capstone"
+                                ? "bg-purple-50 text-purple-600 dark:bg-purple-500/15 dark:text-purple-400"
+                                : "bg-gray-100 text-gray-500 dark:bg-white/5 dark:text-gray-400"
+                            }`}
+                          >
+                            {t(item.studentScheme)}
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="whitespace-nowrap py-2.5 pr-4 text-gray-500">
                       {item.quota != null

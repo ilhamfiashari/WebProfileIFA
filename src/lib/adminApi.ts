@@ -466,6 +466,26 @@ export function listPerwalianRequests(token: string) {
   return adminGet<AdminPerwalianRequest[]>(token, "/perwalian/requests").then((r) => r ?? []);
 }
 
+export type AdminPerwalianIssue = {
+  id: string;
+  studentEmail: string;
+  nim: string;
+  category: string;
+  priority: "low" | "medium" | "high";
+  title: string;
+  description: string;
+  attachmentName: string | null;
+  attachmentExt: string | null;
+  status: "Baru" | "Diproses" | "Selesai";
+  adminNote: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+};
+
+export function listPerwalianIssues(token: string) {
+  return adminGet<AdminPerwalianIssue[]>(token, "/perwalian/issues").then((r) => r ?? []);
+}
+
 export type AdminPlagiarismCheck = {
   id: string;
   driveFolderLink: string;
@@ -519,6 +539,7 @@ export type AdminBimbinganBooking = {
   startTime: string;
   endTime: string;
   studentName: string;
+  studentScheme: string | null;
   topic: string | null;
   chapter: string | null;
   progressSubmitted: boolean;

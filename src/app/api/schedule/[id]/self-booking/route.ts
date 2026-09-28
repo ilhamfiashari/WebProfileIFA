@@ -32,13 +32,18 @@ export async function POST(request: NextRequest, { params }: Params) {
   if (typeof date !== "string") {
     return NextResponse.json({ message: "Tanggal tidak valid." }, { status: 400 });
   }
+  // Capstone-only teammate invites; the backend ignores this for anyone else
+  // rather than rejecting the booking over it, so it's safe to always send.
+  const inviteNims = Array.isArray(body?.inviteNims)
+    ? body.inviteNims.filter((value: unknown): value is string => typeof value === "string")
+    : undefined;
 
   let res: Response;
   try {
     res = await serviceFetch(user.email, `${API_URL}/schedule-activities/${encodeURIComponent(id)}/self-booking`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...clientIpHeaders(request) },
-      body: JSON.stringify({ date, email: user.email }),
+      body: JSON.stringify({ date, email: user.email, inviteNims }),
       cache: "no-store",
     });
   } catch (error) {

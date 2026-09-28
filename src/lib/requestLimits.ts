@@ -31,6 +31,8 @@ export const UPLOAD_LIMITS = {
   /** Perwalian chatbot upload — the whole multi-file request body, up to
    * MAX_FILES_PER_UPLOAD (10) files at the per-file cap above. */
   perwalianDocumentBatch: 30 * 1024 * 1024,
+  /** Perwalian "kendala kuliah" attachment (PNG/JPG/PDF) */
+  perwalianIssueAttachment: 1024 * 1024,
 } as const;
 
 /**

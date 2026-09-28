@@ -3,12 +3,17 @@ import { getT } from "@/i18n/server";
 import { type TFunction, msg } from "@/i18n/translate";
 import { callUserAccount } from "@/lib/userAccountApi";
 import { type SessionUser, getCurrentSession } from "@/lib/userSession";
-import { type MyFeedbackReport, type PerwalianAccess, getMyFeedbackReports } from "@/utils/api";
+import {
+  type MyFeedbackReport,
+  type MyPerwalianIssue,
+  type PerwalianAccess,
+  getMyFeedbackReports,
+  getMyPerwalianIssues,
+} from "@/utils/api";
 import {
   AlertCircle,
   AlertTriangle,
   CalendarDays,
-  Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -72,6 +77,7 @@ type Props = {
   view: View;
   filter: string;
   guideId: string;
+  issueId: string;
 };
 
 const TITLES: Partial<Record<View, string>> = {
@@ -95,7 +101,14 @@ const DESCRIPTIONS: Partial<Record<View, string>> = {
 };
 
 /** Rendered only after the server has confirmed an approved allow-list entry. */
-export async function PerwalianDashboard({ user, student, view, filter, guideId }: Props) {
+export async function PerwalianDashboard({
+  user,
+  student,
+  view,
+  filter,
+  guideId,
+  issueId,
+}: Props) {
   const { t, locale } = await getT();
   const name = user.name?.trim() || student.email.split("@")[0];
   const chatAccountId = `${student.nim}:${user.email.trim().toLowerCase()}`;
@@ -124,6 +137,16 @@ export async function PerwalianDashboard({ user, student, view, filter, guideId 
     }
   }
   const feedbackHistory = view === "report" ? await getMyFeedbackReports(user.email) : null;
+  const issues = view === "issues" ? await getMyPerwalianIssues(user.email) : [];
+  const visibleIssues = issues.filter((issue) =>
+    filter === "all"
+      ? true
+      : filter === "resolved"
+        ? issue.status === "Selesai"
+        : issue.category === filter,
+  );
+  const selectedIssue =
+    issues.find((issue) => issue.id === issueId) ?? visibleIssues[0] ?? null;
 
   const title =
     view === "history"
@@ -173,7 +196,13 @@ export async function PerwalianDashboard({ user, student, view, filter, guideId 
           {view === "history" ? (
             <PerwalianHistoryPanel accountId={chatAccountId} filter={filter} />
           ) : view === "issues" ? (
-            <IssuesPanel filter={filter} t={t} />
+            <IssuesPanel
+              filter={filter}
+              issues={visibleIssues}
+              selectedId={selectedIssue?.id ?? ""}
+              locale={locale}
+              t={t}
+            />
           ) : view === "guide" ? (
             <GuidePanel filter={filter} guideId={guideId} t={t} />
           ) : view === "report" ? (
@@ -208,7 +237,7 @@ export async function PerwalianDashboard({ user, student, view, filter, guideId 
             {view === "history" ? (
               <PerwalianHistoryDetails accountId={chatAccountId} savedOnly={filter === "saved"} />
             ) : view === "issues" ? (
-              <IssueDetails t={t} />
+              <IssueDetails issue={selectedIssue} locale={locale} t={t} />
             ) : view === "guide" ? (
               <GuideDetails guideId={guideId} t={t} />
             ) : view === "chat" ? (
@@ -221,7 +250,53 @@ export async function PerwalianDashboard({ user, student, view, filter, guideId 
   );
 }
 
-function IssuesPanel({ filter, t }: { filter: string; t: TFunction }) {
+const ISSUE_CATEGORY_LABELS: Record<string, string> = {
+  krs: msg("KRS"),
+  schedule: msg("Jadwal"),
+  lecturer: msg("Dosen"),
+  system: msg("Sistem"),
+  administration: msg("Administrasi"),
+};
+
+const ISSUE_PRIORITY_LABELS: Record<string, string> = {
+  low: msg("Rendah"),
+  medium: msg("Sedang"),
+  high: msg("Tinggi"),
+};
+
+const ISSUE_STATUS_LABELS: Record<string, string> = {
+  Baru: msg("Menunggu Dicek"),
+  Diproses: msg("Sedang Ditindaklanjuti"),
+  Selesai: msg("Selesai"),
+};
+
+const ISSUE_STATUS_CLASS: Record<string, string> = {
+  Baru: styles.issueStatusBaru,
+  Diproses: styles.issueStatusDiproses,
+  Selesai: styles.issueStatusSelesai,
+};
+
+function IssueStatusBadge({ status, t }: { status: string; t: TFunction }) {
+  return (
+    <span className={`${styles.issueBadge} ${ISSUE_STATUS_CLASS[status] ?? ""}`}>
+      {t(ISSUE_STATUS_LABELS[status] ?? status)}
+    </span>
+  );
+}
+
+function IssuesPanel({
+  filter,
+  issues,
+  selectedId,
+  locale,
+  t,
+}: {
+  filter: string;
+  issues: MyPerwalianIssue[];
+  selectedId: string;
+  locale: Locale;
+  t: TFunction;
+}) {
   const filters = [
     { value: "all", label: t("Semua") },
     { value: "krs", label: "KRS" },
@@ -235,15 +310,6 @@ function IssuesPanel({ filter, t }: { filter: string; t: TFunction }) {
   return (
     <section className={styles.issuesPanel} aria-label={t("Daftar kendala kuliah")}>
       <div className={styles.historyToolbar}>
-        <div className={styles.historySearch} title={t("Pencarian kendala belum tersedia.")}>
-          <Search size={19} aria-hidden="true" />
-          <input
-            type="search"
-            disabled
-            placeholder={t("Cari kendala, misalnya KRS atau jadwal...")}
-            aria-label={t("Cari kendala")}
-          />
-        </div>
         <div className={styles.historyFilters} aria-label={t("Filter kendala kuliah")}>
           {filters.map(({ value, label }) => (
             <Link
@@ -262,35 +328,91 @@ function IssuesPanel({ filter, t }: { filter: string; t: TFunction }) {
       </div>
 
       <div className={styles.issuesSectionHeading}>
-        <h2>{t("0 Kendala Kuliah")}</h2>
+        <h2>{t("{count} Kendala Kuliah", { count: issues.length })}</h2>
         <div className={styles.issuesSort}>
-          <span>{t("Urutkan:")}</span>
-          <button type="button" disabled title={t("Pengurutan tersedia setelah ada laporan.")}>
-            {t("Terbaru Dilaporkan")}
-            <ChevronDown size={16} aria-hidden="true" />
-          </button>
+          <span>{t("Terbaru Dilaporkan")}</span>
         </div>
       </div>
 
-      <div className={styles.issueEmpty}>
-        <span className={styles.issueEmptyIcon} aria-hidden="true">
-          <AlertTriangle size={35} />
-        </span>
-        <h3>{t("Belum ada kendala dilaporkan")}</h3>
-        <p>
-          {t(
-            "Daftar dan perkembangan kendala akan muncul di sini setelah fitur pelaporan tersedia.",
-          )}
-        </p>
-        <span className={styles.issueComingSoon}>{t("Pelaporan kendala belum tersedia.")}</span>
-      </div>
+      {issues.length === 0 ? (
+        filter === "all" ? (
+          <div className={styles.issueEmpty}>
+            <span className={styles.issueEmptyIcon} aria-hidden="true">
+              <AlertTriangle size={35} />
+            </span>
+            <h3>{t("Belum ada kendala dilaporkan")}</h3>
+            <p>
+              {t(
+                "Gunakan tombol Laporkan Kendala Baru untuk menyampaikan kendala. Status dan tindak lanjutnya akan muncul di sini.",
+              )}
+            </p>
+          </div>
+        ) : (
+          <p className={styles.issueFilteredEmpty}>{t("Tidak ada kendala pada filter ini.")}</p>
+        )
+      ) : (
+        <div className={styles.issueList}>
+          {issues.map((issue) => (
+            <Link
+              key={issue.id}
+              href={{
+                pathname: "/perwalian-mhs-ifa",
+                query: { view: "issues", filter, issue: issue.id },
+              }}
+              scroll={false}
+              className={`${styles.issueItem} ${issue.id === selectedId ? styles.issueItemActive : ""}`}
+              aria-current={issue.id === selectedId ? "true" : undefined}
+            >
+              <div className={styles.issueItemTop}>
+                <IssueStatusBadge status={issue.status} t={t} />
+                <span className={styles.issueBadge}>
+                  {t(ISSUE_CATEGORY_LABELS[issue.category] ?? issue.category)}
+                </span>
+                {issue.priority === "high" && (
+                  <span className={`${styles.issueBadge} ${styles.issuePriorityHigh}`}>
+                    {t("Prioritas Tinggi")}
+                  </span>
+                )}
+              </div>
+              <strong>{issue.title}</strong>
+              <p>{issue.description}</p>
+              <div className={styles.issueItemMeta}>
+                <span>
+                  <Clock size={12} aria-hidden="true" />
+                  {formatDateTime(locale, issue.createdAt)}
+                </span>
+                {issue.attachmentName && (
+                  <span>
+                    <Paperclip size={12} aria-hidden="true" />
+                    {t("Ada lampiran")}
+                  </span>
+                )}
+                {issue.adminNote && (
+                  <span>
+                    <MessageCircle size={12} aria-hidden="true" />
+                    {t("Ada tanggapan")}
+                  </span>
+                )}
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
 
-function IssueDetails({ t }: { t: TFunction }) {
-  return (
-    <>
+function IssueDetails({
+  issue,
+  locale,
+  t,
+}: {
+  issue: MyPerwalianIssue | null;
+  locale: Locale;
+  t: TFunction;
+}) {
+  if (!issue) {
+    return (
       <section className={styles.issueDetailCard} aria-label={t("Detail Kendala")}>
         <h2>{t("Detail Kendala")}</h2>
         <div className={styles.issueDetailEmpty}>
@@ -300,34 +422,62 @@ function IssueDetails({ t }: { t: TFunction }) {
           <strong>{t("Belum ada kendala dipilih")}</strong>
           <p>{t("Pilih laporan untuk melihat status, kronologi, dan progres penanganannya.")}</p>
         </div>
-        <div className={styles.issueDetailSection}>
-          <h3>{t("Kronologi")}</h3>
-          <p>{t("Kronologi belum tersedia.")}</p>
-        </div>
-        <div className={styles.issueDetailSection}>
-          <h3>{t("Progres Penanganan")}</h3>
-          <p>{t("Progres akan muncul setelah kendala dilaporkan.")}</p>
-        </div>
-        <div className={styles.issueDetailActions}>
-          <button type="button" disabled>
-            <Paperclip size={16} aria-hidden="true" />
-            {t("Tambah Lampiran")}
-          </button>
-          <button type="button" disabled className={styles.issueMessageButton}>
-            <MessageCircle size={16} aria-hidden="true" />
-            {t("Kirim Pesan")}
-          </button>
-          <button type="button" disabled className={styles.issueCloseButton}>
-            <Check size={16} aria-hidden="true" />
-            {t("Tutup Kendala")}
-          </button>
-        </div>
       </section>
-      <section className={styles.issueSolutionsCard}>
-        <h2>{t("Solusi Terkait")}</h2>
-        <p>{t("Solusi terkait akan muncul saat panduan tersedia.")}</p>
-      </section>
-    </>
+    );
+  }
+
+  return (
+    <section className={styles.issueDetailCard} aria-label={t("Detail Kendala")}>
+      <h2>{t("Detail Kendala")}</h2>
+      <div className={styles.issueDetailHeader}>
+        <div className={styles.issueItemTop}>
+          <IssueStatusBadge status={issue.status} t={t} />
+        </div>
+        <strong>{issue.title}</strong>
+        <dl className={styles.issueDetailFacts}>
+          <dt>{t("Kategori")}</dt>
+          <dd>{t(ISSUE_CATEGORY_LABELS[issue.category] ?? issue.category)}</dd>
+          <dt>{t("Prioritas")}</dt>
+          <dd>{t(ISSUE_PRIORITY_LABELS[issue.priority] ?? issue.priority)}</dd>
+          <dt>{t("Dilaporkan")}</dt>
+          <dd>{formatDateTime(locale, issue.createdAt)}</dd>
+        </dl>
+      </div>
+      <div className={styles.issueDetailSection}>
+        <h3>{t("Kronologi")}</h3>
+        <p className={styles.issueDetailText}>{issue.description}</p>
+        {issue.attachmentName && (
+          <a
+            href={`/api/perwalian/issues/${issue.id}/attachment`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={styles.issueAttachmentLink}
+          >
+            <Paperclip size={14} aria-hidden="true" />
+            <span>{issue.attachmentName}</span>
+          </a>
+        )}
+      </div>
+      <div className={styles.issueDetailSection}>
+        <h3>{t("Progres Penanganan")}</h3>
+        {issue.adminNote ? (
+          <>
+            <p className={styles.issueAdminNote}>{issue.adminNote}</p>
+            {issue.reviewedAt && (
+              <p>
+                {t("Diperbarui {date}", { date: formatDateTime(locale, issue.reviewedAt) })}
+              </p>
+            )}
+          </>
+        ) : (
+          <p>
+            {issue.status === "Baru"
+              ? t("Laporan sudah diterima dan menunggu dicek oleh dosen wali.")
+              : t("Belum ada catatan tindak lanjut.")}
+          </p>
+        )}
+      </div>
+    </section>
   );
 }
 

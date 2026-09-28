@@ -1,11 +1,14 @@
 import { LocaleSwitcher } from "@/app/(public)/_components/common/locale-switcher";
 import GridShape from "@/components/common/GridShape";
+import { ThemeToggleButton } from "@/components/common/ThemeToggleButton";
 import { getT } from "@/i18n/server";
 import { msg } from "@/i18n/translate";
 import { getAdminUser } from "@/lib/adminAuth";
 import { getCurrentUser, isSuperAdminEmail } from "@/lib/userSession";
+import { ArrowLeft } from "lucide-react";
 import { Norican } from "next/font/google";
 import Image from "next/image";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { LoginForm } from "./LoginForm";
@@ -37,7 +40,17 @@ export default async function LoginAdminPage() {
 
   return (
     <div className="relative z-1 w-full bg-white dark:bg-gray-900">
-      <div className="absolute right-4 top-4 z-10">
+      <div className="absolute left-4 top-4 z-10">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          {t("Kembali ke situs utama")}
+        </Link>
+      </div>
+      <div className="absolute right-4 top-4 z-10 flex items-center gap-2">
+        <ThemeToggleButton />
         <LocaleSwitcher />
       </div>
       <div className="relative flex h-screen w-full flex-col justify-center lg:flex-row lg:justify-normal">

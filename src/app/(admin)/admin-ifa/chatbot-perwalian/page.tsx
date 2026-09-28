@@ -5,6 +5,7 @@ import {
   getPerwalianChatStats,
   listPerwalianChatLogs,
   listPerwalianDocuments,
+  listPerwalianIssues,
   listPerwalianRequests,
 } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
@@ -46,15 +47,17 @@ export default async function ChatbotPerwalianPage({
   const token = await getAdminToken();
   const { tab: requestedTab } = await searchParams;
 
-  const [documents, settings, stats, logs, requests] = await Promise.all([
+  const [documents, settings, stats, logs, requests, issues] = await Promise.all([
     listPerwalianDocuments(token!),
     getPerwalianChatSettings(token!),
     getPerwalianChatStats(token!),
     listPerwalianChatLogs(token!, 20),
     listPerwalianRequests(token!),
+    listPerwalianIssues(token!),
   ]);
 
   const pendingCount = requests.filter((request) => request.status === "Pending").length;
+  const newIssueCount = issues.filter((issue) => issue.status === "Baru").length;
   const active = settings?.enabled && settings.hasApiKey;
   const initialTab: PerwalianAdminTab = PERWALIAN_ADMIN_TABS.includes(
     requestedTab as PerwalianAdminTab,
@@ -62,7 +65,9 @@ export default async function ChatbotPerwalianPage({
     ? (requestedTab as PerwalianAdminTab)
     : pendingCount > 0
       ? "mahasiswa"
-      : "dokumen";
+      : newIssueCount > 0
+        ? "kendala"
+        : "dokumen";
 
   return (
     <div className="flex flex-col gap-6">
@@ -123,6 +128,7 @@ export default async function ChatbotPerwalianPage({
         initialTab={initialTab}
         pendingCount={pendingCount}
         requests={requests}
+        issues={issues}
         documents={documents}
         settings={settings}
         logs={logs}

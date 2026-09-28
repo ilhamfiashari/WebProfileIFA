@@ -10,7 +10,7 @@ import type { AdminThesisStudentWithProgress } from "@/lib/adminApi";
 import { CheckCircle2, Eye, RotateCcw, Undo2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   type AdminSortOption,
   AdminTableEmptyRow,
@@ -85,13 +85,22 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [resettingId, setResettingId] = useState<string | null>(null);
+  const [schemeBusyId, setSchemeBusyId] = useState<string | null>(null);
   const [finishingId, setFinishingId] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [importSummary, setImportSummary] = useState<ImportSummary | null>(null);
   const [importError, setImportError] = useState("");
   const [showImport, setShowImport] = useState(false);
+  const [schemeFilter, setSchemeFilter] = useState<"all" | "Reguler" | "Capstone">("all");
+  const schemeFiltered = useMemo(
+    () =>
+      schemeFilter === "all"
+        ? items
+        : items.filter((item) => (item.scheme || "Reguler") === schemeFilter),
+    [items, schemeFilter],
+  );
   const table = useAdminTable({
-    items,
+    items: schemeFiltered,
     searchText: thesisStudentSearchText,
     sortOptions: SORTS,
     initialSort: "name-asc",
@@ -110,6 +119,23 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
       window.alert(t("Data gagal dihapus. Silakan coba lagi."));
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleSchemeChange = async (item: AdminThesisStudentWithProgress, scheme: string) => {
+    setSchemeBusyId(item.id);
+    try {
+      const response = await fetch(`/api/admin/thesis-students/${encodeURIComponent(item.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scheme }),
+      });
+      if (!response.ok) throw new Error();
+      router.refresh();
+    } catch {
+      window.alert(t("Skema gagal diubah. Silakan coba lagi."));
+    } finally {
+      setSchemeBusyId(null);
     }
   };
 
@@ -276,6 +302,20 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
           state={table}
           sortOptions={SORTS}
           placeholder={t("Cari NIM, nama, atau judul TA...")}
+          extraFilter={
+            <select
+              value={schemeFilter}
+              onChange={(event) =>
+                setSchemeFilter(event.target.value as "all" | "Reguler" | "Capstone")
+              }
+              aria-label={t("Filter skema")}
+              className="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-700 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+            >
+              <option value="all">{t("Semua Skema")}</option>
+              <option value="Reguler">{t("Reguler")}</option>
+              <option value="Capstone">{t("Capstone")}</option>
+            </select>
+          }
         />
         <div className="overflow-x-auto">
           <Table>
@@ -319,7 +359,17 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
                   </TableCell>
                   <TableCell className="px-5 py-4 text-sm text-gray-600 dark:text-gray-300">
                     {item.thesisTitle || "-"}
-                    {item.scheme && <p className="mt-1 text-xs text-gray-400">{t(item.scheme)}</p>}
+                    <select
+                      key={`${item.id}-${item.scheme}`}
+                      defaultValue={item.scheme || "Reguler"}
+                      disabled={schemeBusyId === item.id}
+                      onChange={(event) => handleSchemeChange(item, event.target.value)}
+                      aria-label={t("Skema")}
+                      className="mt-1 block rounded-md border border-gray-200 bg-transparent px-1.5 py-0.5 text-xs text-gray-500 disabled:opacity-50 dark:border-gray-700"
+                    >
+                      <option value="Reguler">{t("Reguler")}</option>
+                      <option value="Capstone">{t("Capstone")}</option>
+                    </select>
                   </TableCell>
                   <TableCell className="px-5 py-4">
                     <p className="text-xs text-gray-500">
