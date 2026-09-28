@@ -1,14 +1,14 @@
 import "./public.css";
 
+import type { Metadata } from "next";
 import { Inter as FontSans } from "next/font/google";
 import localFont from "next/font/local";
-import type { Metadata } from "next";
 
 import { LocaleProvider } from "@/i18n/client";
 import { getLocale, getT } from "@/i18n/server";
 import { ThemeProvider } from "./_components/common/theme-provider";
-import { cn } from "./_lib/utils";
 import { siteConfig } from "./_config/site";
+import { cn } from "./_lib/utils";
 
 const fontSans = FontSans({
   subsets: ["latin"],
@@ -65,7 +65,14 @@ export default async function PublicGroupLayout({ children }: { children: React.
   return (
     <div
       className={cn(
-        "min-h-screen bg-background font-sans antialiased",
+        // min-h-dvh, not min-h-screen (100vh): on mobile, 100vh is measured
+        // against the "large" viewport (as if the browser's address bar
+        // were collapsed), which is taller than the viewport that's
+        // actually visible when it's showing. That gap used to force this
+        // wrapper taller than a child page's own `h-dvh` (e.g. the
+        // Perwalian login screen), creating phantom scroll space below an
+        // otherwise fully on-screen layout.
+        "min-h-dvh bg-background font-sans antialiased",
         fontSans.variable,
         fontHeading.variable,
       )}
