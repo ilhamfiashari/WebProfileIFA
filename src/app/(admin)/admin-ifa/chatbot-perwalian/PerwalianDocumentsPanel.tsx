@@ -311,35 +311,42 @@ export function PerwalianDocumentsPanel({
         )}
       </div>
 
+      {/* Fixed per-column widths (not percentages): Jenis/Status/Terbit/Aksi
+       * each need a real minimum regardless of viewport (a badge, a switch,
+       * three 32px icon buttons don't compress), so their widths add up to
+       * more than a phone screen on purpose — that's what makes this
+       * scroll horizontally there instead of squeezing the header labels
+       * apart with no content to anchor them (min-w-full alone, with no
+       * width per column, let the browser spread them evenly). */}
       <div className="overflow-x-auto">
-        <Table>
+        <Table className="table-fixed">
           <TableHeader className="border-b border-gray-100 dark:border-gray-800">
             <TableRow>
               <TableCell
                 isHeader
-                className="px-3 py-2 text-start text-xs font-medium text-gray-500 dark:text-gray-400"
+                className="w-40 px-3 py-2 text-start text-xs font-medium text-gray-500 dark:text-gray-400"
               >
                 {t("Dokumen")}
               </TableCell>
               <TableCell
                 isHeader
-                className="px-3 py-2 text-start text-xs font-medium text-gray-500 dark:text-gray-400"
+                className="w-28 px-3 py-2 text-start text-xs font-medium text-gray-500 dark:text-gray-400"
               >
                 {t("Jenis")}
               </TableCell>
               <TableCell
                 isHeader
-                className="px-3 py-2 text-start text-xs font-medium text-gray-500 dark:text-gray-400"
+                className="w-28 px-3 py-2 text-start text-xs font-medium text-gray-500 dark:text-gray-400"
               >
                 {t("Status")}
               </TableCell>
               <TableCell
                 isHeader
-                className="px-3 py-2 text-start text-xs font-medium text-gray-500 dark:text-gray-400"
+                className="w-20 px-3 py-2 text-start text-xs font-medium text-gray-500 dark:text-gray-400"
               >
                 {t("Terbit")}
               </TableCell>
-              <TableCell isHeader className="px-3 py-2">
+              <TableCell isHeader className="w-32 px-3 py-2">
                 <span className="sr-only">{t("Aksi")}</span>
               </TableCell>
             </TableRow>

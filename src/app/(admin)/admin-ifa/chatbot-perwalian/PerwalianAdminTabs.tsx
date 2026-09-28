@@ -54,7 +54,7 @@ export function PerwalianAdminTabs({
   return (
     <div className="flex flex-col gap-4">
       <div
-        className="flex gap-1 overflow-x-auto rounded-2xl border border-gray-200 bg-white p-2 dark:border-gray-800 dark:bg-white/3"
+        className="grid grid-cols-4 gap-1 rounded-2xl border border-gray-200 bg-white p-2 dark:border-gray-800 dark:bg-white/3 sm:flex"
         role="tablist"
       >
         {tabs.map(({ key, label, icon: Icon, badge }) => (
@@ -63,17 +63,23 @@ export function PerwalianAdminTabs({
             type="button"
             role="tab"
             aria-selected={tab === key}
+            aria-label={label}
+            title={label}
             onClick={() => setTab(key)}
-            className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
+            className={`relative flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-2 py-2.5 text-sm font-medium transition-colors sm:justify-start sm:px-4 ${
               tab === key
                 ? "bg-brand-50 text-brand-600 dark:bg-brand-500/15"
                 : "text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5"
             }`}
           >
-            <Icon className="h-4 w-4" />
-            {label}
+            <Icon className="h-4 w-4 shrink-0" />
+            {/* Full label from sm: up; below that, four full-word labels
+             * never fit a phone-width bar, so it's icon-only there (still
+             * reachable via aria-label/title) rather than clipping the
+             * last tab. */}
+            <span className="hidden truncate sm:inline">{label}</span>
             {badge ? (
-              <span className="rounded-full bg-error-50 px-1.5 py-0.5 text-[11px] font-semibold text-error-600 dark:bg-error-500/15 dark:text-error-400">
+              <span className="absolute -right-1 -top-1 rounded-full bg-error-50 px-1.5 py-0.5 text-[11px] font-semibold text-error-600 dark:bg-error-500/15 dark:text-error-400 sm:static">
                 {badge}
               </span>
             ) : null}
