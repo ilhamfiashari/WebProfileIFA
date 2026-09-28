@@ -10,6 +10,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Icons } from "../_components/common/icons";
 import { LocaleSwitcher } from "../_components/common/locale-switcher";
+import { ModeToggle } from "../_components/common/mode-toggle";
 import { buttonVariants } from "../_components/ui/button";
 import { cn } from "../_lib/utils";
 import { PerwalianDashboard } from "./PerwalianDashboard";
@@ -101,21 +102,21 @@ export default async function PerwalianPage({
     statusNote = t("Gunakan akun kampus atau akun yang sudah disetujui.");
   } else if (user && !access) {
     callToAction = (
-      <div className="w-full rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 sm:max-w-[550px]">
+      <div className="w-full rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400 sm:max-w-[550px]">
         {t(error || "Gunakan akun @student.itera.ac.id atau @if.itera.ac.id.")}
       </div>
     );
     statusNote = `${t("Masuk sebagai")} ${user.email}`;
   } else if (access?.registered) {
     callToAction = (
-      <div className="w-full rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 sm:max-w-[550px]">
+      <div className="w-full rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400 sm:max-w-[550px]">
         {t("Profil perwalian belum dapat dimuat. Coba buka ulang halaman ini.")}
       </div>
     );
     statusNote = `${t("Masuk sebagai")} ${user?.email}`;
   } else if (access?.pending) {
     callToAction = (
-      <div className="w-full rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 sm:max-w-[550px]">
+      <div className="w-full rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-400 sm:max-w-[550px]">
         {t("Pengajuan kamu sebagai mahasiswa wali sedang diproses.")}
       </div>
     );
@@ -126,44 +127,45 @@ export default async function PerwalianPage({
   }
 
   return (
-    <main className="h-dvh overflow-hidden bg-[#f7f9ff] text-[#071a4d]">
-      <section className="relative mx-auto grid h-dvh w-full overflow-hidden bg-white lg:grid-cols-[46%_54%]">
-        <div className="relative isolate flex h-dvh min-h-0 flex-col overflow-hidden bg-white px-5 py-6 sm:px-10 sm:py-7 lg:px-[17%] lg:py-6 xl:py-8">
-          <div className="pointer-events-none absolute -left-32 top-12 -z-10 h-56 w-56 rounded-full bg-[#f1f5fc]" />
-          <div className="pointer-events-none absolute -bottom-36 -left-24 -z-10 h-72 w-72 rounded-full border-[38px] border-[#f3f6fc]" />
-          <div className="flex justify-end">
-            <LocaleSwitcher className="border-[#dfe6f2] bg-white shadow-sm" />
+    <main className="h-dvh overflow-hidden bg-background text-foreground">
+      <section className="relative mx-auto grid h-dvh w-full overflow-hidden bg-background lg:grid-cols-[46%_54%]">
+        <div className="relative isolate flex h-dvh min-h-0 flex-col overflow-hidden bg-background px-5 py-6 sm:px-10 sm:py-7 lg:px-[17%] lg:py-6 xl:py-8">
+          <div className="pointer-events-none absolute -left-32 top-12 -z-10 h-56 w-56 rounded-full bg-muted" />
+          <div className="pointer-events-none absolute -bottom-36 -left-24 -z-10 h-72 w-72 rounded-full border-[38px] border-muted" />
+          <div className="flex items-center justify-end gap-2">
+            <ModeToggle />
+            <LocaleSwitcher className="border-border bg-background shadow-sm" />
           </div>
           <div className="my-auto pt-4">
-            <h1 className="pb-1 font-heading text-[38px] leading-[1.02] tracking-[-0.045em] text-[#061747] sm:text-5xl xl:text-6xl">
+            <h1 className="pb-1 font-heading text-[38px] leading-[1.02] tracking-[-0.045em] text-foreground sm:text-5xl xl:text-6xl">
               {t("Chatbot")}
               <span className="mt-1 block pb-[0.16em] leading-[1.1] bg-linear-to-r from-[#13bcec] via-[#1889f4] to-[#7116ff] bg-clip-text text-transparent">
                 {t("Perwalian IFA")}
               </span>
             </h1>
-            <p className="mt-4 max-w-[530px] text-[15px] leading-[1.45] text-[#60759b] sm:text-[17px]">
+            <p className="mt-4 max-w-[530px] text-[15px] leading-[1.45] text-muted-foreground sm:text-[17px]">
               {t(
                 "Masuk dengan Gmail untuk membuka Perwalian. Akun baru memerlukan persetujuan admin.",
               )}
             </p>
             <div className="mt-6">{callToAction}</div>
-            <p className="mt-3 text-xs text-[#7183a3] sm:text-sm">{statusNote}</p>
+            <p className="mt-3 text-xs text-muted-foreground sm:text-sm">{statusNote}</p>
           </div>
-          <div className="mt-6 grid max-w-[565px] grid-cols-2 overflow-hidden rounded-[21px] border border-[#e3eaf5] bg-white shadow-[0_10px_28px_rgba(35,66,126,0.06)]">
+          <div className="mt-6 grid max-w-[565px] grid-cols-2 overflow-hidden rounded-[21px] border border-border bg-background shadow-[0_10px_28px_rgba(35,66,126,0.06)]">
             <Feature
               icon={<MessageCircle />}
-              color="bg-[#eee9ff] text-[#6b30eb]"
+              color="bg-[#eee9ff] text-[#6b30eb] dark:bg-violet-950 dark:text-violet-300"
               title={t("Tanya Kapan Saja")}
               description={t("Dapatkan jawaban cepat 24/7.")}
             />
             <Feature
               icon={<CalendarDays />}
-              color="bg-[#dffaf2] text-[#13c28c]"
+              color="bg-[#dffaf2] text-[#13c28c] dark:bg-emerald-950 dark:text-emerald-300"
               title={t("Informasi Akademik")}
               description={t("Jadwal, KRS, kurikulum, dan banyak lagi.")}
             />
           </div>
-          <div className="mt-5 flex items-center gap-4 text-sm font-semibold text-[#122149]">
+          <div className="mt-5 flex items-center gap-4 text-sm font-semibold text-foreground">
             <Link
               href="/"
               className="inline-flex items-center gap-2 transition hover:text-[#1768f2]"
@@ -192,13 +194,13 @@ function Feature({
   description,
 }: { icon: React.ReactNode; color: string; title: string; description: string }) {
   return (
-    <div className="flex min-h-[156px] gap-3 px-3 py-4 first:border-r first:border-[#e8edf6] sm:px-4">
+    <div className="flex min-h-[156px] gap-3 px-3 py-4 first:border-r first:border-border sm:px-4">
       <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl", color)}>
         {icon}
       </span>
       <div>
-        <h2 className="text-[13px] font-bold leading-5 text-[#0a1740] sm:text-sm">{title}</h2>
-        <p className="mt-1 text-[12px] leading-[1.45] text-[#7182a0] sm:text-[13px]">
+        <h2 className="text-[13px] font-bold leading-5 text-foreground sm:text-sm">{title}</h2>
+        <p className="mt-1 text-[12px] leading-[1.45] text-muted-foreground sm:text-[13px]">
           {description}
         </p>
       </div>

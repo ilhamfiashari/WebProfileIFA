@@ -1,7 +1,8 @@
-import Image from "next/image";
 import GridShape from "@/components/common/GridShape";
 import { getT } from "@/i18n/server";
+import Image from "next/image";
 import { LocaleSwitcher } from "../../_components/common/locale-switcher";
+import { ModeToggle } from "../../_components/common/mode-toggle";
 
 /**
  * The split login screen shared by the student-facing gates (supervision,
@@ -28,7 +29,8 @@ export async function AuthGateShell({
       <div className="relative flex min-h-screen w-full flex-col justify-center lg:flex-row lg:justify-normal">
         <div className="flex w-full flex-col justify-center px-6 py-10 lg:w-1/2 lg:py-0">
           <div className="mx-auto w-full max-w-md">
-            <div className="mb-6 flex justify-end">
+            <div className="mb-6 flex items-center justify-end gap-2">
+              <ModeToggle />
               <LocaleSwitcher />
             </div>
             <div className="mb-8 flex flex-col items-center gap-2 lg:hidden">
