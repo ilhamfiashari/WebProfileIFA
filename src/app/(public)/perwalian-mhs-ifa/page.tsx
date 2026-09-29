@@ -125,8 +125,19 @@ export default async function PerwalianPage({
     );
     statusNote = `${t("Masuk sebagai")} ${user?.email}`;
   } else if (access && user) {
-    callToAction = <PerwalianRegistrationDialog email={user.email} nim={access.nim} />;
-    statusNote = t("Email kamu belum terdaftar sebagai mahasiswa wali.");
+    callToAction = (
+      <div className="w-full sm:max-w-[550px]">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400">
+          {t(
+            "Email kamu belum terdaftar sebagai mahasiswa wali. Ajukan sebagai mahasiswa wali melalui tombol di bawah ini.",
+          )}
+        </div>
+        <div className="mt-4">
+          <PerwalianRegistrationDialog email={user.email} nim={access.nim} />
+        </div>
+      </div>
+    );
+    statusNote = `${t("Masuk sebagai")} ${user.email}`;
   }
 
   return (
