@@ -101,6 +101,8 @@ export const SHELL: Record<string, string> = {
   "Kirim Permintaan": "Send Request",
   "Mengirim…": "Sending…",
   "Permintaan gagal dikirim.": "The request couldn't be sent.",
+  "Terlalu banyak percobaan. Coba lagi dalam beberapa saat.":
+    "Too many attempts. Please try again in a moment.",
   // backend messages surfaced here
   "Kamu sudah terdaftar sebagai mahasiswa bimbingan. Silakan login langsung.":
     "You're already registered as a supervised student. Please log in directly.",

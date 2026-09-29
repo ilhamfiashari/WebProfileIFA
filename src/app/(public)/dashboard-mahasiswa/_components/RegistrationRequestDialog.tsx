@@ -36,6 +36,18 @@ export function RegistrationRequestDialog({ email }: { email: string }) {
         // caller's verified session email, never a client-supplied value.
         body: JSON.stringify({ nim, name, thesisTitle, scheme, locale }),
       });
+      if (res.status === 401) {
+        // The session backing this page can lapse while the dialog sits
+        // open (the visitor was reading/filling it for a while) — rather
+        // than leaving them stuck on a dead-end "please log in" error with
+        // no visible next step, send them to re-login now; Google bounces
+        // them straight back to this same page afterward.
+        window.location.href = `/api/auth/google/login?redirect_to=${encodeURIComponent("/dashboard-mahasiswa")}`;
+        return;
+      }
+      if (res.status === 429) {
+        throw new Error(t("Terlalu banyak percobaan. Coba lagi dalam beberapa saat."));
+      }
       if (!res.ok) {
         const data = await res.json().catch(() => null);
         throw new Error(t(data?.message || "Permintaan gagal dikirim."));
