@@ -1,5 +1,6 @@
 import { clientIpHeaders } from "@/lib/clientIp";
 import { isTrustedMutation } from "@/lib/sameOrigin";
+import { serviceFetch } from "@/lib/serviceFetch";
 import { getCurrentUser } from "@/lib/userSession";
 import { type NextRequest, NextResponse } from "next/server";
 
@@ -30,7 +31,12 @@ export async function POST(request: NextRequest) {
 
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/thesis-students/requests`, {
+    // This route sits behind @StudentSelfService() on the backend, which
+    // requires the signed service token — a plain fetch() here (as this was
+    // until now) has no Authorization header at all, so the guard rejects
+    // every call with a generic 401 before the request body is even looked
+    // at. serviceFetch() is what actually vouches for the caller.
+    res = await serviceFetch(user.email, `${API_URL}/thesis-students/requests`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...clientIpHeaders(request) },
       // Spread first, override last: even if the client body carries an
