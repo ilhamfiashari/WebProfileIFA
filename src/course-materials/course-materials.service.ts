@@ -114,7 +114,8 @@ export class CourseMaterialsService {
 
   async remove(id: string) {
     const material = await this.findOneAny(id);
-    for (const file of material.files) deleteCourseMaterialFileFromDisk(file.id);
+    for (const file of material.files)
+      deleteCourseMaterialFileFromDisk(file.id);
     return this.prisma.courseMaterial.delete({ where: { id } });
   }
 
@@ -135,8 +136,11 @@ export class CourseMaterialsService {
     }
     ensureCourseMaterialsUploadDir();
     let nextOrder = material.files.length;
-    const created: { id: string; originalName: string | null; order: number }[] =
-      [];
+    const created: {
+      id: string;
+      originalName: string | null;
+      order: number;
+    }[] = [];
     for (const file of files) {
       const row = await this.prisma.courseMaterialFile.create({
         data: {
@@ -222,6 +226,27 @@ export class CourseMaterialsService {
       where: { materialId_email: { materialId: id, email } },
     });
     return !!grant;
+  }
+
+  /** Whether `email` (which may be absent) may see this material's content
+   * right now: published, past its release date, and — if access-code
+   * gated — already granted. Shared by getReleaseInfo (which reports the
+   * individual reasons to the Next.js download gate) and getFile (which
+   * enforces the same rule itself, rather than trusting that upstream gate
+   * alone). */
+  async isEntitled(
+    material: Pick<
+      Awaited<ReturnType<typeof this.findOneAny>>,
+      'id' | 'published' | 'releaseAt' | 'accessCodeEnabled'
+    >,
+    email?: string,
+  ): Promise<boolean> {
+    if (!material.published) return false;
+    if (material.releaseAt && material.releaseAt > new Date()) return false;
+    if (material.accessCodeEnabled) {
+      return email ? this.hasAccessGrant(material.id, email) : false;
+    }
+    return true;
   }
 
   private async ensureCourse(courseId: string) {

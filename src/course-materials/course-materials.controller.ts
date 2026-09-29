@@ -153,19 +153,26 @@ export class CourseMaterialsController {
     return this.service.removeFile(id, fileId);
   }
 
-  // Not guarded: this is fetched server-to-server by the public Next.js
-  // download route (which performs the real @if.itera.ac.id access check)
-  // after it decides the request is entitled. The backend only binds to
-  // 127.0.0.1 in production, so it is never reachable directly from the
-  // internet — see deploy/README.md.
+  // The public Next.js download route already checks the release schedule
+  // and access-code grant via getReleaseInfo() before ever reaching here —
+  // but this endpoint re-checks the same entitlement itself rather than
+  // trusting that upstream gate alone, the same defense-in-depth stance
+  // every other self-service route in this API takes toward its own caller.
   @StudentSelfService()
   @Get(':id/files/:fileId')
   async getFile(
     @Param('id') id: string,
     @Param('fileId') fileId: string,
+    @Query('email') email: string | undefined,
     @Res() res: Response,
   ) {
     const material = await this.service.findOneAny(id);
+    if (!(await this.service.isEntitled(material, email))) {
+      // Same response whether it's unpublished, not yet released, or
+      // access-code gated — which reason it was is the Next.js gate's job
+      // to explain to the student, not this endpoint's.
+      throw new NotFoundException('Material file not found');
+    }
     const file = await this.service.getFileRecord(id, fileId);
     // Link entries have no file on disk; hand the target back so the Next.js
     // route (which has already done the access checks) can redirect to it.
