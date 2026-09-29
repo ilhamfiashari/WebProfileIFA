@@ -89,8 +89,8 @@ export const JADWAL: Record<string, string> = {
   "Bersama: {names}": "With: {names}",
   "Undang Teman Satu Tim (opsional)": "Invite Teammates (optional)",
   "Untuk jadwal": "For the slot on",
-  ". Pilih rekan Capstone yang ikut bimbingan sesi ini bersamamu — mereka akan menerima email undangan untuk menyetujui. Ini tidak menambah pemakaian kuota.":
-    ". Pick the Capstone teammates joining this session with you — they'll get an email invitation to accept. This doesn't use up any extra quota.",
+  ". Pilih rekan Capstone yang ikut bimbingan sesi ini bersamamu — mereka akan menerima email undangan untuk menyetujui. Menyetujui akan memakai kuota jadwal ini, sama seperti mendaftar langsung.":
+    ". Pick the Capstone teammates joining this session with you — they'll get an email invitation to accept. Accepting uses up one of this slot's quota, same as booking it directly.",
   "Memuat daftar rekan Capstone…": "Loading Capstone teammates…",
   "Belum ada mahasiswa Capstone lain yang terdaftar.": "No other Capstone students are registered yet.",
   "Atau ketik NIM lain yang belum ada di daftar di atas:":
@@ -100,6 +100,8 @@ export const JADWAL: Record<string, string> = {
   "Daftar Tanpa Undangan": "Book Without Inviting",
   Daftar: "Book",
   "Undangan terkirim ke NIM: {list}": "Invitations sent to NIM: {list}",
+  "{count} undangan tidak terkirim": "{count} invitations weren't sent",
+  "NIM {nim}: {reason}": "NIM {nim}: {reason}",
   "Tidak bisa mengundang diri sendiri.": "You can't invite yourself.",
   "NIM tidak ditemukan.": "NIM not found.",
   "Bukan mahasiswa skema Capstone.": "Not a Capstone-scheme student.",
@@ -113,8 +115,8 @@ export const JADWAL: Record<string, string> = {
   "Undangan tidak ditemukan atau sudah kedaluwarsa.": "Invitation not found, or it has expired.",
   "{name} mengundangmu untuk bergabung ke jadwal bimbingannya sebagai rekan satu tim Capstone.":
     "{name} invited you to join their supervision slot as a fellow Capstone teammate.",
-  "Bergabung ke sesi ini tidak memakai kuota terpisah — kamu tetap dihitung menghadiri bimbingan pada tanggal tersebut.":
-    "Joining this session doesn't use a separate quota slot — you're still counted as attending supervision on that date.",
+  "Menyetujui akan memakai satu kuota jadwal ini, sama seperti mendaftar langsung — kalau kuotanya sudah penuh, persetujuan bisa jadi tidak berhasil.":
+    "Accepting uses one of this slot's quota, same as booking it directly — if it has already filled up, accepting may not succeed.",
   "Kamu sudah menyetujui undangan ini sebelumnya.": "You've already accepted this invitation.",
   "Kamu sudah menolak undangan ini sebelumnya.": "You've already declined this invitation.",
   "Setujui Undangan": "Accept Invitation",

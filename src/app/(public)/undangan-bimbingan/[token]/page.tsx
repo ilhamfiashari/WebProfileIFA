@@ -84,7 +84,7 @@ export default async function BookingInvitePage({ params, searchParams }: PagePr
 
             <p className="mt-3 text-xs text-muted-foreground">
               {t(
-                "Bergabung ke sesi ini tidak memakai kuota terpisah — kamu tetap dihitung menghadiri bimbingan pada tanggal tersebut.",
+                "Menyetujui akan memakai satu kuota jadwal ini, sama seperti mendaftar langsung — kalau kuotanya sudah penuh, persetujuan bisa jadi tidak berhasil.",
               )}
             </p>
 

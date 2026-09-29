@@ -77,22 +77,28 @@ function BookedNotice({
           </div>
         </div>
 
-        {invites && (invites.sent.length > 0 || invites.skipped.length > 0) && (
-          <div className="mt-3 rounded-lg border border-border bg-muted/30 p-3 text-xs">
-            {invites.sent.length > 0 && (
-              <p className="text-foreground">
-                {t("Undangan terkirim ke NIM: {list}", { list: invites.sent.join(", ") })}
-              </p>
-            )}
-            {invites.skipped.length > 0 && (
-              <ul className="mt-1 list-inside list-disc text-muted-foreground">
-                {invites.skipped.map((item) => (
-                  <li key={item.nim}>
-                    {item.nim}: {t(item.reason)}
-                  </li>
-                ))}
-              </ul>
-            )}
+        {invites && invites.sent.length > 0 && (
+          <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+            {t("Undangan terkirim ke NIM: {list}", { list: invites.sent.join(", ") })}
+          </div>
+        )}
+
+        {/* A skipped invite (most often "NIM tidak ditemukan") needs to read
+         * as a clear notification the moment the student presses Daftar —
+         * not folded quietly into a neutral gray line they might skim past. */}
+        {invites && invites.skipped.length > 0 && (
+          <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+            <p className="flex items-center gap-1.5 font-semibold">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              {t("{count} undangan tidak terkirim", { count: invites.skipped.length })}
+            </p>
+            <ul className="mt-1 list-inside list-disc">
+              {invites.skipped.map((item) => (
+                <li key={item.nim}>
+                  {t("NIM {nim}: {reason}", { nim: item.nim, reason: t(item.reason) })}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 
@@ -172,7 +178,7 @@ function InviteDialog({
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
               {t("Untuk jadwal")} <strong className="text-foreground">{formatDate(locale, date)}</strong>
               {t(
-                ". Pilih rekan Capstone yang ikut bimbingan sesi ini bersamamu — mereka akan menerima email undangan untuk menyetujui. Ini tidak menambah pemakaian kuota.",
+                ". Pilih rekan Capstone yang ikut bimbingan sesi ini bersamamu — mereka akan menerima email undangan untuk menyetujui. Menyetujui akan memakai kuota jadwal ini, sama seperti mendaftar langsung.",
               )}
             </p>
           </div>
