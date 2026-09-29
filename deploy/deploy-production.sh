@@ -4,6 +4,12 @@ set -Eeuo pipefail
 
 APP_ROOT="${APP_ROOT:-/var/www/WebProfileIFA}"
 APP_USER="${APP_USER:-${SUDO_USER:-webprofile}}"
+# The group both systemd services actually run as (see deploy/systemd/*).
+# APP_USER only needs to own/build the checked-out sources — it does not
+# have to be the same account the service runs as, and for the frontend it
+# usually isn't (frontend-source is deployed as a personal login account
+# with git access; webprofile-frontend.service runs as "webprofile").
+APP_GROUP="${APP_GROUP:-webprofile}"
 DEPLOY_BRANCH="${DEPLOY_BRANCH:-main}"
 
 BACKEND_SOURCE_DIR="${BACKEND_SOURCE_DIR:-${APP_ROOT}/backend}"
@@ -171,7 +177,15 @@ build_frontend() {
   rsync -a "${FRONTEND_SOURCE_DIR}/.next/standalone/" "${STAGED_FRONTEND_DIR}/"
   rsync -a "${FRONTEND_SOURCE_DIR}/.next/static/" "${STAGED_FRONTEND_DIR}/.next/static/"
   rsync -a "${FRONTEND_SOURCE_DIR}/public/" "${STAGED_FRONTEND_DIR}/public/"
-  chown -R "${APP_USER}:${APP_USER}" "${STAGED_FRONTEND_DIR}"
+  # Owned by APP_USER (who built it) but group-owned by APP_GROUP with
+  # group-write, since webprofile-frontend.service runs as a different
+  # account (APP_GROUP) that still needs to write its own runtime state —
+  # e.g. the Next.js image-optimization cache under .next/cache — into
+  # this directory. Directories get the setgid bit so anything created
+  # under them at runtime keeps that group too.
+  chown -R "${APP_USER}:${APP_GROUP}" "${STAGED_FRONTEND_DIR}"
+  chmod -R g+w "${STAGED_FRONTEND_DIR}"
+  find "${STAGED_FRONTEND_DIR}" -type d -exec chmod g+s {} +
 }
 
 activate_frontend() {

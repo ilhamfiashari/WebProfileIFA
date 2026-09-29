@@ -31,7 +31,14 @@ sudo ./deploy/deploy-production.sh all
 
 Defaults expected by the script:
 
-- Application user: the user that invoked `sudo` (fallback: `webprofile`)
+- Application user (`APP_USER`): the user that invoked `sudo` (fallback: `webprofile`) — this is who
+  checks out and builds the source, not necessarily who runs the service. Pass it explicitly when
+  it differs per service (e.g. a personal login account owns `frontend-source` and builds it, while
+  `webprofile-frontend.service` still runs as `webprofile`).
+- Application group (`APP_GROUP`, default `webprofile`): the group both systemd services actually
+  run as. The built frontend artifact is group-owned by this and made group-writable, so the
+  running service can write its own runtime state (e.g. the Next.js image-optimization cache)
+  even when `APP_USER` is a different account.
 - Backend source: `/var/www/WebProfileIFA/backend`
 - Frontend source: `/var/www/WebProfileIFA/frontend-source`
 - Frontend runtime: `/var/www/WebProfileIFA/frontend-standalone`
