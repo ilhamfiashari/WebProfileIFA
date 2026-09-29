@@ -586,22 +586,16 @@ export class ScheduleActivitiesService {
       throw new BadRequestException('Tanggal ini sedang dibatalkan');
     }
 
-    // A booking created by accepting a Capstone teammate's invite joins an
-    // existing sitting rather than claiming a new slot of its own, so it
-    // never counts against — or is blocked by — that slot's quota (see
-    // ScheduleBooking.originInviteId).
-    if (!options?.originInviteId) {
-      const quota = effectiveQuota(activity, exception);
-      if (quota !== null) {
-        const bookedCount = activity.bookings.filter(
-          (booking) =>
-            dateKey(booking.date) === dayKeyStr &&
-            !booking.noShowAt &&
-            !booking.originInviteId,
-        ).length;
-        if (bookedCount >= quota) {
-          throw new BadRequestException('Kuota sudah penuh');
-        }
+    // Every booking counts toward the slot's quota, including one created
+    // by accepting a Capstone teammate's invite — a teammate joining the
+    // sitting still takes a seat, same as anyone who booked it directly.
+    const quota = effectiveQuota(activity, exception);
+    if (quota !== null) {
+      const bookedCount = activity.bookings.filter(
+        (booking) => dateKey(booking.date) === dayKeyStr && !booking.noShowAt,
+      ).length;
+      if (bookedCount >= quota) {
+        throw new BadRequestException('Kuota sudah penuh');
       }
     }
 
@@ -959,7 +953,24 @@ export class ScheduleActivitiesService {
       throw new BadRequestException('Sesi ini sudah lewat.');
     }
 
-    try {
+    // Already booked this exact date some other way (e.g. self-booked in
+    // the meantime) — treat that as the accept having already taken effect
+    // rather than trying to book (and double-charging the quota for) a
+    // seat the invitee already holds. Otherwise this goes through the
+    // normal quota gate in addBooking() and can fail with "Kuota sudah
+    // penuh" — a real failure that must reach the caller, not be papered
+    // over: the invite stays Pending so the student sees why it didn't go
+    // through and can decide what to do next.
+    const existingBooking = await this.prisma.scheduleBooking.findUnique({
+      where: {
+        scheduleActivityId_date_thesisStudentId: {
+          scheduleActivityId: hostBooking.scheduleActivityId,
+          date: hostBooking.date,
+          thesisStudentId: invite.invitedStudentId,
+        },
+      },
+    });
+    if (!existingBooking) {
       await this.addBooking(
         hostBooking.scheduleActivityId,
         {
@@ -968,11 +979,6 @@ export class ScheduleActivitiesService {
         },
         { originInviteId: invite.id },
       );
-    } catch (error) {
-      // Already booked this date some other way (e.g. self-booked in the
-      // meantime) — treat that as the accept having already taken effect
-      // rather than surfacing a confusing "sudah terdaftar" error here.
-      if (!(error instanceof BadRequestException)) throw error;
     }
 
     await this.prisma.scheduleBookingInvite.update({
@@ -1281,9 +1287,7 @@ export class ScheduleActivitiesService {
     );
     const bookedCountByDate = new Map<string, number>();
     for (const booking of activity.bookings) {
-      // A teammate who joined via an accepted invite doesn't occupy a
-      // separate quota slot — see ScheduleBooking.originInviteId.
-      if (booking.noShowAt || booking.originInviteId) continue;
+      if (booking.noShowAt) continue;
       const key = dateKey(booking.date);
       bookedCountByDate.set(key, (bookedCountByDate.get(key) ?? 0) + 1);
     }

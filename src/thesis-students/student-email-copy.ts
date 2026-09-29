@@ -572,7 +572,7 @@ export const studentEmailCopy = {
           greeting: 'Hello,',
           paragraphs: [
             `**${p.inviterName}** invited you, as a fellow Capstone teammate, to join their supervision slot on **${when}**.`,
-            'This joins their existing slot — it does not use up a separate quota slot of its own.',
+            "Accepting uses one of that slot's available seats, same as booking it directly — if it has since filled up, accepting may no longer be possible.",
           ],
           cta: p.acceptUrl
             ? { label: 'Accept Invitation', url: p.acceptUrl }
@@ -588,7 +588,7 @@ export const studentEmailCopy = {
           greeting: 'Halo,',
           paragraphs: [
             `**${p.inviterName}** mengundangmu, sebagai teman satu tim Capstone, untuk bergabung ke jadwal bimbingannya pada **${when}**.`,
-            'Ini bergabung ke jadwal yang sudah ada — tidak memakai kuota terpisah.',
+            'Menyetujui akan memakai satu kuota jadwal ini, sama seperti mendaftar langsung — kalau kuotanya sudah penuh, persetujuan bisa jadi tidak berhasil.',
           ],
           cta: p.acceptUrl
             ? { label: 'Setujui Undangan', url: p.acceptUrl }

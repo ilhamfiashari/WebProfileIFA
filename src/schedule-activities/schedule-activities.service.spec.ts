@@ -861,7 +861,7 @@ describe('ScheduleActivitiesService', () => {
       );
     });
 
-    it('accepting an invite creates the teammate a booking that bypasses quota', async () => {
+    it('accepting an invite creates the teammate a booking that counts toward quota', async () => {
       const invite = {
         id: 'invite-1',
         status: 'Pending',
@@ -885,11 +885,12 @@ describe('ScheduleActivitiesService', () => {
         },
       };
       prisma.scheduleBookingInvite.findUnique.mockResolvedValue(invite);
-      // Quota already full with the host's own booking — the invite-accept
-      // path must still succeed, since it never checks quota at all.
+      prisma.scheduleBooking.findUnique.mockResolvedValue(null); // not already booked
+      // Room for one more (host already holds 1 of 2) — the teammate's
+      // accept takes the second seat, same as a direct self-booking would.
       prisma.scheduleActivity.findUnique.mockResolvedValue({
         ...capstoneActivity,
-        quota: 1,
+        quota: 2,
         bookings: [
           {
             date: invite.hostBooking.date,
@@ -922,6 +923,74 @@ describe('ScheduleActivitiesService', () => {
       // Host has no email on file in this fixture — notifyInviter must not
       // attempt a send at all rather than erroring on a null recipient.
       expect(mailer.notifyStudentGroupInviteResponse).not.toHaveBeenCalled();
+    });
+
+    it('rejects accepting an invite once the slot has filled up, and leaves the invite Pending', async () => {
+      const invite = {
+        id: 'invite-1',
+        status: 'Pending',
+        invitedStudentId: 'mate-1',
+        invitedStudent: { id: 'mate-1', nim: '222', status: 'Berjalan' },
+        hostBooking: {
+          id: 'booking-host',
+          scheduleActivityId: 'schedule-bimbingan-senin',
+          date: new Date('2026-09-07T00:00:00.000Z'),
+          thesisStudent: { email: null },
+        },
+      };
+      prisma.scheduleBookingInvite.findUnique.mockResolvedValue(invite);
+      prisma.scheduleBooking.findUnique.mockResolvedValue(null);
+      prisma.scheduleActivity.findUnique.mockResolvedValue({
+        ...capstoneActivity,
+        quota: 1,
+        bookings: [
+          {
+            date: invite.hostBooking.date,
+            noShowAt: null,
+            originInviteId: null,
+          },
+        ],
+      });
+
+      await expect(
+        service.respondToBookingInvite('raw-token', 'accept'),
+      ).rejects.toThrow('Kuota sudah penuh');
+
+      expect(prisma.scheduleBooking.create).not.toHaveBeenCalled();
+      expect(prisma.scheduleBookingInvite.update).not.toHaveBeenCalled();
+    });
+
+    it('accepting when already booked that date some other way is a no-op booking-wise, and still marks the invite Accepted', async () => {
+      const invite = {
+        id: 'invite-1',
+        status: 'Pending',
+        invitedStudentId: 'mate-1',
+        invitedStudent: { id: 'mate-1', nim: '222', status: 'Berjalan' },
+        hostBooking: {
+          id: 'booking-host',
+          scheduleActivityId: 'schedule-bimbingan-senin',
+          date: new Date('2026-09-07T00:00:00.000Z'),
+          thesisStudent: { email: null },
+        },
+      };
+      prisma.scheduleBookingInvite.findUnique.mockResolvedValue(invite);
+      // Mate already self-booked this exact date/activity independently.
+      prisma.scheduleBooking.findUnique.mockResolvedValue({
+        id: 'already-there',
+      });
+
+      const result = await service.respondToBookingInvite(
+        'raw-token',
+        'accept',
+      );
+
+      expect(result).toEqual({ status: 'Accepted' });
+      expect(prisma.scheduleActivity.findUnique).not.toHaveBeenCalled();
+      expect(prisma.scheduleBooking.create).not.toHaveBeenCalled();
+      expect(prisma.scheduleBookingInvite.update).toHaveBeenCalledWith({
+        where: { id: 'invite-1' },
+        data: { status: 'Accepted', respondedAt: expect.any(Date) },
+      });
     });
 
     it('notifies the inviter (when they have an email) once a teammate responds', async () => {
@@ -996,15 +1065,16 @@ describe('ScheduleActivitiesService', () => {
       expect(prisma.scheduleBooking.create).not.toHaveBeenCalled();
     });
 
-    it('excludes an invite-originated booking from the slot quota count', async () => {
+    it('counts an invite-originated booking toward the slot quota just like any other', async () => {
       prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'student-9' });
       prisma.scheduleActivity.findUnique.mockResolvedValue({
         id: 'schedule-bimbingan-senin',
         category: 'Bimbingan',
         quota: 1,
         exceptions: [],
-        // Already at "1" if this counted, but it's a teammate booking, so
-        // the slot must still read as open.
+        // A teammate who joined via an accepted invite already fills the
+        // slot's only seat — a new self-booking on top of it must be
+        // rejected the same as if anyone else had booked it directly.
         bookings: [
           {
             date: new Date('2026-09-07T00:00:00.000Z'),
@@ -1013,15 +1083,15 @@ describe('ScheduleActivitiesService', () => {
           },
         ],
       });
-      prisma.scheduleBooking.create.mockResolvedValue({ id: 'booking-9' });
 
-      await service.selfBook(
-        'schedule-bimbingan-senin',
-        '2026-09-07',
-        'siswa@example.com',
-      );
-
-      expect(prisma.scheduleBooking.create).toHaveBeenCalled();
+      await expect(
+        service.selfBook(
+          'schedule-bimbingan-senin',
+          '2026-09-07',
+          'siswa@example.com',
+        ),
+      ).rejects.toThrow('Kuota sudah penuh');
+      expect(prisma.scheduleBooking.create).not.toHaveBeenCalled();
     });
   });
 

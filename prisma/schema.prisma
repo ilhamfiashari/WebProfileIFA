@@ -585,13 +585,14 @@ model ScheduleBooking {
   lateFillUntil          DateTime?
   lateFillNote           String?
   // Set when this booking was created by accepting a Capstone teammate's
-  // invite rather than by self-booking directly — a booking like this is
-  // excluded from the slot's quota count (a team joining one sitting is
-  // still one slot from the dosen's side, see effectiveQuota's callers in
-  // schedule-activities.service.ts). Deliberately not a @relation, same
-  // reasoning as ThesisStudentRequest.resultingStudentId: the invite row
-  // this points to may later be deleted (e.g. cascaded from the host
-  // booking being cancelled) without that ever invalidating this booking.
+  // invite rather than by self-booking directly — informational only (who
+  // invited whom, shown on the student's own schedule); it still counts
+  // toward the slot's quota exactly like any other booking, and accepting
+  // fails with "Kuota sudah penuh" once the slot is full. Deliberately not
+  // a @relation, same reasoning as ThesisStudentRequest.resultingStudentId:
+  // the invite row this points to may later be deleted (e.g. cascaded from
+  // the host booking being cancelled) without that ever invalidating this
+  // booking.
   originInviteId         String?   @unique
   createdAt              DateTime  @default(now())
 
