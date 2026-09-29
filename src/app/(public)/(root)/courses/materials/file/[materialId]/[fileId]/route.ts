@@ -50,9 +50,12 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
 
   let upstream: Response;
   try {
+    // The backend re-checks the same release/access-code entitlement itself
+    // (defense in depth, not just this route's own gate above), so it needs
+    // the caller's email too, same as the release-info call.
     upstream = await serviceFetch(
       user.email,
-      `${API_URL}/course-materials/${encodeURIComponent(materialId)}/files/${encodeURIComponent(fileId)}`,
+      `${API_URL}/course-materials/${encodeURIComponent(materialId)}/files/${encodeURIComponent(fileId)}?email=${encodeURIComponent(user.email)}`,
       { cache: "no-store" },
     );
   } catch (error) {
