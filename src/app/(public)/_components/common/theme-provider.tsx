@@ -21,8 +21,14 @@ export const PUBLIC_THEMES = [
   "synthwave",
 ] as const;
 
-type PublicTheme = (typeof PUBLIC_THEMES)[number];
+export type PublicTheme = (typeof PUBLIC_THEMES)[number];
 type Theme = PublicTheme | "system";
+
+// The admin panel used to keep its own separate preference under this key
+// (see the historical src/context/ThemeContext.tsx, now a thin re-export of
+// this file) before theme storage was unified app-wide. Migrated once below
+// so an admin's existing choice carries over instead of silently resetting.
+const LEGACY_ADMIN_STORAGE_KEY = "admin-theme";
 
 type ThemeContextValue = {
   resolvedTheme: PublicTheme;
@@ -63,7 +69,22 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useLayoutEffect(() => {
-    const storedTheme = window.localStorage.getItem(STORAGE_KEY);
+    let storedTheme = window.localStorage.getItem(STORAGE_KEY);
+    if (!storedTheme) {
+      // One-time migration from the admin panel's old, separate key — best
+      // effort: a private-mode/blocked-storage failure here just means the
+      // legacy preference doesn't carry over, not a broken theme provider.
+      try {
+        const legacyAdminTheme = window.localStorage.getItem(LEGACY_ADMIN_STORAGE_KEY);
+        if (legacyAdminTheme) {
+          storedTheme = legacyAdminTheme;
+          window.localStorage.setItem(STORAGE_KEY, legacyAdminTheme);
+        }
+        window.localStorage.removeItem(LEGACY_ADMIN_STORAGE_KEY);
+      } catch {
+        // Ignore — see comment above.
+      }
+    }
     const initialTheme = isTheme(storedTheme) ? storedTheme : "system";
     setThemeState(initialTheme);
     updateTheme(initialTheme);
