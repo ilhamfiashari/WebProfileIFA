@@ -119,6 +119,13 @@ export function PerwalianDocumentsPanel({
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
+        if (res.status === 413) {
+          throw new Error(
+            t(
+              "Ukuran total unggahan terlalu besar. Maksimal 5 MB per file dan 30 MB untuk satu kali unggah.",
+            ),
+          );
+        }
         throw new Error(t(data?.message || "Dokumen gagal diunggah."));
       }
       resetForm();

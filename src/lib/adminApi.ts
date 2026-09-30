@@ -492,6 +492,7 @@ export type AdminPlagiarismCheck = {
   examDate: string;
   bapDocumentName: string;
   status: "Menunggu" | "Disetujui" | "Perlu Revisi";
+  similarityPercent: number | null;
   dosenNotes: string | null;
   reviewedAt: string | null;
   createdAt: string;
@@ -513,6 +514,28 @@ export type AdminThesisProgress = {
   category: string | null;
   lateFillUntil: string | null;
 };
+
+export type AdminThesisLogbook = {
+  id: string;
+  status: "Menunggu" | "Disetujui" | "Perlu Revisi";
+  submissionNote: string | null;
+  reviewNote: string | null;
+  reviewedBy: string | null;
+  submittedAt: string;
+  reviewedAt: string | null;
+  approvedAt: string | null;
+  sessionCount: number;
+  snapshotHash: string;
+  student: { name: string | null; nim: string };
+  snapshot: {
+    student: { name: string; nim: string; thesisTitle: string };
+    sessions: { date: string; activity: string }[];
+  };
+};
+
+export function listThesisLogbooksForAdmin(token: string) {
+  return adminGet<AdminThesisLogbook[]>(token, "/thesis-students/logbooks").then((r) => r ?? []);
+}
 
 export type AdminThesisDocument = {
   id: string;

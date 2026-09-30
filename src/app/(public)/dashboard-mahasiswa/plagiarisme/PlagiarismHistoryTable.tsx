@@ -1,8 +1,8 @@
-import { Eye } from "lucide-react";
-import type { MyPlagiarismCheck } from "@/utils/api";
 import { type Locale, intlTag } from "@/i18n/config";
-import { StatusBadge } from "../_components/StatusBadge";
 import { getT } from "@/i18n/server";
+import type { MyPlagiarismCheck } from "@/utils/api";
+import { Download, Eye } from "lucide-react";
+import { StatusBadge } from "../_components/StatusBadge";
 
 function formatDate(locale: Locale, value: string) {
   return new Intl.DateTimeFormat(intlTag(locale), {
@@ -32,6 +32,7 @@ export async function PlagiarismHistoryTable({ items }: { items: MyPlagiarismChe
             <th className="px-4 py-3">{t("Tanggal Pengajuan")}</th>
             <th className="px-4 py-3">{t("Dokumen")}</th>
             <th className="px-4 py-3">{t("Tanggal Hasil")}</th>
+            <th className="px-4 py-3">{t("Similarity")}</th>
             <th className="px-4 py-3">{t("Status")}</th>
             <th className="px-4 py-3">{t("Aksi")}</th>
           </tr>
@@ -50,17 +51,31 @@ export async function PlagiarismHistoryTable({ items }: { items: MyPlagiarismChe
               <td className="px-4 py-3 text-muted-foreground">
                 {item.reviewedAt ? formatDate(locale, item.reviewedAt) : "—"}
               </td>
+              <td className="px-4 py-3 font-medium text-foreground">
+                {item.similarityPercent === null ? "—" : `${item.similarityPercent}%`}
+              </td>
               <td className="px-4 py-3">
                 <StatusBadge status={item.status} />
               </td>
               <td className="px-4 py-3">
-                <a
-                  href={`/api/plagiarism-check/${item.id}/file`}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
-                >
-                  <Eye className="h-3.5 w-3.5" />
-                  {t("Lihat BAP")}
-                </a>
+                <div className="flex flex-wrap gap-3">
+                  <a
+                    href={`/api/plagiarism-check/${item.id}/file`}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    {t("Lihat BAP")}
+                  </a>
+                  {item.reviewedAt && item.similarityPercent !== null && (
+                    <a
+                      href={`/api/plagiarism-check/${item.id}/certificate`}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:underline"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      {t("Unduh Surat PDF")}
+                    </a>
+                  )}
+                </div>
               </td>
             </tr>
           ))}

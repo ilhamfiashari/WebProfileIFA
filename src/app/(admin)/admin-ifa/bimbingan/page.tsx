@@ -5,6 +5,7 @@ import { translateActivityMessage } from "@/lib/activity-message";
 import {
   getThesisDashboardSummary,
   listPlagiarismChecks,
+  listThesisLogbooksForAdmin,
   listThesisStudentRequests,
 } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
@@ -160,10 +161,11 @@ export default async function AdminBimbinganPage({
   const { t, locale } = await getT();
   const token = await getAdminToken();
   if (!token) redirect("/login-admin-ifa");
-  const [summary, pendingRequests, plagiarismChecks] = await Promise.all([
+  const [summary, pendingRequests, plagiarismChecks, logbooks] = await Promise.all([
     getThesisDashboardSummary(token),
     listThesisStudentRequests(token, "Pending"),
     listPlagiarismChecks(token),
+    listThesisLogbooksForAdmin(token),
   ]);
   const unresolvedPlagiarismChecks = plagiarismChecks.filter((item) => item.status !== "Disetujui");
   const pendingPlagiarismCount = unresolvedPlagiarismChecks.length;
@@ -259,6 +261,15 @@ export default async function AdminBimbinganPage({
             value={pendingRequests.length}
             hint={t("menunggu persetujuan")}
             tone="warning"
+          />
+        </Link>
+        <Link href="/admin-ifa/bimbingan/logbook" className="block">
+          <StatCard
+            icon={FileCheck2}
+            label={t("Rekap & Validasi Logbook")}
+            value={logbooks.filter((item) => item.status === "Menunggu").length}
+            hint={t("menunggu validasi kartu kendali")}
+            tone="indigo"
           />
         </Link>
         <Link href="/admin-ifa/bimbingan/plagiarisme" className="block">

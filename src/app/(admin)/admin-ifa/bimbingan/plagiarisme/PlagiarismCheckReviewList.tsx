@@ -35,12 +35,19 @@ function PlagiarismCheckCard({ item }: { item: AdminPlagiarismCheck }) {
   const locale = useLocale();
   const router = useRouter();
   const [status, setStatus] = useState(item.status);
+  const [similarityPercent, setSimilarityPercent] = useState(
+    item.similarityPercent === null ? "" : String(item.similarityPercent),
+  );
   const [dosenNotes, setDosenNotes] = useState(item.dosenNotes || "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
 
-  const dirty = status !== item.status || dosenNotes !== (item.dosenNotes || "");
+  const parsedSimilarity = similarityPercent === "" ? undefined : Number(similarityPercent);
+  const dirty =
+    status !== item.status ||
+    dosenNotes !== (item.dosenNotes || "") ||
+    similarityPercent !== (item.similarityPercent === null ? "" : String(item.similarityPercent));
 
   const handleSave = async () => {
     setSaving(true);
@@ -50,7 +57,11 @@ function PlagiarismCheckCard({ item }: { item: AdminPlagiarismCheck }) {
       const response = await fetch(`/api/admin/plagiarism-checks/${item.id}/review`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status, dosenNotes: dosenNotes.trim() || undefined }),
+        body: JSON.stringify({
+          status,
+          similarityPercent: parsedSimilarity,
+          dosenNotes: dosenNotes.trim() || undefined,
+        }),
       });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
@@ -104,12 +115,16 @@ function PlagiarismCheckCard({ item }: { item: AdminPlagiarismCheck }) {
         </span>
       </div>
 
-      <div className="mt-4 grid gap-3 border-t border-gray-100 pt-4 dark:border-gray-800 sm:grid-cols-[160px_1fr]">
+      <div className="mt-4 grid gap-3 border-t border-gray-100 pt-4 dark:border-gray-800 sm:grid-cols-[160px_190px_1fr]">
         <div>
-          <label className="mb-1 block text-xs font-medium text-gray-500">
+          <label
+            htmlFor={`plagiarism-status-${item.id}`}
+            className="mb-1 block text-xs font-medium text-gray-500"
+          >
             {t("Status review")}
           </label>
           <select
+            id={`plagiarism-status-${item.id}`}
             value={status}
             onChange={(event) => setStatus(event.target.value as AdminPlagiarismCheck["status"])}
             className="h-9 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
@@ -122,10 +137,33 @@ function PlagiarismCheckCard({ item }: { item: AdminPlagiarismCheck }) {
           </select>
         </div>
         <div>
-          <label className="mb-1 block text-xs font-medium text-gray-500">
+          <label
+            htmlFor={`plagiarism-similarity-${item.id}`}
+            className="mb-1 block text-xs font-medium text-gray-500"
+          >
+            {t("Hasil Similarity Turnitin (%)")}
+          </label>
+          <input
+            id={`plagiarism-similarity-${item.id}`}
+            type="number"
+            min="0"
+            max="100"
+            step="1"
+            value={similarityPercent}
+            onChange={(event) => setSimilarityPercent(event.target.value)}
+            placeholder="0–100"
+            className="h-9 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+          />
+        </div>
+        <div>
+          <label
+            htmlFor={`plagiarism-notes-${item.id}`}
+            className="mb-1 block text-xs font-medium text-gray-500"
+          >
             {t("Catatan dosen (mis. hasil persentase similarity)")}
           </label>
           <textarea
+            id={`plagiarism-notes-${item.id}`}
             value={dosenNotes}
             onChange={(event) => setDosenNotes(event.target.value)}
             rows={2}
@@ -144,6 +182,14 @@ function PlagiarismCheckCard({ item }: { item: AdminPlagiarismCheck }) {
           {saving ? t("Menyimpan…") : t("Simpan review")}
         </button>
         {saved && !dirty && <span className="text-xs text-emerald-600">{t("Tersimpan.")}</span>}
+        {!dirty && status !== "Menunggu" && parsedSimilarity !== undefined && (
+          <a
+            href={`/api/admin/plagiarism-checks/${item.id}/certificate`}
+            className="rounded-lg border border-emerald-300 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+          >
+            {t("Unduh Surat PDF")}
+          </a>
+        )}
         {error && <span className="text-xs text-red-600">{error}</span>}
       </div>
     </div>

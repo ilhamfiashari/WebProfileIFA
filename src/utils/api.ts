@@ -502,6 +502,24 @@ export type MyThesisProgress = {
   lateFillUntil?: string | null;
 };
 
+export type MyThesisLogbook = {
+  id: string;
+  status: "Menunggu" | "Disetujui" | "Perlu Revisi";
+  submissionNote: string | null;
+  reviewNote: string | null;
+  submittedAt: string;
+  reviewedAt: string | null;
+  approvedAt: string | null;
+  sessionCount: number;
+};
+
+export type MyThesisLogbookSummary = {
+  minimumSessions: number;
+  progressCount: number;
+  canSubmit: boolean;
+  logbooks: MyThesisLogbook[];
+};
+
 export type MyThesisDocument = {
   id: string;
   category: string;
@@ -644,6 +662,21 @@ export async function getMyThesisProgress(email: string): Promise<MyThesisProgre
   }
 }
 
+export async function getMyThesisLogbooks(email: string): Promise<MyThesisLogbookSummary | null> {
+  try {
+    const res = await serviceFetch(
+      email,
+      `${API_URL}/thesis-students/me/logbooks?email=${encodeURIComponent(email)}`,
+      { cache: "no-store" },
+    );
+    if (!res.ok) return null;
+    return (await res.json()) as MyThesisLogbookSummary;
+  } catch (error) {
+    console.error("Failed to fetch thesis logbooks:", error);
+    return null;
+  }
+}
+
 export type MyRevisionRequest = {
   id: string;
   thesisProgressId: string;
@@ -717,6 +750,7 @@ export type MyPlagiarismCheck = {
   examDate: string;
   bapDocumentName: string;
   status: "Menunggu" | "Disetujui" | "Perlu Revisi";
+  similarityPercent: number | null;
   dosenNotes: string | null;
   reviewedAt: string | null;
   createdAt: string;

@@ -1,10 +1,20 @@
-import { BarChart3, BookOpen, CheckCircle2, Clock, FileText, Lightbulb } from "lucide-react";
-import { getCurrentUser } from "@/lib/userSession";
-import { getMyPlagiarismCheck, getMyPlagiarismCheckHistory } from "@/utils/api";
-import { PlagiarismCheckForm } from "./PlagiarismCheckForm";
-import { PlagiarismHistoryTable } from "./PlagiarismHistoryTable";
 import { getT } from "@/i18n/server";
 import { msg } from "@/i18n/translate";
+import { getCurrentUser } from "@/lib/userSession";
+import { getMyPlagiarismCheck, getMyPlagiarismCheckHistory, getMyThesisProfile } from "@/utils/api";
+import {
+  BarChart3,
+  BookOpen,
+  Check,
+  CheckCircle2,
+  CircleAlert,
+  Clock,
+  FileText,
+  Lightbulb,
+  Send,
+} from "lucide-react";
+import { PlagiarismCheckForm } from "./PlagiarismCheckForm";
+import { PlagiarismHistoryTable } from "./PlagiarismHistoryTable";
 
 const PANDUAN_TA_URL = "https://informatika-itera.github.io/panduan-ta/index.html";
 
@@ -43,18 +53,59 @@ const TIPS = [
   msg("Cek kembali riwayat pengecekan di bawah."),
 ];
 
+function SubmissionProgress({ stage }: { stage: number }) {
+  const steps = [
+    ["Isi Pengajuan", "Lengkapi data dan unggah dokumen"],
+    ["Review Dosen", "Dosen meninjau hasil Turnitin"],
+    ["Validasi", "Hasil disetujui atau direvisi"],
+    ["Surat Terbit", "Unduh surat Turnitin tervalidasi"],
+  ];
+  return (
+    <div className="flex gap-2 overflow-x-auto px-2 pb-2 pt-4 lg:overflow-visible">
+      {steps.map(([title, detail], index) => {
+        const number = index + 1;
+        // Stage 4 means the certificate is already available, so it is a
+        // completed step too (not merely the currently active one).
+        const done = number < stage || (stage === steps.length && number === stage);
+        const active = number === stage && !done;
+        return (
+          <div key={title} className="relative min-w-40 flex-1 text-center">
+            {number < steps.length && (
+              <span
+                className={`absolute left-[calc(50%+18px)] top-4 hidden h-0.5 w-[calc(100%-36px)] lg:block ${done ? "bg-primary" : "bg-border"}`}
+              />
+            )}
+            <span
+              className={`relative z-10 inline-flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold ${done ? "bg-emerald-500 text-white" : active ? "bg-primary text-primary-foreground ring-4 ring-primary/15" : "bg-muted text-muted-foreground"}`}
+            >
+              {done ? <Check className="h-4 w-4" strokeWidth={3} /> : number}
+            </span>
+            <p className={`mt-2 text-sm font-bold ${active ? "text-primary" : "text-foreground"}`}>
+              {title}
+            </p>
+            <p className="mt-0.5 text-xs leading-4 text-muted-foreground">{detail}</p>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default async function PlagiarismeCheckPage() {
   const { t } = await getT();
   const user = await getCurrentUser();
   if (!user) return null;
 
-  const [existing, history] = await Promise.all([
+  const [existing, history, profileResponse] = await Promise.all([
     getMyPlagiarismCheck(user.email),
     getMyPlagiarismCheckHistory(user.email),
+    getMyThesisProfile(user.email),
   ]);
 
   const disetujuiCount = history.filter((item) => item.status === "Disetujui").length;
   const menungguCount = history.filter((item) => item.status === "Menunggu").length;
+  const stage = existing?.status === "Disetujui" ? 4 : existing ? 2 : 1;
+  const profile = profileResponse.profile;
 
   return (
     <div className="flex flex-col gap-6">
@@ -102,13 +153,16 @@ export default async function PlagiarismeCheckPage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex flex-col gap-6">
-          <div>
-            <h2 className="mb-3 font-heading text-lg text-foreground">
+          <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+            <h2 className="font-heading text-lg font-bold text-foreground">
               {t("Ajukan Cek Plagiarisme")}
             </h2>
-            <PlagiarismCheckForm existing={existing} />
+            <SubmissionProgress stage={stage} />
+            <div className="mt-3 border-t border-border pt-4">
+              <PlagiarismCheckForm existing={existing} thesisTitle={profile?.thesisTitle} />
+            </div>
           </div>
 
           <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
@@ -121,21 +175,52 @@ export default async function PlagiarismeCheckPage() {
         </div>
 
         <div className="flex flex-col gap-6">
-          <div className="rounded-2xl border border-emerald-300/50 bg-emerald-50 p-5 dark:border-emerald-800 dark:bg-emerald-950/20">
-            <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
-              <Lightbulb className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              {t("Informasi & Tips")}
+          <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-5">
+            <h2 className="mb-4 flex items-center gap-2 text-sm font-bold text-foreground">
+              <Send className="h-4 w-4 text-primary" />
+              {t("Alur Pengajuan")}
             </h2>
-            <ul className="flex flex-col gap-2.5 text-xs text-foreground">
-              {TIPS.map((tip) => (
-                <li key={tip} className="flex items-start gap-2">
-                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <ol className="space-y-4 text-xs text-muted-foreground">
+              {[
+                t("Ajukan dokumen dan isi data"),
+                t("Dosen pembimbing meninjau hasil"),
+                t("Persetujuan atau revisi"),
+                t("Surat Turnitin diterbitkan"),
+              ].map((label, index) => (
+                <li key={label} className="flex gap-3">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                    {index + 1}
+                  </span>
+                  <span className="pt-1 font-semibold text-foreground">{label}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+            <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-foreground">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              {t("Syarat Pengajuan")}
+            </h2>
+            <ul className="space-y-2.5 text-xs text-foreground">
+              {TIPS.slice(0, 3).map((tip) => (
+                <li key={tip} className="flex gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                   {t(tip)}
                 </li>
               ))}
             </ul>
           </div>
-
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+            <h2 className="mb-2 flex items-center gap-2 text-sm font-bold text-foreground">
+              <CircleAlert className="h-4 w-4 text-amber-600" />
+              {t("Informasi Penting")}
+            </h2>
+            <p className="text-xs leading-5 text-amber-950">
+              {t(
+                "Hasil Turnitin dan surat resmi tersedia setelah dosen mengisi nilai similarity dan menyelesaikan review.",
+              )}
+            </p>
+          </div>
           <div className="rounded-2xl border border-border bg-muted/40 p-5">
             <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground">
               <BarChart3 className="h-4 w-4 text-primary" />
