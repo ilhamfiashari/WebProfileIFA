@@ -378,6 +378,8 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Komentar menunggu moderasi": "Comments awaiting moderation",
   "Konfirmasi Tolak": "Confirm Rejection",
   "Konten Post": "Post Content",
+  "Kosongkan email agar tertaut otomatis ke akun mahasiswa yang login dengan NIM ini.":
+    "Leave email blank so it links automatically to the student account that logs in with this NIM.",
   "Kosongkan untuk tanpa batas. Berlaku sebagai kuota mingguan default.":
     "Leave empty for no limit. Applies as the default weekly quota.",
   "Kunjungan terbaru": "Newest visits",
@@ -460,6 +462,9 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Nama Kategori": "Category Name",
   "Nama baru untuk tag ini:": "New name for this tag:",
   "Nama mata kuliah / kegiatan": "Course / activity name",
+  "NIM hanya bisa diisi saat menambah mahasiswa baru dan tidak bisa diubah setelahnya.":
+    "NIM can only be set when adding a new student and can't be changed afterward.",
+  "NIM tidak dapat diubah setelah dibuat.": "NIM can't be changed once created.",
   "No HP (opsional)": "Phone number (optional)",
   "Optimasi Halaman & Post": "Page & Post Optimization",
   "PNG atau JPG, maksimal 1 MB.": "PNG or JPG, maximum 1 MB.",
@@ -540,6 +545,7 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Selesai bimbingan": "Finish supervision",
   "Seluruh halaman memiliki canonical": "All pages have a canonical URL",
   "Sembunyikan import Excel": "Hide Excel import",
+  "Seminar Proposal": "Proposal Seminar",
   "Seminar Proposal selesai": "Proposal Seminar completed",
   "Semua Jadwal Bimbingan": "All Supervision Schedules",
   "Semua Post": "All Posts",
@@ -556,6 +562,7 @@ export const ADMIN_UI_EN: Record<string, string> = {
   'Setujui pendaftaran "{name}" ({nim})? Mahasiswa akan bisa login setelah ini.':
     'Approve the registration of "{name}" ({nim})? The student will be able to sign in after this.',
   "Setujui semua": "Approve all",
+  "Sidang / Ujian Akhir": "Final Defense / Exam",
   "Sidang / Ujian Akhir selesai": "Final Defense / Exam completed",
   "Sidang akhir {date}": "Final defense {date}",
   "Sidang akhir: {exam} · Diajukan {submitted}": "Final defense: {exam} · Submitted {submitted}",
@@ -599,6 +606,8 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Bukan Spam": "Not Spam",
   "Tandai sebagai spam komentar yang tidak pantas": "Mark inappropriate comments as spam",
   "Tandai selesai bimbingan / sidang": "Mark supervision / defense as finished",
+  "Tandai seminar proposal dan sidang akhir begitu keduanya selesai.":
+    "Mark the proposal seminar and final defense as done once each is complete.",
   "Tanggal Publikasi": "Publication Date",
   "Tanggal dikecualikan": "Excluded dates",
   "Tanggal gagal dihapus.": "Failed to remove the date.",
@@ -854,6 +863,8 @@ export const ADMIN_UI_EN: Record<string, string> = {
     "Here's an example of how this experience will look on the website.",
   "Berikut adalah contoh tampilan sertifikasi ini di website.":
     "Here's an example of how this certification will look on the website.",
+  "Berikut adalah gambaran data mahasiswa bimbingan ini.":
+    "Here's an outline of this supervised student's data.",
   "Berikut adalah gambaran kegiatan yang akan dibuat.":
     "Here's an outline of the activity that will be created.",
   "Berikut adalah pratinjau riwayat pendidikan yang akan ditampilkan.":
@@ -897,6 +908,7 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Ikuti panduan berikut untuk hasil yang lebih baik.": "Follow this guide for a better result.",
   Ikon: "Icon",
   "Informasi kegiatan": "Activity Information",
+  "Informasi mahasiswa bimbingan": "Supervised Student Information",
   "Informasi minat": "Interest Information",
   "Informasi pendidikan": "Education Information",
   "Informasi pengalaman": "Experience Information",
@@ -938,6 +950,8 @@ export const ADMIN_UI_EN: Record<string, string> = {
   Perusahaan: "Company",
   "Pilih bidang studi yang sesuai": "Choose the right field of study",
   "Pilih kategori dan hari yang sesuai.": "Choose the right category and day.",
+  "Pilih skema Capstone jika mahasiswa mengundang rekan satu tim.":
+    "Choose the Capstone scheme if the student will invite teammates.",
   Posisi: "Position",
   "Preview ringkas": "Quick preview",
   "Proyek baru": "New Project",
