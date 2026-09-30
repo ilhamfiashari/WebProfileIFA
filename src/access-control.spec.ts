@@ -42,6 +42,7 @@ const PUBLIC = new Set([
   'GET /site-settings/featured-courses',
   'GET /site-settings/seo-defaults',
   'GET /site-settings/static-pages',
+  'GET /site-settings/general',
   // Anonymous, throttled write-only endpoints
   'POST /contact',
   'POST /visitors/track',

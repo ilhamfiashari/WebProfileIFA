@@ -7,6 +7,7 @@ const CODE_THEME_KEY = 'codeTheme';
 const SEO_DEFAULTS_KEY = 'seoDefaults';
 const LAST_ANALYZED_KEY = 'seoLastAnalyzedAt';
 const FEATURED_COURSES_KEY = 'featuredCourses';
+const GENERAL_SETTINGS_KEY = 'generalSettings';
 
 export type SeoDefaults = {
   siteTitleFormat: string;
@@ -24,6 +25,21 @@ const DEFAULT_SEO_DEFAULTS: SeoDefaults = {
   ogDescriptionDefault:
     'Temukan artikel menarik tentang teknologi, penelitian, dan pengalaman akademik di blog ini.',
   schemaEnabled: true,
+};
+
+export type GeneralSettings = {
+  siteTitle: string;
+  tagline: string;
+  // Path served by the uploads controller (e.g. "/uploads/image/<uuid>.png"),
+  // never an arbitrary URL — this gets embedded as an <img>/<Image> src on
+  // every page, so it's validated against that exact shape in the DTO.
+  logoUrl: string | null;
+};
+
+const DEFAULT_GENERAL_SETTINGS: GeneralSettings = {
+  siteTitle: 'Ilham F. Ashari',
+  tagline: '',
+  logoUrl: null,
 };
 
 @Injectable()
@@ -134,6 +150,31 @@ export class SiteSettingsService {
       update: { value },
     });
     return this.getSeoDefaults();
+  }
+
+  async getGeneralSettings(): Promise<GeneralSettings> {
+    const row = await this.prisma.siteSetting.findUnique({
+      where: { key: GENERAL_SETTINGS_KEY },
+    });
+    if (!row) return DEFAULT_GENERAL_SETTINGS;
+    try {
+      const stored = JSON.parse(row.value) as Partial<GeneralSettings>;
+      return { ...DEFAULT_GENERAL_SETTINGS, ...stored };
+    } catch {
+      return DEFAULT_GENERAL_SETTINGS;
+    }
+  }
+
+  async setGeneralSettings(
+    settings: GeneralSettings,
+  ): Promise<GeneralSettings> {
+    const value = JSON.stringify(settings);
+    await this.prisma.siteSetting.upsert({
+      where: { key: GENERAL_SETTINGS_KEY },
+      create: { key: GENERAL_SETTINGS_KEY, value },
+      update: { value },
+    });
+    return this.getGeneralSettings();
   }
 
   getStaticPageOverrides() {

@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Patch, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { UpdateCodeThemeDto } from './dto/update-code-theme.dto';
 import { UpdateFeaturedCoursesDto } from './dto/update-featured-courses.dto';
+import { UpdateGeneralSettingsDto } from './dto/update-general-settings.dto';
 import { UpdateMenuVisibilityDto } from './dto/update-menu-visibility.dto';
 import { UpdateSeoDefaultsDto } from './dto/update-seo-defaults.dto';
 import { UpdateStaticPageSeoDto } from './dto/update-static-page-seo.dto';
@@ -60,6 +61,19 @@ export class SiteSettingsController {
   @Patch('seo-defaults')
   updateSeoDefaults(@Body() dto: UpdateSeoDefaultsDto) {
     return this.service.setSeoDefaults(dto);
+  }
+
+  // Public: site title, tagline, and logo, read by every layout/header that
+  // needs to render the site's identity instead of a hardcoded asset path.
+  @Get('general')
+  getGeneralSettings() {
+    return this.service.getGeneralSettings();
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('general')
+  updateGeneralSettings(@Body() dto: UpdateGeneralSettingsDto) {
+    return this.service.setGeneralSettings(dto);
   }
 
   // Public: every static page's generateMetadata() reads this to know
