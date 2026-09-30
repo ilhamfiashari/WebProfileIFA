@@ -17,6 +17,7 @@ import {
   type GoogleLinkKind,
 } from './document-extractors/google-fetch';
 import { UpdateDocumentDto } from './dto/update-document.dto';
+import { PerwalianEmbeddingService } from './perwalian-embedding.service';
 import {
   deletePerwalianDocumentFromDisk,
   ensurePerwalianDocumentsUploadDir,
@@ -46,7 +47,10 @@ const DEFAULT_LINK_TITLE: Record<GoogleLinkKind, string> = {
 export class PerwalianDocumentService {
   private readonly logger = new Logger(PerwalianDocumentService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly embeddingService: PerwalianEmbeddingService,
+  ) {}
 
   findAll() {
     return this.prisma.perwalianDocument.findMany({
@@ -222,6 +226,9 @@ export class PerwalianDocumentService {
           },
         }),
       ]);
+      // Semantic search for the new chunks, ready before the first question
+      // needs it. Never awaited: indexing is done whether or not this works.
+      void this.embeddingService.ensureChunkEmbeddings();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.warn(

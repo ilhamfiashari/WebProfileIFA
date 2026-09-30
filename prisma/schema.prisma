@@ -434,13 +434,19 @@ model PerwalianDocument {
 // chunk in application code (see perwalian-search.service.ts) is simpler to
 // reason about than keeping an external-content FTS index in sync.
 model PerwalianDocumentChunk {
-  id         String            @id @default(cuid())
-  documentId String
-  document   PerwalianDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  chunkIndex Int
-  page       Int?
-  content    String
-  createdAt  DateTime          @default(now())
+  id             String            @id @default(cuid())
+  documentId     String
+  document       PerwalianDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  chunkIndex     Int
+  page           Int?
+  content        String
+  // Float32 vector from the configured LLM provider's embedding model, for
+  // semantic search alongside BM25. Null until embedded (AI off, or not yet
+  // backfilled); embeddingModel records which model made it so a model
+  // change re-embeds instead of comparing incompatible vectors.
+  embedding      Bytes?
+  embeddingModel String?
+  createdAt      DateTime          @default(now())
 
   @@index([documentId, chunkIndex])
 }

@@ -1,12 +1,8 @@
 import ExcelJS from 'exceljs';
 import { normalizeXlsxBuffer } from '../../common/xlsx-compat';
 import { extractGoogleFileId, fetchGoogleExport } from './google-fetch';
+import { buildTableChunks } from './table-chunker';
 import { type ExtractedChunk } from './text-chunker';
-
-// Table chunks are grouped by row count (see buildSheetChunks below), not by
-// chunkText's plain char-count splitter — a table needs its header row
-// re-stated in every chunk, which a generic text splitter doesn't know to do.
-const TABLE_CHUNK_TARGET_CHARS = 900;
 
 /** Same cell-value unwrapping as the seminar-schedule importer (rich text,
  * formula results, dates, …), rendered for a chat answer rather than a
@@ -33,55 +29,6 @@ function cellToString(value: ExcelJS.CellValue): string {
     return '';
   }
   return String(value).trim();
-}
-
-/** A literal "|" or line break inside a cell would otherwise be read as a
- * new table column/row and corrupt the Markdown table syntax. */
-function escapeCell(value: string): string {
-  return value.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').trim();
-}
-
-/** Builds one sheet's rows into a real GFM Markdown table, split into
- * chunks that each re-state the header + separator row — so every chunk is
- * a standalone, valid table on its own (a citation or the LLM only ever
- * sees one chunk at a time, never the whole sheet). */
-function buildSheetChunks(sheetName: string, rows: string[][]): string[] {
-  const colCount = Math.max(...rows.map((row) => row.length));
-  const toTableRow = (cells: string[]) => {
-    const padded = cells.slice(0, colCount);
-    while (padded.length < colCount) padded.push('');
-    return `| ${padded.join(' | ')} |`;
-  };
-
-  const header = toTableRow(rows[0]);
-  const separator = `| ${Array(colCount).fill('---').join(' | ')} |`;
-  const prefixLines = [`Sheet: ${sheetName}`, header, separator];
-  const prefixLength = prefixLines.join('\n').length;
-  const dataRows = rows.slice(1).map(toTableRow);
-
-  if (dataRows.length === 0) return [prefixLines.join('\n')];
-
-  const chunks: string[] = [];
-  let batch: string[] = [];
-  let batchLength = prefixLength;
-  const flush = () => {
-    if (batch.length === 0) return;
-    chunks.push([...prefixLines, ...batch].join('\n'));
-    batch = [];
-    batchLength = prefixLength;
-  };
-  for (const row of dataRows) {
-    if (
-      batch.length > 0 &&
-      batchLength + row.length + 1 > TABLE_CHUNK_TARGET_CHARS
-    ) {
-      flush();
-    }
-    batch.push(row);
-    batchLength += row.length + 1;
-  }
-  flush();
-  return chunks;
 }
 
 /**
@@ -119,12 +66,16 @@ export async function extractGoogleSheetsChunks(url: string): Promise<{
       const values = row.values as unknown[];
       const cells = values
         .slice(1)
-        .map((value) => escapeCell(cellToString(value as ExcelJS.CellValue)));
+        .map((value) => cellToString(value as ExcelJS.CellValue).trim());
       if (cells.some((cell) => cell !== '')) rows.push(cells);
     });
     if (rows.length === 0) continue;
 
-    for (const content of buildSheetChunks(sheet.name, rows)) {
+    for (const content of buildTableChunks(
+      [`Sheet: ${sheet.name}`],
+      rows[0],
+      rows.slice(1),
+    )) {
       chunks.push({ chunkIndex: chunks.length, page: null, content });
     }
   }

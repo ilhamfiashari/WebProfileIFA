@@ -8,7 +8,12 @@ import { PrismaService } from '../prisma/prisma.service';
 import { normalizePerwalianEmail } from '../perwalian/perwalian.service';
 import { LlmProviderFactory } from './llm/llm-provider.factory';
 import { PerwalianChatSettingsService } from './perwalian-chat-settings.service';
-import { PerwalianSearchService, SearchHit } from './perwalian-search.service';
+import { PerwalianEmbeddingService } from './perwalian-embedding.service';
+import { tableSeparatorIndex } from './document-extractors/table-chunker';
+import {
+  ContextBlock,
+  PerwalianSearchService,
+} from './perwalian-search.service';
 
 export type ChatSource = {
   documentId: string;
@@ -21,12 +26,56 @@ export type ChatAnswer = {
   sources: ChatSource[];
 };
 
-const SEARCH_TOP_K = 5;
-// Only the top few excerpts are shown inline in a Mode 1 answer — the
-// `sources` list returned alongside it still names every hit in SEARCH_TOP_K,
-// this just keeps the citation dump itself from becoming a wall of text.
-const SEARCH_ANSWER_MAX_EXCERPTS = 3;
-const SEARCH_ANSWER_SNIPPET_CHARS = 320;
+// Only the top couple of passages are shown inline in a Mode 1 answer — the
+// `sources` list returned alongside it still names every one, this just
+// keeps the citation dump itself from becoming a wall of text.
+const SEARCH_ANSWER_MAX_EXCERPTS = 2;
+const SEARCH_ANSWER_SNIPPET_CHARS = 600;
+
+/** Enforces the parts of ANSWER_RULES a model occasionally ignores: no
+ * wrapping ```markdown fence (it would render the whole answer as code) and
+ * no bold inside table cells (a table of bold text reads as noise). */
+export function tidyAnswer(answer: string): string {
+  const fenced = /^```(?:markdown|md)?\n([\s\S]*)\n```$/.exec(answer.trim());
+  return (fenced ? fenced[1] : answer)
+    .split('\n')
+    .map((line) =>
+      line.trimStart().startsWith('|') ? line.replace(/\*\*/g, '') : line,
+    )
+    .join('\n')
+    .trim();
+}
+
+/** Narrows the source list to what an AI answer actually cites on its
+ * "Sumber: <judul>, hal. 12, 15" lines — the model is given several pages of
+ * background, and listing all of them under an answer drawn from one page
+ * would point students at pages that don't say what the answer says. Falls
+ * back to every source when the answer cites nothing recognisable. */
+export function citedSources(
+  answer: string,
+  sources: ChatSource[],
+): ChatSource[] {
+  const citations = answer
+    .toLowerCase()
+    .split('\n')
+    .filter((line) => /sumber\s*:/.test(line))
+    .map((line) => ({
+      line,
+      pages: new Set(
+        [...line.matchAll(/hal(?:aman|\.)?\s*([\d\s,–-]+(?:dan\s*\d+)?)/g)]
+          .flatMap((match) => match[1].match(/\d+/g) ?? [])
+          .map(Number),
+      ),
+    }));
+  const cited = sources.filter((source) =>
+    citations.some(
+      ({ line, pages }) =>
+        line.includes(source.title.toLowerCase()) &&
+        (source.page === null || pages.has(source.page)),
+    ),
+  );
+  return cited.length > 0 ? cited : sources;
+}
 
 @Injectable()
 export class PerwalianChatService {
@@ -37,6 +86,7 @@ export class PerwalianChatService {
     private readonly searchService: PerwalianSearchService,
     private readonly settingsService: PerwalianChatSettingsService,
     private readonly providerFactory: LlmProviderFactory,
+    private readonly embeddingService: PerwalianEmbeddingService,
   ) {}
 
   async ask(
@@ -66,10 +116,17 @@ export class PerwalianChatService {
       );
     }
 
-    const hits = await this.searchService.search(question, SEARCH_TOP_K);
-    const sources = this.toSources(hits);
+    // Catch up on any chunk still missing a vector (never awaited — until
+    // it's embedded, keyword search still finds it).
+    void this.embeddingService.ensureChunkEmbeddings();
+    const queryVector = await this.embeddingService.embedQuery(question);
+    const { contexts } = await this.searchService.retrieve(
+      question,
+      queryVector,
+    );
+    let sources = this.toSources(contexts);
 
-    let answer = this.buildSearchAnswer(hits);
+    let answer = this.buildSearchAnswer(contexts);
     let mode: 'search' | 'llm' = 'search';
 
     // A student who explicitly asked for the search-only citation view
@@ -79,24 +136,27 @@ export class PerwalianChatService {
       preferredMode !== 'search' &&
       settings.enabled &&
       settings.provider &&
-      hits.length > 0
+      contexts.length > 0
     ) {
       const provider = this.providerFactory.get(settings.provider);
       const apiKey = await this.settingsService.getDecryptedApiKey();
       if (provider && apiKey) {
         try {
-          answer = await provider.generateAnswer({
-            question,
-            contextChunks: hits.map((hit) => ({
-              label: hit.documentTitle,
-              page: hit.page,
-              content: hit.content,
-            })),
-            systemPrompt: settings.systemPrompt,
-            model: settings.model,
-            apiKey,
-          });
+          answer = tidyAnswer(
+            await provider.generateAnswer({
+              question,
+              contextChunks: contexts.map((context) => ({
+                label: context.documentTitle,
+                page: context.page,
+                content: context.content,
+              })),
+              systemPrompt: settings.systemPrompt,
+              model: settings.model,
+              apiKey,
+            }),
+          );
           mode = 'llm';
+          sources = citedSources(answer, sources);
         } catch (error) {
           // Never surface the failure to the student — Mode 1's answer,
           // already computed above, is used instead.
@@ -150,79 +210,65 @@ export class PerwalianChatService {
     };
   }
 
-  private toSources(hits: SearchHit[]): ChatSource[] {
+  private toSources(contexts: ContextBlock[]): ChatSource[] {
     const seen = new Set<string>();
     const sources: ChatSource[] = [];
-    for (const hit of hits) {
-      const key = `${hit.documentId}:${hit.page ?? ''}`;
+    for (const context of contexts) {
+      const key = `${context.documentId}:${context.page ?? ''}`;
       if (seen.has(key)) continue;
       seen.add(key);
       sources.push({
-        documentId: hit.documentId,
-        title: hit.documentTitle,
-        page: hit.page,
+        documentId: context.documentId,
+        title: context.documentTitle,
+        page: context.page,
       });
     }
     return sources;
   }
 
-  /** A chunk built by the Google Sheets extractor (or any other source that
-   * already emits a real Markdown table) starts with a `| ... |` header row
-   * immediately followed by a `| --- | ... |` separator — optionally after
-   * one leading "Sheet: X" label line. Detected so that content is shown as
-   * an actual table instead of being blockquoted/truncated, either of which
-   * would break the `| --- |` syntax remark-gfm needs to render it. */
-  private tableHeaderStart(content: string): number {
-    const lines = content.split('\n');
-    for (let i = 0; i < Math.min(lines.length - 1, 2); i++) {
-      const header = lines[i].trim();
-      const separator = lines[i + 1].trim();
-      if (
-        /^\|.+\|$/.test(header) &&
-        /^\|(\s*:?-{3,}:?\s*\|)+$/.test(separator)
-      ) {
-        return i;
-      }
-    }
-    return -1;
-  }
-
-  private buildSearchAnswer(hits: SearchHit[]): string {
-    if (hits.length === 0) {
+  /** Mode 1 (no LLM): the best passages themselves, as Markdown the chat
+   * renders — tables whole (a truncated course list is worse than none),
+   * prose as a trimmed quote. */
+  private buildSearchAnswer(contexts: ContextBlock[]): string {
+    if (contexts.length === 0) {
       return (
         'Maaf, saya belum menemukan informasi yang cocok di dokumen perwalian untuk ' +
         'pertanyaan ini. Coba pakai kata kunci lain, atau tanyakan langsung ke dosen wali.'
       );
     }
-    // Markdown, not plain text: the frontend renders this through
-    // react-markdown, so a bold source label + blockquote reads as a real
-    // citation instead of a single quoted line — important once `hit.content`
-    // spans several lines (e.g. a spreadsheet-sourced chunk). Only the top
-    // few excerpts are shown inline so the citation dump stays readable;
-    // `toSources()` (called separately, on the full hit list) still names
-    // every match underneath.
-    return hits
+    const excerpts = contexts
       .slice(0, SEARCH_ANSWER_MAX_EXCERPTS)
-      .map((hit, index) => {
-        const location = hit.page ? ` (hal. ${hit.page})` : '';
-        const label = `**[${index + 1}] ${hit.documentTitle}${location}**`;
-        const tableStart = this.tableHeaderStart(hit.content);
-        if (tableStart >= 0) {
-          // Keep the table whole and unquoted — a real table, not a
-          // truncated citation, so it renders as one.
-          return `${label}\n${hit.content}`;
+      .map((context) => {
+        const location = context.page ? `, hal. ${context.page}` : '';
+        const label = `**Sumber: ${context.documentTitle}${location}**`;
+        return `${label}\n\n${this.formatExcerpt(context.content)}`;
+      });
+    return [
+      'Berikut bagian dokumen perwalian yang paling relevan dengan pertanyaanmu:',
+      ...excerpts,
+    ].join('\n\n');
+  }
+
+  private formatExcerpt(content: string): string {
+    return content
+      .split(/\n{2,}/)
+      .map((piece) => {
+        if (tableSeparatorIndex(piece) >= 0) {
+          // A title line above the table reads as a caption.
+          const lines = piece.split('\n');
+          const separator = tableSeparatorIndex(piece);
+          const title = lines.slice(0, separator - 1);
+          const table = lines.slice(separator - 1).join('\n');
+          return title.length ? `*${title.join(' ')}*\n\n${table}` : table;
         }
         const snippet =
-          hit.content.length > SEARCH_ANSWER_SNIPPET_CHARS
-            ? `${hit.content
-                .slice(0, SEARCH_ANSWER_SNIPPET_CHARS)
-                .replace(/\s+\S*$/, '')}…`
-            : hit.content;
-        const quoted = snippet
+          piece.length > SEARCH_ANSWER_SNIPPET_CHARS
+            ? `${piece.slice(0, SEARCH_ANSWER_SNIPPET_CHARS).replace(/\s+\S*$/, '')}…`
+            : piece;
+        return snippet
           .split('\n')
           .map((line) => `> ${line}`)
           .join('\n');
-        return `${label}\n${quoted}`;
       })
       .join('\n\n');
   }
