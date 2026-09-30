@@ -16,6 +16,7 @@ import Image from "next/image";
 import { sanitizeRedirectPath } from "@/lib/googleOAuth";
 import { getT } from "@/i18n/server";
 import type { TFunction } from "@/i18n/translate";
+import { getGeneralSiteSettings } from "@/utils/api";
 import { AcknowledgeButton } from "./AcknowledgeButton";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -294,13 +295,14 @@ export default async function AnnouncementWebPage({ searchParams }: Announcement
   const STEPS = buildSteps(t);
   const { next } = await searchParams;
   const destination = sanitizeRedirectPath(next ?? null, "/dashboard-mahasiswa");
+  const generalSettings = await getGeneralSiteSettings();
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 py-8 sm:py-12">
       <div className="flex justify-center">
         <Image
-          src="/images/logo.png"
-          alt="Ilham Firman Ashari"
+          src={generalSettings.logoUrl || "/images/logo.png"}
+          alt={t(generalSettings.siteTitle)}
           width={965}
           height={400}
           className="h-14 w-auto"

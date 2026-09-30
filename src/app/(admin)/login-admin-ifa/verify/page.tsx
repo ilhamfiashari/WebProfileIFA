@@ -4,6 +4,7 @@ import { getT } from "@/i18n/server";
 import { msg } from "@/i18n/translate";
 import { getAdminMfaToken } from "@/lib/adminAuth";
 import { sanitizeRedirectPath } from "@/lib/googleOAuth";
+import { getGeneralSiteSettings } from "@/utils/api";
 import Image from "next/image";
 import { redirect } from "next/navigation";
 import { VerifyForm } from "./VerifyForm";
@@ -43,6 +44,7 @@ export default async function AdminVerifyPage({
 
   const { next } = await searchParams;
   const destination = sanitizeRedirectPath(next ?? null, "/admin-ifa", "/admin-ifa");
+  const { logoUrl } = await getGeneralSiteSettings();
 
   return (
     <div className="relative z-1 w-full bg-white dark:bg-gray-900">
@@ -72,7 +74,7 @@ export default async function AdminVerifyPage({
             <GridShape />
             <div className="flex max-w-xs flex-col items-center">
               <Image
-                src="/images/logo.png"
+                src={logoUrl || "/images/logo.png"}
                 alt={t("IFA")}
                 width={965}
                 height={400}

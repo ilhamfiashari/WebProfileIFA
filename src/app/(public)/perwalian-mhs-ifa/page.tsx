@@ -2,7 +2,7 @@ import { getT } from "@/i18n/server";
 import { assertMenuVisible } from "@/lib/menuGuard";
 import { PERWALIAN_OPEN } from "@/lib/perwalian";
 import { getCurrentUser, getPendingMfaSession } from "@/lib/userSession";
-import { getPerwalianAccess } from "@/utils/api";
+import { getGeneralSiteSettings, getPerwalianAccess } from "@/utils/api";
 import { ArrowRight, Bot, CalendarDays, FileText, MessageCircle } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -35,6 +35,7 @@ export default async function PerwalianPage({
 }) {
   const { t } = await getT();
   await assertMenuVisible("perwalian");
+  const generalSettings = await getGeneralSiteSettings();
 
   const params = await searchParams;
   const view =
@@ -190,7 +191,7 @@ export default async function PerwalianPage({
             {user && PERWALIAN_OPEN && <PerwalianLogout />}
           </div>
         </div>
-        <PerwalianHeroArt t={t} />
+        <PerwalianHeroArt t={t} logoUrl={generalSettings.logoUrl} />
       </section>
     </main>
   );
@@ -222,7 +223,13 @@ function Feature({
   );
 }
 
-function PerwalianHeroArt({ t }: { t: (source: string) => string }) {
+function PerwalianHeroArt({
+  t,
+  logoUrl,
+}: {
+  t: (source: string) => string;
+  logoUrl: string | null;
+}) {
   const prompts = [
     t("Cara mengisi KRS bagaimana?"),
     t("Jadwal perwalian semester ini?"),
@@ -249,7 +256,7 @@ function PerwalianHeroArt({ t }: { t: (source: string) => string }) {
       <div className="absolute left-[28%] top-[19%] z-10 w-[61%] min-w-[480px] overflow-hidden rounded-[31px] border border-white/55 bg-white/95 shadow-[0_30px_75px_rgba(1,9,62,0.38)]">
         <div className="flex items-center border-b border-[#dfe6f3] px-7 py-4">
           <Image
-            src="/images/logo.png"
+            src={logoUrl || "/images/logo.png"}
             alt="IFA"
             width={965}
             height={400}

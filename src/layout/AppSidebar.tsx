@@ -116,7 +116,7 @@ function readCollapsed(): string[] {
   }
 }
 
-const AppSidebar: React.FC = () => {
+const AppSidebar: React.FC<{ logoUrl: string | null }> = ({ logoUrl }) => {
   const t = useT();
   const { isExpanded, isMobileOpen, isHovered, setIsHovered } = useSidebar();
   const pathname = usePathname() ?? "";
@@ -174,7 +174,7 @@ const AppSidebar: React.FC = () => {
           {showLabels ? (
             <>
               <Image
-                src="/images/logo.png"
+                src={logoUrl || "/images/logo.png"}
                 alt={t("IFA")}
                 width={965}
                 height={400}

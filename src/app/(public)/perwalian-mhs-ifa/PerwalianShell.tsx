@@ -11,11 +11,13 @@ function ShellBody({
   user,
   view,
   filter,
+  logoUrl,
   children,
 }: {
   user: ShellUser;
   view: string;
   filter: string;
+  logoUrl: string | null;
   children: React.ReactNode;
 }) {
   const { isExpanded, isHovered, isMobileOpen } = useSidebar();
@@ -28,7 +30,7 @@ function ShellBody({
 
   return (
     <div className="h-dvh w-full overflow-hidden bg-muted/30">
-      <PerwalianSidebar view={view} filter={filter} />
+      <PerwalianSidebar view={view} filter={filter} logoUrl={logoUrl} />
       <Backdrop />
       <div
         className={`flex h-full min-w-0 flex-col transition-all duration-300 ease-in-out ${mainContentMargin}`}
@@ -51,16 +53,18 @@ export function PerwalianShell({
   user,
   view,
   filter,
+  logoUrl,
   children,
 }: {
   user: ShellUser;
   view: string;
   filter: string;
+  logoUrl: string | null;
   children: React.ReactNode;
 }) {
   return (
     <SidebarProvider>
-      <ShellBody user={user} view={view} filter={filter}>
+      <ShellBody user={user} view={view} filter={filter} logoUrl={logoUrl}>
         {children}
       </ShellBody>
     </SidebarProvider>

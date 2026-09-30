@@ -694,6 +694,18 @@ export function getCodeTheme(token: string) {
   );
 }
 
+export type GeneralSiteSettings = {
+  siteTitle: string;
+  tagline: string;
+  logoUrl: string | null;
+};
+
+export function getGeneralSettings(token: string) {
+  return adminGet<GeneralSiteSettings>(token, "/site-settings/general").then(
+    (r) => r ?? { siteTitle: "Ilham F. Ashari", tagline: "", logoUrl: null },
+  );
+}
+
 export type AdminStudentBooking = {
   bookingId: string;
   date: string;

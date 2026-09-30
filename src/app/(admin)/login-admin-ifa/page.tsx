@@ -5,6 +5,7 @@ import { getT } from "@/i18n/server";
 import { msg } from "@/i18n/translate";
 import { getAdminUser } from "@/lib/adminAuth";
 import { getCurrentUser, isSuperAdminEmail } from "@/lib/userSession";
+import { getGeneralSiteSettings } from "@/utils/api";
 import { ArrowLeft } from "lucide-react";
 import { Norican } from "next/font/google";
 import Image from "next/image";
@@ -37,6 +38,7 @@ export default async function LoginAdminPage() {
   const currentUser = await getCurrentUser();
   const continueAsAdminEmail =
     currentUser && isSuperAdminEmail(currentUser.email) ? currentUser.email : null;
+  const { logoUrl } = await getGeneralSiteSettings();
 
   return (
     <div className="relative z-1 w-full bg-white dark:bg-gray-900">
@@ -58,7 +60,7 @@ export default async function LoginAdminPage() {
           <div className="mx-auto w-full max-w-md">
             <div className="mb-8 flex flex-col items-center gap-2 lg:hidden">
               <Image
-                src="/images/logo.png"
+                src={logoUrl || "/images/logo.png"}
                 alt={t("IFA")}
                 width={965}
                 height={400}
@@ -79,7 +81,7 @@ export default async function LoginAdminPage() {
             <GridShape />
             <div className="flex max-w-xs flex-col items-center">
               <Image
-                src="/images/logo.png"
+                src={logoUrl || "/images/logo.png"}
                 alt={t("IFA")}
                 width={965}
                 height={400}

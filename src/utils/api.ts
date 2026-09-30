@@ -410,6 +410,25 @@ export async function getCodeTheme(): Promise<string> {
   return data?.theme || "github-dark";
 }
 
+export type GeneralSiteSettings = {
+  siteTitle: string;
+  tagline: string;
+  logoUrl: string | null;
+};
+
+const DEFAULT_GENERAL_SITE_SETTINGS: GeneralSiteSettings = {
+  siteTitle: "Ilham F. Ashari",
+  tagline: "",
+  logoUrl: null,
+};
+
+/** Site title, tagline, and logo — set in Site Settings, falling back to the
+ * built-in identity/logo asset if the backend can't be reached. */
+export async function getGeneralSiteSettings(): Promise<GeneralSiteSettings> {
+  const data = await apiFetch<GeneralSiteSettings>("/site-settings/general");
+  return data || DEFAULT_GENERAL_SITE_SETTINGS;
+}
+
 export type StaticPageSeoOverride = {
   pageKey: string;
   title: string | null;

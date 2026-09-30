@@ -1,5 +1,6 @@
 import GridShape from "@/components/common/GridShape";
 import { getT } from "@/i18n/server";
+import { getGeneralSiteSettings } from "@/utils/api";
 import Image from "next/image";
 import { LocaleSwitcher } from "../../_components/common/locale-switcher";
 import { ModeToggle } from "../../_components/common/mode-toggle";
@@ -24,6 +25,7 @@ export async function AuthGateShell({
   illustration?: React.ReactNode;
 }) {
   const { t } = await getT();
+  const { logoUrl } = await getGeneralSiteSettings();
   return (
     <div className="relative w-full bg-background">
       <div className="relative flex min-h-screen w-full flex-col justify-center lg:flex-row lg:justify-normal">
@@ -35,7 +37,7 @@ export async function AuthGateShell({
             </div>
             <div className="mb-8 flex flex-col items-center gap-2 lg:hidden">
               <Image
-                src="/images/logo.png"
+                src={logoUrl || "/images/logo.png"}
                 alt="IFA"
                 width={965}
                 height={400}
@@ -53,7 +55,7 @@ export async function AuthGateShell({
             <div className="flex max-w-xs flex-col items-center">
               {illustration}
               <Image
-                src="/images/logo.png"
+                src={logoUrl || "/images/logo.png"}
                 alt="IFA"
                 width={965}
                 height={400}

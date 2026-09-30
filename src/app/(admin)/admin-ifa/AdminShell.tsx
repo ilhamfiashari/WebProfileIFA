@@ -6,7 +6,15 @@ import AppSidebar from "@/layout/AppSidebar";
 import Backdrop from "@/layout/Backdrop";
 import type { ReactNode } from "react";
 
-export function AdminShell({ username, children }: { username: string; children: ReactNode }) {
+export function AdminShell({
+  username,
+  logoUrl,
+  children,
+}: {
+  username: string;
+  logoUrl: string | null;
+  children: ReactNode;
+}) {
   const { isExpanded, isHovered, isMobileOpen } = useSidebar();
 
   const mainContentMargin = isMobileOpen
@@ -17,7 +25,7 @@ export function AdminShell({ username, children }: { username: string; children:
 
   return (
     <div className="min-h-screen w-full bg-gray-50 dark:bg-gray-900 xl:flex">
-      <AppSidebar />
+      <AppSidebar logoUrl={logoUrl} />
       <Backdrop />
       <div
         className={`min-w-0 flex-1 overflow-x-clip transition-all duration-300 ease-in-out ${mainContentMargin}`}

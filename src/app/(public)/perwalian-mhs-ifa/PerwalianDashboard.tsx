@@ -7,6 +7,7 @@ import {
   type MyFeedbackReport,
   type MyPerwalianIssue,
   type PerwalianAccess,
+  getGeneralSiteSettings,
   getMyFeedbackReports,
   getMyPerwalianIssues,
 } from "@/utils/api";
@@ -101,15 +102,9 @@ const DESCRIPTIONS: Partial<Record<View, string>> = {
 };
 
 /** Rendered only after the server has confirmed an approved allow-list entry. */
-export async function PerwalianDashboard({
-  user,
-  student,
-  view,
-  filter,
-  guideId,
-  issueId,
-}: Props) {
+export async function PerwalianDashboard({ user, student, view, filter, guideId, issueId }: Props) {
   const { t, locale } = await getT();
+  const { logoUrl } = await getGeneralSiteSettings();
   const name = user.name?.trim() || student.email.split("@")[0];
   const chatAccountId = `${student.nim}:${user.email.trim().toLowerCase()}`;
   // Profil/Pengaturan/Lapor/Sesi build their own full-width, Tailwind-styled
@@ -145,8 +140,7 @@ export async function PerwalianDashboard({
         ? issue.status === "Selesai"
         : issue.category === filter,
   );
-  const selectedIssue =
-    issues.find((issue) => issue.id === issueId) ?? visibleIssues[0] ?? null;
+  const selectedIssue = issues.find((issue) => issue.id === issueId) ?? visibleIssues[0] ?? null;
 
   const title =
     view === "history"
@@ -169,6 +163,7 @@ export async function PerwalianDashboard({
       user={{ name, email: user.email, picture: user.picture, nim: student.nim }}
       view={view}
       filter={filter}
+      logoUrl={logoUrl}
     >
       <div
         className={`${styles.dashboard} ${view === "chat" ? styles.dashboardChat : ""} ${isAccountView ? styles.dashboardFull : ""}`}
@@ -464,9 +459,7 @@ function IssueDetails({
           <>
             <p className={styles.issueAdminNote}>{issue.adminNote}</p>
             {issue.reviewedAt && (
-              <p>
-                {t("Diperbarui {date}", { date: formatDateTime(locale, issue.reviewedAt) })}
-              </p>
+              <p>{t("Diperbarui {date}", { date: formatDateTime(locale, issue.reviewedAt) })}</p>
             )}
           </>
         ) : (

@@ -11,6 +11,7 @@ import {
   getCourses,
   getFeaturedCourseIds,
   getEducation,
+  getGeneralSiteSettings,
   getMenuVisibility,
   getMyThesisProfile,
   getScheduleEvents,
@@ -101,6 +102,7 @@ export default async function IndexPage() {
     adminToken,
     currentUser,
     visibility,
+    generalSettings,
   ] = await Promise.all([
     getFeaturedBlogs(),
     getEducation(),
@@ -113,6 +115,7 @@ export default async function IndexPage() {
     getAdminToken(),
     getCurrentUser(),
     getMenuVisibility(),
+    getGeneralSiteSettings(),
   ]);
   const thesisStudents = adminUser && adminToken ? await listAllThesisStudents(adminToken) : [];
   const isThesisStudent =
@@ -155,12 +158,12 @@ export default async function IndexPage() {
       <section className="relative space-y-6 pb-8 pt-6 mb-0 md:pb-12 md:py-20 lg:py-32 h-screen flex items-center">
         <div className="container flex max-w-256 flex-col items-center gap-4 text-center -mt-20">
           <Image
-            src="/images/logo.png"
+            src={generalSettings.logoUrl || "/images/logo.png"}
             height={400}
             width={965}
             sizes="100vw"
             className="mb-0 h-auto w-[70%] max-w-md md:mb-2"
-            alt={t("Ilham Firman Ashari")}
+            alt={t(generalSettings.siteTitle)}
             priority
           />
           <AnimatedText

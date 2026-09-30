@@ -77,7 +77,15 @@ const ACCOUNT_NAV_ITEMS = [
  * chat/history/etc. panel does the scrolling), same shape as the thesis
  * dashboard's DashboardSidebar. Collapses to icons only, expands on hover
  * while collapsed, same as the admin panel. */
-export function PerwalianSidebar({ view, filter }: { view: string; filter: string }) {
+export function PerwalianSidebar({
+  view,
+  filter,
+  logoUrl,
+}: {
+  view: string;
+  filter: string;
+  logoUrl: string | null;
+}) {
   const t = useT();
   const { isExpanded, isMobileOpen, isHovered, setIsHovered } = useSidebar();
   const showLabels = isExpanded || isHovered || isMobileOpen;
@@ -97,7 +105,7 @@ export function PerwalianSidebar({ view, filter }: { view: string; filter: strin
         aria-label={t("Kembali ke situs utama")}
       >
         <Image
-          src="/images/logo.png"
+          src={logoUrl || "/images/logo.png"}
           alt="IFA"
           width={36}
           height={15}
