@@ -71,6 +71,17 @@ deploying the feature:
 ```dotenv
 ADMIN_EMAIL="admin@example.com"
 PASSWORD_RESET_URL_BASE="https://ilhamfirmanashari.my.id"
+# URL encoded in the approved logbook and Turnitin certificate QR. Never point
+# this at localhost in production; HTTPS is enforced by the backend.
+PUBLIC_APP_URL="https://ilhamfirmanashari.my.id"
+# Optional when the Word template lives outside the sibling frontend project.
+# TURNITIN_CERTIFICATE_TEMPLATE_PATH="/srv/templates/Surat Keterangan Cek Turnitin TA Mahasiwa.docx"
+# TURNITIN_SIGNER_NAME="Nama penandatangan resmi"
+# TURNITIN_SIGNER_NIP="NIP penandatangan resmi"
+# Provide these if the server does not have Times New Roman installed. PDF
+# generation intentionally stops rather than substituting a different font.
+TURNITIN_TNR_REGULAR_FONT_PATH="/srv/fonts/Times New Roman.ttf"
+TURNITIN_TNR_BOLD_FONT_PATH="/srv/fonts/Times New Roman Bold.ttf"
 SMTP_HOST="smtp.example.com"
 SMTP_PORT="465"
 SMTP_SECURE="true"

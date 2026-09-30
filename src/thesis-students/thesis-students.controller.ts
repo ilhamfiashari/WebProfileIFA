@@ -19,6 +19,7 @@ import { Throttle } from '@nestjs/throttler';
 import { existsSync, createReadStream } from 'fs';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import {
   assertMatchingSignature,
   assertXlsxArchive,
@@ -43,6 +44,9 @@ import { normalizeLocale } from '../common/i18n';
 import { extensionForProgressMimetype } from './thesis-progress-storage';
 import { ThesisStudentsService } from './thesis-students.service';
 import { StudentSelfService } from '../user-account/service-identity';
+import { CreateThesisLogbookDto } from './dto/create-thesis-logbook.dto';
+import { ReviewThesisLogbookDto } from './dto/review-thesis-logbook.dto';
+import { ThesisLogbooksService } from './thesis-logbooks.service';
 
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 const MAX_PROGRESS_FILE_BYTES = 1024 * 1024;
@@ -52,6 +56,7 @@ export class ThesisStudentsController {
   constructor(
     private readonly service: ThesisStudentsService,
     private readonly revisions: ProgressRevisionsService,
+    private readonly logbooks: ThesisLogbooksService,
   ) {}
 
   // ---- Student "me" routes: self-service for a verified visitor ----
@@ -119,6 +124,40 @@ export class ThesisStudentsController {
   async listMyProgress(@Query('email') email: string) {
     const student = await this.service.findByEmail(email);
     return this.service.listProgress(student.id);
+  }
+
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @StudentSelfService()
+  @Get('me/logbooks')
+  getMyLogbooks(@Query('email') email: string) {
+    return this.logbooks.mine(email);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @StudentSelfService()
+  @Post('me/logbooks')
+  submitMyLogbook(@Body() dto: CreateThesisLogbookDto) {
+    return this.logbooks.submit(dto.email, dto);
+  }
+
+  @Throttle({ default: { limit: 15, ttl: 60_000 } })
+  @StudentSelfService()
+  @Get('me/logbooks/:id/pdf')
+  async downloadMyLogbookPdf(
+    @Param('id') id: string,
+    @Query('email') email: string,
+    @Res() res: Response,
+  ) {
+    const pdf = await this.logbooks.getOwnPdf(id, email);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': contentDispositionHeader(
+        'attachment',
+        'kartu-kendali-bimbingan.pdf',
+      ),
+      'X-Content-Type-Options': 'nosniff',
+    });
+    res.send(pdf);
   }
 
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
@@ -317,6 +356,46 @@ export class ThesisStudentsController {
   }
 
   // ---- Admin CRUD ----
+
+  // The QR deliberately resolves through this small public read endpoint.
+  // It exposes only the already-approved snapshot, never a student email or
+  // the opaque verification code stored in the PDF.
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Get('logbooks/verify/:code')
+  verifyLogbook(@Param('code') code: string) {
+    return this.logbooks.verify(code);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('logbooks')
+  listLogbooks(@Query('status') status?: string) {
+    return this.logbooks.listForAdmin(status);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('logbooks/:id/review')
+  reviewLogbook(
+    @Param('id') id: string,
+    @Body() dto: ReviewThesisLogbookDto,
+    @CurrentUser() admin: { username: string },
+  ) {
+    return this.logbooks.review(id, dto, admin.username);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('logbooks/:id/pdf')
+  async downloadAdminLogbookPdf(@Param('id') id: string, @Res() res: Response) {
+    const pdf = await this.logbooks.getAdminPdf(id);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': contentDispositionHeader(
+        'attachment',
+        'kartu-kendali-bimbingan.pdf',
+      ),
+      'X-Content-Type-Options': 'nosniff',
+    });
+    res.send(pdf);
+  }
 
   // Declared before findAll()/`:id` below for the same reason as
   // dashboard/summary, admin/with-progress, notifications-summary: a

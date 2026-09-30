@@ -3,17 +3,85 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+} from 'crypto';
 import { copyFileSync, existsSync, writeFileSync } from 'fs';
 import { assertMatchingSignature } from '../common/upload-safety';
 import { PrismaService } from '../prisma/prisma.service';
 import { ThesisNotificationMailer } from '../thesis-students/thesis-notification-mailer';
 import { ThesisStudentsService } from '../thesis-students/thesis-students.service';
-import { ReviewThesisProgressDto } from '../thesis-students/dto/review-thesis-progress.dto';
 import { CreatePlagiarismCheckDto } from './dto/create-plagiarism-check.dto';
+import { ReviewPlagiarismCheckDto } from './dto/review-plagiarism-check.dto';
 import {
   ensurePlagiarismCheckUploadDir,
   plagiarismCheckFilePath,
 } from './plagiarism-check-storage';
+import {
+  TurnitinCertificatePdfService,
+  type TurnitinCertificateSnapshot,
+} from './turnitin-certificate-pdf.service';
+
+function hashVerificationCode(code: string) {
+  return createHash('sha256').update(code).digest('hex');
+}
+
+function verificationEncryptionKey() {
+  const secret =
+    process.env.TURNITIN_QR_ENCRYPTION_KEY ||
+    process.env.LOGBOOK_QR_ENCRYPTION_KEY ||
+    process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error(
+      'TURNITIN_QR_ENCRYPTION_KEY, LOGBOOK_QR_ENCRYPTION_KEY, atau JWT_SECRET harus diatur.',
+    );
+  }
+  return createHash('sha256').update(secret).digest();
+}
+
+function encryptVerificationCode(code: string) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', verificationEncryptionKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(code, 'utf8'), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString('base64url');
+}
+
+function decryptVerificationCode(value: string) {
+  const packed = Buffer.from(value, 'base64url');
+  if (packed.length <= 28) throw new Error('Invalid verification cipher');
+  const decipher = createDecipheriv(
+    'aes-256-gcm',
+    verificationEncryptionKey(),
+    packed.subarray(0, 12),
+  );
+  decipher.setAuthTag(packed.subarray(12, 28));
+  return Buffer.concat([
+    decipher.update(packed.subarray(28)),
+    decipher.final(),
+  ]).toString('utf8');
+}
+
+function parseCertificateSnapshot(value: string): TurnitinCertificateSnapshot {
+  try {
+    return JSON.parse(value) as TurnitinCertificateSnapshot;
+  } catch {
+    throw new NotFoundException('Data surat Turnitin tidak valid.');
+  }
+}
+
+function signerName(reviewer: string) {
+  const configured = process.env.TURNITIN_SIGNER_NAME?.trim();
+  if (configured) return configured;
+  const normalized = reviewer?.trim();
+  // The starter template already names this signatory. A generic admin login
+  // is an account name, not a legal signer name, so preserve the template's
+  // signer until deployment config explicitly supplies one.
+  if (normalized && normalized.toLowerCase() !== 'admin') return normalized;
+  return 'Ilham Firman Ashari, S.Kom., M.T';
+}
 
 @Injectable()
 export class PlagiarismChecksService {
@@ -21,6 +89,7 @@ export class PlagiarismChecksService {
     private prisma: PrismaService,
     private thesisStudents: ThesisStudentsService,
     private mailer: ThesisNotificationMailer,
+    private certificatePdf?: TurnitinCertificatePdfService,
   ) {}
 
   /** The latest submission only — every existing caller (the dashboard
@@ -165,7 +234,11 @@ export class PlagiarismChecksService {
     });
   }
 
-  async review(id: string, dto: ReviewThesisProgressDto) {
+  async review(
+    id: string,
+    dto: ReviewPlagiarismCheckDto,
+    reviewer = 'Pembimbing Utama',
+  ) {
     const existing = await this.prisma.plagiarismCheckRequest.findUnique({
       where: { id },
       include: { thesisStudent: true },
@@ -176,15 +249,49 @@ export class PlagiarismChecksService {
       );
     }
 
+    const now = new Date();
+    // Existing reviews remain backwards compatible. A certificate is issued
+    // only once the reviewer supplies an explicit 0–100 similarity score.
+    const certificateReady =
+      dto.status !== 'Menunggu' && dto.similarityPercent !== undefined;
+    const verificationCode = certificateReady
+      ? randomBytes(24).toString('base64url')
+      : null;
+    const snapshot: TurnitinCertificateSnapshot | null =
+      !certificateReady
+        ? null
+        : {
+            student: {
+              name: existing.thesisStudent.name?.trim() || existing.thesisStudent.nim,
+              nim: existing.thesisStudent.nim,
+              thesisTitle: existing.thesisStudent.thesisTitle?.trim() || '-',
+            },
+            examDate: existing.examDate.toISOString(),
+            similarityPercent: dto.similarityPercent!,
+            status: dto.status as 'Disetujui' | 'Perlu Revisi',
+            dosenNotes: dto.dosenNotes?.trim() || null,
+            reviewedAt: now.toISOString(),
+            reviewer: signerName(reviewer),
+          };
     const updated = await this.prisma.plagiarismCheckRequest.update({
       where: { id },
       data: {
         status: dto.status,
+        similarityPercent: dto.status === 'Menunggu' ? null : dto.similarityPercent,
         dosenNotes:
           dto.dosenNotes === undefined
             ? undefined
             : dto.dosenNotes.trim() || null,
-        reviewedAt: new Date(),
+        reviewedAt: dto.status === 'Menunggu' ? null : now,
+        certificateSnapshot: snapshot ? JSON.stringify(snapshot) : null,
+        verificationCodeHash: verificationCode
+          ? hashVerificationCode(verificationCode)
+          : null,
+        verificationCodeCipher: verificationCode
+          ? encryptVerificationCode(verificationCode)
+          : null,
+        certificateIssuedAt: snapshot ? now : null,
+        certificateIssuedBy: snapshot ? snapshot.reviewer : null,
       },
     });
 
@@ -217,5 +324,94 @@ export class PlagiarismChecksService {
       );
     }
     return request;
+  }
+
+  private verificationUrl(code: string) {
+    const configuredOrigin =
+      process.env.PUBLIC_APP_URL?.trim() ||
+      process.env.FRONTEND_URL?.trim() ||
+      (process.env.NODE_ENV === 'production'
+        ? 'https://ilhamfirmanashari.my.id'
+        : 'http://localhost:3001');
+    try {
+      const url = new URL(configuredOrigin);
+      if (process.env.NODE_ENV === 'production' && url.protocol !== 'https:') {
+        throw new Error('Production verification must use HTTPS.');
+      }
+      return `${url.origin}/validasi-turnitin/${encodeURIComponent(code)}`;
+    } catch {
+      throw new BadRequestException(
+        'PUBLIC_APP_URL atau FRONTEND_URL untuk QR Turnitin tidak valid.',
+      );
+    }
+  }
+
+  async getCertificateForStudent(email: string, id: string) {
+    const request = await this.prisma.plagiarismCheckRequest.findFirst({
+      where: { id, thesisStudent: { email: email.trim().toLowerCase() } },
+    });
+    if (!request) {
+      throw new NotFoundException('Surat Turnitin tidak ditemukan.');
+    }
+    return this.renderCertificate(request);
+  }
+
+  async getCertificateForAdmin(id: string) {
+    const request = await this.prisma.plagiarismCheckRequest.findUnique({
+      where: { id },
+    });
+    if (!request) {
+      throw new NotFoundException('Surat Turnitin tidak ditemukan.');
+    }
+    return this.renderCertificate(request);
+  }
+
+  private async renderCertificate(request: {
+    status: string;
+    certificateSnapshot: string | null;
+    verificationCodeCipher: string | null;
+  }) {
+    if (
+      request.status === 'Menunggu' ||
+      !request.certificateSnapshot ||
+      !request.verificationCodeCipher
+    ) {
+      throw new BadRequestException(
+        'Surat PDF tersedia setelah hasil Turnitin direview.',
+      );
+    }
+    try {
+      const code = decryptVerificationCode(request.verificationCodeCipher);
+      if (!this.certificatePdf) {
+        throw new Error('Certificate PDF service is unavailable');
+      }
+      return this.certificatePdf.render(
+        parseCertificateSnapshot(request.certificateSnapshot),
+        this.verificationUrl(code),
+      );
+    } catch {
+      throw new BadRequestException('Surat Turnitin tidak dapat diverifikasi.');
+    }
+  }
+
+  async verifyCertificate(code: string) {
+    if (!/^[A-Za-z0-9_-]{24,64}$/.test(code)) {
+      throw new NotFoundException('Kode verifikasi tidak valid.');
+    }
+    const request = await this.prisma.plagiarismCheckRequest.findUnique({
+      where: { verificationCodeHash: hashVerificationCode(code) },
+    });
+    if (!request?.certificateSnapshot || request.status === 'Menunggu') {
+      throw new NotFoundException('Surat tidak ditemukan atau belum divalidasi.');
+    }
+    const snapshot = parseCertificateSnapshot(request.certificateSnapshot);
+    return {
+      valid: true,
+      issuedAt: request.certificateIssuedAt,
+      student: snapshot.student,
+      similarityPercent: snapshot.similarityPercent,
+      status: snapshot.status,
+      reviewedAt: snapshot.reviewedAt,
+    };
   }
 }

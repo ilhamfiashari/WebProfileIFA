@@ -289,19 +289,29 @@ model ThesisStudent {
   // Capstone-only: invitations received to join a teammate's booked
   // bimbingan sitting (see ScheduleBookingInvite).
   bookingInvites          ScheduleBookingInvite[]
+  logbooks                ThesisLogbook[]
 }
 
 model PlagiarismCheckRequest {
-  id              String    @id @default(cuid())
-  thesisStudentId String
-  driveFolderLink String
-  examDate        DateTime
-  bapDocumentName String
-  status          String    @default("Menunggu") // "Menunggu" | "Disetujui" | "Perlu Revisi"
-  dosenNotes      String?
-  reviewedAt      DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  id                     String    @id @default(cuid())
+  thesisStudentId        String
+  driveFolderLink        String
+  examDate               DateTime
+  bapDocumentName        String
+  status                 String    @default("Menunggu") // "Menunggu" | "Disetujui" | "Perlu Revisi"
+  similarityPercent      Int?
+  dosenNotes             String?
+  reviewedAt             DateTime?
+  // Certificate data is frozen at review time. The QR capability is never
+  // stored in plaintext: only a SHA-256 lookup hash plus AES-GCM ciphertext
+  // needed to regenerate the student's PDF are retained.
+  certificateSnapshot    String?
+  verificationCodeHash   String?   @unique
+  verificationCodeCipher String?
+  certificateIssuedAt    DateTime?
+  certificateIssuedBy    String?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
 
   thesisStudent ThesisStudent @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
 
@@ -484,30 +494,60 @@ model PerwalianChatLog {
 }
 
 model ThesisProgress {
-  id              String    @id @default(cuid())
-  thesisStudentId String
-  date            DateTime
-  notes           String?
-  driveLink       String?
-  fileName        String?
-  dosenNotes      String?
-  status          String    @default("Menunggu")
+  id                  String    @id @default(cuid())
+  thesisStudentId     String
+  date                DateTime
+  notes               String?
+  driveLink           String?
+  fileName            String?
+  dosenNotes          String?
+  status              String    @default("Menunggu")
   // Set when this entry was created through a dosen-granted late-fill window:
   // the entry (file, notes, linked documents) can only be completed until
   // then, and the dosen sees it flagged as late.
-  lateFillUntil   DateTime?
+  lateFillUntil       DateTime?
   // Set once the "dosen hasn't reviewed within 24h" reminder email has gone
   // out for this entry, so the daily sweep sends it exactly once instead of
   // re-firing every day the entry stays unreviewed.
   dosenReminderSentAt DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   thesisStudent    ThesisStudent             @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
   documents        ThesisDocument[]
   revisionRequests ProgressRevisionRequest[]
 
   @@unique([thesisStudentId, date])
+}
+
+// A requested, then administrator-validated, printable control card. The
+// JSON snapshot is deliberately kept with the request: a PDF that has been
+// approved must never silently change when a later progress entry is edited.
+model ThesisLogbook {
+  id                     String    @id @default(cuid())
+  thesisStudentId        String
+  status                 String    @default("Menunggu") // "Menunggu" | "Disetujui" | "Perlu Revisi"
+  submissionNote         String?
+  reviewNote             String?
+  reviewedBy             String?
+  submittedAt            DateTime  @default(now())
+  reviewedAt             DateTime?
+  approvedAt             DateTime?
+  // SQLite has no native JSON scalar; retain the canonical JSON string so its
+  // hash and the approved record remain portable across deployments.
+  snapshot               String
+  snapshotHash           String
+  // Only SHA-256(code) is stored. The random code exists only in the QR URL
+  // rendered into the approved PDF, so a database leak cannot mint a URL.
+  verificationCodeHash   String    @unique
+  // AES-GCM encrypted copy for rendering the already-approved PDF. The raw
+  // capability never appears in a response or plaintext database column.
+  verificationCodeCipher String
+
+  thesisStudent ThesisStudent @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
+
+  @@index([thesisStudentId, status])
+  @@index([status, submittedAt])
 }
 
 model ThesisDocument {
@@ -602,8 +642,8 @@ model ScheduleBooking {
   originInviteId         String?   @unique
   createdAt              DateTime  @default(now())
 
-  scheduleActivity ScheduleActivity @relation(fields: [scheduleActivityId], references: [id], onDelete: Cascade)
-  thesisStudent    ThesisStudent    @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
+  scheduleActivity ScheduleActivity        @relation(fields: [scheduleActivityId], references: [id], onDelete: Cascade)
+  thesisStudent    ThesisStudent           @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
   hostedInvites    ScheduleBookingInvite[] @relation("HostBookingInvites")
 
   @@unique([scheduleActivityId, date, thesisStudentId])

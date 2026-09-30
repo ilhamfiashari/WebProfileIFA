@@ -17,9 +17,10 @@ import { Throttle } from '@nestjs/throttler';
 import { existsSync, createReadStream } from 'fs';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { contentDispositionHeader } from '../common/upload-safety';
-import { ReviewThesisProgressDto } from '../thesis-students/dto/review-thesis-progress.dto';
 import { CreatePlagiarismCheckDto } from './dto/create-plagiarism-check.dto';
+import { ReviewPlagiarismCheckDto } from './dto/review-plagiarism-check.dto';
 import { plagiarismCheckFilePath } from './plagiarism-check-storage';
 import { PlagiarismChecksService } from './plagiarism-checks.service';
 import { StudentSelfService } from '../user-account/service-identity';
@@ -79,6 +80,18 @@ export class PlagiarismChecksController {
     this.streamFile(request, res);
   }
 
+  @Throttle({ default: { limit: 15, ttl: 60_000 } })
+  @StudentSelfService()
+  @Get('me/:id/certificate')
+  async getMyCertificate(
+    @Param('id') id: string,
+    @Query('email') email: string,
+    @Res() res: Response,
+  ) {
+    const pdf = await this.service.getCertificateForStudent(email, id);
+    this.sendCertificate(pdf, res);
+  }
+
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @StudentSelfService()
   @Post('me')
@@ -102,8 +115,27 @@ export class PlagiarismChecksController {
 
   @UseGuards(JwtAuthGuard)
   @Patch(':id/review')
-  review(@Param('id') id: string, @Body() dto: ReviewThesisProgressDto) {
-    return this.service.review(id, dto);
+  review(
+    @Param('id') id: string,
+    @Body() dto: ReviewPlagiarismCheckDto,
+    @CurrentUser() admin: { username: string },
+  ) {
+    return this.service.review(id, dto, admin.username);
+  }
+
+  // Public verification exposes only the immutable certificate facts, never
+  // BAP files, drive links, email addresses, or the QR capability itself.
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Get('verify/:code')
+  verifyCertificate(@Param('code') code: string) {
+    return this.service.verifyCertificate(code);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get(':id/certificate')
+  async getCertificateForAdmin(@Param('id') id: string, @Res() res: Response) {
+    const pdf = await this.service.getCertificateForAdmin(id);
+    this.sendCertificate(pdf, res);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -128,5 +160,18 @@ export class PlagiarismChecksController {
       ),
     });
     createReadStream(path).pipe(res);
+  }
+
+  private sendCertificate(pdf: Buffer, res: Response) {
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': contentDispositionHeader(
+        'attachment',
+        'surat-keterangan-cek-turnitin.pdf',
+      ),
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, no-store',
+    });
+    res.send(pdf);
   }
 }
