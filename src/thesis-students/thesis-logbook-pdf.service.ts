@@ -7,6 +7,7 @@ import { promisify } from 'util';
 import { execFile } from 'child_process';
 import QRCode from 'qrcode';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { cleanPdfTemplateSource } from '../common/pdf-template-source';
 
 const execFileAsync = promisify(execFile);
 const TEMPLATE_FILE = 'KARTU KENDALI BIMBINGAN TUGAS AKHIR.docx';
@@ -100,6 +101,14 @@ export class ThesisLogbookPdfService {
 
     const outputDir = await fs.mkdtemp(join(tmpdir(), 'ifa-logbook-'));
     try {
+      const cleanTemplatePath = join(outputDir, basename(templatePath));
+      await fs.writeFile(
+        cleanTemplatePath,
+        await cleanPdfTemplateSource(
+          await fs.readFile(templatePath),
+          'logbook',
+        ),
+      );
       // execFile never invokes a shell: both binary and arguments are fixed,
       // so a configured path cannot turn student data into command input.
       await execFileAsync(
@@ -113,7 +122,7 @@ export class ThesisLogbookPdfService {
           'pdf',
           '--outdir',
           outputDir,
-          templatePath,
+          cleanTemplatePath,
         ],
         { timeout: 30_000, maxBuffer: 1024 * 1024 },
       );

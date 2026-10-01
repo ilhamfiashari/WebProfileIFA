@@ -7,6 +7,7 @@ import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, PDFFont, rgb } from 'pdf-lib';
 import QRCode from 'qrcode';
 import { promisify } from 'util';
+import { cleanPdfTemplateSource } from '../common/pdf-template-source';
 
 const execFileAsync = promisify(execFile);
 const TEMPLATE_FILE = 'Surat Keterangan Cek Turnitin TA Mahasiwa.docx';
@@ -37,7 +38,13 @@ function fit(value: string, max: number) {
     : `${normalized.slice(0, Math.max(0, max - 1)).trimEnd()}…`;
 }
 
-function wrapText(value: string, font: PDFFont, fontSize: number, maxWidth: number, maxLines = 4) {
+function wrapText(
+  value: string,
+  font: PDFFont,
+  fontSize: number,
+  maxWidth: number,
+  maxLines = 4,
+) {
   const words = value.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
   const output: string[] = [];
   let line = '';
@@ -95,6 +102,14 @@ export class TurnitinCertificatePdfService {
     }
     const outputDir = await fs.mkdtemp(join(tmpdir(), 'ifa-turnitin-'));
     try {
+      const cleanTemplatePath = join(outputDir, basename(templatePath));
+      await fs.writeFile(
+        cleanTemplatePath,
+        await cleanPdfTemplateSource(
+          await fs.readFile(templatePath),
+          'turnitin',
+        ),
+      );
       await execFileAsync(
         soffice,
         [
@@ -104,7 +119,7 @@ export class TurnitinCertificatePdfService {
           'pdf',
           '--outdir',
           outputDir,
-          templatePath,
+          cleanTemplatePath,
         ],
         { timeout: 30_000, maxBuffer: 1024 * 1024 },
       );
@@ -174,7 +189,12 @@ export class TurnitinCertificatePdfService {
         font,
         color: rgb(0, 0, 0),
       });
-    const erase = (left: number, bottom: number, width: number, height: number) =>
+    const erase = (
+      left: number,
+      bottom: number,
+      width: number,
+      height: number,
+    ) =>
       page.drawRectangle({
         x: x(left),
         y: y(bottom),
@@ -210,34 +230,77 @@ export class TurnitinCertificatePdfService {
         color: rgb(0, 0, 0),
       });
     }
-    const drawLines = (lines: string[], left: number, center: number, lineHeight = 14) => {
+    const drawLines = (
+      lines: string[],
+      left: number,
+      center: number,
+      lineHeight = 14,
+    ) => {
       const first = center + ((lines.length - 1) * lineHeight) / 2 - 4;
-      lines.forEach((line, index) => draw(line, left, first - index * lineHeight, 12, regular));
+      lines.forEach((line, index) =>
+        draw(line, left, first - index * lineHeight, 12, regular),
+      );
     };
     draw('1', 82, 355, 12, bold);
     // Only the student's name belongs in this column. NIM is intentionally
     // excluded from the official letter table.
-    drawLines(wrapText(snapshot.student.name, regular, 12, x(66) / scaleX, 3), 107, 359);
+    drawLines(
+      wrapText(snapshot.student.name, regular, 12, x(66) / scaleX, 3),
+      107,
+      359,
+    );
     // The title is independent from the exam date; no date is appended in
     // this cell. It wraps in place instead of crossing the border.
-    drawLines(wrapText(snapshot.student.thesisTitle, regular, 12, x(152) / scaleX, 4), 185, 359);
-    drawLines(wrapText(snapshot.reviewer || 'Pembimbing Utama', regular, 12, x(95) / scaleX, 3), 348, 359);
+    drawLines(
+      wrapText(snapshot.student.thesisTitle, regular, 12, x(152) / scaleX, 4),
+      185,
+      359,
+    );
+    drawLines(
+      wrapText(
+        snapshot.reviewer || 'Pembimbing Utama',
+        regular,
+        12,
+        x(95) / scaleX,
+        3,
+      ),
+      348,
+      359,
+    );
     draw(`${snapshot.similarityPercent}%`, 472, 355, 12, bold);
 
     // The template has signer metadata and an issuance date intentionally
     // blank; fill them from the server-side review snapshot.
     const signerNip =
       process.env.TURNITIN_SIGNER_NIP?.trim() || '199303142019031018';
-    draw(fit(snapshot.reviewer || 'Pembimbing Utama', 58), 157, 588, 12, regular);
+    draw(
+      fit(snapshot.reviewer || 'Pembimbing Utama', 58),
+      157,
+      588,
+      12,
+      regular,
+    );
     draw(signerNip, 157, 568, 12, regular);
-    draw(process.env.TURNITIN_SIGNER_POSITION?.trim() || 'Pembimbing Utama', 157, 548, 12, regular);
+    draw(
+      process.env.TURNITIN_SIGNER_POSITION?.trim() || 'Pembimbing Utama',
+      157,
+      548,
+      12,
+      regular,
+    );
     draw(formatDate(snapshot.reviewedAt), 150, 470, 12, regular);
 
     // This replaces the template's static signer/date. The QR contains an
     // opaque high-entropy code; no student data or internal identifier is
     // embedded in it.
     erase(280, 231, 210, 20);
-    draw(`Lampung Selatan, ${formatDate(snapshot.reviewedAt)}`, 283, 242, 12, bold);
+    draw(
+      `Lampung Selatan, ${formatDate(snapshot.reviewedAt)}`,
+      283,
+      242,
+      12,
+      bold,
+    );
     erase(280, 212, 112, 20);
     draw(
       process.env.TURNITIN_SIGNER_POSITION?.trim() || 'Pembimbing Utama',
