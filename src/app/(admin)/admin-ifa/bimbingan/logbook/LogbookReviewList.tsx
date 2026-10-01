@@ -68,7 +68,7 @@ export function LogbookReviewList({ items }: { items: AdminThesisLogbook[] }) {
   const t = useT();
   const locale = useLocale();
   const router = useRouter();
-  const [open, setOpen] = useState<string | null>(items[0]?.id ?? null);
+  const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [error, setError] = useState<Record<string, string>>({});
@@ -131,7 +131,7 @@ export function LogbookReviewList({ items }: { items: AdminThesisLogbook[] }) {
       <div
         className={`hidden items-center gap-4 rounded-t-xl border border-b-0 border-gray-200 bg-gray-50 px-5 py-3 text-xs font-semibold text-gray-500 dark:border-gray-700 dark:bg-white/5 dark:text-gray-400 xl:grid ${rowColumns}`}
       >
-        <span className="pl-11">{t("Mahasiswa")}</span>
+        <span>{t("Mahasiswa")}</span>
         <span>{t("Sesi")}</span>
         <span>{t("Diajukan")}</span>
         <span>{t("Status")}</span>
@@ -145,7 +145,7 @@ export function LogbookReviewList({ items }: { items: AdminThesisLogbook[] }) {
             item.student.name?.trim() ||
             item.snapshot.student.name ||
             item.student.nim;
-          const statusLabel =
+          const detailStatusLabel =
             item.status === "Menunggu"
               ? t("Menunggu validasi")
               : t(item.status);
@@ -167,23 +167,23 @@ export function LogbookReviewList({ items }: { items: AdminThesisLogbook[] }) {
                 className={`grid min-w-0 gap-3 px-4 py-4 text-sm sm:px-5 xl:items-center xl:gap-4 ${rowColumns} ${expanded ? "bg-blue-50/75 dark:bg-brand-500/10" : "bg-white dark:bg-gray-900"}`}
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <button
-                    type="button"
-                    aria-label={
-                      expanded ? t("Tutup Detail") : t("Lihat Detail")
-                    }
-                    aria-expanded={expanded}
-                    aria-controls={detailId}
-                    onClick={() => setOpen(expanded ? null : item.id)}
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-brand-600 transition hover:bg-brand-100 dark:text-brand-400 dark:hover:bg-brand-500/15"
-                  >
-                    <ChevronDown
-                      className={`h-4 w-4 transition-transform ${expanded ? "" : "-rotate-90"}`}
-                    />
-                  </button>
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
-                    {initials(name)}
-                  </span>
+                  {expanded && (
+                    <>
+                      <button
+                        type="button"
+                        aria-label={t("Tutup Detail")}
+                        aria-expanded={true}
+                        aria-controls={detailId}
+                        onClick={() => setOpen(null)}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-brand-600 transition hover:bg-brand-100 dark:text-brand-400 dark:hover:bg-brand-500/15"
+                      >
+                        <ChevronDown className="h-4 w-4" />
+                      </button>
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
+                        {initials(name)}
+                      </span>
+                    </>
+                  )}
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-gray-900 dark:text-white">
                       {name}
@@ -207,17 +207,29 @@ export function LogbookReviewList({ items }: { items: AdminThesisLogbook[] }) {
                 </p>
                 <div>
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${statusStyles[item.status]}`}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${expanded ? statusStyles[item.status] : "bg-gray-100 text-gray-700 dark:bg-white/10 dark:text-gray-200"}`}
                   >
-                    {statusIcon}
-                    {statusLabel}
+                    {expanded && statusIcon}
+                    {t(item.status)}
                   </span>
+                  {!expanded &&
+                    item.status === "Perlu Revisi" &&
+                    item.reviewNote && (
+                      <p
+                        className="mt-1 max-w-40 truncate text-xs text-gray-500 dark:text-gray-400"
+                        title={item.reviewNote}
+                      >
+                        {item.reviewNote}
+                      </p>
+                    )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    title={t("Lihat Detail")}
-                    aria-label={t("Lihat Detail")}
+                    title={expanded ? t("Tutup Detail") : t("Lihat Detail")}
+                    aria-label={
+                      expanded ? t("Tutup Detail") : t("Lihat Detail")
+                    }
                     aria-expanded={expanded}
                     aria-controls={detailId}
                     onClick={() => setOpen(expanded ? null : item.id)}
@@ -316,7 +328,7 @@ export function LogbookReviewList({ items }: { items: AdminThesisLogbook[] }) {
                               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${statusStyles[item.status]}`}
                             >
                               {statusIcon}
-                              {statusLabel}
+                              {detailStatusLabel}
                             </span>
                           </dd>
                         </div>
