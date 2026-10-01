@@ -1,6 +1,7 @@
 "use client";
 
-import { useT } from "@/i18n/client";
+import { useLocale, useT } from "@/i18n/client";
+import { type Locale, intlTag } from "@/i18n/config";
 import type { MyThesisLogbookSummary, MyThesisProfile, MyThesisProgress } from "@/utils/api";
 import {
   BadgeCheck,
@@ -23,13 +24,13 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 const STATUS_STYLE: Record<string, string> = {
-  Menunggu: "bg-amber-50 text-amber-700 ring-amber-200",
-  Disetujui: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  "Perlu Revisi": "bg-red-50 text-red-700 ring-red-200",
+  Menunggu: "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-800",
+  Disetujui: "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:ring-emerald-800",
+  "Perlu Revisi": "bg-red-50 text-red-700 ring-red-200 dark:bg-red-950/40 dark:text-red-200 dark:ring-red-800",
 };
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("id-ID", {
+function formatDate(locale: Locale, value: string) {
+  return new Intl.DateTimeFormat(intlTag(locale), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -38,9 +39,10 @@ function formatDate(value: string) {
 }
 
 function Requirement({ ok, title, detail }: { ok: boolean; title: string; detail: string }) {
+  const t = useT();
   return (
     <div
-      className={`flex items-center gap-3 rounded-lg px-3 py-2.5 ${ok ? "bg-emerald-50/80" : "bg-amber-50/80"}`}
+      className={`flex items-center gap-3 rounded-lg px-3 py-2.5 ${ok ? "bg-emerald-50/80 dark:bg-emerald-950/35" : "bg-amber-50/80 dark:bg-amber-950/35"}`}
     >
       <span
         className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${ok ? "bg-emerald-500 text-white" : "bg-amber-400 text-amber-950"}`}
@@ -56,9 +58,9 @@ function Requirement({ ok, title, detail }: { ok: boolean; title: string; detail
         <p className="text-xs text-muted-foreground">{detail}</p>
       </div>
       <span
-        className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${ok ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-800"}`}
+        className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${ok ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-100" : "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-100"}`}
       >
-        {ok ? "OK" : "Perlu dilengkapi"}
+        {ok ? "OK" : t("Perlu dilengkapi")}
       </span>
     </div>
   );
@@ -79,7 +81,7 @@ function FlowStep({
 }) {
   const done = state === "done";
   return (
-    <div className="relative flex min-w-36 flex-1 flex-col items-center text-center">
+    <div className="relative flex min-w-0 flex-col items-center text-center">
       {!final && (
         <span
           className={`absolute left-[calc(50%+18px)] top-4 hidden h-0.5 w-[calc(100%-36px)] lg:block ${done ? "bg-emerald-500" : "bg-border"}`}
@@ -106,6 +108,7 @@ export function LogbookPanel({
   progress,
 }: { data: MyThesisLogbookSummary; profile: MyThesisProfile; progress: MyThesisProgress[] }) {
   const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -119,7 +122,7 @@ export function LogbookPanel({
     progress.length > 0 && progress.every((entry) => entry.status === "Disetujui");
   const dates = [...progress].map((entry) => entry.date).sort();
   const period = dates.length
-    ? `${formatDate(dates[0])} – ${formatDate(dates[dates.length - 1])}`
+    ? `${formatDate(locale, dates[0])} – ${formatDate(locale, dates[dates.length - 1])}`
     : t("Belum ada sesi");
   const flowState =
     latest?.status === "Disetujui" ? 4 : latest?.status === "Menunggu" ? 3 : minimumMet ? 2 : 1;
@@ -134,11 +137,11 @@ export function LogbookPanel({
         body: JSON.stringify({ submissionNote: note.trim() || undefined }),
       });
       const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(body?.message || "Pengajuan logbook gagal.");
+      if (!response.ok) throw new Error(t(body?.message || "Pengajuan logbook gagal."));
       setNote("");
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Pengajuan logbook gagal.");
+      setError(caught instanceof Error ? caught.message : t("Pengajuan logbook gagal."));
     } finally {
       setBusy(false);
     }
@@ -158,7 +161,7 @@ export function LogbookPanel({
           </p>
         </div>
         <div
-          className={`flex min-w-[20.5rem] items-center gap-3 rounded-xl border px-4 py-3 ${minimumMet ? "border-emerald-200 bg-emerald-50" : "border-amber-200 bg-amber-50"}`}
+          className={`flex w-full min-w-0 items-center gap-3 rounded-xl border px-4 py-3 lg:w-auto ${minimumMet ? "border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/35" : "border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/35"}`}
         >
           <span
             className={`flex h-11 w-11 items-center justify-center rounded-full ${minimumMet ? "bg-emerald-500 text-white" : "bg-amber-400 text-amber-950"}`}
@@ -171,7 +174,7 @@ export function LogbookPanel({
           </span>
           <div>
             <p
-              className={`text-sm font-bold ${minimumMet ? "text-emerald-800" : "text-amber-900"}`}
+              className={`text-sm font-bold ${minimumMet ? "text-emerald-800 dark:text-emerald-200" : "text-amber-900 dark:text-amber-200"}`}
             >
               {minimumMet ? t("Syarat logbook terpenuhi") : t("Syarat logbook belum terpenuhi")}
             </p>
@@ -184,7 +187,7 @@ export function LogbookPanel({
       </section>
 
       <section className="rounded-xl border border-border bg-background px-4 py-4 shadow-sm sm:px-8">
-        <div className="flex gap-2 overflow-x-auto pb-1 lg:overflow-visible">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-5 pb-1 sm:grid-cols-4 sm:gap-x-2">
           <FlowStep
             number={1}
             title={t("Catatan Bimbingan")}
@@ -224,27 +227,27 @@ export function LogbookPanel({
             </h2>
           </div>
           <dl className="mt-4 space-y-3 rounded-xl bg-muted/45 p-4 text-sm">
-            <div className="grid grid-cols-[24px_170px_1fr] gap-2">
+            <div className="grid grid-cols-[24px_minmax(0,1fr)] gap-2 sm:grid-cols-[24px_170px_minmax(0,1fr)]">
               <Users className="h-4 w-4 text-muted-foreground" />
               <dt className="text-muted-foreground">{t("Jumlah sesi bimbingan")}</dt>
-              <dd className="font-bold text-foreground">
+              <dd className="col-start-2 min-w-0 font-bold text-foreground sm:col-start-3 sm:row-start-1">
                 {data.progressCount} {t("sesi")}
               </dd>
             </div>
-            <div className="grid grid-cols-[24px_170px_1fr] gap-2">
+            <div className="grid grid-cols-[24px_minmax(0,1fr)] gap-2 sm:grid-cols-[24px_170px_minmax(0,1fr)]">
               <CalendarDays className="h-4 w-4 text-muted-foreground" />
               <dt className="text-muted-foreground">{t("Periode bimbingan")}</dt>
-              <dd className="font-semibold text-foreground">{period}</dd>
+              <dd className="col-start-2 min-w-0 font-semibold text-foreground sm:col-start-3 sm:row-start-1">{period}</dd>
             </div>
-            <div className="grid grid-cols-[24px_170px_1fr] gap-2">
+            <div className="grid grid-cols-[24px_minmax(0,1fr)] gap-2 sm:grid-cols-[24px_170px_minmax(0,1fr)]">
               <Layers3 className="h-4 w-4 text-muted-foreground" />
               <dt className="text-muted-foreground">{t("Judul/Topik TA")}</dt>
-              <dd className="font-semibold text-foreground">{profile.thesisTitle || "—"}</dd>
+              <dd className="col-start-2 min-w-0 break-words font-semibold text-foreground sm:col-start-3 sm:row-start-1">{profile.thesisTitle || "—"}</dd>
             </div>
-            <div className="grid grid-cols-[24px_170px_1fr] gap-2">
+            <div className="grid grid-cols-[24px_minmax(0,1fr)] gap-2 sm:grid-cols-[24px_170px_minmax(0,1fr)]">
               <ShieldCheck className="h-4 w-4 text-muted-foreground" />
               <dt className="text-muted-foreground">{t("Status kelayakan")}</dt>
-              <dd className={`font-bold ${minimumMet ? "text-emerald-700" : "text-amber-700"}`}>
+              <dd className={`col-start-2 min-w-0 font-bold sm:col-start-3 sm:row-start-1 ${minimumMet ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}`}>
                 {minimumMet ? t("Memenuhi syarat") : t("Belum memenuhi syarat")}
               </dd>
             </div>
@@ -378,11 +381,11 @@ export function LogbookPanel({
                 </span>
                 <div className="min-w-[10.5rem]">
                   <p className="font-bold text-foreground">
-                    LB-{new Date(item.submittedAt).getFullYear()}-
+                    {t("LB-")}{new Date(item.submittedAt).getFullYear()}-
                     {String(data.logbooks.length - index).padStart(3, "0")}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {t("Diajukan")} {formatDate(item.submittedAt)}
+                    {t("Diajukan")} {formatDate(locale, item.submittedAt)}
                   </p>
                 </div>
                 <div className="grid flex-1 gap-3 text-xs sm:grid-cols-2">

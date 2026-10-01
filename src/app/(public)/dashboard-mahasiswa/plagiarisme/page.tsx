@@ -10,7 +10,6 @@ import {
   CircleAlert,
   Clock,
   FileText,
-  Lightbulb,
   Send,
 } from "lucide-react";
 import { PlagiarismCheckForm } from "./PlagiarismCheckForm";
@@ -53,15 +52,15 @@ const TIPS = [
   msg("Cek kembali riwayat pengecekan di bawah."),
 ];
 
-function SubmissionProgress({ stage }: { stage: number }) {
+function SubmissionProgress({ stage, t }: { stage: number; t: (source: string) => string }) {
   const steps = [
-    ["Isi Pengajuan", "Lengkapi data dan unggah dokumen"],
-    ["Review Dosen", "Dosen meninjau hasil Turnitin"],
-    ["Validasi", "Hasil disetujui atau direvisi"],
-    ["Surat Terbit", "Unduh surat Turnitin tervalidasi"],
+    [t("Isi Pengajuan"), t("Lengkapi data dan unggah dokumen")],
+    [t("Review Dosen"), t("Dosen meninjau hasil Turnitin")],
+    [t("Validasi"), t("Hasil disetujui atau direvisi")],
+    [t("Surat Terbit"), t("Unduh surat Turnitin tervalidasi")],
   ];
   return (
-    <div className="flex gap-2 overflow-x-auto px-2 pb-2 pt-4 lg:overflow-visible">
+    <div className="grid grid-cols-2 gap-x-3 gap-y-5 px-1 pb-2 pt-4 sm:grid-cols-4 sm:gap-x-2">
       {steps.map(([title, detail], index) => {
         const number = index + 1;
         // Stage 4 means the certificate is already available, so it is a
@@ -69,7 +68,7 @@ function SubmissionProgress({ stage }: { stage: number }) {
         const done = number < stage || (stage === steps.length && number === stage);
         const active = number === stage && !done;
         return (
-          <div key={title} className="relative min-w-40 flex-1 text-center">
+          <div key={title} className="relative min-w-0 text-center">
             {number < steps.length && (
               <span
                 className={`absolute left-[calc(50%+18px)] top-4 hidden h-0.5 w-[calc(100%-36px)] lg:block ${done ? "bg-primary" : "bg-border"}`}
@@ -159,7 +158,7 @@ export default async function PlagiarismeCheckPage() {
             <h2 className="font-heading text-lg font-bold text-foreground">
               {t("Ajukan Cek Plagiarisme")}
             </h2>
-            <SubmissionProgress stage={stage} />
+            <SubmissionProgress stage={stage} t={t} />
             <div className="mt-3 border-t border-border pt-4">
               <PlagiarismCheckForm existing={existing} thesisTitle={profile?.thesisTitle} />
             </div>
@@ -175,7 +174,7 @@ export default async function PlagiarismeCheckPage() {
         </div>
 
         <div className="flex flex-col gap-6">
-          <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-5">
+          <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-5 dark:border-sky-800 dark:bg-sky-950/35">
             <h2 className="mb-4 flex items-center gap-2 text-sm font-bold text-foreground">
               <Send className="h-4 w-4 text-primary" />
               {t("Alur Pengajuan")}
@@ -196,7 +195,7 @@ export default async function PlagiarismeCheckPage() {
               ))}
             </ol>
           </div>
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 dark:border-emerald-800 dark:bg-emerald-950/35">
             <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-foreground">
               <CheckCircle2 className="h-4 w-4 text-emerald-600" />
               {t("Syarat Pengajuan")}
@@ -210,12 +209,12 @@ export default async function PlagiarismeCheckPage() {
               ))}
             </ul>
           </div>
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 dark:border-amber-800 dark:bg-amber-950/35">
             <h2 className="mb-2 flex items-center gap-2 text-sm font-bold text-foreground">
               <CircleAlert className="h-4 w-4 text-amber-600" />
               {t("Informasi Penting")}
             </h2>
-            <p className="text-xs leading-5 text-amber-950">
+            <p className="text-xs leading-5 text-amber-950 dark:text-amber-100">
               {t(
                 "Hasil Turnitin dan surat resmi tersedia setelah dosen mengisi nilai similarity dan menyelesaikan review.",
               )}

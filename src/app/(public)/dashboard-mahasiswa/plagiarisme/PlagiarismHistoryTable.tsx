@@ -69,7 +69,7 @@ export async function PlagiarismHistoryTable({ items }: { items: MyPlagiarismChe
                   {item.reviewedAt && item.similarityPercent !== null && (
                     <a
                       href={`/api/plagiarism-check/${item.id}/certificate`}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:underline"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-300"
                     >
                       <Download className="h-3.5 w-3.5" />
                       {t("Unduh Surat PDF")}

@@ -1,5 +1,7 @@
 // Perwalian (academic advising) gate and registration popup.
 export const PERWALIAN: Record<string, string> = {
+  "Ukuran total unggahan terlalu besar. Maksimal 5 MB per file dan 30 MB untuk satu kali unggah.":
+    "The total upload size is too large. The limit is 5 MB per file and 30 MB per upload.",
   Perwalian: "Academic Advising",
   Chat: "Chat",
   "Perwalian Mahasiswa": "Student Advising",

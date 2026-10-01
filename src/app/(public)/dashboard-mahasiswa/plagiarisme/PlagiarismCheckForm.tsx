@@ -28,11 +28,11 @@ function TurnitinResult({ item, locale }: { item: MyPlagiarismCheck; locale: Loc
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-background shadow-sm">
       <div
-        className={`flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between ${reviewedDate ? (belowLimit ? "bg-emerald-50/80" : "bg-amber-50/80") : "bg-slate-50"}`}
+        className={`flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between ${reviewedDate ? (belowLimit ? "bg-emerald-50/80 dark:bg-emerald-950/35" : "bg-amber-50/80 dark:bg-amber-950/35") : "bg-slate-50 dark:bg-slate-900/60"}`}
       >
         <div className="flex items-center gap-3">
           <span
-            className={`flex h-11 w-11 items-center justify-center rounded-xl ${reviewedDate ? (belowLimit ? "bg-emerald-500 text-white" : "bg-amber-400 text-amber-950") : "bg-slate-200 text-slate-700"}`}
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${reviewedDate ? (belowLimit ? "bg-emerald-500 text-white" : "bg-amber-400 text-amber-950") : "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-100"}`}
           >
             <FileCheck2 className="h-5 w-5" />
           </span>
@@ -48,7 +48,7 @@ function TurnitinResult({ item, locale }: { item: MyPlagiarismCheck; locale: Loc
           </div>
         </div>
         {item.similarityPercent !== null ? (
-          <div className="flex items-center gap-2 rounded-xl bg-background/80 px-4 py-2 ring-1 ring-black/5">
+          <div className="flex items-center gap-2 rounded-xl bg-background/80 px-4 py-2 ring-1 ring-border">
             <Percent className={`h-5 w-5 ${belowLimit ? "text-emerald-600" : "text-amber-600"}`} />
             <div>
               <p className="text-xs text-muted-foreground">{t("Similarity")}</p>
@@ -56,7 +56,7 @@ function TurnitinResult({ item, locale }: { item: MyPlagiarismCheck; locale: Loc
             </div>
           </div>
         ) : (
-          <span className="rounded-full bg-background/80 px-3 py-1.5 text-xs font-semibold text-muted-foreground ring-1 ring-black/5">
+          <span className="rounded-full bg-background/80 px-3 py-1.5 text-xs font-semibold text-muted-foreground ring-1 ring-border">
             {t(item.status)}
           </span>
         )}
@@ -71,7 +71,7 @@ function TurnitinResult({ item, locale }: { item: MyPlagiarismCheck; locale: Loc
                 : t("Hasil akan muncul setelah dosen menyelesaikan review."))}
           </p>
           {!hasCertificate && reviewedDate && (
-            <p className="mt-2 text-xs text-amber-700">
+            <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">
               {t(
                 "Nilai similarity belum diisikan admin; surat PDF akan tersedia setelah nilainya disimpan.",
               )}
@@ -219,7 +219,7 @@ export function PlagiarismCheckForm({
         </label>
         <input
           id="plagiarism-thesis-title"
-          value={thesisTitle || "Belum diisi pada profil"}
+          value={thesisTitle || t("Belum diisi pada profil")}
           disabled
           className="w-full rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground"
         />

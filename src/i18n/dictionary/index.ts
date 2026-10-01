@@ -9,6 +9,7 @@ import { DASHBOARD } from "./dashboard";
 import { DOKUMEN } from "./dokumen";
 import { JADWAL } from "./jadwal";
 import { LAPOR } from "./lapor";
+import { LOGBOOK } from "./logbook";
 import { MEDIA } from "./media";
 import { MESSAGES } from "./messages";
 import { PANDUAN } from "./panduan";
@@ -31,6 +32,7 @@ export const EN: Record<string, string> = {
   ...RIWAYAT,
   ...DOKUMEN,
   ...LAPOR,
+  ...LOGBOOK,
   ...PLAGIARISME,
   ...PROFIL,
   ...PENGATURAN,

@@ -55,4 +55,43 @@ export const PLAGIARISME: Record<string, string> = {
   "Batas dapat berbeda sesuai kebijakan program studi.":
     "The limit may differ according to your study program's policy.",
   "dari awal pengajuan": "since your first submission",
+  "Isi Pengajuan": "Fill Out Submission",
+  "Lengkapi data dan unggah dokumen": "Complete the details and upload the document",
+  "Review Dosen": "Supervisor Review",
+  "Dosen meninjau hasil Turnitin": "Your supervisor reviews the Turnitin result",
+  Validasi: "Validation",
+  "Hasil disetujui atau direvisi": "The result is approved or revised",
+  "Surat Terbit": "Certificate Issued",
+  "Unduh surat Turnitin tervalidasi": "Download the validated Turnitin certificate",
+  "Alur Pengajuan": "Submission Process",
+  "Ajukan dokumen dan isi data": "Submit the document and complete the details",
+  "Dosen pembimbing meninjau hasil": "Your supervisor reviews the result",
+  "Persetujuan atau revisi": "Approval or revision",
+  "Surat Turnitin diterbitkan": "Turnitin certificate issued",
+  "Syarat Pengajuan": "Submission Requirements",
+  "Hasil Turnitin dan surat resmi tersedia setelah dosen mengisi nilai similarity dan menyelesaikan review.":
+    "The Turnitin result and official certificate are available after your supervisor enters the similarity score and completes the review.",
+  "Hasil Cek Turnitin": "Turnitin Check Result",
+  "Direview pada": "Reviewed on",
+  "Menunggu review dosen pembimbing": "Awaiting supervisor review",
+  Similarity: "Similarity",
+  "Hasil telah dicatat oleh dosen pembimbing.": "The result has been recorded by your supervisor.",
+  "Hasil akan muncul setelah dosen menyelesaikan review.":
+    "The result will appear after your supervisor completes the review.",
+  "Nilai similarity belum diisikan admin; surat PDF akan tersedia setelah nilainya disimpan.":
+    "The similarity score has not been entered by the admin; the PDF certificate will be available after it is saved.",
+  "Unduh Surat PDF": "Download PDF Certificate",
+  "Judul Tugas Akhir": "Thesis Title",
+  "Belum diisi pada profil": "Not yet entered in your profile",
+  "Data surat Turnitin tidak valid.": "The Turnitin certificate data is invalid.",
+  "PUBLIC_APP_URL atau FRONTEND_URL untuk QR Turnitin tidak valid.":
+    "The public URL for the Turnitin QR code is invalid.",
+  "Surat Turnitin tidak ditemukan.": "The Turnitin certificate was not found.",
+  "Surat PDF tersedia setelah hasil Turnitin direview.":
+    "The PDF certificate is available after the Turnitin result has been reviewed.",
+  "Surat Turnitin tidak dapat diverifikasi.": "The Turnitin certificate could not be verified.",
+  "Kode verifikasi tidak valid.": "The verification code is invalid.",
+  "Surat tidak ditemukan atau belum divalidasi.":
+    "The certificate was not found or has not yet been validated.",
+  "Hasil Similarity Turnitin (%)": "Turnitin Similarity Result (%)",
 };
