@@ -108,7 +108,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
 export async function getPendingMfaSession(): Promise<{
   user: SessionUser;
   sid: string;
-  method: "email_otp" | "passkey";
+  method: "email_otp" | "passkey" | "totp";
   maskedEmail: string;
 } | null> {
   const session = await readSessionCookie();
@@ -120,7 +120,7 @@ export async function getPendingMfaSession(): Promise<{
   );
   if (!result.ok || result.data?.state !== "mfa_pending") return null;
   const method = result.data.mfaMethod;
-  if (method !== "email_otp" && method !== "passkey") return null;
+  if (method !== "email_otp" && method !== "passkey" && method !== "totp") return null;
 
   const [local, domain] = session.user.email.split("@");
   const visible = local.slice(0, Math.min(2, local.length));

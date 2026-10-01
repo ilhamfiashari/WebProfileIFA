@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { AdminApiError, adminFetch, errorMessage } from "../_lib/admin-fetch";
 
 type Props = {
-  method: "email_otp" | "passkey";
+  method: "email_otp" | "passkey" | "totp";
   maskedEmail: string;
   /** Called once the backend has accepted the second factor. */
   onVerified: () => void;
@@ -65,6 +65,20 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
     }
   };
 
+  const verifyTotp = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await adminFetch("/api/admin/mfa/totp/verify", { method: "POST", body: { code } });
+      onVerified();
+    } catch (caught) {
+      setError(t(errorMessage(caught)));
+      setCode("");
+      setBusy(false);
+    }
+  };
+
   const verifyPasskey = async () => {
     setBusy(true);
     setError("");
@@ -80,6 +94,35 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
       setBusy(false);
     }
   };
+
+  if (method === "totp") {
+    return (
+      <form onSubmit={verifyTotp} className="flex flex-col gap-4">
+        <p className="text-sm text-gray-500 dark:text-gray-400">
+          {t("Enter the 6-digit code from your authenticator app.")}
+        </p>
+        <Input
+          id="admin-mfa-totp-code"
+          name="code"
+          value={code}
+          onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+          autoComplete="one-time-code"
+          placeholder={t("6-digit code")}
+          required
+        />
+        {error && <Alert variant="error" title={t("Couldn't verify")} message={error} />}
+        <Button
+          type="submit"
+          className="w-full"
+          size="sm"
+          loading={busy}
+          disabled={code.length !== 6}
+        >
+          {t("Verify")}
+        </Button>
+      </form>
+    );
+  }
 
   if (method === "passkey") {
     const supported = typeof window === "undefined" ? true : browserSupportsWebAuthn();

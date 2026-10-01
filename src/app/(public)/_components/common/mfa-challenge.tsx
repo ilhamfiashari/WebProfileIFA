@@ -1,7 +1,7 @@
 "use client";
 
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
-import { KeyRound, Mail } from "lucide-react";
+import { KeyRound, Mail, Smartphone } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { accountFetch, errorMessage, AccountApiError } from "../../_lib/account-fetch";
@@ -11,7 +11,7 @@ import { Input } from "../ui/input";
 import { useT } from "@/i18n/client";
 
 type Props = {
-  method: "email_otp" | "passkey";
+  method: "email_otp" | "passkey" | "totp";
   maskedEmail: string;
   /** Called once the backend has accepted the second factor. */
   onVerified: () => void;
@@ -68,6 +68,20 @@ export function MfaChallenge({ method, maskedEmail, onVerified }: Props) {
     }
   };
 
+  const verifyTotp = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await accountFetch("/api/auth/mfa/totp/verify", { method: "POST", body: { code } });
+      onVerified();
+    } catch (caught) {
+      setError(errorMessage(caught));
+      setCode("");
+      setBusy(false);
+    }
+  };
+
   const verifyPasskey = async () => {
     setBusy(true);
     setError("");
@@ -83,6 +97,37 @@ export function MfaChallenge({ method, maskedEmail, onVerified }: Props) {
       setBusy(false);
     }
   };
+
+  if (method === "totp") {
+    return (
+      <form onSubmit={verifyTotp} className="grid gap-3">
+        <p className="text-sm text-muted-foreground">
+          {t("Masukkan kode 6 digit dari aplikasi authenticator kamu.")}
+        </p>
+        <Input
+          value={code}
+          onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          placeholder="••••••"
+          maxLength={6}
+          aria-label={t("Kode verifikasi 6 digit")}
+          className="text-center text-lg tracking-[0.5em]"
+          autoFocus
+          required
+        />
+        {error && <p className="text-sm text-red-600">{error}</p>}
+        <button
+          type="submit"
+          disabled={busy || code.length !== 6}
+          className={cn(buttonVariants({}), "w-full gap-2")}
+        >
+          <Smartphone className="h-4 w-4" />
+          {busy ? t("Memverifikasi…") : t("Verifikasi")}
+        </button>
+      </form>
+    );
+  }
 
   if (method === "passkey") {
     const supported = typeof window === "undefined" ? true : browserSupportsWebAuthn();

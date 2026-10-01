@@ -1121,6 +1121,7 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Baris per halaman": "Rows per page",
   "Tidak ada jadwal dalam filter ini.": "No sessions match these filters.",
   Terapkan: "Apply",
+  "Aplikasi Authenticator": "Authenticator App",
 };
 
 // English source sentence -> Indonesian.
@@ -1526,4 +1527,23 @@ export const ADMIN_UI_ID: Record<string, string> = {
   "{count} minutes ago": "{count} menit yang lalu",
   "{posts} posts": "{posts} artikel",
   "— None —": "— Tidak ada —",
+
+  // ---- TOTP ("Authenticator App") ----------------------------------------
+  "Authenticator App": "Aplikasi Authenticator",
+  "Set up the authenticator app first.": "Atur aplikasi authenticator terlebih dulu.",
+  "Authenticator app connected.": "Aplikasi authenticator terhubung.",
+  "Authenticator app reset. Set it up again whenever you're ready.":
+    "Aplikasi authenticator direset. Atur lagi kapan saja.",
+  "Use a 6-digit code from Google Authenticator, Microsoft Authenticator or Authy.":
+    "Gunakan kode 6 digit dari Google Authenticator, Microsoft Authenticator, atau Authy.",
+  "Scan this QR code with your authenticator app, then enter the 6-digit code it shows.":
+    "Pindai kode QR ini dengan aplikasi authenticator Anda, lalu masukkan kode 6 digit yang muncul.",
+  "QR code for the authenticator app": "Kode QR aplikasi authenticator",
+  "Can't scan? Enter this key manually:": "Tidak bisa memindai? Masukkan kunci ini secara manual:",
+  "Verify & Connect": "Verifikasi & Hubungkan",
+  "Reset authenticator app": "Atur ulang aplikasi authenticator",
+  "Not set up yet.": "Belum diatur.",
+  "Set up authenticator app": "Atur aplikasi authenticator",
+  "Enter the 6-digit code from your authenticator app.":
+    "Masukkan kode 6 digit dari aplikasi authenticator Anda.",
 };

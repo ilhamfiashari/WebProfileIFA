@@ -1,7 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 import type { NextRequest } from "next/server";
-import { clientIpHeaders } from "./clientIp";
+import { clientIpHeaders, clientUserAgentHeader } from "./clientIp";
 import { signServiceToken } from "./serviceToken";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
@@ -20,10 +20,16 @@ export type UserAccountResult<T = unknown> = {
  * Route handlers hand us the request; Server Components don't, but can still
  * read the incoming headers. Either way the visitor's real IP has to reach
  * the backend, or its per-IP throttles collapse into one bucket for everyone
- * (see clientIp.ts).
+ * (see clientIp.ts). A route handler's request also carries the browser's own
+ * User-Agent, which the "Riwayat Keamanan" / "Sesi Login Aktif" screens need
+ * for their device labels — this server's own fetch would otherwise describe
+ * Node, not the visitor's device.
  */
-async function visitorIpHeaders(request?: NextRequest): Promise<Record<string, string>> {
-  if (request) return clientIpHeaders(request);
+async function visitorIpHeaders(
+  request?: NextRequest,
+): Promise<Record<string, string>> {
+  if (request)
+    return { ...clientIpHeaders(request), ...clientUserAgentHeader(request) };
   try {
     const incoming = await headers();
     const ip =
@@ -61,10 +67,13 @@ export async function callUserAccount<T = unknown>(
       method: options.method ?? "GET",
       headers: {
         Authorization: `Bearer ${await signServiceToken(options.identity)}`,
-        ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(options.body !== undefined
+          ? { "Content-Type": "application/json" }
+          : {}),
         ...(await visitorIpHeaders(options.request)),
       },
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body:
+        options.body !== undefined ? JSON.stringify(options.body) : undefined,
       cache: "no-store",
       signal: AbortSignal.timeout(15_000),
     });

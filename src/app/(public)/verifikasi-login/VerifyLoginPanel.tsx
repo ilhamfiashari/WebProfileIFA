@@ -9,7 +9,7 @@ export function VerifyLoginPanel({
   maskedEmail,
   destination,
 }: {
-  method: "email_otp" | "passkey";
+  method: "email_otp" | "passkey" | "totp";
   maskedEmail: string;
   destination: string;
 }) {

@@ -1,10 +1,23 @@
-import { Info, Laptop, Mail, ShieldCheck, SlidersHorizontal, UserCog, Lock } from "lucide-react";
+import {
+  Clock,
+  Info,
+  Laptop,
+  Mail,
+  ShieldCheck,
+  SlidersHorizontal,
+  UserCog,
+  Lock,
+} from "lucide-react";
 import { callUserAccount } from "@/lib/userAccountApi";
 import { getCurrentSession } from "@/lib/userSession";
 import { DataAndDeletion } from "./_components/DataAndDeletion";
 import { MfaSettings } from "./_components/MfaSettings";
 import { NotificationPreferences } from "./_components/NotificationPreferences";
-import { SettingsBadge, SettingsCard, SettingsRow } from "./_components/SettingsRow";
+import {
+  SettingsBadge,
+  SettingsCard,
+  SettingsRow,
+} from "./_components/SettingsRow";
 import { LanguagePreference } from "./_components/LanguagePreference";
 import { ThemePreference } from "./_components/ThemePreference";
 import type { AccountSettings } from "./types";
@@ -28,7 +41,9 @@ export default async function PengaturanPage() {
   if (!result.ok || !result.data) {
     return (
       <div className="flex flex-col gap-6">
-        <h1 className="font-heading text-2xl text-foreground">{t("Settings")}</h1>
+        <h1 className="font-heading text-2xl text-foreground">
+          {t("Settings")}
+        </h1>
         <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600 dark:border-red-900 dark:bg-red-950">
           {t("Pengaturan belum bisa dimuat. Coba muat ulang halaman.")}
         </p>
@@ -41,7 +56,9 @@ export default async function PengaturanPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="font-heading text-2xl text-foreground">{t("Settings")}</h1>
+        <h1 className="font-heading text-2xl text-foreground">
+          {t("Settings")}
+        </h1>
         <p className="text-sm text-muted-foreground">
           {t("Atur preferensi akun dan notifikasi pribadimu.")}
         </p>
@@ -58,8 +75,12 @@ export default async function PengaturanPage() {
             title={t("Verifikasi Email")}
             description={t("Email dari akun Google yang kamu pakai login.")}
             trailing={
-              <SettingsBadge tone={settings.emailVerified ? "success" : "muted"}>
-                {settings.emailVerified ? t("Terverifikasi") : t("Belum terverifikasi")}
+              <SettingsBadge
+                tone={settings.emailVerified ? "success" : "muted"}
+              >
+                {settings.emailVerified
+                  ? t("Terverifikasi")
+                  : t("Belum terverifikasi")}
               </SettingsBadge>
             }
           />
@@ -76,6 +97,15 @@ export default async function PengaturanPage() {
               </span>
             }
           />
+          <SettingsRow
+            icon={Clock}
+            title={t("Riwayat Keamanan")}
+            description={t(
+              "Lihat aktivitas login dan perubahan penting pada akun kamu.",
+            )}
+            href="/dashboard-mahasiswa/pengaturan/riwayat-keamanan"
+            chevron
+          />
         </SettingsCard>
 
         <SettingsCard
@@ -84,7 +114,10 @@ export default async function PengaturanPage() {
           description={t("Atur tampilan dan notifikasi sesuai kebutuhan.")}
         >
           <NotificationPreferences
-            initial={{ notifyEmail: settings.notifyEmail, notifyReminder: settings.notifyReminder }}
+            initial={{
+              notifyEmail: settings.notifyEmail,
+              notifyReminder: settings.notifyReminder,
+            }}
             canEdit={settings.isStudent}
           />
           <ThemePreference />
@@ -94,7 +127,10 @@ export default async function PengaturanPage() {
         <aside className="flex flex-col gap-6 xl:col-start-3 xl:row-span-2 xl:row-start-1">
           <div className="rounded-2xl border border-blue-300/50 bg-blue-50 p-5 dark:border-blue-800 dark:bg-blue-950/20">
             <h2 className="mb-3 flex items-center gap-2 font-heading text-lg text-foreground">
-              <Info className="h-5 w-5 text-blue-600 dark:text-blue-400" aria-hidden />
+              <Info
+                className="h-5 w-5 text-blue-600 dark:text-blue-400"
+                aria-hidden
+              />
               {t("Informasi Pengaturan")}
             </h2>
             <p className="mb-3 text-sm text-muted-foreground">
@@ -111,7 +147,10 @@ export default async function PengaturanPage() {
 
           <div className="rounded-2xl border border-emerald-300/50 bg-emerald-50 p-5 dark:border-emerald-800 dark:bg-emerald-950/20">
             <h2 className="mb-3 flex items-center gap-2 font-heading text-lg text-foreground">
-              <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400" aria-hidden />
+              <ShieldCheck
+                className="h-5 w-5 text-emerald-600 dark:text-emerald-400"
+                aria-hidden
+              />
               {t("Tips Keamanan Akun")}
             </h2>
             <p className="text-sm text-muted-foreground">

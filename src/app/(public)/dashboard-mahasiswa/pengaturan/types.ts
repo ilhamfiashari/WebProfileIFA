@@ -1,6 +1,6 @@
 import { type Locale, intlTag } from "@/i18n/config";
 
-export type MfaMethod = "none" | "email_otp" | "passkey";
+export type MfaMethod = "none" | "email_otp" | "passkey" | "totp";
 
 export type PasskeySummary = {
   id: string;
@@ -15,7 +15,10 @@ export type MfaState = {
   available: boolean;
   maskedEmail: string;
   passkeys: PasskeySummary[];
+  totpEnabled: boolean;
 };
+
+export type TotpSetup = { secret: string; otpauthUri: string; qrDataUrl: string };
 
 export type AccountSettings = {
   email: string;
@@ -40,6 +43,31 @@ export type ActiveSession = {
   lastSeenAt: string;
 };
 
+export const SECURITY_EVENT_TYPES = [
+  "login_success",
+  "mfa_failed",
+  "mfa_method_changed",
+  "passkey_added",
+  "passkey_removed",
+  "session_revoked",
+  "sessions_revoked",
+  "deletion_requested",
+  "deletion_cancelled",
+] as const;
+export type SecurityEventType = (typeof SECURITY_EVENT_TYPES)[number];
+
+export type SecurityEvent = {
+  id: string;
+  type: SecurityEventType | (string & {});
+  detail: string | null;
+  ipAddress: string | null;
+  browser: string | null;
+  os: string | null;
+  /** First time this browser+OS pair shows up in the account's history. */
+  newDevice: boolean;
+  createdAt: string;
+};
+
 export const WIB = "Asia/Jakarta";
 
 export function formatDateTime(locale: Locale, value: string): string {
@@ -51,7 +79,15 @@ export function formatDateTime(locale: Locale, value: string): string {
 }
 
 export function formatDate(locale: Locale, value: string): string {
-  return new Intl.DateTimeFormat(intlTag(locale), { dateStyle: "long", timeZone: WIB }).format(
-    new Date(value),
-  );
+  return new Intl.DateTimeFormat(intlTag(locale), {
+    dateStyle: "long",
+    timeZone: WIB,
+  }).format(new Date(value));
+}
+
+export function formatTime(locale: Locale, value: string): string {
+  return new Intl.DateTimeFormat(intlTag(locale), {
+    timeStyle: "short",
+    timeZone: WIB,
+  }).format(new Date(value));
 }

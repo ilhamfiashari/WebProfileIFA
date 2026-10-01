@@ -27,7 +27,7 @@ import type { ActivityItem } from "../activity-logs/labels";
 const PAGE_SIZE = 8;
 
 type MfaState = {
-  method: "none" | "email_otp" | "passkey";
+  method: "none" | "email_otp" | "passkey" | "totp";
   passkeys: { id: string; deviceName: string | null }[];
 };
 
@@ -35,6 +35,7 @@ const MFA_METHOD_LABELS: Record<MfaState["method"], string> = {
   none: msg("Nonaktif"),
   email_otp: msg("Email OTP"),
   passkey: msg("Passkey"),
+  totp: msg("Aplikasi Authenticator"),
 };
 
 const TABS = [
@@ -77,7 +78,7 @@ function Avatar({
   user,
 }: { user: { name?: string | null; email: string; picture?: string | null } }) {
   if (user.picture) {
-    // eslint-disable-next-line @next/next/no-img-element -- small Google profile picture
+     
     return (
       <img
         src={user.picture}

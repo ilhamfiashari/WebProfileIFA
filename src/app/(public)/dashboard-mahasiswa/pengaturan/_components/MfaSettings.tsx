@@ -2,12 +2,13 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { startRegistration } from "@simplewebauthn/browser";
-import { KeyRound, Lock, Mail, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { KeyRound, Lock, Mail, Plus, RotateCcw, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
 import { Icons } from "../../../_components/common/icons";
 import { MfaChallenge } from "../../../_components/common/mfa-challenge";
+import { Input } from "../../../_components/ui/input";
 import { buttonVariants } from "../../../_components/ui/button";
 import {
   AccountApiError,
@@ -16,7 +17,7 @@ import {
   isStepUpRequired,
 } from "../../../_lib/account-fetch";
 import { cn } from "../../../_lib/utils";
-import { type MfaMethod, type MfaState, formatDate } from "../types";
+import { type MfaMethod, type MfaState, type TotpSetup, formatDate } from "../types";
 import { SettingsBadge, SettingsRow, SwitchIndicator } from "./SettingsRow";
 import { useLocale, useT } from "@/i18n/client";
 import { type TFunction, msg } from "@/i18n/translate";
@@ -43,6 +44,13 @@ const OPTIONS: {
       t("Kode 6 digit dikirim ke {email} setiap login.", { email: mfa.maskedEmail }),
   },
   {
+    method: "totp",
+    title: msg("Aplikasi Authenticator"),
+    icon: Smartphone,
+    description: (_mfa, t) =>
+      t("Gunakan kode 6 digit dari Google Authenticator, Microsoft Authenticator, atau Authy."),
+  },
+  {
     method: "passkey",
     title: msg("Passkey"),
     icon: KeyRound,
@@ -64,6 +72,8 @@ export function MfaSettings({ initial }: { initial: MfaState }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [totpSetup, setTotpSetup] = useState<TotpSetup | null>(null);
+  const [totpCode, setTotpCode] = useState("");
   // The action that hit "verify yourself again" first — replayed once the
   // visitor has done so.
   const retry = useRef<(() => Promise<void>) | null>(null);
@@ -75,6 +85,8 @@ export function MfaSettings({ initial }: { initial: MfaState }) {
     setStep("choose");
     setError("");
     setNotice("");
+    setTotpSetup(null);
+    setTotpCode("");
     retry.current = null;
   };
 
@@ -105,6 +117,9 @@ export function MfaSettings({ initial }: { initial: MfaState }) {
     run(async () => {
       if (selected === "passkey" && mfa.passkeys.length === 0) {
         throw new AccountApiError(t("Tambahkan passkey terlebih dulu."), 400);
+      }
+      if (selected === "totp" && !mfa.totpEnabled) {
+        throw new AccountApiError(t("Atur aplikasi authenticator terlebih dulu."), 400);
       }
       const next = await accountFetch<MfaState>("/api/user-account/mfa/method", {
         method: "PUT",
@@ -138,6 +153,40 @@ export function MfaSettings({ initial }: { initial: MfaState }) {
       setNotice(t("Passkey dihapus."));
     });
 
+  const startTotpSetup = () =>
+    run(async () => {
+      const setup = await accountFetch<TotpSetup>("/api/user-account/mfa/totp/setup", {
+        method: "POST",
+      });
+      setTotpSetup(setup);
+      setTotpCode("");
+    });
+
+  const confirmTotp = (event: React.FormEvent) => {
+    event.preventDefault();
+    void run(async () => {
+      if (!totpSetup) return;
+      const next = await accountFetch<MfaState>("/api/user-account/mfa/totp/confirm", {
+        method: "POST",
+        body: { secret: totpSetup.secret, code: totpCode },
+      });
+      applyState(next);
+      setTotpSetup(null);
+      setTotpCode("");
+      setNotice(t("Aplikasi authenticator terhubung."));
+    });
+  };
+
+  const resetTotp = () =>
+    run(async () => {
+      const next = await accountFetch<MfaState>("/api/user-account/mfa/totp", {
+        method: "DELETE",
+      });
+      applyState(next);
+      setTotpSetup(null);
+      setNotice(t("Aplikasi authenticator diatur ulang. Atur lagi kapan saja."));
+    });
+
   const onVerified = () => {
     setStep("choose");
     const action = retry.current;
@@ -159,7 +208,12 @@ export function MfaSettings({ initial }: { initial: MfaState }) {
         description={
           enabled
             ? t("Aktif: {method}.", {
-                method: mfa.method === "passkey" ? t("Passkey") : t("OTP via Email"),
+                method:
+                  mfa.method === "passkey"
+                    ? t("Passkey")
+                    : mfa.method === "totp"
+                      ? t("Aplikasi Authenticator")
+                      : t("OTP via Email"),
               })
             : t("Tambahkan lapisan keamanan ekstra.")
         }
@@ -261,6 +315,97 @@ export function MfaSettings({ initial }: { initial: MfaState }) {
                           </span>
                         </span>
                       </label>
+
+                      {option.method === "totp" && checked && (
+                        <div className="mt-2 grid gap-3 rounded-xl bg-muted/40 p-3">
+                          {totpSetup ? (
+                            <form onSubmit={confirmTotp} className="grid gap-3">
+                              <p className="text-xs text-muted-foreground">
+                                {t(
+                                  "Pindai kode QR ini dengan aplikasi authenticator kamu, lalu masukkan kode 6 digit yang muncul.",
+                                )}
+                              </p>
+                              <div className="flex flex-wrap items-start gap-4">
+                                {/* eslint-disable-next-line @next/next/no-img-element -- generated data: URI */}
+                                <img
+                                  src={totpSetup.qrDataUrl}
+                                  alt={t("Kode QR aplikasi authenticator")}
+                                  className="h-36 w-36 rounded-lg border border-border bg-white p-2"
+                                />
+                                <div className="min-w-0">
+                                  <p className="text-xs text-muted-foreground">
+                                    {t("Tidak bisa memindai? Masukkan kode ini secara manual:")}
+                                  </p>
+                                  <p className="mt-1 break-all rounded-lg bg-background px-2 py-1 font-mono text-xs text-foreground">
+                                    {totpSetup.secret}
+                                  </p>
+                                </div>
+                              </div>
+                              <Input
+                                value={totpCode}
+                                onChange={(event) =>
+                                  setTotpCode(event.target.value.replace(/\D/g, "").slice(0, 6))
+                                }
+                                inputMode="numeric"
+                                autoComplete="one-time-code"
+                                placeholder="••••••"
+                                maxLength={6}
+                                aria-label={t("Kode verifikasi 6 digit")}
+                                className="text-center text-lg tracking-[0.5em]"
+                              />
+                              <div className="flex gap-2">
+                                <button
+                                  type="submit"
+                                  disabled={busy || totpCode.length !== 6}
+                                  className={cn(buttonVariants({ size: "sm" }), "gap-2")}
+                                >
+                                  {t("Verifikasi & Hubungkan")}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => setTotpSetup(null)}
+                                  className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+                                >
+                                  {t("Batal")}
+                                </button>
+                              </div>
+                            </form>
+                          ) : mfa.totpEnabled ? (
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                              <p className="text-xs text-muted-foreground">
+                                {t("Aplikasi authenticator terhubung.")}
+                              </p>
+                              <button
+                                type="button"
+                                onClick={resetTotp}
+                                disabled={busy}
+                                className={cn(
+                                  buttonVariants({ variant: "outline", size: "sm" }),
+                                  "gap-2",
+                                )}
+                              >
+                                <RotateCcw className="h-4 w-4" />
+                                {t("Atur ulang")}
+                              </button>
+                            </div>
+                          ) : (
+                            <div>
+                              <p className="mb-2 text-xs text-muted-foreground">
+                                {t("Belum diatur.")}
+                              </p>
+                              <button
+                                type="button"
+                                onClick={startTotpSetup}
+                                disabled={busy}
+                                className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+                              >
+                                {t("Atur aplikasi authenticator")}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
 
                       {option.method === "passkey" && checked && (
                         <div className="mt-2 grid gap-2 rounded-xl bg-muted/40 p-3">

@@ -1,7 +1,7 @@
 import { type Locale, intlTag } from "@/i18n/config";
 import type { TFunction } from "@/i18n/translate";
 
-export type MfaMethod = "none" | "email_otp" | "passkey";
+export type MfaMethod = "none" | "email_otp" | "passkey" | "totp";
 
 export type AdminMfaState = {
   method: MfaMethod;
@@ -12,7 +12,10 @@ export type AdminMfaState = {
     createdAt: string;
     lastUsedAt: string | null;
   }[];
+  totpEnabled: boolean;
 };
+
+export type TotpSetup = { secret: string; otpauthUri: string; qrDataUrl: string };
 
 export type AdminOverview = {
   username: string;

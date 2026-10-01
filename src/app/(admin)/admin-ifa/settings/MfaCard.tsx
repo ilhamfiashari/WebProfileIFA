@@ -1,19 +1,21 @@
 "use client";
 
+import Input from "@/components/form/input/InputField";
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
 import { useLocale, useT } from "@/i18n/client";
 import { msg } from "@/i18n/translate";
 import { startRegistration } from "@simplewebauthn/browser";
-import { KeyRound, Mail, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { KeyRound, Mail, Plus, RotateCcw, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { AdminMfaChallenge } from "../../_components/AdminMfaChallenge";
 import { AdminApiError, adminFetch, errorMessage, isStepUpRequired } from "../../_lib/admin-fetch";
-import { type AdminMfaState, type MfaMethod, formatDate } from "./types";
+import { type AdminMfaState, type MfaMethod, type TotpSetup, formatDate } from "./types";
 
 const METHODS: { method: Exclude<MfaMethod, "none">; title: string; icon: typeof Mail }[] = [
   { method: "email_otp", title: msg("Email OTP"), icon: Mail },
+  { method: "totp", title: msg("Authenticator App"), icon: Smartphone },
   { method: "passkey", title: msg("Passkey"), icon: KeyRound },
 ];
 
@@ -30,6 +32,8 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [totpSetup, setTotpSetup] = useState<TotpSetup | null>(null);
+  const [totpCode, setTotpCode] = useState("");
   // The action that hit "verify yourself again" — replayed once they have.
   const retry = useRef<(() => Promise<void>) | null>(null);
 
@@ -38,7 +42,9 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
   const describe = (method: MfaMethod) =>
     method === "email_otp"
       ? t("Email OTP ({email})", { email: mfa.maskedEmail ?? t("admin email") })
-      : t("Passkey");
+      : method === "totp"
+        ? t("Authenticator App")
+        : t("Passkey");
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -69,6 +75,9 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
     run(async () => {
       if (target === "passkey" && mfa.passkeys.length === 0) {
         throw new AdminApiError(t("Add a passkey first."), 400);
+      }
+      if (target === "totp" && !mfa.totpEnabled) {
+        throw new AdminApiError(t("Set up the authenticator app first."), 400);
       }
       const next = await adminFetch<AdminMfaState>("/api/admin/security/mfa/method", {
         method: "PUT",
@@ -102,6 +111,42 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
       setMfa(next);
       router.refresh();
       setNotice(t("Passkey removed."));
+    });
+
+  const startTotpSetup = () =>
+    run(async () => {
+      const setup = await adminFetch<TotpSetup>("/api/admin/security/mfa/totp/setup", {
+        method: "POST",
+      });
+      setTotpSetup(setup);
+      setTotpCode("");
+    });
+
+  const confirmTotp = (event: React.FormEvent) => {
+    event.preventDefault();
+    void run(async () => {
+      if (!totpSetup) return;
+      const next = await adminFetch<AdminMfaState>("/api/admin/security/mfa/totp/confirm", {
+        method: "POST",
+        body: { secret: totpSetup.secret, code: totpCode },
+      });
+      setMfa(next);
+      router.refresh();
+      setTotpSetup(null);
+      setTotpCode("");
+      setNotice(t("Authenticator app connected."));
+    });
+  };
+
+  const resetTotp = () =>
+    run(async () => {
+      const next = await adminFetch<AdminMfaState>("/api/admin/security/mfa/totp", {
+        method: "DELETE",
+      });
+      setMfa(next);
+      router.refresh();
+      setTotpSetup(null);
+      setNotice(t("Authenticator app reset. Set it up again whenever you're ready."));
     });
 
   const onVerified = () => {
@@ -222,13 +267,97 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
                           ? t("Receive a 6-digit code at {v}.", {
                               v: mfa.maskedEmail ?? "your admin email",
                             })
-                          : t(
-                              "Use Face ID, fingerprint or device PIN (passkeys registered: {length}).",
-                              { length: mfa.passkeys.length },
-                            )}
+                          : method === "totp"
+                            ? t("Use a 6-digit code from Google Authenticator, Microsoft Authenticator or Authy.")
+                            : t(
+                                "Use Face ID, fingerprint or device PIN (passkeys registered: {length}).",
+                                { length: mfa.passkeys.length },
+                              )}
                       </span>
                     </span>
                   </label>
+
+                  {method === "totp" && selected === "totp" && (
+                    <div className="mt-2 flex flex-col gap-3 rounded-xl bg-gray-50 p-3 dark:bg-white/3">
+                      {totpSetup ? (
+                        <form onSubmit={confirmTotp} className="flex flex-col gap-3">
+                          <p className="text-xs text-gray-500 dark:text-gray-400">
+                            {t(
+                              "Scan this QR code with your authenticator app, then enter the 6-digit code it shows.",
+                            )}
+                          </p>
+                          <div className="flex flex-wrap items-start gap-4">
+                            {/* eslint-disable-next-line @next/next/no-img-element -- generated data: URI, not a project asset */}
+                            <img
+                              src={totpSetup.qrDataUrl}
+                              alt={t("QR code for the authenticator app")}
+                              className="h-40 w-40 rounded-lg border border-gray-200 bg-white p-2 dark:border-gray-800"
+                            />
+                            <div className="min-w-0">
+                              <p className="text-xs text-gray-500 dark:text-gray-400">
+                                {t("Can't scan? Enter this key manually:")}
+                              </p>
+                              <p className="mt-1 break-all rounded-lg bg-white px-2 py-1 font-mono text-xs text-gray-800 dark:bg-gray-900 dark:text-white/90">
+                                {totpSetup.secret}
+                              </p>
+                            </div>
+                          </div>
+                          <Input
+                            id="admin-totp-code"
+                            value={totpCode}
+                            onChange={(event) =>
+                              setTotpCode(event.target.value.replace(/\D/g, "").slice(0, 6))
+                            }
+                            autoComplete="one-time-code"
+                            placeholder={t("6-digit code")}
+                          />
+                          <div className="flex gap-2">
+                            <Button
+                              type="submit"
+                              size="sm"
+                              loading={busy}
+                              disabled={totpCode.length !== 6}
+                            >
+                              {t("Verify & Connect")}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={busy}
+                              onClick={() => setTotpSetup(null)}
+                            >
+                              {t("Cancel")}
+                            </Button>
+                          </div>
+                        </form>
+                      ) : mfa.totpEnabled ? (
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <p className="text-xs text-gray-500 dark:text-gray-400">
+                            {t("Authenticator app connected.")}
+                          </p>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={resetTotp}
+                            disabled={busy}
+                            startIcon={<RotateCcw className="h-4 w-4" />}
+                          >
+                            {t("Reset authenticator app")}
+                          </Button>
+                        </div>
+                      ) : (
+                        <div>
+                          <p className="mb-2 text-xs text-gray-500 dark:text-gray-400">
+                            {t("Not set up yet.")}
+                          </p>
+                          <Button size="sm" variant="outline" onClick={startTotpSetup} disabled={busy}>
+                            {t("Set up authenticator app")}
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {method === "passkey" && selected === "passkey" && (
                     <div className="mt-2 flex flex-col gap-2 rounded-xl bg-gray-50 p-3 dark:bg-white/3">

@@ -16,7 +16,11 @@ export async function generateMetadata() {
   return { title: t("Verify sign in"), robots: { index: false, follow: false } };
 }
 
-type Challenge = { state: string; method: "none" | "email_otp" | "passkey"; maskedEmail: string };
+type Challenge = {
+  state: string;
+  method: "none" | "email_otp" | "passkey" | "totp";
+  maskedEmail: string;
+};
 
 export default async function AdminVerifyPage({
   searchParams,
