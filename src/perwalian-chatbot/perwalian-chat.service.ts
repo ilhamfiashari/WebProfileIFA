@@ -14,6 +14,7 @@ import {
   ContextBlock,
   PerwalianSearchService,
 } from './perwalian-search.service';
+import { formatProse } from './document-extractors/prose-format';
 
 export type ChatSource = {
   documentId: string;
@@ -265,9 +266,9 @@ export class PerwalianChatService {
           piece.length > SEARCH_ANSWER_SNIPPET_CHARS
             ? `${piece.slice(0, SEARCH_ANSWER_SNIPPET_CHARS).replace(/\s+\S*$/, '')}…`
             : piece;
-        return snippet
+        return formatProse(snippet)
           .split('\n')
-          .map((line) => `> ${line}`)
+          .map((line) => (line === '' ? '>' : `> ${line}`))
           .join('\n');
       })
       .join('\n\n');
