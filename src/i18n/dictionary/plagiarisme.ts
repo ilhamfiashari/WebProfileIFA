@@ -17,7 +17,8 @@ export const PLAGIARISME: Record<string, string> = {
     "Please fix it and re-upload the BAP document below.",
   "Pengajuan kamu sedang menunggu peninjauan dosen pembimbing. Kamu masih bisa memperbarui data di bawah selama belum ditinjau.":
     "Your submission is waiting for your supervisor's review. You can still update the details below until it has been reviewed.",
-  "https://drive.google.com/drive/folders/...": "https://drive.google.com/drive/folders/...",
+  "https://drive.google.com/drive/folders/...":
+    "https://drive.google.com/drive/folders/...",
   "Masukkan link folder Google Drive yang berisi dokumen tugas akhir kamu. Pastikan folder tersebut dapat diakses (open access) agar dosen bisa menambahkan file hasil cek Turnitin ke dalamnya.":
     "Enter the link to the Google Drive folder that contains your thesis documents. Make sure the folder is accessible (open access) so your supervisor can add the Turnitin result file to it.",
   "Upload Dokumen BAP Sidang Akhir (PDF, maks. 1MB)":
@@ -30,7 +31,8 @@ export const PLAGIARISME: Record<string, string> = {
   "Pengajuan kamu sudah terkirim. Dosen pembimbing akan meninjau dan mengirimkan hasilnya lewat email.":
     "Your submission has been sent. Your supervisor will review it and email you the result.",
   "Kirim Pengajuan": "Submit",
-  "Belum ada pengajuan cek plagiarisme.": "No plagiarism check submissions yet.",
+  "Belum ada pengajuan cek plagiarisme.":
+    "No plagiarism check submissions yet.",
   "Tanggal Pengajuan": "Submission Date",
   Dokumen: "Document",
   "Tanggal Hasil": "Result Date",
@@ -56,13 +58,16 @@ export const PLAGIARISME: Record<string, string> = {
     "The limit may differ according to your study program's policy.",
   "dari awal pengajuan": "since your first submission",
   "Isi Pengajuan": "Fill Out Submission",
-  "Lengkapi data dan unggah dokumen": "Complete the details and upload the document",
+  "Lengkapi data dan unggah dokumen":
+    "Complete the details and upload the document",
   "Review Dosen": "Supervisor Review",
-  "Dosen meninjau hasil Turnitin": "Your supervisor reviews the Turnitin result",
+  "Dosen meninjau hasil Turnitin":
+    "Your supervisor reviews the Turnitin result",
   Validasi: "Validation",
   "Hasil disetujui atau direvisi": "The result is approved or revised",
   "Surat Terbit": "Certificate Issued",
-  "Unduh surat Turnitin tervalidasi": "Download the validated Turnitin certificate",
+  "Unduh surat Turnitin tervalidasi":
+    "Download the validated Turnitin certificate",
   "Alur Pengajuan": "Submission Process",
   "Ajukan dokumen dan isi data": "Submit the document and complete the details",
   "Dosen pembimbing meninjau hasil": "Your supervisor reviews the result",
@@ -75,7 +80,8 @@ export const PLAGIARISME: Record<string, string> = {
   "Direview pada": "Reviewed on",
   "Menunggu review dosen pembimbing": "Awaiting supervisor review",
   Similarity: "Similarity",
-  "Hasil telah dicatat oleh dosen pembimbing.": "The result has been recorded by your supervisor.",
+  "Hasil telah dicatat oleh dosen pembimbing.":
+    "The result has been recorded by your supervisor.",
   "Hasil akan muncul setelah dosen menyelesaikan review.":
     "The result will appear after your supervisor completes the review.",
   "Nilai similarity belum diisikan admin; surat PDF akan tersedia setelah nilainya disimpan.":
@@ -83,15 +89,28 @@ export const PLAGIARISME: Record<string, string> = {
   "Unduh Surat PDF": "Download PDF Certificate",
   "Judul Tugas Akhir": "Thesis Title",
   "Belum diisi pada profil": "Not yet entered in your profile",
-  "Data surat Turnitin tidak valid.": "The Turnitin certificate data is invalid.",
+  "Data surat Turnitin tidak valid.":
+    "The Turnitin certificate data is invalid.",
   "PUBLIC_APP_URL atau FRONTEND_URL untuk QR Turnitin tidak valid.":
     "The public URL for the Turnitin QR code is invalid.",
   "Surat Turnitin tidak ditemukan.": "The Turnitin certificate was not found.",
   "Surat PDF tersedia setelah hasil Turnitin direview.":
     "The PDF certificate is available after the Turnitin result has been reviewed.",
-  "Surat Turnitin tidak dapat diverifikasi.": "The Turnitin certificate could not be verified.",
+  "Surat Turnitin tidak dapat diverifikasi.":
+    "The Turnitin certificate could not be verified.",
   "Kode verifikasi tidak valid.": "The verification code is invalid.",
   "Surat tidak ditemukan atau belum divalidasi.":
     "The certificate was not found or has not yet been validated.",
   "Hasil Similarity Turnitin (%)": "Turnitin Similarity Result (%)",
+  "Sidang akhir {date}": "Final defence {date}",
+  "Cari nama mahasiswa, NIM, atau email...":
+    "Search student name, ID, or email...",
+  "Jumlah per halaman": "Items per page",
+  "{count} per halaman": "{count} per page",
+  "Tidak ada pengajuan yang cocok.": "No matching submissions.",
+  "Menampilkan {start}–{end} dari {total} pengajuan":
+    "Showing {start}–{end} of {total} submissions",
+  "Navigasi halaman": "Page navigation",
+  "Halaman sebelumnya": "Previous page",
+  "Halaman berikutnya": "Next page",
 };
