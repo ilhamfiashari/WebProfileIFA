@@ -156,4 +156,5 @@ export const PENGATURAN: Record<string, string> = {
     "Switch method or turn MFA off before resetting the authenticator app.",
   "Aplikasi authenticator belum diatur.": "Authenticator app is not set up.",
   "Kode ini sudah dipakai. Tunggu kode berikutnya.": "This code was already used. Wait for the next one.",
+  "Disalin!": "Copied!",
 };

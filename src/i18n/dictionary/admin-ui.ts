@@ -1546,4 +1546,6 @@ export const ADMIN_UI_ID: Record<string, string> = {
   "Set up authenticator app": "Atur aplikasi authenticator",
   "Enter the 6-digit code from your authenticator app.":
     "Masukkan kode 6 digit dari aplikasi authenticator Anda.",
+  Copy: "Salin",
+  "Copied!": "Disalin!",
 };

@@ -2,7 +2,18 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { startRegistration } from "@simplewebauthn/browser";
-import { KeyRound, Lock, Mail, Plus, RotateCcw, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
+import {
+  Check,
+  Copy,
+  KeyRound,
+  Lock,
+  Mail,
+  Plus,
+  RotateCcw,
+  ShieldCheck,
+  Smartphone,
+  Trash2,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
@@ -74,6 +85,7 @@ export function MfaSettings({ initial }: { initial: MfaState }) {
   const [notice, setNotice] = useState("");
   const [totpSetup, setTotpSetup] = useState<TotpSetup | null>(null);
   const [totpCode, setTotpCode] = useState("");
+  const [secretCopied, setSecretCopied] = useState(false);
   // The action that hit "verify yourself again" first — replayed once the
   // visitor has done so.
   const retry = useRef<(() => Promise<void>) | null>(null);
@@ -160,7 +172,20 @@ export function MfaSettings({ initial }: { initial: MfaState }) {
       });
       setTotpSetup(setup);
       setTotpCode("");
+      setSecretCopied(false);
     });
+
+  const copySecret = async () => {
+    if (!totpSetup) return;
+    try {
+      await navigator.clipboard.writeText(totpSetup.secret);
+      setSecretCopied(true);
+      window.setTimeout(() => setSecretCopied(false), 1500);
+    } catch {
+      // Clipboard access can be blocked (permissions, insecure context); the
+      // key is still shown on screen to copy by hand.
+    }
+  };
 
   const confirmTotp = (event: React.FormEvent) => {
     event.preventDefault();
@@ -336,9 +361,24 @@ export function MfaSettings({ initial }: { initial: MfaState }) {
                                   <p className="text-xs text-muted-foreground">
                                     {t("Tidak bisa memindai? Masukkan kode ini secara manual:")}
                                   </p>
-                                  <p className="mt-1 break-all rounded-lg bg-background px-2 py-1 font-mono text-xs text-foreground">
-                                    {totpSetup.secret}
-                                  </p>
+                                  <button
+                                    type="button"
+                                    onClick={copySecret}
+                                    title={t("Salin")}
+                                    className="mt-1 flex items-center gap-2 break-all rounded-lg bg-background px-2 py-1 font-mono text-xs text-foreground transition-colors hover:bg-accent/60"
+                                  >
+                                    <span className="break-all">{totpSetup.secret}</span>
+                                    {secretCopied ? (
+                                      <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                                    ) : (
+                                      <Copy className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                                    )}
+                                  </button>
+                                  {secretCopied && (
+                                    <p className="mt-0.5 text-xs text-emerald-600">
+                                      {t("Disalin!")}
+                                    </p>
+                                  )}
                                 </div>
                               </div>
                               <Input
