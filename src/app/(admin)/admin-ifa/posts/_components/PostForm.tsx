@@ -2,7 +2,6 @@
 
 import ImageUploadField from "@/components/form/ImageUploadField";
 import Label from "@/components/form/Label";
-import TagInput from "@/components/form/TagInput";
 import Input from "@/components/form/input/InputField";
 import TextArea from "@/components/form/input/TextArea";
 import { CustomMDX } from "@/components/mdx";
@@ -19,7 +18,16 @@ const AUTOSAVE_DELAY_MS = 2000;
 
 type Status = "draft" | "scheduled" | "published";
 
-type CategoryOption = { id: string; name: string; parentId: string | null };
+type CategoryOption = {
+  id: string;
+  name: string;
+  parentId: string | null;
+  _count?: { posts: number };
+};
+
+type TagOption = { id: string; name: string; _count?: { posts: number } };
+
+const POPULAR_LIMIT = 10;
 
 type PostValues = {
   slug: string;
@@ -143,12 +151,23 @@ export function PostForm({
   const [previewWidth, setPreviewWidth] = useState<"desktop" | "mobile">("desktop");
   const [autosaveState, setAutosaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [categoryOptions, setCategoryOptions] = useState<CategoryOption[]>([]);
+  const [categoryTab, setCategoryTab] = useState<"all" | "popular">("all");
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [newCategory, setNewCategory] = useState("");
+  const [categoryBusy, setCategoryBusy] = useState(false);
+  const [categoryError, setCategoryError] = useState("");
+  const [tagOptions, setTagOptions] = useState<TagOption[]>([]);
+  const [tagDraft, setTagDraft] = useState("");
 
   useEffect(() => {
     fetch("/api/admin/categories")
       .then((res) => (res.ok ? res.json() : []))
       .then(setCategoryOptions)
       .catch(() => setCategoryOptions([]));
+    fetch("/api/admin/tags")
+      .then((res) => (res.ok ? res.json() : []))
+      .then(setTagOptions)
+      .catch(() => setTagOptions([]));
   }, []);
 
   const set = <K extends keyof PostValues>(key: K, value: PostValues[K]) =>
@@ -161,6 +180,45 @@ export function PostForm({
         ? values.categoryIds.filter((c) => c !== id)
         : [...values.categoryIds, id],
     );
+  };
+
+  const addCategory = async () => {
+    const name = newCategory.trim();
+    const slug = slugify(name);
+    if (!name || !slug || categoryBusy) return;
+    setCategoryBusy(true);
+    setCategoryError("");
+    try {
+      const res = await fetch("/api/admin/categories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, slug }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(t(data?.message || "Gagal menambahkan kategori."));
+      setCategoryOptions((list) => [...list, { ...data, parentId: data.parentId ?? null }]);
+      set("categoryIds", [...values.categoryIds, data.id]);
+      setNewCategory("");
+      setAddingCategory(false);
+    } catch (err) {
+      setCategoryError(err instanceof Error ? err.message : t("Gagal menambahkan kategori."));
+    } finally {
+      setCategoryBusy(false);
+    }
+  };
+
+  /** Adds every comma-separated name in `raw` that isn't already on the post. */
+  const addTags = (raw: string) => {
+    const names = raw
+      .split(",")
+      .map((name) => name.trim())
+      .filter(Boolean);
+    const next = [...values.tags];
+    for (const name of names) {
+      if (!next.some((tag) => tag.toLowerCase() === name.toLowerCase())) next.push(name);
+    }
+    if (next.length !== values.tags.length) set("tags", next);
+    setTagDraft("");
   };
 
   const handleTitleChange = (title: string) => {
@@ -477,44 +535,168 @@ export function PostForm({
             <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
               {t("Kategori")}
             </h3>
+            <div className="mb-2 flex gap-4 border-b border-gray-200 dark:border-gray-800">
+              {(
+                [
+                  { value: "all", label: t("Semua Kategori") },
+                  { value: "popular", label: t("Paling Sering Digunakan") },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.value}
+                  type="button"
+                  onClick={() => setCategoryTab(tab.value)}
+                  className={`-mb-px border-b-2 px-1 pb-2 text-sm font-medium transition-colors ${
+                    categoryTab === tab.value
+                      ? "border-brand-500 text-brand-500"
+                      : "border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
             {categoryOptions.length === 0 ? (
-              <p className="text-sm text-gray-400">
-                {t("Belum ada kategori — buat di halaman")}{" "}
-                <a href="/admin-ifa/taxonomy" className="text-brand-500 hover:underline">
-                  {t("Kategori & Tag")}
-                </a>
-                .
-              </p>
+              <p className="text-sm text-gray-400">{t("Belum ada kategori.")}</p>
             ) : (
-              <div className="flex flex-col gap-2">
-                {orderCategoriesForDisplay(categoryOptions).map(({ category, depth }) => (
-                  <label
-                    key={category.id}
-                    style={{ paddingLeft: depth * 16 }}
-                    className="flex cursor-pointer items-center gap-2 text-sm text-gray-700 dark:text-gray-400"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={values.categoryIds.includes(category.id)}
-                      onChange={() => toggleCategory(category.id)}
-                      className="h-4 w-4 rounded border-gray-300 text-brand-500 focus:ring-brand-500/30 dark:border-gray-700 dark:bg-gray-900"
-                    />
-                    {category.name}
-                  </label>
-                ))}
+              <div className="max-h-44 overflow-y-auto rounded-lg border border-gray-200 p-2 dark:border-gray-800">
+                <div className="flex flex-col gap-2">
+                  {(categoryTab === "all"
+                    ? orderCategoriesForDisplay(categoryOptions)
+                    : [...categoryOptions]
+                        .filter((category) => (category._count?.posts ?? 0) > 0)
+                        .sort((a, b) => (b._count?.posts ?? 0) - (a._count?.posts ?? 0))
+                        .slice(0, POPULAR_LIMIT)
+                        .map((category) => ({ category, depth: 0 }))
+                  ).map(({ category, depth }) => (
+                    <label
+                      key={category.id}
+                      style={{ paddingLeft: depth * 16 }}
+                      className="flex cursor-pointer items-center gap-2 text-sm text-gray-700 dark:text-gray-400"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={values.categoryIds.includes(category.id)}
+                        onChange={() => toggleCategory(category.id)}
+                        className="h-4 w-4 rounded border-gray-300 text-brand-500 focus:ring-brand-500/30 dark:border-gray-700 dark:bg-gray-900"
+                      />
+                      {category.name}
+                    </label>
+                  ))}
+                  {categoryTab === "popular" &&
+                    !categoryOptions.some((category) => (category._count?.posts ?? 0) > 0) && (
+                      <p className="text-sm text-gray-400">
+                        {t("Belum ada kategori yang sering digunakan.")}
+                      </p>
+                    )}
+                </div>
               </div>
             )}
+            {addingCategory ? (
+              <div className="mt-3 flex gap-2">
+                <div className="min-w-0 flex-1">
+                  <Input
+                    value={newCategory}
+                    placeholder={t("Nama kategori baru")}
+                    onChange={(e) => setNewCategory(e.target.value)}
+                  />
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  loading={categoryBusy}
+                  onClick={addCategory}
+                >
+                  {t("Tambah")}
+                </Button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAddingCategory(true)}
+                className="mt-3 text-sm font-medium text-brand-500 hover:text-brand-600"
+              >
+                {t("+ Tambah Kategori")}
+              </button>
+            )}
+            {categoryError && <p className="mt-2 text-xs text-error-500">{categoryError}</p>}
           </div>
 
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
             <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              {t("Tags")}
+              {t("Tag")}
             </h3>
-            <TagInput
-              value={values.tags}
-              onChange={(v) => set("tags", v)}
-              placeholder={t("Tambahkan tag lalu tekan Enter")}
-            />
+            <div className="flex gap-2">
+              <div className="min-w-0 flex-1">
+                <Input
+                  value={tagDraft}
+                  placeholder={t("Tambahkan tag baru")}
+                  onChange={(e) => setTagDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addTags(tagDraft);
+                    }
+                  }}
+                />
+              </div>
+              <Button type="button" size="sm" variant="outline" onClick={() => addTags(tagDraft)}>
+                {t("Tambah")}
+              </Button>
+            </div>
+            <p className="mt-1.5 text-xs text-gray-400">{t("Pisahkan tag dengan koma.")}</p>
+            {values.tags.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {values.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="flex items-center gap-1 rounded-md bg-brand-50 px-2 py-1 text-xs font-medium text-brand-600 dark:bg-brand-500/10 dark:text-brand-400"
+                  >
+                    {tag}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        set(
+                          "tags",
+                          values.tags.filter((name) => name !== tag),
+                        )
+                      }
+                      aria-label={t("Hapus tag {tag}", { tag })}
+                      className="text-brand-400 hover:text-brand-600"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            {tagOptions.length > 0 && (
+              <div className="mt-4">
+                <p className="mb-2 text-xs font-medium text-gray-500 dark:text-gray-400">
+                  {t("Pilih dari tag yang sering digunakan")}
+                </p>
+                <div className="flex flex-wrap gap-x-3 gap-y-2 rounded-lg bg-brand-50/60 p-3 dark:bg-brand-500/10">
+                  {[...tagOptions]
+                    .sort((a, b) => (b._count?.posts ?? 0) - (a._count?.posts ?? 0))
+                    .slice(0, 12)
+                    .filter(
+                      (tag) =>
+                        !values.tags.some((name) => name.toLowerCase() === tag.name.toLowerCase()),
+                    )
+                    .map((tag) => (
+                      <button
+                        key={tag.id}
+                        type="button"
+                        onClick={() => addTags(tag.name)}
+                        className="text-sm text-brand-600 underline underline-offset-2 hover:text-brand-700 dark:text-brand-400"
+                      >
+                        {tag.name}
+                      </button>
+                    ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
@@ -544,7 +726,14 @@ export function PostForm({
             <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
               {t("Penulis")}
             </h3>
-            <p className="text-sm text-gray-700 dark:text-gray-300">{t("Ilham Firman Ashari")}</p>
+            {/* The API has a single author, so this is a fixed choice. */}
+            <select
+              disabled
+              aria-label={t("Penulis")}
+              className="h-11 w-full appearance-none rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 disabled:opacity-100 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+            >
+              <option>{t("Ilham Firman Ashari")}</option>
+            </select>
           </div>
 
           <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
