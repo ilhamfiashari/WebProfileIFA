@@ -9,7 +9,8 @@ export const LOGBOOK: Record<string, string> = {
   "Syarat logbook belum terpenuhi": "Logbook requirements not yet met",
   "sesi tercatat": "sessions recorded",
   "Minimal {count} sesi diperlukan": "At least {count} sessions required",
-  "Sesi bimbingan tercatat dalam riwayat": "Supervision sessions recorded in your history",
+  "Sesi bimbingan tercatat dalam riwayat":
+    "Supervision sessions recorded in your history",
   "Ajukan ke Dosen": "Submit to Supervisor",
   "Kirim logbook untuk divalidasi": "Send your logbook for validation",
   "Review Dosen": "Supervisor Review",
@@ -26,16 +27,19 @@ export const LOGBOOK: Record<string, string> = {
   "Belum memenuhi syarat": "Not yet eligible",
   "Checklist Validasi": "Validation Checklist",
   "Minimal sesi bimbingan terpenuhi": "Minimum number of sessions met",
-  "{count} dari minimal {minimum} sesi": "{count} of at least {minimum} sessions",
+  "{count} dari minimal {minimum} sesi":
+    "{count} of at least {minimum} sessions",
   "Semua sesi memiliki catatan": "All sessions have notes",
   "Tidak ada sesi kosong": "No sessions without notes",
-  "Lengkapi catatan pada riwayat bimbingan": "Complete the notes in your supervision history",
+  "Lengkapi catatan pada riwayat bimbingan":
+    "Complete the notes in your supervision history",
   "Data Tugas Akhir lengkap": "Thesis details complete",
   "Judul TA sudah diisi": "Thesis title provided",
   "Lengkapi judul TA pada profil": "Add your thesis title to your profile",
   "Status review sesi": "Session review status",
   "Semua sesi sudah disetujui": "All sessions have been approved",
-  "Sebagian sesi masih menunggu review dosen": "Some sessions are awaiting supervisor review",
+  "Sebagian sesi masih menunggu review dosen":
+    "Some sessions are awaiting supervisor review",
   "Catatan untuk Dosen (Opsional)": "Note for Supervisor (Optional)",
   "Tambahkan catatan atau informasi tambahan untuk dosen terkait pengajuan logbook ini.":
     "Add a note or other information for your supervisor about this logbook submission.",
@@ -50,7 +54,8 @@ export const LOGBOOK: Record<string, string> = {
   "Tunggu hasil review pengajuan logbook yang sedang berjalan.":
     "Wait for the review of your current logbook submission.",
   "Riwayat Pengajuan": "Submission History",
-  "Daftar pengajuan logbook yang pernah Anda lakukan.": "Your previous logbook submissions.",
+  "Daftar pengajuan logbook yang pernah Anda lakukan.":
+    "Your previous logbook submissions.",
   "Belum ada pengajuan logbook.": "No logbook submissions yet.",
   Diajukan: "Submitted",
   "Jumlah sesi": "Number of sessions",
@@ -71,5 +76,18 @@ export const LOGBOOK: Record<string, string> = {
   Mahasiswa: "Student",
   Sesi: "Sessions",
   "Catatan admin / revisi": "Admin / revision note",
-  "Setujui hanya jika data sesi sudah sesuai.": "Approve only if the session details are correct.",
+  "Setujui hanya jika data sesi sudah sesuai.":
+    "Approve only if the session details are correct.",
+  "Menunggu validasi": "Awaiting validation",
+  "Tutup Detail": "Close details",
+  Setujui: "Approve",
+  "Minta Revisi": "Request revision",
+  "Detail Pengajuan": "Submission Details",
+  "Topik / Judul": "Topic / Title",
+  "Jumlah Sesi": "Number of Sessions",
+  "Diajukan pada": "Submitted on",
+  "Catatan mahasiswa": "Student note",
+  "Daftar Sesi Bimbingan": "Supervision Sessions",
+  "Tulis catatan atau revisi untuk mahasiswa...":
+    "Write a note or revision request for the student...",
 };
