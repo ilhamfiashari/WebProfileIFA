@@ -7,6 +7,7 @@ import { CHATBOT } from "./chatbot";
 import { COMMON } from "./common";
 import { DASHBOARD } from "./dashboard";
 import { DOKUMEN } from "./dokumen";
+import { ERRORS } from "./errors";
 import { JADWAL } from "./jadwal";
 import { LAPOR } from "./lapor";
 import { LOGBOOK } from "./logbook";
@@ -48,6 +49,7 @@ export const EN: Record<string, string> = {
   ...ANNOUNCEMENTS,
   ...CHATBOT,
   ...ADMIN_UI_EN,
+  ...ERRORS,
 };
 
 // Public site: English source sentences -> Indonesian.
