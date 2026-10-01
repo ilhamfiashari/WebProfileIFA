@@ -1,16 +1,9 @@
-import { execFile } from 'child_process';
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { existsSync, promises as fs } from 'fs';
-import { tmpdir } from 'os';
-import { basename, join, resolve } from 'path';
 import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, PDFFont, rgb } from 'pdf-lib';
 import QRCode from 'qrcode';
-import { promisify } from 'util';
-import { cleanPdfTemplateSource } from '../common/pdf-template-source';
-
-const execFileAsync = promisify(execFile);
-const TEMPLATE_FILE = 'Surat Keterangan Cek Turnitin TA Mahasiwa.docx';
+import { loadPdfTemplate } from '../common/pdf-template-loader';
 
 export type TurnitinCertificateSnapshot = {
   student: { name: string; nim: string; thesisTitle: string };
@@ -80,58 +73,12 @@ export class TurnitinCertificatePdfService {
   }
 
   private async convertTemplate(): Promise<Buffer> {
-    const templatePath =
-      process.env.TURNITIN_CERTIFICATE_TEMPLATE_PATH?.trim() ||
-      resolve(
-        process.cwd(),
-        '..',
-        'WebProfileIFA-FrontEnd',
-        'public',
-        'templates',
-        TEMPLATE_FILE,
-      );
-    const soffice =
-      process.env.LOGBOOK_SOFFICE_PATH?.trim() ||
-      (existsSync('/opt/homebrew/bin/soffice')
-        ? '/opt/homebrew/bin/soffice'
-        : 'soffice');
-    if (!existsSync(templatePath)) {
-      throw new InternalServerErrorException(
-        'Template surat keterangan cek Turnitin tidak ditemukan.',
-      );
-    }
-    const outputDir = await fs.mkdtemp(join(tmpdir(), 'ifa-turnitin-'));
     try {
-      const cleanTemplatePath = join(outputDir, basename(templatePath));
-      await fs.writeFile(
-        cleanTemplatePath,
-        await cleanPdfTemplateSource(
-          await fs.readFile(templatePath),
-          'turnitin',
-        ),
-      );
-      await execFileAsync(
-        soffice,
-        [
-          '--headless',
-          `-env:UserInstallation=file://${outputDir}/profile`,
-          '--convert-to',
-          'pdf',
-          '--outdir',
-          outputDir,
-          cleanTemplatePath,
-        ],
-        { timeout: 30_000, maxBuffer: 1024 * 1024 },
-      );
-      return await fs.readFile(
-        join(outputDir, `${basename(templatePath, '.docx')}.pdf`),
-      );
+      return await loadPdfTemplate('turnitin');
     } catch {
       throw new InternalServerErrorException(
-        'Template surat Turnitin tidak dapat dikonversi ke PDF.',
+        'Template surat keterangan cek Turnitin tidak dapat dimuat.',
       );
-    } finally {
-      await fs.rm(outputDir, { recursive: true, force: true });
     }
   }
 

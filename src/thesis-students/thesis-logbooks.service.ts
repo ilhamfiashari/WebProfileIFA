@@ -19,6 +19,45 @@ import {
 } from './thesis-logbook-pdf.service';
 
 const MINIMUM_SESSIONS = 2;
+// The card's "Kegiatan" column comes from each session's notes; a note this
+// short can't say what was actually discussed in a validated record.
+const MINIMUM_NOTE_LENGTH = 20;
+
+type EligibilityInput = {
+  thesisTitle: string | null;
+  notes: (string | null)[];
+  pending: boolean;
+};
+
+/** Why a logbook can't be submitted yet, in the order a student fixes them —
+ * shared by the submit check and the status the student page shows. */
+export function logbookBlockers({
+  thesisTitle,
+  notes,
+  pending,
+}: EligibilityInput): string[] {
+  const blockers: string[] = [];
+  if (notes.length < MINIMUM_SESSIONS) {
+    blockers.push(
+      `Logbook dapat diajukan setelah minimal ${MINIMUM_SESSIONS} riwayat bimbingan tercatat.`,
+    );
+  }
+  if (!thesisTitle?.trim()) {
+    blockers.push('Lengkapi judul tugas akhir pada profil terlebih dahulu.');
+  }
+  const short = notes.filter(
+    (note) => (note?.trim().length ?? 0) < MINIMUM_NOTE_LENGTH,
+  ).length;
+  if (short > 0) {
+    blockers.push(
+      `Lengkapi catatan kegiatan (minimal ${MINIMUM_NOTE_LENGTH} karakter) pada ${short} riwayat bimbingan.`,
+    );
+  }
+  if (pending) {
+    blockers.push('Masih ada pengajuan logbook yang menunggu validasi admin.');
+  }
+  return blockers;
+}
 
 function hashVerificationCode(code: string) {
   return createHash('sha256').update(code).digest('hex');
@@ -89,11 +128,12 @@ export class ThesisLogbooksService {
       },
     });
     if (!student) throw new NotFoundException('Mahasiswa tidak ditemukan.');
-    if (student.progressEntries.length < MINIMUM_SESSIONS) {
-      throw new BadRequestException(
-        `Logbook dapat diajukan setelah minimal ${MINIMUM_SESSIONS} riwayat bimbingan tercatat.`,
-      );
-    }
+    const [blocker] = logbookBlockers({
+      thesisTitle: student.thesisTitle,
+      notes: student.progressEntries.map((entry) => entry.notes),
+      pending: false,
+    });
+    if (blocker) throw new BadRequestException(blocker);
     return {
       student: {
         name: student.name?.trim() || student.nim,
@@ -143,25 +183,31 @@ export class ThesisLogbooksService {
   async mine(email: string) {
     const student = await this.prisma.thesisStudent.findUnique({
       where: { email: email.trim().toLowerCase() },
-      select: { id: true },
+      select: { id: true, thesisTitle: true },
     });
     if (!student)
       throw new NotFoundException('Mahasiswa bimbingan tidak ditemukan.');
-    const [progressCount, logbooks] = await Promise.all([
-      this.prisma.thesisProgress.count({
+    const [entries, logbooks] = await Promise.all([
+      this.prisma.thesisProgress.findMany({
         where: { thesisStudentId: student.id },
+        select: { notes: true },
       }),
       this.prisma.thesisLogbook.findMany({
         where: { thesisStudentId: student.id },
         orderBy: { submittedAt: 'desc' },
       }),
     ]);
+    const blockers = logbookBlockers({
+      thesisTitle: student.thesisTitle,
+      notes: entries.map((entry) => entry.notes),
+      pending: logbooks.some((item) => item.status === 'Menunggu'),
+    });
     return {
       minimumSessions: MINIMUM_SESSIONS,
-      progressCount,
-      canSubmit:
-        progressCount >= MINIMUM_SESSIONS &&
-        !logbooks.some((item) => item.status === 'Menunggu'),
+      minimumNoteLength: MINIMUM_NOTE_LENGTH,
+      progressCount: entries.length,
+      canSubmit: blockers.length === 0,
+      blockers,
       logbooks: logbooks.map((item) => this.serialize(item)),
     };
   }

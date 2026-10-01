@@ -1,16 +1,14 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { createHash } from 'crypto';
-import { existsSync, promises as fs } from 'fs';
-import { tmpdir } from 'os';
-import { basename, join, resolve } from 'path';
-import { promisify } from 'util';
-import { execFile } from 'child_process';
 import QRCode from 'qrcode';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
-import { cleanPdfTemplateSource } from '../common/pdf-template-source';
+import { loadPdfTemplate } from '../common/pdf-template-loader';
 
-const execFileAsync = promisify(execFile);
-const TEMPLATE_FILE = 'KARTU KENDALI BIMBINGAN TUGAS AKHIR.docx';
+// The template's body-row borders, measured from the rendered card (PDF
+// points from the bottom, A4) — its seven rows aren't quite equal in height.
+const ROW_LINES = [574.5, 517, 459.5, 402.25, 344.75, 287.25, 228.5, 169.75];
+const ROWS_PER_PAGE = ROW_LINES.length - 1;
+
 export type LogbookSnapshot = {
   student: { name: string; nim: string; thesisTitle: string };
   sessions: { date: string; activity: string }[];
@@ -76,67 +74,12 @@ export class ThesisLogbookPdfService {
   }
 
   private async convertTemplate(): Promise<Buffer> {
-    const templatePath =
-      process.env.LOGBOOK_TEMPLATE_PATH?.trim() ||
-      resolve(
-        process.cwd(),
-        '..',
-        'WebProfileIFA-FrontEnd',
-        'public',
-        'templates',
-        TEMPLATE_FILE,
-      );
-    // macOS Homebrew does not always expose /opt/homebrew/bin to the service
-    // manager PATH; Linux deployments use the ordinary `soffice` command.
-    const soffice =
-      process.env.LOGBOOK_SOFFICE_PATH?.trim() ||
-      (existsSync('/opt/homebrew/bin/soffice')
-        ? '/opt/homebrew/bin/soffice'
-        : 'soffice');
-    if (!existsSync(templatePath)) {
-      throw new InternalServerErrorException(
-        'Template kartu kendali logbook tidak ditemukan.',
-      );
-    }
-
-    const outputDir = await fs.mkdtemp(join(tmpdir(), 'ifa-logbook-'));
     try {
-      const cleanTemplatePath = join(outputDir, basename(templatePath));
-      await fs.writeFile(
-        cleanTemplatePath,
-        await cleanPdfTemplateSource(
-          await fs.readFile(templatePath),
-          'logbook',
-        ),
-      );
-      // execFile never invokes a shell: both binary and arguments are fixed,
-      // so a configured path cannot turn student data into command input.
-      await execFileAsync(
-        soffice,
-        [
-          '--headless',
-          // A private LibreOffice profile prevents a running desktop or a
-          // parallel download from holding the global profile lock.
-          `-env:UserInstallation=file://${outputDir}/profile`,
-          '--convert-to',
-          'pdf',
-          '--outdir',
-          outputDir,
-          cleanTemplatePath,
-        ],
-        { timeout: 30_000, maxBuffer: 1024 * 1024 },
-      );
-      const outputPath = join(
-        outputDir,
-        `${basename(templatePath, '.docx')}.pdf`,
-      );
-      return await fs.readFile(outputPath);
+      return await loadPdfTemplate('logbook');
     } catch {
       throw new InternalServerErrorException(
-        'Template logbook tidak dapat dikonversi ke PDF.',
+        'Template kartu kendali logbook tidak dapat dimuat.',
       );
-    } finally {
-      await fs.rm(outputDir, { recursive: true, force: true });
     }
   }
 
@@ -144,57 +87,23 @@ export class ThesisLogbookPdfService {
     snapshot: LogbookSnapshot,
     verificationUrl: string,
   ): Promise<Buffer> {
-    const source = await this.getTemplatePdf();
-    const document = await PDFDocument.load(source);
+    const document = await PDFDocument.load(await this.getTemplatePdf());
     const regular = await document.embedFont(StandardFonts.TimesRoman);
     const bold = await document.embedFont(StandardFonts.TimesRomanBold);
-    const tableBodyHeight = 413;
-    const activityLinesFor = (session: LogbookSnapshot['sessions'][number]) =>
-      lines(
-        session.activity || 'Bimbingan tugas akhir',
-        10,
-        220,
-        (value) => regular.widthOfTextAtSize(value, 1),
-        5,
-      );
-    const dateLinesFor = (session: LogbookSnapshot['sessions'][number]) =>
-      lines(
-        formatDate(session.date),
-        8.2,
-        76,
-        (value) => regular.widthOfTextAtSize(value, 1),
-        3,
-      );
-    const rowHeightFor = (session: LogbookSnapshot['sessions'][number]) =>
-      Math.max(
-        59,
-        22 +
-          Math.max(
-            activityLinesFor(session).length * 12,
-            dateLinesFor(session).length * 10,
-          ),
-      );
-    const pageRows: {
-      session: LogbookSnapshot['sessions'][number];
-      height: number;
-    }[][] = [];
-    let currentPage: {
-      session: LogbookSnapshot['sessions'][number];
-      height: number;
-    }[] = [];
-    let usedHeight = 0;
-    for (const session of snapshot.sessions) {
-      const height = rowHeightFor(session);
-      if (currentPage.length > 0 && usedHeight + height > tableBodyHeight) {
-        pageRows.push(currentPage);
-        currentPage = [];
-        usedHeight = 0;
-      }
-      currentPage.push({ session, height });
-      usedHeight += height;
+    const widthOf = (value: string) => regular.widthOfTextAtSize(value, 1);
+
+    // One card per ROWS_PER_PAGE sessions — the template's own grid, with
+    // further cards continuing the numbering.
+    const pageCount = Math.max(
+      1,
+      Math.ceil(snapshot.sessions.length / ROWS_PER_PAGE),
+    );
+    for (let index = 1; index < pageCount; index += 1) {
+      // Clone the already-loaded first page. Copying from a separate PDF
+      // instance loses some LibreOffice page resources in certain templates.
+      const [copy] = await document.copyPages(document, [0]);
+      document.addPage(copy);
     }
-    if (currentPage.length > 0) pageRows.push(currentPage);
-    if (pageRows.length === 0) pageRows.push([]);
 
     const qrDataUrl = await QRCode.toDataURL(verificationUrl, {
       errorCorrectionLevel: 'M',
@@ -205,18 +114,8 @@ export class ThesisLogbookPdfService {
     const qr = await document.embedPng(
       Buffer.from(qrDataUrl.split(',')[1], 'base64'),
     );
-    const pageCount = pageRows.length;
-    for (let index = 1; index < pageCount; index += 1) {
-      // Clone the already-loaded first page. Copying from a separate PDF
-      // instance loses some LibreOffice page resources in certain templates,
-      // which can produce an incomplete continuation page.
-      const [copy] = await document.copyPages(document, [0]);
-      document.addPage(copy);
-    }
 
-    const pages = document.getPages();
-    let sessionOffset = 0;
-    pages.forEach((page, pageIndex) => {
+    document.getPages().forEach((page, pageIndex) => {
       const scaleX = page.getWidth() / 595.28;
       const scaleY = page.getHeight() / 841.89;
       const x = (value: number) => value * scaleX;
@@ -245,90 +144,77 @@ export class ThesisLogbookPdfService {
         font = regular,
       ) => {
         const textWidth = font.widthOfTextAtSize(text, size(fontSize));
-        const cellWidth = x(width);
         draw(
           text,
-          left + Math.max(0, (cellWidth - textWidth) / 2) / scaleX,
+          left + Math.max(0, (x(width) - textWidth) / 2) / scaleX,
           bottom,
           fontSize,
           font,
         );
       };
-      const erase = (
-        left: number,
-        bottom: number,
-        width: number,
-        height: number,
-      ) =>
-        page.drawRectangle({
-          x: x(left),
-          y: y(bottom),
-          width: x(width),
-          height: y(height),
-          color: rgb(1, 1, 1),
-        });
 
-      // Remove the red Word placeholders completely. On continuation pages
-      // this leaves the identity section intentionally empty as requested.
-      // Three narrow strips avoid touching the title immediately above the
-      // identity section while removing every red label/placeholder.
-      erase(74, 661, 470, 22);
-      erase(74, 639, 470, 22);
-      // Keep this clear of the template's table-top border at y=617.
-      erase(74, 621, 470, 18);
+      // The identity block mirrors the template's "Nama / NIM / Judul TA"
+      // rows; continuation cards leave it empty like a fresh printed card.
       if (pageIndex === 0) {
-        draw('Nama', 84, 674, 12, bold);
-        draw(':', 145, 674, 12, bold);
-        draw('NIM', 84, 652, 12, bold);
-        draw(':', 145, 652, 12, bold);
-        draw('Judul TA', 84, 630, 12, bold);
-        draw(':', 145, 630, 12, bold);
-        // Identity fields intentionally stay left-aligned like the source
-        // template; only table content is centered in its cells.
-        draw(fit(snapshot.student.name || '-', 48), 180, 674, 13, bold);
-        draw(fit(snapshot.student.nim || '-', 30), 180, 652, 13, bold);
-        draw(fit(snapshot.student.thesisTitle || '-', 62), 180, 630, 12, bold);
+        const labels: [string, number][] = [
+          ['Nama', 674],
+          ['NIM', 652],
+          ['Judul TA', 630],
+        ];
+        for (const [label, bottom] of labels) {
+          draw(label, 84, bottom, 12, bold);
+          draw(':', 145, bottom, 12, bold);
+        }
+        draw(fit(snapshot.student.name || '-', 60), 160, 674, 12, bold);
+        draw(fit(snapshot.student.nim || '-', 30), 160, 652, 12, bold);
+        // A long title wraps onto a second, smaller line instead of being
+        // cut: the card is an official record of what the thesis is.
+        const title = snapshot.student.thesisTitle || '-';
+        const titleWidth = 366;
+        if (bold.widthOfTextAtSize(title, 12) <= titleWidth) {
+          draw(title, 160, 630, 12, bold);
+        } else {
+          lines(
+            title,
+            9.5,
+            titleWidth,
+            (value) => bold.widthOfTextAtSize(value, 1),
+            2,
+          ).forEach((line, lineIndex) =>
+            draw(line, 160, 634 - lineIndex * 11, 9.5, bold),
+          );
+        }
       }
 
-      const rows = pageRows[pageIndex];
-      // The stock template has fixed-height rows. Clear and redraw only the
-      // table body, preserving its header, footer and institutional layout.
-      // Long notes can now use taller rows without crossing a grid line.
-      erase(72, 162, 454, tableBodyHeight);
-      const tableLeft = 72;
-      const tableRight = 526;
-      const tableTop = 575;
-      const tableBottom = 162;
-      const verticals = [72, 91, 171, 397, 526];
-      for (const vertical of verticals) {
-        page.drawLine({
-          start: { x: x(vertical), y: y(tableBottom) },
-          end: { x: x(vertical), y: y(tableTop) },
-          thickness: 0.7,
-          color: rgb(0, 0, 0),
-        });
-      }
-      page.drawLine({
-        start: { x: x(tableLeft), y: y(tableTop) },
-        end: { x: x(tableRight), y: y(tableTop) },
-        thickness: 0.7,
-        color: rgb(0, 0, 0),
-      });
-      let rowTop = tableTop;
-      rows.forEach(({ session, height }, rowIndex) => {
-        const rowBottom = rowTop - height;
-        const center = (rowTop + rowBottom) / 2;
-        const dateLines = dateLinesFor(session);
+      for (let slot = 0; slot < ROWS_PER_PAGE; slot += 1) {
+        const sessionIndex = pageIndex * ROWS_PER_PAGE + slot;
+        const session = snapshot.sessions[sessionIndex];
+        const rowTop = ROW_LINES[slot];
+        const center = (rowTop + ROW_LINES[slot + 1]) / 2;
+        // Like the printed card: rows 1–6 are always numbered, the 7th row
+        // (and every row of a continuation card) only once it is used.
+        if (session || (pageIndex === 0 && slot < ROWS_PER_PAGE - 1)) {
+          drawCentered(`${sessionIndex + 1}.`, 72, 19, center - 4, 12);
+        }
+        if (!session) continue;
+
+        const dateLines = lines(formatDate(session.date), 8.5, 74, widthOf, 3);
         dateLines.forEach((line, lineIndex) =>
           drawCentered(
             line,
             93,
             76,
             center + (dateLines.length - 1) * 5 - lineIndex * 10 - 3,
-            8.2,
+            8.5,
           ),
         );
-        const activityLines = activityLinesFor(session);
+        const activityLines = lines(
+          session.activity || 'Bimbingan tugas akhir',
+          10,
+          216,
+          widthOf,
+          4,
+        );
         activityLines.forEach((line, lineIndex) =>
           drawCentered(
             line,
@@ -338,46 +224,20 @@ export class ThesisLogbookPdfService {
             10,
           ),
         );
-        // Replace the printed template number too, so continuation pages
-        // continue at 8 rather than restarting at 1.
-        drawCentered(
-          `${sessionOffset + rowIndex + 1}.`,
-          72,
-          19,
-          center - 5,
-          12,
-          regular,
-        );
         page.drawImage(qr, {
-          x: x(458),
-          y: y(center - 19),
-          width: x(38),
-          height: y(38),
+          x: x(444),
+          y: y(rowTop - 40),
+          width: x(35),
+          height: y(35),
         });
-        drawCentered('QR tervalidasi', 405, 114, center - 29, 7.5, bold);
-        page.drawLine({
-          start: { x: x(tableLeft), y: y(rowBottom) },
-          end: { x: x(tableRight), y: y(rowBottom) },
-          thickness: 0.7,
-          color: rgb(0, 0, 0),
-        });
-        rowTop = rowBottom;
-      });
-      if (rowTop > tableBottom) {
-        page.drawLine({
-          start: { x: x(tableLeft), y: y(tableBottom) },
-          end: { x: x(tableRight), y: y(tableBottom) },
-          thickness: 0.7,
-          color: rgb(0, 0, 0),
-        });
+        drawCentered('QR tervalidasi', 397, 129, rowTop - 49, 7, bold);
       }
-      sessionOffset += rows.length;
+
       draw(
         `Dokumen tervalidasi digital · halaman ${pageIndex + 1}/${pageCount}`,
         150,
         70,
         7,
-        regular,
       );
     });
     return Buffer.from(await document.save());
