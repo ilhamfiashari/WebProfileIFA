@@ -26,8 +26,39 @@ export const OTP_MAX_SENDS_PER_SESSION = 5;
 export const WEBAUTHN_CHALLENGE_TTL_MS = 5 * MINUTE_MS;
 export const MAX_PASSKEYS_PER_ACCOUNT = 10;
 
-export const MFA_METHODS = ['none', 'email_otp', 'passkey'] as const;
+/** "Aplikasi Authenticator" — brand name shown inside the authenticator app
+ * next to the account label, and in the otpauth:// URI's issuer field. */
+export const TOTP_ISSUER = 'WebProfileIFA';
+/** Key-derivation salt for encryptSecret/decryptSecret — shared by the admin
+ * and student TOTP secret columns, since they're the same kind of secret. */
+export const TOTP_SECRET_PURPOSE = 'totp-secret-v1';
+/** ±1 step (30s) either side of "now", to absorb clock drift between the
+ * phone and this server. */
+export const TOTP_WINDOW_STEPS = 1;
+
+export const MFA_METHODS = ['none', 'email_otp', 'passkey', 'totp'] as const;
 export type MfaMethod = (typeof MFA_METHODS)[number];
 
 /** How long ended sessions are kept around before the daily sweep drops them. */
 export const SESSION_RETENTION_MS = 30 * DAY_MS;
+
+// "Riwayat Keamanan" — mirrors AdminSecurityEvent's own type list.
+export const USER_EVENT_TYPES = [
+  'login_success',
+  'mfa_failed',
+  'mfa_method_changed',
+  'passkey_added',
+  'passkey_removed',
+  'totp_enabled',
+  'totp_reset',
+  'session_revoked',
+  'sessions_revoked',
+  'deletion_requested',
+  'deletion_cancelled',
+] as const;
+export type UserEventType = (typeof USER_EVENT_TYPES)[number];
+
+export type RequestMeta = { ipAddress?: string; userAgent?: string };
+
+/** Same retention as the admin panel's security log. */
+export const USER_EVENT_RETENTION_MS = 180 * DAY_MS;

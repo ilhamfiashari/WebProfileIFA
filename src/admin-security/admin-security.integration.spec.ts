@@ -5,7 +5,9 @@ import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { JwtStrategy } from '../auth/strategies/jwt.strategy';
+import { currentTotpCode } from '../common/totp';
 import type { PrismaService } from '../prisma/prisma.service';
+import { OTP_MAX_ATTEMPTS } from '../user-account/user-account.constants';
 import type { UserAccountMailer } from '../user-account/user-account-mailer';
 import { AdminActivityService } from './admin-activity.service';
 import { AdminMfaService } from './admin-mfa.service';
@@ -637,6 +639,211 @@ describe('admin-security', () => {
       await expect(
         activity.record('no-such-admin', 'login_failed', meta),
       ).resolves.toBeUndefined();
+    });
+  });
+
+  describe('TOTP ("Aplikasi Authenticator")', () => {
+    async function enrollTotp() {
+      const created = await sessions.create(adminId, {
+        ...meta,
+        loginMethod: 'password',
+      });
+      const { secret } = await mfa.totpSetup(created.session.id, adminId);
+      // Confirms with the *previous* step's code (within totpConfirm's own
+      // ±1-step window), leaving "now"'s code free for a test to use as if
+      // some time had passed before the next login — same as the student
+      // flow's own enrollTotp helper.
+      await mfa.totpConfirm(
+        created.session.id,
+        adminId,
+        secret,
+        currentTotpCode(secret, Date.now() - 30_000),
+        meta,
+      );
+      await mfa.setMethod(created.session.id, adminId, 'totp', meta);
+      return { secret, sid: created.session.id };
+    }
+
+    it('setup returns a secret, an otpauth URI and a scannable QR — not yet enrolled', async () => {
+      const created = await sessions.create(adminId, {
+        ...meta,
+        loginMethod: 'password',
+      });
+      const { secret, otpauthUri, qrDataUrl } = await mfa.totpSetup(
+        created.session.id,
+        adminId,
+      );
+      expect(secret).toMatch(/^[A-Z2-7]{32}$/);
+      expect(otpauthUri).toContain('admin');
+      expect(otpauthUri).toContain(`secret=${secret}`);
+      expect(qrDataUrl).toMatch(/^data:image\/png;base64,/);
+      expect((await mfa.getState(adminId)).totpEnabled).toBe(false);
+    });
+
+    it('refuses to confirm the wrong code', async () => {
+      const created = await sessions.create(adminId, {
+        ...meta,
+        loginMethod: 'password',
+      });
+      const { secret } = await mfa.totpSetup(created.session.id, adminId);
+      await expect(
+        mfa.totpConfirm(created.session.id, adminId, secret, '000000', meta),
+      ).rejects.toThrow();
+      expect((await mfa.getState(adminId)).totpEnabled).toBe(false);
+    });
+
+    it('confirm enrols the account and lets it become the active method', async () => {
+      await enrollTotp();
+      const state = await mfa.getState(adminId);
+      expect(state.totpEnabled).toBe(true);
+      expect(state.method).toBe('totp');
+    });
+
+    it('logs in with a valid code from the enrolled device', async () => {
+      const { secret } = await enrollTotp();
+      const created = await sessions.create(adminId, {
+        ...meta,
+        loginMethod: 'password',
+      });
+      expect(sessions.classify(created.session, adminId)).toBe('mfa_pending');
+
+      await mfa.verifyTotpCode(
+        created.session.id,
+        adminId,
+        currentTotpCode(secret),
+        meta,
+      );
+      const { session: refreshed } = await sessions.findSession(
+        created.session.id,
+        adminId,
+      );
+      expect(sessions.classify(refreshed, adminId)).toBe('active');
+    });
+
+    it('refuses a code that was already used (replay)', async () => {
+      const { secret } = await enrollTotp();
+      const code = currentTotpCode(secret);
+      const first = await sessions.create(adminId, {
+        ...meta,
+        loginMethod: 'password',
+      });
+      await mfa.verifyTotpCode(first.session.id, adminId, code, meta);
+
+      const second = await sessions.create(adminId, {
+        ...meta,
+        loginMethod: 'password',
+      });
+      await expect(
+        mfa.verifyTotpCode(second.session.id, adminId, code, meta),
+      ).rejects.toThrow('already used');
+    });
+
+    it('refuses a wrong code and records the failure', async () => {
+      await enrollTotp();
+      const created = await sessions.create(adminId, {
+        ...meta,
+        loginMethod: 'password',
+      });
+      await expect(
+        mfa.verifyTotpCode(created.session.id, adminId, '000000', meta),
+      ).rejects.toThrow('Incorrect code');
+      const events = await activity.list(adminId, 1);
+      expect(events[0]).toMatchObject({
+        type: 'mfa_failed',
+        detail: 'Authenticator App',
+      });
+    });
+
+    it('locks the session out after too many wrong guesses', async () => {
+      await enrollTotp();
+      const created = await sessions.create(adminId, {
+        ...meta,
+        loginMethod: 'password',
+      });
+      for (let i = 0; i < OTP_MAX_ATTEMPTS; i++) {
+        await expect(
+          mfa.verifyTotpCode(created.session.id, adminId, '000000', meta),
+        ).rejects.toThrow();
+      }
+      await expect(
+        mfa.verifyTotpCode(created.session.id, adminId, '000000', meta),
+      ).rejects.toThrow('Too many attempts');
+    });
+
+    it('refuses setMethod("totp") until an authenticator is enrolled', async () => {
+      const created = await sessions.create(adminId, {
+        ...meta,
+        loginMethod: 'password',
+      });
+      await expect(
+        mfa.setMethod(created.session.id, adminId, 'totp', meta),
+      ).rejects.toThrow('Set up the authenticator app first');
+    });
+
+    it('refuses reset while totp is the active method', async () => {
+      const { sid } = await enrollTotp();
+      await expect(mfa.totpReset(sid, adminId, meta)).rejects.toThrow(
+        'Switch method',
+      );
+      expect((await mfa.getState(adminId)).totpEnabled).toBe(true);
+    });
+
+    it('allows reset after switching away, and the old code stops working', async () => {
+      const { secret, sid } = await enrollTotp();
+      await mfa.verifyTotpCode(sid, adminId, currentTotpCode(secret), meta);
+      await mfa.setMethod(sid, adminId, 'none', meta);
+      await mfa.totpReset(sid, adminId, meta);
+      expect((await mfa.getState(adminId)).totpEnabled).toBe(false);
+
+      await expect(mfa.setMethod(sid, adminId, 'totp', meta)).rejects.toThrow(
+        'Set up the authenticator app first',
+      );
+      const freshLogin = await sessions.create(adminId, {
+        ...meta,
+        loginMethod: 'password',
+      });
+      await expect(
+        mfa.verifyTotpCode(
+          freshLogin.session.id,
+          adminId,
+          currentTotpCode(secret),
+          meta,
+        ),
+      ).rejects.toThrow('not enabled');
+    });
+
+    it("keeps admins isolated: one account's code does not verify another's", async () => {
+      const mine = await enrollTotp();
+      await prisma.adminUser.update({
+        where: { id: otherAdminId },
+        data: { mfaMethod: 'none' },
+      });
+      const otherCreated = await sessions.create(otherAdminId, {
+        ...meta,
+        loginMethod: 'password',
+      });
+      const other = await mfa.totpSetup(otherCreated.session.id, otherAdminId);
+      await mfa.totpConfirm(
+        otherCreated.session.id,
+        otherAdminId,
+        other.secret,
+        currentTotpCode(other.secret, Date.now() - 30_000),
+        meta,
+      );
+      await mfa.setMethod(otherCreated.session.id, otherAdminId, 'totp', meta);
+
+      const otherLogin = await sessions.create(otherAdminId, {
+        ...meta,
+        loginMethod: 'password',
+      });
+      await expect(
+        mfa.verifyTotpCode(
+          otherLogin.session.id,
+          otherAdminId,
+          currentTotpCode(mine.secret),
+          meta,
+        ),
+      ).rejects.toThrow('Incorrect code');
     });
   });
 });

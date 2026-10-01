@@ -17,7 +17,7 @@ async function main() {
 
   await prisma.adminUser.update({
     where: { id: admin.id },
-    data: { mfaMethod: 'none' },
+    data: { mfaMethod: 'none', totpSecret: null, totpLastUsedStep: null },
   });
   const passkeys = await prisma.adminPasskey.deleteMany({
     where: { adminId: admin.id },

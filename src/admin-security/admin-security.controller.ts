@@ -14,6 +14,7 @@ import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { ConfirmTotpDto } from '../user-account/dto/confirm-totp.dto';
 import { SetMfaMethodDto } from '../user-account/dto/set-mfa-method.dto';
 import { VerifyOtpDto } from '../user-account/dto/verify-otp.dto';
 import { WebAuthnResponseDto } from '../user-account/dto/webauthn-response.dto';
@@ -170,6 +171,22 @@ export class AdminSecurityController {
     );
   }
 
+  @UseGuards(JwtMfaGuard)
+  @Throttle({ default: { limit: 20, ttl: 5 * 60_000 } })
+  @Post('mfa/totp/verify')
+  verifyTotpCode(
+    @CurrentUser() admin: AdminPrincipal,
+    @Body() dto: VerifyOtpDto,
+    @Req() request: Request,
+  ) {
+    return this.mfa.verifyTotpCode(
+      admin.sid,
+      admin.id,
+      dto.code,
+      requestMeta(request),
+    );
+  }
+
   /** Logout works for a pending login too, so an abandoned prompt can be ended. */
   @UseGuards(JwtMfaGuard)
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
@@ -227,6 +244,37 @@ export class AdminSecurityController {
       id,
       requestMeta(request),
     );
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 5 * 60_000 } })
+  @Post('mfa/totp/setup')
+  totpSetup(@CurrentUser() admin: AdminPrincipal) {
+    return this.mfa.totpSetup(admin.sid, admin.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 5 * 60_000 } })
+  @Post('mfa/totp/confirm')
+  totpConfirm(
+    @CurrentUser() admin: AdminPrincipal,
+    @Body() dto: ConfirmTotpDto,
+    @Req() request: Request,
+  ) {
+    return this.mfa.totpConfirm(
+      admin.sid,
+      admin.id,
+      dto.secret,
+      dto.code,
+      requestMeta(request),
+    );
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Delete('mfa/totp')
+  totpReset(@CurrentUser() admin: AdminPrincipal, @Req() request: Request) {
+    return this.mfa.totpReset(admin.sid, admin.id, requestMeta(request));
   }
 
   @UseGuards(JwtAuthGuard)

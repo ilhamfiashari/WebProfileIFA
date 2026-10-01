@@ -7,6 +7,8 @@ export const ADMIN_EVENT_TYPES = [
   'mfa_method_changed',
   'passkey_added',
   'passkey_removed',
+  'totp_enabled',
+  'totp_reset',
   'session_revoked',
   'sessions_revoked',
 ] as const;

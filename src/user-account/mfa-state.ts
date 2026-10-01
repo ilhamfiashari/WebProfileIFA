@@ -31,5 +31,10 @@ export async function getEffectiveMfaMethod(
     const count = await prisma.userPasskey.count({ where: { email } });
     return count > 0 ? 'passkey' : 'none';
   }
+  if (method === 'totp' && !setting?.totpSecret) {
+    // Same reasoning: a totp method with no secret behind it (e.g. reset)
+    // could never be satisfied.
+    return 'none';
+  }
   return method as MfaMethod;
 }

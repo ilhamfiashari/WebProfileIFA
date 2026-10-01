@@ -20,10 +20,14 @@ import type {
   RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 import { createHash, createHmac, randomInt, timingSafeEqual } from 'crypto';
+import QRCode from 'qrcode';
 import { normalizeLocale } from '../common/i18n';
+import { decryptSecret, encryptSecret } from '../common/secret-crypto';
+import { generateTotpSecret, totpUri, verifyTotp } from '../common/totp';
 import { PrismaService } from '../prisma/prisma.service';
 import { getEffectiveMfaMethod, isAdminEmail } from './mfa-state';
 import { UserAccountMailer } from './user-account-mailer';
+import { UserActivityService } from './user-activity.service';
 import {
   MAX_PASSKEYS_PER_ACCOUNT,
   OTP_LENGTH,
@@ -32,8 +36,12 @@ import {
   OTP_RESEND_COOLDOWN_MS,
   OTP_TTL_MS,
   STEP_UP_MS,
+  TOTP_ISSUER,
+  TOTP_SECRET_PURPOSE,
+  TOTP_WINDOW_STEPS,
   WEBAUTHN_CHALLENGE_TTL_MS,
   type MfaMethod,
+  type RequestMeta,
 } from './user-account.constants';
 import { getServiceSecret } from './user-service.guard';
 import { UserSessionsService } from './user-sessions.service';
@@ -72,6 +80,7 @@ export class UserMfaService {
     private prisma: PrismaService,
     private sessions: UserSessionsService,
     private mailer: UserAccountMailer,
+    private activity: UserActivityService,
   ) {}
 
   // ---- shared plumbing -------------------------------------------------
@@ -187,11 +196,15 @@ export class UserMfaService {
   // ---- state ------------------------------------------------------------
 
   async getState(email: string) {
-    const [method, passkeys] = await Promise.all([
+    const [method, passkeys, setting] = await Promise.all([
       getEffectiveMfaMethod(this.prisma, email),
       this.prisma.userPasskey.findMany({
         where: { email },
         orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.userSecuritySetting.findUnique({
+        where: { email },
+        select: { totpSecret: true },
       }),
     ]);
     return {
@@ -204,6 +217,7 @@ export class UserMfaService {
         createdAt: passkey.createdAt,
         lastUsedAt: passkey.lastUsedAt,
       })),
+      totpEnabled: setting?.totpSecret != null,
     };
   }
 
@@ -280,7 +294,12 @@ export class UserMfaService {
     };
   }
 
-  async verifyOtp(sid: string | undefined, email: string, code: string) {
+  async verifyOtp(
+    sid: string | undefined,
+    email: string,
+    code: string,
+    meta: RequestMeta = {},
+  ) {
     const { session, purpose } = await this.requireVerifiableSession(
       sid,
       email,
@@ -315,6 +334,7 @@ export class UserMfaService {
       expected.length === actual.length && timingSafeEqual(expected, actual);
 
     if (!matches) {
+      await this.activity.record(email, 'mfa_failed', meta, 'Email OTP');
       if (otpAttempts >= OTP_MAX_ATTEMPTS) {
         await this.prisma.userSession.update({
           where: { id: session.id },
@@ -328,6 +348,9 @@ export class UserMfaService {
     }
 
     await this.markVerified(session, purpose);
+    if (purpose === 'login') {
+      await this.activity.record(email, 'login_success', meta, 'Email OTP');
+    }
     return { purpose };
   }
 
@@ -358,6 +381,7 @@ export class UserMfaService {
     sid: string | undefined,
     email: string,
     response: Record<string, unknown>,
+    meta: RequestMeta = {},
   ) {
     const { session, purpose } = await this.requireVerifiableSession(
       sid,
@@ -371,6 +395,7 @@ export class UserMfaService {
       where: { credentialId, email },
     });
     if (!passkey) {
+      await this.activity.record(email, 'mfa_failed', meta, 'Unknown passkey');
       throw new BadRequestException('Passkey tidak dikenali.');
     }
 
@@ -401,6 +426,7 @@ export class UserMfaService {
       );
     }
     if (!verified) {
+      await this.activity.record(email, 'mfa_failed', meta, 'Passkey');
       throw new BadRequestException('Verifikasi passkey gagal.');
     }
 
@@ -409,6 +435,9 @@ export class UserMfaService {
       data: { counter: newCounter, lastUsedAt: new Date() },
     });
     await this.markVerified(session, purpose);
+    if (purpose === 'login') {
+      await this.activity.record(email, 'login_success', meta, 'Passkey');
+    }
     return { purpose };
   }
 
@@ -458,6 +487,7 @@ export class UserMfaService {
     email: string,
     response: Record<string, unknown>,
     deviceName: string | undefined,
+    meta: RequestMeta = {},
   ) {
     this.assertMfaAvailable(email);
     const session = await this.requireActiveSession(sid, email);
@@ -514,10 +544,16 @@ export class UserMfaService {
       // one authenticator credential being enrolled under two emails.
       throw new BadRequestException('Passkey ini sudah terdaftar.');
     }
+    await this.activity.record(email, 'passkey_added', meta);
     return this.getState(email);
   }
 
-  async deletePasskey(sid: string | undefined, email: string, id: string) {
+  async deletePasskey(
+    sid: string | undefined,
+    email: string,
+    id: string,
+    meta: RequestMeta = {},
+  ) {
     const session = await this.requireActiveSession(sid, email);
     const current = await getEffectiveMfaMethod(this.prisma, email);
     if (current !== 'none') this.requireStepUp(session);
@@ -534,12 +570,178 @@ export class UserMfaService {
     if (result.count === 0) {
       throw new NotFoundException('Passkey tidak ditemukan.');
     }
+    await this.activity.record(email, 'passkey_removed', meta);
     return this.getState(email);
+  }
+
+  // ---- TOTP: "Aplikasi Authenticator" ------------------------------------
+
+  /** A fresh secret + QR code to scan. Not persisted yet — totpConfirm is
+   * what proves the device actually scanned it (a valid code for it). */
+  async totpSetup(sid: string | undefined, email: string) {
+    this.assertMfaAvailable(email);
+    const session = await this.requireActiveSession(sid, email);
+    if ((await getEffectiveMfaMethod(this.prisma, email)) !== 'none') {
+      this.requireStepUp(session);
+    }
+
+    const secret = generateTotpSecret();
+    const otpauthUri = totpUri(secret, email, TOTP_ISSUER);
+    const qrDataUrl = await QRCode.toDataURL(otpauthUri, {
+      errorCorrectionLevel: 'M',
+      margin: 1,
+      width: 240,
+    });
+    return { secret, otpauthUri, qrDataUrl };
+  }
+
+  async totpConfirm(
+    sid: string | undefined,
+    email: string,
+    secret: string,
+    code: string,
+    meta: RequestMeta = {},
+  ) {
+    this.assertMfaAvailable(email);
+    const session = await this.requireActiveSession(sid, email);
+    if ((await getEffectiveMfaMethod(this.prisma, email)) !== 'none') {
+      this.requireStepUp(session);
+    }
+
+    const matchedStep = verifyTotp(secret, code, { window: TOTP_WINDOW_STEPS });
+    if (matchedStep === null) {
+      throw new BadRequestException('Kode salah atau sudah kedaluwarsa.');
+    }
+
+    const encrypted = encryptSecret(secret, TOTP_SECRET_PURPOSE);
+    await this.prisma.userSecuritySetting.upsert({
+      where: { email },
+      create: { email, totpSecret: encrypted, totpLastUsedStep: matchedStep },
+      update: { totpSecret: encrypted, totpLastUsedStep: matchedStep },
+    });
+    await this.activity.record(email, 'totp_enabled', meta);
+    return this.getState(email);
+  }
+
+  /** Clears the stored secret so the account can be re-enrolled (lost
+   * device). Refused while totp is the active method — switch away first,
+   * same as the last-passkey rule above. */
+  async totpReset(
+    sid: string | undefined,
+    email: string,
+    meta: RequestMeta = {},
+  ) {
+    const session = await this.requireActiveSession(sid, email);
+    const current = await getEffectiveMfaMethod(this.prisma, email);
+    if (current === 'totp') {
+      throw new BadRequestException(
+        'Pilih metode lain atau nonaktifkan MFA dulu sebelum mengatur ulang aplikasi authenticator.',
+      );
+    }
+    if (current !== 'none') this.requireStepUp(session);
+
+    const result = await this.prisma.userSecuritySetting.updateMany({
+      where: { email, totpSecret: { not: null } },
+      data: { totpSecret: null, totpLastUsedStep: null },
+    });
+    if (result.count === 0) {
+      throw new NotFoundException('Aplikasi authenticator belum diatur.');
+    }
+    await this.activity.record(email, 'totp_reset', meta);
+    return this.getState(email);
+  }
+
+  /** The login/step-up check — parallel to verifyOtp, but there is nothing
+   * to "send": the code is already on the device. */
+  async verifyTotpCode(
+    sid: string | undefined,
+    email: string,
+    code: string,
+    meta: RequestMeta = {},
+  ) {
+    const { session, purpose } = await this.requireVerifiableSession(
+      sid,
+      email,
+    );
+    await this.requireMethod(email, 'totp');
+
+    // Count the attempt before comparing, atomically: a 6-digit code is only
+    // a 1-in-a-million guess, small enough that unlimited guessing matters.
+    const { otpAttempts } = await this.prisma.userSession.update({
+      where: { id: session.id },
+      data: { otpAttempts: { increment: 1 } },
+      select: { otpAttempts: true },
+    });
+    if (otpAttempts > OTP_MAX_ATTEMPTS) {
+      throw tooManyRequests('Terlalu banyak percobaan. Login ulang.');
+    }
+
+    const setting = await this.prisma.userSecuritySetting.findUnique({
+      where: { email },
+    });
+    const secret = setting?.totpSecret
+      ? decryptSecret(setting.totpSecret, TOTP_SECRET_PURPOSE)
+      : null;
+    const matchedStep = secret
+      ? verifyTotp(secret, code, { window: TOTP_WINDOW_STEPS })
+      : null;
+
+    if (matchedStep === null) {
+      await this.activity.record(
+        email,
+        'mfa_failed',
+        meta,
+        'Authenticator App',
+      );
+      throw new BadRequestException(
+        `Kode salah. Sisa percobaan: ${OTP_MAX_ATTEMPTS - otpAttempts}.`,
+      );
+    }
+
+    // Atomically claim this time-step, so the same code can't be replayed —
+    // by this session or a concurrent one — within its own validity window.
+    const claimed = await this.prisma.userSecuritySetting.updateMany({
+      where: {
+        email,
+        OR: [
+          { totpLastUsedStep: null },
+          { totpLastUsedStep: { lt: matchedStep } },
+        ],
+      },
+      data: { totpLastUsedStep: matchedStep },
+    });
+    if (claimed.count === 0) {
+      await this.activity.record(
+        email,
+        'mfa_failed',
+        meta,
+        'Authenticator App (replay)',
+      );
+      throw new BadRequestException(
+        'Kode ini sudah dipakai. Tunggu kode berikutnya.',
+      );
+    }
+
+    await this.markVerified(session, purpose);
+    if (purpose === 'login') {
+      await this.activity.record(
+        email,
+        'login_success',
+        meta,
+        'Authenticator App',
+      );
+    }
+    return { purpose };
   }
 
   // ---- method selection ---------------------------------------------------
 
-  async setMethod(sid: string | undefined, email: string, method: MfaMethod) {
+  async setMethod(
+    sid: string | undefined,
+    email: string,
+    method: MfaMethod,
+    meta: RequestMeta = {},
+  ) {
     if (method !== 'none') this.assertMfaAvailable(email);
     const session = await this.requireActiveSession(sid, email);
     const current = await getEffectiveMfaMethod(this.prisma, email);
@@ -556,12 +758,29 @@ export class UserMfaService {
         throw new BadRequestException('Daftarkan passkey terlebih dulu.');
       }
     }
+    if (method === 'totp') {
+      const setting = await this.prisma.userSecuritySetting.findUnique({
+        where: { email },
+        select: { totpSecret: true },
+      });
+      if (!setting?.totpSecret) {
+        throw new BadRequestException(
+          'Atur aplikasi authenticator terlebih dulu.',
+        );
+      }
+    }
 
     await this.prisma.userSecuritySetting.upsert({
       where: { email },
       create: { email, mfaMethod: method },
       update: { mfaMethod: method },
     });
+    await this.activity.record(
+      email,
+      'mfa_method_changed',
+      meta,
+      `${current} → ${method}`,
+    );
     return this.getState(email);
   }
 

@@ -15,7 +15,7 @@ export async function getAdminMfaMethod(
 ): Promise<MfaMethod> {
   const admin = await prisma.adminUser.findUnique({
     where: { id: adminId },
-    select: { mfaMethod: true },
+    select: { mfaMethod: true, totpSecret: true },
   });
   const method = admin?.mfaMethod;
   if (!method || !(MFA_METHODS as readonly string[]).includes(method)) {
@@ -24,6 +24,9 @@ export async function getAdminMfaMethod(
   if (method === 'passkey') {
     const count = await prisma.adminPasskey.count({ where: { adminId } });
     return count > 0 ? 'passkey' : 'none';
+  }
+  if (method === 'totp' && !admin?.totpSecret) {
+    return 'none';
   }
   return method as MfaMethod;
 }

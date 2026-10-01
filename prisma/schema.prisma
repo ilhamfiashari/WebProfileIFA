@@ -778,9 +778,17 @@ model AdminUser {
   tokenVersion           Int       @default(0)
   passwordResetTokenHash String?   @unique
   passwordResetExpiresAt DateTime?
-  // "none" | "email_otp" | "passkey" — demanded after a correct password/Google
-  // login before an admin session becomes usable.
+  // "none" | "email_otp" | "passkey" | "totp" — demanded after a correct
+  // password/Google login before an admin session becomes usable.
   mfaMethod              String    @default("none")
+  // Encrypted (encryptSecret/decryptSecret) base32 TOTP secret — set once
+  // mfa/totp/confirm succeeds, kept even if mfaMethod later switches away
+  // (same as how passkeys outlive a method switch), so turning totp back on
+  // doesn't need the QR code scanned again.
+  totpSecret             String?
+  // The last TOTP time-step accepted, so a leaked/shoulder-surfed code can't
+  // be replayed within its own 30s window (or the ±1 step drift allowance).
+  totpLastUsedStep       Int?
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
 
@@ -889,9 +897,13 @@ model UserSession {
 
 // "none" | "email_otp" | "passkey". No row means "none".
 model UserSecuritySetting {
-  email     String   @id
-  mfaMethod String   @default("none")
-  updatedAt DateTime @updatedAt
+  email            String   @id
+  mfaMethod        String   @default("none")
+  // Encrypted (encryptSecret/decryptSecret) base32 TOTP secret and last
+  // accepted time-step — see AdminUser's matching fields for why each exists.
+  totpSecret       String?
+  totpLastUsedStep Int?
+  updatedAt        DateTime @updatedAt
 }
 
 model UserPasskey {
@@ -907,6 +919,21 @@ model UserPasskey {
   lastUsedAt   DateTime?
 
   @@index([email])
+}
+
+// A student/public-visitor security event ("Riwayat Keamanan" on the
+// dashboard), mirroring AdminSecurityEvent — but keyed by email, not a
+// relation, same as UserSession: there is no public "user" row to point at.
+model UserSecurityEvent {
+  id        String   @id @default(cuid())
+  email     String
+  type      String
+  ipAddress String?
+  userAgent String?
+  detail    String?
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
 }
 
 // Students can't delete their own supervision records (they are academic

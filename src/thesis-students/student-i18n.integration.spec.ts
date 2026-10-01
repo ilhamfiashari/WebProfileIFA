@@ -6,6 +6,7 @@ import { join } from 'path';
 import { normalizeLocale } from '../common/i18n';
 import type { PrismaService } from '../prisma/prisma.service';
 import { UserAccountMailer } from '../user-account/user-account-mailer';
+import { UserActivityService } from '../user-account/user-activity.service';
 import { UserMfaService } from '../user-account/user-mfa.service';
 import { UserSessionsService } from '../user-account/user-sessions.service';
 import { UserSettingsService } from '../user-account/user-settings.service';
@@ -62,12 +63,19 @@ describe('student language (id / en)', () => {
       notifyAdminNewRegistrationRequest: () => Promise.resolve(),
     } as unknown as ThesisNotificationMailer);
     const sessions = new UserSessionsService(db);
+    const activity = new UserActivityService(db);
     const mailer = { sendVerificationCode: jest.fn() };
     settings = new UserSettingsService(
       db,
-      new UserMfaService(db, sessions, mailer as unknown as UserAccountMailer),
+      new UserMfaService(
+        db,
+        sessions,
+        mailer as unknown as UserAccountMailer,
+        activity,
+      ),
       sessions,
       mailer as unknown as UserAccountMailer,
+      activity,
     );
   });
 

@@ -6,8 +6,10 @@ import {
 import { normalizeLocale } from '../common/i18n';
 import { PrismaService } from '../prisma/prisma.service';
 import { UserAccountMailer } from './user-account-mailer';
+import { UserActivityService } from './user-activity.service';
 import { UserMfaService } from './user-mfa.service';
 import { UserSessionsService } from './user-sessions.service';
+import type { RequestMeta } from './user-account.constants';
 import { UpdatePreferencesDto } from './dto/update-preferences.dto';
 
 @Injectable()
@@ -17,6 +19,7 @@ export class UserSettingsService {
     private mfa: UserMfaService,
     private sessions: UserSessionsService,
     private mailer: UserAccountMailer,
+    private activity: UserActivityService,
   ) {}
 
   private findStudent(email: string) {
@@ -92,7 +95,11 @@ export class UserSettingsService {
     };
   }
 
-  async requestDeletion(email: string, reason: string | undefined) {
+  async requestDeletion(
+    email: string,
+    reason: string | undefined,
+    meta: RequestMeta = {},
+  ) {
     const student = await this.requireStudent(email);
     const existing = await this.prisma.accountDeletionRequest.findFirst({
       where: { email, status: 'Pending' },
@@ -108,6 +115,7 @@ export class UserSettingsService {
         reason: reason?.trim() || null,
       },
     });
+    await this.activity.record(email, 'deletion_requested', meta);
     void this.mailer
       .notifyAdminAccountDeletionRequest({
         name: student.name || student.nim,
@@ -119,11 +127,14 @@ export class UserSettingsService {
     return { id: request.id, createdAt: request.createdAt };
   }
 
-  async cancelDeletion(email: string) {
+  async cancelDeletion(email: string, meta: RequestMeta = {}) {
     const result = await this.prisma.accountDeletionRequest.updateMany({
       where: { email, status: 'Pending' },
       data: { status: 'Cancelled', processedAt: new Date() },
     });
+    if (result.count > 0) {
+      await this.activity.record(email, 'deletion_cancelled', meta);
+    }
     return { cancelled: result.count };
   }
 

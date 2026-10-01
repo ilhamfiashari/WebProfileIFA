@@ -16,12 +16,15 @@ import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ActiveSessionGuard, SessionPolicy } from './active-session.guard';
 import { AdminResetMfaDto } from './dto/admin-reset-mfa.dto';
+import { ConfirmTotpDto } from './dto/confirm-totp.dto';
 import { CreateUserSessionDto } from './dto/create-user-session.dto';
 import { RequestAccountDeletionDto } from './dto/request-account-deletion.dto';
 import { SetMfaMethodDto } from './dto/set-mfa-method.dto';
 import { UpdatePreferencesDto } from './dto/update-preferences.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { WebAuthnResponseDto } from './dto/webauthn-response.dto';
+import { requestMeta } from './request-meta';
+import { UserActivityService } from './user-activity.service';
 import { UserMfaService } from './user-mfa.service';
 import {
   CurrentServiceUser,
@@ -42,6 +45,7 @@ export class UserAccountController {
     private readonly sessions: UserSessionsService,
     private readonly mfa: UserMfaService,
     private readonly settings: UserSettingsService,
+    private readonly activity: UserActivityService,
   ) {}
 
   // ---- sessions ----------------------------------------------------------
@@ -51,15 +55,20 @@ export class UserAccountController {
   @Throttle({ default: { limit: 120, ttl: 60_000 } })
   @SessionPolicy('none')
   @Post('sessions')
-  createSession(
+  async createSession(
     @CurrentServiceUser() user: ServiceUser,
     @Body() dto: CreateUserSessionDto,
     @Req() request: Request,
   ) {
-    return this.sessions.createSession(user.email, {
-      userAgent: dto.userAgent,
-      ipAddress: request.ip,
-    });
+    const meta = { userAgent: dto.userAgent, ipAddress: request.ip };
+    const result = await this.sessions.createSession(user.email, meta);
+    // An MFA-enabled account only finishes logging in once mfa/otp/verify or
+    // mfa/passkey/authentication-verify succeeds — that's where login_success
+    // is recorded for them instead (see UserMfaService.markVerified callers).
+    if (!result.mfaRequired) {
+      await this.activity.record(user.email, 'login_success', meta, 'Google');
+    }
+    return result;
   }
 
   // Hit by every cache-missing server render; authenticated by the signed
@@ -86,17 +95,51 @@ export class UserAccountController {
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('sessions/revoke-others')
-  revokeOtherSessions(@CurrentServiceUser() user: ServiceUser) {
-    return this.sessions.revokeOthers(user.email, user.sid);
+  async revokeOtherSessions(
+    @CurrentServiceUser() user: ServiceUser,
+    @Req() request: Request,
+  ) {
+    const result = await this.sessions.revokeOthers(user.email, user.sid);
+    if (result.revoked > 0) {
+      await this.activity.record(
+        user.email,
+        'sessions_revoked',
+        requestMeta(request),
+        `${result.revoked} other session(s) signed out`,
+      );
+    }
+    return result;
   }
 
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Delete('sessions/:id')
-  revokeSession(
+  async revokeSession(
     @CurrentServiceUser() user: ServiceUser,
     @Param('id') id: string,
+    @Req() request: Request,
   ) {
-    return this.sessions.revoke(user.email, id);
+    const result = await this.sessions.revoke(user.email, id);
+    await this.activity.record(
+      user.email,
+      'session_revoked',
+      requestMeta(request),
+    );
+    return result;
+  }
+
+  // ---- security activity ("Riwayat Keamanan") -----------------------------
+
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('activity')
+  listActivity(
+    @CurrentServiceUser() user: ServiceUser,
+    @Query('limit') limit?: string,
+  ) {
+    const parsed = Number(limit);
+    return this.activity.list(
+      user.email,
+      Number.isInteger(parsed) && parsed > 0 ? parsed : 20,
+    );
   }
 
   // ---- settings & preferences -------------------------------------------
@@ -134,8 +177,14 @@ export class UserAccountController {
   verifyOtp(
     @CurrentServiceUser() user: ServiceUser,
     @Body() dto: VerifyOtpDto,
+    @Req() request: Request,
   ) {
-    return this.mfa.verifyOtp(user.sid, user.email, dto.code);
+    return this.mfa.verifyOtp(
+      user.sid,
+      user.email,
+      dto.code,
+      requestMeta(request),
+    );
   }
 
   // ---- MFA: passkeys -------------------------------------------------------
@@ -153,11 +202,13 @@ export class UserAccountController {
   passkeyAuthenticationVerify(
     @CurrentServiceUser() user: ServiceUser,
     @Body() dto: WebAuthnResponseDto,
+    @Req() request: Request,
   ) {
     return this.mfa.passkeyAuthenticationVerify(
       user.sid,
       user.email,
       dto.response,
+      requestMeta(request),
     );
   }
 
@@ -172,12 +223,14 @@ export class UserAccountController {
   passkeyRegistrationVerify(
     @CurrentServiceUser() user: ServiceUser,
     @Body() dto: WebAuthnResponseDto,
+    @Req() request: Request,
   ) {
     return this.mfa.passkeyRegistrationVerify(
       user.sid,
       user.email,
       dto.response,
       dto.deviceName,
+      requestMeta(request),
     );
   }
 
@@ -186,8 +239,60 @@ export class UserAccountController {
   deletePasskey(
     @CurrentServiceUser() user: ServiceUser,
     @Param('id') id: string,
+    @Req() request: Request,
   ) {
-    return this.mfa.deletePasskey(user.sid, user.email, id);
+    return this.mfa.deletePasskey(
+      user.sid,
+      user.email,
+      id,
+      requestMeta(request),
+    );
+  }
+
+  // ---- MFA: authenticator app (TOTP) --------------------------------------
+
+  @Throttle({ default: { limit: 10, ttl: 5 * 60_000 } })
+  @Post('mfa/totp/setup')
+  totpSetup(@CurrentServiceUser() user: ServiceUser) {
+    return this.mfa.totpSetup(user.sid, user.email);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 5 * 60_000 } })
+  @Post('mfa/totp/confirm')
+  totpConfirm(
+    @CurrentServiceUser() user: ServiceUser,
+    @Body() dto: ConfirmTotpDto,
+    @Req() request: Request,
+  ) {
+    return this.mfa.totpConfirm(
+      user.sid,
+      user.email,
+      dto.secret,
+      dto.code,
+      requestMeta(request),
+    );
+  }
+
+  @Throttle({ default: { limit: 80, ttl: 5 * 60_000 } })
+  @SessionPolicy('any')
+  @Post('mfa/totp/verify')
+  verifyTotpCode(
+    @CurrentServiceUser() user: ServiceUser,
+    @Body() dto: VerifyOtpDto,
+    @Req() request: Request,
+  ) {
+    return this.mfa.verifyTotpCode(
+      user.sid,
+      user.email,
+      dto.code,
+      requestMeta(request),
+    );
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Delete('mfa/totp')
+  totpReset(@CurrentServiceUser() user: ServiceUser, @Req() request: Request) {
+    return this.mfa.totpReset(user.sid, user.email, requestMeta(request));
   }
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
@@ -195,8 +300,14 @@ export class UserAccountController {
   setMfaMethod(
     @CurrentServiceUser() user: ServiceUser,
     @Body() dto: SetMfaMethodDto,
+    @Req() request: Request,
   ) {
-    return this.mfa.setMethod(user.sid, user.email, dto.method);
+    return this.mfa.setMethod(
+      user.sid,
+      user.email,
+      dto.method,
+      requestMeta(request),
+    );
   }
 
   // ---- account deletion -------------------------------------
@@ -206,14 +317,22 @@ export class UserAccountController {
   requestDeletion(
     @CurrentServiceUser() user: ServiceUser,
     @Body() dto: RequestAccountDeletionDto,
+    @Req() request: Request,
   ) {
-    return this.settings.requestDeletion(user.email, dto.reason);
+    return this.settings.requestDeletion(
+      user.email,
+      dto.reason,
+      requestMeta(request),
+    );
   }
 
   @Throttle({ default: { limit: 10, ttl: 60 * 60_000 } })
   @Delete('deletion-request')
-  cancelDeletion(@CurrentServiceUser() user: ServiceUser) {
-    return this.settings.cancelDeletion(user.email);
+  cancelDeletion(
+    @CurrentServiceUser() user: ServiceUser,
+    @Req() request: Request,
+  ) {
+    return this.settings.cancelDeletion(user.email, requestMeta(request));
   }
 }
 

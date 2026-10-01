@@ -20,6 +20,9 @@ import type {
   RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 import { createHash, createHmac, randomInt, timingSafeEqual } from 'crypto';
+import QRCode from 'qrcode';
+import { decryptSecret, encryptSecret } from '../common/secret-crypto';
+import { generateTotpSecret, totpUri, verifyTotp } from '../common/totp';
 import { PrismaService } from '../prisma/prisma.service';
 import { UserAccountMailer } from '../user-account/user-account-mailer';
 import {
@@ -30,6 +33,9 @@ import {
   OTP_RESEND_COOLDOWN_MS,
   OTP_TTL_MS,
   STEP_UP_MS,
+  TOTP_ISSUER,
+  TOTP_SECRET_PURPOSE,
+  TOTP_WINDOW_STEPS,
   WEBAUTHN_CHALLENGE_TTL_MS,
   type MfaMethod,
 } from '../user-account/user-account.constants';
@@ -181,11 +187,15 @@ export class AdminMfaService {
   // ---- state ------------------------------------------------------------
 
   async getState(adminId: string) {
-    const [method, passkeys] = await Promise.all([
+    const [method, passkeys, admin] = await Promise.all([
       getAdminMfaMethod(this.prisma, adminId),
       this.prisma.adminPasskey.findMany({
         where: { adminId },
         orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.adminUser.findUnique({
+        where: { id: adminId },
+        select: { totpSecret: true },
       }),
     ]);
     const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
@@ -198,6 +208,7 @@ export class AdminMfaService {
         createdAt: passkey.createdAt,
         lastUsedAt: passkey.lastUsedAt,
       })),
+      totpEnabled: admin?.totpSecret != null,
     };
   }
 
@@ -560,6 +571,164 @@ export class AdminMfaService {
     return this.getState(adminId);
   }
 
+  // ---- TOTP: "Aplikasi Authenticator" ------------------------------------
+
+  /** A fresh secret + QR code to scan. Not persisted yet — totpConfirm is
+   * what proves the device actually scanned it (a valid code for it). */
+  async totpSetup(sid: string | undefined, adminId: string) {
+    const session = await this.requireActiveSession(sid, adminId);
+    if ((await getAdminMfaMethod(this.prisma, adminId)) !== 'none') {
+      this.requireStepUp(session);
+    }
+
+    const admin = await this.prisma.adminUser.findUniqueOrThrow({
+      where: { id: adminId },
+    });
+    const secret = generateTotpSecret();
+    const otpauthUri = totpUri(secret, admin.username, TOTP_ISSUER);
+    const qrDataUrl = await QRCode.toDataURL(otpauthUri, {
+      errorCorrectionLevel: 'M',
+      margin: 1,
+      width: 240,
+    });
+    return { secret, otpauthUri, qrDataUrl };
+  }
+
+  async totpConfirm(
+    sid: string | undefined,
+    adminId: string,
+    secret: string,
+    code: string,
+    meta: RequestMeta,
+  ) {
+    const session = await this.requireActiveSession(sid, adminId);
+    if ((await getAdminMfaMethod(this.prisma, adminId)) !== 'none') {
+      this.requireStepUp(session);
+    }
+
+    const matchedStep = verifyTotp(secret, code, { window: TOTP_WINDOW_STEPS });
+    if (matchedStep === null) {
+      throw new BadRequestException('Incorrect or expired code.');
+    }
+
+    await this.prisma.adminUser.update({
+      where: { id: adminId },
+      data: {
+        totpSecret: encryptSecret(secret, TOTP_SECRET_PURPOSE),
+        totpLastUsedStep: matchedStep,
+      },
+    });
+    await this.activity.record(adminId, 'totp_enabled', meta);
+    return this.getState(adminId);
+  }
+
+  /** Clears the stored secret so the account can be re-enrolled (lost
+   * device). Refused while totp is the active method — switch away first,
+   * same as the last-passkey rule above. */
+  async totpReset(sid: string | undefined, adminId: string, meta: RequestMeta) {
+    const session = await this.requireActiveSession(sid, adminId);
+    const current = await getAdminMfaMethod(this.prisma, adminId);
+    if (current === 'totp') {
+      throw new BadRequestException(
+        'Switch method or turn MFA off before resetting the authenticator app.',
+      );
+    }
+    if (current !== 'none') this.requireStepUp(session);
+
+    const result = await this.prisma.adminUser.updateMany({
+      where: { id: adminId, totpSecret: { not: null } },
+      data: { totpSecret: null, totpLastUsedStep: null },
+    });
+    if (result.count === 0) {
+      throw new NotFoundException('Authenticator app is not set up.');
+    }
+    await this.activity.record(adminId, 'totp_reset', meta);
+    return this.getState(adminId);
+  }
+
+  /** The login/step-up check — parallel to verifyOtp, but there is nothing
+   * to "send": the code is already on the device. */
+  async verifyTotpCode(
+    sid: string | undefined,
+    adminId: string,
+    code: string,
+    meta: RequestMeta,
+  ) {
+    const { session, purpose } = await this.requireVerifiableSession(
+      sid,
+      adminId,
+    );
+    await this.requireMethod(adminId, 'totp');
+
+    // Count before comparing, atomically: a 6-digit code is only a
+    // 1-in-a-million guess, small enough that unlimited guessing matters.
+    const { otpAttempts } = await this.prisma.adminSession.update({
+      where: { id: session.id },
+      data: { otpAttempts: { increment: 1 } },
+      select: { otpAttempts: true },
+    });
+    if (otpAttempts > OTP_MAX_ATTEMPTS) {
+      throw tooManyRequests('Too many attempts. Sign in again.');
+    }
+
+    const admin = await this.prisma.adminUser.findUnique({
+      where: { id: adminId },
+    });
+    const secret = admin?.totpSecret
+      ? decryptSecret(admin.totpSecret, TOTP_SECRET_PURPOSE)
+      : null;
+    const matchedStep = secret
+      ? verifyTotp(secret, code, { window: TOTP_WINDOW_STEPS })
+      : null;
+
+    if (matchedStep === null) {
+      await this.activity.record(
+        adminId,
+        'mfa_failed',
+        meta,
+        'Authenticator App',
+      );
+      throw new BadRequestException(
+        `Incorrect code. Attempts left: ${OTP_MAX_ATTEMPTS - otpAttempts}.`,
+      );
+    }
+
+    // Atomically claim this time-step, so the same code can't be replayed —
+    // by this session or a concurrent one — within its own validity window.
+    const claimed = await this.prisma.adminUser.updateMany({
+      where: {
+        id: adminId,
+        OR: [
+          { totpLastUsedStep: null },
+          { totpLastUsedStep: { lt: matchedStep } },
+        ],
+      },
+      data: { totpLastUsedStep: matchedStep },
+    });
+    if (claimed.count === 0) {
+      await this.activity.record(
+        adminId,
+        'mfa_failed',
+        meta,
+        'Authenticator App (replay)',
+      );
+      throw new BadRequestException(
+        'This code was already used. Wait for the next one.',
+      );
+    }
+
+    await this.markVerified(session, purpose);
+    if (purpose === 'login') {
+      await this.activity.record(
+        adminId,
+        'login_success',
+        meta,
+        'Authenticator App',
+      );
+    }
+    return { purpose };
+  }
+
   // ---- method selection ---------------------------------------------------
 
   async setMethod(
@@ -583,6 +752,15 @@ export class AdminMfaService {
       });
       if (count === 0) {
         throw new BadRequestException('Register a passkey first.');
+      }
+    }
+    if (method === 'totp') {
+      const admin = await this.prisma.adminUser.findUnique({
+        where: { id: adminId },
+        select: { totpSecret: true },
+      });
+      if (!admin?.totpSecret) {
+        throw new BadRequestException('Set up the authenticator app first.');
       }
     }
 

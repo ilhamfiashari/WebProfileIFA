@@ -6,10 +6,12 @@ import { mkdtempSync, rmSync } from 'fs';
 import { SignJWT } from 'jose';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import { currentTotpCode } from '../common/totp';
 import type { PrismaService } from '../prisma/prisma.service';
 import { describeUserAgent } from './user-agent';
 import { ActiveSessionGuard, SessionPolicy } from './active-session.guard';
 import { UserAccountMailer } from './user-account-mailer';
+import { UserActivityService } from './user-activity.service';
 import { UserMfaService } from './user-mfa.service';
 import {
   SERVICE_TOKEN_AUDIENCE,
@@ -18,6 +20,7 @@ import {
 } from './user-service.guard';
 import { UserSessionsService } from './user-sessions.service';
 import { UserSettingsService } from './user-settings.service';
+import { OTP_MAX_ATTEMPTS } from './user-account.constants';
 
 // Real SQLite + the real migrations: the guarantees worth testing here
 // (atomic attempt counting, single-use challenges, per-email scoping) live in
@@ -32,6 +35,7 @@ describe('user-account', () => {
   let sessions: UserSessionsService;
   let mfa: UserMfaService;
   let settings: UserSettingsService;
+  let activity: UserActivityService;
   let sentCodes: { to: string; code: string; purpose: string }[];
   const mailer = {
     sendVerificationCode: jest.fn(),
@@ -42,6 +46,9 @@ describe('user-account', () => {
     process.env.INTERNAL_API_SECRET = SECRET;
     process.env.ADMIN_EMAIL = 'owner@example.com';
     process.env.FRONTEND_URL = 'http://localhost:3001';
+    // encryptSecret/decryptSecret (the TOTP secret column) derive their key
+    // from this.
+    process.env.JWT_SECRET = 'jwt-secret-for-tests';
     workDir = mkdtempSync(join(tmpdir(), 'user-account-spec-'));
     const url = `file:${join(workDir, 'test.db')}`;
     execFileSync('npx', ['prisma', 'migrate', 'deploy'], {
@@ -69,6 +76,7 @@ describe('user-account', () => {
       'userSession',
       'userPasskey',
       'userSecuritySetting',
+      'userSecurityEvent',
       'accountDeletionRequest',
       'thesisStudent',
     ] as const) {
@@ -78,16 +86,19 @@ describe('user-account', () => {
     }
     const db = prisma as unknown as PrismaService;
     sessions = new UserSessionsService(db);
+    activity = new UserActivityService(db);
     mfa = new UserMfaService(
       db,
       sessions,
       mailer as unknown as UserAccountMailer,
+      activity,
     );
     settings = new UserSettingsService(
       db,
       mfa,
       sessions,
       mailer as unknown as UserAccountMailer,
+      activity,
     );
   });
 
@@ -828,6 +839,282 @@ describe('user-account', () => {
       expect(
         (await settings.getSettings(ALICE, undefined)).deletionRequest,
       ).toBeNull();
+    });
+  });
+
+  describe('Riwayat Keamanan (UserActivityService)', () => {
+    const CHROME_MAC =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
+    const FIREFOX_WIN =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0';
+
+    it('records a login for a no-MFA session and flags its first device as new', async () => {
+      await sessions.createSession(ALICE, {
+        userAgent: CHROME_MAC,
+        ipAddress: '1.2.3.4',
+      });
+      await activity.record(
+        ALICE,
+        'login_success',
+        { userAgent: CHROME_MAC },
+        'Google',
+      );
+
+      const [event] = await activity.list(ALICE);
+      expect(event).toMatchObject({
+        type: 'login_success',
+        detail: 'Google',
+        browser: 'Chrome',
+        os: 'macOS',
+        newDevice: true,
+      });
+    });
+
+    it('does not flag a second login from an already-seen device as new', async () => {
+      await activity.record(
+        ALICE,
+        'login_success',
+        { userAgent: CHROME_MAC },
+        'Google',
+      );
+      await activity.record(
+        ALICE,
+        'login_success',
+        { userAgent: CHROME_MAC },
+        'Google',
+      );
+
+      const events = await activity.list(ALICE);
+      expect(events.map((event) => event.newDevice)).toEqual([false, true]);
+    });
+
+    it('flags a login from a different browser/OS as a new device', async () => {
+      await activity.record(
+        ALICE,
+        'login_success',
+        { userAgent: CHROME_MAC },
+        'Google',
+      );
+      await activity.record(
+        ALICE,
+        'login_success',
+        { userAgent: FIREFOX_WIN },
+        'Google',
+      );
+
+      const events = await activity.list(ALICE);
+      expect(
+        events.map((event) => ({ os: event.os, newDevice: event.newDevice })),
+      ).toEqual([
+        { os: 'Windows', newDevice: true },
+        { os: 'macOS', newDevice: true },
+      ]);
+    });
+
+    it('scopes events to one email', async () => {
+      await activity.record(ALICE, 'login_success', {}, 'Google');
+      await activity.record(BOB, 'login_success', {}, 'Google');
+      expect(await activity.list(ALICE)).toHaveLength(1);
+    });
+
+    it('records a failed OTP guess and the eventual successful login', async () => {
+      await enableOtp(ALICE);
+      const created = await sessions.createSession(ALICE, {});
+      await mfa.sendOtp(created.sessionId, ALICE);
+      await expect(
+        mfa.verifyOtp(created.sessionId, ALICE, '000000'),
+      ).rejects.toThrow('Kode salah');
+      await mfa.verifyOtp(created.sessionId, ALICE, sentCodes.at(-1)!.code);
+
+      const events = await activity.list(ALICE);
+      expect(events.map((event) => [event.type, event.detail])).toEqual([
+        ['login_success', 'Email OTP'],
+        ['mfa_failed', 'Email OTP'],
+      ]);
+    });
+
+    it('records a method change and a revoked session', async () => {
+      const created = await sessions.createSession(ALICE, {});
+      await mfa.setMethod(created.sessionId, ALICE, 'email_otp');
+      await sessions.revoke(ALICE, created.sessionId);
+      await activity.record(ALICE, 'session_revoked', {});
+
+      const types = (await activity.list(ALICE)).map((event) => event.type);
+      expect(types).toEqual(['session_revoked', 'mfa_method_changed']);
+    });
+
+    it('records account deletion requests and cancellations', async () => {
+      await prisma.thesisStudent.create({
+        data: { nim: '12345', email: ALICE, name: 'Alice' },
+      });
+      await settings.requestDeletion(ALICE, 'pindah kampus');
+      await settings.cancelDeletion(ALICE);
+
+      const types = (await activity.list(ALICE)).map((event) => event.type);
+      expect(types).toEqual(['deletion_cancelled', 'deletion_requested']);
+    });
+  });
+
+  describe('TOTP ("Aplikasi Authenticator")', () => {
+    async function thisSession(id: string) {
+      return prisma.userSession.findUniqueOrThrow({ where: { id } });
+    }
+
+    /** setup -> confirm with the code it would show right now -> totp
+     * selected as the active method. Returns the secret (so a test can
+     * compute further codes) and the now-active session id. */
+    async function enrollTotp(email: string) {
+      const created = await sessions.createSession(email, {});
+      const { secret } = await mfa.totpSetup(created.sessionId, email);
+      // Confirms with the *previous* step's code (still within the ±1-step
+      // window `totpConfirm` itself checks) so it claims that earlier step,
+      // not "now" — leaving the code a test generates for "now" free to use,
+      // the same way a real login happens some time after enrolling.
+      await mfa.totpConfirm(
+        created.sessionId,
+        email,
+        secret,
+        currentTotpCode(secret, Date.now() - 30_000),
+      );
+      await mfa.setMethod(created.sessionId, email, 'totp');
+      return { secret, sid: created.sessionId };
+    }
+
+    it('setup returns a secret, an otpauth URI and a scannable QR — not yet enrolled', async () => {
+      const created = await sessions.createSession(ALICE, {});
+      const { secret, otpauthUri, qrDataUrl } = await mfa.totpSetup(
+        created.sessionId,
+        ALICE,
+      );
+      expect(secret).toMatch(/^[A-Z2-7]{32}$/);
+      expect(otpauthUri).toContain(encodeURIComponent(ALICE));
+      expect(otpauthUri).toContain(`secret=${secret}`);
+      expect(qrDataUrl).toMatch(/^data:image\/png;base64,/);
+      expect((await mfa.getState(ALICE)).totpEnabled).toBe(false);
+    });
+
+    it('refuses to confirm the wrong code, and nothing is enrolled', async () => {
+      const created = await sessions.createSession(ALICE, {});
+      const { secret } = await mfa.totpSetup(created.sessionId, ALICE);
+      await expect(
+        mfa.totpConfirm(created.sessionId, ALICE, secret, '000000'),
+      ).rejects.toThrow('salah');
+      expect((await mfa.getState(ALICE)).totpEnabled).toBe(false);
+    });
+
+    it('confirm enrols the account and lets it become the active method', async () => {
+      await enrollTotp(ALICE);
+      const state = await mfa.getState(ALICE);
+      expect(state.totpEnabled).toBe(true);
+      expect(state.method).toBe('totp');
+    });
+
+    it('logs in with a valid code from the enrolled device', async () => {
+      const { secret } = await enrollTotp(ALICE);
+      const created = await sessions.createSession(ALICE, {});
+      expect(
+        sessions.classify(await thisSession(created.sessionId), ALICE),
+      ).toBe('mfa_pending');
+
+      await mfa.verifyTotpCode(
+        created.sessionId,
+        ALICE,
+        currentTotpCode(secret),
+      );
+      expect(
+        sessions.classify(await thisSession(created.sessionId), ALICE),
+      ).toBe('active');
+    });
+
+    it('refuses a code that was already used (replay)', async () => {
+      const { secret } = await enrollTotp(ALICE);
+      const code = currentTotpCode(secret);
+      const first = await sessions.createSession(ALICE, {});
+      await mfa.verifyTotpCode(first.sessionId, ALICE, code);
+
+      const second = await sessions.createSession(ALICE, {});
+      await expect(
+        mfa.verifyTotpCode(second.sessionId, ALICE, code),
+      ).rejects.toThrow('sudah dipakai');
+    });
+
+    it('refuses a wrong code and records the failure', async () => {
+      await enrollTotp(ALICE);
+      const created = await sessions.createSession(ALICE, {});
+      await expect(
+        mfa.verifyTotpCode(created.sessionId, ALICE, '000000'),
+      ).rejects.toThrow('Kode salah');
+      const events = await activity.list(ALICE);
+      expect(events[0]).toMatchObject({
+        type: 'mfa_failed',
+        detail: 'Authenticator App',
+      });
+    });
+
+    it('locks the session out after too many wrong guesses', async () => {
+      await enrollTotp(ALICE);
+      const created = await sessions.createSession(ALICE, {});
+      for (let i = 0; i < OTP_MAX_ATTEMPTS; i++) {
+        await expect(
+          mfa.verifyTotpCode(created.sessionId, ALICE, '000000'),
+        ).rejects.toThrow();
+      }
+      await expect(
+        mfa.verifyTotpCode(created.sessionId, ALICE, '000000'),
+      ).rejects.toThrow('Terlalu banyak percobaan');
+    });
+
+    it('refuses setMethod("totp") until an authenticator is enrolled', async () => {
+      const created = await sessions.createSession(ALICE, {});
+      await expect(
+        mfa.setMethod(created.sessionId, ALICE, 'totp'),
+      ).rejects.toThrow('Atur aplikasi authenticator');
+    });
+
+    it('refuses reset while totp is the active method', async () => {
+      const { sid } = await enrollTotp(ALICE);
+      await expect(mfa.totpReset(sid, ALICE)).rejects.toThrow(
+        'Pilih metode lain',
+      );
+      expect((await mfa.getState(ALICE)).totpEnabled).toBe(true);
+    });
+
+    it('allows reset after switching away, and the old code stops working', async () => {
+      const { secret, sid } = await enrollTotp(ALICE);
+      // setMethod('none') is leaving an enabled method, so it needs a fresh
+      // verification first — exactly like turning off email OTP or passkey.
+      await mfa.verifyTotpCode(sid, ALICE, currentTotpCode(secret));
+      await mfa.setMethod(sid, ALICE, 'none');
+      await mfa.totpReset(sid, ALICE);
+      expect((await mfa.getState(ALICE)).totpEnabled).toBe(false);
+
+      // Re-enabling now needs a fresh enrolment, not the old secret.
+      await expect(mfa.setMethod(sid, ALICE, 'totp')).rejects.toThrow(
+        'Atur aplikasi authenticator',
+      );
+      // And since the account's method is back to "none", even a (still
+      // mathematically valid) code from the old secret is refused outright.
+      const freshLogin = await sessions.createSession(ALICE, {});
+      await expect(
+        mfa.verifyTotpCode(
+          freshLogin.sessionId,
+          ALICE,
+          currentTotpCode(secret),
+        ),
+      ).rejects.toThrow('tidak aktif');
+    });
+
+    it("keeps accounts isolated: one email's code does not verify another's", async () => {
+      const alice = await enrollTotp(ALICE);
+      await enrollTotp(BOB);
+      const bobLogin = await sessions.createSession(BOB, {});
+      await expect(
+        mfa.verifyTotpCode(
+          bobLogin.sessionId,
+          BOB,
+          currentTotpCode(alice.secret),
+        ),
+      ).rejects.toThrow('Kode salah');
     });
   });
 
