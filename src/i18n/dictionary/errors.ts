@@ -12,4 +12,5 @@ export const ERRORS: Record<string, string> = {
   "Kembali ke Dashboard": "Back to Dashboard",
   "Kembali ke Panel Admin": "Back to Admin Panel",
   "Kode referensi": "Reference code",
+  Bahasa: "Language",
 };

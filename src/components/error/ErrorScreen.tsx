@@ -1,59 +1,185 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import {
+  Check,
+  Laptop,
+  Moon,
+  Music,
+  Palette as PaletteIcon,
+  Scroll,
+  Sparkles,
+  SunMedium,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { useT } from "@/i18n/client";
-import { msg } from "@/i18n/translate";
+import {
+  LOCALES,
+  LOCALE_COOKIE,
+  LOCALE_COOKIE_MAX_AGE,
+  LOCALE_LABELS,
+  type Locale,
+} from "@/i18n/config";
+import { detectLocale } from "@/i18n/detect";
+import { createT } from "@/i18n/translate";
+import { backTarget } from "@/lib/navigationTrail";
 
 // Rendered from not-found.tsx, error.tsx and global-error.tsx — some of which
-// sit outside every route group, where no app CSS is guaranteed to be loaded.
-// Styling is therefore self-contained (one <style> block, no Tailwind classes)
-// and follows the visitor's theme: the `dark` class next-themes puts on <html>,
-// or the OS preference when no theme has been chosen.
+// sit outside every route group (or even the root layout), where no app CSS or
+// provider is guaranteed. So this screen is self-contained: it paints the full
+// viewport itself, reads the visitor's saved theme ("theme" in localStorage,
+// the same key the app's ThemeProvider uses) and language (the "lang" cookie),
+// and offers its own switches for both.
+
+type Kind = "notFound" | "serverError";
 
 type Props = {
-  code: string;
-  title: string;
-  description: string;
+  kind: Kind;
+  /** Known on the server for not-found; otherwise detected on mount. */
+  initialLocale?: Locale;
   /** Renders a "Try again" button wired to the error boundary's reset(). */
   onRetry?: () => void;
   /** Error reference (Next's digest), shown so a report can be traced in logs. */
   reference?: string;
 };
 
-function homeFor(pathname: string | null): { href: string; label: string } {
-  if (pathname?.startsWith("/admin-ifa")) {
-    return { href: "/admin-ifa", label: msg("Kembali ke Panel Admin") };
-  }
-  if (pathname?.startsWith("/dashboard-mahasiswa")) {
-    return { href: "/dashboard-mahasiswa", label: msg("Kembali ke Dashboard") };
-  }
-  return { href: "/", label: msg("Kembali ke Beranda") };
-}
+const THEME_KEY = "theme";
+const THEMES = [
+  "light",
+  "dark",
+  "retro",
+  "cyberpunk",
+  "paper",
+  "aurora",
+  "synthwave",
+] as const;
+type Theme = (typeof THEMES)[number];
+const DARK_THEMES = new Set<Theme>([
+  "dark",
+  "cyberpunk",
+  "aurora",
+  "synthwave",
+]);
 
-const STYLES = `
-.err-screen{
-  --err-bg:#f8f9fc;--err-fg:#0f172a;--err-muted:#5b6478;--err-border:#dfe3ec;
-  --err-card:#ffffff;--err-accent:#3b5bf5;--err-accent-fg:#ffffff;--err-track:#e3e7f4;
-  min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px;
-  background:var(--err-bg);color:var(--err-fg);box-sizing:border-box;
-  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-}
-html.dark .err-screen{
-  --err-bg:#0b1020;--err-fg:#f1f4fb;--err-muted:#9aa4bd;--err-border:#27304a;
-  --err-card:#121935;--err-accent:#6f8bff;--err-accent-fg:#0b1020;--err-track:#222b4a;
-}
-@media (prefers-color-scheme:dark){
-  html:not(.light):not(.dark) .err-screen{
-    --err-bg:#0b1020;--err-fg:#f1f4fb;--err-muted:#9aa4bd;--err-border:#27304a;
-    --err-card:#121935;--err-accent:#6f8bff;--err-accent-fg:#0b1020;--err-track:#222b4a;
-  }
-}
+type Palette = {
+  bg: string;
+  fg: string;
+  muted: string;
+  border: string;
+  card: string;
+  accent: string;
+  accentFg: string;
+};
+
+// Mirrors the theme tokens in (public)/public.css.
+const PALETTES: Record<Theme, Palette> = {
+  light: {
+    bg: "#f8f9fc",
+    fg: "#0f172a",
+    muted: "#5b6478",
+    border: "#dfe3ec",
+    card: "#ffffff",
+    accent: "#3b5bf5",
+    accentFg: "#ffffff",
+  },
+  dark: {
+    bg: "#0b1020",
+    fg: "#f1f4fb",
+    muted: "#9aa4bd",
+    border: "#27304a",
+    card: "#121935",
+    accent: "#6f8bff",
+    accentFg: "#0b1020",
+  },
+  retro: {
+    bg: "hsl(39 70% 90%)",
+    fg: "hsl(20 80% 20%)",
+    muted: "hsl(20 40% 30%)",
+    border: "hsl(20 40% 70%)",
+    card: "hsl(39 60% 85%)",
+    accent: "hsl(20 80% 50%)",
+    accentFg: "hsl(39 100% 97%)",
+  },
+  cyberpunk: {
+    bg: "hsl(235 85% 8%)",
+    fg: "hsl(180 100% 75%)",
+    muted: "hsl(180 70% 55%)",
+    border: "hsl(326 100% 60%)",
+    card: "hsl(235 80% 12%)",
+    accent: "hsl(326 100% 60%)",
+    accentFg: "hsl(235 100% 98%)",
+  },
+  paper: {
+    bg: "hsl(40 30% 95%)",
+    fg: "hsl(25 50% 20%)",
+    muted: "hsl(25 30% 40%)",
+    border: "hsl(25 30% 80%)",
+    card: "hsl(35 25% 92%)",
+    accent: "hsl(25 95% 40%)",
+    accentFg: "hsl(40 30% 98%)",
+  },
+  aurora: {
+    bg: "hsl(220 40% 10%)",
+    fg: "hsl(160 100% 90%)",
+    muted: "hsl(160 70% 70%)",
+    border: "hsl(280 80% 60%)",
+    card: "hsl(220 35% 15%)",
+    accent: "hsl(160 100% 50%)",
+    accentFg: "hsl(220 40% 10%)",
+  },
+  synthwave: {
+    bg: "hsl(260 15% 10%)",
+    fg: "hsl(330 100% 90%)",
+    muted: "hsl(330 70% 70%)",
+    border: "hsl(300 100% 60%)",
+    card: "hsl(260 15% 15%)",
+    accent: "hsl(300 100% 60%)",
+    accentFg: "hsl(260 15% 10%)",
+  },
+};
+
+const vars = (p: Palette, dark: boolean) =>
+  `--err-bg:${p.bg};--err-fg:${p.fg};--err-muted:${p.muted};--err-border:${p.border};--err-card:${p.card};--err-accent:${p.accent};--err-accent-fg:${p.accentFg};color-scheme:${dark ? "dark" : "light"};`;
+
+const NO_THEME_CLASS = THEMES.map((name) => `:not(.${name})`).join("");
+
+// The theme class on <html> wins; before one is applied (or when the visitor
+// follows the system) the OS preference decides.
+const THEME_CSS =
+  `html{${vars(PALETTES.light, false)}}` +
+  `@media (prefers-color-scheme:dark){html${NO_THEME_CLASS}{${vars(PALETTES.dark, true)}}}` +
+  THEMES.map(
+    (name) => `html.${name}{${vars(PALETTES[name], DARK_THEMES.has(name))}}`,
+  ).join("");
+
+const STYLES = `${THEME_CSS}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--err-bg)}
+.err-screen{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;
+  padding:72px 16px 24px;overflow:auto;background:var(--err-bg);color:var(--err-fg);box-sizing:border-box;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
 .err-screen *{box-sizing:border-box}
+.err-tools{position:fixed;top:16px;right:16px;z-index:1;display:flex;align-items:center;gap:8px}
+.err-seg{display:inline-flex;padding:2px;border:1px solid var(--err-border);border-radius:10px;background:var(--err-card)}
+.err-seg button{border:0;border-radius:8px;padding:6px 10px;font:inherit;font-size:12px;font-weight:700;letter-spacing:.04em;
+  background:transparent;color:var(--err-muted);cursor:pointer}
+.err-seg button[aria-pressed="true"]{background:var(--err-accent);color:var(--err-accent-fg)}
+.err-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;
+  border:1px solid var(--err-border);background:var(--err-card);color:var(--err-fg);cursor:pointer}
+.err-icon-btn:hover,.err-seg button:hover{filter:brightness(.97)}
+.err-icon-btn svg{width:18px;height:18px}
+.err-menu-wrap{position:relative}
+.err-menu{position:absolute;top:calc(100% + 8px);right:0;min-width:176px;padding:6px;border-radius:12px;
+  border:1px solid var(--err-border);background:var(--err-card);box-shadow:0 12px 32px rgba(0,0,0,.28);text-align:left}
+.err-menu-sep{height:1px;margin:6px 4px;background:var(--err-border)}
+.err-menu-item{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border:0;border-radius:8px;
+  background:transparent;color:var(--err-fg);font:inherit;font-size:14px;cursor:pointer;text-align:left}
+.err-menu-item:hover,.err-menu-item:focus-visible{background:color-mix(in srgb,var(--err-fg) 10%,transparent);outline:none}
+.err-menu-item svg{width:16px;height:16px;flex:none}
+.err-menu-item .err-menu-check{margin-left:auto;color:var(--err-accent)}
 .err-body{width:100%;max-width:520px;text-align:center}
 .err-code{margin:0;font-size:clamp(72px,18vw,120px);font-weight:800;line-height:1;letter-spacing:-0.04em}
-.err-bar{margin:14px auto 28px;width:112px;height:6px;border-radius:999px;background:var(--err-track);overflow:hidden}
+.err-bar{margin:14px auto 28px;width:112px;height:6px;border-radius:999px;background:color-mix(in srgb,var(--err-fg) 14%,transparent);overflow:hidden}
 .err-bar::after{content:"";display:block;width:42%;height:100%;border-radius:999px;background:var(--err-accent);animation:err-slide 2.4s ease-in-out infinite alternate}
 @keyframes err-slide{from{transform:translateX(0)}to{transform:translateX(138%)}}
 @media (prefers-reduced-motion:reduce){.err-bar::after{animation:none}}
@@ -63,13 +189,13 @@ html.dark .err-screen{
 .err-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;
   border-radius:10px;font:inherit;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer;
   border:1px solid var(--err-border);background:var(--err-card);color:var(--err-fg);
-  transition:transform .15s,box-shadow .15s,background .15s}
-.err-btn:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(15,23,42,.12)}
-.err-btn:focus-visible{outline:2px solid var(--err-accent);outline-offset:2px}
+  transition:transform .15s,box-shadow .15s}
+.err-btn:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(15,23,42,.14)}
+.err-btn:focus-visible,.err-icon-btn:focus-visible,.err-seg button:focus-visible{outline:2px solid var(--err-accent);outline-offset:2px}
 .err-btn--primary{background:var(--err-accent);border-color:var(--err-accent);color:var(--err-accent-fg)}
 .err-btn svg{width:18px;height:18px;flex:none}
 .err-ref{margin:28px 0 0;font-size:12px;color:var(--err-muted)}
-.err-ref code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;padding:2px 6px;border-radius:6px;background:var(--err-track)}
+.err-ref code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;padding:2px 6px;border-radius:6px;background:color-mix(in srgb,var(--err-fg) 12%,transparent)}
 `;
 
 const iconProps = {
@@ -82,14 +208,218 @@ const iconProps = {
   "aria-hidden": true,
 } as const;
 
-export default function ErrorScreen({ code, title, description, onRetry, reference }: Props) {
-  const t = useT();
-  const router = useRouter();
-  const home = homeFor(usePathname());
+function homeFor(pathname: string): { href: string; label: string } {
+  if (pathname.startsWith("/admin-ifa")) {
+    return { href: "/admin-ifa", label: "Kembali ke Panel Admin" };
+  }
+  if (pathname.startsWith("/dashboard-mahasiswa")) {
+    return { href: "/dashboard-mahasiswa", label: "Kembali ke Dashboard" };
+  }
+  return { href: "/", label: "Kembali ke Beranda" };
+}
+
+const isTheme = (value: unknown): value is Theme =>
+  THEMES.some((name) => name === value);
+
+function persistLocale(next: Locale) {
+  document.documentElement.lang = next;
+  document.cookie = `${LOCALE_COOKIE}=${next}; path=/; max-age=${LOCALE_COOKIE_MAX_AGE}; samesite=lax`;
+  // Best effort: also saves the choice on a signed-in student's account.
+  fetch("/api/locale", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ locale: next }),
+  }).catch(() => undefined);
+}
+
+type Choice = Theme | "system";
+
+// Same choices, order and icons as the site's own theme menu.
+const THEME_MENU: {
+  value: Choice;
+  label: string;
+  icon: LucideIcon;
+  separated?: boolean;
+}[] = [
+  { value: "light", label: "Light", icon: SunMedium },
+  { value: "dark", label: "Dark", icon: Moon },
+  { value: "retro", label: "Retro", icon: PaletteIcon, separated: true },
+  { value: "cyberpunk", label: "Cyberpunk", icon: Zap },
+  { value: "paper", label: "Paper", icon: Scroll },
+  { value: "aurora", label: "Aurora", icon: Sparkles },
+  { value: "synthwave", label: "Synthwave", icon: Music },
+  { value: "system", label: "System", icon: Laptop, separated: true },
+];
+
+/** Applies a choice the way the app's ThemeProvider does: a theme class on
+ * <html>, with "system" resolved to light or dark right now. */
+function applyChoice(choice: Choice) {
+  const theme: Theme =
+    choice === "system"
+      ? window.matchMedia("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "light"
+      : choice;
+  const root = document.documentElement;
+  root.classList.remove(...THEMES);
+  root.classList.add(theme);
+  root.style.colorScheme = DARK_THEMES.has(theme) ? "dark" : "light";
+}
+
+function saveChoice(choice: Choice) {
+  try {
+    window.localStorage.setItem(THEME_KEY, choice);
+  } catch {
+    // Not persisted, still applied for this view.
+  }
+}
+
+export default function ErrorScreen({
+  kind,
+  initialLocale,
+  onRetry,
+  reference,
+}: Props) {
+  const [locale, setLocale] = useState<Locale>(initialLocale ?? "id");
+  const [choice, setChoice] = useState<Choice>("system");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [location, setLocation] = useState({
+    path: "/",
+    back: null as string | null,
+  });
+  const t = useMemo(() => createT(locale), [locale]);
+
+  useLayoutEffect(() => {
+    if (!initialLocale) setLocale(detectLocale());
+
+    // A saved theme is applied here because outside the route groups no
+    // ThemeProvider exists to do it; "system"/unset is left to the CSS.
+    let stored: string | null = null;
+    try {
+      stored = window.localStorage.getItem(THEME_KEY);
+    } catch {
+      // Storage blocked — fall through to the system theme.
+    }
+    const saved: Choice = isTheme(stored) ? stored : "system";
+    applyChoice(saved);
+    setChoice(saved);
+
+    const path = window.location.pathname;
+    setLocation({ path, back: backTarget(path + window.location.search) });
+  }, [initialLocale]);
+
+  const chooseLocale = (next: Locale) => {
+    if (next === locale) return;
+    setLocale(next);
+    persistLocale(next);
+  };
+
+  const chooseTheme = (next: Choice) => {
+    saveChoice(next);
+    applyChoice(next);
+    setChoice(next);
+    setMenuOpen(false);
+  };
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key !== "Escape") return;
+      if (
+        event instanceof MouseEvent &&
+        menuRef.current?.contains(event.target as Node)
+      )
+        return;
+      setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [menuOpen]);
+
+  const ActiveIcon =
+    THEME_MENU.find((item) => item.value === choice)?.icon ?? Laptop;
+  const home = homeFor(location.path);
+  const code = kind === "notFound" ? "404" : "500";
+  const title =
+    kind === "notFound" ? t("Halaman Tidak Ditemukan") : t("Terjadi Kesalahan");
+  const description =
+    kind === "notFound"
+      ? t(
+          "Maaf, halaman yang Anda cari tidak tersedia atau mungkin telah dipindahkan. Silakan periksa kembali alamat URL atau kembali ke halaman utama.",
+        )
+      : t(
+          "Maaf, terjadi kendala saat memuat halaman ini. Silakan coba lagi beberapa saat lagi. Jika masalah berlanjut, hubungi admin dan sertakan kode referensi di bawah.",
+        );
+
+  const homeIcon = (
+    <svg {...iconProps}>
+      <path d="M3 10.5 12 3l9 7.5" />
+      <path d="M5 9.5V21h14V9.5" />
+    </svg>
+  );
 
   return (
     <main className="err-screen">
       <style>{STYLES}</style>
+
+      <div className="err-tools">
+        <div className="err-seg" role="group" aria-label={t("Bahasa")}>
+          {LOCALES.map((code) => (
+            <button
+              key={code}
+              type="button"
+              aria-pressed={locale === code}
+              title={LOCALE_LABELS[code]}
+              onClick={() => chooseLocale(code)}
+            >
+              {code.toUpperCase()}
+            </button>
+          ))}
+        </div>
+        <div className="err-menu-wrap" ref={menuRef}>
+          <button
+            type="button"
+            className="err-icon-btn"
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            aria-label={t("Toggle theme")}
+            title={t("Toggle theme")}
+          >
+            <ActiveIcon aria-hidden="true" />
+          </button>
+          {menuOpen && (
+            <div className="err-menu" role="menu">
+              {THEME_MENU.map(({ value, label, icon: Icon, separated }) => (
+                <div key={value} role="none">
+                  {separated && (
+                    <div className="err-menu-sep" role="separator" />
+                  )}
+                  <button
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={choice === value}
+                    className="err-menu-item"
+                    onClick={() => chooseTheme(value)}
+                  >
+                    <Icon aria-hidden="true" />
+                    <span>{t(label)}</span>
+                    {choice === value && (
+                      <Check className="err-menu-check" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
       <div className="err-body" role="alert">
         <p className="err-code" aria-label={`Error ${code}`}>
           {code}
@@ -100,7 +430,11 @@ export default function ErrorScreen({ code, title, description, onRetry, referen
 
         <div className="err-actions">
           {onRetry ? (
-            <button type="button" className="err-btn err-btn--primary" onClick={onRetry}>
+            <button
+              type="button"
+              className="err-btn err-btn--primary"
+              onClick={onRetry}
+            >
               <svg {...iconProps}>
                 <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
                 <path d="M21 3v5h-5" />
@@ -108,26 +442,26 @@ export default function ErrorScreen({ code, title, description, onRetry, referen
               {t("Coba Lagi")}
             </button>
           ) : (
-            <Link href={home.href} className="err-btn err-btn--primary">
-              <svg {...iconProps}>
-                <path d="M3 10.5 12 3l9 7.5" />
-                <path d="M5 9.5V21h14V9.5" />
-              </svg>
+            // A full navigation (not client-side routing): error boundaries can
+            // sit above the router, and it also clears any broken client state.
+            <a href={home.href} className="err-btn err-btn--primary">
+              {homeIcon}
               {t(home.label)}
-            </Link>
+            </a>
           )}
-          {onRetry ? (
-            <Link href={home.href} className="err-btn">
+          {onRetry && (
+            <a href={home.href} className="err-btn">
               {t(home.label)}
-            </Link>
-          ) : (
-            <button type="button" className="err-btn" onClick={() => router.back()}>
+            </a>
+          )}
+          {location.back && (
+            <a href={location.back} className="err-btn">
               <svg {...iconProps}>
                 <path d="M19 12H5" />
                 <path d="m12 19-7-7 7-7" />
               </svg>
               {t("Halaman Sebelumnya")}
-            </button>
+            </a>
           )}
         </div>
 

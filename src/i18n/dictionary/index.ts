@@ -16,6 +16,7 @@ import { MESSAGES } from "./messages";
 import { PANDUAN } from "./panduan";
 import { PENGATURAN } from "./pengaturan";
 import { PERWALIAN } from "./perwalian";
+import { POST_FORM } from "./post-form";
 import { PLAGIARISME } from "./plagiarisme";
 import { PROFIL } from "./profil";
 import { PUBLIC_EN } from "./public";
@@ -50,6 +51,7 @@ export const EN: Record<string, string> = {
   ...CHATBOT,
   ...ADMIN_UI_EN,
   ...ERRORS,
+  ...POST_FORM,
 };
 
 // Public site: English source sentences -> Indonesian.

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import NavigationTracker from "@/components/error/NavigationTracker";
 import { getLocale } from "@/i18n/server";
 
 export const metadata: Metadata = {
@@ -14,7 +15,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = await getLocale();
   return (
     <html lang={locale} suppressHydrationWarning>
-      <body>{children}</body>
+      <body>
+        <NavigationTracker />
+        {children}
+      </body>
     </html>
   );
 }
