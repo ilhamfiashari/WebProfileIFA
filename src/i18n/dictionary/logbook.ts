@@ -9,8 +9,7 @@ export const LOGBOOK: Record<string, string> = {
   "Syarat logbook belum terpenuhi": "Logbook requirements not yet met",
   "sesi tercatat": "sessions recorded",
   "Minimal {count} sesi diperlukan": "At least {count} sessions required",
-  "Sesi bimbingan tercatat dalam riwayat":
-    "Supervision sessions recorded in your history",
+  "Sesi bimbingan tercatat dalam riwayat": "Supervision sessions recorded in your history",
   "Ajukan ke Dosen": "Submit to Supervisor",
   "Kirim logbook untuk divalidasi": "Send your logbook for validation",
   "Review Dosen": "Supervisor Review",
@@ -27,19 +26,16 @@ export const LOGBOOK: Record<string, string> = {
   "Belum memenuhi syarat": "Not yet eligible",
   "Checklist Validasi": "Validation Checklist",
   "Minimal sesi bimbingan terpenuhi": "Minimum number of sessions met",
-  "{count} dari minimal {minimum} sesi":
-    "{count} of at least {minimum} sessions",
+  "{count} dari minimal {minimum} sesi": "{count} of at least {minimum} sessions",
   "Semua sesi memiliki catatan": "All sessions have notes",
   "Tidak ada sesi kosong": "No sessions without notes",
-  "Lengkapi catatan pada riwayat bimbingan":
-    "Complete the notes in your supervision history",
+  "Lengkapi catatan pada riwayat bimbingan": "Complete the notes in your supervision history",
   "Data Tugas Akhir lengkap": "Thesis details complete",
   "Judul TA sudah diisi": "Thesis title provided",
   "Lengkapi judul TA pada profil": "Add your thesis title to your profile",
   "Status review sesi": "Session review status",
   "Semua sesi sudah disetujui": "All sessions have been approved",
-  "Sebagian sesi masih menunggu review dosen":
-    "Some sessions are awaiting supervisor review",
+  "Sebagian sesi masih menunggu review dosen": "Some sessions are awaiting supervisor review",
   "Catatan untuk Dosen (Opsional)": "Note for Supervisor (Optional)",
   "Tambahkan catatan atau informasi tambahan untuk dosen terkait pengajuan logbook ini.":
     "Add a note or other information for your supervisor about this logbook submission.",
@@ -54,8 +50,7 @@ export const LOGBOOK: Record<string, string> = {
   "Tunggu hasil review pengajuan logbook yang sedang berjalan.":
     "Wait for the review of your current logbook submission.",
   "Riwayat Pengajuan": "Submission History",
-  "Daftar pengajuan logbook yang pernah Anda lakukan.":
-    "Your previous logbook submissions.",
+  "Daftar pengajuan logbook yang pernah Anda lakukan.": "Your previous logbook submissions.",
   "Belum ada pengajuan logbook.": "No logbook submissions yet.",
   Diajukan: "Submitted",
   "Jumlah sesi": "Number of sessions",
@@ -76,8 +71,7 @@ export const LOGBOOK: Record<string, string> = {
   Mahasiswa: "Student",
   Sesi: "Sessions",
   "Catatan admin / revisi": "Admin / revision note",
-  "Setujui hanya jika data sesi sudah sesuai.":
-    "Approve only if the session details are correct.",
+  "Setujui hanya jika data sesi sudah sesuai.": "Approve only if the session details are correct.",
   "Menunggu validasi": "Awaiting validation",
   "Tutup Detail": "Close details",
   Setujui: "Approve",
@@ -90,4 +84,52 @@ export const LOGBOOK: Record<string, string> = {
   "Daftar Sesi Bimbingan": "Supervision Sessions",
   "Tulis catatan atau revisi untuk mahasiswa...":
     "Write a note or revision request for the student...",
+  "Catat Logbook (Draft)": "Draft Logbook Entry",
+  "Ajukan Logbook Bimbingan": "Submit Supervision Logbook",
+  "Kirim kartu kendali bimbingan ini ke dosen pembimbing untuk divalidasi dan disetujui.":
+    "Send this supervision control card to your supervisor to be validated and approved.",
+  "Logbook berhasil diajukan": "Logbook submitted",
+  "Dosen pembimbing akan meninjau logbook kamu. PDF kartu kendali dengan QR tervalidasi bisa diunduh di menu Logbook setelah disetujui.":
+    "Your supervisor will review your logbook. Once approved, the control card PDF with a validated QR code can be downloaded from the Logbook menu.",
+  "Lihat status di menu Logbook": "View status in the Logbook menu",
+  "Ringkasan Logbook yang Diajukan": "Submitted Logbook Summary",
+  "Kegiatan yang akan dicetak": "Activities to be printed",
+  "No.": "No.",
+  "Hari / Tanggal": "Day / Date",
+  "Catatan untuk dosen (opsional)": "Note for supervisor (optional)",
+  "Validasi sebelum diajukan": "Validation before submitting",
+  "Minimal {count} sesi bimbingan tercatat": "At least {count} supervision sessions recorded",
+  "Saat ini: {count} sesi": "Currently: {count} sessions",
+  "Tanggal bimbingan sesuai jadwal": "Session dates match the schedule",
+  "{count} sesi di luar jadwal yang terdaftar": "{count} sessions outside the registered schedule",
+  "Judul tugas akhir terisi": "Thesis title filled in",
+  "Lengkapi judul TA di menu Profil": "Fill in your thesis title in the Profile menu",
+  "Catatan kegiatan minimal {count} karakter": "Activity notes of at least {count} characters",
+  "Semua sesi terisi lengkap": "All sessions are complete",
+  "{count} sesi perlu dilengkapi": "{count} sessions need completing",
+  "Sesi sudah direview dosen": "Sessions reviewed by supervisor",
+  "{count} sesi masih menunggu review": "{count} sessions still awaiting review",
+  "Tidak mengandung plagiarisme tinggi": "No high plagiarism",
+  "Hasil cek: {percent}%": "Check result: {percent}%",
+  "Belum ada hasil cek plagiarisme": "No plagiarism check result yet",
+  "Tidak ada pengajuan yang masih menunggu": "No submission still pending",
+  "Setelah diajukan, dosen pembimbing akan meninjau catatan dan dokumen. Kamu tidak bisa mengajukan logbook baru sampai dosen memberikan persetujuan atau meminta revisi.":
+    "After submitting, your supervisor will review the notes and documents. You can't submit a new logbook until they approve or request a revision.",
+  "Diajukan Mahasiswa": "Submitted by Student",
+  "Dalam Review Dosen": "Under Supervisor Review",
+  "Dosen meninjau logbook dan dokumen": "Supervisor reviews logbook and documents",
+  "Disetujui Dosen": "Approved by Supervisor",
+  "Logbook tercatat resmi": "Logbook officially recorded",
+  "Kirim ke Dosen Pembimbing": "Send to Supervisor",
+  "Ajukan logbook aktif setelah minimal {count} sesi bimbingan tercatat.":
+    "Submitting becomes available after at least {count} supervision sessions are recorded.",
+  "Status logbook belum dapat dimuat.": "Logbook status couldn't be loaded.",
+  "Logbook dapat diajukan setelah minimal 2 riwayat bimbingan tercatat.":
+    "A logbook can be submitted once at least 2 supervision sessions are recorded.",
+  "Lengkapi judul tugas akhir pada profil terlebih dahulu.":
+    "Fill in your thesis title in your profile first.",
+  "Masih ada pengajuan logbook yang menunggu validasi admin.":
+    "A logbook submission is still awaiting admin validation.",
+  "Lengkapi catatan kegiatan (minimal {min} karakter) pada {count} riwayat bimbingan.":
+    "Complete the activity notes (at least {min} characters) on {count} supervision sessions.",
 };

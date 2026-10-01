@@ -13,11 +13,14 @@ import { getCurrentUser } from "@/lib/userSession";
 import {
   getMyBookings,
   getMyDocuments,
+  getMyPlagiarismCheck,
   getMyRevisions,
+  getMyThesisLogbooks,
   getMyThesisProfile,
   getMyThesisProgress,
 } from "@/utils/api";
 import { DokumenList } from "./DokumenList";
+import { LogbookSubmitDialog } from "./LogbookSubmitDialog";
 import { ThesisProgressForm } from "./ThesisProgressForm";
 import { ThesisProgressList } from "./ThesisProgressList";
 import { getT } from "@/i18n/server";
@@ -92,13 +95,16 @@ export default async function RiwayatBimbinganPage() {
   const user = await getCurrentUser();
   if (!user) return null;
 
-  const [{ profile }, progress, bookings, documents, revisions] = await Promise.all([
-    getMyThesisProfile(user.email),
-    getMyThesisProgress(user.email),
-    getMyBookings(user.email),
-    getMyDocuments(user.email),
-    getMyRevisions(user.email),
-  ]);
+  const [{ profile }, progress, bookings, documents, revisions, logbooks, plagiarism] =
+    await Promise.all([
+      getMyThesisProfile(user.email),
+      getMyThesisProgress(user.email),
+      getMyBookings(user.email),
+      getMyDocuments(user.email),
+      getMyRevisions(user.email),
+      getMyThesisLogbooks(user.email),
+      getMyPlagiarismCheck(user.email),
+    ]);
   if (!profile) return null;
 
   const now = Date.now();
@@ -207,10 +213,21 @@ export default async function RiwayatBimbinganPage() {
             </div>
           ))}
 
-          <ThesisProgressForm availableBookings={availableBookings} />
+          <div id="catat-progress" className="scroll-mt-24">
+            <ThesisProgressForm availableBookings={availableBookings} />
+          </div>
 
           <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
-            <h2 className="font-heading text-lg text-foreground">{t("Riwayat")}</h2>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <h2 className="font-heading text-lg text-foreground">{t("Riwayat")}</h2>
+              <LogbookSubmitDialog
+                summary={logbooks}
+                profile={profile}
+                progress={progress}
+                bookedDates={bookings.map((booking) => booking.date)}
+                plagiarism={plagiarism}
+              />
+            </div>
             <ThesisProgressList items={progress} bookedDates={bookedDates} revisions={revisions} />
           </div>
 

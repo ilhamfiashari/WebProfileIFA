@@ -515,8 +515,12 @@ export type MyThesisLogbook = {
 
 export type MyThesisLogbookSummary = {
   minimumSessions: number;
+  /** Minimum length of each session's notes (the card's "Kegiatan"). */
+  minimumNoteLength: number;
   progressCount: number;
   canSubmit: boolean;
+  /** Why submitting is blocked right now, in the order to fix them. */
+  blockers: string[];
   logbooks: MyThesisLogbook[];
 };
 
