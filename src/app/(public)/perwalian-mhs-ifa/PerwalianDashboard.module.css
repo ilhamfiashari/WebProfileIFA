@@ -497,6 +497,13 @@
   .topBar { flex-wrap: wrap; }
   .topActions { order: -1; justify-content: flex-end; width: 100%; }
   .chatPanel { min-height: 585px; padding: 14px; }
+  /* Belt-and-suspenders floor for the chat view specifically: the panel
+     already inherits a generous height from .mainChat's viewport-bound
+     chain (see the comment above .mainChat), but this guarantees it never
+     looks cramped even if that chain comes up short on a given device. The
+     compound selector matches .mainChat .chatPanel's specificity so it can
+     actually override the min-height: 0 set there. */
+  .mainChat .chatPanel { min-height: 80dvh; }
   .historyPanel { min-height: 540px; padding: 14px; }
   .issuesPanel { min-height: 540px; padding: 14px; }
   .guidePanel { min-height: 540px; padding: 14px; }
@@ -505,10 +512,32 @@
 }
 
 @media (max-width: 650px) {
-  .chatWorkspace { grid-template-columns: minmax(0, 1fr); }
-  .chatTopicSidebar { padding: 12px; border-right: 0; border-bottom: 1px solid var(--line); }
+  /* Side by side on desktop, the topic list and conversation stack here —
+     and CSS Grid's default row sizing would split the available height
+     50/50 between them, which starves the conversation: that half often
+     isn't even enough room for its own toolbar and composer, let alone a
+     single visible message (confirmed by measuring the collapsed layout
+     before this fix — chatMessages computed to a 0px row). Give the topic
+     list only what it needs, capped and independently scrollable, and hand
+     the rest to the conversation. */
+  .chatWorkspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .chatTopicSidebar { max-height: 160px; padding: 12px; border-right: 0; border-bottom: 1px solid var(--line); overflow-y: auto; }
   .chatTopicList { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .chatConversation { min-height: 430px; padding: 0 10px 10px; }
+  .chatConversation { min-height: 0; padding: 0 10px 10px; }
+  /* A hard floor so the message thread itself never fully disappears on a
+     short viewport (older/smaller phones) — without it, chatMessages'
+     min-height: 0 lets it collapse to 0px once the toolbar and composer
+     alone fill the row's share. */
+  .chatMessages { min-height: 130px; }
+
+  /* A few sizes read too small once this is the primary (not secondary)
+     way most visitors use the chatbot. */
+  .bubble { font-size: 14px; }
+  .chatConversationHeaderText small { font-size: 10px; }
+  .chatTopicItemText strong { font-size: 11px; }
+  .chatTopicItemText > span { font-size: 10px; }
+  .composer { font-size: 13px; }
+  .chatSuggestions button { font-size: 10px; }
 }
 
 @media (max-width: 540px) {
