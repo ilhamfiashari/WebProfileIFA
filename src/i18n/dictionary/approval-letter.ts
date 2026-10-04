@@ -29,6 +29,8 @@ export const APPROVAL_LETTER: Record<string, string> = {
     "Your signature will be added to the letter automatically",
   "Belum ada tanda tangan tersimpan di profil": "No signature saved on your profile yet",
   "Lengkapi di Profil": "Complete it in Profile",
+  "Surat persetujuan jenis ini sudah disetujui dosen pembimbing.":
+    "This letter type has already been approved by your supervisor.",
   "Masih ada pengajuan surat persetujuan jenis ini yang menunggu validasi dosen.":
     "There is already a submission of this letter type awaiting supervisor validation.",
   "Dokumen Persetujuan": "Approval Documents",
@@ -94,7 +96,8 @@ export const APPROVAL_LETTER: Record<string, string> = {
     "Add a note if needed — it will be shown on the letter.",
   karakter: "characters",
   "Simpan Draft": "Save Draft",
-  "Terbitkan Surat Persetujuan": "Submit Approval Letter",
+  "Ajukan Surat Persetujuan": "Submit Approval Letter",
+  "Sudah Disetujui": "Already Approved",
   "Berikut adalah pratinjau surat {type} dengan data Anda.":
     "Here is a preview of the {type} letter with your data.",
   "Siap diterbitkan": "Ready to submit",

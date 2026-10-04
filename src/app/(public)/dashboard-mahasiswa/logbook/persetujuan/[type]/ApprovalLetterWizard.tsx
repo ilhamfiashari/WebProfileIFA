@@ -244,7 +244,12 @@ export function ApprovalLetterWizard({
   ];
 
   const minimumMet = sessionCount >= minimumSessions;
-  const canSubmit = eligibility.canIssue && !submitting;
+  const alreadyApproved = latest?.status === "Disetujui";
+  const canSubmit = eligibility.canIssue && !submitting && !alreadyApproved;
+  // Steps before this one are shown done; this one is the active circle.
+  // Once the dosen has decided, all three read as done — there's nothing
+  // left to do, not a step still "in progress".
+  const completedSteps = alreadyApproved ? 3 : latest?.status === "Menunggu" ? 2 : 1;
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 pb-6">
@@ -291,8 +296,8 @@ export function ApprovalLetterWizard({
               ["3", t("Terbitkan PDF"), t("Ajukan dokumen persetujuan untuk divalidasi dosen")],
             ] as const
           ).map(([number, title, detail], index) => {
-            const done = index < 1;
-            const active = index === 1;
+            const done = index < completedSteps;
+            const active = index === completedSteps;
             const final = index === 2;
             return (
               <div key={number} className="relative flex flex-col items-center text-center">
@@ -470,7 +475,11 @@ export function ApprovalLetterWizard({
               className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
             >
               <FileSignature className="h-4 w-4" />
-              {submitting ? t("Mengajukan…") : t("Terbitkan Surat Persetujuan")}
+              {submitting
+                ? t("Mengajukan…")
+                : alreadyApproved
+                  ? t("Sudah Disetujui")
+                  : t("Ajukan Surat Persetujuan")}
             </button>
           </div>
         </div>
