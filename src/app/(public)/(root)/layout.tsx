@@ -19,7 +19,11 @@ export default async function MarketingLayout({ children }: { children: React.Re
           where the page still paints behind the status bar — without it, article
           text scrolls through that strip and the header looks like it wobbles. */}
       <header className="sticky top-0 z-50 w-full border-b border-border/60 bg-background shadow-sm before:absolute before:inset-x-0 before:bottom-full before:h-24 before:bg-background before:content-['']">
-        <div className="container flex h-20 items-center justify-between py-6">
+        {/* Not .container here: its flat 2rem side padding is fine once
+            there's room to spare, but on a phone it just pushes the
+            hamburger inward from the edge for no reason. Same centering/
+            max-width, tighter padding that only grows on bigger screens. */}
+        <div className="mx-auto flex h-20 w-full max-w-350 items-center justify-between px-4 py-6 sm:px-6 lg:px-8">
           <MainNav items={mainNav} moreItems={moreNav} />
           <nav className="flex items-center gap-5">
             <UserAuthMenu />

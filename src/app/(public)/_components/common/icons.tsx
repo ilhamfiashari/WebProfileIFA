@@ -18,6 +18,7 @@ import {
   Send,
   Download,
   FileText,
+  Globe,
   GraduationCap,
   HelpCircle,
   KeyRound,
@@ -61,6 +62,7 @@ import {
 
 export const Icons = {
   contact: Phone,
+  globe: Globe,
   close: X,
   spinner: Loader2,
   chevronLeft: ChevronLeft,

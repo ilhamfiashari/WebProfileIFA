@@ -158,4 +158,7 @@ export const ID: Record<string, string> = {
   "Ilham Firman Ashari — Informatics Lecturer": "Ilham Firman Ashari — Dosen Informatika",
   "Ilham Firman Ashari — Informatics lecturer at Institut Teknologi Sumatera (ITERA), working on cybersecurity, IoT, and web/mobile development. Explore his writing and academic profile.":
     "Ilham Firman Ashari — Dosen Informatika di Institut Teknologi Sumatera (ITERA), bergerak di bidang keamanan siber, IoT, dan pengembangan web/mobile. Jelajahi tulisan dan profil akademiknya.",
+  "Open menu": "Buka menu",
+  "Close menu": "Tutup menu",
+  Appearance: "Tampilan",
 };

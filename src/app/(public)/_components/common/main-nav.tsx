@@ -138,13 +138,19 @@ export function MainNav({ items, moreItems }: MainNavProps) {
         </nav>
       ) : null}
       <motion.button
-        className="flex items-center space-x-2 md:hidden"
+        type="button"
+        className="flex h-9 w-9 items-center justify-center rounded-lg text-foreground/80 transition-colors hover:bg-accent hover:text-foreground md:hidden"
         onClick={() => setShowMobileMenu(!showMobileMenu)}
+        aria-label={t(showMobileMenu ? "Close menu" : "Open menu")}
+        aria-expanded={showMobileMenu}
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
       >
-        {showMobileMenu ? <Icons.close /> : <Icons.menu />}
-        <span className="font-bold">{t("Menu")}</span>
+        {showMobileMenu ? (
+          <Icons.close className="h-5 w-5" />
+        ) : (
+          <Icons.menu className="h-5 w-5" />
+        )}
       </motion.button>
       {showMobileMenu && allItems.length > 0 && (
         <MobileNav items={allItems} onClose={() => setShowMobileMenu(false)} />

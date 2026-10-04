@@ -28,7 +28,18 @@ type CurrentUser = {
   isSiteOwner: boolean;
 } | null;
 
-export function UserAuthMenu() {
+export function UserAuthMenu({
+  variant = "compact",
+  onNavigate,
+}: {
+  /** "compact": the small header pill (default, unchanged). "full": a
+   * full-width stack of rows for the mobile drawer — same state, same
+   * actions, just laid out for a panel instead of a popover. */
+  variant?: "compact" | "full";
+  /** Called after a link is followed or logout finishes — the mobile
+   * drawer uses this to close itself. */
+  onNavigate?: () => void;
+}) {
   const t = useT();
   const pathname = usePathname();
   const router = useRouter();
@@ -63,16 +74,34 @@ export function UserAuthMenu() {
     } finally {
       setUser(null);
       setLoggingOut(false);
+      onNavigate?.();
       router.refresh();
     }
   };
 
   if (!loaded) {
-    return <div className="h-9 w-22" aria-hidden="true" />;
+    return (
+      <div
+        className={variant === "full" ? "h-11 w-full animate-pulse rounded-xl bg-muted" : "h-9 w-22"}
+        aria-hidden="true"
+      />
+    );
   }
 
   if (!user) {
     const loginHref = `/api/auth/google/login?redirect_to=${encodeURIComponent(pathname || "/")}`;
+    if (variant === "full") {
+      return (
+        <a
+          href={loginHref}
+          onClick={onNavigate}
+          className="flex h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-foreground text-base font-semibold text-background transition-opacity hover:opacity-90"
+        >
+          <Icons.gmail className="h-5 w-5" />
+          {t("Login")}
+        </a>
+      );
+    }
     return (
       <a
         href={loginHref}
@@ -91,6 +120,55 @@ export function UserAuthMenu() {
     user.isThesisStudent && { href: "/dashboard-mahasiswa", label: t("Dashboard Mahasiswa") },
     user.isPerwalianStudent && { href: "/perwalian-mhs-ifa", label: t("Dashboard Chatbot") },
   ].filter((link): link is { href: string; label: string } => Boolean(link));
+
+  if (variant === "full") {
+    const allLinks = [
+      user.isSiteOwner && { href: "/admin-ifa", label: t("Dashboard Admin") },
+      ...dashboardLinks,
+    ].filter((link): link is { href: string; label: string } => Boolean(link));
+
+    return (
+      <div className="flex w-full flex-col gap-3">
+        <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/40 p-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-background">
+            <Icons.user className="h-5 w-5 text-muted-foreground" />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-foreground">
+              {user.name || user.email}
+            </p>
+            <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+          </div>
+        </div>
+        {!user.canDownloadMaterials && (
+          <p className="text-xs text-muted-foreground">
+            {t("Gunakan akun @if.itera.ac.id atau @student.itera.ac.id untuk mengunduh materi.")}
+          </p>
+        )}
+        {allLinks.map((link) => (
+          <Link
+            key={link.href}
+            href={link.href}
+            onClick={onNavigate}
+            className={cn(buttonVariants({ variant: "outline" }), "h-11 w-full justify-start")}
+          >
+            {link.label}
+          </Link>
+        ))}
+        <button
+          type="button"
+          onClick={handleLogout}
+          disabled={loggingOut}
+          className={cn(
+            buttonVariants({ variant: "outline" }),
+            "h-11 w-full border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive",
+          )}
+        >
+          {loggingOut ? t("Logging out...") : t("Logout")}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="flex items-center gap-2">
