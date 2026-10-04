@@ -18,7 +18,7 @@ function ShellBody({ user, children }: { user: ShellUser; children: React.ReactN
 
   return (
     <div className="min-h-screen w-full bg-muted/30">
-      <DashboardSidebar studentName={user.name} />
+      <DashboardSidebar />
       <Backdrop />
       <div className={`min-w-0 transition-all duration-300 ease-in-out ${mainContentMargin}`}>
         <DashboardHeader user={user} />

@@ -14,6 +14,8 @@ export const DASHBOARD: Record<string, string> = {
   "Progress TA": "Thesis Progress",
   "Tahap Saat Ini": "Current Stage",
   "Status Ajuan Cek Turnitin": "Turnitin Check Status",
+  "Status Logbook Bimbingan": "Logbook Status",
+  "Status Surat Persetujuan": "Approval Letter Status",
   "Menunggu Review": "Awaiting Review",
   "Belum Diajukan": "Not Submitted",
   "Jadwal Bimbingan Berikutnya": "Next Supervision Session",

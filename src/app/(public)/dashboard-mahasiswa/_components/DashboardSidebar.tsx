@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   UserCircle,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -32,16 +33,7 @@ export const NAV_ITEMS = [
   { href: "/dashboard-mahasiswa/panduan", label: msg("Panduan"), icon: BookOpen },
 ];
 
-function initials(name: string) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
-}
-
-export function DashboardSidebar({ studentName }: { studentName: string }) {
+export function DashboardSidebar() {
   const t = useT();
   const { isExpanded, isMobileOpen, isHovered, setIsHovered } = useSidebar();
   const pathname = usePathname() ?? "";
@@ -62,20 +54,19 @@ export function DashboardSidebar({ studentName }: { studentName: string }) {
     >
       <div className={`flex py-8 ${!showLabels ? "lg:justify-center" : "justify-start"}`}>
         <Link href="/dashboard-mahasiswa" className="flex items-center gap-2">
-          {showLabels ? (
-            <>
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
-                {initials(studentName) || "?"}
-              </span>
-              <span className="font-heading text-base leading-tight text-foreground">
-                Monitoring
-                <br />
-                Bimbingan IFA
-              </span>
-            </>
-          ) : (
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
-              {initials(studentName) || "?"}
+          <Image
+            src="/images/logo-square.png"
+            alt={t("IFA")}
+            width={1000}
+            height={1000}
+            className="h-9 w-9 shrink-0 object-contain"
+            priority
+          />
+          {showLabels && (
+            <span className="font-heading text-base leading-tight text-foreground">
+              {t("Monitoring")}
+              <br />
+              {t("Bimbingan Tugas Akhir")}
             </span>
           )}
         </Link>

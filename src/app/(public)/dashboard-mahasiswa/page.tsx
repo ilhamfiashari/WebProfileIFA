@@ -8,6 +8,8 @@ import {
   getMyAnnouncements,
   getMyBookings,
   getMyPlagiarismCheck,
+  getMyThesisApprovalLetters,
+  getMyThesisLogbooks,
   getMyThesisProfile,
   getMyThesisProgress,
   getScheduleEvents,
@@ -16,10 +18,12 @@ import {
   BookOpen,
   CalendarClock,
   CheckCircle2,
+  ClipboardCheck,
   ClipboardList,
   Clock,
   Download,
   Eye,
+  FileSignature,
   FileText,
   MapPin,
   Megaphone,
@@ -88,7 +92,10 @@ function formatNoteDate(value: string, locale: Locale) {
   };
 }
 
-const PLAGIARISM_STATUS_DISPLAY: Record<string, { label: string; accent: string }> = {
+// Shared by every "status of my latest submission" stat card (Turnitin,
+// Logbook, Surat Persetujuan) — they all use the same three-status
+// vocabulary (Menunggu/Perlu Revisi/Disetujui) and the same styling.
+const REVIEW_STATUS_DISPLAY: Record<string, { label: string; accent: string }> = {
   Menunggu: {
     label: msg("Menunggu Review"),
     accent: "bg-sky-100 text-sky-600 dark:bg-sky-950 dark:text-sky-400",
@@ -101,6 +108,10 @@ const PLAGIARISM_STATUS_DISPLAY: Record<string, { label: string; accent: string 
     label: msg("Disetujui"),
     accent: "bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400",
   },
+};
+const NOT_SUBMITTED_STATUS_DISPLAY = {
+  label: msg("Belum Diajukan"),
+  accent: "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400",
 };
 
 function StatCard({
@@ -144,6 +155,8 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
     scheduleResult,
     plagiarismCheck,
     announcements,
+    logbooks,
+    approvalLetters,
   ] = await Promise.all([
     getMyThesisProfile(user.email),
     getMyThesisProgress(user.email),
@@ -152,18 +165,33 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
     getScheduleEvents(selected.year, selected.month),
     getMyPlagiarismCheck(user.email),
     getMyAnnouncements(user.email),
+    getMyThesisLogbooks(user.email),
+    getMyThesisApprovalLetters(user.email),
   ]);
   if (!profile) return null;
 
   const plagiarismStatusDisplay = plagiarismCheck
-    ? (PLAGIARISM_STATUS_DISPLAY[plagiarismCheck.status] ?? {
+    ? (REVIEW_STATUS_DISPLAY[plagiarismCheck.status] ?? {
         label: plagiarismCheck.status,
         accent: "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400",
       })
-    : {
-        label: msg("Belum Diajukan"),
+    : NOT_SUBMITTED_STATUS_DISPLAY;
+
+  const latestLogbook = logbooks?.logbooks[0];
+  const logbookStatusDisplay = latestLogbook
+    ? (REVIEW_STATUS_DISPLAY[latestLogbook.status] ?? {
+        label: latestLogbook.status,
         accent: "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400",
-      };
+      })
+    : NOT_SUBMITTED_STATUS_DISPLAY;
+
+  const latestApprovalLetter = approvalLetters?.letters[0];
+  const approvalLetterStatusDisplay = latestApprovalLetter
+    ? (REVIEW_STATUS_DISPLAY[latestApprovalLetter.status] ?? {
+        label: latestApprovalLetter.status,
+        accent: "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400",
+      })
+    : NOT_SUBMITTED_STATUS_DISPLAY;
 
   const today = new Date().toISOString().slice(0, 10);
   const upcoming = bookings
@@ -279,6 +307,22 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
             label={t("Status Ajuan Cek Turnitin")}
             value={t(plagiarismStatusDisplay.label)}
             accent={plagiarismStatusDisplay.accent}
+          />
+        </Link>
+        <Link href="/dashboard-mahasiswa/logbook" prefetch={false}>
+          <StatCard
+            icon={ClipboardCheck}
+            label={t("Status Logbook Bimbingan")}
+            value={t(logbookStatusDisplay.label)}
+            accent={logbookStatusDisplay.accent}
+          />
+        </Link>
+        <Link href="/dashboard-mahasiswa/logbook" prefetch={false}>
+          <StatCard
+            icon={FileSignature}
+            label={t("Status Surat Persetujuan")}
+            value={t(approvalLetterStatusDisplay.label)}
+            accent={approvalLetterStatusDisplay.accent}
           />
         </Link>
       </div>
