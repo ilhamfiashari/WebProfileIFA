@@ -128,27 +128,15 @@ export function SignatureUpload({ hasSignature }: { hasSignature: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [mode, setMode] = useState<Mode>("upload");
   const [uploaded, setUploaded] = useState(hasSignature);
-  const [previewObjectUrl, setPreviewObjectUrl] = useState<string | null>(null);
   const [cacheBust, setCacheBust] = useState(0);
   const [dragOver, setDragOver] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [canvasDirty, setCanvasDirty] = useState(false);
 
-  useEffect(() => {
-    return () => {
-      if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
-    };
-  }, [previewObjectUrl]);
-
   const uploadBlob = async (blob: Blob, filename: string) => {
     setError("");
     setUploading(true);
-    const localUrl = URL.createObjectURL(blob);
-    setPreviewObjectUrl((previous) => {
-      if (previous) URL.revokeObjectURL(previous);
-      return localUrl;
-    });
     try {
       const formData = new FormData();
       formData.set("file", blob, filename);
@@ -199,7 +187,11 @@ export function SignatureUpload({ hasSignature }: { hasSignature: boolean }) {
     }, "image/png");
   };
 
-  const previewSrc = previewObjectUrl ?? (uploaded ? `/api/thesis-signature?v=${cacheBust}` : null);
+  // Same-origin GET, not a client-side blob: URL built from the upload
+  // response — the latter is silently blocked by the img-src CSP directive
+  // (which allows 'self' but not blob:), which is why the preview used to
+  // need a hard refresh before it would actually show up.
+  const previewSrc = uploaded ? `/api/thesis-signature?v=${cacheBust}` : null;
 
   return (
     <div className="mt-6 border-t border-border pt-6">
