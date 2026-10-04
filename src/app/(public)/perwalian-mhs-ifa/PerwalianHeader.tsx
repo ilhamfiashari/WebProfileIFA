@@ -4,7 +4,6 @@ import { useSidebar } from "@/context/SidebarContext";
 import { useT } from "@/i18n/client";
 import { Bell, ChevronDown, LogOut, Menu, X } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LocaleSwitcher } from "../_components/common/locale-switcher";
 import { ModeToggle } from "../_components/common/mode-toggle";
@@ -31,7 +30,6 @@ function initials(name: string) {
 /** Chrome only — no page title here, same as the thesis dashboard's header.
  * Each view draws its own heading inside the scrolling content area. */
 export function PerwalianHeader({ user }: { user: HeaderUser }) {
-  const router = useRouter();
   const t = useT();
   const { isMobileOpen, toggleSidebar, toggleMobileSidebar } = useSidebar();
   const [loggingOut, setLoggingOut] = useState(false);
@@ -50,8 +48,10 @@ export function PerwalianHeader({ user }: { user: HeaderUser }) {
     try {
       await fetch("/api/auth/logout", { method: "POST" });
     } finally {
-      router.push("/");
-      router.refresh();
+      // Full page load: renders "/" once (not push + refresh = twice) and
+      // drops the chat/dashboard data held in this tab's memory/router
+      // cache, so Back can't redisplay it after logging out.
+      window.location.replace("/");
     }
   };
 

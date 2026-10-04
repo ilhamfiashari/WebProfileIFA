@@ -148,6 +148,16 @@ const AppSidebar: React.FC<{ logoUrl: string | null }> = ({ logoUrl }) => {
     <li key={item.path}>
       <Link
         href={item.path}
+        // The whole sidebar (~22 links) is on-screen from the moment the
+        // admin panel mounts, so Next's default viewport prefetching fires
+        // an RSC request — each running its own backend calls — for every
+        // one of them immediately, right when the real dashboard is also
+        // loading its own data. That pile-up is most visible as extra delay
+        // right after logging in. These are internal nav links clicked one
+        // at a time, not a public page where prefetching pays for itself;
+        // a plain click-through navigation is a fine trade for not doing
+        // 22x the backend work on every page load.
+        prefetch={false}
         className={`menu-item group ${
           isActive(item) ? "menu-item-active" : "menu-item-inactive"
         } ${!showLabels ? "lg:justify-center" : ""}`}

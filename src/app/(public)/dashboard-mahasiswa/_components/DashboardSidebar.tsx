@@ -98,6 +98,11 @@ export function DashboardSidebar({ studentName }: { studentName: string }) {
                   <li key={item.href}>
                     <Link
                       href={item.href}
+                      // See AppSidebar.tsx's admin nav for why: the whole
+                      // list is on-screen right as the dashboard mounts, so
+                      // default prefetching would fetch every page's data in
+                      // the background the moment someone logs in.
+                      prefetch={false}
                       className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                         active
                           ? "bg-primary text-primary-foreground shadow-sm"

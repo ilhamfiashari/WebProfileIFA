@@ -2,7 +2,7 @@ import { ADMIN_COOKIE, ADMIN_MFA_COOKIE, clearAdminCookies } from "@/lib/adminAu
 import { clientIpHeaders } from "@/lib/clientIp";
 import { isTrustedMutation } from "@/lib/sameOrigin";
 import { trackSiteUserLogout } from "@/lib/siteUserTracking";
-import { USER_SESSION_COOKIE, getCurrentUser, invalidateSessionChecks } from "@/lib/userSession";
+import { USER_SESSION_COOKIE, invalidateSessionChecks, readSessionCookie } from "@/lib/userSession";
 import { type NextRequest, NextResponse } from "next/server";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
@@ -15,8 +15,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: "Forbidden" }, { status: 403 });
   }
 
-  const currentUser = await getCurrentUser();
-  if (currentUser) trackSiteUserLogout(currentUser.email);
+  // Only feeds the site-user analytics, so the signed cookie is enough — the
+  // backend confirmation getCurrentUser() adds was a whole extra round trip
+  // in front of every logout. (Same as /api/auth/logout.)
+  const publicSession = await readSessionCookie();
+  if (publicSession && !publicSession.mfaPending) trackSiteUserLogout(publicSession.user.email);
 
   // Ends the admin session server-side too, so a copy of the cookie is dead the
   // moment the admin signs out (a pending, half-finished login included).

@@ -38,15 +38,19 @@ export function LoginForm({ continueAsAdminEmail }: { continueAsAdminEmail?: str
       }
 
       const data = await res.json().catch(() => null);
+      // One navigation, no router.refresh() after it: the destination's
+      // auth-dependent layout (admin-ifa/layout.tsx, or the verify page) isn't
+      // mounted on this page, so the router fetches it fresh with the new
+      // cookie anyway — a refresh on top only rendered the whole dashboard
+      // (17 backend calls) a second time. The shared (admin) layout above
+      // both only reads the locale, not the session.
       // Password accepted but a second factor is set up: finish it first.
       if (data?.mfaRequired) {
         router.replace("/login-admin-ifa/verify?next=/admin-ifa");
-        router.refresh();
         return;
       }
 
       router.replace("/admin-ifa");
-      router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("Sign in failed"));
       setSubmitting(false);

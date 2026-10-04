@@ -238,6 +238,11 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
 
       <Link
         href="/dashboard-mahasiswa/panduan"
+        // This card (and the other links below it) are on-screen the moment
+        // the dashboard mounts, so default prefetching would fire an RSC
+        // request for each of them — running that page's own backend calls —
+        // right as the dashboard is also loading, on every single login.
+        prefetch={false}
         className="flex items-center gap-3 rounded-2xl border border-dashed border-primary/40 bg-primary/5 p-4 text-sm text-foreground transition-colors hover:border-primary/60 hover:bg-primary/10"
       >
         <BookOpen className="h-5 w-5 shrink-0 text-primary" />
@@ -268,7 +273,7 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
           value={t(profile.stageLabel)}
           accent="bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400"
         />
-        <Link href="/dashboard-mahasiswa/plagiarisme">
+        <Link href="/dashboard-mahasiswa/plagiarisme" prefetch={false}>
           <StatCard
             icon={ShieldCheck}
             label={t("Status Ajuan Cek Turnitin")}
@@ -289,6 +294,7 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
             </div>
             <Link
               href="/dashboard-mahasiswa/jadwal"
+              prefetch={false}
               className="shrink-0 text-xs font-semibold text-primary hover:underline"
             >
               {t("Lihat Semua Jadwal →")}
@@ -372,6 +378,7 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <Link
                   href="/dashboard-mahasiswa/riwayat"
+                  prefetch={false}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/5"
                 >
                   <CalendarClock className="h-3.5 w-3.5" />
@@ -385,6 +392,7 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
                   <>
                     <Link
                       href="/dashboard-mahasiswa/riwayat"
+                      prefetch={false}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/5"
                     >
                       <UploadCloud className="h-3.5 w-3.5" />
@@ -403,6 +411,7 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
               {t("Belum ada jadwal terdaftar.")}{" "}
               <Link
                 href="/dashboard-mahasiswa/jadwal"
+                prefetch={false}
                 className="font-semibold text-primary hover:underline"
               >
                 {t("Daftar jadwal →")}
@@ -419,6 +428,7 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
             </div>
             <Link
               href="/dashboard-mahasiswa/riwayat"
+              prefetch={false}
               className="shrink-0 text-xs font-semibold text-primary hover:underline"
             >
               {t("Lihat Semua Riwayat →")}

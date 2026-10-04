@@ -4,12 +4,10 @@ import { Dropdown } from "@/components/ui/dropdown/Dropdown";
 import { DropdownItem } from "@/components/ui/dropdown/DropdownItem";
 import { useT } from "@/i18n/client";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export default function UserDropdown({ username }: { username: string }) {
   const t = useT();
-  const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -18,8 +16,12 @@ export default function UserDropdown({ username }: { username: string }) {
 
     setLoggingOut(true);
     await fetch("/api/admin/logout", { method: "POST" });
-    router.replace("/");
-    router.refresh();
+    // A full page load, not router.replace + router.refresh: it renders the
+    // destination once instead of twice, and it throws away this tab's whole
+    // in-memory app — including the client router cache still holding admin
+    // pages — so pressing Back can't redisplay admin data after signing out.
+    // replace() also drops the admin page from session history.
+    window.location.replace("/");
   };
 
   return (

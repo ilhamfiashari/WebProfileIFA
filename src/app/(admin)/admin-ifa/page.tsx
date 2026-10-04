@@ -67,6 +67,13 @@ function StatCard({
   return (
     <Link
       href={href}
+      // This whole grid of cards is on-screen the moment the dashboard
+      // mounts, so default prefetching would fire an RSC request — each
+      // running that page's own backend calls — for all of them right as
+      // the dashboard is also loading, on every single admin login. A plain
+      // click-through navigation is a fine trade against doing ~15x the
+      // backend work on every login.
+      prefetch={false}
       className="rounded-2xl border border-gray-200 bg-white p-5 transition hover:border-brand-300 dark:border-gray-800 dark:bg-white/3 md:p-6"
     >
       <div className="flex items-center justify-center w-12 h-12 bg-gray-100 rounded-xl dark:bg-gray-800">
@@ -98,6 +105,8 @@ function AttentionCard({
   return (
     <Link
       href={href}
+      // See StatCard above — same reasoning, same fix.
+      prefetch={false}
       className={`flex items-center gap-3 rounded-2xl border p-4 transition ${
         needsAttention
           ? "border-warning-200 bg-warning-50 hover:border-warning-300 dark:border-warning-500/30 dark:bg-warning-500/10"
@@ -133,6 +142,8 @@ function QuickAction({
   return (
     <Link
       href={href}
+      // See StatCard above — same reasoning, same fix.
+      prefetch={false}
       className="flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:border-brand-300 hover:text-brand-600 dark:border-gray-700 dark:text-gray-300 dark:hover:text-brand-400"
     >
       <Icon className="h-4 w-4" />
@@ -277,6 +288,7 @@ export default async function AdminDashboardPage() {
           </h3>
           <Link
             href="/admin-ifa/bimbingan"
+            prefetch={false}
             className="text-sm font-medium text-brand-500 hover:text-brand-600"
           >
             {t("Lihat Semua")}
@@ -398,6 +410,7 @@ export default async function AdminDashboardPage() {
             </h3>
             <Link
               href="/admin-ifa/activity-logs"
+              prefetch={false}
               className="text-sm font-medium text-brand-500 hover:text-brand-600"
             >
               {t("Lihat Semua")}
@@ -446,6 +459,7 @@ export default async function AdminDashboardPage() {
             </h3>
             <Link
               href="/admin-ifa/messages"
+              prefetch={false}
               className="text-sm font-medium text-brand-500 hover:text-brand-600"
             >
               {t("View all")}

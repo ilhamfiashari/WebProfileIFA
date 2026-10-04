@@ -4,7 +4,6 @@ import { useSidebar } from "@/context/SidebarContext";
 import { useT } from "@/i18n/client";
 import { ChevronDown, LogOut, Menu, X } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LocaleSwitcher } from "../../_components/common/locale-switcher";
 import { ModeToggle } from "../../_components/common/mode-toggle";
@@ -30,7 +29,6 @@ function initials(name: string) {
 }
 
 export function DashboardHeader({ user }: { user: HeaderUser }) {
-  const router = useRouter();
   const t = useT();
   const { isMobileOpen, toggleSidebar, toggleMobileSidebar } = useSidebar();
   const [loggingOut, setLoggingOut] = useState(false);
@@ -49,8 +47,10 @@ export function DashboardHeader({ user }: { user: HeaderUser }) {
     try {
       await fetch("/api/auth/logout", { method: "POST" });
     } finally {
-      router.push("/");
-      router.refresh();
+      // Full page load: renders "/" once (not push + refresh = twice) and
+      // drops the dashboard's data held in this tab's memory/router cache,
+      // so Back can't redisplay it after logging out.
+      window.location.replace("/");
     }
   };
 
