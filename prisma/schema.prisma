@@ -279,6 +279,14 @@ model ThesisStudent {
   // notification bell are built server-side, so the preference lives here.
   locale                String  @default("id")
 
+  // The uploaded signature image's sanitized original filename — only its
+  // extension is actually used (to find the file on disk at
+  // uploads/thesis-signatures/<id><ext>); null means no signature uploaded.
+  // Embedded at render time into generated documents (e.g. the approval
+  // letter), not frozen into any snapshot, the same way the fixed
+  // supervisor fields are.
+  signatureFileName String?
+
   bookings        ScheduleBooking[]
   progressEntries ThesisProgress[]
   documents       ThesisDocument[]
@@ -290,6 +298,7 @@ model ThesisStudent {
   // bimbingan sitting (see ScheduleBookingInvite).
   bookingInvites          ScheduleBookingInvite[]
   logbooks                ThesisLogbook[]
+  approvalLetters         ThesisApprovalLetter[]
 }
 
 model PlagiarismCheckRequest {
@@ -547,6 +556,40 @@ model ThesisLogbook {
   thesisStudent ThesisStudent @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
 
   @@index([thesisStudentId, status])
+  @@index([status, submittedAt])
+}
+
+// "Surat Persetujuan Seminar Proposal/Sidang Akhir" — a request letter the
+// student addresses to the Koordinator TA, generated from their own
+// (already-admin-maintained) profile data. Unlike ThesisLogbook/
+// PlagiarismCheckRequest this needs no admin approval before it's valid —
+// it's the student's request to *start* that process, not a certificate of
+// something already reviewed — but it still carries the same frozen-
+// snapshot + hashed/encrypted verification pattern so a printed copy can be
+// confirmed as genuinely system-generated.
+model ThesisApprovalLetter {
+  id              String @id @default(cuid())
+  thesisStudentId String
+  // "proposal" | "sidang"
+  type            String
+  // Mirrors ThesisLogbook's workflow exactly: a dosen must validate the
+  // request before the PDF (and its QR, standing in for the dosen's
+  // signature) can be generated.
+  status          String    @default("Menunggu") // "Menunggu" | "Disetujui" | "Perlu Revisi"
+  submissionNote  String?
+  reviewNote      String?
+  reviewedBy      String?
+  submittedAt     DateTime  @default(now())
+  reviewedAt      DateTime?
+  approvedAt      DateTime?
+  snapshot        String
+  snapshotHash    String
+  verificationCodeHash   String @unique
+  verificationCodeCipher String
+
+  thesisStudent ThesisStudent @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
+
+  @@index([thesisStudentId, type])
   @@index([status, submittedAt])
 }
 

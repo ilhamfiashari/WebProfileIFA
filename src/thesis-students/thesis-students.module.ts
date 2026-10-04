@@ -5,6 +5,8 @@ import { ThesisNotificationMailer } from './thesis-notification-mailer';
 import { ProgressRevisionsService } from './progress-revisions.service';
 import { ThesisLogbooksService } from './thesis-logbooks.service';
 import { ThesisLogbookPdfService } from './thesis-logbook-pdf.service';
+import { ThesisApprovalLettersService } from './thesis-approval-letters.service';
+import { ThesisApprovalLetterPdfService } from './thesis-approval-letter-pdf.service';
 
 @Module({
   controllers: [ThesisStudentsController],
@@ -14,6 +16,8 @@ import { ThesisLogbookPdfService } from './thesis-logbook-pdf.service';
     ProgressRevisionsService,
     ThesisLogbooksService,
     ThesisLogbookPdfService,
+    ThesisApprovalLettersService,
+    ThesisApprovalLetterPdfService,
   ],
   exports: [
     ThesisNotificationMailer,

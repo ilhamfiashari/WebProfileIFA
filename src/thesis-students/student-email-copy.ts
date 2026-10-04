@@ -718,6 +718,62 @@ export const studentEmailCopy = {
         };
   },
 
+  approvalLetterReviewed(
+    locale: Locale,
+    p: {
+      name: string;
+      type: 'proposal' | 'sidang';
+      status: string;
+      reviewNote: string | null;
+      url: Url;
+    },
+  ): EmailSpec {
+    const status = statusLabel(p.status, locale);
+    const letterName =
+      locale === 'en'
+        ? p.type === 'proposal'
+          ? 'proposal seminar approval letter'
+          : 'final exam approval letter'
+        : p.type === 'proposal'
+          ? 'surat persetujuan seminar proposal'
+          : 'surat persetujuan sidang akhir';
+    const message =
+      locale === 'en'
+        ? p.status === 'Disetujui'
+          ? `Your ${letterName} was approved by your supervisor — the signed PDF, with a QR code standing in for their signature, is ready to download.`
+          : p.status === 'Perlu Revisi'
+            ? `Your supervisor requested a revision on your ${letterName}. Please check the note below and submit it again through the Student Dashboard.`
+            : `Your ${letterName} status was updated to "${status}".`
+        : p.status === 'Disetujui'
+          ? `${letterName.charAt(0).toUpperCase()}${letterName.slice(1)} kamu sudah disetujui dosen pembimbing — PDF bertanda tangan digital (QR) sudah bisa diunduh.`
+          : p.status === 'Perlu Revisi'
+            ? `Dosen pembimbing meminta revisi untuk ${letterName} kamu. Periksa catatan di bawah lalu ajukan kembali melalui Dashboard Mahasiswa.`
+            : `Status ${letterName} kamu diperbarui menjadi "${status}".`;
+    return locale === 'en'
+      ? {
+          subject: `Your approval letter result: ${status}`,
+          heading: `Your approval letter result: ${status}`,
+          greeting: `Hello ${p.name},`,
+          paragraphs: [message],
+          details: p.reviewNote ? [["Supervisor's notes", p.reviewNote]] : [],
+          cta: p.url
+            ? { label: 'Open Student Dashboard', url: p.url }
+            : undefined,
+          textLink: p.url ? `Open the Student Dashboard: ${p.url}` : undefined,
+        }
+      : {
+          subject: `Hasil surat persetujuan kamu: ${status}`,
+          heading: `Hasil surat persetujuan kamu: ${status}`,
+          greeting: `Halo ${p.name},`,
+          paragraphs: [message],
+          details: p.reviewNote ? [['Catatan dosen', p.reviewNote]] : [],
+          cta: p.url
+            ? { label: 'Buka Dashboard Mahasiswa', url: p.url }
+            : undefined,
+          textLink: p.url ? `Buka Dashboard Mahasiswa: ${p.url}` : undefined,
+        };
+  },
+
   lateFillGranted(
     locale: Locale,
     p: {

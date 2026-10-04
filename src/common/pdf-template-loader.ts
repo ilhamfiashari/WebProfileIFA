@@ -7,7 +7,7 @@ import { cleanPdfTemplateSource } from './pdf-template-source';
 
 const execFileAsync = promisify(execFile);
 
-export type PdfTemplateKind = 'logbook' | 'turnitin';
+export type PdfTemplateKind = 'logbook' | 'turnitin' | 'persetujuan';
 
 const TEMPLATES: Record<
   PdfTemplateKind,
@@ -22,6 +22,11 @@ const TEMPLATES: Record<
     docx: 'Surat Keterangan Cek Turnitin TA Mahasiwa.docx',
     asset: 'surat-keterangan-turnitin.pdf',
     pathEnv: 'TURNITIN_CERTIFICATE_TEMPLATE_PATH',
+  },
+  persetujuan: {
+    docx: 'FORM PERSETUJUAN SIDANG PROPOSAL DAN AKHIR.docx',
+    asset: 'form-persetujuan-sidang.pdf',
+    pathEnv: 'APPROVAL_LETTER_TEMPLATE_PATH',
   },
 };
 

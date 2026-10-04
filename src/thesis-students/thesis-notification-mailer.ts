@@ -489,6 +489,80 @@ export class ThesisNotificationMailer {
     );
   }
 
+  async notifyStudentApprovalLetterReviewed(params: {
+    to: string;
+    studentName: string;
+    type: 'proposal' | 'sidang';
+    status: string;
+    reviewNote: string | null;
+    locale?: string | null;
+  }): Promise<void> {
+    await this.sendStudentEmail(
+      { to: params.to },
+      studentEmailCopy.approvalLetterReviewed(normalizeLocale(params.locale), {
+        name: params.studentName,
+        type: params.type,
+        status: params.status,
+        reviewNote: params.reviewNote,
+        url: dashboardUrl(
+          `/dashboard-mahasiswa/logbook/persetujuan/${params.type}`,
+        ),
+      }),
+      'approval-letter-reviewed notification',
+    );
+  }
+
+  async notifyAdminNewApprovalLetter(params: {
+    nim: string;
+    name: string;
+    type: 'proposal' | 'sidang';
+    submissionNote: string | null;
+  }): Promise<void> {
+    const to = process.env.ADMIN_EMAIL?.trim();
+    if (!to) return;
+    const letterName =
+      params.type === 'proposal'
+        ? 'surat persetujuan seminar proposal'
+        : 'surat persetujuan sidang akhir';
+    try {
+      const from = requiredEnvironment('SMTP_FROM');
+      const url = dashboardUrl('/admin-ifa/bimbingan/persetujuan');
+      await this.transporter().sendMail({
+        from,
+        to,
+        subject: `Pengajuan ${letterName} baru: ${params.name}`,
+        text: [
+          `${params.name} (${params.nim}) mengajukan ${letterName}.`,
+          '',
+          params.submissionNote
+            ? `Catatan mahasiswa: ${params.submissionNote}`
+            : '',
+          'Buka panel admin untuk meninjau dan memvalidasi.',
+          url ? url : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        html: `
+          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
+            ${EMAIL_LOGO_HTML}
+            <h2 style="margin-bottom:8px">Pengajuan ${letterName} baru</h2>
+            <p><strong>${escapeHtml(params.name)}</strong> (${escapeHtml(params.nim)}) mengajukan ${letterName}.</p>
+            ${params.submissionNote ? `<p style="margin:4px 0"><strong>Catatan mahasiswa:</strong> ${escapeHtml(params.submissionNote)}</p>` : ''}
+            ${
+              url
+                ? `<p style="margin:24px 0"><a href="${url}" style="background:#101828;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">Tinjau Pengajuan</a></p>`
+                : ''
+            }
+          </div>
+        `,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Failed to send new-approval-letter notification: ${(error as Error).message}`,
+      );
+    }
+  }
+
   async notifyAdminNewProgress(params: {
     studentName: string;
     nim: string;

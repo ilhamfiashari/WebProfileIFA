@@ -47,9 +47,13 @@ import { StudentSelfService } from '../user-account/service-identity';
 import { CreateThesisLogbookDto } from './dto/create-thesis-logbook.dto';
 import { ReviewThesisLogbookDto } from './dto/review-thesis-logbook.dto';
 import { ThesisLogbooksService } from './thesis-logbooks.service';
+import { CreateThesisApprovalLetterDto } from './dto/create-thesis-approval-letter.dto';
+import { ReviewThesisApprovalLetterDto } from './dto/review-thesis-approval-letter.dto';
+import { ThesisApprovalLettersService } from './thesis-approval-letters.service';
 
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 const MAX_PROGRESS_FILE_BYTES = 1024 * 1024;
+const MAX_SIGNATURE_FILE_BYTES = 1024 * 1024;
 
 @Controller('thesis-students')
 export class ThesisStudentsController {
@@ -57,6 +61,7 @@ export class ThesisStudentsController {
     private readonly service: ThesisStudentsService,
     private readonly revisions: ProgressRevisionsService,
     private readonly logbooks: ThesisLogbooksService,
+    private readonly approvalLetters: ThesisApprovalLettersService,
   ) {}
 
   // ---- Student "me" routes: self-service for a verified visitor ----
@@ -91,6 +96,7 @@ export class ThesisStudentsController {
       phase: insight.phase,
       stageLabel: insight.stageLabel,
       hasSeenAnnouncement: student.announcementAckAt !== null,
+      hasSignature: Boolean(student.signatureFileName),
       locale: normalizeLocale(student.locale),
     };
   }
@@ -100,6 +106,37 @@ export class ThesisStudentsController {
   @Patch('me')
   updateMe(@Body() dto: UpdateMyThesisProfileDto) {
     return this.service.updateMyProfile(dto);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @StudentSelfService()
+  @Post('me/signature')
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_SIGNATURE_FILE_BYTES } }),
+  )
+  async uploadMySignature(
+    @Body('email') email: string,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    if (!file) {
+      throw new BadRequestException('Lampirkan file tanda tangan.');
+    }
+    return this.service.saveSignature(email, file);
+  }
+
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @StudentSelfService()
+  @Get('me/signature')
+  async getMySignature(@Query('email') email: string, @Res() res: Response) {
+    const signature = await this.service.getSignatureFile(email);
+    if (!signature) throw new NotFoundException('Tanda tangan belum diunggah.');
+    res.set({
+      'Content-Type': signature.mimetype,
+      'Content-Disposition': 'inline',
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, no-cache',
+    });
+    res.send(signature.buffer);
   }
 
   // Capstone-only picker for the "invite a teammate" step on self-booking —
@@ -154,6 +191,65 @@ export class ThesisStudentsController {
       'Content-Disposition': contentDispositionHeader(
         'attachment',
         'kartu-kendali-bimbingan.pdf',
+      ),
+      'X-Content-Type-Options': 'nosniff',
+    });
+    res.send(pdf);
+  }
+
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @StudentSelfService()
+  @Get('me/approval-letters')
+  getMyApprovalLetters(@Query('email') email: string) {
+    return this.approvalLetters.mine(email);
+  }
+
+  // GET, not POST: the wizard's live preview panel points its <iframe> (and
+  // its "Unduh" link) straight at this URL, same as the admin Perwalian
+  // preview modal does for its own routes — a blob: URL built from a POST
+  // response is blocked by the frame-src CSP directive, which only allows
+  // same-origin page URLs.
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @StudentSelfService()
+  @Get('me/approval-letters/preview')
+  async previewMyApprovalLetter(
+    @Query('email') email: string,
+    @Query('type') type: string,
+    @Res() res: Response,
+  ) {
+    const pdf = await this.approvalLetters.preview(email, type);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': contentDispositionHeader(
+        'inline',
+        'pratinjau-surat-persetujuan.pdf',
+      ),
+      'X-Content-Type-Options': 'nosniff',
+    });
+    res.send(pdf);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @StudentSelfService()
+  @Post('me/approval-letters')
+  submitMyApprovalLetter(@Body() dto: CreateThesisApprovalLetterDto) {
+    return this.approvalLetters.submit(dto.email, dto);
+  }
+
+  @Throttle({ default: { limit: 15, ttl: 60_000 } })
+  @StudentSelfService()
+  @Get('me/approval-letters/:id/pdf')
+  async downloadMyApprovalLetterPdf(
+    @Param('id') id: string,
+    @Query('email') email: string,
+    @Res() res: Response,
+  ) {
+    const pdf = await this.approvalLetters.getOwnPdf(id, email);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': contentDispositionHeader(
+        'attachment',
+        'surat-persetujuan-sidang.pdf',
       ),
       'X-Content-Type-Options': 'nosniff',
     });
@@ -366,6 +462,15 @@ export class ThesisStudentsController {
     return this.logbooks.verify(code);
   }
 
+  // Same reasoning as logbooks/verify/:code above: a small public read that
+  // exposes only the already-issued snapshot, never the student's email or
+  // the opaque verification code embedded in the PDF.
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Get('approval-letters/verify/:code')
+  verifyApprovalLetter(@Param('code') code: string) {
+    return this.approvalLetters.verify(code);
+  }
+
   @UseGuards(JwtAuthGuard)
   @Get('logbooks')
   listLogbooks(@Query('status') status?: string) {
@@ -391,6 +496,40 @@ export class ThesisStudentsController {
       'Content-Disposition': contentDispositionHeader(
         'attachment',
         'kartu-kendali-bimbingan.pdf',
+      ),
+      'X-Content-Type-Options': 'nosniff',
+    });
+    res.send(pdf);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('approval-letters')
+  listApprovalLetters(@Query('status') status?: string) {
+    return this.approvalLetters.listForAdmin(status);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('approval-letters/:id/review')
+  reviewApprovalLetter(
+    @Param('id') id: string,
+    @Body() dto: ReviewThesisApprovalLetterDto,
+    @CurrentUser() admin: { username: string },
+  ) {
+    return this.approvalLetters.review(id, dto, admin.username);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('approval-letters/:id/pdf')
+  async downloadAdminApprovalLetterPdf(
+    @Param('id') id: string,
+    @Res() res: Response,
+  ) {
+    const pdf = await this.approvalLetters.getAdminPdf(id);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': contentDispositionHeader(
+        'attachment',
+        'surat-persetujuan-sidang.pdf',
       ),
       'X-Content-Type-Options': 'nosniff',
     });

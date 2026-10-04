@@ -14,7 +14,11 @@ import {
 } from '../src/common/pdf-template-loader';
 
 async function main() {
-  for (const kind of ['logbook', 'turnitin'] as PdfTemplateKind[]) {
+  for (const kind of [
+    'logbook',
+    'turnitin',
+    'persetujuan',
+  ] as PdfTemplateKind[]) {
     const output = pdfTemplateAssetPath(kind);
     mkdirSync(dirname(output), { recursive: true });
     writeFileSync(output, await convertDocxTemplate(kind));

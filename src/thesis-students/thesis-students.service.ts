@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { extname } from 'path';
-import { writeFileSync } from 'fs';
+import { existsSync, readFileSync, writeFileSync } from 'fs';
 import ExcelJS from 'exceljs';
 import {
   assertMatchingSignature,
@@ -44,6 +44,12 @@ import {
   extensionForProgressMimetype,
   thesisProgressFilePath,
 } from './thesis-progress-storage';
+import {
+  deleteThesisSignatureFile,
+  ensureThesisSignatureUploadDir,
+  extensionForSignatureMimetype,
+  thesisSignatureFilePath,
+} from './thesis-signature-storage';
 import { ThesisNotificationMailer } from './thesis-notification-mailer';
 import { stripEmphasis } from './student-email';
 
@@ -68,6 +74,7 @@ const NOTIFICATION_COPY: Record<
     document: string;
     urgentPrefix: string;
     revisionDecided: string;
+    approvalLetterReviewed: string;
   }
 > = {
   id: {
@@ -88,6 +95,7 @@ const NOTIFICATION_COPY: Record<
     document: 'Dokumen',
     urgentPrefix: 'Penting',
     revisionDecided: 'Revisi riwayat',
+    approvalLetterReviewed: 'Hasil surat persetujuan',
   },
   en: {
     noActivityTitle: 'No supervision sessions recorded yet',
@@ -106,6 +114,7 @@ const NOTIFICATION_COPY: Record<
     document: 'Document',
     urgentPrefix: 'Urgent',
     revisionDecided: 'History revision',
+    approvalLetterReviewed: 'Approval letter result',
   },
 };
 
@@ -1367,6 +1376,65 @@ export class ThesisStudentsService {
     return thesisProgressFilePath(progress.id, extname(progress.fileName));
   }
 
+  /** Saves the student's own signature image — one per student, overwriting
+   * whatever was there before. Embedded at render time into generated
+   * documents (see ThesisApprovalLetterPdfService), never frozen into a
+   * snapshot: like the fixed supervisor fields, it is drawn fresh each time. */
+  async saveSignature(email: string, file: Express.Multer.File) {
+    const extension = extensionForSignatureMimetype(file.mimetype);
+    if (!extension) {
+      throw new BadRequestException(
+        'Tipe file tidak didukung. Gunakan PNG atau JPG.',
+      );
+    }
+    assertMatchingSignature(
+      file,
+      'Isi file tidak cocok dengan tipe PNG atau JPG.',
+    );
+
+    const student = await this.findByEmail(email);
+    if (student.signatureFileName) {
+      deleteThesisSignatureFile(student.id, extname(student.signatureFileName));
+    }
+
+    ensureThesisSignatureUploadDir();
+    writeFileSync(thesisSignatureFilePath(student.id, extension), file.buffer);
+
+    const baseName = sanitizeUploadFilename(
+      file.originalname.replace(/\.[^./\\]+$/, ''),
+      'tanda-tangan',
+    );
+    const displayName = `${baseName}${extension}`;
+    await this.prisma.thesisStudent.update({
+      where: { id: student.id },
+      data: { signatureFileName: displayName },
+    });
+    return { signatureFileName: displayName };
+  }
+
+  /** Reads the student's own signature off disk for the profile preview and
+   * for embedding into generated PDFs. Returns null if none was uploaded. */
+  async getSignatureFile(
+    email: string,
+  ): Promise<{ buffer: Buffer; mimetype: string } | null> {
+    const student = await this.findByEmail(email);
+    return this.readSignatureFile(student.id, student.signatureFileName);
+  }
+
+  /** Same read, scoped by thesisStudentId instead of email — used when
+   * rendering an approval letter, where the caller already has the id. */
+  readSignatureFile(
+    studentId: string,
+    signatureFileName: string | null,
+  ): { buffer: Buffer; mimetype: string } | null {
+    if (!signatureFileName) return null;
+    const extension = extname(signatureFileName);
+    const path = thesisSignatureFilePath(studentId, extension);
+    if (!existsSync(path)) return null;
+    const mimetype = extension === '.png' ? 'image/png' : 'image/jpeg';
+    return { buffer: readFileSync(path), mimetype };
+  }
+
   /** Admin-only: dosen sets a status + optional note on a student's
    * progress entry. No ownership check — the caller is already gated by
    * JwtAuthGuard on the controller route. */
@@ -1721,9 +1789,10 @@ export class ThesisStudentsService {
         take: 8,
       }),
     ]);
-    const pendingRevisionCount = await this.prisma.progressRevisionRequest.count({
-      where: { status: 'Menunggu' },
-    });
+    const pendingRevisionCount =
+      await this.prisma.progressRevisionRequest.count({
+        where: { status: 'Menunggu' },
+      });
 
     return {
       bookingRequestsCount,
@@ -1785,6 +1854,7 @@ export class ThesisStudentsService {
       upcomingScheduleNotifications,
       announcementRecipients,
       decidedRevisions,
+      reviewedApprovalLetters,
     ] = await Promise.all([
       this.prisma.thesisProgress.findMany({
         where: {
@@ -1894,6 +1964,15 @@ export class ThesisStudentsService {
           reviewedAt: { gte: windowStart },
         },
         include: { progress: { select: { date: true } } },
+        orderBy: { reviewedAt: 'desc' },
+        take: 8,
+      }),
+      this.prisma.thesisApprovalLetter.findMany({
+        where: {
+          thesisStudentId: student.id,
+          status: { not: 'Menunggu' },
+          reviewedAt: { gte: windowStart },
+        },
         orderBy: { reviewedAt: 'desc' },
         take: 8,
       }),
@@ -2008,8 +2087,7 @@ export class ThesisStudentsService {
         id: `revision-${revision.id}`,
         kind: 'revision_decided' as const,
         title: `${copy.revisionDecided} · ${status(revision.status)}`,
-        message:
-          revision.dosenNotes ?? dateLabel(revision.progress.date),
+        message: revision.dosenNotes ?? dateLabel(revision.progress.date),
         occurredAt: revision.reviewedAt!.toISOString(),
         link: '/dashboard-mahasiswa/riwayat',
       })),
@@ -2029,6 +2107,14 @@ export class ThesisStudentsService {
           link: '/dashboard-mahasiswa/dokumen',
         }),
       ),
+      ...reviewedApprovalLetters.map((letter) => ({
+        id: `approval-letter-${letter.id}`,
+        kind: 'approval_letter_reviewed' as const,
+        title: `${copy.approvalLetterReviewed} · ${status(letter.status)}`,
+        message: letter.reviewNote,
+        occurredAt: letter.reviewedAt!.toISOString(),
+        link: `/dashboard-mahasiswa/logbook/persetujuan/${letter.type}`,
+      })),
     ].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
 
     return { count: items.length, items };
