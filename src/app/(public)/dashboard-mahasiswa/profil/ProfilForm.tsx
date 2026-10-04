@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { buttonVariants } from "../../_components/ui/button";
 import { useT } from "@/i18n/client";
+import { SignatureUpload } from "./SignatureUpload";
 
 function LockedField({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -175,6 +176,8 @@ export function ProfilForm({ profile, email }: { profile: MyThesisProfile; email
 
         <LockedField label={t("Status")} value={t(profile.status)} />
       </div>
+
+      <SignatureUpload hasSignature={profile.hasSignature} />
     </form>
   );
 }

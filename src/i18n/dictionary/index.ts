@@ -2,6 +2,7 @@ import { ACTIVITY } from "./activity";
 import { ADMIN_EN } from "./admin";
 import { ADMIN_UI_EN } from "./admin-ui";
 import { ANNOUNCEMENTS } from "./announcements";
+import { APPROVAL_LETTER } from "./approval-letter";
 import { CALENDAR } from "./calendar";
 import { CHATBOT } from "./chatbot";
 import { COMMON } from "./common";
@@ -35,6 +36,7 @@ export const EN: Record<string, string> = {
   ...DOKUMEN,
   ...LAPOR,
   ...LOGBOOK,
+  ...APPROVAL_LETTER,
   ...PLAGIARISME,
   ...PROFIL,
   ...PENGATURAN,

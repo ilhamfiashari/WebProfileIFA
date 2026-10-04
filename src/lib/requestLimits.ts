@@ -33,6 +33,8 @@ export const UPLOAD_LIMITS = {
   perwalianDocumentBatch: 30 * 1024 * 1024,
   /** Perwalian "kendala kuliah" attachment (PNG/JPG/PDF) */
   perwalianIssueAttachment: 1024 * 1024,
+  /** student's own signature image (PNG/JPG), embedded into generated documents */
+  thesisSignature: 1024 * 1024,
 } as const;
 
 /**

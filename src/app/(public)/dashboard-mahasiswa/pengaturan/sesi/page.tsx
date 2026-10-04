@@ -29,7 +29,7 @@ export default async function SesiLoginAktifPage() {
           className="mb-2 flex items-center gap-1 text-sm text-muted-foreground"
         >
           <Link href="/dashboard-mahasiswa/pengaturan" className="hover:text-foreground">
-            {t("Settings")}
+            {t("Pengaturan")}
           </Link>
           <ChevronRight className="h-3.5 w-3.5" aria-hidden />
           <span>{t("Sesi Login Aktif")}</span>

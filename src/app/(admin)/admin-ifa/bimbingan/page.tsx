@@ -5,6 +5,7 @@ import { translateActivityMessage } from "@/lib/activity-message";
 import {
   getThesisDashboardSummary,
   listPlagiarismChecks,
+  listThesisApprovalLettersForAdmin,
   listThesisLogbooksForAdmin,
   listThesisStudentRequests,
 } from "@/lib/adminApi";
@@ -16,6 +17,7 @@ import {
   CheckCircle2,
   Clock,
   FileCheck2,
+  FileSignature,
   FileText,
   GraduationCap,
   ScrollText,
@@ -161,12 +163,14 @@ export default async function AdminBimbinganPage({
   const { t, locale } = await getT();
   const token = await getAdminToken();
   if (!token) redirect("/login-admin-ifa");
-  const [summary, pendingRequests, plagiarismChecks, logbooks] = await Promise.all([
-    getThesisDashboardSummary(token),
-    listThesisStudentRequests(token, "Pending"),
-    listPlagiarismChecks(token),
-    listThesisLogbooksForAdmin(token),
-  ]);
+  const [summary, pendingRequests, plagiarismChecks, logbooks, approvalLetters] =
+    await Promise.all([
+      getThesisDashboardSummary(token),
+      listThesisStudentRequests(token, "Pending"),
+      listPlagiarismChecks(token),
+      listThesisLogbooksForAdmin(token),
+      listThesisApprovalLettersForAdmin(token),
+    ]);
   const unresolvedPlagiarismChecks = plagiarismChecks.filter((item) => item.status !== "Disetujui");
   const pendingPlagiarismCount = unresolvedPlagiarismChecks.length;
   if (!summary) {
@@ -269,6 +273,15 @@ export default async function AdminBimbinganPage({
             label={t("Rekap & Validasi Logbook")}
             value={logbooks.filter((item) => item.status === "Menunggu").length}
             hint={t("menunggu validasi kartu kendali")}
+            tone="indigo"
+          />
+        </Link>
+        <Link href="/admin-ifa/bimbingan/persetujuan" className="block">
+          <StatCard
+            icon={FileSignature}
+            label={t("Validasi Surat Persetujuan")}
+            value={approvalLetters.filter((item) => item.status === "Menunggu").length}
+            hint={t("menunggu validasi dosen")}
             tone="indigo"
           />
         </Link>

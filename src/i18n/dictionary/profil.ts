@@ -31,4 +31,41 @@ export const PROFIL: Record<string, string> = {
   "Sudah sesuai?": "Everything correct?",
   "Pastikan semua data kamu sudah benar. Jika ada kesalahan pada data yang tidak bisa diubah, silakan hubungi dosen pembimbing.":
     "Make sure all your details are correct. If there's a mistake in something you can't change, please contact your supervisor.",
+
+  // Signature upload
+  "Tanda Tangan": "Signature",
+  "Unggah atau gambar tanda tangan kamu yang akan digunakan pada dokumen yang dihasilkan sistem, seperti lembar persetujuan seminar.":
+    "Upload or draw your signature to be used on documents the system generates, such as seminar approval letters.",
+  "Unggah File": "Upload File",
+  "Gambar Tanda Tangan": "Draw Signature",
+  "Seret dan lepas file tanda tangan di sini": "Drag and drop your signature file here",
+  "Format PNG/JPG, maksimal 1 MB. Disarankan dengan latar belakang transparan.":
+    "PNG/JPG format, 1 MB maximum. A transparent background is recommended.",
+  "Format file harus PNG atau JPG.": "The file must be PNG or JPG.",
+  "Ukuran file maksimal 1 MB.": "Maximum file size is 1 MB.",
+  "Gambar tanda tangan dengan mouse atau jari, lalu klik Simpan.":
+    "Draw your signature with a mouse or your finger, then click Save.",
+  "Simpan Tanda Tangan": "Save Signature",
+  "Tanda tangan gagal diunggah.": "Failed to upload the signature.",
+  "Pratinjau Tanda Tangan": "Signature Preview",
+  "Pratinjau tanda tangan": "Signature preview",
+  "Belum ada tanda tangan": "No signature yet",
+  "Silakan unggah tanda tangan kamu terlebih dahulu.": "Please upload your signature first.",
+  "Tentang Tanda Tangan": "About Your Signature",
+  "Tanda tangan yang kamu unggah akan digunakan pada dokumen yang dihasilkan oleh sistem, seperti lembar persetujuan seminar, dan dokumen resmi lainnya.":
+    "The signature you upload will be used on documents the system generates, such as seminar approval letters and other official documents.",
+  "Ketentuan:": "Requirements:",
+  "Format file: PNG atau JPG": "File format: PNG or JPG",
+  "Ukuran maksimal: 1 MB": "Maximum size: 1 MB",
+  "Disarankan dengan latar belakang transparan": "A transparent background is recommended",
+  "Pastikan tanda tangan terlihat jelas dan rapi": "Make sure the signature is clear and tidy",
+  "Bisa diunggah dari file, atau digambar langsung di layar":
+    "Can be uploaded from a file, or drawn directly on screen",
+  "Lampirkan file tanda tangan.": "Attach a signature file.",
+  "Tipe file tidak didukung. Gunakan PNG atau JPG.": "Unsupported file type. Use PNG or JPG.",
+  "Isi file tidak cocok dengan tipe PNG atau JPG.":
+    "The file's content doesn't match a PNG or JPG file.",
+  "Tanda tangan belum diunggah.": "No signature has been uploaded yet.",
+  "Login dulu dengan Gmail untuk mengunggah tanda tangan.":
+    "Log in with Gmail first to upload a signature.",
 };

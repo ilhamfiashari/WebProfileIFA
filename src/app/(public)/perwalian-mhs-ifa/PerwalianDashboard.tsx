@@ -87,7 +87,7 @@ const TITLES: Partial<Record<View, string>> = {
   guide: msg("Panduan & FAQ"),
   report: msg("Lapor Saran/Bug"),
   profile: msg("Profil"),
-  settings: msg("Settings"),
+  settings: msg("Pengaturan"),
   sessions: msg("Sesi Login Aktif"),
 };
 

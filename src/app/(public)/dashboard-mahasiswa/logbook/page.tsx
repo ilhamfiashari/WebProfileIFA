@@ -1,16 +1,22 @@
 import { getT } from "@/i18n/server";
 import { getCurrentUser } from "@/lib/userSession";
-import { getMyThesisLogbooks, getMyThesisProfile, getMyThesisProgress } from "@/utils/api";
+import {
+  getMyThesisApprovalLetters,
+  getMyThesisLogbooks,
+  getMyThesisProfile,
+  getMyThesisProgress,
+} from "@/utils/api";
 import { LogbookPanel } from "./LogbookPanel";
 
 export default async function LogbookPage() {
   const { t } = await getT();
   const user = await getCurrentUser();
   if (!user) return null;
-  const [{ profile }, logbooks, progress] = await Promise.all([
+  const [{ profile }, logbooks, progress, approvalLetters] = await Promise.all([
     getMyThesisProfile(user.email),
     getMyThesisLogbooks(user.email),
     getMyThesisProgress(user.email),
+    getMyThesisApprovalLetters(user.email),
   ]);
   if (!profile) {
     return (
@@ -26,5 +32,12 @@ export default async function LogbookPage() {
       </div>
     );
   }
-  return <LogbookPanel data={logbooks} profile={profile} progress={progress} />;
+  return (
+    <LogbookPanel
+      data={logbooks}
+      profile={profile}
+      progress={progress}
+      approvalLetters={approvalLetters}
+    />
+  );
 }

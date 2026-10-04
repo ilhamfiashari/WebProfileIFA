@@ -1,8 +1,17 @@
-import { CheckCircle2, Info, Landmark } from "lucide-react";
+import { CheckCircle2, FileSignature, Info, Landmark } from "lucide-react";
 import { getCurrentUser } from "@/lib/userSession";
 import { getMyThesisProfile } from "@/utils/api";
 import { ProfilForm } from "./ProfilForm";
 import { getT } from "@/i18n/server";
+import { msg } from "@/i18n/translate";
+
+const SIGNATURE_KETENTUAN = [
+  msg("Format file: PNG atau JPG"),
+  msg("Ukuran maksimal: 1 MB"),
+  msg("Disarankan dengan latar belakang transparan"),
+  msg("Pastikan tanda tangan terlihat jelas dan rapi"),
+  msg("Bisa diunggah dari file, atau digambar langsung di layar"),
+];
 
 function initials(name: string | null) {
   if (!name) return "?";
@@ -117,6 +126,27 @@ export default async function ProfilPage() {
                 "Pastikan semua data kamu sudah benar. Jika ada kesalahan pada data yang tidak bisa diubah, silakan hubungi dosen pembimbing.",
               )}
             </p>
+          </div>
+
+          <div className="rounded-2xl border border-amber-300/50 bg-amber-50 p-5 dark:border-amber-800 dark:bg-amber-950/20">
+            <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground">
+              <FileSignature className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+              {t("Tentang Tanda Tangan")}
+            </h2>
+            <p className="mb-3 text-xs text-muted-foreground">
+              {t(
+                "Tanda tangan yang kamu unggah akan digunakan pada dokumen yang dihasilkan oleh sistem, seperti lembar persetujuan seminar, dan dokumen resmi lainnya.",
+              )}
+            </p>
+            <p className="mb-1.5 text-xs font-semibold text-foreground">{t("Ketentuan:")}</p>
+            <ul className="flex flex-col gap-1.5 text-xs text-muted-foreground">
+              {SIGNATURE_KETENTUAN.map((item) => (
+                <li key={item} className="flex items-start gap-2">
+                  <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-amber-600 dark:bg-amber-400" />
+                  {t(item)}
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </div>

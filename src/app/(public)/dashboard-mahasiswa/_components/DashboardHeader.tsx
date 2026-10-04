@@ -105,7 +105,7 @@ export function DashboardHeader({ user }: { user: HeaderUser }) {
               <Link href="/dashboard-mahasiswa/profil">{t("Profil")}</Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
-              <Link href="/dashboard-mahasiswa/pengaturan">{t("Settings")}</Link>
+              <Link href="/dashboard-mahasiswa/pengaturan">{t("Pengaturan")}</Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <Link href="/">{t("← Kembali ke Web Utama")}</Link>

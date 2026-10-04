@@ -538,6 +538,31 @@ export function listThesisLogbooksForAdmin(token: string) {
   return adminGet<AdminThesisLogbook[]>(token, "/thesis-students/logbooks").then((r) => r ?? []);
 }
 
+export type AdminThesisApprovalLetter = {
+  id: string;
+  type: "proposal" | "sidang";
+  status: "Menunggu" | "Disetujui" | "Perlu Revisi";
+  submissionNote: string | null;
+  reviewNote: string | null;
+  reviewedBy: string | null;
+  submittedAt: string;
+  reviewedAt: string | null;
+  approvedAt: string | null;
+  snapshotHash: string;
+  student: { name: string | null; nim: string };
+  snapshot: {
+    student: { name: string; nim: string; thesisTitle: string };
+    type: "proposal" | "sidang";
+    issuedDate: string;
+  };
+};
+
+export function listThesisApprovalLettersForAdmin(token: string) {
+  return adminGet<AdminThesisApprovalLetter[]>(token, "/thesis-students/approval-letters").then(
+    (r) => r ?? [],
+  );
+}
+
 export type AdminThesisDocument = {
   id: string;
   category: string;

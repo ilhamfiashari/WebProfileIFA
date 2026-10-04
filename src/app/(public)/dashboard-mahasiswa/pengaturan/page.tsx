@@ -26,7 +26,7 @@ import { msg } from "@/i18n/translate";
 
 export async function generateMetadata() {
   const { t } = await getT();
-  return { title: t("Settings") };
+  return { title: t("Pengaturan") };
 }
 
 export default async function PengaturanPage() {
@@ -42,7 +42,7 @@ export default async function PengaturanPage() {
     return (
       <div className="flex flex-col gap-6">
         <h1 className="font-heading text-2xl text-foreground">
-          {t("Settings")}
+          {t("Pengaturan")}
         </h1>
         <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600 dark:border-red-900 dark:bg-red-950">
           {t("Pengaturan belum bisa dimuat. Coba muat ulang halaman.")}
@@ -57,7 +57,7 @@ export default async function PengaturanPage() {
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="font-heading text-2xl text-foreground">
-          {t("Settings")}
+          {t("Pengaturan")}
         </h1>
         <p className="text-sm text-muted-foreground">
           {t("Atur preferensi akun dan notifikasi pribadimu.")}

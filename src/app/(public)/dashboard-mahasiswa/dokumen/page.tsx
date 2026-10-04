@@ -1,12 +1,40 @@
-import { BookOpen, CheckCircle2, Clock, FileText, Info, XCircle } from "lucide-react";
+import { BookOpen, CheckCircle2, Clock, FileDown, FileSignature, FileText, Info, XCircle } from "lucide-react";
 import { getCurrentUser } from "@/lib/userSession";
-import { getMyDocuments } from "@/utils/api";
+import {
+  getMyDocuments,
+  getMyThesisApprovalLetters,
+  type MyThesisApprovalLetter,
+  type ThesisApprovalLetterType,
+} from "@/utils/api";
 import { DocumentsManager } from "./DocumentsManager";
 import { UploadDocumentDialog } from "./UploadDocumentDialog";
 import { getT } from "@/i18n/server";
 import { msg } from "@/i18n/translate";
 
+const APPROVAL_LETTER_TITLE: Record<ThesisApprovalLetterType, string> = {
+  proposal: msg("Surat Persetujuan Seminar Proposal"),
+  sidang: msg("Surat Persetujuan Sidang Akhir"),
+};
+
+const APPROVAL_LETTER_STATUS_STYLE: Record<MyThesisApprovalLetter["status"], string> = {
+  Menunggu:
+    "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-800",
+  Disetujui:
+    "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:ring-emerald-800",
+  "Perlu Revisi":
+    "bg-red-50 text-red-700 ring-red-200 dark:bg-red-950/40 dark:text-red-200 dark:ring-red-800",
+};
+
 const PANDUAN_TA_URL = "https://informatika-itera.github.io/panduan-ta/index.html";
+
+function formatLongDate(value: string) {
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(value));
+}
 
 function StatCard({
   icon: Icon,
@@ -48,6 +76,7 @@ export default async function DokumenTugasAkhirPage() {
   if (!user) return null;
 
   const documents = await getMyDocuments(user.email);
+  const approvalLetters = await getMyThesisApprovalLetters(user.email);
 
   const disetujuiCount = documents.filter((item) => item.status === "Disetujui").length;
   const menungguCount = documents.filter((item) => item.status === "Menunggu").length;
@@ -111,6 +140,61 @@ export default async function DokumenTugasAkhirPage() {
       </div>
 
       <DocumentsManager items={documents} />
+
+      {approvalLetters && approvalLetters.letters.length > 0 && (
+        <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+          <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
+            <FileSignature className="h-4 w-4 text-primary" />
+            {t("Surat Persetujuan Terbitan")}
+          </h2>
+          <div className="flex flex-col gap-2">
+            {approvalLetters.letters.map((letter) => (
+              <div
+                key={letter.id}
+                className="flex flex-col gap-2 rounded-xl border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <FileSignature className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-semibold text-foreground">
+                        {t(APPROVAL_LETTER_TITLE[letter.type])}
+                      </p>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ${APPROVAL_LETTER_STATUS_STYLE[letter.status]}`}
+                      >
+                        {t(letter.status)}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {letter.status === "Disetujui" && letter.approvedAt
+                        ? t("Disetujui {date}", { date: formatLongDate(letter.approvedAt) })
+                        : t("Diajukan {date}", { date: formatLongDate(letter.submittedAt) })}
+                    </p>
+                  </div>
+                </div>
+                {letter.status === "Disetujui" ? (
+                  <a
+                    href={`/api/thesis-approval-letters/${letter.id}/pdf`}
+                    className="inline-flex h-9 items-center gap-1.5 self-start rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:bg-muted sm:self-auto"
+                  >
+                    <FileDown className="h-3.5 w-3.5" />
+                    {t("Unduh PDF")}
+                  </a>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    {letter.status === "Menunggu"
+                      ? t("Menunggu validasi dosen")
+                      : t("Perlu diajukan ulang")}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="rounded-2xl border border-blue-300/50 bg-blue-50 p-5 dark:border-blue-800 dark:bg-blue-950/20">
         <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">

@@ -28,7 +28,7 @@ export const NAV_ITEMS = [
   { href: "/dashboard-mahasiswa/plagiarisme", label: msg("Cek Plagiarisme"), icon: ShieldCheck },
   { href: "/dashboard-mahasiswa/lapor", label: msg("Lapor Saran/Bug"), icon: Flag },
   { href: "/dashboard-mahasiswa/profil", label: msg("Profil"), icon: UserCircle },
-  { href: "/dashboard-mahasiswa/pengaturan", label: msg("Settings"), icon: Settings },
+  { href: "/dashboard-mahasiswa/pengaturan", label: msg("Pengaturan"), icon: Settings },
   { href: "/dashboard-mahasiswa/panduan", label: msg("Panduan"), icon: BookOpen },
 ];
 

@@ -35,7 +35,7 @@ export const SHELL: Record<string, string> = {
   "Cek Plagiarisme": "Plagiarism Check",
   "Lapor Saran/Bug": "Report Suggestion/Bug",
   Profil: "Profile",
-  Settings: "Settings",
+  Pengaturan: "Settings",
   Panduan: "Guide",
   "← Kembali ke Web Utama": "← Back to Main Website",
   "Kembali ke Web Utama": "Back to Main Website",

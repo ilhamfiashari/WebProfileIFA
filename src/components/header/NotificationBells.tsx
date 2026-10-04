@@ -3,6 +3,7 @@
 import { Dropdown } from "@/components/ui/dropdown/Dropdown";
 import { useLocale, useT } from "@/i18n/client";
 import { intlTag } from "@/i18n/config";
+import { msg } from "@/i18n/translate";
 import { Bell, BellRing, Bug, ClipboardCheck, Info, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
@@ -62,6 +63,19 @@ type AdminThesisDocumentAwaitingReview = {
   thesisStudent: { nim: string; name: string | null };
 };
 
+type AdminApprovalLetter = {
+  id: string;
+  type: "proposal" | "sidang";
+  status: string;
+  submittedAt: string;
+  student: { nim: string; name: string | null };
+};
+
+const APPROVAL_LETTER_TYPE_LABEL: Record<"proposal" | "sidang", string> = {
+  proposal: msg("Persetujuan Seminar Proposal"),
+  sidang: msg("Persetujuan Sidang Akhir"),
+};
+
 // Everything here also fires an email (notifyAdminMissingQuota,
 // notifyAdminNewRegistrationRequest, notifyAdminNewPlagiarismCheck) — this
 // bell surfaces the same sources so admin doesn't have to be reading email
@@ -69,7 +83,12 @@ type AdminThesisDocumentAwaitingReview = {
 // dedicated bell icon the way bookings/reviews do.
 type InfoItem = {
   id: string;
-  kind: "missing_quota" | "registration_request" | "plagiarism_new" | "document_new";
+  kind:
+    | "missing_quota"
+    | "registration_request"
+    | "plagiarism_new"
+    | "document_new"
+    | "approval_letter_new";
   title: string;
   message: string;
   link: string;
@@ -240,14 +259,16 @@ export function NotificationBells() {
     let cancelled = false;
     const load = async () => {
       try {
-        const [quotaRes, requestsRes, plagiarismRes, documentsRes] = await Promise.all([
-          fetch("/api/admin/schedule-activities/notifications/missing-quota", {
-            cache: "no-store",
-          }),
-          fetch("/api/admin/thesis-students/requests?status=Pending", { cache: "no-store" }),
-          fetch("/api/admin/plagiarism-checks", { cache: "no-store" }),
-          fetch("/api/admin/thesis-students/documents/needing-review", { cache: "no-store" }),
-        ]);
+        const [quotaRes, requestsRes, plagiarismRes, documentsRes, approvalLettersRes] =
+          await Promise.all([
+            fetch("/api/admin/schedule-activities/notifications/missing-quota", {
+              cache: "no-store",
+            }),
+            fetch("/api/admin/thesis-students/requests?status=Pending", { cache: "no-store" }),
+            fetch("/api/admin/plagiarism-checks", { cache: "no-store" }),
+            fetch("/api/admin/thesis-students/documents/needing-review", { cache: "no-store" }),
+            fetch("/api/admin/thesis-approval-letters", { cache: "no-store" }),
+          ]);
         const quota: MissingQuotaAlert[] = quotaRes.ok ? await quotaRes.json() : [];
         const requests: PendingRegistrationRequest[] = requestsRes.ok
           ? await requestsRes.json()
@@ -259,6 +280,12 @@ export function NotificationBells() {
         const documentsNeedingReview: AdminThesisDocumentAwaitingReview[] = documentsRes.ok
           ? await documentsRes.json()
           : [];
+        const approvalLettersAll: AdminApprovalLetter[] = approvalLettersRes.ok
+          ? await approvalLettersRes.json()
+          : [];
+        const pendingApprovalLetters = approvalLettersAll.filter(
+          (item) => item.status === "Menunggu",
+        );
 
         const items: InfoItem[] = [
           ...quota.map((item) => ({
@@ -294,6 +321,14 @@ export function NotificationBells() {
             message: item.thesisStudent.name || item.thesisStudent.nim,
             link: `/admin-ifa/bimbingan/${item.thesisStudentId}/riwayat`,
             occurredAt: item.createdAt,
+          })),
+          ...pendingApprovalLetters.map((item) => ({
+            id: `approval-letter-${item.id}`,
+            kind: "approval_letter_new" as const,
+            title: t(APPROVAL_LETTER_TYPE_LABEL[item.type]),
+            message: item.student.name || item.student.nim,
+            link: "/admin-ifa/bimbingan/persetujuan",
+            occurredAt: item.submittedAt,
           })),
         ].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
 

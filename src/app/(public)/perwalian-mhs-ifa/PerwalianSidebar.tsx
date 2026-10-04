@@ -67,7 +67,7 @@ const ACCOUNT_NAV_ITEMS = [
   },
   {
     href: "/perwalian-mhs-ifa?view=settings",
-    label: msg("Settings"),
+    label: msg("Pengaturan"),
     icon: Settings,
     isCurrent: (view: string) => view === "settings" || view === "sessions",
   },

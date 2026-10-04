@@ -2,7 +2,14 @@
 
 import { useLocale, useT } from "@/i18n/client";
 import { type Locale, intlTag } from "@/i18n/config";
-import type { MyThesisLogbookSummary, MyThesisProfile, MyThesisProgress } from "@/utils/api";
+import { msg } from "@/i18n/translate";
+import type {
+  MyThesisApprovalLettersSummary,
+  MyThesisLogbookSummary,
+  MyThesisProfile,
+  MyThesisProgress,
+  ThesisApprovalLetterType,
+} from "@/utils/api";
 import {
   BadgeCheck,
   CalendarDays,
@@ -13,6 +20,7 @@ import {
   Clock3,
   Eye,
   FileDown,
+  FileSignature,
   FileText,
   Layers3,
   PenLine,
@@ -20,8 +28,23 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+
+const APPROVAL_LETTER_META: Record<
+  ThesisApprovalLetterType,
+  { title: string; description: string }
+> = {
+  proposal: {
+    title: msg("Surat Persetujuan Proposal"),
+    description: msg("Buat surat persetujuan untuk mengajukan seminar proposal."),
+  },
+  sidang: {
+    title: msg("Surat Persetujuan Sidang Akhir"),
+    description: msg("Buat surat persetujuan untuk mengajukan sidang akhir."),
+  },
+};
 
 const STATUS_STYLE: Record<string, string> = {
   Menunggu: "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-800",
@@ -102,11 +125,97 @@ function FlowStep({
   );
 }
 
+function ApprovalLetterCard({
+  type,
+  eligibility,
+  latest,
+  locale,
+}: {
+  type: ThesisApprovalLetterType;
+  eligibility: { canIssue: boolean; blockers: string[] };
+  latest?: MyThesisApprovalLettersSummary["letters"][number];
+  locale: Locale;
+}) {
+  const t = useT();
+  const meta = APPROVAL_LETTER_META[type];
+  return (
+    <div className="flex flex-col rounded-xl border border-border bg-background p-4 shadow-sm">
+      <div className="flex items-center gap-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <FileSignature className="h-5 w-5" />
+        </span>
+        <div className="min-w-0">
+          <h3 className="font-heading text-sm font-bold text-foreground">{t(meta.title)}</h3>
+          <p className="text-xs text-muted-foreground">{t(meta.description)}</p>
+        </div>
+      </div>
+      <div className="mt-3 space-y-1.5">
+        {eligibility.canIssue ? (
+          <div className="flex items-center gap-2 rounded-lg bg-emerald-50/80 px-3 py-2 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/35 dark:text-emerald-300">
+            <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={3} />
+            {t("Semua syarat terpenuhi")}
+          </div>
+        ) : (
+          eligibility.blockers.map((blocker) => (
+            <div
+              key={blocker}
+              className="flex items-start gap-2 rounded-lg bg-amber-50/80 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/35 dark:text-amber-200"
+            >
+              <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />
+              {t(blocker)}
+            </div>
+          ))
+        )}
+      </div>
+      {latest && (
+        <div className="mt-3 flex items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ring-1 ${STATUS_STYLE[latest.status]}`}
+          >
+            {t(latest.status)}
+          </span>
+          <p className="text-xs text-muted-foreground">
+            {latest.status === "Disetujui" && latest.approvedAt
+              ? t("Disetujui {date}", { date: formatDate(locale, latest.approvedAt) })
+              : t("Diajukan {date}", { date: formatDate(locale, latest.submittedAt) })}
+          </p>
+        </div>
+      )}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Link
+          href={`/dashboard-mahasiswa/logbook/persetujuan/${type}`}
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground hover:bg-primary/90"
+        >
+          <FileSignature className="h-3.5 w-3.5" />
+          {t("Buat Surat Persetujuan")}
+        </Link>
+        {latest?.status === "Disetujui" && (
+          <a
+            href={`/api/thesis-approval-letters/${latest.id}/pdf`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:bg-muted"
+          >
+            <Eye className="h-3.5 w-3.5" />
+            {t("Lihat Preview")}
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function LogbookPanel({
   data,
   profile,
   progress,
-}: { data: MyThesisLogbookSummary; profile: MyThesisProfile; progress: MyThesisProgress[] }) {
+  approvalLetters,
+}: {
+  data: MyThesisLogbookSummary;
+  profile: MyThesisProfile;
+  progress: MyThesisProgress[];
+  approvalLetters: MyThesisApprovalLettersSummary | null;
+}) {
   const t = useT();
   const locale = useLocale();
   const router = useRouter();
@@ -223,7 +332,7 @@ export function LogbookPanel({
               <FileText className="h-5 w-5" />
             </span>
             <h2 className="font-heading text-base font-bold text-foreground">
-              {t("Ringkasan Pengajuan")}
+              {t("Ringkasan Logbook")}
             </h2>
           </div>
           <dl className="mt-4 space-y-3 rounded-xl bg-muted/45 p-4 text-sm">
@@ -259,7 +368,7 @@ export function LogbookPanel({
               <ClipboardCheck className="h-5 w-5" />
             </span>
             <h2 className="font-heading text-base font-bold text-foreground">
-              {t("Checklist Validasi")}
+              {t("Checklist Validasi Logbook")}
             </h2>
           </div>
           <div className="mt-4 space-y-1.5">
@@ -295,6 +404,48 @@ export function LogbookPanel({
           </div>
         </div>
       </section>
+
+      {approvalLetters && (
+        <section className="rounded-xl border border-border bg-background p-4 shadow-sm">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <FileSignature className="h-5 w-5" />
+              </span>
+              <div>
+                <h2 className="font-heading text-base font-bold text-foreground">
+                  {t("Dokumen Persetujuan")}
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  {t(
+                    "Buat surat persetujuan proposal atau sidang akhir menggunakan data yang sudah Anda isi. Dokumen akan tersimpan otomatis di menu Dokumen Tugas Akhir.",
+                  )}
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/dashboard-mahasiswa/dokumen"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 self-start rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:bg-muted sm:self-auto"
+            >
+              {t("Lihat Semua Dokumen")}
+            </Link>
+          </div>
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+            <ApprovalLetterCard
+              type="proposal"
+              eligibility={approvalLetters.eligibility.proposal}
+              latest={approvalLetters.letters.find((item) => item.type === "proposal")}
+              locale={locale}
+            />
+            <ApprovalLetterCard
+              type="sidang"
+              eligibility={approvalLetters.eligibility.sidang}
+              latest={approvalLetters.letters.find((item) => item.type === "sidang")}
+              locale={locale}
+            />
+          </div>
+        </section>
+      )}
 
       <section className="rounded-xl border border-border bg-background p-4 shadow-sm">
         <div className="flex items-center gap-3">

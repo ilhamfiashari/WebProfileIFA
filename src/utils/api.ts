@@ -486,6 +486,7 @@ export type MyThesisProfile = {
   phase: string | null;
   stageLabel: string;
   hasSeenAnnouncement: boolean;
+  hasSignature: boolean;
   locale?: string;
 };
 
@@ -677,6 +678,41 @@ export async function getMyThesisLogbooks(email: string): Promise<MyThesisLogboo
     return (await res.json()) as MyThesisLogbookSummary;
   } catch (error) {
     console.error("Failed to fetch thesis logbooks:", error);
+    return null;
+  }
+}
+
+export type ThesisApprovalLetterType = "proposal" | "sidang";
+
+export type MyThesisApprovalLetter = {
+  id: string;
+  type: ThesisApprovalLetterType;
+  status: "Menunggu" | "Disetujui" | "Perlu Revisi";
+  submissionNote: string | null;
+  reviewNote: string | null;
+  submittedAt: string;
+  reviewedAt: string | null;
+  approvedAt: string | null;
+};
+
+export type MyThesisApprovalLettersSummary = {
+  eligibility: Record<ThesisApprovalLetterType, { canIssue: boolean; blockers: string[] }>;
+  letters: MyThesisApprovalLetter[];
+};
+
+export async function getMyThesisApprovalLetters(
+  email: string,
+): Promise<MyThesisApprovalLettersSummary | null> {
+  try {
+    const res = await serviceFetch(
+      email,
+      `${API_URL}/thesis-students/me/approval-letters?email=${encodeURIComponent(email)}`,
+      { cache: "no-store" },
+    );
+    if (!res.ok) return null;
+    return (await res.json()) as MyThesisApprovalLettersSummary;
+  } catch (error) {
+    console.error("Failed to fetch thesis approval letters:", error);
     return null;
   }
 }

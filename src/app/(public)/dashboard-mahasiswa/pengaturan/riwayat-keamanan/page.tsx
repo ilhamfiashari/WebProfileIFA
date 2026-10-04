@@ -31,7 +31,7 @@ export default async function RiwayatKeamananPage() {
             href="/dashboard-mahasiswa/pengaturan"
             className="hover:text-foreground"
           >
-            {t("Settings")}
+            {t("Pengaturan")}
           </Link>
           <ChevronRight className="h-3.5 w-3.5" aria-hidden />
           <span>{t("Riwayat Keamanan")}</span>
