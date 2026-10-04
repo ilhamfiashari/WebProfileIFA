@@ -293,10 +293,16 @@ export function ApprovalLetterWizard({
           ).map(([number, title, detail], index) => {
             const done = index < 1;
             const active = index === 1;
+            const final = index === 2;
             return (
-              <div key={number} className="flex flex-col items-center text-center">
+              <div key={number} className="relative flex flex-col items-center text-center">
+                {!final && (
+                  <span
+                    className={`absolute left-[calc(50%+18px)] top-4 hidden h-0.5 w-[calc(100%-36px)] sm:block ${done ? "bg-emerald-500" : "bg-border"}`}
+                  />
+                )}
                 <span
-                  className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold ${done ? "bg-emerald-500 text-white" : active ? "bg-primary text-primary-foreground ring-4 ring-primary/15" : "bg-muted text-muted-foreground"}`}
+                  className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold ${done ? "bg-emerald-500 text-white" : active ? "bg-primary text-primary-foreground ring-4 ring-primary/15" : "bg-muted text-muted-foreground"}`}
                 >
                   {done ? <Check className="h-4 w-4" strokeWidth={3} /> : number}
                 </span>
