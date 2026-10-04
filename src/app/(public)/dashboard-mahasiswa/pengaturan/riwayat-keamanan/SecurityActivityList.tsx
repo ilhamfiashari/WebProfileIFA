@@ -201,15 +201,23 @@ export function SecurityActivityList({ events }: { events: SecurityEvent[] }) {
                       <Icon className="h-5 w-5" aria-hidden />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-medium text-foreground">
-                          {t(info.label)}
-                        </p>
-                        {event.newDevice && (
-                          <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950 dark:text-blue-400">
-                            {t("Perangkat Baru")}
-                          </span>
-                        )}
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-medium text-foreground">
+                            {t(info.label)}
+                          </p>
+                          {event.newDevice && (
+                            <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950 dark:text-blue-400">
+                              {t("Perangkat Baru")}
+                            </span>
+                          )}
+                        </div>
+                        <time
+                          dateTime={event.createdAt}
+                          className="shrink-0 text-xs text-muted-foreground"
+                        >
+                          {formatTime(locale, event.createdAt)}
+                        </time>
                       </div>
                       {(event.detail || subtitle) && (
                         <p className="truncate text-xs text-muted-foreground">
@@ -217,12 +225,6 @@ export function SecurityActivityList({ events }: { events: SecurityEvent[] }) {
                         </p>
                       )}
                     </div>
-                    <time
-                      dateTime={event.createdAt}
-                      className="shrink-0 text-xs text-muted-foreground"
-                    >
-                      {formatTime(locale, event.createdAt)}
-                    </time>
                   </li>
                 );
               })}
