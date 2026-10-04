@@ -302,6 +302,7 @@ export type AdminFeedbackReport = {
   message: string;
   screenshotName: string | null;
   status: string;
+  reviewedAt: string | null;
   createdAt: string;
 };
 

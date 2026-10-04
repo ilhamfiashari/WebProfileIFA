@@ -1122,6 +1122,113 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Tidak ada jadwal dalam filter ini.": "No sessions match these filters.",
   Terapkan: "Apply",
   "Aplikasi Authenticator": "Authenticator App",
+
+  // ---- Chatbot Perwalian: Dokumen tab (search/filter bar + detail panel) --
+  "Cari judul dokumen...": "Search document titles...",
+  "Filter jenis dokumen": "Filter by document type",
+  "Filter status dokumen": "Filter by document status",
+  Reset: "Reset",
+  Bagian: "Parts",
+  "Pilih dokumen untuk melihat detail.": "Select a document to see its details.",
+  "Klik salah satu baris pada daftar dokumen di sebelah kiri.":
+    "Click a row in the document list on the left.",
+  "Diunggah {date}": "Uploaded {date}",
+  "Jumlah Bagian": "Parts",
+  "Siap digunakan": "Ready to use",
+  "Dokumen digunakan sebagai sumber jawaban chatbot.":
+    "The document is used as a source for the chatbot's answers.",
+  "Lihat Isi Dokumen": "View Document Contents",
+  "Sinkronkan Ulang": "Re-sync",
+  "Hapus Dokumen": "Delete Document",
+  "Unggah dan kelola dokumen yang digunakan chatbot sebagai sumber jawaban.":
+    "Upload and manage the documents the chatbot uses as a source for its answers.",
+
+  // ---- Chatbot Perwalian: Mahasiswa tab (search/filter bar + detail panel)
+  "Cari nama, NIM, atau email...": "Search by name, NIM, or email...",
+  "Filter angkatan": "Filter by cohort year",
+  "Semua Angkatan": "All Cohort Years",
+  "Pilih pengajuan untuk melihat detail.": "Select a request to see its details.",
+  "Klik salah satu baris pada daftar pengajuan di sebelah kiri.":
+    "Click a row in the request list on the left.",
+  SKS: "Credits",
+  "Setujui Akses": "Approve Access",
+  "Tolak Akses": "Reject Access",
+  "Pengajuan Akses Mahasiswa": "Student Access Requests",
+  "Daftar mahasiswa yang menunggu persetujuan untuk menggunakan chatbot perwalian.":
+    "List of students waiting for approval to use the advising chatbot.",
+
+  // ---- Chatbot Perwalian: Kendala tab (search/filter bar + detail panel) --
+  "Deskripsi Kendala": "Issue Description",
+  "Catatan Admin": "Admin Note",
+  "Kelola kendala yang dilaporkan mahasiswa dan berikan tindak lanjut.":
+    "Manage issues reported by students and follow up on them.",
+  // Identity — English words used as-is in this otherwise Indonesian-
+  // authored file (PerwalianLogsTable's CopyButton), so both locale
+  // directions need the same string. ("AI" already has an entry above.)
+  Copy: "Copy",
+  "Copied!": "Copied!",
+  "Ekspor Data": "Export Data",
+  "Cari nama mahasiswa, NIM, atau kata kunci kendala...":
+    "Search by student name, NIM, or issue keyword...",
+  "Filter kategori kendala": "Filter by issue category",
+  "Kendala yang dilaporkan akan muncul di sini setelah mahasiswa mengirimkan laporan.":
+    "Reported issues will show up here once a student submits one.",
+  "Pilih kendala untuk melihat detail.": "Select an issue to see its details.",
+  "Klik salah satu baris pada daftar kendala mahasiswa di sebelah kiri.":
+    "Click a row in the issue list on the left.",
+  Informasi: "Information",
+  "Kendala mahasiswa dapat berupa pertanyaan yang tidak terjawab, jawaban yang kurang relevan, atau isu lainnya terkait perwalian.":
+    "A student issue can be an unanswered question, an answer that wasn't relevant, or another advising-related problem.",
+  "Simpan Tindak Lanjut": "Save Follow-up",
+  "Hapus Laporan": "Delete Report",
+
+  // ---- Chatbot Perwalian: Riwayat tab (search/filter bar + detail panel) --
+  Jawaban: "Answer",
+  "Riwayat Percakapan": "Conversation History",
+  "Pantau pertanyaan mahasiswa dan sumber jawaban chatbot.":
+    "Monitor student questions and the chatbot's answer sources.",
+  "Cari nama mahasiswa, NIM, atau kata kunci pertanyaan...":
+    "Search by student name, NIM, or question keyword...",
+  "Filter mode jawaban": "Filter by answer mode",
+  "Semua Mode": "All Modes",
+  "Filter tanggal": "Filter by date",
+  "7 Hari Terakhir": "Last 7 Days",
+  "30 Hari Terakhir": "Last 30 Days",
+  "Sumber Jawaban": "Answer Source",
+  "Tidak ada percakapan pada filter ini.": "No conversations match this filter.",
+  "Salin Pertanyaan": "Copy Question",
+  "Detail Percakapan": "Conversation Details",
+  "Pilih percakapan untuk melihat detail.": "Select a conversation to see its details.",
+  "Klik salah satu baris pada daftar riwayat di sebelah kiri.":
+    "Click a row in the history list on the left.",
+  "Jawaban Chatbot": "Chatbot's Answer",
+  "Halaman {page}": "Page {page}",
+  "Mode Jawaban": "Answer Mode",
+
+  // ---- Laporan tab (search/filter bar + detail panel) --------------------
+  "Semua Laporan": "All Reports",
+  "Laporan Bug": "Bug Reports",
+  "Cari nama pelapor, email, judul, atau isi laporan...":
+    "Search by reporter name, email, title, or report content...",
+  "Filter jenis laporan": "Filter by report type",
+  "Filter status laporan": "Filter by report status",
+  "Judul / Ringkasan": "Title / Summary",
+  "Ubah Status": "Change Status",
+  "Pilih laporan untuk melihat detail.": "Select a report to see its details.",
+  "Klik salah satu baris pada daftar laporan di sebelah kiri.":
+    "Click a row in the report list on the left.",
+  Screenshot: "Screenshot",
+  "Tindak Lanjut": "Follow-up",
+  "Status terakhir diubah {date}": "Status last changed {date}",
+  "Belum ada tindak lanjut.": "No follow-up yet.",
+
+  // Identity entries: these come from a Record whose values feed t()
+  // dynamically (SOURCE_TYPE_LABELS[doc.sourceType]), so the checker can't
+  // tell which locale direction applies at that call site and wants both.
+  PowerPoint: "PowerPoint",
+  "Google Sheets": "Google Sheets",
+  "Google Slides": "Google Slides",
+  Default: "Default",
 };
 
 // English source sentence -> Indonesian.
@@ -1548,4 +1655,8 @@ export const ADMIN_UI_ID: Record<string, string> = {
     "Masukkan kode 6 digit dari aplikasi authenticator Anda.",
   Copy: "Salin",
   "Copied!": "Disalin!",
+  PowerPoint: "PowerPoint",
+  "Google Sheets": "Google Sheets",
+  "Google Slides": "Google Slides",
+  Default: "Default",
 };

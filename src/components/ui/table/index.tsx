@@ -18,18 +18,18 @@ interface TableBodyProps {
   className?: string; // Optional className for styling
 }
 
-// Props for TableRow
-interface TableRowProps {
+// Props for TableRow — extends the native <tr> attributes (onClick, etc.)
+// so a row can be made clickable (e.g. select-to-view-detail) without
+// dropping to a bare <tr>.
+interface TableRowProps extends React.HTMLAttributes<HTMLTableRowElement> {
   children: ReactNode; // Cells (th or td)
-  className?: string; // Optional className for styling
 }
 
-// Props for TableCell
-interface TableCellProps {
+// Props for TableCell — extends the native <td>/<th> attributes for the
+// same reason (e.g. stopping a cell's own click from bubbling to the row).
+interface TableCellProps extends React.TdHTMLAttributes<HTMLTableCellElement> {
   children: ReactNode; // Cell content
   isHeader?: boolean; // If true, renders as <th>, otherwise <td>
-  className?: string; // Optional className for styling
-  colSpan?: number;
 }
 
 // Table Component
@@ -48,8 +48,12 @@ const TableBody: React.FC<TableBodyProps> = ({ children, className }) => {
 };
 
 // TableRow Component
-const TableRow: React.FC<TableRowProps> = ({ children, className }) => {
-  return <tr className={className}>{children}</tr>;
+const TableRow: React.FC<TableRowProps> = ({ children, className, ...rest }) => {
+  return (
+    <tr className={className} {...rest}>
+      {children}
+    </tr>
+  );
 };
 
 // TableCell Component
@@ -58,10 +62,11 @@ const TableCell: React.FC<TableCellProps> = ({
   isHeader = false,
   className,
   colSpan,
+  ...rest
 }) => {
   const CellTag = isHeader ? "th" : "td";
   return (
-    <CellTag className={` ${className}`} colSpan={colSpan}>
+    <CellTag className={` ${className}`} colSpan={colSpan} {...rest}>
       {children}
     </CellTag>
   );

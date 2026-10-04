@@ -51,7 +51,10 @@ export default async function ChatbotPerwalianPage({
     listPerwalianDocuments(token!),
     getPerwalianChatSettings(token!),
     getPerwalianChatStats(token!),
-    listPerwalianChatLogs(token!, 20),
+    // The log list now has its own search/filter/pagination (client-side,
+    // same as the other three tabs) rather than only ever showing the
+    // latest 20 — this just needs enough rows loaded for that to work.
+    listPerwalianChatLogs(token!, 500),
     listPerwalianRequests(token!),
     listPerwalianIssues(token!),
   ]);

@@ -43,7 +43,6 @@ export function PerwalianAdminTabs({
   const t = useT();
   const [tab, setTab] = useState<PerwalianAdminTab>(initialTab);
   const newIssueCount = issues.filter((issue) => issue.status === "Baru").length;
-  const openIssueCount = issues.filter((issue) => issue.status !== "Selesai").length;
 
   const tabs: {
     key: PerwalianAdminTab;
@@ -100,46 +99,16 @@ export function PerwalianAdminTabs({
       </div>
 
       <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
-        {tab === "mahasiswa" && (
-          <>
-            <div className="mb-4">
-              <h2 className="font-semibold text-gray-800 dark:text-white/90">
-                {t("Mahasiswa Perwalian")}
-              </h2>
-              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {t("{count} pengajuan mahasiswa wali menunggu persetujuan.", {
-                  count: pendingCount,
-                })}
-              </p>
-            </div>
-            <PerwalianRequestList items={requests} />
-          </>
-        )}
+        {/* Mahasiswa/Kendala/Dokumen each render their own full header
+         * (title, description, and any action button like "Ekspor Data")
+         * so the title row and the button sitting next to it stay in the
+         * same component instead of being split across this switch and
+         * the panel underneath. */}
+        {tab === "mahasiswa" && <PerwalianRequestList items={requests} />}
 
-        {tab === "kendala" && (
-          <>
-            <div className="mb-4">
-              <h2 className="font-semibold text-gray-800 dark:text-white/90">
-                {t("Kendala Mahasiswa")}
-              </h2>
-              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {t("{count} kendala belum selesai — cek dan beri tindak lanjut.", {
-                  count: openIssueCount,
-                })}
-              </p>
-            </div>
-            <PerwalianIssueList items={issues} />
-          </>
-        )}
+        {tab === "kendala" && <PerwalianIssueList items={issues} />}
 
-        {tab === "dokumen" && (
-          <>
-            <h2 className="mb-4 font-semibold text-gray-800 dark:text-white/90">
-              {t("Dokumen Acuan")}
-            </h2>
-            <PerwalianDocumentsPanel initialDocuments={documents} />
-          </>
-        )}
+        {tab === "dokumen" && <PerwalianDocumentsPanel initialDocuments={documents} />}
 
         {tab === "pengaturan" && (
           <>
@@ -150,14 +119,7 @@ export function PerwalianAdminTabs({
           </>
         )}
 
-        {tab === "riwayat" && (
-          <>
-            <h2 className="mb-4 font-semibold text-gray-800 dark:text-white/90">
-              {t("Pertanyaan Terbaru")}
-            </h2>
-            <PerwalianLogsTable logs={logs} t={t} />
-          </>
-        )}
+        {tab === "riwayat" && <PerwalianLogsTable logs={logs} />}
       </div>
     </div>
   );
