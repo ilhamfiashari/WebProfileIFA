@@ -274,17 +274,23 @@ export class ThesisApprovalLettersService {
    * approved (the PDF/QR are rendered on demand from the frozen snapshot). */
   async submit(email: string, dto: CreateThesisApprovalLetterDto) {
     const student = await this.findEligibleStudent(email, dto.type);
-    const pending = await this.prisma.thesisApprovalLetter.findFirst({
-      where: {
-        thesisStudentId: student.id,
-        type: dto.type,
-        status: 'Menunggu',
-      },
-      select: { id: true },
+    // The most recent letter of this type decides whether a new one may be
+    // submitted: "Menunggu" is already in the dosen's queue, "Disetujui"
+    // already has a valid signed document — only "Perlu Revisi" (or no
+    // letter yet) leaves room for a new submission.
+    const latest = await this.prisma.thesisApprovalLetter.findFirst({
+      where: { thesisStudentId: student.id, type: dto.type },
+      orderBy: { submittedAt: 'desc' },
+      select: { status: true },
     });
-    if (pending) {
+    if (latest?.status === 'Menunggu') {
       throw new ConflictException(
         'Masih ada pengajuan surat persetujuan jenis ini yang menunggu validasi dosen.',
+      );
+    }
+    if (latest?.status === 'Disetujui') {
+      throw new ConflictException(
+        'Surat persetujuan jenis ini sudah disetujui dosen pembimbing.',
       );
     }
     const snapshot = this.buildSnapshot(student, dto.type);
