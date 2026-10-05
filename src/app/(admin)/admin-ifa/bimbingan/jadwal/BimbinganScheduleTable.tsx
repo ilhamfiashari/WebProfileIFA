@@ -56,12 +56,13 @@ export function BimbinganScheduleTable({
 }) {
   const t = useT();
   const locale = useLocale();
-  const initialWeek = String(Math.ceil(Number(todayKey.slice(8, 10)) / 7));
   const [scope, setScope] = useState<"upcoming" | "past">("upcoming");
   const [query, setQuery] = useState("");
   const [timeFilter, setTimeFilter] = useState<TimeFilter>("all");
-  const [month, setMonth] = useState(todayKey.slice(0, 7));
-  const [week, setWeek] = useState(initialWeek);
+  // "Semua bulan" / "Semua minggu" by default — the admin should see every
+  // upcoming (or past) session on first load, not just the current week.
+  const [month, setMonth] = useState("");
+  const [week, setWeek] = useState("");
   const [customRange, setCustomRange] = useState<DateRange | null>(null);
   const [rangeOpen, setRangeOpen] = useState(false);
   const [draftFrom, setDraftFrom] = useState("");
@@ -130,8 +131,8 @@ export function BimbinganScheduleTable({
     setScope(next);
     setPage(1);
     setTimeFilter("all");
-    setMonth(next === "upcoming" ? todayKey.slice(0, 7) : "");
-    setWeek(next === "upcoming" ? initialWeek : "");
+    setMonth("");
+    setWeek("");
     setCustomRange(null);
     setRangeOpen(false);
   };

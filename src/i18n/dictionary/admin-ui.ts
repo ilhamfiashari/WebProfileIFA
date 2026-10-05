@@ -746,6 +746,8 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Laporan baru": "New reports",
   "Permintaan pendaftaran": "Registration requests",
   "Pengajuan perwalian": "Advising requests",
+  "Logbook menunggu validasi": "Logbooks awaiting validation",
+  "Surat persetujuan menunggu validasi": "Approval letters awaiting validation",
   "Ringkasan Konten": "Content Overview",
   "Notifikasi ({count} baru)": "Notifications ({count} new)",
   Notifikasi: "Notifications",

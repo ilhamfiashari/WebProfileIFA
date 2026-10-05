@@ -62,12 +62,17 @@ function StatCard({
   value,
   hint,
   tone,
+  urgent = false,
 }: {
   icon: React.ElementType;
   label: string;
   value: number;
   hint: string;
   tone: "brand" | "blue" | "error" | "warning" | "success" | "indigo" | "fuchsia";
+  /** New pengajuan waiting on the dosen — overrides `tone` with a red card
+   * and a soft pulsing ring on the icon, so it stands out without being
+   * obnoxious about it. */
+  urgent?: boolean;
 }) {
   const tones = {
     brand: "bg-brand-50 text-brand-500 dark:bg-brand-500/15 dark:text-brand-400",
@@ -80,11 +85,24 @@ function StatCard({
   } as const;
 
   return (
-    <div className="flex h-full items-start gap-4 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
+    <div
+      className={`flex h-full items-start gap-4 rounded-2xl border p-5 transition ${
+        urgent
+          ? "border-error-200 bg-error-50 dark:border-error-500/30 dark:bg-error-500/10"
+          : "border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3"
+      }`}
+    >
       <span
-        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${tones[tone]}`}
+        className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${
+          urgent
+            ? "bg-error-100 text-error-600 dark:bg-error-500/20 dark:text-error-400"
+            : tones[tone]
+        }`}
       >
-        <Icon className="h-6 w-6" strokeWidth={1.75} />
+        {urgent && (
+          <span className="absolute inset-0 animate-ping rounded-xl bg-error-400/40 [animation-duration:2.2s]" />
+        )}
+        <Icon className="relative h-6 w-6" strokeWidth={1.75} />
       </span>
       <div className="min-w-0">
         <p className="text-2xl font-bold text-gray-800 dark:text-white/90">{value}</p>
@@ -173,6 +191,10 @@ export default async function AdminBimbinganPage({
     ]);
   const unresolvedPlagiarismChecks = plagiarismChecks.filter((item) => item.status !== "Disetujui");
   const pendingPlagiarismCount = unresolvedPlagiarismChecks.length;
+  const pendingLogbookCount = logbooks.filter((item) => item.status === "Menunggu").length;
+  const pendingApprovalLetterCount = approvalLetters.filter(
+    (item) => item.status === "Menunggu",
+  ).length;
   if (!summary) {
     return (
       <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -265,24 +287,27 @@ export default async function AdminBimbinganPage({
             value={pendingRequests.length}
             hint={t("menunggu persetujuan")}
             tone="warning"
+            urgent={pendingRequests.length > 0}
           />
         </Link>
         <Link href="/admin-ifa/bimbingan/logbook" className="block">
           <StatCard
             icon={FileCheck2}
             label={t("Rekap & Validasi Logbook")}
-            value={logbooks.filter((item) => item.status === "Menunggu").length}
+            value={pendingLogbookCount}
             hint={t("menunggu validasi kartu kendali")}
             tone="indigo"
+            urgent={pendingLogbookCount > 0}
           />
         </Link>
         <Link href="/admin-ifa/bimbingan/persetujuan" className="block">
           <StatCard
             icon={FileSignature}
             label={t("Validasi Surat Persetujuan")}
-            value={approvalLetters.filter((item) => item.status === "Menunggu").length}
+            value={pendingApprovalLetterCount}
             hint={t("menunggu validasi dosen")}
             tone="indigo"
+            urgent={pendingApprovalLetterCount > 0}
           />
         </Link>
         <Link href="/admin-ifa/bimbingan/plagiarisme" className="block">
@@ -292,6 +317,7 @@ export default async function AdminBimbinganPage({
             value={pendingPlagiarismCount}
             hint={t("belum disetujui")}
             tone="warning"
+            urgent={pendingPlagiarismCount > 0}
           />
         </Link>
         <Link href="/admin-ifa/bimbingan/plagiarisme" className="block">

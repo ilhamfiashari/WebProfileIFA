@@ -30,12 +30,16 @@ import {
   listMessages,
   listPerwalianRequests,
   listPlagiarismChecks,
+  listThesisApprovalLettersForAdmin,
+  listThesisLogbooksForAdmin,
   listThesisStudentRequests,
 } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
 import {
   AlertTriangle,
   Database,
+  FileCheck2,
+  FileSignature,
   FileText,
   MessageSquare,
   Monitor,
@@ -89,7 +93,9 @@ function StatCard({
 }
 
 /** A count that only matters once it's above zero — grey and quiet at 0,
- * warning-colored and worth a click once something is actually waiting. */
+ * red and worth a click once something is actually waiting. The icon badge
+ * gets a soft pulsing ring (not the whole card) so it reads as "new" without
+ * being obnoxious. */
 function AttentionCard({
   icon: Icon,
   label,
@@ -109,18 +115,21 @@ function AttentionCard({
       prefetch={false}
       className={`flex items-center gap-3 rounded-2xl border p-4 transition ${
         needsAttention
-          ? "border-warning-200 bg-warning-50 hover:border-warning-300 dark:border-warning-500/30 dark:bg-warning-500/10"
+          ? "border-error-200 bg-error-50 hover:border-error-300 dark:border-error-500/30 dark:bg-error-500/10"
           : "border-gray-200 bg-white hover:border-brand-300 dark:border-gray-800 dark:bg-white/3"
       }`}
     >
       <span
-        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+        className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
           needsAttention
-            ? "bg-warning-100 text-warning-600 dark:bg-warning-500/20 dark:text-warning-400"
+            ? "bg-error-100 text-error-600 dark:bg-error-500/20 dark:text-error-400"
             : "bg-gray-100 text-gray-500 dark:bg-white/10 dark:text-gray-400"
         }`}
       >
-        <Icon className="h-5 w-5" />
+        {needsAttention && (
+          <span className="absolute inset-0 animate-ping rounded-full bg-error-400/50 [animation-duration:2.2s]" />
+        )}
+        <Icon className="relative h-5 w-5" />
       </span>
       <div className="min-w-0">
         <p className="text-xl font-bold text-gray-800 dark:text-white/90">{count}</p>
@@ -195,6 +204,8 @@ export default async function AdminDashboardPage() {
     feedbackReports,
     pendingComments,
     recentActivity,
+    logbooks,
+    approvalLetters,
   ] = await Promise.all([
     listAllPosts(token!),
     listAllProjects(token!),
@@ -213,6 +224,8 @@ export default async function AdminDashboardPage() {
     listFeedbackReports(token!),
     listCommentsForAdmin(token!, "Pending"),
     getRecentActivity(token!, 6),
+    listThesisLogbooksForAdmin(token!),
+    listThesisApprovalLettersForAdmin(token!),
   ]);
 
   const publishedPosts = posts.filter((p) => p.published).length;
@@ -220,6 +233,10 @@ export default async function AdminDashboardPage() {
   const pendingPerwalianCount = perwalianRequests.filter((r) => r.status === "Pending").length;
   const unresolvedPlagiarismCount = plagiarismChecks.filter((c) => c.status !== "Disetujui").length;
   const newReportsCount = feedbackReports.filter((r) => r.status === "Baru").length;
+  const pendingLogbooksCount = logbooks.filter((item) => item.status === "Menunggu").length;
+  const pendingApprovalLettersCount = approvalLetters.filter(
+    (item) => item.status === "Menunggu",
+  ).length;
 
   return (
     <div className="flex min-w-0 max-w-full flex-col gap-6">
@@ -247,7 +264,7 @@ export default async function AdminDashboardPage() {
         <h2 className="mb-3 text-sm font-semibold text-gray-500 dark:text-gray-400">
           {t("Perlu Perhatian")}
         </h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           <AttentionCard
             icon={MessageSquare}
             label={t("Komentar menunggu moderasi")}
@@ -277,6 +294,18 @@ export default async function AdminDashboardPage() {
             label={t("Pengajuan perwalian")}
             count={pendingPerwalianCount}
             href="/admin-ifa/chatbot-perwalian?tab=mahasiswa"
+          />
+          <AttentionCard
+            icon={FileCheck2}
+            label={t("Logbook menunggu validasi")}
+            count={pendingLogbooksCount}
+            href="/admin-ifa/bimbingan/logbook"
+          />
+          <AttentionCard
+            icon={FileSignature}
+            label={t("Surat persetujuan menunggu validasi")}
+            count={pendingApprovalLettersCount}
+            href="/admin-ifa/bimbingan/persetujuan"
           />
         </div>
       </div>
