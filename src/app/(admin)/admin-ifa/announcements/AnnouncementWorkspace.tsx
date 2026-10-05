@@ -8,22 +8,39 @@ import { useLocale, useT } from "@/i18n/client";
 import { intlTag } from "@/i18n/config";
 import type { AdminAnnouncement } from "@/lib/adminApi";
 import { RichText } from "@/lib/rich-text";
-import { Bold, Italic, Link2, List, ListOrdered, Mail, Send, Users } from "lucide-react";
+import {
+  Bold,
+  CalendarClock,
+  Italic,
+  Link2,
+  List,
+  ListOrdered,
+  Mail,
+  Send,
+  Users,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 
 type StudentOption = { id: string; nim: string; name: string | null; hasEmail: boolean };
+type ScheduleEntry = { studentId: string; date: string; startTime: string; endTime: string };
 
 const MAX_TITLE = 150;
 const MAX_BODY = 5000;
 
 const CARD = "rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3";
 
+function todayInJakarta() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
+}
+
 export function AnnouncementWorkspace({
   students,
+  schedule,
   recent,
 }: {
   students: StudentOption[];
+  schedule: ScheduleEntry[];
   recent: AdminAnnouncement[];
 }) {
   const t = useT();
@@ -33,13 +50,29 @@ export function AnnouncementWorkspace({
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [urgent, setUrgent] = useState(false);
-  const [audience, setAudience] = useState<"all" | "selected">("all");
+  const [audience, setAudience] = useState<"all" | "selected" | "schedule">("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
+  const [scheduleDate, setScheduleDate] = useState(todayInJakarta());
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [sentNotice, setSentNotice] = useState("");
   const [fullPreview, setFullPreview] = useState(false);
+
+  const studentById = useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
+  // Only active students with an active session that day — a booking for a
+  // student who has since finished or left shouldn't silently get an email.
+  const scheduledOnDate = useMemo(() => {
+    const seen = new Set<string>();
+    return schedule
+      .filter((entry) => entry.date === scheduleDate && studentById.has(entry.studentId))
+      .filter((entry) => (seen.has(entry.studentId) ? false : (seen.add(entry.studentId), true)))
+      .sort((a, b) => a.startTime.localeCompare(b.startTime));
+  }, [schedule, scheduleDate, studentById]);
+  const scheduledStudentIds = useMemo(
+    () => scheduledOnDate.map((entry) => entry.studentId),
+    [scheduledOnDate],
+  );
 
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -51,7 +84,12 @@ export function AnnouncementWorkspace({
     );
   }, [students, search]);
 
-  const recipientCount = audience === "all" ? students.length : selected.size;
+  const recipientCount =
+    audience === "all"
+      ? students.length
+      : audience === "schedule"
+        ? scheduledStudentIds.length
+        : selected.size;
   const ready = Boolean(title.trim() && body.trim() && recipientCount > 0);
 
   const toggle = (id: string) =>
@@ -130,7 +168,11 @@ export function AnnouncementWorkspace({
       return;
     }
     const label =
-      audience === "all" ? t("semua mahasiswa bimbingan aktif") : t("mahasiswa terpilih");
+      audience === "all"
+        ? t("semua mahasiswa bimbingan aktif")
+        : audience === "schedule"
+          ? t("mahasiswa dengan jadwal bimbingan {date}", { date: formatDate(scheduleDate) })
+          : t("mahasiswa terpilih");
     if (
       !window.confirm(
         t(
@@ -151,8 +193,11 @@ export function AnnouncementWorkspace({
           title,
           body,
           urgent,
-          audience,
-          ...(audience === "selected" ? { studentIds: [...selected] } : {}),
+          // "schedule" is a frontend-only convenience — the backend only
+          // knows "all" or "selected" + studentIds.
+          audience: audience === "all" ? "all" : "selected",
+          ...(audience === "selected" && { studentIds: [...selected] }),
+          ...(audience === "schedule" && { studentIds: scheduledStudentIds }),
         }),
       });
       if (!res.ok) {
@@ -318,6 +363,7 @@ export function AnnouncementWorkspace({
             {(
               [
                 ["all", t("Semua mahasiswa bimbingan aktif ({count})", { count: students.length })],
+                ["schedule", t("Mahasiswa dengan jadwal bimbingan pada tanggal tertentu")],
                 ["selected", t("Pilih mahasiswa tertentu")],
               ] as const
             ).map(([value, label]) => (
@@ -339,6 +385,50 @@ export function AnnouncementWorkspace({
               </label>
             ))}
           </div>
+
+          {audience === "schedule" && (
+            <div className="flex flex-col gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+              <label className="flex items-center gap-3 text-sm">
+                <span className="shrink-0 font-medium text-gray-700 dark:text-gray-300">
+                  {t("Tanggal bimbingan")}
+                </span>
+                <Input
+                  type="date"
+                  value={scheduleDate}
+                  onChange={(e) => setScheduleDate(e.target.value)}
+                  className="max-w-56"
+                />
+              </label>
+              <ul className="max-h-64 divide-y divide-gray-100 overflow-y-auto dark:divide-gray-800">
+                {scheduledOnDate.length === 0 && (
+                  <li className="py-3 text-sm text-gray-500">
+                    {t("Tidak ada mahasiswa dengan jadwal bimbingan pada tanggal ini.")}
+                  </li>
+                )}
+                {scheduledOnDate.map((entry) => {
+                  const student = studentById.get(entry.studentId);
+                  if (!student) return null;
+                  return (
+                    <li key={entry.studentId} className="flex items-center gap-3 py-2 text-sm">
+                      <CalendarClock className="h-4 w-4 shrink-0 text-gray-400" />
+                      <span className="min-w-0 flex-1 truncate text-gray-800 dark:text-white/90">
+                        {student.name || t("(tanpa nama)")}{" "}
+                        <span className="text-gray-500">· {student.nim}</span>
+                      </span>
+                      <span className="shrink-0 text-xs text-gray-400">
+                        {entry.startTime}–{entry.endTime}
+                      </span>
+                      {!student.hasEmail && (
+                        <span className="shrink-0 text-xs text-warning-600">
+                          {t("belum ada email")}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
 
           {audience === "selected" && (
             <div className="flex flex-col gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
