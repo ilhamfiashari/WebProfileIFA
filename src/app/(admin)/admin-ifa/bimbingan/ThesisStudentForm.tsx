@@ -23,7 +23,7 @@ import { AdminPreviewCard } from "../_shared/AdminPreviewCard";
 import { AdminTipsCard } from "../_shared/AdminTipsCard";
 
 type Status = "Berjalan" | "Selesai" | "Berhenti";
-type Scheme = "Reguler" | "Capstone";
+type Scheme = "Reguler" | "Capstone" | "Teknologi Tepat Guna";
 type Values = {
   nim: string;
   name: string;
@@ -228,6 +228,7 @@ export function ThesisStudentForm({ id, initial }: { id?: string; initial?: Part
               >
                 <option value="Reguler">{t("Reguler")}</option>
                 <option value="Capstone">{t("Capstone")}</option>
+                <option value="Teknologi Tepat Guna">{t("Teknologi Tepat Guna")}</option>
               </select>
             </div>
           </div>

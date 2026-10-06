@@ -1,15 +1,15 @@
 "use client";
 
-import * as Dialog from "@radix-ui/react-dialog";
 import { useLocale, useT } from "@/i18n/client";
+import * as Dialog from "@radix-ui/react-dialog";
 import { useState } from "react";
 
-import { cn } from "../../_lib/utils";
 import { Icons } from "../../_components/common/icons";
 import { buttonVariants } from "../../_components/ui/button";
 import { Input } from "../../_components/ui/input";
 import { Label } from "../../_components/ui/label";
 import { Textarea } from "../../_components/ui/textarea";
+import { cn } from "../../_lib/utils";
 
 type Status = "idle" | "submitting" | "success";
 
@@ -22,7 +22,7 @@ export function RegistrationRequestDialog({ email }: { email: string }) {
   const [nim, setNim] = useState("");
   const [name, setName] = useState("");
   const [thesisTitle, setThesisTitle] = useState("");
-  const [scheme, setScheme] = useState<"Reguler" | "Capstone">("Reguler");
+  const [scheme, setScheme] = useState<"Reguler" | "Capstone" | "Teknologi Tepat Guna">("Reguler");
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -151,12 +151,15 @@ export function RegistrationRequestDialog({ email }: { email: string }) {
                 <select
                   id="registration-scheme"
                   value={scheme}
-                  onChange={(event) => setScheme(event.target.value as "Reguler" | "Capstone")}
+                  onChange={(event) =>
+                    setScheme(event.target.value as "Reguler" | "Capstone" | "Teknologi Tepat Guna")
+                  }
                   required
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
                   <option value="Reguler">{t("Reguler")}</option>
                   <option value="Capstone">{t("Capstone")}</option>
+                  <option value="Teknologi Tepat Guna">{t("Teknologi Tepat Guna")}</option>
                 </select>
                 <p className="text-xs text-muted-foreground">
                   {t(

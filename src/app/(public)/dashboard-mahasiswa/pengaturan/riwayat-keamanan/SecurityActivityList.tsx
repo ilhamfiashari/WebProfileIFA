@@ -4,22 +4,19 @@ import {
   KeyRound,
   LogIn,
   LogOut,
+  type LucideIcon,
   RotateCcw,
   ShieldAlert,
   ShieldOff,
   Trash2,
-  type LucideIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { useLocale, useT } from "@/i18n/client";
 import { msg } from "@/i18n/translate";
-import { formatDate, formatTime, type SecurityEvent } from "../types";
+import { type SecurityEvent, formatDate, formatTime } from "../types";
 
-const EVENT_INFO: Record<
-  string,
-  { label: string; icon: LucideIcon; tone: string }
-> = {
+const EVENT_INFO: Record<string, { label: string; icon: LucideIcon; tone: string }> = {
   login_success: {
     label: msg("Login berhasil"),
     icon: LogIn,
@@ -77,9 +74,7 @@ const ALL = "all";
 const UNKNOWN_DEVICE = "unknown";
 
 function deviceKey(event: SecurityEvent): string {
-  return event.browser && event.os
-    ? `${event.browser}|${event.os}`
-    : UNKNOWN_DEVICE;
+  return event.browser && event.os ? `${event.browser}|${event.os}` : UNKNOWN_DEVICE;
 }
 
 export function SecurityActivityList({ events }: { events: SecurityEvent[] }) {
@@ -88,21 +83,13 @@ export function SecurityActivityList({ events }: { events: SecurityEvent[] }) {
   const [typeFilter, setTypeFilter] = useState<string>(ALL);
   const [deviceFilter, setDeviceFilter] = useState<string>(ALL);
 
-  const typeOptions = useMemo(
-    () => [...new Set(events.map((event) => event.type))],
-    [events],
-  );
+  const typeOptions = useMemo(() => [...new Set(events.map((event) => event.type))], [events]);
   const deviceOptions = useMemo(() => {
     const seen = new Map<string, { browser: string; os: string } | null>();
     for (const event of events) {
       const key = deviceKey(event);
       if (!seen.has(key)) {
-        seen.set(
-          key,
-          event.browser && event.os
-            ? { browser: event.browser, os: event.os }
-            : null,
-        );
+        seen.set(key, event.browser && event.os ? { browser: event.browser, os: event.os } : null);
       }
     }
     return [...seen.entries()];
@@ -160,9 +147,7 @@ export function SecurityActivityList({ events }: { events: SecurityEvent[] }) {
             <option value={ALL}>{t("Semua Perangkat")}</option>
             {deviceOptions.map(([key, device]) => (
               <option key={key} value={key}>
-                {device
-                  ? `${device.browser} · ${device.os}`
-                  : t("Perangkat tidak diketahui")}
+                {device ? `${device.browser} · ${device.os}` : t("Perangkat tidak diketahui")}
               </option>
             ))}
           </select>
@@ -190,7 +175,8 @@ export function SecurityActivityList({ events }: { events: SecurityEvent[] }) {
                         os: event.os,
                       })
                     : null;
-                const subtitle = [device, event.ipAddress]
+                const place = [event.city, event.country].filter(Boolean).join(", ");
+                const subtitle = [device, place || null, event.ipAddress]
                   .filter(Boolean)
                   .join(" · ");
                 return (
@@ -203,12 +189,15 @@ export function SecurityActivityList({ events }: { events: SecurityEvent[] }) {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-sm font-medium text-foreground">
-                            {t(info.label)}
-                          </p>
+                          <p className="text-sm font-medium text-foreground">{t(info.label)}</p>
                           {event.newDevice && (
                             <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950 dark:text-blue-400">
                               {t("Perangkat Baru")}
+                            </span>
+                          )}
+                          {event.newLocation && (
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-950 dark:text-amber-400">
+                              {t("Lokasi Baru")}
                             </span>
                           )}
                         </div>

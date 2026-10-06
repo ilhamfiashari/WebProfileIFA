@@ -44,8 +44,7 @@ export const PENGATURAN: Record<string, string> = {
   "Hapus {name}": "Remove {name}",
   "Tambah passkey": "Add passkey",
   "Notifikasi Email": "Email Notifications",
-  "Terima informasi penting melalui email.":
-    "Receive important updates by email.",
+  "Terima informasi penting melalui email.": "Receive important updates by email.",
   "Notifikasi Pengingat Bimbingan": "Supervision Reminder Notifications",
   "Terima pengingat jadwal bimbingan.": "Receive supervision slot reminders.",
   "Mode Tampilan": "Display Mode",
@@ -56,24 +55,21 @@ export const PENGATURAN: Record<string, string> = {
   "Atur preferensi akun dan notifikasi pribadimu.":
     "Manage your account preferences and notifications.",
   "Akun & Keamanan": "Account & Security",
-  "Kelola keamanan akun dan akses login kamu.":
-    "Manage your account security and login access.",
+  "Kelola keamanan akun dan akses login kamu.": "Manage your account security and login access.",
   "Verifikasi Email": "Email Verification",
   "Email dari akun Google yang kamu pakai login.":
     "The email of the Google account you sign in with.",
   Terverifikasi: "Verified",
   "Belum terverifikasi": "Not verified",
   "Sesi Login Aktif": "Active Login Sessions",
-  "Lihat dan kelola perangkat yang sedang login.":
-    "View and manage devices currently signed in.",
+  "Lihat dan kelola perangkat yang sedang login.": "View and manage devices currently signed in.",
   "{count} aktif": "{count} active",
   "Preferensi Aplikasi": "App Preferences",
   "Atur tampilan dan notifikasi sesuai kebutuhan.":
     "Adjust the display and notifications to your needs.",
   "Pilih bahasa tampilan, email, dan notifikasi.":
     "Choose the language for the interface, emails, and notifications.",
-  "Gagal menyimpan bahasa. Coba lagi.":
-    "Couldn't save the language. Please try again.",
+  "Gagal menyimpan bahasa. Coba lagi.": "Couldn't save the language. Please try again.",
   Terang: "Light",
   Gelap: "Dark",
   Sistem: "System",
@@ -87,8 +83,7 @@ export const PENGATURAN: Record<string, string> = {
   "Aktifkan Multi-Factor Authentication (MFA) untuk keamanan akun yang lebih baik. Selalu pastikan nomor HP dan email kamu tetap aktif dan terbaru agar tidak ketinggalan informasi penting.":
     "Turn on Multi-Factor Authentication (MFA) for better account security. Always keep your phone number and email active and up to date so you don't miss important information.",
   "Pengelolaan Akun": "Account Management",
-  "Kelola status keanggotaan akun kamu.":
-    "Manage your account's membership status.",
+  "Kelola status keanggotaan akun kamu.": "Manage your account's membership status.",
   "{count} sesi aktif. Keluarkan perangkat yang tidak kamu kenali.":
     "{count} active sessions. Sign out any device you don't recognise.",
   "Keluar dari semua sesi lain": "Sign out of all other sessions",
@@ -111,16 +106,15 @@ export const PENGATURAN: Record<string, string> = {
     "Here's the important activity on your account.",
   "Gagal memuat riwayat keamanan. Coba muat ulang halaman.":
     "Couldn't load the security history. Try reloading the page.",
-  "Belum ada aktivitas keamanan yang tercatat.":
-    "No security activity recorded yet.",
-  "Tidak ada aktivitas yang cocok dengan filter ini.":
-    "No activity matches this filter.",
+  "Belum ada aktivitas keamanan yang tercatat.": "No security activity recorded yet.",
+  "Tidak ada aktivitas yang cocok dengan filter ini.": "No activity matches this filter.",
   "Jenis aktivitas": "Activity type",
   "Semua Aktivitas": "All Activity",
   Perangkat: "Device",
   "Semua Perangkat": "All Devices",
   "Perangkat tidak diketahui": "Unknown device",
   "Perangkat Baru": "New Device",
+  "Lokasi Baru": "New Location",
   "{browser} di {os}": "{browser} on {os}",
   "Login berhasil": "Successful login",
   "Verifikasi gagal": "Failed verification",
@@ -155,6 +149,7 @@ export const PENGATURAN: Record<string, string> = {
   "Pilih metode lain atau nonaktifkan MFA dulu sebelum mengatur ulang aplikasi authenticator.":
     "Switch method or turn MFA off before resetting the authenticator app.",
   "Aplikasi authenticator belum diatur.": "Authenticator app is not set up.",
-  "Kode ini sudah dipakai. Tunggu kode berikutnya.": "This code was already used. Wait for the next one.",
+  "Kode ini sudah dipakai. Tunggu kode berikutnya.":
+    "This code was already used. Wait for the next one.",
   "Disalin!": "Copied!",
 };

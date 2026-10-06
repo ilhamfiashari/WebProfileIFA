@@ -165,6 +165,12 @@ const PLAGIARISM_STATUS_BADGE: Record<string, string> = {
   Menunggu: "bg-gray-100 text-gray-600 dark:bg-white/5 dark:text-gray-400",
 };
 
+const SCHEME_BADGE_TONE: Record<string, string> = {
+  Capstone: "bg-purple-50 text-purple-600 dark:bg-purple-500/15 dark:text-purple-400",
+  "Teknologi Tepat Guna": "bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400",
+  default: "bg-gray-100 text-gray-500 dark:bg-white/5 dark:text-gray-400",
+};
+
 const PREVIEW_LIMIT = 5;
 
 const ACTIVITY_ICON: Record<string, { icon: React.ElementType; className: string }> = {
@@ -428,9 +434,7 @@ export default async function AdminBimbinganPage({
                         {item.studentScheme && (
                           <span
                             className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
-                              item.studentScheme === "Capstone"
-                                ? "bg-purple-50 text-purple-600 dark:bg-purple-500/15 dark:text-purple-400"
-                                : "bg-gray-100 text-gray-500 dark:bg-white/5 dark:text-gray-400"
+                              SCHEME_BADGE_TONE[item.studentScheme] ?? SCHEME_BADGE_TONE.default
                             }`}
                           >
                             {t(item.studentScheme)}
@@ -531,69 +535,6 @@ export default async function AdminBimbinganPage({
                   </li>
                 );
               })}
-            </ul>
-          )}
-        </CardShell>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <CardShell
-          title={t("Permintaan Pendaftaran")}
-          icon={UserPlus}
-          action={{ href: "/admin-ifa/bimbingan/permintaan", label: t("Lihat Semua") }}
-        >
-          {pendingRequests.length === 0 ? (
-            <p className="py-6 text-center text-sm text-gray-400">
-              {t("Tidak ada permintaan pendaftaran baru.")}
-            </p>
-          ) : (
-            <ul className="flex flex-col divide-y divide-gray-100 dark:divide-gray-800">
-              {pendingRequests.slice(0, PREVIEW_LIMIT).map((item) => (
-                <li key={item.id} className="flex items-start justify-between gap-3 py-2.5">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-gray-800 dark:text-white/90">
-                      {item.name} <span className="font-normal text-gray-500">({item.nim})</span>
-                    </p>
-                    <p className="truncate text-xs text-gray-500">{item.thesisTitle}</p>
-                  </div>
-                  <span className="shrink-0 text-xs text-gray-400">
-                    {timeAgo(t, item.createdAt)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardShell>
-
-        <CardShell
-          title={t("Cek Plagiarisme")}
-          icon={ShieldCheck}
-          action={{ href: "/admin-ifa/bimbingan/plagiarisme", label: t("Lihat Semua") }}
-        >
-          {unresolvedPlagiarismChecks.length === 0 ? (
-            <p className="py-6 text-center text-sm text-gray-400">
-              {t("Tidak ada pengajuan cek plagiarisme yang perlu ditinjau.")}
-            </p>
-          ) : (
-            <ul className="flex flex-col divide-y divide-gray-100 dark:divide-gray-800">
-              {unresolvedPlagiarismChecks.slice(0, PREVIEW_LIMIT).map((item) => (
-                <li key={item.id} className="flex items-start justify-between gap-3 py-2.5">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-gray-800 dark:text-white/90">
-                      {item.thesisStudent.name || item.thesisStudent.nim}{" "}
-                      <span className="font-normal text-gray-500">({item.thesisStudent.nim})</span>
-                    </p>
-                    <p className="truncate text-xs text-gray-500">
-                      {t("Sidang akhir {date}", { date: formatDate(locale, item.examDate) })}
-                    </p>
-                  </div>
-                  <span
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${PLAGIARISM_STATUS_BADGE[item.status] ?? ""}`}
-                  >
-                    {t(item.status)}
-                  </span>
-                </li>
-              ))}
             </ul>
           )}
         </CardShell>

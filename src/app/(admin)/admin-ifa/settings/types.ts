@@ -46,6 +46,12 @@ export type AdminEvent = {
   ipAddress: string | null;
   browser: string | null;
   os: string | null;
+  city: string | null;
+  country: string | null;
+  /** First time this browser+OS pair shows up in the admin's history. */
+  newDevice?: boolean;
+  /** First time this city+country pair shows up in the admin's history. */
+  newLocation?: boolean;
   createdAt: string;
 };
 

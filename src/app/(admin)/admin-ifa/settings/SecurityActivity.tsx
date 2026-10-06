@@ -31,14 +31,29 @@ export async function SecurityActivity({ events }: { events: AdminEvent[] }) {
           event.browser && event.os
             ? t("{browser} on {os}", { browser: event.browser, os: event.os })
             : null;
-        const subtitle = [event.detail, device, event.ipAddress].filter(Boolean).join(" · ");
+        const place = [event.city, event.country].filter(Boolean).join(", ");
+        const subtitle = [event.detail, device, place || null, event.ipAddress]
+          .filter(Boolean)
+          .join(" · ");
         return (
           <li key={event.id} className="flex items-start gap-3">
             <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${info.dot}`} aria-hidden />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-                {t(info.title)}
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm font-medium text-gray-800 dark:text-white/90">
+                  {t(info.title)}
+                </p>
+                {event.newDevice && (
+                  <span className="rounded-full bg-blue-light-50 px-2 py-0.5 text-xs font-medium text-blue-light-700 dark:bg-blue-light-500/15 dark:text-blue-light-300">
+                    {t("New Device")}
+                  </span>
+                )}
+                {event.newLocation && (
+                  <span className="rounded-full bg-warning-50 px-2 py-0.5 text-xs font-medium text-warning-700 dark:bg-warning-500/15 dark:text-warning-300">
+                    {t("New Location")}
+                  </span>
+                )}
+              </div>
               {subtitle && (
                 <p className="truncate text-xs text-gray-500 dark:text-gray-400">{subtitle}</p>
               )}

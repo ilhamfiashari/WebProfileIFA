@@ -418,6 +418,10 @@ export type AdminThesisStudentWithProgress = AdminThesisStudent & {
   attentionNote: string | null;
   plagiarismCheckCount: number;
   latestPlagiarismStatus: string | null;
+  /** Has an approved (Disetujui) seminar proposal approval letter. */
+  proposalApproved: boolean;
+  /** Has an approved (Disetujui) final defence approval letter. */
+  sidangApproved: boolean;
 };
 
 export function listThesisStudentsWithProgress(token: string) {

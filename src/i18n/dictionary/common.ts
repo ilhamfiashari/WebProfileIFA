@@ -16,5 +16,6 @@ export const COMMON: Record<string, string> = {
   "Bab IV - Hasil dan Pembahasan": "Chapter IV - Results and Discussion",
   "Bab V - Penutup": "Chapter V - Conclusion",
   Reguler: "Regular",
+  "Teknologi Tepat Guna": "Appropriate Technology",
   "Saran Fitur": "Feature suggestion",
 };

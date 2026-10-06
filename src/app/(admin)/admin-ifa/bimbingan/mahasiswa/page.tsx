@@ -2,7 +2,16 @@ import { getT } from "@/i18n/server";
 import { PlusIcon } from "@/icons";
 import { listThesisStudentsWithProgress } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
-import { AlertTriangle, CheckCircle2, Clock, GraduationCap, Rocket, Users } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  FileSignature,
+  GraduationCap,
+  Rocket,
+  ScrollText,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ThesisStudentsTable } from "../ThesisStudentsTable";
@@ -16,7 +25,7 @@ function StatChip({
   icon: React.ElementType;
   label: string;
   value: number;
-  tone: "brand" | "success" | "error" | "warning" | "indigo" | "purple";
+  tone: "brand" | "success" | "error" | "warning" | "indigo" | "purple" | "teal" | "cyan";
 }) {
   const tones = {
     brand: "bg-brand-50 text-brand-500 dark:bg-brand-500/15 dark:text-brand-400",
@@ -25,6 +34,8 @@ function StatChip({
     warning: "bg-warning-50 text-warning-600 dark:bg-warning-500/15 dark:text-warning-400",
     indigo: "bg-indigo-50 text-indigo-500 dark:bg-indigo-500/15 dark:text-indigo-400",
     purple: "bg-purple-50 text-purple-600 dark:bg-purple-500/15 dark:text-purple-400",
+    teal: "bg-teal-50 text-teal-600 dark:bg-teal-500/15 dark:text-teal-400",
+    cyan: "bg-cyan-50 text-cyan-600 dark:bg-cyan-500/15 dark:text-cyan-400",
   } as const;
 
   return (
@@ -51,8 +62,11 @@ export default async function AdminBimbinganMahasiswaPage() {
   const activeCount = items.filter((item) => item.status === "Berjalan").length;
   const regulerCount = items.filter((item) => (item.scheme || "Reguler") === "Reguler").length;
   const capstoneCount = items.filter((item) => item.scheme === "Capstone").length;
+  const ttgCount = items.filter((item) => item.scheme === "Teknologi Tepat Guna").length;
   const doneCount = items.filter((item) => item.status === "Selesai").length;
   const needsAttentionCount = items.filter((item) => item.needsAttention).length;
+  const proposalApprovedCount = items.filter((item) => item.proposalApproved).length;
+  const sidangApprovedCount = items.filter((item) => item.sidangApproved).length;
 
   return (
     <div className="flex flex-col gap-6">
@@ -100,8 +114,31 @@ export default async function AdminBimbinganMahasiswaPage() {
           value={doneCount}
           tone="success"
         />
-        <StatChip icon={GraduationCap} label={t("Skema Reguler")} value={regulerCount} tone="indigo" />
+        <StatChip
+          icon={GraduationCap}
+          label={t("Skema Reguler")}
+          value={regulerCount}
+          tone="indigo"
+        />
         <StatChip icon={Rocket} label={t("Skema Capstone")} value={capstoneCount} tone="purple" />
+        <StatChip
+          icon={ScrollText}
+          label={t("Skema Teknologi Tepat Guna")}
+          value={ttgCount}
+          tone="cyan"
+        />
+        <StatChip
+          icon={FileSignature}
+          label={t("Selesai Seminar Proposal")}
+          value={proposalApprovedCount}
+          tone="teal"
+        />
+        <StatChip
+          icon={FileSignature}
+          label={t("Selesai Sidang Akhir")}
+          value={sidangApprovedCount}
+          tone="success"
+        />
       </div>
 
       <ThesisStudentsTable items={items} />

@@ -32,7 +32,8 @@ type NotificationItem = {
     | "schedule_available"
     | "announcement"
     | "revision_decided"
-    | "approval_letter_reviewed";
+    | "approval_letter_reviewed"
+    | "suspicious_login";
   title: string;
   message: string | null;
   occurredAt: string;

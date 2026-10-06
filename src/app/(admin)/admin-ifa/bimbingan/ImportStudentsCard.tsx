@@ -117,7 +117,7 @@ export function ImportStudentsCard() {
       </div>
       <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
         {t(
-          "Kolom: NIM, NAMA, Email, Judul TA, Skema (opsional — Reguler/Capstone). NIM yang duplikat (di file yang sama atau sudah terdaftar) tidak akan dimasukkan.",
+          "Kolom: NIM, NAMA, Email, Judul TA, Skema (opsional — Reguler/Capstone/Teknologi Tepat Guna). NIM yang duplikat (di file yang sama atau sudah terdaftar) tidak akan dimasukkan.",
         )}
       </p>
 

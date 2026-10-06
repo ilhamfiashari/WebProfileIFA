@@ -4,6 +4,18 @@
 // Indonesian source sentence -> English.
 export const ADMIN_UI_EN: Record<string, string> = {
   "Login ke situs dengan Google": "Signed in to the site with Google",
+  "Login baru terdeteksi": "New sign-in detected",
+  "Semprop ✓": "Proposal ✓",
+  "Sidang ✓": "Defence ✓",
+  "Skema Teknologi Tepat Guna": "Appropriate Technology Track",
+  "Selesai Seminar Proposal": "Completed Proposal Seminar",
+  "Selesai Sidang Akhir": "Completed Final Defence",
+  "Kalender Bulanan": "Monthly Calendar",
+  "Lihat jadwal dalam tampilan kalender": "View the schedule in calendar form",
+  "Daftar Jadwal": "Schedule List",
+  "Lihat dan kelola seluruh jadwal kegiatan": "View and manage every scheduled activity",
+  "Import Seminar TA": "Import Thesis Seminar",
+  "Upload jadwal seminar dari file Excel": "Upload the seminar schedule from an Excel file",
   "Keluar dari situs": "Signed out of the site",
   "{count} passkey akan dihapus. ": "{count} passkey will be deleted. ",
   'Reset MFA untuk "{email}"? {passkeyNote}Semua sesi login perangkat ini akan diakhiri, dan mereka harus login ulang lalu mengatur MFA dari awal jika perlu.':
@@ -372,8 +384,8 @@ export const ADMIN_UI_EN: Record<string, string> = {
     "Required columns in the first row: Date, Start Time, End Time, spv_1, spv_2, examiner_1, examiner_2. Date format:",
   "Kolom: NIM (wajib), NAMA (opsional), Email (opsional, isi supaya mahasiswa bisa daftar kuota sendiri), Judul TA (opsional)":
     "Columns: NIM (required), NAMA (optional), Email (optional, fill it in so students can book slots themselves), Judul TA (optional)",
-  "Kolom: NIM, NAMA, Email, Judul TA, Skema (opsional — Reguler/Capstone). NIM yang duplikat (di file yang sama atau sudah terdaftar) tidak akan dimasukkan.":
-    "Columns: NIM, NAMA, Email, Judul TA, Skema (optional — Reguler/Capstone). Duplicate NIMs (in the same file or already registered) are not imported.",
+  "Kolom: NIM, NAMA, Email, Judul TA, Skema (opsional — Reguler/Capstone/Teknologi Tepat Guna). NIM yang duplikat (di file yang sama atau sudah terdaftar) tidak akan dimasukkan.":
+    "Columns: NIM, NAMA, Email, Judul TA, Skema (optional — Reguler/Capstone/Appropriate Technology). Duplicate NIMs (in the same file or already registered) are not imported.",
   Komentar: "Comments",
   "Komentar Terbaru": "Latest Comments",
   "Komentar blog baru": "New blog comments",
@@ -1462,8 +1474,10 @@ export const ADMIN_UI_ID: Record<string, string> = {
   New: "Baru",
   "New certification": "Sertifikasi baru",
   "New course": "Mata kuliah baru",
+  "New Device": "Perangkat Baru",
   "New education entry": "Riwayat pendidikan baru",
   "New experience": "Pengalaman baru",
+  "New Location": "Lokasi Baru",
   "New password": "Kata sandi baru",
   "New password and confirmation don't match": "Kata sandi baru dan konfirmasi tidak cocok",
   "New password and confirmation don't match.": "Kata sandi baru dan konfirmasi tidak cocok.",

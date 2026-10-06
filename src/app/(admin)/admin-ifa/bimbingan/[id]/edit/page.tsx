@@ -37,7 +37,7 @@ export default async function EditThesisStudentPage({
           name: item.name || "",
           email: item.email || "",
           thesisTitle: item.thesisTitle || "",
-          scheme: (item.scheme || "Reguler") as "Reguler" | "Capstone",
+          scheme: (item.scheme || "Reguler") as "Reguler" | "Capstone" | "Teknologi Tepat Guna",
           status: item.status as "Berjalan" | "Selesai" | "Berhenti",
           notes: item.notes || "",
           proposalSeminarDone: item.proposalSeminarDone,

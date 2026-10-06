@@ -91,7 +91,9 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
   const [importSummary, setImportSummary] = useState<ImportSummary | null>(null);
   const [importError, setImportError] = useState("");
   const [showImport, setShowImport] = useState(false);
-  const [schemeFilter, setSchemeFilter] = useState<"all" | "Reguler" | "Capstone">("all");
+  const [schemeFilter, setSchemeFilter] = useState<
+    "all" | "Reguler" | "Capstone" | "Teknologi Tepat Guna"
+  >("all");
   const schemeFiltered = useMemo(
     () =>
       schemeFilter === "all"
@@ -306,7 +308,9 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
             <select
               value={schemeFilter}
               onChange={(event) =>
-                setSchemeFilter(event.target.value as "all" | "Reguler" | "Capstone")
+                setSchemeFilter(
+                  event.target.value as "all" | "Reguler" | "Capstone" | "Teknologi Tepat Guna",
+                )
               }
               aria-label={t("Filter skema")}
               className="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-700 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
@@ -314,6 +318,7 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
               <option value="all">{t("Semua Skema")}</option>
               <option value="Reguler">{t("Reguler")}</option>
               <option value="Capstone">{t("Capstone")}</option>
+              <option value="Teknologi Tepat Guna">{t("Teknologi Tepat Guna")}</option>
             </select>
           }
         />
@@ -369,6 +374,7 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
                     >
                       <option value="Reguler">{t("Reguler")}</option>
                       <option value="Capstone">{t("Capstone")}</option>
+                      <option value="Teknologi Tepat Guna">{t("Teknologi Tepat Guna")}</option>
                     </select>
                   </TableCell>
                   <TableCell className="px-5 py-4">
@@ -395,6 +401,20 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
                             : "-",
                         })}
                       </p>
+                    )}
+                    {(item.proposalApproved || item.sidangApproved) && (
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {item.proposalApproved && (
+                          <span className="rounded-full bg-success-50 px-1.5 py-0.5 text-[10px] font-semibold text-success-700 dark:bg-success-500/15 dark:text-success-300">
+                            {t("Semprop ✓")}
+                          </span>
+                        )}
+                        {item.sidangApproved && (
+                          <span className="rounded-full bg-success-50 px-1.5 py-0.5 text-[10px] font-semibold text-success-700 dark:bg-success-500/15 dark:text-success-300">
+                            {t("Sidang ✓")}
+                          </span>
+                        )}
+                      </div>
                     )}
                   </TableCell>
                   <TableCell className="px-5 py-4">

@@ -63,8 +63,12 @@ export type SecurityEvent = {
   ipAddress: string | null;
   browser: string | null;
   os: string | null;
+  city: string | null;
+  country: string | null;
   /** First time this browser+OS pair shows up in the account's history. */
   newDevice: boolean;
+  /** First time this city+country pair shows up in the account's history. */
+  newLocation: boolean;
   createdAt: string;
 };
 

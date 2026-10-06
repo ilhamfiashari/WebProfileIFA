@@ -5,9 +5,7 @@ import { getAdminToken } from "@/lib/adminAuth";
 import { getScheduleEvents } from "@/utils/api";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import MonthlyCalendar from "../../../(public)/_components/calendar/monthly-calendar";
-import { ImportSeminarCard } from "./ImportSeminarCard";
-import { ScheduleTable } from "./ScheduleTable";
+import { ScheduleTabs } from "./ScheduleTabs";
 
 type PageProps = {
   searchParams: Promise<{ category?: string; month?: string }>;
@@ -85,24 +83,19 @@ export default async function AdminSchedulePage({ searchParams }: PageProps) {
         </Link>
       </div>
 
-      {/* Same interactive admin calendar used on the public /calendar page —
-          click a date to add a one-off activity, cancel/override an
-          occurrence, or manage that date's bimbingan bookings. The table
-          below still covers full CRUD on recurring activities themselves. */}
-      <MonthlyCalendar
-        key={monthKey(selected.year, selected.month)}
-        year={selected.year}
-        month={selected.month}
-        events={previewEvents}
-        currentMonthKey={monthKey(current.year, current.month)}
-        connected={false}
-        isAdmin
-        thesisStudents={thesisStudents}
+      <ScheduleTabs
+        calendarKey={monthKey(selected.year, selected.month)}
+        calendarProps={{
+          year: selected.year,
+          month: selected.month,
+          events: previewEvents,
+          currentMonthKey: monthKey(current.year, current.month),
+          connected: false,
+          isAdmin: true,
+          thesisStudents,
+        }}
+        scheduleItems={items}
       />
-
-      <ImportSeminarCard />
-
-      <ScheduleTable items={items} />
     </div>
   );
 }

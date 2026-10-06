@@ -76,6 +76,17 @@ const APPROVAL_LETTER_TYPE_LABEL: Record<"proposal" | "sidang", string> = {
   sidang: msg("Persetujuan Sidang Akhir"),
 };
 
+type SuspiciousLogin = {
+  id: string;
+  browser: string | null;
+  os: string | null;
+  city: string | null;
+  country: string | null;
+  newDevice: boolean;
+  newLocation: boolean;
+  createdAt: string;
+};
+
 // Everything here also fires an email (notifyAdminMissingQuota,
 // notifyAdminNewRegistrationRequest, notifyAdminNewPlagiarismCheck) — this
 // bell surfaces the same sources so admin doesn't have to be reading email
@@ -88,7 +99,8 @@ type InfoItem = {
     | "registration_request"
     | "plagiarism_new"
     | "document_new"
-    | "approval_letter_new";
+    | "approval_letter_new"
+    | "suspicious_login";
   title: string;
   message: string;
   link: string;
@@ -259,16 +271,23 @@ export function NotificationBells() {
     let cancelled = false;
     const load = async () => {
       try {
-        const [quotaRes, requestsRes, plagiarismRes, documentsRes, approvalLettersRes] =
-          await Promise.all([
-            fetch("/api/admin/schedule-activities/notifications/missing-quota", {
-              cache: "no-store",
-            }),
-            fetch("/api/admin/thesis-students/requests?status=Pending", { cache: "no-store" }),
-            fetch("/api/admin/plagiarism-checks", { cache: "no-store" }),
-            fetch("/api/admin/thesis-students/documents/needing-review", { cache: "no-store" }),
-            fetch("/api/admin/thesis-approval-letters", { cache: "no-store" }),
-          ]);
+        const [
+          quotaRes,
+          requestsRes,
+          plagiarismRes,
+          documentsRes,
+          approvalLettersRes,
+          suspiciousLoginsRes,
+        ] = await Promise.all([
+          fetch("/api/admin/schedule-activities/notifications/missing-quota", {
+            cache: "no-store",
+          }),
+          fetch("/api/admin/thesis-students/requests?status=Pending", { cache: "no-store" }),
+          fetch("/api/admin/plagiarism-checks", { cache: "no-store" }),
+          fetch("/api/admin/thesis-students/documents/needing-review", { cache: "no-store" }),
+          fetch("/api/admin/thesis-approval-letters", { cache: "no-store" }),
+          fetch("/api/admin/security/suspicious-logins", { cache: "no-store" }),
+        ]);
         const quota: MissingQuotaAlert[] = quotaRes.ok ? await quotaRes.json() : [];
         const requests: PendingRegistrationRequest[] = requestsRes.ok
           ? await requestsRes.json()
@@ -286,6 +305,9 @@ export function NotificationBells() {
         const pendingApprovalLetters = approvalLettersAll.filter(
           (item) => item.status === "Menunggu",
         );
+        const suspiciousLogins: SuspiciousLogin[] = suspiciousLoginsRes.ok
+          ? await suspiciousLoginsRes.json()
+          : [];
 
         const items: InfoItem[] = [
           ...quota.map((item) => ({
@@ -329,6 +351,19 @@ export function NotificationBells() {
             message: item.student.name || item.student.nim,
             link: "/admin-ifa/bimbingan/persetujuan",
             occurredAt: item.submittedAt,
+          })),
+          ...suspiciousLogins.map((item) => ({
+            id: `security-${item.id}`,
+            kind: "suspicious_login" as const,
+            title: t("Login baru terdeteksi"),
+            message: [
+              item.browser && item.os ? `${item.browser} · ${item.os}` : null,
+              [item.city, item.country].filter(Boolean).join(", ") || null,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            link: "/admin-ifa/settings",
+            occurredAt: item.createdAt,
           })),
         ].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
 
