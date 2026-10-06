@@ -41,7 +41,9 @@ export function DashboardSidebar() {
   const pathname = usePathname() ?? "";
 
   const isActive = (item: (typeof NAV_ITEMS)[number]) =>
-    item.exact ? pathname === item.href : pathname.startsWith(item.href);
+    item.exact
+      ? pathname === item.href
+      : pathname === item.href || pathname.startsWith(`${item.href}/`);
 
   const showLabels = isExpanded || isHovered || isMobileOpen;
 

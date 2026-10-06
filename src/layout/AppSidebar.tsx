@@ -128,7 +128,9 @@ const AppSidebar: React.FC<{ logoUrl: string | null }> = ({ logoUrl }) => {
   }, []);
 
   const isActive = (item: NavItem) =>
-    item.exact ? pathname === item.path : pathname.startsWith(item.path);
+    item.exact
+      ? pathname === item.path
+      : pathname === item.path || pathname.startsWith(`${item.path}/`);
 
   const showLabels = isExpanded || isHovered || isMobileOpen;
 
