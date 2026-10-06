@@ -29,6 +29,7 @@ import {
   FolderCheck,
   MapPin,
   Megaphone,
+  MessageSquareText,
   ShieldCheck,
   TrendingUp,
   UploadCloud,
@@ -197,6 +198,7 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
       })
     : NOT_SUBMITTED_STATUS_DISPLAY;
   const bapDocumentCount = plagiarismHistory.length;
+  const notedProgressCount = progress.filter((entry) => entry.dosenNotes?.trim()).length;
 
   const today = new Date().toISOString().slice(0, 10);
   const upcoming = bookings
@@ -294,6 +296,14 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
           value={t("{count} kali", { count: progress.length })}
           accent="bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400"
         />
+        <Link href="/dashboard-mahasiswa/riwayat" prefetch={false}>
+          <StatCard
+            icon={MessageSquareText}
+            label={t("Catatan Dosen")}
+            value={`${notedProgressCount}/${progress.length}`}
+            accent="bg-purple-100 text-purple-600 dark:bg-purple-950 dark:text-purple-400"
+          />
+        </Link>
         <StatCard
           icon={TrendingUp}
           label={t("Progress TA")}
