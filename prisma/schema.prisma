@@ -334,8 +334,8 @@ model ThesisStudentRequest {
   email              String
   thesisTitle        String
   // Chosen by the applicant themselves at registration ("Reguler" |
-  // "Capstone"); the admin can still correct it afterwards on the
-  // resulting ThesisStudent row.
+  // "Capstone" | "Teknologi Tepat Guna"); the admin can still correct it
+  // afterwards on the resulting ThesisStudent row.
   scheme             String    @default("Reguler")
   status             String    @default("Pending") // "Pending" | "Approved" | "Rejected"
   // Language the applicant was using, so the approve/reject email matches it.
@@ -897,7 +897,13 @@ model AdminSecurityEvent {
   ipAddress String?
   userAgent String?
   detail    String?
-  createdAt DateTime  @default(now())
+  // Resolved best-effort, after the row is written (see AdminActivityService.record),
+  // so a flaky geo-IP lookup never delays or blocks a login.
+  city        String?
+  region      String?
+  country     String?
+  countryCode String?
+  createdAt   DateTime @default(now())
 
   @@index([adminId, createdAt])
 }
@@ -974,7 +980,13 @@ model UserSecurityEvent {
   ipAddress String?
   userAgent String?
   detail    String?
-  createdAt DateTime @default(now())
+  // Resolved best-effort, after the row is written (see UserActivityService.record),
+  // so a flaky geo-IP lookup never delays or blocks a login.
+  city        String?
+  region      String?
+  country     String?
+  countryCode String?
+  createdAt   DateTime @default(now())
 
   @@index([email, createdAt])
 }

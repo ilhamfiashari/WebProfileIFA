@@ -16,7 +16,11 @@ export const THESIS_STUDENT_STATUSES = [
   'Berhenti',
 ] as const;
 
-export const THESIS_STUDENT_SCHEMES = ['Reguler', 'Capstone'] as const;
+export const THESIS_STUDENT_SCHEMES = [
+  'Reguler',
+  'Capstone',
+  'Teknologi Tepat Guna',
+] as const;
 
 export class CreateThesisStudentDto {
   @IsString()

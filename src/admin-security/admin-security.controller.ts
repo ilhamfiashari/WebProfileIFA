@@ -116,6 +116,13 @@ export class AdminSecurityController {
     );
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('activity/suspicious')
+  listSuspiciousActivity(@CurrentUser() admin: AdminPrincipal) {
+    return this.activity.listRecentSuspicious(admin.id);
+  }
+
   // ---- MFA prompt endpoints: also usable while the login is still pending --
 
   @UseGuards(JwtMfaGuard)

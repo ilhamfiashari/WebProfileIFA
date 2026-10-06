@@ -9,11 +9,13 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { extname } from 'path';
 import { existsSync, readFileSync, writeFileSync } from 'fs';
 import ExcelJS from 'exceljs';
+import { flagLoginAnomalies } from '../common/login-anomaly';
 import {
   assertMatchingSignature,
   sanitizeUploadFilename,
 } from '../common/upload-safety';
 import { normalizeXlsxBuffer } from '../common/xlsx-compat';
+import { describeUserAgent } from '../user-account/user-agent';
 import {
   type Locale,
   categoryLabel,
@@ -75,6 +77,7 @@ const NOTIFICATION_COPY: Record<
     urgentPrefix: string;
     revisionDecided: string;
     approvalLetterReviewed: string;
+    suspiciousLogin: string;
   }
 > = {
   id: {
@@ -96,6 +99,7 @@ const NOTIFICATION_COPY: Record<
     urgentPrefix: 'Penting',
     revisionDecided: 'Revisi riwayat',
     approvalLetterReviewed: 'Hasil surat persetujuan',
+    suspiciousLogin: 'Login baru terdeteksi',
   },
   en: {
     noActivityTitle: 'No supervision sessions recorded yet',
@@ -115,6 +119,7 @@ const NOTIFICATION_COPY: Record<
     urgentPrefix: 'Urgent',
     revisionDecided: 'History revision',
     approvalLetterReviewed: 'Approval letter result',
+    suspiciousLogin: 'New sign-in detected',
   },
 };
 
@@ -131,6 +136,7 @@ const NO_PROGRESS_MAX_COUNT = 2;
 const NO_PROGRESS_MAX_PERCENT = 20;
 const NEW_DOCUMENT_WINDOW_DAYS = 7;
 const ANNOUNCEMENT_WINDOW_DAYS = 30;
+const SUSPICIOUS_LOGIN_WINDOW_DAYS = 14;
 // A student who's had zero bimbingan at all 8 weeks after being
 // registered/imported gets a reminder email, repeated every 7 days
 // thereafter until they finally submit their first progress entry.
@@ -1687,15 +1693,30 @@ export class ThesisStudentsService {
    */
   async findAllWithProgress() {
     const now = new Date();
-    const [students, allProgress, allDocuments, allChecks] = await Promise.all([
-      this.prisma.thesisStudent.findMany({ orderBy: { order: 'asc' } }),
-      this.prisma.thesisProgress.findMany({ orderBy: { date: 'desc' } }),
-      this.prisma.thesisDocument.findMany(),
-      this.prisma.plagiarismCheckRequest.findMany({
-        select: { thesisStudentId: true, status: true },
-        orderBy: { createdAt: 'desc' },
-      }),
-    ]);
+    const [students, allProgress, allDocuments, allChecks, approvedLetters] =
+      await Promise.all([
+        this.prisma.thesisStudent.findMany({ orderBy: { order: 'asc' } }),
+        this.prisma.thesisProgress.findMany({ orderBy: { date: 'desc' } }),
+        this.prisma.thesisDocument.findMany(),
+        this.prisma.plagiarismCheckRequest.findMany({
+          select: { thesisStudentId: true, status: true },
+          orderBy: { createdAt: 'desc' },
+        }),
+        this.prisma.thesisApprovalLetter.findMany({
+          where: { status: 'Disetujui' },
+          select: { thesisStudentId: true, type: true },
+        }),
+      ]);
+    const proposalApprovedIds = new Set(
+      approvedLetters
+        .filter((letter) => letter.type === 'proposal')
+        .map((letter) => letter.thesisStudentId),
+    );
+    const sidangApprovedIds = new Set(
+      approvedLetters
+        .filter((letter) => letter.type === 'sidang')
+        .map((letter) => letter.thesisStudentId),
+    );
     // Newest first, so the first row seen per student is their latest check.
     const checksByStudent = new Map<
       string,
@@ -1742,6 +1763,8 @@ export class ThesisStudentsService {
         attentionNote: insight.attentionNote,
         plagiarismCheckCount: checksByStudent.get(student.id)?.count ?? 0,
         latestPlagiarismStatus: checksByStudent.get(student.id)?.latest ?? null,
+        proposalApproved: proposalApprovedIds.has(student.id),
+        sidangApproved: sidangApprovedIds.has(student.id),
       };
     });
   }
@@ -1978,6 +2001,26 @@ export class ThesisStudentsService {
       }),
     ]);
 
+    // Scanned separately (full history, oldest-first) because flagging a
+    // new-device/new-location login requires comparing against everything
+    // seen before it, not just a windowed slice.
+    const suspiciousLoginCutoff = new Date(
+      Date.now() - SUSPICIOUS_LOGIN_WINDOW_DAYS * DAY_MS,
+    );
+    const securityEvents = student.email
+      ? await this.prisma.userSecurityEvent.findMany({
+          where: { email: student.email },
+          orderBy: { createdAt: 'asc' },
+        })
+      : [];
+    const suspiciousLogins = flagLoginAnomalies(securityEvents).filter(
+      (event) =>
+        event.type === 'login_success' &&
+        !event.isFirstLogin &&
+        (event.newDevice || event.newLocation) &&
+        event.createdAt >= suspiciousLoginCutoff,
+    );
+
     const noActivityItems =
       student.lastNoActivityReminderAt &&
       student.lastNoActivityReminderAt >= windowStart
@@ -2115,6 +2158,23 @@ export class ThesisStudentsService {
         occurredAt: letter.reviewedAt!.toISOString(),
         link: `/dashboard-mahasiswa/logbook/persetujuan/${letter.type}`,
       })),
+      ...suspiciousLogins.map((event) => {
+        const device = event.userAgent
+          ? describeUserAgent(event.userAgent)
+          : null;
+        const place = [event.city, event.country].filter(Boolean).join(', ');
+        return {
+          id: `security-${event.id}`,
+          kind: 'suspicious_login' as const,
+          title: copy.suspiciousLogin,
+          message:
+            [device && `${device.browser} · ${device.os}`, place || null]
+              .filter(Boolean)
+              .join(' · ') || null,
+          occurredAt: event.createdAt.toISOString(),
+          link: '/dashboard-mahasiswa/pengaturan/riwayat-keamanan',
+        };
+      }),
     ].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
 
     return { count: items.length, items };

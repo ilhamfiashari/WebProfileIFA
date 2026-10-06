@@ -3,12 +3,21 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { ActivityLogService } from '../activity-log/activity-log.service';
 import { describeSecurityEvent } from '../activity-log/activity-map';
+import {
+  fetchGeoLocation,
+  isPublicIp,
+  normalizeIp,
+} from '../common/geo-lookup';
+import { flagLoginAnomalies } from '../common/login-anomaly';
 import { describeUserAgent } from '../user-account/user-agent';
 import {
   ADMIN_EVENT_RETENTION_MS,
   type AdminEventType,
   type RequestMeta,
 } from './admin-security.constants';
+
+/** How far back a login is still worth surfacing as a "suspicious login" notification. */
+const SUSPICIOUS_LOGIN_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class AdminActivityService {
@@ -27,7 +36,7 @@ export class AdminActivityService {
     detail?: string,
   ): Promise<void> {
     try {
-      await this.prisma.adminSecurityEvent.create({
+      const event = await this.prisma.adminSecurityEvent.create({
         data: {
           adminId,
           type,
@@ -36,6 +45,7 @@ export class AdminActivityService {
           detail: detail?.slice(0, 200) || null,
         },
       });
+      if (type === 'login_success') this.enrichWithLocation(event.id, meta.ipAddress);
       // The same event also goes on the Activity Logs page.
       const admin = await this.prisma.adminUser.findUnique({
         where: { id: adminId },
@@ -55,14 +65,47 @@ export class AdminActivityService {
     }
   }
 
+  /**
+   * Fire-and-forget: resolves the login's rough location and patches it onto
+   * the already-written row. Never awaited by `record()` — a slow or flaky
+   * geo-IP lookup must never delay the login it's describing.
+   */
+  private enrichWithLocation(eventId: string, rawIp?: string): void {
+    const ip = normalizeIp(rawIp);
+    if (!ip || !isPublicIp(ip)) return;
+    void fetchGeoLocation(ip, this.logger)
+      .then((location) => {
+        if (!location.city && !location.country) return;
+        return this.prisma.adminSecurityEvent.update({
+          where: { id: eventId },
+          data: {
+            city: location.city,
+            region: location.region,
+            country: location.country,
+            countryCode: location.countryCode,
+          },
+        });
+      })
+      .catch(() => {
+        // Best-effort enrichment — the event row already exists without it.
+      });
+  }
+
+  /**
+   * Most recent first. Scans the account's whole (retained) history — not
+   * just the returned page — so an old, familiar device/location doesn't
+   * look "new" just because its last login fell outside `limit`. Mirrors
+   * UserActivityService.list() on the student side.
+   */
   async list(adminId: string, limit = 20) {
     const events = await this.prisma.adminSecurityEvent.findMany({
       where: { adminId },
-      orderBy: { createdAt: 'desc' },
-      take: Math.min(Math.max(limit, 1), 100),
+      orderBy: { createdAt: 'asc' },
     });
+
+    const flagged = flagLoginAnomalies(events);
     // The raw User-Agent stays in the database; the screen gets a label.
-    return events.map((event) => {
+    const described = flagged.map((event) => {
       const device = event.userAgent
         ? describeUserAgent(event.userAgent)
         : null;
@@ -73,9 +116,54 @@ export class AdminActivityService {
         ipAddress: event.ipAddress,
         browser: device?.browser ?? null,
         os: device?.os ?? null,
+        city: event.city,
+        country: event.country,
+        newDevice: event.newDevice,
+        newLocation: event.newLocation,
         createdAt: event.createdAt,
       };
     });
+
+    return described.reverse().slice(0, Math.min(Math.max(limit, 1), 100));
+  }
+
+  /**
+   * Logins in the last 14 days that looked like a new device or new
+   * location for this admin — surfaced as a "suspicious login"
+   * notification. The account's very first login ever is excluded (that's
+   * onboarding, not an anomaly).
+   */
+  async listRecentSuspicious(adminId: string) {
+    const events = await this.prisma.adminSecurityEvent.findMany({
+      where: { adminId },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    const cutoff = new Date(Date.now() - SUSPICIOUS_LOGIN_WINDOW_MS);
+    return flagLoginAnomalies(events)
+      .filter(
+        (event) =>
+          event.type === 'login_success' &&
+          !event.isFirstLogin &&
+          (event.newDevice || event.newLocation) &&
+          event.createdAt >= cutoff,
+      )
+      .map((event) => {
+        const device = event.userAgent
+          ? describeUserAgent(event.userAgent)
+          : null;
+        return {
+          id: event.id,
+          browser: device?.browser ?? null,
+          os: device?.os ?? null,
+          city: event.city,
+          country: event.country,
+          newDevice: event.newDevice,
+          newLocation: event.newLocation,
+          createdAt: event.createdAt,
+        };
+      })
+      .reverse();
   }
 
   /** The most recent successful login *before* the current one, if any. */

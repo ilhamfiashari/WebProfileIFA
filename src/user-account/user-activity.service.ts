@@ -1,12 +1,21 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  fetchGeoLocation,
+  isPublicIp,
+  normalizeIp,
+} from '../common/geo-lookup';
+import { flagLoginAnomalies } from '../common/login-anomaly';
 import { describeUserAgent } from './user-agent';
 import {
   USER_EVENT_RETENTION_MS,
   type RequestMeta,
   type UserEventType,
 } from './user-account.constants';
+
+/** How far back a login is still worth surfacing as a "suspicious login" notification. */
+const SUSPICIOUS_LOGIN_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 
 /**
  * "Riwayat Keamanan" on the student dashboard — mirrors AdminActivityService,
@@ -29,7 +38,7 @@ export class UserActivityService {
     detail?: string,
   ): Promise<void> {
     try {
-      await this.prisma.userSecurityEvent.create({
+      const event = await this.prisma.userSecurityEvent.create({
         data: {
           email,
           type,
@@ -38,11 +47,38 @@ export class UserActivityService {
           detail: detail?.slice(0, 200) || null,
         },
       });
+      if (type === 'login_success') this.enrichWithLocation(event.id, meta.ipAddress);
     } catch (error) {
       this.logger.warn(
         `Could not record user security event "${type}" for an account: ${(error as Error).message}`,
       );
     }
+  }
+
+  /**
+   * Fire-and-forget: resolves the login's rough location and patches it onto
+   * the already-written row. Never awaited by `record()` — a slow or flaky
+   * geo-IP lookup must never delay the login it's describing.
+   */
+  private enrichWithLocation(eventId: string, rawIp?: string): void {
+    const ip = normalizeIp(rawIp);
+    if (!ip || !isPublicIp(ip)) return;
+    void fetchGeoLocation(ip, this.logger)
+      .then((location) => {
+        if (!location.city && !location.country) return;
+        return this.prisma.userSecurityEvent.update({
+          where: { id: eventId },
+          data: {
+            city: location.city,
+            region: location.region,
+            country: location.country,
+            countryCode: location.countryCode,
+          },
+        });
+      })
+      .catch(() => {
+        // Best-effort enrichment — the event row already exists without it.
+      });
   }
 
   /**
@@ -58,17 +94,11 @@ export class UserActivityService {
       orderBy: { createdAt: 'asc' },
     });
 
-    const seenDevices = new Set<string>();
-    const described = events.map((event) => {
+    const flagged = flagLoginAnomalies(events);
+    const described = flagged.map((event) => {
       const device = event.userAgent
         ? describeUserAgent(event.userAgent)
         : null;
-      const deviceKey = device ? `${device.browser}|${device.os}` : null;
-      const newDevice =
-        event.type === 'login_success' &&
-        deviceKey !== null &&
-        !seenDevices.has(deviceKey);
-      if (deviceKey) seenDevices.add(deviceKey);
       return {
         id: event.id,
         type: event.type,
@@ -76,12 +106,54 @@ export class UserActivityService {
         ipAddress: event.ipAddress,
         browser: device?.browser ?? null,
         os: device?.os ?? null,
-        newDevice,
+        city: event.city,
+        country: event.country,
+        newDevice: event.newDevice,
+        newLocation: event.newLocation,
         createdAt: event.createdAt,
       };
     });
 
     return described.reverse().slice(0, Math.min(Math.max(limit, 1), 100));
+  }
+
+  /**
+   * Logins in the last 14 days that looked like a new device or new
+   * location for this account — surfaced as a "suspicious login"
+   * notification. The account's very first login ever is excluded (that's
+   * onboarding, not an anomaly).
+   */
+  async listRecentSuspicious(email: string) {
+    const events = await this.prisma.userSecurityEvent.findMany({
+      where: { email },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    const cutoff = new Date(Date.now() - SUSPICIOUS_LOGIN_WINDOW_MS);
+    return flagLoginAnomalies(events)
+      .filter(
+        (event) =>
+          event.type === 'login_success' &&
+          !event.isFirstLogin &&
+          (event.newDevice || event.newLocation) &&
+          event.createdAt >= cutoff,
+      )
+      .map((event) => {
+        const device = event.userAgent
+          ? describeUserAgent(event.userAgent)
+          : null;
+        return {
+          id: event.id,
+          browser: device?.browser ?? null,
+          os: device?.os ?? null,
+          city: event.city,
+          country: event.country,
+          newDevice: event.newDevice,
+          newLocation: event.newLocation,
+          createdAt: event.createdAt,
+        };
+      })
+      .reverse();
   }
 
   @Cron(CronExpression.EVERY_DAY_AT_3AM)
