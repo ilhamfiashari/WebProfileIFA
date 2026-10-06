@@ -16,6 +16,12 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Lihat dan kelola seluruh jadwal kegiatan": "View and manage every scheduled activity",
   "Import Seminar TA": "Import Thesis Seminar",
   "Upload jadwal seminar dari file Excel": "Upload the seminar schedule from an Excel file",
+  "Progress & Aktivitas": "Progress & Aktivitas",
+  "Progress dan aktivitas mahasiswa secara lengkap": "Full student progress and activity",
+  "Import Mahasiswa": "Import Students",
+  "Import data mahasiswa dari file Excel": "Import student data from an Excel file",
+  "Data Mahasiswa": "Student Data",
+  "Dokumen dan link terkait mahasiswa": "Documents and links related to students",
   "Keluar dari situs": "Signed out of the site",
   "{count} passkey akan dihapus. ": "{count} passkey will be deleted. ",
   'Reset MFA untuk "{email}"? {passkeyNote}Semua sesi login perangkat ini akan diakhiri, dan mereka harus login ulang lalu mengatur MFA dari awal jika perlu.':
