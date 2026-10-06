@@ -8,6 +8,7 @@ import {
   getMyAnnouncements,
   getMyBookings,
   getMyPlagiarismCheck,
+  getMyPlagiarismCheckHistory,
   getMyThesisApprovalLetters,
   getMyThesisLogbooks,
   getMyThesisProfile,
@@ -25,6 +26,7 @@ import {
   Eye,
   FileSignature,
   FileText,
+  FolderCheck,
   MapPin,
   Megaphone,
   ShieldCheck,
@@ -154,6 +156,7 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
     calendar,
     scheduleResult,
     plagiarismCheck,
+    plagiarismHistory,
     announcements,
     logbooks,
     approvalLetters,
@@ -164,6 +167,7 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
     getPublicCalendarEvents(selected.year, selected.month),
     getScheduleEvents(selected.year, selected.month),
     getMyPlagiarismCheck(user.email),
+    getMyPlagiarismCheckHistory(user.email),
     getMyAnnouncements(user.email),
     getMyThesisLogbooks(user.email),
     getMyThesisApprovalLetters(user.email),
@@ -192,6 +196,7 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
         accent: "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400",
       })
     : NOT_SUBMITTED_STATUS_DISPLAY;
+  const bapDocumentCount = plagiarismHistory.length;
 
   const today = new Date().toISOString().slice(0, 10);
   const upcoming = bookings
@@ -323,6 +328,14 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
             label={t("Status Surat Persetujuan")}
             value={t(approvalLetterStatusDisplay.label)}
             accent={approvalLetterStatusDisplay.accent}
+          />
+        </Link>
+        <Link href="/dashboard-mahasiswa/dokumen-bap" prefetch={false}>
+          <StatCard
+            icon={FolderCheck}
+            label={t("Dokumen BAP")}
+            value={t("{count} dokumen", { count: bapDocumentCount })}
+            accent="bg-teal-100 text-teal-600 dark:bg-teal-950 dark:text-teal-400"
           />
         </Link>
       </div>

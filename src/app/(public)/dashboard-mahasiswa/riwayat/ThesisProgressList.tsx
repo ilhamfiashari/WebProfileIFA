@@ -80,6 +80,10 @@ export function ThesisProgressList({
 
   const handleUpdate = async (target: MyThesisProgress) => {
     const file = fileInputRef.current?.files?.[0];
+    if (!editNotes.trim()) {
+      setErrorFor((current) => ({ ...current, [target.id]: t("Topik wajib diisi.") }));
+      return;
+    }
     if (file && file.size > MAX_FILE_BYTES) {
       setErrorFor((current) => ({ ...current, [target.id]: t("Ukuran file maksimal 1MB.") }));
       return;
@@ -278,6 +282,7 @@ export function ThesisProgressList({
                 value={editNotes}
                 onChange={(event) => setEditNotes(event.target.value)}
                 rows={3}
+                required
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
               />
             </div>

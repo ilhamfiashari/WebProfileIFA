@@ -8,6 +8,7 @@ import { CHATBOT } from "./chatbot";
 import { COMMON } from "./common";
 import { DASHBOARD } from "./dashboard";
 import { DOKUMEN } from "./dokumen";
+import { DOKUMEN_BAP } from "./dokumen-bap";
 import { ERRORS } from "./errors";
 import { JADWAL } from "./jadwal";
 import { LAPOR } from "./lapor";
@@ -17,8 +18,8 @@ import { MESSAGES } from "./messages";
 import { PANDUAN } from "./panduan";
 import { PENGATURAN } from "./pengaturan";
 import { PERWALIAN } from "./perwalian";
-import { POST_FORM } from "./post-form";
 import { PLAGIARISME } from "./plagiarisme";
+import { POST_FORM } from "./post-form";
 import { PROFIL } from "./profil";
 import { PUBLIC_EN } from "./public";
 import { RIWAYAT } from "./riwayat";
@@ -34,6 +35,7 @@ export const EN: Record<string, string> = {
   ...JADWAL,
   ...RIWAYAT,
   ...DOKUMEN,
+  ...DOKUMEN_BAP,
   ...LAPOR,
   ...LOGBOOK,
   ...APPROVAL_LETTER,

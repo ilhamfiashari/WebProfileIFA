@@ -6,7 +6,8 @@ export const RIWAYAT: Record<string, string> = {
   "Progress hanya bisa dicatat untuk tanggal yang sudah kamu daftarkan sebagai jadwal bimbingan.":
     "Progress can only be recorded for dates you've booked as supervision slots.",
   "Daftar jadwal bimbingan →": "Book a supervision slot →",
-  "Lampirkan file atau isi link Google Drive.": "Attach a file or enter a Google Drive link.",
+  "Topik wajib diisi.": "Topic is required.",
+  "Link Google Drive wajib diisi.": "Google Drive link is required.",
   "Ukuran file maksimal 1MB.": "The file size limit is 1MB.",
   "Progress gagal disimpan.": "Couldn't save the progress.",
   "Progress tersimpan, tapi dokumen gagal ditambahkan.":
@@ -15,12 +16,12 @@ export const RIWAYAT: Record<string, string> = {
   "Tanggal bimbingan": "Supervision date",
   "Hanya tanggal yang sudah terdaftar sebagai jadwal bimbingan yang bisa dipilih.":
     "Only dates already booked as supervision slots can be selected.",
-  "Topik / catatan progress (opsional)": "Topic / progress notes (optional)",
+  "Topik / catatan progress": "Topic / progress notes",
   "Apa yang sudah dikerjakan sejak bimbingan terakhir...":
     "What have you worked on since the last session...",
-  "File (opsional kalau isi link Drive) — PDF atau DOCX, maks 1MB":
-    "File (optional if you enter a Drive link) — PDF or DOCX, max 1MB",
-  "Dokumen TA (opsional)": "Thesis document (optional)",
+  "File tambahan (opsional) — PDF atau DOCX, maks 1MB":
+    "Additional file (optional) — PDF or DOCX, max 1MB",
+  "Lampirkan Dokumen TA": "Attach thesis document",
   "Kategori Dokumen": "Document Category",
   "Progress berhasil disimpan.": "Progress saved.",
   "Simpan progress": "Save progress",

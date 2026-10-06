@@ -19,6 +19,7 @@ import {
   FileCheck2,
   FileSignature,
   FileText,
+  FolderCheck,
   GraduationCap,
   ScrollText,
   ShieldCheck,
@@ -181,14 +182,15 @@ export default async function AdminBimbinganPage({
   const { t, locale } = await getT();
   const token = await getAdminToken();
   if (!token) redirect("/login-admin-ifa");
-  const [summary, pendingRequests, plagiarismChecks, logbooks, approvalLetters] =
-    await Promise.all([
+  const [summary, pendingRequests, plagiarismChecks, logbooks, approvalLetters] = await Promise.all(
+    [
       getThesisDashboardSummary(token),
       listThesisStudentRequests(token, "Pending"),
       listPlagiarismChecks(token),
       listThesisLogbooksForAdmin(token),
       listThesisApprovalLettersForAdmin(token),
-    ]);
+    ],
+  );
   const unresolvedPlagiarismChecks = plagiarismChecks.filter((item) => item.status !== "Disetujui");
   const pendingPlagiarismCount = unresolvedPlagiarismChecks.length;
   const pendingLogbookCount = logbooks.filter((item) => item.status === "Menunggu").length;
@@ -310,6 +312,15 @@ export default async function AdminBimbinganPage({
             urgent={pendingApprovalLetterCount > 0}
           />
         </Link>
+        <Link href="/admin-ifa/bimbingan/dokumen-bap" className="block">
+          <StatCard
+            icon={FolderCheck}
+            label={t("Dokumen BAP")}
+            value={plagiarismChecks.length}
+            hint={t("dokumen terkumpul")}
+            tone="success"
+          />
+        </Link>
         <Link href="/admin-ifa/bimbingan/plagiarisme" className="block">
           <StatCard
             icon={ShieldCheck}
@@ -318,15 +329,6 @@ export default async function AdminBimbinganPage({
             hint={t("belum disetujui")}
             tone="warning"
             urgent={pendingPlagiarismCount > 0}
-          />
-        </Link>
-        <Link href="/admin-ifa/bimbingan/plagiarisme" className="block">
-          <StatCard
-            icon={FileCheck2}
-            label={t("Total Dokumen BAP")}
-            value={plagiarismChecks.length}
-            hint={t("dokumen terkumpul")}
-            tone="success"
           />
         </Link>
       </div>
@@ -675,7 +677,7 @@ export default async function AdminBimbinganPage({
         <CardShell
           title={t("Dokumen BAP")}
           icon={FileCheck2}
-          action={{ href: "/admin-ifa/bimbingan/plagiarisme", label: t("Lihat Semua") }}
+          action={{ href: "/admin-ifa/bimbingan/dokumen-bap", label: t("Lihat Semua") }}
         >
           {plagiarismChecks.length === 0 ? (
             <p className="py-6 text-center text-sm text-gray-400">{t("Belum ada dokumen BAP.")}</p>

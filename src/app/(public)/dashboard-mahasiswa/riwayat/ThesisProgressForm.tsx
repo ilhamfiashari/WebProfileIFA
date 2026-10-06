@@ -91,8 +91,12 @@ export function ThesisProgressForm({
     event.preventDefault();
     setSuccess(false);
     const file = fileInputRef.current?.files?.[0];
-    if (!file && !driveLink.trim()) {
-      setError(t("Lampirkan file atau isi link Google Drive."));
+    if (!notes.trim()) {
+      setError(t("Topik wajib diisi."));
+      return;
+    }
+    if (!driveLink.trim()) {
+      setError(t("Link Google Drive wajib diisi."));
       return;
     }
     if (file && file.size > MAX_FILE_BYTES) {
@@ -104,8 +108,8 @@ export function ThesisProgressForm({
     try {
       const formData = new FormData();
       formData.set("date", date);
-      if (notes.trim()) formData.set("notes", notes.trim());
-      if (driveLink.trim()) formData.set("driveLink", driveLink.trim());
+      formData.set("notes", notes.trim());
+      formData.set("driveLink", driveLink.trim());
       if (file) formData.set("file", file);
 
       const response = await fetch("/api/thesis-progress", { method: "POST", body: formData });
@@ -114,28 +118,26 @@ export function ThesisProgressForm({
         throw new Error(t(data?.message || "Progress gagal disimpan."));
       }
 
-      if (driveLink.trim()) {
-        const docResponse = await fetch("/api/thesis-documents", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            category,
-            title: docTitle.trim() || undefined,
-            driveLink: driveLink.trim(),
-            progressId: data?.id,
-          }),
-        });
-        if (!docResponse.ok) {
-          const docData = await docResponse.json().catch(() => null);
-          throw new Error(
-            t(docData?.message || "Progress tersimpan, tapi dokumen gagal ditambahkan."),
-          );
-        }
+      const docResponse = await fetch("/api/thesis-documents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          category,
+          title: docTitle.trim() || undefined,
+          driveLink: driveLink.trim(),
+          progressId: data?.id,
+        }),
+      });
+      if (!docResponse.ok) {
+        const docData = await docResponse.json().catch(() => null);
+        throw new Error(
+          t(docData?.message || "Progress tersimpan, tapi dokumen gagal ditambahkan."),
+        );
       }
 
       setNotes("");
       setDriveLink("");
-      setCategory("");
+      setCategory(DOCUMENT_CATEGORIES[0]);
       setDocTitle("");
       if (fileInputRef.current) fileInputRef.current.value = "";
       setSelectedFileName("");
@@ -176,19 +178,20 @@ export function ThesisProgressForm({
       </div>
       <div>
         <label className="mb-1 block text-xs font-medium text-muted-foreground">
-          {t("Topik / catatan progress (opsional)")}
+          {t("Topik / catatan progress")}
         </label>
         <textarea
           value={notes}
           onChange={(event) => setNotes(event.target.value)}
           rows={3}
+          required
           placeholder={t("Apa yang sudah dikerjakan sejak bimbingan terakhir...")}
           className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
         />
       </div>
       <div>
         <label className="mb-1 block text-xs font-medium text-muted-foreground">
-          {t("File (opsional kalau isi link Drive) — PDF atau DOCX, maks 1MB")}
+          {t("File tambahan (opsional) — PDF atau DOCX, maks 1MB")}
         </label>
         <input
           ref={fileInputRef}
@@ -215,7 +218,7 @@ export function ThesisProgressForm({
       </div>
 
       <div className="rounded-lg border border-dashed border-border p-3">
-        <p className="mb-2 text-xs font-semibold text-foreground">{t("Dokumen TA (opsional)")}</p>
+        <p className="mb-2 text-xs font-semibold text-foreground">{t("Lampirkan Dokumen TA")}</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-xs font-medium text-muted-foreground">
@@ -254,6 +257,7 @@ export function ThesisProgressForm({
             type="url"
             value={driveLink}
             onChange={(event) => setDriveLink(event.target.value)}
+            required
             placeholder={t("https://drive.google.com/...")}
             className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
           />

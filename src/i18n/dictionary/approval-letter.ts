@@ -71,7 +71,8 @@ export const APPROVAL_LETTER: Record<string, string> = {
   "Data diri mahasiswa sudah terisi": "The student's personal data is filled in",
   "Data pembimbing tersedia": "Supervisor data available",
   "Pembimbing tugas akhir sudah ditentukan": "The thesis supervisor has been assigned",
-  "{count} dari minimal {minimum} sesi bimbingan": "{count} of at least {minimum} supervision sessions",
+  "{count} dari minimal {minimum} sesi bimbingan":
+    "{count} of at least {minimum} supervision sessions",
   "Seminar proposal selesai": "Proposal seminar completed",
   "Seminar proposal sudah dilaksanakan": "The proposal seminar has been held",
   "Seminar proposal belum dilaksanakan": "The proposal seminar has not been held yet",
@@ -79,11 +80,14 @@ export const APPROVAL_LETTER: Record<string, string> = {
     "Check your data, preview the letter, and submit the {subject} approval document based on your supervision record.",
   "Periksa data diri dan data bimbingan": "Check your personal and supervision data",
   "Tinjau isi surat sebelum diterbitkan": "Review the letter's content before submitting",
-  "Ajukan dokumen persetujuan untuk divalidasi dosen": "Submit the approval document for supervisor validation",
+  "Ajukan dokumen persetujuan untuk divalidasi dosen":
+    "Submit the approval document for supervisor validation",
   "Pengajuan terakhir Anda sedang menunggu validasi dosen pembimbing.":
     "Your latest submission is awaiting your supervisor's validation.",
-  "Dosen meminta revisi untuk pengajuan terakhir.": "Your supervisor requested a revision for the latest submission.",
-  "Disetujui pada {date} — dokumen siap diunduh.": "Approved on {date} — the document is ready to download.",
+  "Dosen meminta revisi untuk pengajuan terakhir.":
+    "Your supervisor requested a revision for the latest submission.",
+  "Disetujui pada {date} — dokumen siap diunduh.":
+    "Approved on {date} — the document is ready to download.",
   "Jenis Dokumen": "Document Type",
   "Data Surat": "Letter Data",
   "Program Studi": "Study Program",
