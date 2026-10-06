@@ -21,6 +21,10 @@ model Post {
   categories      Category[]
   seoTitle        String?
   metaDescription String?
+  // Per-post override; new comments are also blocked when the site-wide
+  // toggle (SiteSettingsService.getCommentsEnabled) is off, whichever is
+  // stricter.
+  commentsEnabled Boolean    @default(true)
   published       Boolean    @default(false)
   publishedAt     DateTime?
   // Set when the admin picks "Scheduled" status; the sweep in

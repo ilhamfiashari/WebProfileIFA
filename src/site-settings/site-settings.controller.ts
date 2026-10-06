@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Patch, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { UpdateCodeThemeDto } from './dto/update-code-theme.dto';
+import { UpdateCommentsEnabledDto } from './dto/update-comments-enabled.dto';
 import { UpdateFeaturedCoursesDto } from './dto/update-featured-courses.dto';
 import { UpdateGeneralSettingsDto } from './dto/update-general-settings.dto';
 import { UpdateMenuVisibilityDto } from './dto/update-menu-visibility.dto';
@@ -74,6 +75,19 @@ export class SiteSettingsController {
   @Patch('general')
   updateGeneralSettings(@Body() dto: UpdateGeneralSettingsDto) {
     return this.service.setGeneralSettings(dto);
+  }
+
+  // Public: the blog post page reads this to decide whether to render the
+  // comment form/list at all, alongside each post's own commentsEnabled.
+  @Get('comments-enabled')
+  async getCommentsEnabled() {
+    return { enabled: await this.service.getCommentsEnabled() };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('comments-enabled')
+  async updateCommentsEnabled(@Body() dto: UpdateCommentsEnabledDto) {
+    return { enabled: await this.service.setCommentsEnabled(dto.enabled) };
   }
 
   // Public: every static page's generateMetadata() reads this to know

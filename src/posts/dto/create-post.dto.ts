@@ -66,6 +66,10 @@ export class CreatePostDto {
   @IsBoolean()
   published?: boolean;
 
+  @IsOptional()
+  @IsBoolean()
+  commentsEnabled?: boolean;
+
   // null explicitly clears a previously-set schedule (e.g. switching a post
   // back to Draft); omitting the field entirely leaves it untouched.
   @IsOptional()

@@ -8,6 +8,7 @@ const SEO_DEFAULTS_KEY = 'seoDefaults';
 const LAST_ANALYZED_KEY = 'seoLastAnalyzedAt';
 const FEATURED_COURSES_KEY = 'featuredCourses';
 const GENERAL_SETTINGS_KEY = 'generalSettings';
+const COMMENTS_ENABLED_KEY = 'commentsEnabled';
 
 export type SeoDefaults = {
   siteTitleFormat: string;
@@ -60,6 +61,25 @@ export class SiteSettingsService {
       update: { value: theme },
     });
     return this.getCodeTheme();
+  }
+
+  /** Site-wide switch, checked alongside each post's own commentsEnabled —
+   * whichever is stricter wins. Defaults to on so existing behavior doesn't
+   * change until an admin explicitly turns it off. */
+  async getCommentsEnabled(): Promise<boolean> {
+    const row = await this.prisma.siteSetting.findUnique({
+      where: { key: COMMENTS_ENABLED_KEY },
+    });
+    return row ? row.value === 'true' : true;
+  }
+
+  async setCommentsEnabled(enabled: boolean): Promise<boolean> {
+    await this.prisma.siteSetting.upsert({
+      where: { key: COMMENTS_ENABLED_KEY },
+      create: { key: COMMENTS_ENABLED_KEY, value: String(enabled) },
+      update: { value: String(enabled) },
+    });
+    return enabled;
   }
 
   /**

@@ -1,9 +1,11 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { SiteSettingsService } from '../site-settings/site-settings.service';
 import { CreateCommentDto } from './dto/create-comment.dto';
 
 const SITE_OWNER_NAME = 'Ilham Firman Ashari';
@@ -22,7 +24,10 @@ const PUBLIC_COMMENT_FIELDS = {
 
 @Injectable()
 export class CommentsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private siteSettings: SiteSettingsService,
+  ) {}
 
   // Nesting never goes past one level: replying to a reply re-parents the
   // new comment onto that reply's own top-level parent instead of stacking
@@ -51,6 +56,12 @@ export class CommentsService {
       where: { id: dto.postId },
     });
     if (!post) throw new NotFoundException(`Post "${dto.postId}" not found`);
+    if (!post.commentsEnabled) {
+      throw new ForbiddenException('Comments are disabled for this post');
+    }
+    if (!(await this.siteSettings.getCommentsEnabled())) {
+      throw new ForbiddenException('Comments are disabled site-wide');
+    }
     const parentId = await this.resolveParentId(dto.parentId, dto.postId);
     return this.prisma.comment.create({ data: { ...dto, parentId } });
   }
