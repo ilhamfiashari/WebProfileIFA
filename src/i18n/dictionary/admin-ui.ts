@@ -651,6 +651,11 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Tema syntax highlighting untuk blok kode di semua post blog. Berlaku sama rata, terlepas dari tema tampilan situs yang dipilih pengunjung.":
     "Syntax highlighting theme for code blocks in every blog post. It applies to all posts, regardless of the site theme a visitor picks.",
   "Template Meta Default": "Default Meta Template",
+  "Izinkan komentar di seluruh situs": "Allow comments site-wide",
+  "Izinkan komentar di post ini": "Allow comments on this post",
+  "Matikan untuk menutup kolom komentar di semua post blog. Post juga punya pengaturan komentar masing-masing — komentar hanya aktif jika kedua pengaturan ini sama-sama hidup.":
+    "Turn off to close the comment section on every blog post. Each post also has its own comments setting — comments are only active when both settings are on.",
+  "Gagal menyimpan pengaturan komentar.": "Failed to save the comments setting.",
   "Terakhir Digunakan": "Last Used",
   "Terakhir dianalisis": "Last analyzed",
   "Terakhir diperbarui": "Last updated",

@@ -29,6 +29,7 @@ export default async function EditPostPage({ params }: { params: Promise<{ slug:
         scheduledAt: post.scheduledAt,
         seoTitle: post.seoTitle || "",
         metaDescription: post.metaDescription || "",
+        commentsEnabled: post.commentsEnabled,
       }}
       belowMain={<TranslationEditor entity="post" id={post.id} wide />}
     />

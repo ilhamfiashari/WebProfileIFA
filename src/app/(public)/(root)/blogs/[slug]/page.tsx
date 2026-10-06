@@ -1,8 +1,14 @@
-import { Metadata } from "next";
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { CustomMDXStatic } from "@/components/mdx-static";
+import { intlTag } from "@/i18n/config";
+import { getT } from "@/i18n/server";
+import { assertMenuVisible } from "@/lib/menuGuard";
+import { getCurrentUser } from "@/lib/userSession";
+import { getCommentsEnabledSetting, getPostComments } from "@/utils/api";
 import { AnimatedSection } from "../../../_components/common/animated-section";
 import { AnimatedText } from "../../../_components/common/animated-text";
 import { ClientPageWrapper } from "../../../_components/common/client-page-wrapper";
@@ -11,15 +17,9 @@ import { buttonVariants } from "../../../_components/ui/button";
 import { siteConfig } from "../../../_config/site";
 import { getBlogPost } from "../../../_lib/blogs";
 import { cn } from "../../../_lib/utils";
-import { CustomMDXStatic } from "@/components/mdx-static";
-import { assertMenuVisible } from "@/lib/menuGuard";
-import { getCurrentUser } from "@/lib/userSession";
-import { getPostComments } from "@/utils/api";
 import { CommentSection } from "./_components/CommentSection";
 import { LikeButton } from "./_components/LikeButton";
 import { ShareButton } from "./_components/ShareButton";
-import { intlTag } from "@/i18n/config";
-import { getT } from "@/i18n/server";
 
 interface BlogPostPageProps {
   params: Promise<{ slug: string }>;
@@ -68,7 +68,8 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
     notFound();
   }
 
-  const comments = post.postId ? await getPostComments(post.postId) : [];
+  const commentsEnabled = post.commentsEnabled && (await getCommentsEnabledSetting());
+  const comments = post.postId && commentsEnabled ? await getPostComments(post.postId) : [];
 
   const formattedDate = new Date(post.date).toLocaleDateString(intlTag(locale), {
     month: "long",
@@ -206,13 +207,15 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           </footer>
         </AnimatedSection>
 
-        <AnimatedSection direction="up" delay={0.18}>
-          <CommentSection
-            postId={post.postId}
-            initialComments={comments}
-            loggedIn={Boolean(user)}
-          />
-        </AnimatedSection>
+        {commentsEnabled && (
+          <AnimatedSection direction="up" delay={0.18}>
+            <CommentSection
+              postId={post.postId}
+              initialComments={comments}
+              loggedIn={Boolean(user)}
+            />
+          </AnimatedSection>
+        )}
       </article>
     </ClientPageWrapper>
   );

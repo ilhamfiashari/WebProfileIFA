@@ -16,6 +16,7 @@ export type AdminPost = {
   published: boolean;
   publishedAt: string | null;
   scheduledAt: string | null;
+  commentsEnabled: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -744,6 +745,12 @@ export function getMenuVisibility(token: string) {
 export function getCodeTheme(token: string) {
   return adminGet<{ theme: string }>(token, "/site-settings/code-theme").then(
     (r) => r?.theme ?? "github-dark",
+  );
+}
+
+export function getCommentsEnabled(token: string) {
+  return adminGet<{ enabled: boolean }>(token, "/site-settings/comments-enabled").then(
+    (r) => r?.enabled ?? true,
   );
 }
 

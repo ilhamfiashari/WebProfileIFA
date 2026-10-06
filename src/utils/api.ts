@@ -22,6 +22,7 @@ type ApiPost = {
   likeCount?: number;
   viewCount?: number;
   likedByMe?: boolean;
+  commentsEnabled?: boolean;
 };
 
 export type ApiComment = {
@@ -69,6 +70,7 @@ export type Entry = {
     likeCount?: number;
     viewCount?: number;
     likedByMe?: boolean;
+    commentsEnabled?: boolean;
   };
 };
 
@@ -220,6 +222,7 @@ function toPostEntry(post: ApiPost): Entry {
       likeCount: post.likeCount ?? 0,
       viewCount: post.viewCount ?? 0,
       likedByMe: post.likedByMe ?? false,
+      commentsEnabled: post.commentsEnabled ?? true,
     },
   };
 }
@@ -408,6 +411,13 @@ export async function getFeaturedCourseIds(): Promise<string[]> {
 export async function getCodeTheme(): Promise<string> {
   const data = await apiFetch<{ theme: string }>("/site-settings/code-theme");
   return data?.theme || "github-dark";
+}
+
+/** Whether comments are enabled site-wide — set in Site Settings. A post's
+ * own commentsEnabled flag is checked separately and must also be on. */
+export async function getCommentsEnabledSetting(): Promise<boolean> {
+  const data = await apiFetch<{ enabled: boolean }>("/site-settings/comments-enabled");
+  return data?.enabled ?? true;
 }
 
 export type GeneralSiteSettings = {

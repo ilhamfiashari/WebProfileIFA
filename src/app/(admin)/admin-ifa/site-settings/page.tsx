@@ -1,8 +1,14 @@
 import { getT } from "@/i18n/server";
-import { getCodeTheme, getGeneralSettings, getMenuVisibility } from "@/lib/adminApi";
+import {
+  getCodeTheme,
+  getCommentsEnabled,
+  getGeneralSettings,
+  getMenuVisibility,
+} from "@/lib/adminApi";
 import { getAdminToken, requireAdminUser } from "@/lib/adminAuth";
 import { getCourses, getFeaturedCourseIds } from "@/utils/api";
 import { CodeThemeCard } from "./CodeThemeCard";
+import { CommentsSettingsCard } from "./CommentsSettingsCard";
 import { FeaturedCoursesCard } from "./FeaturedCoursesCard";
 import { GeneralSettingsCard } from "./GeneralSettingsCard";
 import { MenuVisibilityCard } from "./MenuVisibilityCard";
@@ -13,6 +19,7 @@ export default async function SiteSettingsPage() {
   const token = await getAdminToken();
   const visibility = token ? await getMenuVisibility(token) : {};
   const codeTheme = token ? await getCodeTheme(token) : "github-dark";
+  const commentsEnabled = token ? await getCommentsEnabled(token) : true;
   const generalSettings = token
     ? await getGeneralSettings(token)
     : { siteTitle: "", tagline: "", logoUrl: null };
@@ -32,6 +39,7 @@ export default async function SiteSettingsPage() {
         initial={featuredIds}
       />
       <CodeThemeCard initial={codeTheme} />
+      <CommentsSettingsCard initial={commentsEnabled} />
     </div>
   );
 }

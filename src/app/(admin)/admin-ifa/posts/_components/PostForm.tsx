@@ -4,6 +4,7 @@ import ImageUploadField from "@/components/form/ImageUploadField";
 import Label from "@/components/form/Label";
 import Input from "@/components/form/input/InputField";
 import TextArea from "@/components/form/input/TextArea";
+import Switch from "@/components/form/switch/Switch";
 import { CustomMDX } from "@/components/mdx";
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
@@ -42,6 +43,7 @@ type PostValues = {
   scheduledTime: string;
   seoTitle: string;
   metaDescription: string;
+  commentsEnabled: boolean;
 };
 
 export type PostFormInitial = {
@@ -56,6 +58,7 @@ export type PostFormInitial = {
   scheduledAt: string | null;
   seoTitle: string;
   metaDescription: string;
+  commentsEnabled: boolean;
 };
 
 function slugify(value: string): string {
@@ -81,6 +84,7 @@ function fromInitial(initial?: Partial<PostFormInitial>): PostValues {
     scheduledTime: scheduled ? scheduled.toISOString().slice(11, 16) : "",
     seoTitle: initial?.seoTitle ?? "",
     metaDescription: initial?.metaDescription ?? "",
+    commentsEnabled: initial?.commentsEnabled ?? true,
   };
 }
 
@@ -102,6 +106,7 @@ function buildPayload(values: PostValues): Record<string, unknown> {
     metaDescription: values.metaDescription || undefined,
     published: values.status === "published",
     scheduledAt,
+    commentsEnabled: values.commentsEnabled,
   };
 }
 
@@ -528,6 +533,22 @@ export function PostForm({
                   </span>
                 </label>
               ))}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
+            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
+              {t("Komentar")}
+            </h3>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm text-gray-600 dark:text-gray-400">
+                {t("Izinkan komentar di post ini")}
+              </span>
+              <Switch
+                label=""
+                defaultChecked={values.commentsEnabled}
+                onChange={(checked) => set("commentsEnabled", checked)}
+              />
             </div>
           </div>
 
