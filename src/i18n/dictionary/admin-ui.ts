@@ -191,6 +191,10 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Checklist Teknis SEO": "Technical SEO Checklist",
   "Contoh: Bab 1, hal. 1–22": "Example: Chapter 1, pp. 1–22",
   "Contoh: Dosen Informatika ITERA": "Example: Informatics Lecturer at ITERA",
+  "Contoh: Dosen Informatika di Institut Teknologi Sumatera (ITERA), bergerak di bidang keamanan siber, IoT, dan pengembangan web/mobile.":
+    "Example: Informatics lecturer at Institut Teknologi Sumatera (ITERA), working on cybersecurity, IoT, and web/mobile development.",
+  "Ditampilkan sebagai deskripsi singkat di bawah nama pada halaman utama. Kosongkan untuk memakai teks bawaan.":
+    "Shown as a short description under the name on the homepage. Leave empty to use the default text.",
   "Contoh: Fondasi": "Example: Foundations",
   "Contoh: GK2 206": "Example: GK2 206",
   "Contoh: RA": "Example: RA",

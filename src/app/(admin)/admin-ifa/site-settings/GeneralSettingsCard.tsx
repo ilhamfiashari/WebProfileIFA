@@ -78,8 +78,15 @@ export function GeneralSettingsCard({ initial }: { initial: GeneralSettings }) {
             id="site-tagline"
             value={settings.tagline}
             onChange={(e) => set("tagline", e.target.value)}
-            placeholder={t("Contoh: Dosen Informatika ITERA")}
+            placeholder={t(
+              "Contoh: Dosen Informatika di Institut Teknologi Sumatera (ITERA), bergerak di bidang keamanan siber, IoT, dan pengembangan web/mobile.",
+            )}
           />
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            {t(
+              "Ditampilkan sebagai deskripsi singkat di bawah nama pada halaman utama. Kosongkan untuk memakai teks bawaan.",
+            )}
+          </p>
         </div>
       </div>
 

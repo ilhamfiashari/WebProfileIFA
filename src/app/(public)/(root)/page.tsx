@@ -2,15 +2,16 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 
-import { getAdminToken, getAdminUser } from "@/lib/adminAuth";
+import { getT } from "@/i18n/server";
 import { listAllThesisStudents } from "@/lib/adminApi";
+import { getAdminToken, getAdminUser } from "@/lib/adminAuth";
 import { getPublicCalendarEvents } from "@/lib/google-calendar";
 import { getCurrentUser } from "@/lib/userSession";
 import {
   getCertifications,
   getCourses,
-  getFeaturedCourseIds,
   getEducation,
+  getFeaturedCourseIds,
   getGeneralSiteSettings,
   getMenuVisibility,
   getMyThesisProfile,
@@ -26,13 +27,12 @@ import { Icons } from "../_components/common/icons";
 import CourseCard from "../_components/courses/course-card";
 import SkillsCard from "../_components/skills/skills-card";
 import { Button, buttonVariants } from "../_components/ui/button";
-import { isMenuVisible } from "../_config/routes";
 import { pagesConfig } from "../_config/pages";
+import { isMenuVisible } from "../_config/routes";
 import { siteConfig } from "../_config/site";
 import { getFeaturedBlogs } from "../_lib/blogs";
 import { getStaticPageMetadata } from "../_lib/static-page-metadata";
 import { cn } from "../_lib/utils";
-import { getT } from "@/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const seo = await getStaticPageMetadata("home");
@@ -182,9 +182,11 @@ export default async function IndexPage() {
           </AnimatedText>
           <div className="mt-4 max-w-168 text-center">
             <p className="leading-normal text-muted-foreground text-sm sm:text-base">
-              {t(
-                "Informatics lecturer at Institut Teknologi Sumatera (ITERA), working on cybersecurity, IoT, and web/mobile development.",
-              )}
+              {generalSettings.tagline
+                ? t(generalSettings.tagline)
+                : t(
+                    "Informatics lecturer at Institut Teknologi Sumatera (ITERA), working on cybersecurity, IoT, and web/mobile development.",
+                  )}
             </p>
           </div>
 
