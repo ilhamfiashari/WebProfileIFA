@@ -266,10 +266,11 @@ export class ThesisStudentsController {
     @Body() dto: CreateThesisProgressDto,
     @UploadedFile() file?: Express.Multer.File,
   ) {
-    if (!dto.driveLink && !file) {
-      throw new BadRequestException(
-        'Lampirkan file atau isi link Google Drive.',
-      );
+    if (!dto.notes?.trim()) {
+      throw new BadRequestException('Topik wajib diisi.');
+    }
+    if (!dto.driveLink) {
+      throw new BadRequestException('Link Google Drive wajib diisi.');
     }
     // Validate the file *before* creating any row — otherwise a rejected
     // upload leaves behind an empty progress entry with no file and no
@@ -307,6 +308,12 @@ export class ThesisStudentsController {
     @Body() dto: UpdateThesisProgressDto,
     @UploadedFile() file?: Express.Multer.File,
   ) {
+    if (dto.notes !== undefined && !dto.notes.trim()) {
+      throw new BadRequestException('Topik wajib diisi.');
+    }
+    if (dto.driveLink !== undefined && !dto.driveLink.trim()) {
+      throw new BadRequestException('Link Google Drive wajib diisi.');
+    }
     return this.service.updateProgress(progressId, dto, file);
   }
 
