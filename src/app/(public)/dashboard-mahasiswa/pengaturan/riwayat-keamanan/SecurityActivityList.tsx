@@ -119,7 +119,7 @@ export function SecurityActivityList({ events }: { events: SecurityEvent[] }) {
   }
 
   return (
-    <div className="grid gap-4">
+    <div className="grid min-w-0 gap-4">
       <div className="flex flex-wrap gap-3">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           {t("Jenis aktivitas")}
@@ -160,11 +160,11 @@ export function SecurityActivityList({ events }: { events: SecurityEvent[] }) {
         </p>
       ) : (
         groups.map(([day, items]) => (
-          <div key={day} className="flex flex-col gap-2">
+          <div key={day} className="flex min-w-0 flex-col gap-2">
             <h2 className="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
               {day}
             </h2>
-            <ul className="divide-y divide-border rounded-2xl border border-border bg-background shadow-sm">
+            <ul className="min-w-0 divide-y divide-border rounded-2xl border border-border bg-background shadow-sm">
               {items.map((event) => {
                 const info = EVENT_INFO[event.type] ?? FALLBACK_INFO;
                 const Icon = info.icon;
