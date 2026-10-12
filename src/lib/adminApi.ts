@@ -845,6 +845,55 @@ export function getPerwalianChatStats(token: string) {
   );
 }
 
+export type AdminQualityDocument = {
+  id: string;
+  title: string;
+  originalName: string | null;
+  sourceType:
+    | "pdf"
+    | "docx"
+    | "xlsx"
+    | "md"
+    | "google_docs"
+    | "google_sheets"
+    | "google_slides";
+  sourceUrl: string | null;
+  order: number;
+  published: boolean;
+  pageCount: number | null;
+  status: "Processing" | "Ready" | "Failed";
+  errorMessage: string | null;
+  // Plain column, not a relation count — this feature has no chunk table of
+  // its own, LlamaIndex owns chunk/vector persistence itself.
+  chunkCount: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export function listQualityDocuments(token: string) {
+  return adminGet<AdminQualityDocument[]>(token, "/quality-chatbot/documents").then(
+    (r) => r ?? [],
+  );
+}
+
+export type AdminQualityChatSettings = {
+  enabled: boolean;
+  provider: string | null;
+  model: string | null;
+  systemPrompt: string;
+  dailyQuestionLimit: number;
+  temperature: number;
+  topP: number;
+  maxOutputTokens: number;
+  hasApiKey: boolean;
+  hasGroqApiKey: boolean;
+  updatedAt: string | null;
+};
+
+export function getQualityChatSettings(token: string) {
+  return adminGet<AdminQualityChatSettings>(token, "/quality-chatbot/settings");
+}
+
 export function listStudentBookingsForAdmin(token: string, studentId: string) {
   return adminGet<AdminStudentBooking[]>(
     token,

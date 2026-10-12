@@ -300,6 +300,7 @@ const uiDirs = [
   "src/app/(admin)/admin-ifa/media",
   "src/app/(admin)/admin-ifa/announcements",
   "src/app/(admin)/admin-ifa/chatbot-perwalian",
+  "src/app/(admin)/admin-ifa/chatbot-penjaminan-mutu",
   "src/app/(public)/verifikasi-login",
   "src/app/(public)/_components/common/locale-switcher.tsx",
   "src/app/(public)/_components/common/mfa-challenge.tsx",

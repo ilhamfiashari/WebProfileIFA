@@ -35,6 +35,11 @@ export const UPLOAD_LIMITS = {
   perwalianIssueAttachment: 1024 * 1024,
   /** student's own signature image (PNG/JPG), embedded into generated documents */
   thesisSignature: 1024 * 1024,
+  /** Chatbot Penjaminan Mutu reference document (PDF/DOCX/XLSX) — one file */
+  qualityChatbotDocument: 5 * 1024 * 1024,
+  /** Chatbot Penjaminan Mutu upload — the whole multi-file request body, up to
+   * MAX_FILES_PER_UPLOAD (10) files at the per-file cap above. */
+  qualityChatbotDocumentBatch: 30 * 1024 * 1024,
 } as const;
 
 /**

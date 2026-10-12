@@ -5,6 +5,7 @@ import { ANNOUNCEMENTS } from "./announcements";
 import { APPROVAL_LETTER } from "./approval-letter";
 import { CALENDAR } from "./calendar";
 import { CHATBOT } from "./chatbot";
+import { CHATBOT_PENJAMINAN_MUTU } from "./chatbot-penjaminan-mutu";
 import { COMMON } from "./common";
 import { DASHBOARD } from "./dashboard";
 import { DOKUMEN } from "./dokumen";
@@ -53,6 +54,7 @@ export const EN: Record<string, string> = {
   ...MEDIA,
   ...ANNOUNCEMENTS,
   ...CHATBOT,
+  ...CHATBOT_PENJAMINAN_MUTU,
   ...ADMIN_UI_EN,
   ...ERRORS,
   ...POST_FORM,
