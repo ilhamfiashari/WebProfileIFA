@@ -41,6 +41,26 @@ function metadataString(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
+/** PDFs exported from Word with accessibility tags embed each image's alt
+ * text inline, wrapped in `<!-- Start of picture text -->...<!-- End of
+ * picture text -->` markers — usually meaningless glyph/OCR noise, not real
+ * prose — and Word's soft line breaks come through as literal `<br>`
+ * strings rather than real newlines. Both leak into `unpdf`'s (and
+ * mammoth's) text output verbatim; stripped here so citations read as
+ * prose instead of markup soup, and so Mode 2's LLM context isn't polluted
+ * with the same noise. */
+function cleanExtractedText(text: string): string {
+  return text
+    .replace(
+      /<!--\s*Start of picture text\s*-->[\s\S]*?<!--\s*End of picture text\s*-->/gi,
+      '',
+    )
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 async function loadModules() {
   const [llamaindex, google, groq, pdfReader, docxReader, markdownReader] =
     await Promise.all([
@@ -203,9 +223,11 @@ export class QualityIndexService {
       const pages = await new pdfReader.PDFReader().loadDataAsContent(
         new Uint8Array(fileBuffer),
       );
-      const text = pages
-        .map((page) => page.getContent(llamaindex.MetadataMode.NONE))
-        .join('\n\n');
+      const text = cleanExtractedText(
+        pages
+          .map((page) => page.getContent(llamaindex.MetadataMode.NONE))
+          .join('\n\n'),
+      );
       pageCount = pages.length || null;
       document = new llamaindex.Document({ id_: doc.id, text, metadata });
     } else if (doc.sourceType === 'docx') {
@@ -213,9 +235,11 @@ export class QualityIndexService {
       const parts = await new docxReader.DocxReader().loadDataAsContent(
         new Uint8Array(fileBuffer),
       );
-      const text = parts
-        .map((part) => part.getContent(llamaindex.MetadataMode.NONE))
-        .join('\n\n');
+      const text = cleanExtractedText(
+        parts
+          .map((part) => part.getContent(llamaindex.MetadataMode.NONE))
+          .join('\n\n'),
+      );
       document = new llamaindex.Document({ id_: doc.id, text, metadata });
     } else if (doc.sourceType === 'md') {
       if (!fileBuffer) throw new Error('File Markdown tidak ditemukan.');
