@@ -1,7 +1,7 @@
 "use client";
 
 import { useT } from "@/i18n/client";
-import type { AdminQualityDocument } from "@/lib/adminApi";
+import type { AdminQualityChatLog, AdminQualityDocument } from "@/lib/adminApi";
 import {
   Bot,
   ChevronRight,
@@ -17,6 +17,7 @@ import {
 import { useEffect, useId, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { ChatbotMutuHistoryModal } from "./ChatbotMutuHistoryModal";
 
 type Message = {
   id: string;
@@ -55,7 +56,7 @@ function toDocType(sourceType: AdminQualityDocument["sourceType"]): DocType {
 // Minimal Markdown styling via Tailwind child selectors — no typography
 // plugin installed in this project, and the answers are short enough that a
 // handful of rules covers lists/tables/bold without pulling one in.
-const MARKDOWN_CLASS =
+export const MARKDOWN_CLASS =
   "[&_p]:mb-2 last:[&_p]:mb-0 [&_ul]:mb-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:mb-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:mb-1 [&_strong]:font-semibold [&_table]:my-2 [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-gray-200 [&_td]:border [&_td]:border-gray-200 [&_th]:px-2 [&_td]:px-2 [&_th]:py-1 [&_td]:py-1 dark:[&_th]:border-gray-700 dark:[&_td]:border-gray-700";
 
 export function ChatbotMutuChat({ documents }: { documents: AdminQualityDocument[] }) {
@@ -65,6 +66,7 @@ export function ChatbotMutuChat({ documents }: { documents: AdminQualityDocument
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
 
@@ -159,9 +161,8 @@ export function ChatbotMutuChat({ documents }: { documents: AdminQualityDocument
           </div>
           <button
             type="button"
-            disabled
-            title={t("Riwayat percakapan belum tersedia.")}
-            className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-gray-500 ring-1 ring-gray-300 ring-inset disabled:cursor-not-allowed disabled:opacity-60 dark:text-gray-400 dark:ring-gray-700"
+            onClick={() => setShowHistory(true)}
+            className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 ring-1 ring-gray-300 ring-inset hover:bg-gray-50 dark:text-gray-300 dark:ring-gray-700 dark:hover:bg-white/5"
           >
             <History className="h-4 w-4" aria-hidden="true" />
             {t("Riwayat Chat")}
@@ -381,6 +382,19 @@ export function ChatbotMutuChat({ documents }: { documents: AdminQualityDocument
           </div>
         </div>
       </div>
+
+      {showHistory && (
+        <ChatbotMutuHistoryModal
+          onClose={() => setShowHistory(false)}
+          onRestore={(log: AdminQualityChatLog) => {
+            setMessages([
+              { id: `history-user-${log.id}`, role: "user", text: log.question },
+              { id: `history-bot-${log.id}`, role: "bot", text: log.answer },
+            ]);
+            setShowHistory(false);
+          }}
+        />
+      )}
     </div>
   );
 }

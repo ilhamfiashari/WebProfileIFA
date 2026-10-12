@@ -139,4 +139,5 @@ export const CHATBOT_PENJAMINAN_MUTU: Record<string, string> = {
 
   "Gagal memperbarui status terbit.": "Couldn't update the published status.",
   "Sinkronisasi gagal.": "Reindexing failed.",
+  "Riwayat gagal dimuat.": "Couldn't load the history.",
 };

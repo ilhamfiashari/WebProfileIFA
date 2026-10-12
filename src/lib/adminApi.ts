@@ -894,6 +894,22 @@ export function getQualityChatSettings(token: string) {
   return adminGet<AdminQualityChatSettings>(token, "/quality-chatbot/settings");
 }
 
+export type AdminQualityChatLog = {
+  id: string;
+  adminUsername: string;
+  question: string;
+  answer: string;
+  mode: "search" | "llm";
+  sourcesJson: string;
+  createdAt: string;
+};
+
+export function listQualityChatLogs(token: string, take = 50) {
+  return adminGet<AdminQualityChatLog[]>(token, `/quality-chatbot/logs?take=${take}`).then(
+    (r) => r ?? [],
+  );
+}
+
 export function listStudentBookingsForAdmin(token: string, studentId: string) {
   return adminGet<AdminStudentBooking[]>(
     token,
