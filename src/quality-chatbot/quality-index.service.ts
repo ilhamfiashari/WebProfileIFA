@@ -123,7 +123,19 @@ export class QualityIndexService {
    * itself, so this is cheap to call at the top of every public method. */
   private async setEmbedModel(apiKey: string): Promise<void> {
     const { llamaindex, google } = await this.getModules();
-    llamaindex.Settings.embedModel = new google.GeminiEmbedding({ apiKey });
+    // @llamaindex/google@0.4.0's GeminiEmbedding defaults to "embedding-001"
+    // when no model is given — Google retired that model (and
+    // text-embedding-004) from the v1beta embedContent endpoint in Feb
+    // 2026, so the default now 404s. gemini-embedding-001 is the current
+    // replacement; the installed package's GEMINI_EMBEDDING_MODEL enum
+    // predates it, so this goes through `unknown` the same way the Gemini
+    // LLM's free-text model field does.
+    llamaindex.Settings.embedModel = new google.GeminiEmbedding({
+      apiKey,
+      model: 'gemini-embedding-001' as unknown as InstanceType<
+        typeof google.GeminiEmbedding
+      >['model'],
+    });
   }
 
   private async buildLlm(
