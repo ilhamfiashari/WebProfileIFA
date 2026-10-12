@@ -247,9 +247,15 @@ export class QualityIndexService {
         await new markdownReader.MarkdownReader().loadDataAsContent(
           new Uint8Array(fileBuffer),
         );
-      const text = sections
-        .map((section) => section.getContent(llamaindex.MetadataMode.NONE))
-        .join('\n\n');
+      // A .md file converted from a Word-tagged PDF can carry the exact
+      // same "<!-- Start/End of picture text -->"/<br> artifacts verbatim
+      // in its source text, not just PDFReader's own output — this isn't
+      // PDF-specific, so the same cleanup applies here too.
+      const text = cleanExtractedText(
+        sections
+          .map((section) => section.getContent(llamaindex.MetadataMode.NONE))
+          .join('\n\n'),
+      );
       document = new llamaindex.Document({ id_: doc.id, text, metadata });
     } else if (doc.sourceType === 'xlsx') {
       if (!fileBuffer) throw new Error('File Excel tidak ditemukan.');
@@ -265,12 +271,14 @@ export class QualityIndexService {
     } else if (doc.sourceType === 'google_docs') {
       if (!doc.sourceUrl)
         throw new Error('Dokumen tautan ini tidak punya URL tersimpan.');
-      const text = await fetchGoogleDocsText(doc.sourceUrl);
+      const text = cleanExtractedText(await fetchGoogleDocsText(doc.sourceUrl));
       document = new llamaindex.Document({ id_: doc.id, text, metadata });
     } else if (doc.sourceType === 'google_slides') {
       if (!doc.sourceUrl)
         throw new Error('Dokumen tautan ini tidak punya URL tersimpan.');
-      const text = await fetchGoogleSlidesText(doc.sourceUrl);
+      const text = cleanExtractedText(
+        await fetchGoogleSlidesText(doc.sourceUrl),
+      );
       document = new llamaindex.Document({ id_: doc.id, text, metadata });
     } else if (doc.sourceType === 'google_sheets') {
       if (!doc.sourceUrl)
