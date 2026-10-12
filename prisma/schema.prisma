@@ -506,6 +506,79 @@ model PerwalianChatLog {
   @@index([studentEmail, createdAt])
 }
 
+// A reference document the Penjaminan Mutu chatbot answers from. Unlike
+// PerwalianDocument, there is no chunk/embedding table here — the LlamaIndex
+// package owns chunk and vector persistence itself in its own on-disk store
+// (see QualityIndexService); chunkCount is just a cached display number
+// refreshed on every (re)index, not a relation count.
+model QualityDocument {
+  id           String   @id @default(cuid())
+  title        String
+  originalName String?
+  // "pdf" | "docx" | "xlsx" | "google_docs" | "google_sheets" | "google_slides"
+  sourceType   String   @default("pdf")
+  // Only set when sourceType is one of the google_* kinds.
+  sourceUrl    String?
+  order        Int      @default(0)
+  published    Boolean  @default(true)
+  pageCount    Int?
+  // "Processing" | "Ready" | "Failed" — indexing is synchronous here (unlike
+  // Perwalian's async embedding backfill), so this is final by the time the
+  // upload/link/reindex request responds.
+  status       String   @default("Processing")
+  errorMessage String?
+  chunkCount   Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([order])
+}
+
+// Singleton row (id is always "default") holding the Penjaminan Mutu
+// chatbot's Gemini configuration. apiKeyCiphertext is AES-256-GCM-encrypted
+// at rest (see secret-crypto.ts, purpose 'quality-chatbot-secret-v1' — kept
+// distinct from Perwalian's so neither feature's stored key can ever be
+// decrypted with the other's purpose string) and never sent back to the
+// browser in plaintext.
+model QualityChatSetting {
+  id                   String   @id @default("default")
+  enabled              Boolean  @default(false)
+  // "gemini" | "groq" — which provider generates Mode 2 answers. Retrieval
+  // always embeds via Gemini regardless (Groq has no embeddings API), so
+  // apiKeyCiphertext (Gemini's key) is required either way; groqApiKeyCiphertext
+  // is only needed when provider is "groq".
+  provider             String?
+  model                String?
+  apiKeyCiphertext     String?
+  groqApiKeyCiphertext String?
+  systemPrompt         String?
+  dailyQuestionLimit   Int      @default(20)
+  // Generation parameters — shared shape across providers (both Gemini's
+  // and Groq's SDKs accept temperature/topP/maxTokens the same way).
+  temperature          Float?
+  topP                 Float?
+  maxOutputTokens      Int?
+  updatedAt            DateTime @updatedAt
+}
+
+// One question/answer pair for the admin's own audit trail. No studentEmail
+// (this feature is admin-only, no student surface exists) — adminUsername
+// instead (admin accounts are identified by username, not email), so "who
+// asked this" stays visible.
+model QualityChatLog {
+  id            String   @id @default(cuid())
+  adminUsername String
+  question      String
+  answer        String
+  // "search" (Mode 1: cited excerpts only) | "llm" (Mode 2: LLM-composed)
+  mode          String
+  // JSON-encoded [{ documentId, title }]
+  sourcesJson   String
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
+}
+
 model ThesisProgress {
   id                  String    @id @default(cuid())
   thesisStudentId     String
@@ -572,23 +645,23 @@ model ThesisLogbook {
 // snapshot + hashed/encrypted verification pattern so a printed copy can be
 // confirmed as genuinely system-generated.
 model ThesisApprovalLetter {
-  id              String @id @default(cuid())
-  thesisStudentId String
+  id                     String    @id @default(cuid())
+  thesisStudentId        String
   // "proposal" | "sidang"
-  type            String
+  type                   String
   // Mirrors ThesisLogbook's workflow exactly: a dosen must validate the
   // request before the PDF (and its QR, standing in for the dosen's
   // signature) can be generated.
-  status          String    @default("Menunggu") // "Menunggu" | "Disetujui" | "Perlu Revisi"
-  submissionNote  String?
-  reviewNote      String?
-  reviewedBy      String?
-  submittedAt     DateTime  @default(now())
-  reviewedAt      DateTime?
-  approvedAt      DateTime?
-  snapshot        String
-  snapshotHash    String
-  verificationCodeHash   String @unique
+  status                 String    @default("Menunggu") // "Menunggu" | "Disetujui" | "Perlu Revisi"
+  submissionNote         String?
+  reviewNote             String?
+  reviewedBy             String?
+  submittedAt            DateTime  @default(now())
+  reviewedAt             DateTime?
+  approvedAt             DateTime?
+  snapshot               String
+  snapshotHash           String
+  verificationCodeHash   String    @unique
   verificationCodeCipher String
 
   thesisStudent ThesisStudent @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
@@ -894,20 +967,20 @@ model AdminPasskey {
 // Append-only trail shown as "Security Activity". Best-effort writes; pruned
 // by a daily sweep.
 model AdminSecurityEvent {
-  id        String    @id @default(cuid())
-  adminId   String
-  admin     AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
-  type      String
-  ipAddress String?
-  userAgent String?
-  detail    String?
+  id          String    @id @default(cuid())
+  adminId     String
+  admin       AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  type        String
+  ipAddress   String?
+  userAgent   String?
+  detail      String?
   // Resolved best-effort, after the row is written (see AdminActivityService.record),
   // so a flaky geo-IP lookup never delays or blocks a login.
   city        String?
   region      String?
   country     String?
   countryCode String?
-  createdAt   DateTime @default(now())
+  createdAt   DateTime  @default(now())
 
   @@index([adminId, createdAt])
 }
@@ -978,12 +1051,12 @@ model UserPasskey {
 // dashboard), mirroring AdminSecurityEvent — but keyed by email, not a
 // relation, same as UserSession: there is no public "user" row to point at.
 model UserSecurityEvent {
-  id        String   @id @default(cuid())
-  email     String
-  type      String
-  ipAddress String?
-  userAgent String?
-  detail    String?
+  id          String   @id @default(cuid())
+  email       String
+  type        String
+  ipAddress   String?
+  userAgent   String?
+  detail      String?
   // Resolved best-effort, after the row is written (see UserActivityService.record),
   // so a flaky geo-IP lookup never delays or blocks a login.
   city        String?

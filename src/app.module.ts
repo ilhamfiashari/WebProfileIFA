@@ -35,6 +35,7 @@ import { AnnouncementsModule } from './announcements/announcements.module';
 import { TranslationsModule } from './translations/translations.module';
 import { PerwalianModule } from './perwalian/perwalian.module';
 import { PerwalianChatbotModule } from './perwalian-chatbot/perwalian-chatbot.module';
+import { QualityChatbotModule } from './quality-chatbot/quality-chatbot.module';
 
 @Module({
   imports: [
@@ -71,6 +72,7 @@ import { PerwalianChatbotModule } from './perwalian-chatbot/perwalian-chatbot.mo
     AnnouncementsModule,
     PerwalianModule,
     PerwalianChatbotModule,
+    QualityChatbotModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

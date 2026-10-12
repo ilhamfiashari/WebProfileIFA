@@ -112,6 +112,30 @@ export function assertXlsxArchive(
 }
 
 /**
+ * Guards plain-text upload fields (currently just .md) — there's no magic
+ * number for text the way there is for PDF/ZIP, so this instead rejects
+ * anything that doesn't decode cleanly as UTF-8 or that contains a NUL byte
+ * in its first few KB (a strong tell that it's actually binary data wearing
+ * a text extension). A legitimate markdown file always passes; arbitrary
+ * binary content doesn't reach the text extractor as if it were prose.
+ */
+export function assertPlainTextContent(
+  file: { buffer: Buffer },
+  message = 'File harus berupa teks biasa (UTF-8), bukan berkas biner.',
+): void {
+  const sample = file.buffer.subarray(0, 8192);
+  if (sample.includes(0)) {
+    throw new BadRequestException(message);
+  }
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  try {
+    decoder.decode(file.buffer);
+  } catch {
+    throw new BadRequestException(message);
+  }
+}
+
+/**
  * Turns a client-supplied `originalname` into something safe to store and to
  * echo back in a `Content-Disposition` header: no path separators (so it can
  * never escape an upload directory if it is ever used to build a path), no
