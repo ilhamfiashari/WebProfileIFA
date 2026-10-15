@@ -4,6 +4,7 @@ import { UpdateCodeThemeDto } from './dto/update-code-theme.dto';
 import { UpdateCommentsEnabledDto } from './dto/update-comments-enabled.dto';
 import { UpdateFeaturedCoursesDto } from './dto/update-featured-courses.dto';
 import { UpdateGeneralSettingsDto } from './dto/update-general-settings.dto';
+import { UpdateMaintenanceSettingsDto } from './dto/update-maintenance-settings.dto';
 import { UpdateMenuVisibilityDto } from './dto/update-menu-visibility.dto';
 import { UpdateSeoDefaultsDto } from './dto/update-seo-defaults.dto';
 import { UpdateStaticPageSeoDto } from './dto/update-static-page-seo.dto';
@@ -75,6 +76,23 @@ export class SiteSettingsController {
   @Patch('general')
   updateGeneralSettings(@Body() dto: UpdateGeneralSettingsDto) {
     return this.service.setGeneralSettings(dto);
+  }
+
+  // Public: the frontend's own proxy middleware reads this, unauthenticated,
+  // on every request to decide whether to show the maintenance page instead
+  // of the real site.
+  @Get('maintenance')
+  getMaintenanceSettings() {
+    return this.service.getMaintenanceSettings();
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('maintenance')
+  updateMaintenanceSettings(@Body() dto: UpdateMaintenanceSettingsDto) {
+    return this.service.setMaintenanceSettings({
+      ...dto,
+      endAt: dto.endAt ?? null,
+    });
   }
 
   // Public: the blog post page reads this to decide whether to render the

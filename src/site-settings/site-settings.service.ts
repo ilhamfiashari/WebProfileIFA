@@ -9,6 +9,7 @@ const LAST_ANALYZED_KEY = 'seoLastAnalyzedAt';
 const FEATURED_COURSES_KEY = 'featuredCourses';
 const GENERAL_SETTINGS_KEY = 'generalSettings';
 const COMMENTS_ENABLED_KEY = 'commentsEnabled';
+const MAINTENANCE_MODE_KEY = 'maintenanceMode';
 
 export type SeoDefaults = {
   siteTitleFormat: string;
@@ -41,6 +42,28 @@ const DEFAULT_GENERAL_SETTINGS: GeneralSettings = {
   siteTitle: 'Ilham F. Ashari',
   tagline: '',
   logoUrl: null,
+};
+
+export type MaintenanceSettings = {
+  enabled: boolean;
+  message: string;
+  // ISO datetime or null. Purely informational — shown on the maintenance
+  // page as an expected-back time. Maintenance does NOT auto-disable when
+  // this passes; the admin still has to turn it off explicitly, so the
+  // toggle's state never silently drifts from what's actually enforced.
+  endAt: string | null;
+  // When true, a request carrying the admin session cookie skips the
+  // maintenance page entirely — same presence-only trust level the proxy
+  // middleware already uses for the /admin-ifa redirect gate.
+  adminBypass: boolean;
+};
+
+const DEFAULT_MAINTENANCE_SETTINGS: MaintenanceSettings = {
+  enabled: false,
+  message:
+    'Situs sedang dalam pemeliharaan. Mohon maaf atas ketidaknyamanannya, silakan kembali lagi nanti.',
+  endAt: null,
+  adminBypass: true,
 };
 
 @Injectable()
@@ -195,6 +218,31 @@ export class SiteSettingsService {
       update: { value },
     });
     return this.getGeneralSettings();
+  }
+
+  async getMaintenanceSettings(): Promise<MaintenanceSettings> {
+    const row = await this.prisma.siteSetting.findUnique({
+      where: { key: MAINTENANCE_MODE_KEY },
+    });
+    if (!row) return DEFAULT_MAINTENANCE_SETTINGS;
+    try {
+      const stored = JSON.parse(row.value) as Partial<MaintenanceSettings>;
+      return { ...DEFAULT_MAINTENANCE_SETTINGS, ...stored };
+    } catch {
+      return DEFAULT_MAINTENANCE_SETTINGS;
+    }
+  }
+
+  async setMaintenanceSettings(
+    settings: MaintenanceSettings,
+  ): Promise<MaintenanceSettings> {
+    const value = JSON.stringify(settings);
+    await this.prisma.siteSetting.upsert({
+      where: { key: MAINTENANCE_MODE_KEY },
+      create: { key: MAINTENANCE_MODE_KEY, value },
+      update: { value },
+    });
+    return this.getMaintenanceSettings();
   }
 
   getStaticPageOverrides() {

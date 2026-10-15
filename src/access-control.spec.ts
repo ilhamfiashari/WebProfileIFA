@@ -43,6 +43,7 @@ const PUBLIC = new Set([
   'GET /site-settings/seo-defaults',
   'GET /site-settings/static-pages',
   'GET /site-settings/general',
+  'GET /site-settings/maintenance',
   // QR verification pages: anyone scanning a printed logbook or Turnitin
   // certificate must be able to check it. Readable only with the 24-byte
   // random code from the QR (stored hashed), and only once approved.
