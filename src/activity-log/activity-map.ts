@@ -84,6 +84,7 @@ const ENTITY_BY_SEGMENT: Record<
   seo: { entity: 'seo', category: 'settings' },
   roles: { entity: 'role', category: 'settings' },
   'upload-rules': { entity: 'uploadRule', category: 'settings' },
+  backups: { entity: 'backup', category: 'settings' },
 };
 
 /** A path word that names *what happened* rather than *which record*. */

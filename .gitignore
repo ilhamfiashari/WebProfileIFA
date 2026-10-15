@@ -11,3 +11,7 @@ prisma/dev.db-journal
 # Uploaded course material files persist on disk across deploys (git pull
 # never touches untracked paths), same as prisma/dev.db above.
 /uploads
+
+# Generated database/file backups — same reasoning as /uploads above, and
+# these can get large, so they should never end up in git history either.
+/backups

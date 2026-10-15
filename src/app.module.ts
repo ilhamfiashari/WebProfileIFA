@@ -14,6 +14,7 @@ import { SkillsModule } from './skills/skills.module';
 import { ExperienceModule } from './experience/experience.module';
 import { CoursesModule } from './courses/courses.module';
 import { RolesModule } from './roles/roles.module';
+import { BackupModule } from './backup/backup.module';
 import { CertificationsModule } from './certifications/certifications.module';
 import { ScheduleActivitiesModule } from './schedule-activities/schedule-activities.module';
 import { VisitorsModule } from './visitors/visitors.module';
@@ -52,6 +53,7 @@ import { QualityChatbotModule } from './quality-chatbot/quality-chatbot.module';
     ExperienceModule,
     CoursesModule,
     RolesModule,
+    BackupModule,
     CertificationsModule,
     ScheduleActivitiesModule,
     VisitorsModule,
