@@ -1,3 +1,4 @@
+import { getPublicOrigin } from "@/lib/sameOrigin";
 import { setResetTokenCookie } from "@/lib/resetTokenCookie";
 import { type NextRequest, NextResponse } from "next/server";
 
@@ -8,7 +9,7 @@ import { type NextRequest, NextResponse } from "next/server";
 export async function GET(request: NextRequest) {
   const token = request.nextUrl.searchParams.get("token");
   const response = NextResponse.redirect(
-    new URL(token ? "/reset-password" : "/login-admin-ifa", request.url),
+    new URL(token ? "/reset-password" : "/login-admin-ifa", getPublicOrigin(request)),
   );
   if (token) setResetTokenCookie(response, token);
   return response;

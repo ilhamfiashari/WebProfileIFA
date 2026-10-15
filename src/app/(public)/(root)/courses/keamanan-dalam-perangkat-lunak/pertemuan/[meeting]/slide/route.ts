@@ -8,6 +8,7 @@ import {
   getManagedSoftwareSecurityMeetings,
   isManagedMeetingReleased,
 } from "@/lib/managed-software-security";
+import { getPublicOrigin } from "@/lib/sameOrigin";
 import { canBypassReleaseGate, canDownloadMaterials, getCurrentUser } from "@/lib/userSession";
 
 const MATERIALS_DIR = path.join(process.cwd(), "materials", "software-security");
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest, { params }: SlideRouteContext) {
   const { t, locale } = await getT();
   const user = await getCurrentUser();
   if (!user) {
-    const loginUrl = new URL("/api/auth/google/login", request.url);
+    const loginUrl = new URL("/api/auth/google/login", getPublicOrigin(request));
     loginUrl.searchParams.set(
       "redirect_to",
       `${request.nextUrl.pathname}${request.nextUrl.search}`,

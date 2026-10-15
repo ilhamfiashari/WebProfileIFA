@@ -1,4 +1,5 @@
 import { ADMIN_COOKIE } from "@/lib/adminCookie";
+import { getPublicOrigin } from "@/lib/sameOrigin";
 import {
   USER_SESSION_COOKIE,
   USER_SESSION_IDLE_SECONDS,
@@ -56,11 +57,11 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (pathname.startsWith("/admin-ifa") && !hasSession) {
-    return NextResponse.redirect(new URL("/login-admin-ifa", request.url));
+    return NextResponse.redirect(new URL("/login-admin-ifa", getPublicOrigin(request)));
   }
 
   if (pathname === "/login-admin-ifa" && hasSession) {
-    return NextResponse.redirect(new URL("/admin-ifa", request.url));
+    return NextResponse.redirect(new URL("/admin-ifa", getPublicOrigin(request)));
   }
 
   const response = NextResponse.next();

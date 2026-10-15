@@ -1,4 +1,5 @@
 import { getManagedSoftwareSecurityMeetings } from "@/lib/managed-software-security";
+import { getPublicOrigin } from "@/lib/sameOrigin";
 import { buildSoftwareSecurityMeetingHtml } from "@/lib/software-security-html";
 import { canDownloadMaterials, getCurrentUser } from "@/lib/userSession";
 import type { NextRequest } from "next/server";
@@ -12,7 +13,7 @@ export async function GET(request: NextRequest, { params }: DownloadRouteContext
   const { t, locale } = await getT();
   const user = await getCurrentUser();
   if (!user) {
-    const loginUrl = new URL("/api/auth/google/login", request.url);
+    const loginUrl = new URL("/api/auth/google/login", getPublicOrigin(request));
     loginUrl.searchParams.set(
       "redirect_to",
       `${request.nextUrl.pathname}${request.nextUrl.search}`,
