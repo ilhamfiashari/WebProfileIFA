@@ -430,6 +430,7 @@ model PerwalianDocument {
   title        String
   originalName String?
   // "pdf" | "pptx" | "google_docs" | "google_sheets" | "google_slides"
+  // — enforced by a CHECK constraint, see migrations/..._add_document_enum_check_constraints
   sourceType   String   @default("pdf")
   // Only set when sourceType is one of the google_* kinds.
   sourceUrl    String?
@@ -441,7 +442,7 @@ model PerwalianDocument {
   pageCount    Int?
   // "Processing" | "Ready" | "Failed" — set once text extraction finishes
   // (or fails), so the admin list never claims a document is searchable
-  // before its chunks actually exist.
+  // before its chunks actually exist. CHECK-constrained, see sourceType above.
   status       String   @default("Processing")
   errorMessage String?
   createdAt    DateTime @default(now())
@@ -515,7 +516,8 @@ model QualityDocument {
   id           String   @id @default(cuid())
   title        String
   originalName String?
-  // "pdf" | "docx" | "xlsx" | "google_docs" | "google_sheets" | "google_slides"
+  // "pdf" | "docx" | "xlsx" | "md" | "google_docs" | "google_sheets" | "google_slides"
+  // — enforced by a CHECK constraint, see migrations/..._add_document_enum_check_constraints
   sourceType   String   @default("pdf")
   // Only set when sourceType is one of the google_* kinds.
   sourceUrl    String?
@@ -524,7 +526,7 @@ model QualityDocument {
   pageCount    Int?
   // "Processing" | "Ready" | "Failed" — indexing is synchronous here (unlike
   // Perwalian's async embedding backfill), so this is final by the time the
-  // upload/link/reindex request responds.
+  // upload/link/reindex request responds. CHECK-constrained, see sourceType above.
   status       String   @default("Processing")
   errorMessage String?
   chunkCount   Int      @default(0)
@@ -674,10 +676,13 @@ model ThesisDocument {
   id               String    @id @default(cuid())
   thesisStudentId  String
   thesisProgressId String?
+  // One of THESIS_DOCUMENT_CATEGORIES (Bab I-V) — CHECK-constrained, see
+  // migrations/..._add_document_enum_check_constraints
   category         String
   title            String?
   driveLink        String
-  status           String    @default("Menunggu") // "Menunggu" | "Disetujui" | "Perlu Revisi"
+  // "Menunggu" | "Disetujui" | "Perlu Revisi" — CHECK-constrained
+  status           String    @default("Menunggu")
   dosenNotes       String?
   reviewedAt       DateTime?
   createdAt        DateTime  @default(now())
@@ -840,9 +845,12 @@ model FeedbackReport {
   id             String    @id @default(cuid())
   studentEmail   String
   studentName    String?
+  // "Saran Fitur" | "Bug" — CHECK-constrained, see
+  // migrations/..._add_document_enum_check_constraints
   type           String
   message        String
   screenshotName String?
+  // "Baru" | "Ditinjau" | "Selesai" — CHECK-constrained
   status         String    @default("Baru")
   reviewedAt     DateTime?
   createdAt      DateTime  @default(now())
