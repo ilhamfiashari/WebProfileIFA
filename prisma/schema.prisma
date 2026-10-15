@@ -917,12 +917,94 @@ model AdminUser {
   // The last TOTP time-step accepted, so a leaked/shoulder-surfed code can't
   // be replayed within its own 30s window (or the ±1 step drift allowance).
   totpLastUsedStep       Int?
+  // Nullable: a role is backfilled onto the seeded admin by the migration
+  // that introduces Role, but new rows created before a role is assigned
+  // (there is currently no self-serve admin signup) must not be blocked.
+  roleId                 String?
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
 
+  role     Role?                @relation(fields: [roleId], references: [id], onDelete: SetNull)
   sessions AdminSession[]
   passkeys AdminPasskey[]
   events   AdminSecurityEvent[]
+}
+
+// A named permission profile assignable to AdminUser accounts. Exactly one
+// row is "isSystem" (seeded as "Super Admin" by the migration that adds this
+// model, and backfilled onto whatever AdminUser rows already existed) — that
+// row can't be renamed or deleted, and is treated everywhere as "every
+// module, every upload type" rather than needing one RoleModulePermission
+// row per module (which would drift out of sync with the admin sidebar the
+// moment a module is added).
+model Role {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  category    String?
+  isSystem    Boolean  @default(false)
+  // Cosmetic status surfaced in the admin UI (e.g. the "Role Aktif" stat
+  // card); does not gate login or anything else yet.
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users             AdminUser[]
+  modulePermissions RoleModulePermission[]
+  uploadRuleRoles   UploadRuleRole[]
+}
+
+// One row per (role, admin-sidebar module) the role has been granted access
+// to. moduleKey is validated against the MODULE_KEYS whitelist in the NestJS
+// DTO layer, not a DB CHECK, because the sidebar's module list is expected to
+// grow without needing a schema migration each time.
+model RoleModulePermission {
+  id        String  @id @default(cuid())
+  roleId    String
+  moduleKey String
+  canView   Boolean @default(true)
+  canEdit   Boolean @default(false)
+  role      Role    @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, moduleKey])
+}
+
+// One row per real upload field that already exists in this API (course
+// material files, thesis documents, chatbot documents, ...) — endpointKey is
+// validated against the UPLOAD_ENDPOINTS whitelist in the NestJS DTO layer
+// (src/roles/upload-endpoints.ts), the same pattern as RoleModulePermission's
+// moduleKey. A row is seeded for every known endpoint by the migration that
+// adds this model, so this is never "add a new endpoint" — only "adjust the
+// admin-facing policy for one that already exists in code".
+//
+// IMPORTANT: nothing here is enforced by the upload endpoints themselves yet
+// (see src/common/upload-safety.ts, which each controller still calls with
+// its own hardcoded allowed types/size). This table lets an admin record and
+// review the intended policy ahead of that enforcement work landing.
+model UploadRule {
+  id                   String   @id @default(cuid())
+  endpointKey          String   @unique
+  allowedExtensionsCsv String
+  maxSizeKb            Int
+  maxFiles             Int      @default(1)
+  isActive             Boolean  @default(true)
+  updatedAt            DateTime @updatedAt
+
+  roles UploadRuleRole[]
+}
+
+// Which roles are allowed to use a given upload endpoint. The isSystem role
+// is deliberately never given a row here — same as RoleModulePermission, it
+// is treated everywhere as implicitly included, so it doesn't need a row
+// re-seeded every time a new UploadRule is added.
+model UploadRuleRole {
+  id     String @id @default(cuid())
+  ruleId String
+  roleId String
+  rule   UploadRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  role   Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([ruleId, roleId])
 }
 
 // One row per admin login. The JWT carries this row's id (`sid`), which is
