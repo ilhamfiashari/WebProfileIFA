@@ -916,3 +916,84 @@ export function listStudentBookingsForAdmin(token: string, studentId: string) {
     `/thesis-students/${encodeURIComponent(studentId)}/bookings`,
   ).then((r) => r ?? []);
 }
+
+export type AdminRoleSummary = {
+  id: string;
+  name: string;
+  description: string | null;
+  category: string | null;
+  isSystem: boolean;
+  isActive: boolean;
+  memberCount: number;
+  moduleCount: number;
+  uploadRuleCount: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AdminRoleModulePermission = {
+  id: string;
+  roleId: string;
+  moduleKey: string;
+  canView: boolean;
+  canEdit: boolean;
+};
+
+export type AdminRoleMember = {
+  id: string;
+  username: string;
+  createdAt: string;
+};
+
+export type AdminRoleDetail = AdminRoleSummary & {
+  modulePermissions: AdminRoleModulePermission[];
+  users: AdminRoleMember[];
+};
+
+export type AdminUserSummary = {
+  id: string;
+  username: string;
+  roleId: string | null;
+  role: { id: string; name: string } | null;
+  createdAt: string;
+};
+
+export function listRoles(token: string) {
+  return adminGet<AdminRoleSummary[]>(token, "/roles").then((r) => r ?? []);
+}
+
+export function getRoleDetail(token: string, id: string) {
+  return adminGet<AdminRoleDetail>(token, `/roles/${encodeURIComponent(id)}`);
+}
+
+export function listAdminUsersSummary(token: string) {
+  return adminGet<AdminUserSummary[]>(token, "/admin-users").then((r) => r ?? []);
+}
+
+export type AdminUploadRule = {
+  endpointKey: string;
+  name: string;
+  description: string;
+  method: string;
+  path: string;
+  moduleKey: string;
+  allowedExtensions: string[];
+  maxSizeKb: number;
+  maxFiles: number;
+  isActive: boolean;
+  roles: { id: string; name: string }[];
+};
+
+export function listUploadRules(token: string) {
+  return adminGet<AdminUploadRule[]>(token, "/upload-rules").then((r) => r ?? []);
+}
+
+/** Recent role/permission/upload-rule changes, for the "Log Aktivitas
+ * Terakhir" panel on the Role & Hak Akses page — same rows the Activity Logs
+ * page lists, filtered to the ones this page's own actions produce. */
+export function getRoleActivity(token: string, pageSize = 5) {
+  return adminGet<{ items: AdminActivityLogEntry[] }>(
+    token,
+    `/activity-logs?q=role&pageSize=${pageSize}&sort=newest`,
+  ).then((r) => r?.items ?? []);
+}

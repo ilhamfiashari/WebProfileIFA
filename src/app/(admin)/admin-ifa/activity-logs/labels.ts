@@ -99,6 +99,8 @@ export const ENTITY_LABELS: Record<string, string> = {
   perwalian: msg("perwalian"),
   settings: msg("pengaturan"),
   seo: msg("SEO"),
+  role: msg("role"),
+  uploadRule: msg("aturan upload"),
 };
 
 export const LOGIN_METHODS: Record<string, string> = {

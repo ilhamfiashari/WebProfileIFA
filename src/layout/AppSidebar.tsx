@@ -28,6 +28,7 @@ import {
   UserCircleIcon,
   UserIcon,
 } from "@/icons";
+import { ShieldCheck } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -103,6 +104,11 @@ const navGroups: NavGroup[] = [
     label: msg("Pengguna & Sistem"),
     items: [
       { icon: <GroupIcon />, name: msg("Security & Access"), path: "/admin-ifa/site-users" },
+      {
+        icon: <ShieldCheck className="h-5 w-5" />,
+        name: msg("Role & Hak Akses"),
+        path: "/admin-ifa/roles",
+      },
       { icon: <UserCircleIcon />, name: msg("Settings"), path: "/admin-ifa/settings" },
       { icon: <TimeIcon />, name: msg("Activity Logs"), path: "/admin-ifa/activity-logs" },
     ],
