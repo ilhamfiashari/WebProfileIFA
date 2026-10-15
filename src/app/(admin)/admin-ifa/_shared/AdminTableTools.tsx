@@ -82,14 +82,14 @@ export function AdminTableToolbar<T>({
 }) {
   const t = useT();
   return (
-    <div
-      className={
-        extraFilter
-          ? "grid grid-cols-1 gap-3 border-b border-gray-200 p-4 dark:border-gray-800 sm:grid-cols-[minmax(0,1fr)_10rem_13rem_8rem]"
-          : "grid grid-cols-1 gap-3 border-b border-gray-200 p-4 dark:border-gray-800 sm:grid-cols-[minmax(0,1fr)_13rem_8rem]"
-      }
-    >
-      <div className="relative">
+    // flex-wrap, not a fixed grid template: the toolbar can sit next to a
+    // detail panel (less width than the full page), and a rigid column
+    // template would rather crush the search box to near-nothing than give
+    // up space — wrapping onto a second line instead keeps every control
+    // (search box included) at a readable minimum width no matter how
+    // little room is actually available.
+    <div className="flex flex-wrap items-center gap-3 border-b border-gray-200 p-4 dark:border-gray-800">
+      <div className="relative min-w-56 flex-1">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
         <input
           type="text"
@@ -115,7 +115,7 @@ export function AdminTableToolbar<T>({
         value={state.sort}
         onChange={(event) => state.setSort(event.target.value)}
         aria-label={t("Urutkan data")}
-        className="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-700 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+        className="h-10 min-w-40 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-700 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
       >
         {sortOptions.map((option) => (
           <option key={option.value} value={option.value}>
@@ -127,7 +127,7 @@ export function AdminTableToolbar<T>({
         value={state.pageSize}
         onChange={(event) => state.setPageSize(Number(event.target.value))}
         aria-label={t("Jumlah data per halaman")}
-        className="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-700 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+        className="h-10 min-w-32 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-700 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
       >
         <option value="5">{t("5 / halaman")}</option>
         <option value="10">{t("10 / halaman")}</option>

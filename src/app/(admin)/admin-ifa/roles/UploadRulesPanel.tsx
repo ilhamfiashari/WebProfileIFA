@@ -134,11 +134,11 @@ export function UploadRulesPanel({ rules, roles }: { rules: UploadRule[]; roles:
             sortOptions={SORTS}
             placeholder={t("Cari endpoint atau fitur...")}
             extraFilter={
-              <div className="grid grid-cols-2 gap-2">
+              <>
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-700 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+                  className="h-10 min-w-36 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-700 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
                 >
                   <option value="all">{t("Semua Status")}</option>
                   <option value="active">{t("Aktif")}</option>
@@ -147,7 +147,7 @@ export function UploadRulesPanel({ rules, roles }: { rules: UploadRule[]; roles:
                 <select
                   value={moduleFilter}
                   onChange={(e) => setModuleFilter(e.target.value)}
-                  className="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-700 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+                  className="h-10 min-w-36 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-700 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
                 >
                   <option value="all">{t("Semua Modul")}</option>
                   {ROLE_MODULES.map((m) => (
@@ -156,7 +156,7 @@ export function UploadRulesPanel({ rules, roles }: { rules: UploadRule[]; roles:
                     </option>
                   ))}
                 </select>
-              </div>
+              </>
             }
           />
           <div className="overflow-x-auto">

@@ -313,7 +313,7 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
                 )
               }
               aria-label={t("Filter skema")}
-              className="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-700 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+              className="h-10 min-w-44 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-700 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
             >
               <option value="all">{t("Semua Skema")}</option>
               <option value="Reguler">{t("Reguler")}</option>
