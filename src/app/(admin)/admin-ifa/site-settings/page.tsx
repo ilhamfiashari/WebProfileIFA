@@ -3,6 +3,7 @@ import {
   getCodeTheme,
   getCommentsEnabled,
   getGeneralSettings,
+  getMaintenanceSettings,
   getMenuVisibility,
 } from "@/lib/adminApi";
 import { getAdminToken, requireAdminUser } from "@/lib/adminAuth";
@@ -11,6 +12,7 @@ import { CodeThemeCard } from "./CodeThemeCard";
 import { CommentsSettingsCard } from "./CommentsSettingsCard";
 import { FeaturedCoursesCard } from "./FeaturedCoursesCard";
 import { GeneralSettingsCard } from "./GeneralSettingsCard";
+import { MaintenanceModeCard } from "./MaintenanceModeCard";
 import { MenuVisibilityCard } from "./MenuVisibilityCard";
 
 export default async function SiteSettingsPage() {
@@ -23,6 +25,9 @@ export default async function SiteSettingsPage() {
   const generalSettings = token
     ? await getGeneralSettings(token)
     : { siteTitle: "", tagline: "", logoUrl: null };
+  const maintenanceSettings = token
+    ? await getMaintenanceSettings(token)
+    : { enabled: false, message: "", endAt: null, adminBypass: true };
   const [courses, featuredIds] = await Promise.all([getCourses(), getFeaturedCourseIds()]);
 
   return (
@@ -40,6 +45,7 @@ export default async function SiteSettingsPage() {
       />
       <CodeThemeCard initial={codeTheme} />
       <CommentsSettingsCard initial={commentsEnabled} />
+      <MaintenanceModeCard initial={maintenanceSettings} />
     </div>
   );
 }

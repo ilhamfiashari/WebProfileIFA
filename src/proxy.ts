@@ -8,6 +8,35 @@ import {
 } from "@/lib/userSessionToken";
 import { type NextRequest, NextResponse } from "next/server";
 
+const API_URL = process.env.API_URL || "http://localhost:3000/api";
+
+type MaintenanceSettings = { enabled: boolean; adminBypass: boolean };
+
+// Checked on every request, so a short in-memory cache keeps this from
+// adding a backend round-trip to every single page load. Module-scope state
+// is safe here specifically because Proxy runs the Node.js runtime for this
+// app (not edge/distributed), the same single-process assumption the rest
+// of this file already makes no exception for.
+const MAINTENANCE_CACHE_MS = 10_000;
+let maintenanceCache: { settings: MaintenanceSettings; fetchedAt: number } | null = null;
+
+async function getMaintenanceSettingsCached(): Promise<MaintenanceSettings | null> {
+  if (maintenanceCache && Date.now() - maintenanceCache.fetchedAt < MAINTENANCE_CACHE_MS) {
+    return maintenanceCache.settings;
+  }
+  try {
+    const res = await fetch(`${API_URL}/site-settings/maintenance`, { cache: "no-store" });
+    if (!res.ok) return null;
+    const settings = (await res.json()) as MaintenanceSettings;
+    maintenanceCache = { settings, fetchedAt: Date.now() };
+    return settings;
+  } catch {
+    // Fail open: a broken maintenance check must never take the whole site
+    // down by itself.
+    return null;
+  }
+}
+
 /**
  * Slides the student/public session forward on every request, so it stays
  * alive while someone is using the site and dies USER_SESSION_IDLE_SECONDS
@@ -55,6 +84,23 @@ async function refreshUserSession(request: NextRequest, response: NextResponse) 
 export async function proxy(request: NextRequest) {
   const hasSession = request.cookies.has(ADMIN_COOKIE);
   const { pathname } = request.nextUrl;
+
+  // Admin login/panel and the public OAuth routes (also used by the admin's
+  // own Google login) must always stay reachable — otherwise turning
+  // maintenance mode on could lock the admin out of turning it back off.
+  const isExemptFromMaintenance =
+    pathname.startsWith("/admin-ifa") ||
+    pathname.startsWith("/api/admin") ||
+    pathname === "/login-admin-ifa" ||
+    pathname.startsWith("/api/auth") ||
+    pathname === "/maintenance";
+
+  if (!isExemptFromMaintenance) {
+    const maintenance = await getMaintenanceSettingsCached();
+    if (maintenance?.enabled && !(maintenance.adminBypass && hasSession)) {
+      return NextResponse.rewrite(new URL("/maintenance", getPublicOrigin(request)));
+    }
+  }
 
   if (pathname.startsWith("/admin-ifa") && !hasSession) {
     return NextResponse.redirect(new URL("/login-admin-ifa", getPublicOrigin(request)));

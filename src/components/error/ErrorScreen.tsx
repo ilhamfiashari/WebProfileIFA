@@ -9,6 +9,7 @@ import {
   Scroll,
   Sparkles,
   SunMedium,
+  Wrench,
   Zap,
   type LucideIcon,
 } from "lucide-react";
@@ -22,6 +23,7 @@ import {
   type Locale,
 } from "@/i18n/config";
 import { detectLocale } from "@/i18n/detect";
+import { intlTag } from "@/i18n/config";
 import { createT } from "@/i18n/translate";
 import { backTarget } from "@/lib/navigationTrail";
 
@@ -32,7 +34,7 @@ import { backTarget } from "@/lib/navigationTrail";
 // the same key the app's ThemeProvider uses) and language (the "lang" cookie),
 // and offers its own switches for both.
 
-type Kind = "notFound" | "serverError";
+type Kind = "notFound" | "serverError" | "maintenance";
 
 type Props = {
   kind: Kind;
@@ -42,6 +44,10 @@ type Props = {
   onRetry?: () => void;
   /** Error reference (Next's digest), shown so a report can be traced in logs. */
   reference?: string;
+  /** Overrides the kind's built-in description — used by maintenance mode's admin-set message. */
+  description?: string;
+  /** ISO datetime, shown as an expected-back time for the maintenance kind. */
+  endAt?: string | null;
 };
 
 const THEME_KEY = "theme";
@@ -279,6 +285,8 @@ export default function ErrorScreen({
   initialLocale,
   onRetry,
   reference,
+  description: descriptionOverride,
+  endAt,
 }: Props) {
   const [locale, setLocale] = useState<Locale>(initialLocale ?? "id");
   const [choice, setChoice] = useState<Choice>("system");
@@ -344,17 +352,38 @@ export default function ErrorScreen({
   const ActiveIcon =
     THEME_MENU.find((item) => item.value === choice)?.icon ?? Laptop;
   const home = homeFor(location.path);
-  const code = kind === "notFound" ? "404" : "500";
+  const code = kind === "notFound" ? "404" : kind === "serverError" ? "500" : null;
   const title =
-    kind === "notFound" ? t("Halaman Tidak Ditemukan") : t("Terjadi Kesalahan");
-  const description =
     kind === "notFound"
+      ? t("Halaman Tidak Ditemukan")
+      : kind === "serverError"
+        ? t("Terjadi Kesalahan")
+        : t("Sedang Pemeliharaan");
+  const description =
+    descriptionOverride ??
+    (kind === "notFound"
       ? t(
           "Maaf, halaman yang Anda cari tidak tersedia atau mungkin telah dipindahkan. Silakan periksa kembali alamat URL atau kembali ke halaman utama.",
         )
-      : t(
-          "Maaf, terjadi kendala saat memuat halaman ini. Silakan coba lagi beberapa saat lagi. Jika masalah berlanjut, hubungi admin dan sertakan kode referensi di bawah.",
-        );
+      : kind === "serverError"
+        ? t(
+            "Maaf, terjadi kendala saat memuat halaman ini. Silakan coba lagi beberapa saat lagi. Jika masalah berlanjut, hubungi admin dan sertakan kode referensi di bawah.",
+          )
+        : t(
+            "Situs sedang dalam pemeliharaan. Mohon maaf atas ketidaknyamanannya, silakan kembali lagi nanti.",
+          ));
+  const endAtLabel =
+    kind === "maintenance" && endAt
+      ? (() => {
+          const date = new Date(endAt);
+          return Number.isNaN(date.getTime())
+            ? null
+            : new Intl.DateTimeFormat(intlTag(locale), {
+                dateStyle: "long",
+                timeStyle: "short",
+              }).format(date);
+        })()
+      : null;
 
   const homeIcon = (
     <svg {...iconProps}>
@@ -421,49 +450,66 @@ export default function ErrorScreen({
       </div>
 
       <div className="err-body" role="alert">
-        <p className="err-code" aria-label={`Error ${code}`}>
-          {code}
-        </p>
+        {code ? (
+          <p className="err-code" aria-label={`Error ${code}`}>
+            {code}
+          </p>
+        ) : (
+          <div
+            className="err-code"
+            aria-hidden="true"
+            style={{ display: "flex", justifyContent: "center" }}
+          >
+            <Wrench size={64} strokeWidth={1.5} />
+          </div>
+        )}
         <div className="err-bar" aria-hidden="true" />
         <h1 className="err-title">{title}</h1>
         <p className="err-desc">{description}</p>
+        {endAtLabel && (
+          <p className="err-desc" style={{ marginTop: 12 }}>
+            {t("Diperkirakan selesai: {date}", { date: endAtLabel })}
+          </p>
+        )}
 
-        <div className="err-actions">
-          {onRetry ? (
-            <button
-              type="button"
-              className="err-btn err-btn--primary"
-              onClick={onRetry}
-            >
-              <svg {...iconProps}>
-                <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
-                <path d="M21 3v5h-5" />
-              </svg>
-              {t("Coba Lagi")}
-            </button>
-          ) : (
-            // A full navigation (not client-side routing): error boundaries can
-            // sit above the router, and it also clears any broken client state.
-            <a href={home.href} className="err-btn err-btn--primary">
-              {homeIcon}
-              {t(home.label)}
-            </a>
-          )}
-          {onRetry && (
-            <a href={home.href} className="err-btn">
-              {t(home.label)}
-            </a>
-          )}
-          {location.back && (
-            <a href={location.back} className="err-btn">
-              <svg {...iconProps}>
-                <path d="M19 12H5" />
-                <path d="m12 19-7-7 7-7" />
-              </svg>
-              {t("Halaman Sebelumnya")}
-            </a>
-          )}
-        </div>
+        {kind !== "maintenance" && (
+          <div className="err-actions">
+            {onRetry ? (
+              <button
+                type="button"
+                className="err-btn err-btn--primary"
+                onClick={onRetry}
+              >
+                <svg {...iconProps}>
+                  <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
+                  <path d="M21 3v5h-5" />
+                </svg>
+                {t("Coba Lagi")}
+              </button>
+            ) : (
+              // A full navigation (not client-side routing): error boundaries can
+              // sit above the router, and it also clears any broken client state.
+              <a href={home.href} className="err-btn err-btn--primary">
+                {homeIcon}
+                {t(home.label)}
+              </a>
+            )}
+            {onRetry && (
+              <a href={home.href} className="err-btn">
+                {t(home.label)}
+              </a>
+            )}
+            {location.back && (
+              <a href={location.back} className="err-btn">
+                <svg {...iconProps}>
+                  <path d="M19 12H5" />
+                  <path d="m12 19-7-7 7-7" />
+                </svg>
+                {t("Halaman Sebelumnya")}
+              </a>
+            )}
+          </div>
+        )}
 
         {reference ? (
           <p className="err-ref">

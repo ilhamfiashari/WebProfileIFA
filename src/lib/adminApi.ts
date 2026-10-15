@@ -766,6 +766,61 @@ export function getGeneralSettings(token: string) {
   );
 }
 
+export type MaintenanceSettings = {
+  enabled: boolean;
+  message: string;
+  endAt: string | null;
+  adminBypass: boolean;
+};
+
+const DEFAULT_MAINTENANCE_SETTINGS: MaintenanceSettings = {
+  enabled: false,
+  message:
+    "Situs sedang dalam pemeliharaan. Mohon maaf atas ketidaknyamanannya, silakan kembali lagi nanti.",
+  endAt: null,
+  adminBypass: true,
+};
+
+export function getMaintenanceSettings(token: string) {
+  return adminGet<MaintenanceSettings>(token, "/site-settings/maintenance").then(
+    (r) => r ?? DEFAULT_MAINTENANCE_SETTINGS,
+  );
+}
+
+export type AdminBackup = {
+  id: string;
+  createdAt: string;
+  triggeredBy: string;
+  includesDatabase: boolean;
+  includesFiles: boolean;
+  dbSizeBytes: number | null;
+  filesSizeBytes: number | null;
+  status: "success" | "partial" | "failed";
+  error: string | null;
+};
+
+export type AdminBackupSettings = {
+  autoBackupEnabled: boolean;
+  frequency: "daily" | "weekly" | "monthly";
+  retentionDays: number;
+};
+
+const DEFAULT_BACKUP_SETTINGS: AdminBackupSettings = {
+  autoBackupEnabled: false,
+  frequency: "daily",
+  retentionDays: 30,
+};
+
+export function listBackups(token: string) {
+  return adminGet<AdminBackup[]>(token, "/backups").then((r) => r ?? []);
+}
+
+export function getBackupSettings(token: string) {
+  return adminGet<AdminBackupSettings>(token, "/backups/settings").then(
+    (r) => r ?? DEFAULT_BACKUP_SETTINGS,
+  );
+}
+
 export type AdminStudentBooking = {
   bookingId: string;
   date: string;
