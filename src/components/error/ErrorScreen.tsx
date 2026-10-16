@@ -360,7 +360,7 @@ export default function ErrorScreen({
         ? t("Terjadi Kesalahan")
         : t("Sedang Pemeliharaan");
   const description =
-    descriptionOverride ??
+    (descriptionOverride ? t(descriptionOverride) : undefined) ??
     (kind === "notFound"
       ? t(
           "Maaf, halaman yang Anda cari tidak tersedia atau mungkin telah dipindahkan. Silakan periksa kembali alamat URL atau kembali ke halaman utama.",
