@@ -91,7 +91,7 @@ export async function proxy(request: NextRequest) {
   const isExemptFromMaintenance =
     pathname.startsWith("/admin-ifa") ||
     pathname.startsWith("/api/admin") ||
-    pathname === "/login-admin-ifa" ||
+    pathname.startsWith("/login-admin-ifa") ||
     pathname.startsWith("/api/auth") ||
     pathname === "/maintenance";
 
