@@ -1,12 +1,12 @@
 "use client";
 
-import Input from "@/components/form/input/InputField";
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
 import { useT } from "@/i18n/client";
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 import { useEffect, useState } from "react";
 import { AdminApiError, adminFetch, errorMessage } from "../_lib/admin-fetch";
+import { OtpInput } from "./OtpInput";
 
 type Props = {
   method: "email_otp" | "passkey" | "totp";
@@ -97,18 +97,21 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
 
   if (method === "totp") {
     return (
-      <form onSubmit={verifyTotp} className="flex flex-col gap-4">
-        <p className="text-sm text-gray-500 dark:text-gray-400">
+      <form onSubmit={verifyTotp} className="flex flex-col gap-5">
+        <p className="text-center text-sm text-gray-500 dark:text-gray-400">
           {t("Enter the 6-digit code from your authenticator app.")}
         </p>
-        <Input
+        <OtpInput
           id="admin-mfa-totp-code"
-          name="code"
           value={code}
-          onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
-          autoComplete="one-time-code"
-          placeholder={t("6-digit code")}
-          required
+          onChange={(value) => {
+            setCode(value);
+            if (error) setError("");
+          }}
+          error={Boolean(error)}
+          disabled={busy}
+          autoFocus
+          aria-label={t("6-digit code")}
         />
         {error && <Alert variant="error" title={t("Couldn't verify")} message={error} />}
         <Button
@@ -154,7 +157,7 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-gray-500 dark:text-gray-400">
+      <p className="text-center text-sm text-gray-500 dark:text-gray-400">
         {t("We'll send a 6-digit code to {email}.", { email: maskedEmail })}
       </p>
       {!sent ? (
@@ -171,15 +174,18 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
           </Button>
         </>
       ) : (
-        <form onSubmit={verifyCode} className="flex flex-col gap-3">
-          <Input
+        <form onSubmit={verifyCode} className="flex flex-col gap-4">
+          <OtpInput
             id="admin-mfa-code"
-            name="code"
             value={code}
-            onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
-            autoComplete="one-time-code"
-            placeholder={t("6-digit code")}
-            required
+            onChange={(value) => {
+              setCode(value);
+              if (error) setError("");
+            }}
+            error={Boolean(error)}
+            disabled={busy}
+            autoFocus
+            aria-label={t("6-digit code")}
           />
           {error && <Alert variant="error" title={t("Couldn't verify")} message={error} />}
           <Button

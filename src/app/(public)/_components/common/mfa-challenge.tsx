@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { accountFetch, errorMessage, AccountApiError } from "../../_lib/account-fetch";
 import { cn } from "../../_lib/utils";
 import { buttonVariants } from "../ui/button";
-import { Input } from "../ui/input";
+import { OtpInput } from "./otp-input";
 import { useT } from "@/i18n/client";
 
 type Props = {
@@ -100,21 +100,20 @@ export function MfaChallenge({ method, maskedEmail, onVerified }: Props) {
 
   if (method === "totp") {
     return (
-      <form onSubmit={verifyTotp} className="grid gap-3">
-        <p className="text-sm text-muted-foreground">
+      <form onSubmit={verifyTotp} className="grid gap-4">
+        <p className="text-center text-sm text-muted-foreground">
           {t("Masukkan kode 6 digit dari aplikasi authenticator kamu.")}
         </p>
-        <Input
+        <OtpInput
           value={code}
-          onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          placeholder="••••••"
-          maxLength={6}
-          aria-label={t("Kode verifikasi 6 digit")}
-          className="text-center text-lg tracking-[0.5em]"
+          onChange={(value) => {
+            setCode(value);
+            if (error) setError("");
+          }}
+          error={Boolean(error)}
+          disabled={busy}
           autoFocus
-          required
+          aria-label={t("Kode verifikasi 6 digit")}
         />
         {error && <p className="text-sm text-red-600">{error}</p>}
         <button
@@ -155,7 +154,7 @@ export function MfaChallenge({ method, maskedEmail, onVerified }: Props) {
 
   return (
     <div className="grid gap-4">
-      <p className="text-sm text-muted-foreground">
+      <p className="text-center text-sm text-muted-foreground">
         {t("Kami akan mengirim kode 6 digit ke")}{" "}
         <span className="font-medium text-foreground">{maskedEmail}</span>.
       </p>
@@ -177,18 +176,17 @@ export function MfaChallenge({ method, maskedEmail, onVerified }: Props) {
           </button>
         </>
       ) : (
-        <form onSubmit={verifyCode} className="grid gap-3">
-          <Input
+        <form onSubmit={verifyCode} className="grid gap-4">
+          <OtpInput
             value={code}
-            onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            placeholder="••••••"
-            maxLength={6}
-            aria-label={t("Kode verifikasi 6 digit")}
-            className="text-center text-lg tracking-[0.5em]"
+            onChange={(value) => {
+              setCode(value);
+              if (error) setError("");
+            }}
+            error={Boolean(error)}
+            disabled={busy}
             autoFocus
-            required
+            aria-label={t("Kode verifikasi 6 digit")}
           />
           {error && <p className="text-sm text-red-600">{error}</p>}
           <button
