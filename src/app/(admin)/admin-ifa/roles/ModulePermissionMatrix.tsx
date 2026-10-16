@@ -103,8 +103,8 @@ export function ModulePermissionMatrix({
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="flex flex-col gap-4">
+    <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/3">
           <input
             type="text"
@@ -138,6 +138,8 @@ export function ModulePermissionMatrix({
             </button>
           )}
         </div>
+
+        <p className="text-xs text-gray-400 sm:hidden">{t("Geser ke samping untuk melihat kolom lainnya →")}</p>
 
         <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
           <div className="overflow-x-auto">

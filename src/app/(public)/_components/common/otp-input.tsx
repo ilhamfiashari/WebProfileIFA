@@ -13,7 +13,7 @@ type Props = {
   disabled?: boolean;
   autoFocus?: boolean;
   id?: string;
-  "aria-label"?: string;
+  "aria-label": string;
 };
 
 /**
@@ -101,7 +101,7 @@ export function OtpInput({
             disabled={disabled}
             onChange={handleChange(index)}
             onKeyDown={handleKeyDown(index)}
-            aria-label={`${ariaLabel ?? "Digit"} ${index + 1}`}
+            aria-label={`${ariaLabel} ${index + 1}`}
             className={cn(
               "h-12 w-10 rounded-md border text-center text-lg font-semibold ring-offset-background transition-colors duration-150 sm:h-14 sm:w-12",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",

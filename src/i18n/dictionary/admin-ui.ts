@@ -277,6 +277,7 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Ganti gambar": "Change image",
   "Ganti nama": "Rename",
   "Ganti tema": "Change theme",
+  "Geser ke samping untuk melihat kolom lainnya →": "Swipe sideways to see more columns →",
   "Grafik aktivitas bimbingan 6 bulan terakhir, jumlah sesi selesai dan menunggu per bulan":
     "Supervision activity chart for the last 6 months, completed and pending sessions per month",
   "Grafik kunjungan": "Visits chart",
