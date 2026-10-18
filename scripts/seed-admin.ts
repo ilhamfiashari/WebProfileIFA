@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { randomBytes } from 'crypto';
-import * as bcrypt from 'bcryptjs';
 import { PrismaClient } from '@prisma/client';
+import { hashPassword } from '../src/common/password-hash';
 
 const prisma = new PrismaClient();
 
@@ -27,7 +27,7 @@ async function main() {
   }
 
   const password = process.env.ADMIN_PASSWORD || generatePassword();
-  const passwordHash = await bcrypt.hash(password, 12);
+  const passwordHash = await hashPassword(password);
 
   await prisma.adminUser.create({
     data: { username, passwordHash },

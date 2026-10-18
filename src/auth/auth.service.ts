@@ -5,19 +5,23 @@ import {
   Logger,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import * as bcrypt from 'bcryptjs';
 import { createHash, randomBytes } from 'crypto';
 import { AdminActivityService } from '../admin-security/admin-activity.service';
 import { AdminSessionsService } from '../admin-security/admin-sessions.service';
 import type { RequestMeta } from '../admin-security/admin-security.constants';
+import {
+  hashPassword,
+  isLegacyBcryptHash,
+  verifyPassword,
+} from '../common/password-hash';
 import { PrismaService } from '../prisma/prisma.service';
 import { PasswordResetMailer } from './password-reset-mailer';
 import { verifyGoogleIdToken } from './google-token-verifier';
 
-// This must be a real cost-12 hash. An invalid hash returns immediately and
+// This must be a real Argon2id hash. An invalid hash returns immediately and
 // leaks whether a username exists through a large response-time difference.
 export const UNKNOWN_USER_HASH =
-  '$2b$12$G8jv6Rx5IoHCfOUwHGW9YeW0qxt29ivKfuF7nKpP8VZJBkhTskcdW';
+  '$argon2id$v=19$m=19456,p=1,t=2$+02y724EIrWfdmWcnEdb/g$FsNF8LqsgCHpXLRUqdkRfXXSQ5/8Tv9ZGyxP6iDAHCM';
 
 const PASSWORD_RESET_EXPIRES_MS = 30 * 60 * 1000;
 const PASSWORD_RESET_RESPONSE = {
@@ -85,11 +89,11 @@ export class AuthService {
     if (!admin) {
       // Run a hash comparison anyway so login timing doesn't reveal
       // whether the username exists.
-      await bcrypt.compare(password, UNKNOWN_USER_HASH);
+      await verifyPassword(password, UNKNOWN_USER_HASH);
       throw new UnauthorizedException('Invalid username or password');
     }
 
-    const passwordValid = await bcrypt.compare(password, admin.passwordHash);
+    const passwordValid = await verifyPassword(password, admin.passwordHash);
     if (!passwordValid) {
       // Only for a real account: recording attempts against arbitrary
       // usernames would let anyone fill the audit trail with junk.
@@ -100,6 +104,16 @@ export class AuthService {
         'Invalid password',
       );
       throw new UnauthorizedException('Invalid username or password');
+    }
+
+    // Migrate accounts still on the legacy bcrypt hash to Argon2id now that
+    // we have the plaintext password in hand.
+    if (isLegacyBcryptHash(admin.passwordHash)) {
+      const passwordHash = await hashPassword(password);
+      await this.prisma.adminUser.update({
+        where: { id: admin.id },
+        data: { passwordHash },
+      });
     }
 
     return this.issueSession(admin, meta, 'password');
@@ -162,7 +176,7 @@ export class AuthService {
     }
 
     const tokenHash = hashPasswordResetToken(token);
-    const passwordHash = await bcrypt.hash(newPassword, 12);
+    const passwordHash = await hashPassword(newPassword);
     const target = await this.prisma.adminUser.findFirst({
       where: {
         passwordResetTokenHash: tokenHash,
@@ -217,7 +231,7 @@ export class AuthService {
       throw new UnauthorizedException();
     }
 
-    const currentValid = await bcrypt.compare(
+    const currentValid = await verifyPassword(
       currentPassword,
       admin.passwordHash,
     );
@@ -229,7 +243,7 @@ export class AuthService {
       throw new BadRequestException('New password must not exceed 72 bytes');
     }
 
-    const passwordHash = await bcrypt.hash(newPassword, 12);
+    const passwordHash = await hashPassword(newPassword);
     // tokenVersion is deliberately not bumped here: that would void the
     // current login too. Other logins are ended explicitly below instead.
     await this.prisma.adminUser.update({

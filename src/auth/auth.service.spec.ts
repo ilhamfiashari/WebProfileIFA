@@ -1,5 +1,6 @@
 import * as bcrypt from 'bcryptjs';
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { hashPassword, verifyPassword } from '../common/password-hash';
 import {
   AuthService,
   hashPasswordResetToken,
@@ -49,8 +50,11 @@ describe('AuthService security', () => {
     delete process.env.PASSWORD_RESET_URL_BASE;
   });
 
-  it('uses a valid cost-12 hash for unknown-user timing equalization', async () => {
-    expect(bcrypt.getRounds(UNKNOWN_USER_HASH)).toBe(12);
+  it('uses a valid Argon2id hash for unknown-user timing equalization', async () => {
+    expect(UNKNOWN_USER_HASH.startsWith('$argon2id$')).toBe(true);
+    await expect(
+      verifyPassword('anything', UNKNOWN_USER_HASH),
+    ).resolves.toBe(false);
     prisma.adminUser.findUnique.mockResolvedValue(null);
 
     await expect(
@@ -76,6 +80,44 @@ describe('AuthService security', () => {
       tokenVersion: 7,
       sid: 'sess-1',
     });
+  });
+
+  it('migrates a legacy bcrypt hash to Argon2id on successful login', async () => {
+    const passwordHash = await bcrypt.hash('correct-password', 4);
+    prisma.adminUser.findUnique.mockResolvedValue({
+      id: 'admin-1',
+      username: 'admin',
+      passwordHash,
+      tokenVersion: 1,
+    });
+    jwt.signAsync.mockResolvedValue('signed-token');
+
+    await service.login('admin', 'correct-password');
+
+    expect(prisma.adminUser.update).toHaveBeenCalledTimes(1);
+    const [updateArgs] = prisma.adminUser.update.mock.calls[0] as unknown as [
+      { where: { id: string }; data: { passwordHash: string } },
+    ];
+    expect(updateArgs.where).toEqual({ id: 'admin-1' });
+    expect(updateArgs.data.passwordHash.startsWith('$argon2id$')).toBe(true);
+    await expect(
+      verifyPassword('correct-password', updateArgs.data.passwordHash),
+    ).resolves.toBe(true);
+  });
+
+  it('does not re-hash an account already on Argon2id', async () => {
+    const passwordHash = await hashPassword('correct-password');
+    prisma.adminUser.findUnique.mockResolvedValue({
+      id: 'admin-1',
+      username: 'admin',
+      passwordHash,
+      tokenVersion: 1,
+    });
+    jwt.signAsync.mockResolvedValue('signed-token');
+
+    await service.login('admin', 'correct-password');
+
+    expect(prisma.adminUser.update).not.toHaveBeenCalled();
   });
 
   it('records a wrong password against the real account only', async () => {
@@ -232,7 +274,7 @@ describe('AuthService security', () => {
     expect(updateArgs.data.passwordResetTokenHash).toBeNull();
     expect(updateArgs.data.passwordResetExpiresAt).toBeNull();
     expect(updateArgs.data.tokenVersion).toEqual({ increment: 1 });
-    expect(bcrypt.getRounds(updateArgs.data.passwordHash)).toBe(12);
+    expect(updateArgs.data.passwordHash.startsWith('$argon2id$')).toBe(true);
     expect(adminSessions.revokeAll).toHaveBeenCalledWith('admin-1');
     expect(adminActivity.record).toHaveBeenCalledWith(
       'admin-1',
