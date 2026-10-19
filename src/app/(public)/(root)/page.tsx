@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 
 import { getT } from "@/i18n/server";
@@ -12,7 +11,6 @@ import {
   getCourses,
   getEducation,
   getFeaturedCourseIds,
-  getGeneralSiteSettings,
   getMenuVisibility,
   getMyThesisProfile,
   getScheduleEvents,
@@ -22,17 +20,16 @@ import BlogCard from "../_components/blogs/blog-card";
 import MonthlyCalendar from "../_components/calendar/monthly-calendar";
 import { AnimatedSection } from "../_components/common/animated-section";
 import { AnimatedText } from "../_components/common/animated-text";
-import { ClientPageWrapper } from "../_components/common/client-page-wrapper";
 import { Icons } from "../_components/common/icons";
 import CourseCard from "../_components/courses/course-card";
 import SkillsCard from "../_components/skills/skills-card";
-import { Button, buttonVariants } from "../_components/ui/button";
+import { Button } from "../_components/ui/button";
 import { pagesConfig } from "../_config/pages";
 import { isMenuVisible } from "../_config/routes";
 import { siteConfig } from "../_config/site";
 import { getFeaturedBlogs } from "../_lib/blogs";
 import { getStaticPageMetadata } from "../_lib/static-page-metadata";
-import { cn } from "../_lib/utils";
+import { CyberLandingHero } from "./CyberLandingHero";
 
 export async function generateMetadata(): Promise<Metadata> {
   const seo = await getStaticPageMetadata("home");
@@ -88,7 +85,7 @@ function currentJakartaMonth() {
 }
 
 export default async function IndexPage() {
-  const { t } = await getT();
+  const { t, locale } = await getT();
   const calendarMonth = currentJakartaMonth();
   const [
     featuredBlogs,
@@ -102,7 +99,6 @@ export default async function IndexPage() {
     adminToken,
     currentUser,
     visibility,
-    generalSettings,
   ] = await Promise.all([
     getFeaturedBlogs(),
     getEducation(),
@@ -115,7 +111,6 @@ export default async function IndexPage() {
     getAdminToken(),
     getCurrentUser(),
     getMenuVisibility(),
-    getGeneralSiteSettings(),
   ]);
   const thesisStudents = adminUser && adminToken ? await listAllThesisStudents(adminToken) : [];
   const isThesisStudent =
@@ -154,71 +149,17 @@ export default async function IndexPage() {
           .slice(0, 3);
 
   return (
-    <ClientPageWrapper>
-      <section className="relative space-y-6 pb-8 pt-6 mb-0 md:pb-12 md:py-20 lg:py-32 h-screen flex items-center">
-        <div className="container flex max-w-256 flex-col items-center gap-4 text-center -mt-20">
-          <Image
-            src={generalSettings.logoUrl || "/images/logo.png"}
-            height={400}
-            width={965}
-            sizes="100vw"
-            className="mb-0 h-auto w-[70%] max-w-md md:mb-2"
-            alt={t(generalSettings.siteTitle)}
-            priority
-          />
-          <AnimatedText
-            as="h1"
-            delay={0.2}
-            className="font-heading text-3xl sm:text-5xl md:text-6xl lg:text-7xl"
-          >
-            {siteConfig.authorName}
-          </AnimatedText>
-          <AnimatedText
-            as="h3"
-            delay={0.4}
-            className="font-heading text-base sm:text-xl md:text-xl lg:text-2xl"
-          >
-            {t("Informatics Lecturer")}
-          </AnimatedText>
-          <div className="mt-4 max-w-168 text-center">
-            <p className="leading-normal text-muted-foreground text-sm sm:text-base">
-              {generalSettings.tagline
-                ? t(generalSettings.tagline)
-                : t(
-                    "Informatics lecturer at Institut Teknologi Sumatera (ITERA), working on cybersecurity, IoT, and web/mobile development.",
-                  )}
-            </p>
-          </div>
-
-          <div className="flex flex-col mt-10 items-center justify-center sm:flex-row sm:space-x-4 gap-3">
-            {isMenuVisible(visibility, "contact") && (
-              <AnimatedText delay={0.6}>
-                <Link
-                  href="/contact"
-                  className={cn(buttonVariants({ size: "lg" }))}
-                  aria-label={t("Contact Ilham Firman Ashari")}
-                >
-                  <Icons.contact className="w-4 h-4 mr-2" /> {t("Contact")}
-                </Link>
-              </AnimatedText>
-            )}
-            {isMenuVisible(visibility, "projects") && (
-              <AnimatedText delay={0.8}>
-                <Link
-                  href="/projects"
-                  className={cn(buttonVariants({ variant: "outline", size: "lg" }))}
-                  aria-label={t("View projects")}
-                >
-                  <Icons.work className="w-4 h-4 mr-2" /> {t("Projects")}
-                </Link>
-              </AnimatedText>
-            )}
-          </div>
-          <AnimatedText delay={1.2} className="absolute inset-x-0 bottom-6 flex justify-center">
-            <Icons.chevronDown className="h-6 w-6" />
-          </AnimatedText>
-        </div>
-      </section>
+    <div className="w-full">
+      <CyberLandingHero
+        locale={locale}
+        visible={{
+          courses: isMenuVisible(visibility, "courses"),
+          skills: isMenuVisible(visibility, "skills"),
+          projects: isMenuVisible(visibility, "projects"),
+          blogs: isMenuVisible(visibility, "blogs"),
+          contact: isMenuVisible(visibility, "contact"),
+        }}
+      />
 
       {/* 1. Education */}
       {isMenuVisible(visibility, "education") && (
@@ -454,6 +395,6 @@ export default async function IndexPage() {
           </AnimatedText>
         </AnimatedSection>
       )}
-    </ClientPageWrapper>
+    </div>
   );
 }
