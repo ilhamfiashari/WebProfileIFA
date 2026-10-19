@@ -142,6 +142,12 @@ export class UserAccountController {
     );
   }
 
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('activity/suspicious')
+  listSuspiciousActivity(@CurrentServiceUser() user: ServiceUser) {
+    return this.activity.listRecentSuspicious(user.email);
+  }
+
   // ---- settings & preferences -------------------------------------------
 
   @Throttle({ default: { limit: 30, ttl: 60_000 } })

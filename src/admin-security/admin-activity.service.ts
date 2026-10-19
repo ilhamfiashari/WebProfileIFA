@@ -9,6 +9,7 @@ import {
   normalizeIp,
 } from '../common/geo-lookup';
 import { flagLoginAnomalies } from '../common/login-anomaly';
+import { computeLoginRiskLevel } from '../common/login-risk';
 import { describeUserAgent } from '../user-account/user-agent';
 import {
   ADMIN_EVENT_RETENTION_MS,
@@ -158,8 +159,10 @@ export class AdminActivityService {
           os: device?.os ?? null,
           city: event.city,
           country: event.country,
+          ipAddress: event.ipAddress,
           newDevice: event.newDevice,
           newLocation: event.newLocation,
+          riskLevel: computeLoginRiskLevel(event),
           createdAt: event.createdAt,
         };
       })
