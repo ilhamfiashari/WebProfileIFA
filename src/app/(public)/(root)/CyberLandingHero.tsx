@@ -39,7 +39,7 @@ const terminalSessions: Record<ChannelId, string[]> = {
   cyber: ["$ nmap -sV 192.0.2.10", "PORT     STATE   SERVICE", "443/tcp  open    https", "tls: certificate verified", "status: review complete"],
   software: ["$ npm audit --omit=dev", "checking dependency tree...", "0 known vulnerabilities", "$ git status --short", "working tree clean"],
   network: ["$ ip route | head -1", "default via 192.168.1.1 dev eth0", "$ ping -c 2 192.168.1.1", "2 packets transmitted", "2 received · 0% loss"],
-  crypto: ["$ printf IFA | sha256sum", "SHA-256 digest:", "bec413694542bb60f9a221b16cbf2d44", "b3800479241b20036369a58435649755", "digest length: 256 bits"],
+  crypto: ["$ printf IFA | sha256sum", "bec413694542bb60", "f9a221b16cbf2d44", "b3800479241b2003", "6369a58435649755"],
   research: ["$ git log --oneline -3", "a14f02c research prototype", "7bc91de peer review", "$ make test", "tests passed · ready to explore"],
   insights: ["$ ls notes/", "security-by-design.md", "network-observability.md", "$ cat notes/README.md", "ideas · research · teaching"],
 };
@@ -410,6 +410,19 @@ export function CyberLandingHero({ locale, visible }: Props) {
           ))}
         </div>
       </div>
+
+      <section className={styles.mobileTerminal} aria-label={`${active.title} · demo terminal`}>
+        <header className={styles.mobileTerminalHead}>
+          <ActiveIcon size={17} aria-hidden="true" />
+          <strong>{active.title}</strong>
+          <span>IFA / DEMO</span>
+        </header>
+        <div className={styles.mobileTerminalBody} aria-live={paused ? "polite" : "off"}>
+          {terminalSessions[active.id].map((line, index) => (
+            <span key={`mobile-${active.id}-${index}`} className={line.startsWith("$") ? styles.terminalCommand : undefined}>{visibleTerminalLines[index] || "\u00a0"}</span>
+          ))}
+        </div>
+      </section>
 
       <div className={styles.channelSection} id="cyber-channels">
         <div className={styles.channelHeader}>

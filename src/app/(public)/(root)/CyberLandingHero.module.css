@@ -41,7 +41,8 @@
 
 .intro,
 .artwork,
-.channelSection { position: relative; z-index: 1; }
+.channelSection,
+.mobileTerminal { position: relative; z-index: 1; }
 
 .intro {
   z-index: 1;
@@ -969,10 +970,10 @@
   .artwork { width: calc(100% - 8px); max-width: none; margin: 8px auto -5%; }
   .brandLogo { width: 210px; margin-top: 20px; }
   .screenHeading { gap: 2px; }
-  .screenBody .screenHeading strong { font-size: clamp(5px, 1.38vw, 8px); }
-  .screenHeading > span { font-size: clamp(3px, .86vw, 4px); }
+  .screenBody .screenHeading strong { font-size: clamp(4.5px, 1.2vw, 7px); }
+  .screenHeading > span { font-size: clamp(2.8px, .74vw, 3.7px); }
   .screenHeading svg { width: clamp(5px, 1.25vw, 7px); height: clamp(5px, 1.25vw, 7px); }
-  .terminal { margin-top: 2.5%; font-size: clamp(3px, .9vw, 4.5px); line-height: 1.28; }
+  .terminal { margin-top: 3%; font-size: clamp(2.8px, .78vw, 4px); line-height: 1.3; }
   .terminal > span:not(.typeCursor) { min-height: 1.25em; }
   .screenIcon { width: clamp(20px, 6vw, 30px); height: clamp(20px, 6vw, 30px); border-radius: 6px; }
   .screenKicker { margin-top: 3px; font-size: 5px; }
@@ -983,6 +984,48 @@
   .networkDiagram { display: none; }
   .screenBody { width: 100%; }
   .dialAssembly { width: 7.4%; left: 61.6%; }
+  .mobileTerminal {
+    display: block;
+    box-sizing: border-box;
+    width: calc(100% - 36px);
+    max-width: calc(100% - 36px);
+    margin: 0 18px 16px;
+    overflow: hidden;
+    border: 1px solid #bcd5fa;
+    border-radius: 13px;
+    color: #dcefff;
+    background: linear-gradient(135deg, #061b3c, #0b2e55);
+    box-shadow: 0 10px 22px rgb(11 58 115 / 11%);
+  }
+  .mobileTerminalHead {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid rgb(112 188 255 / 20%);
+    padding: 10px 12px;
+    color: #e8f8ff;
+    font-size: 12px;
+  }
+  .mobileTerminalHead svg { color: #65d9ff; }
+  .mobileTerminalHead strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mobileTerminalHead > span { color: #75bbec; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 8px; white-space: nowrap; }
+  .mobileTerminalBody {
+    display: flex;
+    min-width: 0;
+    min-height: 116px;
+    flex-direction: column;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: 12px 14px;
+    color: #9bcbea;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    line-height: 1.55;
+  }
+  .mobileTerminalBody > span { display: block; width: 100%; max-width: 100%; min-height: 1.55em; overflow-wrap: anywhere; word-break: break-word; }
+  .mobileTerminalBody .terminalCommand { color: #70e5fb; }
   .channelSection { padding: 8px 16px 24px; }
   .channelHeader > span { font-size: 8px; letter-spacing: .08em; }
   .headerLine { width: 17px; }
