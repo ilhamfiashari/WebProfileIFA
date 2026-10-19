@@ -411,15 +411,6 @@ export function CyberLandingHero({ locale, visible }: Props) {
         </div>
       </div>
 
-      <div className={styles.mobileTerminal} aria-label={`${active.title} · demo terminal`}>
-        <div className={styles.mobileTerminalHead}><ActiveIcon size={17} aria-hidden="true" /><strong>{active.title}</strong><span>IFA / DEMO</span></div>
-        <div className={styles.mobileTerminalBody}>
-          {terminalSessions[active.id].map((line, index) => (
-            <span key={`mobile-${active.id}-${index}`} className={line.startsWith("$") ? styles.terminalCommand : undefined}>{visibleTerminalLines[index] || "\u00a0"}</span>
-          ))}
-        </div>
-      </div>
-
       <div className={styles.channelSection} id="cyber-channels">
         <div className={styles.channelHeader}>
           <span><span className={styles.headerLine} />{copy.channelPrompt}</span>
