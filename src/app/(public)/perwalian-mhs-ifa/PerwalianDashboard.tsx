@@ -1,6 +1,7 @@
 import type { Locale } from "@/i18n/config";
 import { getT } from "@/i18n/server";
 import { type TFunction, msg } from "@/i18n/translate";
+import { DashboardWelcomeHero } from "@/components/dashboard/DashboardWelcomeHero";
 import { callUserAccount } from "@/lib/userAccountApi";
 import { type SessionUser, getCurrentSession } from "@/lib/userSession";
 import {
@@ -172,21 +173,33 @@ export async function PerwalianDashboard({ user, student, view, filter, guideId,
           id="perwalian-chat"
           className={`${styles.main} ${view === "chat" ? styles.mainChat : ""}`}
         >
-          <header className={styles.topBar}>
-            <div>
-              <div className={styles.headingRow}>
-                <h1>{title}</h1>
-                {view === "chat" && (
-                  <span className={styles.approvedBadge}>
-                    <span />
-                    {t("Online")}
-                  </span>
-                )}
+          {view === "chat" ? (
+            <DashboardWelcomeHero
+              name={name}
+              eyebrow={t("Dashboard Perwalian")}
+              description={t(
+                "Akses informasi akademik, konsultasi perwalian, dan panduan studi dalam satu ruang yang nyaman.",
+              )}
+              facts={[
+                { label: t("Status akses"), value: t("Aktif") },
+                { label: t("NIM"), value: student.nim },
+                { label: t("Layanan"), value: t("Online") },
+              ]}
+              locale={locale}
+            />
+          ) : (
+            <header className={styles.topBar}>
+              <div>
+                <div className={styles.headingRow}>
+                  <h1>{title}</h1>
+                </div>
+                <p>{description}</p>
               </div>
-              <p>{description}</p>
-            </div>
-            <div className={styles.topActions}>{view === "issues" && <PerwalianIssueDialog />}</div>
-          </header>
+              <div className={styles.topActions}>
+                {view === "issues" && <PerwalianIssueDialog />}
+              </div>
+            </header>
+          )}
 
           {view === "history" ? (
             <PerwalianHistoryPanel accountId={chatAccountId} filter={filter} />

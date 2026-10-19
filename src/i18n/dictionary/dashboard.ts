@@ -1,5 +1,24 @@
 // Dashboard home.
 export const DASHBOARD: Record<string, string> = {
+  "Panel Admin IFA": "IFA Admin Panel",
+  "Pantau layanan akademik, konten website, dan aktivitas yang membutuhkan perhatian Anda.":
+    "Track academic services, website content, and activity needing your attention.",
+  "Pengajuan menunggu": "Pending requests",
+  "Konten dipublikasikan": "Published content",
+  "Dashboard Bimbingan": "Supervision Dashboard",
+  "Semangat menyelesaikan Tugas Akhir! Pantau progres, jadwal, dan catatan dari dosen pembimbing di satu tempat.":
+    "Keep going with your thesis! Track progress, appointments, and supervisor notes in one place.",
+  "Bimbingan tercatat": "Recorded sessions",
+  "Jadwal mendatang": "Upcoming appointments",
+  "Kelola progres mahasiswa, jadwal konsultasi, dan dokumen tugas akhir dengan lebih terarah.":
+    "Manage student progress, consultation appointments, and thesis documents in one place.",
+  "Jadwal minggu ini": "Appointments this week",
+  "Perlu follow-up": "Need follow-up",
+  "Dashboard Perwalian": "Academic Advising Dashboard",
+  "Akses informasi akademik, konsultasi perwalian, dan panduan studi dalam satu ruang yang nyaman.":
+    "Access academic information, advising support, and study guidance in one place.",
+  "Status akses": "Access status",
+  Layanan: "Service",
   "Belum Mulai Bimbingan": "Supervision Not Started",
   "Sedang Bimbingan": "Under Supervision",
   "Siap Seminar Proposal": "Ready for Proposal Seminar",

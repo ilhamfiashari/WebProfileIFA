@@ -1,6 +1,7 @@
 import { type Locale, intlTag } from "@/i18n/config";
 import { getT } from "@/i18n/server";
 import { msg } from "@/i18n/translate";
+import { DashboardWelcomeHero } from "@/components/dashboard/DashboardWelcomeHero";
 import { getPublicCalendarEvents } from "@/lib/google-calendar";
 import { RichText } from "@/lib/rich-text";
 import { getCurrentUser } from "@/lib/userSession";
@@ -221,12 +222,19 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="font-heading text-2xl text-foreground">
-          {t("Halo, {name} 👋", { name: profile.name || profile.nim })}
-        </h1>
-        <p className="text-sm text-muted-foreground">{t("Semangat menyelesaikan Tugas Akhir!")}</p>
-      </div>
+      <DashboardWelcomeHero
+        name={profile.name || profile.nim}
+        eyebrow={t("Dashboard Bimbingan")}
+        description={t(
+          "Semangat menyelesaikan Tugas Akhir! Pantau progres, jadwal, dan catatan dari dosen pembimbing di satu tempat.",
+        )}
+        facts={[
+          { label: t("Bimbingan tercatat"), value: String(progress.length) },
+          { label: t("Progress TA"), value: `${profile.percent}%` },
+          { label: t("Jadwal mendatang"), value: String(upcoming.length) },
+        ]}
+        locale={locale}
+      />
 
       {announcements.length > 0 && (
         <section

@@ -1,5 +1,6 @@
 import { type Locale, intlTag } from "@/i18n/config";
 import { getT } from "@/i18n/server";
+import { DashboardWelcomeHero } from "@/components/dashboard/DashboardWelcomeHero";
 import {
   BoxCubeIcon,
   ChatIcon,
@@ -34,7 +35,7 @@ import {
   listThesisLogbooksForAdmin,
   listThesisStudentRequests,
 } from "@/lib/adminApi";
-import { getAdminToken } from "@/lib/adminAuth";
+import { getAdminToken, getAdminUser } from "@/lib/adminAuth";
 import {
   AlertTriangle,
   Database,
@@ -185,7 +186,7 @@ function formatActivityTime(locale: Locale, value: string) {
 
 export default async function AdminDashboardPage() {
   const { t, locale } = await getT();
-  const token = await getAdminToken();
+  const [token, adminUser] = await Promise.all([getAdminToken(), getAdminUser()]);
   const [
     posts,
     projects,
@@ -240,15 +241,21 @@ export default async function AdminDashboardPage() {
 
   return (
     <div className="flex min-w-0 max-w-full flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-            {t("Dashboard")}
-          </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            {t("Overview of your site content.")}
-          </p>
-        </div>
+      <DashboardWelcomeHero
+        name={adminUser?.username ?? t("Admin")}
+        eyebrow={t("Panel Admin IFA")}
+        description={t(
+          "Pantau layanan akademik, konten website, dan aktivitas yang membutuhkan perhatian Anda.",
+        )}
+        facts={[
+          { label: t("Mahasiswa bimbingan"), value: String(bimbingan?.totalStudents ?? 0) },
+          { label: t("Pengajuan menunggu"), value: String(pendingRequests.length) },
+          { label: t("Konten dipublikasikan"), value: String(publishedPosts + publishedProjects) },
+        ]}
+        locale={locale}
+      />
+
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <div className="flex flex-wrap gap-2">
           <QuickAction icon={PenSquare} label={t("Tulis Artikel")} href="/admin-ifa/posts/new" />
           <QuickAction icon={Send} label={t("Kirim Pengumuman")} href="/admin-ifa/announcements" />
