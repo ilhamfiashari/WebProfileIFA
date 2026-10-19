@@ -11,10 +11,12 @@ import {
   TrendingUp,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import type { DriveStep } from "driver.js";
 import Image from "next/image";
 import Link from "next/link";
 import { getT } from "@/i18n/server";
 import type { TFunction } from "@/i18n/translate";
+import { PageTour } from "../_components/PageTour";
 
 type StepImage = { src: string; width: number; height: number; alt: string; caption: string };
 
@@ -289,8 +291,31 @@ function StepImages({ images }: { images: StepImage[] }) {
 export default async function PanduanPage() {
   const { t, locale } = await getT();
   const STEPS = buildSteps(t);
+
+  const tourSteps: DriveStep[] = [
+    {
+      element: "[data-tour=panduan-tracker]",
+      popover: {
+        title: t("Peta alur bimbingan"),
+        description: t(
+          "Ini peta singkat semua tahap bimbingan TA. Geser ke samping kalau layarnya sempit.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=panduan-detail]",
+      popover: {
+        title: t("Detail tiap tahap"),
+        description: t(
+          "Penjelasan lengkap tiap tahap, lengkap dengan tangkapan layar nyata, ada di daftar ini.",
+        ),
+      },
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-6">
+      <PageTour pageKey="panduan" steps={tourSteps} />
       <div>
         <h1 className="font-heading text-2xl text-foreground">
           {t("Panduan Mekanisme Bimbingan")}
@@ -310,7 +335,10 @@ export default async function PanduanPage() {
         </p>
       )}
 
-      <div className="overflow-x-auto rounded-2xl border border-border bg-muted/30 p-4 sm:p-5">
+      <div
+        className="overflow-x-auto rounded-2xl border border-border bg-muted/30 p-4 sm:p-5"
+        data-tour="panduan-tracker"
+      >
         <div className="flex min-w-max items-center gap-1.5 sm:gap-2">
           {STEPS.map((step, index) => {
             const Icon = step.icon;
@@ -335,7 +363,10 @@ export default async function PanduanPage() {
         </div>
       </div>
 
-      <ol className="relative flex flex-col gap-6 border-l-2 border-dashed border-border pl-8 sm:pl-10">
+      <ol
+        className="relative flex flex-col gap-6 border-l-2 border-dashed border-border pl-8 sm:pl-10"
+        data-tour="panduan-detail"
+      >
         {STEPS.map((step, index) => {
           const Icon = step.icon;
           return (

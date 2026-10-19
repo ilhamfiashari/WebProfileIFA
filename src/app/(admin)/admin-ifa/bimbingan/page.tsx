@@ -21,8 +21,10 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
+import type { DriveStep } from "driver.js";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { AdminPageTour } from "../_shared/AdminPageTour";
 import { BimbinganTabs } from "./BimbinganTabs";
 import { ProgressStageBars } from "./ProgressStageBars";
 
@@ -123,8 +125,37 @@ export default async function AdminBimbinganPage({
     ? summary.weekSchedule.filter((item) => item.date === todayKey)
     : summary.weekSchedule;
 
+  const tourSteps: DriveStep[] = [
+    {
+      element: "[data-tour=bimbingan-aksi]",
+      popover: {
+        title: t("Aksi cepat"),
+        description: t("Atur jadwal bimbingan atau langsung kelola daftar mahasiswa dari sini."),
+      },
+    },
+    {
+      element: "[data-tour=bimbingan-stat-cards]",
+      popover: {
+        title: t("Ringkasan dan navigasi"),
+        description: t(
+          "Setiap kartu di sini sekaligus pintasan — klik untuk langsung masuk ke permintaan pendaftaran, logbook, surat persetujuan, dokumen BAP, atau cek plagiarisme yang perlu ditindaklanjuti.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=bimbingan-tabs]",
+      popover: {
+        title: t("Detail bimbingan"),
+        description: t(
+          "Jadwal minggu ini, progress tiap tahap, dan daftar mahasiswa bimbingan ada di tab-tab ini.",
+        ),
+      },
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-6">
+      <AdminPageTour pageKey="admin-bimbingan" steps={tourSteps} />
       <DashboardWelcomeHero
         name={adminUser?.username ?? t("Dosen")}
         eyebrow={t("Dashboard Bimbingan")}
@@ -147,7 +178,7 @@ export default async function AdminBimbinganPage({
             {t("Ringkasan progress mahasiswa, jadwal bimbingan, dan aktivitas terbaru.")}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2" data-tour="bimbingan-aksi">
           <Link
             href="/admin-ifa/schedule"
             className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
@@ -163,7 +194,7 @@ export default async function AdminBimbinganPage({
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-tour="bimbingan-stat-cards">
         <StatCard
           icon={Users}
           label={t("Total Mahasiswa")}
@@ -257,14 +288,16 @@ export default async function AdminBimbinganPage({
         </Link>
       </div>
 
-      <BimbinganTabs
-        summary={summary}
-        plagiarismChecks={plagiarismChecks}
-        weekSchedule={weekSchedule}
-        showTodayOnly={showTodayOnly}
-        todayKey={todayKey}
-        progressStageBars={<ProgressStageBars data={summary.progressByStage} />}
-      />
+      <div data-tour="bimbingan-tabs">
+        <BimbinganTabs
+          summary={summary}
+          plagiarismChecks={plagiarismChecks}
+          weekSchedule={weekSchedule}
+          showTodayOnly={showTodayOnly}
+          todayKey={todayKey}
+          progressStageBars={<ProgressStageBars data={summary.progressByStage} />}
+        />
+      </div>
     </div>
   );
 }

@@ -26,6 +26,7 @@ import { PUBLIC_EN } from "./public";
 import { RIWAYAT } from "./riwayat";
 import { SECURITY } from "./security";
 import { SHELL } from "./shell";
+import { TOUR } from "./tour";
 import { UNUSUAL_LOGIN } from "./unusual-login";
 
 // One flat map (Indonesian source sentence -> English). Split by screen so each
@@ -60,6 +61,7 @@ export const EN: Record<string, string> = {
   ...ERRORS,
   ...POST_FORM,
   ...UNUSUAL_LOGIN,
+  ...TOUR,
 };
 
 // Public site: English source sentences -> Indonesian.

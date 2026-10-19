@@ -18,6 +18,8 @@ import {
   SettingsCard,
   SettingsRow,
 } from "./_components/SettingsRow";
+import type { DriveStep } from "driver.js";
+import { PageTour } from "../_components/PageTour";
 import { LanguagePreference } from "./_components/LanguagePreference";
 import { ThemePreference } from "./_components/ThemePreference";
 import type { AccountSettings } from "./types";
@@ -53,8 +55,48 @@ export default async function PengaturanPage() {
 
   const settings = result.data;
 
+  const tourSteps: DriveStep[] = [
+    {
+      element: "[data-tour=pengaturan-akun-keamanan]",
+      popover: {
+        title: t("Akun & Keamanan"),
+        description: t(
+          "Aktifkan MFA, lihat sesi login yang sedang aktif, dan cek riwayat keamanan akun kamu dari sini.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=pengaturan-preferensi-aplikasi]",
+      popover: {
+        title: t("Preferensi Aplikasi"),
+        description: t(
+          "Atur notifikasi, tema terang/gelap, dan bahasa tampilan sesuai keinginanmu.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=pengaturan-tips-keamanan]",
+      popover: {
+        title: t("Tips Keamanan Akun"),
+        description: t(
+          "Beberapa tips cepat untuk menjaga akun kamu tetap aman, termasuk saran mengaktifkan MFA.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=pengaturan-pengelolaan-akun]",
+      popover: {
+        title: t("Pengelolaan Akun"),
+        description: t(
+          "Kalau suatu saat kamu perlu menghapus akun atau data, mulai dari sini.",
+        ),
+      },
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-6">
+      <PageTour pageKey="pengaturan" steps={tourSteps} />
       <div>
         <h1 className="font-heading text-2xl text-foreground">
           {t("Pengaturan")}
@@ -65,64 +107,68 @@ export default async function PengaturanPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_340px]">
-        <SettingsCard
-          icon={Lock}
-          title={t("Akun & Keamanan")}
-          description={t("Kelola keamanan akun dan akses login kamu.")}
-        >
-          <SettingsRow
-            icon={Mail}
-            title={t("Verifikasi Email")}
-            description={t("Email dari akun Google yang kamu pakai login.")}
-            trailing={
-              <SettingsBadge
-                tone={settings.emailVerified ? "success" : "muted"}
-              >
-                {settings.emailVerified
-                  ? t("Terverifikasi")
-                  : t("Belum terverifikasi")}
-              </SettingsBadge>
-            }
-          />
-          <MfaSettings initial={settings.mfa} />
-          <SettingsRow
-            icon={Laptop}
-            title={t("Sesi Login Aktif")}
-            description={t("Lihat dan kelola perangkat yang sedang login.")}
-            href="/dashboard-mahasiswa/pengaturan/sesi"
-            chevron
-            trailing={
-              <span className="text-xs text-muted-foreground">
-                {t("{count} aktif", { count: settings.activeSessionCount })}
-              </span>
-            }
-          />
-          <SettingsRow
-            icon={Clock}
-            title={t("Riwayat Keamanan")}
-            description={t(
-              "Lihat aktivitas login dan perubahan penting pada akun kamu.",
-            )}
-            href="/dashboard-mahasiswa/pengaturan/riwayat-keamanan"
-            chevron
-          />
-        </SettingsCard>
+        <div data-tour="pengaturan-akun-keamanan">
+          <SettingsCard
+            icon={Lock}
+            title={t("Akun & Keamanan")}
+            description={t("Kelola keamanan akun dan akses login kamu.")}
+          >
+            <SettingsRow
+              icon={Mail}
+              title={t("Verifikasi Email")}
+              description={t("Email dari akun Google yang kamu pakai login.")}
+              trailing={
+                <SettingsBadge
+                  tone={settings.emailVerified ? "success" : "muted"}
+                >
+                  {settings.emailVerified
+                    ? t("Terverifikasi")
+                    : t("Belum terverifikasi")}
+                </SettingsBadge>
+              }
+            />
+            <MfaSettings initial={settings.mfa} />
+            <SettingsRow
+              icon={Laptop}
+              title={t("Sesi Login Aktif")}
+              description={t("Lihat dan kelola perangkat yang sedang login.")}
+              href="/dashboard-mahasiswa/pengaturan/sesi"
+              chevron
+              trailing={
+                <span className="text-xs text-muted-foreground">
+                  {t("{count} aktif", { count: settings.activeSessionCount })}
+                </span>
+              }
+            />
+            <SettingsRow
+              icon={Clock}
+              title={t("Riwayat Keamanan")}
+              description={t(
+                "Lihat aktivitas login dan perubahan penting pada akun kamu.",
+              )}
+              href="/dashboard-mahasiswa/pengaturan/riwayat-keamanan"
+              chevron
+            />
+          </SettingsCard>
+        </div>
 
-        <SettingsCard
-          icon={SlidersHorizontal}
-          title={t("Preferensi Aplikasi")}
-          description={t("Atur tampilan dan notifikasi sesuai kebutuhan.")}
-        >
-          <NotificationPreferences
-            initial={{
-              notifyEmail: settings.notifyEmail,
-              notifyReminder: settings.notifyReminder,
-            }}
-            canEdit={settings.isStudent}
-          />
-          <ThemePreference />
-          <LanguagePreference />
-        </SettingsCard>
+        <div data-tour="pengaturan-preferensi-aplikasi">
+          <SettingsCard
+            icon={SlidersHorizontal}
+            title={t("Preferensi Aplikasi")}
+            description={t("Atur tampilan dan notifikasi sesuai kebutuhan.")}
+          >
+            <NotificationPreferences
+              initial={{
+                notifyEmail: settings.notifyEmail,
+                notifyReminder: settings.notifyReminder,
+              }}
+              canEdit={settings.isStudent}
+            />
+            <ThemePreference />
+            <LanguagePreference />
+          </SettingsCard>
+        </div>
 
         <aside className="flex flex-col gap-6 xl:col-start-3 xl:row-span-2 xl:row-start-1">
           <div className="rounded-2xl border border-blue-300/50 bg-blue-50 p-5 dark:border-blue-800 dark:bg-blue-950/20">
@@ -145,7 +191,10 @@ export default async function PengaturanPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-emerald-300/50 bg-emerald-50 p-5 dark:border-emerald-800 dark:bg-emerald-950/20">
+          <div
+            className="rounded-2xl border border-emerald-300/50 bg-emerald-50 p-5 dark:border-emerald-800 dark:bg-emerald-950/20"
+            data-tour="pengaturan-tips-keamanan"
+          >
             <h2 className="mb-3 flex items-center gap-2 font-heading text-lg text-foreground">
               <ShieldCheck
                 className="h-5 w-5 text-emerald-600 dark:text-emerald-400"
@@ -161,17 +210,18 @@ export default async function PengaturanPage() {
           </div>
         </aside>
 
-        <SettingsCard
-          icon={UserCog}
-          title={t("Pengelolaan Akun")}
-          description={t("Kelola status keanggotaan akun kamu.")}
-          className="xl:col-span-2"
-        >
-          <DataAndDeletion
-            deletionRequest={settings.deletionRequest}
-            canRequestDeletion={settings.isStudent}
-          />
-        </SettingsCard>
+        <div className="xl:col-span-2" data-tour="pengaturan-pengelolaan-akun">
+          <SettingsCard
+            icon={UserCog}
+            title={t("Pengelolaan Akun")}
+            description={t("Kelola status keanggotaan akun kamu.")}
+          >
+            <DataAndDeletion
+              deletionRequest={settings.deletionRequest}
+              canRequestDeletion={settings.isStudent}
+            />
+          </SettingsCard>
+        </div>
       </div>
     </div>
   );

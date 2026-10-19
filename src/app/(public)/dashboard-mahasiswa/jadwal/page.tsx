@@ -24,8 +24,10 @@ import {
   Users,
   Video,
 } from "lucide-react";
+import type { DriveStep } from "driver.js";
 import Link from "next/link";
 import { CancelBookingButton } from "../_components/CancelBookingButton";
+import { PageTour } from "../_components/PageTour";
 import { LocationFilter } from "./LocationFilter";
 import { SelfBookButton } from "./SelfBookButton";
 
@@ -277,8 +279,55 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
     ? formatDate(locale, pastBookings[0].date)
     : t("Belum ada");
 
+  const tourSteps: DriveStep[] = [
+    {
+      element: "[data-tour=jadwal-tabs]",
+      popover: {
+        title: t("Dua tampilan jadwal"),
+        description: t(
+          "\"Jadwal Tersedia\" menampilkan slot yang bisa kamu booking, sementara \"Jadwal Saya\" menampilkan jadwal yang sudah kamu pilih.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=jadwal-filter-lokasi]",
+      popover: {
+        title: t("Filter lokasi"),
+        description: t("Persempit daftar jadwal ke ruangan atau media (daring/luring) tertentu."),
+      },
+    },
+    {
+      element: "[data-tour=jadwal-tabel-slot]",
+      popover: {
+        title: t("Daftar slot tersedia"),
+        description: t(
+          "Cek kuota dan status tiap slot di sini, lalu pilih lewat tombol di kolom Aksi untuk booking jadwal bimbingan.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=jadwal-anda-card]",
+      popover: {
+        title: t("Jadwal Anda"),
+        description: t(
+          "Jadwal terdekat yang sudah kamu booking selalu tampil di sini, lengkap dengan opsi membatalkan.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=jadwal-keterangan-status]",
+      popover: {
+        title: t("Arti warna status"),
+        description: t(
+          "Panduan warna ini membantu kamu membaca status tiap slot: Tersedia, Hampir Penuh, Penuh, Terdaftar, atau Tidak Bisa Dipilih.",
+        ),
+      },
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-6">
+      <PageTour pageKey="jadwal-bimbingan" steps={tourSteps} />
       <div>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="font-heading text-2xl text-foreground">{t("Jadwal Bimbingan")}</h1>
@@ -347,7 +396,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
             </ul>
           </div>
 
-          <div className="flex gap-2 border-b border-border">
+          <div className="flex gap-2 border-b border-border" data-tour="jadwal-tabs">
             <Link
               href={tabHref("tersedia")}
               className={`px-3 py-2 text-sm font-medium ${
@@ -392,10 +441,15 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                     <ChevronRight className="h-4 w-4" />
                   </Link>
                 </div>
-                <LocationFilter locations={distinctLocations} />
+                <div data-tour="jadwal-filter-lokasi">
+                  <LocationFilter locations={distinctLocations} />
+                </div>
               </div>
 
-              <div className="overflow-x-auto rounded-2xl border border-border bg-background shadow-sm">
+              <div
+                className="overflow-x-auto rounded-2xl border border-border bg-background shadow-sm"
+                data-tour="jadwal-tabel-slot"
+              >
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
@@ -688,7 +742,10 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
         </div>
 
         <div className="flex flex-col gap-6">
-          <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+          <div
+            className="rounded-2xl border border-border bg-background p-5 shadow-sm"
+            data-tour="jadwal-anda-card"
+          >
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
                 <CalendarClock className="h-4 w-4 text-primary" />
@@ -777,7 +834,10 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
             )}
           </div>
 
-          <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+          <div
+            className="rounded-2xl border border-border bg-background p-5 shadow-sm"
+            data-tour="jadwal-keterangan-status"
+          >
             <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
               <Info className="h-4 w-4 text-primary" />
               {t("Keterangan Status")}

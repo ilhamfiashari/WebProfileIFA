@@ -18,7 +18,9 @@ import {
   User,
   UserCheck,
 } from "lucide-react";
+import type { DriveStep } from "driver.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AdminPageTour } from "../_shared/AdminPageTour";
 import { type Translate, activityDetail, activityTitle } from "./describe";
 import {
   ACTION_LABELS,
@@ -323,8 +325,46 @@ export function ActivityLogsView() {
     setPage(1);
   };
 
+  const tourSteps: DriveStep[] = [
+    {
+      element: "[data-tour=activity-filter-periode]",
+      popover: {
+        title: t("Periode dan export"),
+        description: t(
+          "Pilih rentang waktu yang ingin dilihat, atau unduh seluruh log aktivitas sebagai CSV.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=activity-stat-cards]",
+      popover: {
+        title: t("Ringkasan aktivitas"),
+        description: t(
+          "Total aktivitas, login berhasil/gagal, dan perubahan data, dibandingkan dengan periode sebelumnya.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=activity-kategori]",
+      popover: {
+        title: t("Filter kategori"),
+        description: t("Persempit log ke kategori tertentu, misalnya autentikasi atau perubahan konten."),
+      },
+    },
+    {
+      element: "[data-tour=activity-daftar]",
+      popover: {
+        title: t("Daftar Aktivitas"),
+        description: t(
+          "Cari, filter berdasarkan jenis aksi atau pengguna, lalu urutkan log aktivitas di tabel ini.",
+        ),
+      },
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-6">
+      <AdminPageTour pageKey="admin-activity-logs" steps={tourSteps} />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
@@ -336,7 +376,7 @@ export function ActivityLogsView() {
             )}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3" data-tour="activity-filter-periode">
           <div className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 dark:border-gray-700 dark:bg-gray-900">
             <Calendar className="h-4 w-4 text-gray-500" />
             <select
@@ -399,7 +439,7 @@ export function ActivityLogsView() {
 
       {error && <p className="text-sm text-error-600">{error}</p>}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-tour="activity-stat-cards">
         <StatCard
           icon={FileText}
           tone="bg-blue-light-50 text-blue-light-600 dark:bg-blue-light-500/15"
@@ -436,6 +476,7 @@ export function ActivityLogsView() {
           <div
             className="flex gap-1 overflow-x-auto rounded-2xl border border-gray-200 bg-white p-2 dark:border-gray-800 dark:bg-white/3"
             role="tablist"
+            data-tour="activity-kategori"
           >
             {TABS.map((tab) => (
               <button
@@ -455,7 +496,10 @@ export function ActivityLogsView() {
             ))}
           </div>
 
-          <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
+          <div
+            className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3"
+            data-tour="activity-daftar"
+          >
             <h2 className="text-lg font-semibold text-gray-800 dark:text-white/90">
               {t("Daftar Aktivitas")}
             </h2>

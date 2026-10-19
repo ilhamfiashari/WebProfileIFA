@@ -12,6 +12,8 @@ import {
   FileText,
   Send,
 } from "lucide-react";
+import type { DriveStep } from "driver.js";
+import { PageTour } from "../_components/PageTour";
 import { PlagiarismCheckForm } from "./PlagiarismCheckForm";
 import { PlagiarismHistoryTable } from "./PlagiarismHistoryTable";
 
@@ -106,8 +108,46 @@ export default async function PlagiarismeCheckPage() {
   const stage = existing?.status === "Disetujui" ? 4 : existing ? 2 : 1;
   const profile = profileResponse.profile;
 
+  const tourSteps: DriveStep[] = [
+    {
+      element: "[data-tour=plagiarisme-form]",
+      popover: {
+        title: t("Ajukan Cek Plagiarisme"),
+        description: t(
+          "Tempel link folder Google Drive TA kamu di sini untuk mengajukan atau memperbarui pengecekan Turnitin.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=plagiarisme-riwayat]",
+      popover: {
+        title: t("Riwayat Pengecekan Plagiarisme"),
+        description: t(
+          "Semua pengajuan sebelumnya tercatat di sini, lengkap dengan nilai similarity dan status reviewnya.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=plagiarisme-syarat]",
+      popover: {
+        title: t("Syarat Pengajuan"),
+        description: t("Pastikan dulu syarat-syarat ini terpenuhi sebelum mengajukan pengecekan."),
+      },
+    },
+    {
+      element: "[data-tour=plagiarisme-batas-similarity]",
+      popover: {
+        title: t("Batas Similarity (Rekomendasi)"),
+        description: t(
+          "Ini batas similarity yang direkomendasikan — kalau hasil Turnitin kamu di atas ini, kemungkinan akan diminta revisi.",
+        ),
+      },
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-6">
+      <PageTour pageKey="plagiarisme" steps={tourSteps} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl text-foreground">{t("Cek Plagiarisme")}</h1>
@@ -154,7 +194,10 @@ export default async function PlagiarismeCheckPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex flex-col gap-6">
-          <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+          <div
+            className="rounded-2xl border border-border bg-background p-5 shadow-sm"
+            data-tour="plagiarisme-form"
+          >
             <h2 className="font-heading text-lg font-bold text-foreground">
               {t("Ajukan Cek Plagiarisme")}
             </h2>
@@ -164,7 +207,10 @@ export default async function PlagiarismeCheckPage() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+          <div
+            className="rounded-2xl border border-border bg-background p-5 shadow-sm"
+            data-tour="plagiarisme-riwayat"
+          >
             <h2 className="flex items-center gap-2 font-heading text-lg text-foreground">
               <Clock className="h-4 w-4 text-primary" />
               {t("Riwayat Pengecekan Plagiarisme")}
@@ -195,7 +241,10 @@ export default async function PlagiarismeCheckPage() {
               ))}
             </ol>
           </div>
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 dark:border-emerald-800 dark:bg-emerald-950/35">
+          <div
+            className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 dark:border-emerald-800 dark:bg-emerald-950/35"
+            data-tour="plagiarisme-syarat"
+          >
             <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-foreground">
               <CheckCircle2 className="h-4 w-4 text-emerald-600" />
               {t("Syarat Pengajuan")}
@@ -220,7 +269,10 @@ export default async function PlagiarismeCheckPage() {
               )}
             </p>
           </div>
-          <div className="rounded-2xl border border-border bg-muted/40 p-5">
+          <div
+            className="rounded-2xl border border-border bg-muted/40 p-5"
+            data-tour="plagiarisme-batas-similarity"
+          >
             <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground">
               <BarChart3 className="h-4 w-4 text-primary" />
               {t("Batas Similarity (Rekomendasi)")}

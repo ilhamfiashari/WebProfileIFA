@@ -1,5 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+/* Guided tour (driver.js) popover — shared, token-free stylesheet so it
+   looks the same on the admin panel and the student dashboard. */
+@import "../../styles/tour-popover.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -438,3 +441,4 @@
   margin: 1.5rem auto;
   display: block;
 }
+

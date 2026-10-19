@@ -18,11 +18,13 @@ import {
   User,
   Users,
 } from "lucide-react";
+import type { DriveStep } from "driver.js";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { type Translate, activityDetail, activityTitle } from "../activity-logs/describe";
 import type { ActivityItem } from "../activity-logs/labels";
+import { AdminPageTour } from "../_shared/AdminPageTour";
 
 const PAGE_SIZE = 8;
 
@@ -262,8 +264,30 @@ export function SecurityAccessView({
   const location = (user: SiteUser) =>
     [user.lastCity, user.lastCountry].filter(Boolean).join(", ") || "—";
 
+  const tourSteps: DriveStep[] = [
+    {
+      element: "[data-tour=security-stat-cards]",
+      popover: {
+        title: t("Ringkasan pengguna"),
+        description: t(
+          "Jumlah total pengguna situs, dan rinciannya per peran (Admin, Dosen IF, Mahasiswa).",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=security-tabs]",
+      popover: {
+        title: t("5 area keamanan"),
+        description: t(
+          "Pengguna Situs, Peran & Hak Akses, Kebijakan Keamanan, Sesi Aktif, dan Login Attempt — semuanya dikelola lewat tab-tab ini.",
+        ),
+      },
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-6">
+      <AdminPageTour pageKey="admin-security-access" steps={tourSteps} />
       <div>
         <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
           {t("Security & Access")}
@@ -277,7 +301,7 @@ export function SecurityAccessView({
 
       {error && <p className="text-sm text-error-600">{error}</p>}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-tour="security-stat-cards">
         <StatCard
           icon={Users}
           tone="bg-blue-light-50 text-blue-light-600 dark:bg-blue-light-500/15"
@@ -313,6 +337,7 @@ export function SecurityAccessView({
           <div
             className="flex gap-1 overflow-x-auto rounded-2xl border border-gray-200 bg-white p-2 dark:border-gray-800 dark:bg-white/3"
             role="tablist"
+            data-tour="security-tabs"
           >
             {TABS.map(({ key, label, icon: Icon }) => (
               <button

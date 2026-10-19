@@ -4,6 +4,7 @@ import { SidebarProvider, useSidebar } from "@/context/SidebarContext";
 import Backdrop from "@/layout/Backdrop";
 import { DashboardHeader } from "./DashboardHeader";
 import { DashboardSidebar } from "./DashboardSidebar";
+import { TourProvider } from "./TourContext";
 import { UnusualLoginWatcher } from "./UnusualLoginWatcher";
 
 type ShellUser = { name: string; email: string; picture?: string };
@@ -32,8 +33,10 @@ function ShellBody({ user, children }: { user: ShellUser; children: React.ReactN
 
 export function DashboardShell({ user, children }: { user: ShellUser; children: React.ReactNode }) {
   return (
-    <SidebarProvider>
-      <ShellBody user={user}>{children}</ShellBody>
-    </SidebarProvider>
+    <TourProvider>
+      <SidebarProvider>
+        <ShellBody user={user}>{children}</ShellBody>
+      </SidebarProvider>
+    </TourProvider>
   );
 }

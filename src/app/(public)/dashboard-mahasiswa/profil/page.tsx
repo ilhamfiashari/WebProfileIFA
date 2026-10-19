@@ -1,6 +1,8 @@
+import type { DriveStep } from "driver.js";
 import { CheckCircle2, FileSignature, Info, Landmark } from "lucide-react";
 import { getCurrentUser } from "@/lib/userSession";
 import { getMyThesisProfile } from "@/utils/api";
+import { PageTour } from "../_components/PageTour";
 import { ProfilForm } from "./ProfilForm";
 import { getT } from "@/i18n/server";
 import { msg } from "@/i18n/translate";
@@ -33,8 +35,48 @@ export default async function ProfilPage() {
 
   const isDone = profile.status === "Selesai";
 
+  const tourSteps: DriveStep[] = [
+    {
+      element: "[data-tour=profil-header]",
+      popover: {
+        title: t("Identitas kamu"),
+        description: t(
+          "Kartu ini menampilkan identitas dan status Tugas Akhir kamu saat ini, langsung dari data dosen pembimbing.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=profil-form]",
+      popover: {
+        title: t("Ubah data"),
+        description: t(
+          "Kamu bisa mengubah Nama, No HP, dan Judul TA di sini. Klik tombol edit untuk mulai mengubah.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=profil-info-edit]",
+      popover: {
+        title: t("Mana yang bisa diubah?"),
+        description: t(
+          "Lihat di sini field mana yang bisa kamu ubah sendiri dan mana yang hanya bisa diubah dosen pembimbing.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=profil-tanda-tangan]",
+      popover: {
+        title: t("Tentang Tanda Tangan"),
+        description: t(
+          "Tanda tangan yang kamu unggah di form di atas akan dipakai otomatis di dokumen-dokumen resmi seperti lembar persetujuan.",
+        ),
+      },
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-6">
+      <PageTour pageKey="profil" steps={tourSteps} />
       <div>
         <h1 className="font-heading text-2xl text-foreground">{t("Profil")}</h1>
         <p className="text-sm text-muted-foreground">
@@ -44,7 +86,10 @@ export default async function ProfilPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
         <div className="flex flex-col gap-6">
-          <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+          <div
+            className="rounded-2xl border border-border bg-background p-5 shadow-sm"
+            data-tour="profil-header"
+          >
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-4">
                 <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xl font-bold text-primary">
@@ -84,11 +129,16 @@ export default async function ProfilPage() {
             </div>
           </div>
 
-          <ProfilForm profile={profile} email={user.email} />
+          <div data-tour="profil-form">
+            <ProfilForm profile={profile} email={user.email} />
+          </div>
         </div>
 
         <div className="flex flex-col gap-6">
-          <div className="rounded-2xl border border-blue-300/50 bg-blue-50 p-5 dark:border-blue-800 dark:bg-blue-950/20">
+          <div
+            className="rounded-2xl border border-blue-300/50 bg-blue-50 p-5 dark:border-blue-800 dark:bg-blue-950/20"
+            data-tour="profil-info-edit"
+          >
             <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
               <Info className="h-4 w-4 text-blue-600 dark:text-blue-400" />
               {t("Informasi Penting")}
@@ -128,7 +178,10 @@ export default async function ProfilPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-amber-300/50 bg-amber-50 p-5 dark:border-amber-800 dark:bg-amber-950/20">
+          <div
+            className="rounded-2xl border border-amber-300/50 bg-amber-50 p-5 dark:border-amber-800 dark:bg-amber-950/20"
+            data-tour="profil-tanda-tangan"
+          >
             <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground">
               <FileSignature className="h-4 w-4 text-amber-600 dark:text-amber-400" />
               {t("Tentang Tanda Tangan")}

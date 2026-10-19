@@ -35,11 +35,13 @@ import {
   TrendingUp,
   UploadCloud,
 } from "lucide-react";
+import type { DriveStep } from "driver.js";
 import Link from "next/link";
 import MonthlyCalendar from "../_components/calendar/monthly-calendar";
 import { CancelBookingButton } from "./_components/CancelBookingButton";
 import { StatusBadge } from "./_components/StatusBadge";
 import { PROGRESS_STATUS_STYLES } from "./_components/status-styles";
+import { PageTour } from "./_components/PageTour";
 
 type PageProps = {
   searchParams: Promise<{ month?: string }>;
@@ -220,8 +222,57 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
       ? [...calendar.events, ...scheduleEvents].sort((a, b) => a.start.localeCompare(b.start))
       : scheduleEvents;
 
+  const tourSteps: DriveStep[] = [
+    {
+      element: "[data-tour=dashboard-stat-cards]",
+      popover: {
+        title: t("Ringkasan status kamu"),
+        description: t(
+          "Kartu-kartu ini merangkum status setiap bagian Tugas Akhir kamu. Klik salah satu untuk langsung masuk ke halamannya.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=dashboard-next-booking]",
+      popover: {
+        title: t("Jadwal bimbingan berikutnya"),
+        description: t(
+          "Sesi bimbingan terdekat yang sudah kamu booking tampil di sini, lengkap dengan opsi untuk mengunggah dokumen atau membatalkan.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=dashboard-announcements]",
+      popover: {
+        title: t("Pengumuman"),
+        description: t(
+          "Info penting dari dosen pembimbing atau admin muncul di sini — yang ditandai merah artinya mendesak.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=dashboard-panduan-link]",
+      popover: {
+        title: t("Belum paham alurnya?"),
+        description: t(
+          "Klik banner ini kapan saja untuk membaca panduan lengkap mekanisme bimbingan dari awal sampai sidang.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=dashboard-calendar]",
+      popover: {
+        title: t("Kalender dosen pembimbing"),
+        description: t(
+          "Lihat jadwal lengkap dosen pembimbing kamu di sini, termasuk slot yang sudah kamu booking dan tanggal progress yang sudah tercatat.",
+        ),
+      },
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-6">
+      <PageTour pageKey="dashboard-home" steps={tourSteps} />
       <DashboardWelcomeHero
         name={profile.name || profile.nim}
         eyebrow={t("Dashboard Bimbingan")}
@@ -238,6 +289,7 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
 
       {announcements.length > 0 && (
         <section
+          data-tour="dashboard-announcements"
           aria-labelledby="announcements-heading"
           className="flex flex-col gap-3 rounded-2xl border border-border bg-background p-5"
         >
@@ -281,6 +333,7 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
 
       <Link
         href="/dashboard-mahasiswa/panduan"
+        data-tour="dashboard-panduan-link"
         // This card (and the other links below it) are on-screen the moment
         // the dashboard mounts, so default prefetching would fire an RSC
         // request for each of them — running that page's own backend calls —
@@ -297,7 +350,7 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
         </span>
       </Link>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2" data-tour="dashboard-stat-cards">
         <StatCard
           icon={ClipboardList}
           label={t("Bimbingan Tercatat")}
@@ -359,7 +412,10 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+        <div
+          className="rounded-2xl border border-border bg-background p-5 shadow-sm"
+          data-tour="dashboard-next-booking"
+        >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <CalendarClock className="h-4 w-4 text-primary" />
@@ -544,7 +600,7 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
         </div>
       </div>
 
-      <div>
+      <div data-tour="dashboard-calendar">
         <div className="mb-3 flex items-center gap-2">
           <CalendarClock className="h-4 w-4 text-primary" />
           <h2 className="font-heading text-lg text-foreground">{t("Kalender Dosen Pembimbing")}</h2>

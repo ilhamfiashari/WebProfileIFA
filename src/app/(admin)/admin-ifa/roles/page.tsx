@@ -11,8 +11,10 @@ import { getAdminToken } from "@/lib/adminAuth";
 import { PlusIcon } from "@/icons";
 import { CheckCircle2, ShieldCheck, Users as UsersIcon } from "lucide-react";
 import { Package } from "lucide-react";
+import type { DriveStep } from "driver.js";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { AdminPageTour } from "../_shared/AdminPageTour";
 import { RoleTabs } from "./RoleTabs";
 
 function StatCard({
@@ -68,8 +70,37 @@ export default async function AdminRolesPage() {
   const roleKustom = roles.filter((r) => !r.isSystem).length;
   const totalPenggunaTerpetakan = adminUsers.filter((u) => u.roleId).length;
 
+  const tourSteps: DriveStep[] = [
+    {
+      element: "[data-tour=roles-tambah]",
+      popover: {
+        title: t("Tambah Role"),
+        description: t("Buat role baru beserta kategori dan izin modulnya dari sini."),
+      },
+    },
+    {
+      element: "[data-tour=roles-stat-cards]",
+      popover: {
+        title: t("Ringkasan role"),
+        description: t(
+          "Jumlah total role, yang aktif, yang kustom (bukan bawaan sistem), dan berapa pengguna yang sudah dipetakan ke sebuah role.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=roles-tabs]",
+      popover: {
+        title: t("Kelola role"),
+        description: t(
+          "Lihat daftar role, atur izin tiap modul, dan tetapkan aturan upload file — semuanya lewat tab-tab ini.",
+        ),
+      },
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-6">
+      <AdminPageTour pageKey="admin-roles" steps={tourSteps} />
       <div className="flex items-center justify-between">
         <div className="flex items-start gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
@@ -87,13 +118,14 @@ export default async function AdminRolesPage() {
         <Link
           href="/admin-ifa/roles/new"
           className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-brand-600"
+          data-tour="roles-tambah"
         >
           <PlusIcon className="size-4" />
           {t("Tambah Role")}
         </Link>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-tour="roles-stat-cards">
         <StatCard icon={ShieldCheck} label={t("Total Role")} value={totalRole} tone="brand" />
         <StatCard icon={CheckCircle2} label={t("Role Aktif")} value={roleAktif} tone="success" />
         <StatCard icon={Package} label={t("Role Kustom")} value={roleKustom} tone="indigo" />
@@ -105,13 +137,15 @@ export default async function AdminRolesPage() {
         />
       </div>
 
-      <RoleTabs
-        roles={roles}
-        roleDetails={roleDetails}
-        uploadRules={uploadRules}
-        roleActivity={roleActivity}
-        siteUserCount={siteUsersSummary?.totalUsers ?? 0}
-      />
+      <div data-tour="roles-tabs">
+        <RoleTabs
+          roles={roles}
+          roleDetails={roleDetails}
+          uploadRules={uploadRules}
+          roleActivity={roleActivity}
+          siteUserCount={siteUsersSummary?.totalUsers ?? 0}
+        />
+      </div>
     </div>
   );
 }

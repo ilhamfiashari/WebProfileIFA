@@ -1,7 +1,9 @@
 import { getT } from "@/i18n/server";
 import { getAdminToken, requireAdminUser } from "@/lib/adminAuth";
+import type { DriveStep } from "driver.js";
 import { CalendarClock, History, Laptop, Lock, Mail, ShieldCheck, User } from "lucide-react";
 import type { ReactNode } from "react";
+import { AdminPageTour } from "../_shared/AdminPageTour";
 import { ActiveSessionsList } from "./ActiveSessionsCard";
 import { ChangePasswordForm } from "./ChangePasswordForm";
 import { MfaCard } from "./MfaCard";
@@ -110,10 +112,33 @@ export default async function AdminSettingsPage() {
   const now = Date.now();
   const mfaOn = overview.mfa.method !== "none";
 
+  const tourSteps: DriveStep[] = [
+    {
+      element: "[data-tour=settings-account-summary]",
+      popover: {
+        title: t("Ringkasan akun"),
+        description: t(
+          "Username, role, email, login terakhir, dan status keamanan akun admin kamu ada di sini.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=settings-security-cards]",
+      popover: {
+        title: t("Keamanan akun"),
+        description: t(
+          "Ganti password, aktifkan MFA, lihat perangkat yang sedang login, dan cek riwayat aktivitas keamanan — semuanya di empat kartu ini.",
+        ),
+      },
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-6">
+      <AdminPageTour pageKey="admin-settings" steps={tourSteps} />
       <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">{t("Settings")}</h1>
 
+      <div data-tour="settings-account-summary">
       <Card
         icon={User}
         title={t("Account Summary")}
@@ -147,8 +172,9 @@ export default async function AdminSettingsPage() {
           </SummaryItem>
         </div>
       </Card>
+      </div>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2" data-tour="settings-security-cards">
         <Card
           icon={Lock}
           title={t("Change Password")}

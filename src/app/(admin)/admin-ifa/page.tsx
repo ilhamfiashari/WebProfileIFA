@@ -52,7 +52,9 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
+import type { DriveStep } from "driver.js";
 import Link from "next/link";
+import { AdminPageTour } from "./_shared/AdminPageTour";
 import { VisitorAnalytics } from "./VisitorAnalytics";
 import { activityDetail, activityTitle } from "./activity-logs/describe";
 
@@ -239,8 +241,48 @@ export default async function AdminDashboardPage() {
     (item) => item.status === "Menunggu",
   ).length;
 
+  const tourSteps: DriveStep[] = [
+    {
+      element: "[data-tour=admin-quick-actions]",
+      popover: {
+        title: t("Aksi cepat"),
+        description: t(
+          "Jalan pintas untuk tugas yang paling sering dilakukan — tulis artikel, kirim pengumuman, atau kelola mahasiswa.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=admin-perlu-perhatian]",
+      popover: {
+        title: t("Perlu Perhatian"),
+        description: t(
+          "Semua yang butuh tindakan kamu ada di sini: komentar yang perlu dimoderasi, laporan baru, sampai logbook yang menunggu validasi.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=admin-bimbingan-summary]",
+      popover: {
+        title: t("Ringkasan Bimbingan"),
+        description: t(
+          "Sekilas tentang jumlah mahasiswa bimbingan, jadwal minggu ini, dan siapa yang perlu di-follow-up.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=admin-ringkasan-konten]",
+      popover: {
+        title: t("Ringkasan Konten"),
+        description: t(
+          "Statistik pengunjung dan konten website — klik kartu mana pun untuk masuk ke halaman terkait.",
+        ),
+      },
+    },
+  ];
+
   return (
     <div className="flex min-w-0 max-w-full flex-col gap-6">
+      <AdminPageTour pageKey="admin-dashboard" steps={tourSteps} />
       <DashboardWelcomeHero
         name={adminUser?.username ?? t("Admin")}
         eyebrow={t("Panel Admin IFA")}
@@ -255,7 +297,7 @@ export default async function AdminDashboardPage() {
         locale={locale}
       />
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2" data-tour="admin-quick-actions">
         <div className="flex flex-wrap gap-2">
           <QuickAction icon={PenSquare} label={t("Tulis Artikel")} href="/admin-ifa/posts/new" />
           <QuickAction icon={Send} label={t("Kirim Pengumuman")} href="/admin-ifa/announcements" />
@@ -267,7 +309,7 @@ export default async function AdminDashboardPage() {
         </div>
       </div>
 
-      <div>
+      <div data-tour="admin-perlu-perhatian">
         <h2 className="mb-3 text-sm font-semibold text-gray-500 dark:text-gray-400">
           {t("Perlu Perhatian")}
         </h2>
@@ -317,7 +359,10 @@ export default async function AdminDashboardPage() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3 md:p-6">
+      <div
+        className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3 md:p-6"
+        data-tour="admin-bimbingan-summary"
+      >
         <div className="mb-4 flex items-center justify-between gap-2">
           <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">
             {t("Bimbingan")}
@@ -347,7 +392,7 @@ export default async function AdminDashboardPage() {
         </div>
       </div>
 
-      <div>
+      <div data-tour="admin-ringkasan-konten">
         <h2 className="mb-3 text-sm font-semibold text-gray-500 dark:text-gray-400">
           {t("Ringkasan Konten")}
         </h2>

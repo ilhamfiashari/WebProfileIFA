@@ -1,8 +1,10 @@
+import type { DriveStep } from "driver.js";
 import { getT } from "@/i18n/server";
 import { msg } from "@/i18n/translate";
 import { getCurrentUser } from "@/lib/userSession";
 import { getMyPlagiarismCheckHistory } from "@/utils/api";
 import { Info } from "lucide-react";
+import { PageTour } from "../_components/PageTour";
 import { type BapDocumentItem, DokumenBapManager } from "./DokumenBapManager";
 
 const INFO_ITEMS = [
@@ -39,8 +41,30 @@ export default async function DokumenBapPage() {
     downloadLabel: t("Unduh"),
   }));
 
+  const tourSteps: DriveStep[] = [
+    {
+      element: "[data-tour=dokumen-bap-manager]",
+      popover: {
+        title: t("Daftar Dokumen BAP"),
+        description: t(
+          "Cari, filter berdasarkan status, atau ubah tampilan daftar-grid, lalu unduh dokumen BAP mana pun dari sini.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=dokumen-bap-info]",
+      popover: {
+        title: t("Informasi"),
+        description: t(
+          "Dokumen BAP dibuat otomatis setiap kali kamu mengajukan cek plagiarisme — bukan sesuatu yang diunggah terpisah.",
+        ),
+      },
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-6">
+      <PageTour pageKey="dokumen-bap" steps={tourSteps} />
       <div>
         <h1 className="font-heading text-2xl text-foreground">{t("Dokumen BAP")}</h1>
         <p className="text-sm text-muted-foreground">
@@ -64,10 +88,15 @@ export default async function DokumenBapPage() {
             </a>
           </div>
         ) : (
-          <DokumenBapManager items={items} />
+          <div data-tour="dokumen-bap-manager">
+            <DokumenBapManager items={items} />
+          </div>
         )}
 
-        <div className="rounded-2xl border border-blue-200/60 bg-blue-50 p-5 dark:border-blue-900 dark:bg-blue-950/20">
+        <div
+          className="rounded-2xl border border-blue-200/60 bg-blue-50 p-5 dark:border-blue-900 dark:bg-blue-950/20"
+          data-tour="dokumen-bap-info"
+        >
           <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
             <Info className="h-4 w-4 text-blue-600 dark:text-blue-400" />
             {t("Informasi")}

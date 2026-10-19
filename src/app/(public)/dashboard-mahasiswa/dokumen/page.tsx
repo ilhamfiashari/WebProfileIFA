@@ -6,6 +6,8 @@ import {
   type MyThesisApprovalLetter,
   type ThesisApprovalLetterType,
 } from "@/utils/api";
+import type { DriveStep } from "driver.js";
+import { PageTour } from "../_components/PageTour";
 import { DocumentsManager } from "./DocumentsManager";
 import { UploadDocumentDialog } from "./UploadDocumentDialog";
 import { getT } from "@/i18n/server";
@@ -82,8 +84,48 @@ export default async function DokumenTugasAkhirPage() {
   const menungguCount = documents.filter((item) => item.status === "Menunggu").length;
   const perluRevisiCount = documents.filter((item) => item.status === "Perlu Revisi").length;
 
+  const tourSteps: DriveStep[] = [
+    {
+      element: "[data-tour=dokumen-upload]",
+      popover: {
+        title: t("Unggah dokumen baru"),
+        description: t(
+          "Tambahkan dokumen TA baru lewat link Google Drive, lalu pilih kategori bab yang sesuai.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=dokumen-manager]",
+      popover: {
+        title: t("Daftar dan riwayat dokumen"),
+        description: t(
+          "Filter dokumen per bab di sini, lalu klik salah satu baris untuk melihat detail dan riwayat revisinya di panel sebelah.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=dokumen-surat-persetujuan]",
+      popover: {
+        title: t("Surat Persetujuan Terbitan"),
+        description: t(
+          "Surat persetujuan proposal atau sidang yang sudah terbit bisa diunduh sebagai PDF dari sini.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=dokumen-ketentuan]",
+      popover: {
+        title: t("Ketentuan Dokumen TA"),
+        description: t(
+          "Baca dulu ketentuan ini sebelum mengunggah, supaya dokumen tidak perlu diajukan ulang.",
+        ),
+      },
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-6">
+      <PageTour pageKey="dokumen-ta" steps={tourSteps} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl text-foreground">{t("Dokumen Tugas Akhir")}</h1>
@@ -135,14 +177,19 @@ export default async function DokumenTugasAkhirPage() {
         />
       </div>
 
-      <div className="flex justify-end">
+      <div className="flex justify-end" data-tour="dokumen-upload">
         <UploadDocumentDialog />
       </div>
 
-      <DocumentsManager items={documents} />
+      <div data-tour="dokumen-manager">
+        <DocumentsManager items={documents} />
+      </div>
 
       {approvalLetters && approvalLetters.letters.length > 0 && (
-        <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+        <div
+          className="rounded-2xl border border-border bg-background p-5 shadow-sm"
+          data-tour="dokumen-surat-persetujuan"
+        >
           <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
             <FileSignature className="h-4 w-4 text-primary" />
             {t("Surat Persetujuan Terbitan")}
@@ -196,7 +243,10 @@ export default async function DokumenTugasAkhirPage() {
         </div>
       )}
 
-      <div className="rounded-2xl border border-blue-300/50 bg-blue-50 p-5 dark:border-blue-800 dark:bg-blue-950/20">
+      <div
+        className="rounded-2xl border border-blue-300/50 bg-blue-50 p-5 dark:border-blue-800 dark:bg-blue-950/20"
+        data-tour="dokumen-ketentuan"
+      >
         <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
           <Info className="h-4 w-4 text-blue-600 dark:text-blue-400" />
           {t("Ketentuan Dokumen TA")}

@@ -1,15 +1,18 @@
 "use client";
 import { LocaleSwitcher } from "@/app/(public)/_components/common/locale-switcher";
+import { useAdminTour } from "@/app/(admin)/admin-ifa/_shared/AdminTourContext";
 import { ThemeToggleButton } from "@/components/common/ThemeToggleButton";
 import { NotificationBells } from "@/components/header/NotificationBells";
 import UserDropdown from "@/components/header/UserDropdown";
 import { useSidebar } from "@/context/SidebarContext";
 import { useT } from "@/i18n/client";
+import { HelpCircle } from "lucide-react";
 import type React from "react";
 
 const AppHeader: React.FC<{ username: string }> = ({ username }) => {
   const t = useT();
   const { isMobileOpen, toggleSidebar, toggleMobileSidebar } = useSidebar();
+  const { startTour } = useAdminTour();
 
   const handleToggle = () => {
     if (window.innerWidth >= 1024) {
@@ -60,6 +63,15 @@ const AppHeader: React.FC<{ username: string }> = ({ username }) => {
           )}
         </button>
         <div className="flex items-center gap-4">
+          <button
+            type="button"
+            onClick={startTour}
+            className="flex h-10 w-10 items-center justify-center rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-100 dark:border-gray-800 dark:text-gray-400 dark:hover:bg-white/5 lg:h-11 lg:w-11"
+            aria-label={t("Panduan halaman ini")}
+            title={t("Panduan halaman ini")}
+          >
+            <HelpCircle className="h-4 w-4" />
+          </button>
           <NotificationBells />
           <LocaleSwitcher />
           <ThemeToggleButton />

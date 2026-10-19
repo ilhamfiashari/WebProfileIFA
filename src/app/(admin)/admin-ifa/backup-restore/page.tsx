@@ -1,8 +1,10 @@
 import { getT } from "@/i18n/server";
 import { getBackupSettings, listBackups } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
+import type { DriveStep } from "driver.js";
 import { Clock, Cloud, Database, Shield } from "lucide-react";
 import { redirect } from "next/navigation";
+import { AdminPageTour } from "../_shared/AdminPageTour";
 import { BackupList } from "./BackupList";
 import { BackupSettingsCards } from "./BackupSettingsCards";
 import { CreateBackupButton } from "./CreateBackupButton";
@@ -52,8 +54,44 @@ export default async function BackupRestorePage() {
       )
     : "—";
 
+  const tourSteps: DriveStep[] = [
+    {
+      element: "[data-tour=backup-buat]",
+      popover: {
+        title: t("Buat Backup"),
+        description: t("Buat cadangan database dan file aplikasi secara manual kapan saja dari sini."),
+      },
+    },
+    {
+      element: "[data-tour=backup-stat-cards]",
+      popover: {
+        title: t("Status backup"),
+        description: t(
+          "Lihat total backup yang ada, apakah backup otomatis aktif, berapa yang berhasil, dan kapan backup terakhir dibuat.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=backup-list]",
+      popover: {
+        title: t("Daftar Backup"),
+        description: t(
+          "Semua backup yang pernah dibuat ada di sini — unduh, atau pulihkan sistem dari salah satunya.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=backup-settings]",
+      popover: {
+        title: t("Pengaturan Backup"),
+        description: t("Atur jadwal backup otomatis dan kebijakan penyimpanannya di sini."),
+      },
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-6">
+      <AdminPageTour pageKey="admin-backup-restore" steps={tourSteps} />
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
@@ -68,10 +106,12 @@ export default async function BackupRestorePage() {
             </p>
           </div>
         </div>
-        <CreateBackupButton />
+        <div data-tour="backup-buat">
+          <CreateBackupButton />
+        </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-tour="backup-stat-cards">
         <StatCard icon={Database} label={t("Total Backup")} value={totalBackup} tone="brand" />
         <StatCard
           icon={Shield}
@@ -83,9 +123,13 @@ export default async function BackupRestorePage() {
         <StatCard icon={Clock} label={t("Backup Terakhir")} value={terakhir} tone="warning" />
       </div>
 
-      <BackupList initial={backups} />
+      <div data-tour="backup-list">
+        <BackupList initial={backups} />
+      </div>
 
-      <BackupSettingsCards initial={settings} backups={backups} />
+      <div data-tour="backup-settings">
+        <BackupSettingsCards initial={settings} backups={backups} />
+      </div>
     </div>
   );
 }

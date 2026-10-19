@@ -2,7 +2,7 @@
 
 import { useSidebar } from "@/context/SidebarContext";
 import { useT } from "@/i18n/client";
-import { ChevronDown, LogOut, Menu, X } from "lucide-react";
+import { ChevronDown, HelpCircle, LogOut, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { LocaleSwitcher } from "../../_components/common/locale-switcher";
@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "../../_components/ui/dropdown-menu";
 import { NotificationBell } from "./NotificationBell";
+import { useTour } from "./TourContext";
 
 type HeaderUser = { name: string; email: string; picture?: string };
 
@@ -31,6 +32,7 @@ function initials(name: string) {
 export function DashboardHeader({ user }: { user: HeaderUser }) {
   const t = useT();
   const { isMobileOpen, toggleSidebar, toggleMobileSidebar } = useSidebar();
+  const { startTour } = useTour();
   const [loggingOut, setLoggingOut] = useState(false);
 
   const handleMenuToggle = () => {
@@ -65,6 +67,15 @@ export function DashboardHeader({ user }: { user: HeaderUser }) {
         {isMobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
       </button>
       <div className="flex items-center gap-2 sm:gap-3">
+        <button
+          type="button"
+          onClick={startTour}
+          className="flex h-10 w-10 items-center justify-center rounded-lg border border-border text-foreground transition-colors hover:bg-accent"
+          aria-label={t("Panduan halaman ini")}
+          title={t("Panduan halaman ini")}
+        >
+          <HelpCircle className="h-4 w-4" />
+        </button>
         <NotificationBell />
         <LocaleSwitcher />
         <ModeToggle />

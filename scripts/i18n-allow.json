@@ -1,4 +1,6 @@
 [
+  "useTour must be used within a TourProvider",
+  "useAdminTour must be used within an AdminTourProvider",
   "Monitoring",
   "Bimbingan IFA",
   "Monitoring Bimbingan IFA",

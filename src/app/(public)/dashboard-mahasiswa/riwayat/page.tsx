@@ -19,6 +19,8 @@ import {
   getMyThesisProfile,
   getMyThesisProgress,
 } from "@/utils/api";
+import type { DriveStep } from "driver.js";
+import { PageTour } from "../_components/PageTour";
 import { DokumenList } from "./DokumenList";
 import { LogbookSubmitDialog } from "./LogbookSubmitDialog";
 import { ThesisProgressForm } from "./ThesisProgressForm";
@@ -137,8 +139,57 @@ export default async function RiwayatBimbinganPage() {
 
   const latestProgress = [...progress].sort((a, b) => b.date.localeCompare(a.date))[0];
 
+  const tourSteps: DriveStep[] = [
+    {
+      element: "[data-tour=riwayat-late-fill-warning]",
+      popover: {
+        title: t("Batas waktu pengisian"),
+        description: t(
+          "Ingat aturan 1 jam ini — lewat batas waktu, jadwal otomatis dibatalkan dan tidak bisa diisi lagi.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=riwayat-catat-progress]",
+      popover: {
+        title: t("Catat progress baru"),
+        description: t(
+          "Setelah bimbingan selesai, catat progres dan unggah dokumennya di sini — ini yang nanti masuk ke riwayat dan progress TA kamu.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=riwayat-submit-logbook]",
+      popover: {
+        title: t("Ajukan Logbook"),
+        description: t(
+          "Kalau sesi yang sudah tercatat sudah cukup, ajukan sebagai logbook resmi untuk direview dosen pembimbing.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=riwayat-daftar]",
+      popover: {
+        title: t("Daftar riwayat bimbingan"),
+        description: t(
+          "Semua sesi yang pernah kamu catat tampil di sini, lengkap dengan status dan catatan dari dosen.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=riwayat-ringkasan-progress]",
+      popover: {
+        title: t("Ringkasan Progress"),
+        description: t(
+          "Persentase ini dihitung otomatis dari riwayat bimbingan dan dokumen yang sudah kamu kumpulkan.",
+        ),
+      },
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-6">
+      <PageTour pageKey="riwayat-bimbingan" steps={tourSteps} />
       <div>
         <h1 className="font-heading text-2xl text-foreground">{t("Riwayat Bimbingan")}</h1>
         <p className="text-sm text-muted-foreground">
@@ -184,7 +235,10 @@ export default async function RiwayatBimbinganPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
         <div className="flex flex-col gap-6">
-          <div className="flex gap-3 rounded-xl border border-amber-300/50 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+          <div
+            className="flex gap-3 rounded-xl border border-amber-300/50 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100"
+            data-tour="riwayat-late-fill-warning"
+          >
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <p>
               {t("Isi riwayat bimbingan paling lambat")}{" "}
@@ -213,22 +267,26 @@ export default async function RiwayatBimbinganPage() {
             </div>
           ))}
 
-          <div id="catat-progress" className="scroll-mt-24">
+          <div id="catat-progress" className="scroll-mt-24" data-tour="riwayat-catat-progress">
             <ThesisProgressForm availableBookings={availableBookings} />
           </div>
 
           <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <h2 className="font-heading text-lg text-foreground">{t("Riwayat")}</h2>
-              <LogbookSubmitDialog
-                summary={logbooks}
-                profile={profile}
-                progress={progress}
-                bookedDates={bookings.map((booking) => booking.date)}
-                plagiarism={plagiarism}
-              />
+              <div data-tour="riwayat-submit-logbook">
+                <LogbookSubmitDialog
+                  summary={logbooks}
+                  profile={profile}
+                  progress={progress}
+                  bookedDates={bookings.map((booking) => booking.date)}
+                  plagiarism={plagiarism}
+                />
+              </div>
             </div>
-            <ThesisProgressList items={progress} bookedDates={bookedDates} revisions={revisions} />
+            <div data-tour="riwayat-daftar">
+              <ThesisProgressList items={progress} bookedDates={bookedDates} revisions={revisions} />
+            </div>
           </div>
 
           <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
@@ -249,7 +307,10 @@ export default async function RiwayatBimbinganPage() {
         </div>
 
         <div className="flex flex-col gap-6">
-          <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+          <div
+            className="rounded-2xl border border-border bg-background p-5 shadow-sm"
+            data-tour="riwayat-ringkasan-progress"
+          >
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-foreground">{t("Ringkasan Progress")}</h2>
             </div>

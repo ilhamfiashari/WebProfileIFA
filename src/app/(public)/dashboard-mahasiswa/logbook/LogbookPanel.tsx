@@ -28,9 +28,11 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
+import type { DriveStep } from "driver.js";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { PageTour } from "../_components/PageTour";
 
 const APPROVAL_LETTER_META: Record<
   ThesisApprovalLetterType,
@@ -256,8 +258,57 @@ export function LogbookPanel({
     }
   };
 
+  const tourSteps: DriveStep[] = [
+    {
+      element: "[data-tour=logbook-flow]",
+      popover: {
+        title: t("Alur logbook"),
+        description: t(
+          "4 tahap logbook: catatan bimbingan terkumpul, kamu ajukan ke dosen, dosen me-review, lalu PDF-nya terbit.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=logbook-checklist]",
+      popover: {
+        title: t("Checklist Validasi Logbook"),
+        description: t(
+          "Semua syarat di sini harus bertanda centang sebelum kamu bisa mengajukan logbook.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=logbook-submit]",
+      popover: {
+        title: t("Ajukan Logbook ke Dosen"),
+        description: t(
+          "Setelah semua syarat terpenuhi, ajukan logbook dari sini. Logbook yang sudah diajukan tidak bisa diedit sampai selesai direview.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=logbook-approval-letters]",
+      popover: {
+        title: t("Dokumen Persetujuan"),
+        description: t(
+          "Kalau sudah memenuhi syarat, buat surat persetujuan proposal atau sidang akhir langsung dari sini.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=logbook-riwayat]",
+      popover: {
+        title: t("Riwayat Pengajuan"),
+        description: t(
+          "Semua pengajuan logbook yang pernah kamu kirim tercatat di sini, termasuk link unduh PDF setelah disetujui.",
+        ),
+      },
+    },
+  ];
+
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 pb-6">
+      <PageTour pageKey="logbook-bimbingan" steps={tourSteps} />
       <section className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground">
@@ -295,7 +346,10 @@ export function LogbookPanel({
         </div>
       </section>
 
-      <section className="rounded-xl border border-border bg-background px-4 py-4 shadow-sm sm:px-8">
+      <section
+        className="rounded-xl border border-border bg-background px-4 py-4 shadow-sm sm:px-8"
+        data-tour="logbook-flow"
+      >
         <div className="grid grid-cols-2 gap-x-3 gap-y-5 pb-1 sm:grid-cols-4 sm:gap-x-2">
           <FlowStep
             number={1}
@@ -362,7 +416,10 @@ export function LogbookPanel({
             </div>
           </dl>
         </div>
-        <div className="rounded-xl border border-border bg-background p-4 shadow-sm">
+        <div
+          className="rounded-xl border border-border bg-background p-4 shadow-sm"
+          data-tour="logbook-checklist"
+        >
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <ClipboardCheck className="h-5 w-5" />
@@ -406,7 +463,10 @@ export function LogbookPanel({
       </section>
 
       {approvalLetters && (
-        <section className="rounded-xl border border-border bg-background p-4 shadow-sm">
+        <section
+          className="rounded-xl border border-border bg-background p-4 shadow-sm"
+          data-tour="logbook-approval-letters"
+        >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex items-center gap-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -476,7 +536,7 @@ export function LogbookPanel({
             />
             {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
           </div>
-          <div>
+          <div data-tour="logbook-submit">
             <button
               type="button"
               onClick={submit}
@@ -502,7 +562,10 @@ export function LogbookPanel({
         </div>
       </section>
 
-      <section className="rounded-xl border border-border bg-background p-4 shadow-sm">
+      <section
+        className="rounded-xl border border-border bg-background p-4 shadow-sm"
+        data-tour="logbook-riwayat"
+      >
         <div className="flex items-center gap-3">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <Clock3 className="h-5 w-5" />

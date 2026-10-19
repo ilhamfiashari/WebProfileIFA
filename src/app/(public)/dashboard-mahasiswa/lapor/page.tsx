@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import { getCurrentUser } from "@/lib/userSession";
 import { getMyFeedbackReports } from "@/utils/api";
+import type { DriveStep } from "driver.js";
+import { PageTour } from "../_components/PageTour";
 import { FeedbackHistoryTable } from "./FeedbackHistoryTable";
 import { LaporForm } from "./LaporForm";
 import { getT } from "@/i18n/server";
@@ -60,8 +62,46 @@ export default async function LaporPage() {
   const ditinjauCount = history.filter((item) => item.status === "Ditinjau").length;
   const baruCount = history.filter((item) => item.status === "Baru").length;
 
+  const tourSteps: DriveStep[] = [
+    {
+      element: "[data-tour=lapor-form]",
+      popover: {
+        title: t("Buat Laporan Baru"),
+        description: t(
+          "Sampaikan saran, masukan, atau laporkan bug lewat form ini — bisa dilampiri screenshot juga.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=lapor-riwayat]",
+      popover: {
+        title: t("Riwayat Laporan"),
+        description: t(
+          "Lihat status semua laporan yang pernah kamu kirim, dan buka salah satunya untuk membaca balasan admin.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=lapor-informasi]",
+      popover: {
+        title: t("Informasi Penting"),
+        description: t(
+          "Beberapa hal yang perlu diperhatikan sebelum mengirim laporan, termasuk soal data sensitif.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=lapor-bantuan-cepat]",
+      popover: {
+        title: t("Butuh Bantuan Cepat?"),
+        description: t("Untuk kendala yang mendesak, kamu bisa langsung menghubungi admin lewat email."),
+      },
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-6">
+      <PageTour pageKey="lapor" steps={tourSteps} />
       <div>
         <h1 className="font-heading text-2xl text-foreground">{t("Lapor Saran dan Bug")}</h1>
         <p className="text-sm text-muted-foreground">
@@ -104,7 +144,7 @@ export default async function LaporPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
         <div className="flex flex-col gap-6">
-          <div>
+          <div data-tour="lapor-form">
             <h2 className="mb-1 font-heading text-lg text-foreground">{t("Buat Laporan Baru")}</h2>
             <p className="mb-3 text-sm text-muted-foreground">
               {t("Sampaikan saran, masukan, atau laporkan bug/kendala yang kamu temui.")}
@@ -112,7 +152,10 @@ export default async function LaporPage() {
             <LaporForm />
           </div>
 
-          <div className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+          <div
+            className="rounded-2xl border border-border bg-background p-5 shadow-sm"
+            data-tour="lapor-riwayat"
+          >
             <h2 className="flex items-center gap-2 font-heading text-lg text-foreground">
               <Clock className="h-4 w-4 text-primary" />
               {t("Riwayat Laporan")}
@@ -122,7 +165,10 @@ export default async function LaporPage() {
         </div>
 
         <div className="flex flex-col gap-6">
-          <div className="rounded-2xl border border-blue-300/50 bg-blue-50 p-5 dark:border-blue-800 dark:bg-blue-950/20">
+          <div
+            className="rounded-2xl border border-blue-300/50 bg-blue-50 p-5 dark:border-blue-800 dark:bg-blue-950/20"
+            data-tour="lapor-informasi"
+          >
             <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
               <Info className="h-4 w-4 text-blue-600 dark:text-blue-400" />
               {t("Informasi Penting")}
@@ -137,7 +183,10 @@ export default async function LaporPage() {
             </ul>
           </div>
 
-          <div className="rounded-2xl border border-emerald-300/50 bg-emerald-50 p-5 dark:border-emerald-800 dark:bg-emerald-950/20">
+          <div
+            className="rounded-2xl border border-emerald-300/50 bg-emerald-50 p-5 dark:border-emerald-800 dark:bg-emerald-950/20"
+            data-tour="lapor-bantuan-cepat"
+          >
             <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground">
               <Headphones className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               {t("Butuh Bantuan Cepat?")}
