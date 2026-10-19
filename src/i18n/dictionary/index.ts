@@ -26,6 +26,7 @@ import { PUBLIC_EN } from "./public";
 import { RIWAYAT } from "./riwayat";
 import { SECURITY } from "./security";
 import { SHELL } from "./shell";
+import { UNUSUAL_LOGIN } from "./unusual-login";
 
 // One flat map (Indonesian source sentence -> English). Split by screen so each
 // file stays reviewable; scripts/check-i18n.mjs verifies coverage.
@@ -58,6 +59,7 @@ export const EN: Record<string, string> = {
   ...ADMIN_UI_EN,
   ...ERRORS,
   ...POST_FORM,
+  ...UNUSUAL_LOGIN,
 };
 
 // Public site: English source sentences -> Indonesian.

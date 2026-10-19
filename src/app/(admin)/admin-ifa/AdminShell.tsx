@@ -5,6 +5,7 @@ import AppHeader from "@/layout/AppHeader";
 import AppSidebar from "@/layout/AppSidebar";
 import Backdrop from "@/layout/Backdrop";
 import type { ReactNode } from "react";
+import { UnusualLoginWatcher } from "../_components/UnusualLoginWatcher";
 
 export function AdminShell({
   username,
@@ -25,6 +26,7 @@ export function AdminShell({
 
   return (
     <div className="min-h-screen w-full bg-gray-50 dark:bg-gray-900 xl:flex">
+      <UnusualLoginWatcher />
       <AppSidebar logoUrl={logoUrl} />
       <Backdrop />
       <div

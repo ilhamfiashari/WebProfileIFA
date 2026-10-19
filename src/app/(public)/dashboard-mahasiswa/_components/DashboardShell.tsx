@@ -4,6 +4,7 @@ import { SidebarProvider, useSidebar } from "@/context/SidebarContext";
 import Backdrop from "@/layout/Backdrop";
 import { DashboardHeader } from "./DashboardHeader";
 import { DashboardSidebar } from "./DashboardSidebar";
+import { UnusualLoginWatcher } from "./UnusualLoginWatcher";
 
 type ShellUser = { name: string; email: string; picture?: string };
 
@@ -18,6 +19,7 @@ function ShellBody({ user, children }: { user: ShellUser; children: React.ReactN
 
   return (
     <div className="min-h-screen w-full bg-muted/30">
+      <UnusualLoginWatcher />
       <DashboardSidebar />
       <Backdrop />
       <div className={`min-w-0 transition-all duration-300 ease-in-out ${mainContentMargin}`}>
