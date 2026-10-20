@@ -41,8 +41,11 @@
 
 .intro,
 .artwork,
-.channelSection,
-.mobileTerminal { position: relative; z-index: 1; }
+.channelSection { position: relative; z-index: 1; }
+/* Only meant for narrow viewports — the @media (max-width: 640px) block
+   below switches it to display: block. Without this, it rendered on every
+   viewport and overlapped the desktop .screen terminal panel. */
+.mobileTerminal { display: none; position: relative; z-index: 1; }
 
 .intro {
   z-index: 1;
