@@ -10,7 +10,8 @@ const csp = [
   // Google's own avatar CDN, for OAuth profile photos (student/admin login).
   "img-src 'self' data: https://lh3.googleusercontent.com",
   "font-src 'self' data:",
-  "connect-src 'self'",
+  // Reverse geocoding runs in the browser only after geolocation permission.
+  "connect-src 'self' https://api.bigdatacloud.net",
   // Public pages embed Google Calendar, the office location from Google Maps,
   // and YouTube videos inserted through the blog post editor. 'self' is for
   // the admin Perwalian chatbot's own PDF preview modal, which iframes one

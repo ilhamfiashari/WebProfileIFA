@@ -1387,8 +1387,7 @@
   .mapNetwork path, .mapNetwork circle, .cameraHead, .accessPointLeds i, .broadcastOrbit, .broadcastPacket, .broadcastSignal { animation: none; }
 }
 
-/* Return the monitor to a compact, typed command broadcast. The fifth channel
-   keeps its full interactive terminal as a separate layer. */
+/* Keep the command broadcast compact; the final channel adds an interactive terminal. */
 .broadcastSurface { gap: 2.5%; padding: 3% 4.5%; }
 .broadcastTop, .broadcastFooter { font-size: clamp(6px, .58vw, 9px); }
 .broadcastHeading {
@@ -1585,15 +1584,75 @@
 .powerButton, .indicatorButton { left: 63.8%; }
 .keyboardRgb { left: 34.4%; width: 32.1%; }
 .camera { top: 83.8%; left: 9.8%; width: 5.9%; }
-.cameraContact { right: 11%; bottom: -2%; left: 10%; height: 6%; opacity: .42; filter: blur(1.5px); }
+.cameraContact {
+  right: -2%;
+  bottom: 4%;
+  left: -2%;
+  height: 12%;
+  background: radial-gradient(ellipse at 52% 52%, rgb(7 20 34 / 61%) 0 26%, rgb(7 20 34 / 24%) 49%, transparent 75%);
+  opacity: .72;
+  filter: blur(.12cqw);
+  transform: translateX(-7%);
+}
 .deskClock { top: 74%; left: 67.3%; width: 11.8%; }
+.clockContact {
+  position: absolute;
+  z-index: 4;
+  top: 94.7%;
+  left: 68.4%;
+  width: 9.5%;
+  height: 3%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 43%, rgb(11 21 30 / 61%) 0 18%, rgb(11 21 30 / 27%) 43%, transparent 76%);
+  filter: blur(.18cqw);
+  pointer-events: none;
+}
+.hero[data-night="true"] .cameraContact { opacity: .88; }
+.hero[data-night="true"] .clockContact { background: radial-gradient(ellipse at 50% 43%, rgb(2 8 19 / 72%) 0 22%, rgb(2 8 19 / 35%) 48%, transparent 79%); }
 .panelMenu { left: 61.6%; width: 5.3%; }
+.channelSection {
+  padding-top: 20px;
+  padding-bottom: 23px;
+  border-top: 1px solid hsl(var(--primary) / 16%);
+  background: linear-gradient(180deg, hsl(var(--primary) / 5%), transparent 72%);
+}
+.channelHeader > span { color: hsl(var(--foreground) / 74%); font-size: 11px; letter-spacing: .14em; }
+.headerLine { width: 31px; background: linear-gradient(90deg, #35cef0, #527bff); box-shadow: 0 0 9px rgb(53 206 240 / 37%); }
+.channelList { gap: 10px; margin-top: 15px; }
 .channelCard, .cardIcon { border-radius: 0; }
-.channelCard { box-shadow: none; transition: border-color 180ms ease, background-color 180ms ease; }
-.channelCard:hover { transform: none; border-color: hsl(var(--foreground) / 45%); box-shadow: none; }
-.channelCardActive { background: hsl(var(--muted)); box-shadow: none; }
+.channelCard {
+  min-height: 101px;
+  padding: 12px;
+  border-color: hsl(var(--border) / 85%);
+  background: linear-gradient(145deg, hsl(var(--card) / 94%), hsl(var(--primary) / 4%));
+  box-shadow: inset 0 1px hsl(var(--foreground) / 5%);
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+.channelCard::before { position: absolute; top: 0; left: 0; width: 12px; height: 12px; border-top: 2px solid rgb(53 206 240 / 48%); border-left: 2px solid rgb(53 206 240 / 48%); content: ""; }
+.channelCard:hover { transform: none; border-color: hsl(var(--primary) / 65%); box-shadow: inset 0 1px hsl(var(--primary) / 17%), 0 5px 16px hsl(var(--primary) / 7%); }
+.channelCardActive { border-color: #35b8dd; background: linear-gradient(135deg, hsl(var(--primary) / 13%), hsl(var(--card) / 95%) 72%); box-shadow: inset 3px 0 #35c9e8, inset 0 1px rgb(53 206 240 / 27%); }
+.channelCardActive::before { border-color: #6beaff; }
+.channelCardActive::after { display: block; left: 3px; right: 0; height: 2px; border-radius: 0; background: linear-gradient(90deg, #46e1f7, #5982ff); }
+.cardIcon { border: 1px solid hsl(var(--primary) / 16%); }
+.cardArrow { transition: transform 180ms ease, color 180ms ease; }
+.channelCard:hover .cardArrow, .channelCardActive .cardArrow { transform: translateX(2px); color: hsl(var(--primary)); }
 @media (min-width: 1000px) {
   .channelList { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
+}
+@media (max-width: 900px) {
+  .channelSection { padding-top: 17px; padding-bottom: 24px; }
+  .channelCard { min-height: 91px; }
+}
+@media (max-width: 640px) {
+  .channelHeader { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .channelHeader > span { gap: 8px; font-size: 10px; letter-spacing: .08em; white-space: nowrap; }
+  .channelHeader .headerLine { width: 22px; flex: none; }
+  .channelHeader .pager { justify-self: end; }
+  .channelCard { min-height: 80px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .channelCardActive::after { animation: none; }
+  .cardArrow { transition: none; }
 }
 
 /* The image contains only four printed pilot marks. The six/seven-channel
@@ -1696,8 +1755,52 @@
 .broadcastSurface, .screen > .consoleSurface { animation: channelReveal 360ms cubic-bezier(.22, 1, .36, 1) both; }
 @keyframes panelLedOn { from { opacity: .3; } to { opacity: 1; } }
 @keyframes channelReveal { from { opacity: .32; transform: translateY(2%); } to { opacity: 1; transform: none; } }
+.bootOverlay {
+  position: absolute;
+  z-index: 12;
+  inset: 0;
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  justify-content: center;
+  gap: .34em;
+  overflow: hidden;
+  padding: 8% 9%;
+  color: #e7f6ff;
+  background: radial-gradient(ellipse at 50% 48%, #14345f, #071b39 76%);
+  font: 650 clamp(5px, .68vw, 10px)/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .015em;
+  pointer-events: none;
+  animation: bootOverlayFade 1800ms ease-in forwards;
+}
+.bootOverlay::before {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(to bottom, transparent 0 3px, rgb(121 195 248 / 16%) 3px 4px);
+  content: "";
+  pointer-events: none;
+}
+.bootOverlay::after {
+  position: absolute;
+  inset: -28% 0 auto;
+  height: 28%;
+  background: linear-gradient(transparent, rgb(174 217 255 / 32%) 70%, transparent);
+  content: "";
+  pointer-events: none;
+  animation: bootSweep 1050ms cubic-bezier(.35, 0, .75, 1) both;
+}
+.bootOverlay > span { position: relative; z-index: 1; display: block; overflow: hidden; white-space: nowrap; }
+.bootIdentity { color: #85b3d4; font-size: .86em; letter-spacing: .11em; animation: bootLine 220ms steps(18, end) 40ms both; }
+.bootCommand { animation: bootLine 260ms steps(20, end) 160ms both; }
+.bootCheck { animation: bootLine 270ms steps(24, end) 380ms both; }
+.bootCheck + .bootCheck { animation-delay: 650ms; }
+.bootChannel { margin-top: .55em; color: #7bdaf7; font-size: .85em; text-overflow: ellipsis; animation: bootLine 260ms steps(22, end) 850ms both; }
+@keyframes bootLine { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0); } }
+@keyframes bootSweep { from { transform: translateY(0); } to { transform: translateY(620%); } }
+@keyframes bootOverlayFade { 0%, 78% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) {
   .panelMenu .panelMenuActive > span, .broadcastSurface, .screen > .consoleSurface { animation: none; }
+  .bootOverlay { display: none; }
 }
 
 /* The scene keeps its full objects; only a narrow outer strip is softened. */

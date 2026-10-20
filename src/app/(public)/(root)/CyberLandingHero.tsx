@@ -20,6 +20,7 @@ import { type FormEvent, type PointerEvent as ReactPointerEvent, useEffect, useR
 import { useTheme } from "../_components/common/theme-provider";
 
 import styles from "./CyberLandingHero.module.css";
+import { useWindowWeather, WeatherWindow, WeatherWindowStatus } from "./WeatherWindow";
 
 type ChannelId = "cyber" | "software" | "network" | "crypto" | "research" | "insights" | "terminal";
 type Channel = {
@@ -48,6 +49,38 @@ const publicMenuPaths = [
 // public menu pages can be resolved and passed to the router.
 const publicLinkFile = (path: string) => path === "/" ? "home" : path.slice(1);
 
+function formatPublicLinks(paths: readonly string[], heading: string) {
+  const names = paths.map(publicLinkFile);
+  const rows: string[] = [];
+  let row = "";
+  for (const name of names) {
+    const next = row ? `${row}  ${name}` : name;
+    if (next.length > 29 && row) {
+      rows.push(row);
+      row = name;
+    } else {
+      row = next;
+    }
+  }
+  if (row) rows.push(row);
+  return [heading, ...rows];
+}
+
+const MAX_TERMINAL_INPUT = 96;
+const MAX_DEMO_CODE_LENGTH = 512;
+const terminalCommands = new Set(["help", "ls", "pwd", "cd", "clear", "video", "back", "code", "scan", "audit", "hash"]);
+
+// This is a presentation-only command prompt: no shell, file-system, or API
+// execution. Reject shell operators and URLs, then resolve only exact commands
+// and explicitly allowed public menu paths below.
+function normalizeTerminalInput(value: string) {
+  return value.replace(/[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, " ").slice(0, MAX_TERMINAL_INPUT);
+}
+
+function hasBlockedTerminalSyntax(value: string) {
+  return /[;&|`$<>\\]|https?:\/\//i.test(value);
+}
+
 // Registered to the blue cable in the complete-edge 1672 × 941 photo.
 const dataCablePath = "M 451 805 C 481 801 493 785 490 770 C 487 754 470 743 447 739 C 411 733 379 725 349 727 C 413 731 492 740 559 720";
 
@@ -62,6 +95,28 @@ const terminalSessions: Record<ChannelId, string[]> = {
   insights: ["$ ls notes/", "security-by-design.md", "network-observability.md", "$ cat notes/README.md", "ideas · research · teaching"],
   terminal: ["$ help", "ls /link", "cd /link courses", "scan · audit · hash · code", "ready for input_"],
 };
+
+const bootChecks: Record<ChannelId, [string, string]> = {
+  cyber: ["firewall online", "threat feed ready"],
+  software: ["source audit ready", "dependencies clean"],
+  network: ["route table ready", "link encrypted"],
+  crypto: ["SHA-256 ready", "keys verified"],
+  research: ["research lab ready", "tests passing"],
+  insights: ["archive indexed", "notes verified"],
+  terminal: ["secure shell ready", "local demo only"],
+};
+
+function ChannelBoot({ active, index }: { active: Channel; index: number }) {
+  return (
+    <div className={styles.bootOverlay} data-boot-channel={active.id} key={active.id} aria-hidden="true">
+      <span className={styles.bootIdentity}>IFA / SECURE SHELL</span>
+      <span className={styles.bootCommand}>$ boot --defensive</span>
+      <span className={styles.bootCheck}>[ok] {bootChecks[active.id][0]}</span>
+      <span className={styles.bootCheck}>[ok] {bootChecks[active.id][1]}</span>
+      <span className={styles.bootChannel}>CH {String(index + 1).padStart(2, "0")} / {active.title}</span>
+    </div>
+  );
+}
 
 function ConsoleSurface({
   active, available, index, locale, publicPaths, navigate, onExit, compact = false,
@@ -81,7 +136,7 @@ function ConsoleSurface({
   const [input, setInput] = useState("");
   const [lines, setLines] = useState<string[]>([
     locale === "id" ? "IFA SECURE LAB  /  DEMO LOKAL" : "IFA SECURE LAB  /  LOCAL DEMO",
-    locale === "id" ? "Ketik ls /link lalu cd /link <file>" : "Type ls /link then cd /link <file>",
+    locale === "id" ? "Ketik ls, lalu cd /courses" : "Type ls, then cd /courses",
   ]);
   const [code, setCode] = useState("const minLength = 12;\nconst secure = password.length >= minLength && mfa;");
   const [codeResult, setCodeResult] = useState("");
@@ -91,51 +146,54 @@ function ConsoleSurface({
 
   const runCommand = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const raw = input.trim().slice(0, 96);
+    // A copied shell prompt such as "$ ls" is notation, not a command.
+    const raw = normalizeTerminalInput(input).trim().replace(/^\$\s+/, "");
     setInput("");
     if (!raw) return;
-    const [command, ...args] = raw.split(/\s+/);
+    if (hasBlockedTerminalSyntax(raw)) {
+      setLines((current) => [...current, `$ ${raw}`, locale === "id" ? "Ditolak: terminal demo hanya menjalankan simulasi lokal." : "Denied: this demo terminal only runs local simulations."].slice(-80));
+      return;
+    }
+    const [typedCommand, ...args] = raw.split(/\s+/);
+    const command = typedCommand.toLowerCase();
     const target = args.join(" ");
+    if (!terminalCommands.has(command)) {
+      setLines((current) => [...current, `$ ${raw}`, locale === "id" ? "Perintah tidak diizinkan. Ketik help." : "Command is not allowed. Type help."].slice(-80));
+      return;
+    }
     if (command === "clear") { setLines([]); return; }
     if (command === "video" || command === "back") { onExit(); return; }
     if (command === "code") { setMode("code"); return; }
     if (command === "cd") {
       if (!target) {
-        setLines((current) => [...current, `$ ${raw}`, locale === "id" ? "Pakai: cd /link <file>" : "Usage: cd /link <file>"].slice(-80));
+        setLines((current) => [...current, `$ ${raw}`, locale === "id" ? "Pakai: cd /courses atau cd /link/courses" : "Usage: cd /courses or cd /link/courses"].slice(-80));
         return;
       }
       const linkTarget = target.replace(/^\/?link(?:\/|\s+|$)/i, "").trim();
       const isLinkCommand = /^\/?link(?:\/|\s+|$)/i.test(target);
       const requestedPath = (isLinkCommand ? linkTarget : target).replace(/^\/+|\/+$/g, "").toLowerCase();
       if (isLinkCommand && !requestedPath) {
-        setLines((current) => [...current, `$ ${raw}`, ...publicPaths.map((path) => `/link/${publicLinkFile(path)}`), ...available.map((channel) => `/link/${channelPaths[channel.id]}`)].slice(-80));
+        setLines((current) => [...current, `$ ${raw}`, ...formatPublicLinks(publicPaths, locale === "id" ? "/link/ · menu publik" : "/link/ · public menu")].slice(-80));
         return;
       }
-      const page = publicPaths.find((path) => requestedPath === publicLinkFile(path) || requestedPath === path.slice(1));
+      const page = publicPaths.find((path) => requestedPath === publicLinkFile(path) || requestedPath === path.slice(1) || (requestedPath === ".." && path === "/"));
       if (page) {
         setLines((current) => [...current, `$ ${raw}`, `${locale === "id" ? "Membuka halaman" : "Opening page"} ${page}...`].slice(-80));
         router.push(page);
         return;
       }
-      const slug = requestedPath;
-      const match = available.find((channel) => channelPaths[channel.id] === slug)?.id;
-      if (match) {
-        setLines((current) => [...current, `$ ${raw}`, `${locale === "id" ? "Membuka kanal" : "Opening channel"} ${slug}...`].slice(-80));
-        navigate(match);
-      } else {
-        setLines((current) => [...current, `$ ${raw}`, locale === "id" ? "Tautan tidak ditemukan. Ketik ls /link" : "Link not found. Type ls /link"].slice(-80));
-      }
+      setLines((current) => [...current, `$ ${raw}`, locale === "id" ? "Bukan menu publik. Ketik ls /link" : "Not a public menu link. Type ls /link"].slice(-80));
       return;
     }
     let output: string[];
     switch (command) {
-      case "help": output = ["help · ls [/] · ls /link · pwd", "cd /link <file> · cd /link/<file>", "scan · audit · hash <teks> · code · video"]; break;
-      case "ls": output = target === "/link" || target === "link"
-        ? [...publicPaths.map((path) => `/link/${publicLinkFile(path)}`), ...available.map((channel) => `/link/${channelPaths[channel.id]}`)]
-        : target && target !== "/"
-          ? [locale === "id" ? "Pakai: ls atau ls /link" : "Usage: ls or ls /link"]
-          : [locale === "id" ? "TAUTAN MENU PUBLIK" : "PUBLIC MENU LINKS", ...publicPaths]; break;
-      case "pwd": output = [`/link/${channelPaths[active.id]}`]; break;
+      case "help": output = ["ls · ls /link · cd /courses", "cd /link/courses · cd .. · pwd", "scan · audit · hash <teks> · code · video", locale === "id" ? "Hanya tautan menu publik yang bisa dibuka." : "Only public menu links can be opened."]; break;
+      case "ls": output = target === "/link" || target === "link" || target === "/link/"
+        ? formatPublicLinks(publicPaths, locale === "id" ? "/link/ · menu publik" : "/link/ · public menu")
+        : !target || target === "/" || target === "."
+          ? formatPublicLinks(publicPaths, locale === "id" ? "MENU PUBLIK" : "PUBLIC MENU")
+          : [locale === "id" ? "Pakai: ls atau ls /link" : "Usage: ls or ls /link"]; break;
+      case "pwd": output = ["/link/"]; break;
       case "scan": output = ["DEMO 192.0.2.10", locale === "id" ? "443/tcp open · TLS aktif" : "443/tcp open · TLS active", locale === "id" ? "Tidak ada pemindaian jaringan nyata." : "No real network scan performed."]; break;
       case "audit": output = [locale === "id" ? "SIMULASI: MFA aktif" : "DEMO: MFA enabled", locale === "id" ? "HTTPS aktif · 0 temuan kritis" : "HTTPS active · 0 critical findings"]; break;
       case "hash": {
@@ -187,14 +245,14 @@ function ConsoleSurface({
           <form className={styles.consolePrompt} onSubmit={runCommand}>
             <label htmlFor={`hero-command-${compact ? "mobile" : "desktop"}`} className={styles.srOnly}>{locale === "id" ? "Perintah terminal demo" : "Demo terminal command"}</label>
             <span aria-hidden="true">$</span>
-            <input id={`hero-command-${compact ? "mobile" : "desktop"}`} autoComplete="off" spellCheck={false} value={input} onChange={(event) => setInput(event.target.value)} placeholder="help  /  cd /link" />
+            <input id={`hero-command-${compact ? "mobile" : "desktop"}`} autoComplete="off" autoCapitalize="none" maxLength={MAX_TERMINAL_INPUT} spellCheck={false} value={input} onChange={(event) => setInput(normalizeTerminalInput(event.target.value))} placeholder="ls  /  cd /courses" />
             <button type="submit" aria-label={locale === "id" ? "Jalankan perintah" : "Run command"}><ArrowRight aria-hidden="true" /></button>
           </form>
         </div>
       ) : (
         <div className={styles.codePractice} role="tabpanel">
           <label htmlFor={`hero-code-${compact ? "mobile" : "desktop"}`} className={styles.srOnly}>{locale === "id" ? "Ubah kode aturan keamanan" : "Edit security rule code"}</label>
-          <textarea id={`hero-code-${compact ? "mobile" : "desktop"}`} spellCheck={false} value={code} onChange={(event) => setCode(event.target.value)} />
+          <textarea id={`hero-code-${compact ? "mobile" : "desktop"}`} maxLength={MAX_DEMO_CODE_LENGTH} spellCheck={false} value={code} onChange={(event) => setCode(event.target.value.slice(0, MAX_DEMO_CODE_LENGTH))} />
           <div className={styles.codePracticeFooter}><button type="button" onClick={runCode}>{locale === "id" ? "Jalankan uji" : "Run tests"} <ArrowRight aria-hidden="true" /></button><span aria-live="polite">{codeResult || (locale === "id" ? "Ubah angka 12 lalu uji." : "Change 12 and run.")}</span></div>
         </div>
       )}
@@ -523,7 +581,8 @@ const content = {
 
 export function CyberLandingHero({ locale, visible }: Props) {
   const { resolvedTheme } = useTheme();
-  const nightMode = resolvedTheme === "dark" || resolvedTheme === "cyberpunk" || resolvedTheme === "synthwave";
+  const outdoorWeather = useWindowWeather();
+  const nightMode = outdoorWeather.isNight || resolvedTheme === "dark" || resolvedTheme === "cyberpunk" || resolvedTheme === "synthwave";
   const copy = content[locale];
   const publicPaths = publicMenuPaths.filter((path) => {
     if (path === "/") return true;
@@ -592,13 +651,19 @@ export function CyberLandingHero({ locale, visible }: Props) {
   }, [copy.lead, reducedMotion]);
 
   useEffect(() => {
-    if (paused || reducedMotion || availableChannels.length < 2) return;
+    if (paused || terminalOpen || reducedMotion || availableChannels.length < 2) return;
     const timer = window.setInterval(() => {
       setTerminalOpen(false);
       setActiveIndex((index) => (index + 1) % availableChannels.length);
     }, 8500);
     return () => window.clearInterval(timer);
-  }, [availableChannels.length, paused, reducedMotion]);
+  }, [availableChannels.length, paused, reducedMotion, terminalOpen]);
+
+  useEffect(() => {
+    if (!paused || terminalOpen) return;
+    const timer = window.setTimeout(() => setPaused(false), 16000);
+    return () => window.clearTimeout(timer);
+  }, [paused, terminalOpen]);
 
   useEffect(() => {
     const globe = globeSpinRef.current;
@@ -800,7 +865,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
         <span className={styles.deskLampHaze} aria-hidden="true" />
         <span className={styles.deskLampPool} aria-hidden="true" />
         <div className={styles.wallNoteLeft} aria-hidden="true">NETWORKING<br />IoT<br />CYBERSECURITY<br />RESEARCH<br />TEACHING</div>
-        <div className={styles.wallNoteRight} aria-hidden="true">PEOPLE<br />TECHNOLOGY<br />A SAFER<br />CONNECTED<br />WORLD</div>
+        <WeatherWindow locale={locale} data={outdoorWeather} />
         <svg className={styles.mapNetwork} viewBox="0 0 1672 941" preserveAspectRatio="none" aria-hidden="true">
           <path d="M379 223 Q440 162 509 189 Q610 150 703 189 Q771 177 831 265" />
           <path d="M466 286 Q479 244 499 259 Q560 203 574 222 Q660 202 736 228" />
@@ -815,6 +880,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
         <span className={styles.globeGlow} aria-hidden="true" />
         <canvas ref={globeSpinRef} className={styles.globeSpin} width={160} height={160} aria-hidden="true" />
         <div className={styles.keyboardRgb} aria-hidden="true"><span className={styles.keyboardKeys} /><span className={styles.keyboardBody} /></div>
+        <span className={styles.clockContact} aria-hidden="true" />
         <svg className={styles.dataCable} viewBox="0 0 1672 941" preserveAspectRatio="none" aria-hidden="true">
           <path className={styles.cableTrack} d={dataCablePath} pathLength="100" />
           <path className={styles.cablePulse} d={dataCablePath} pathLength="100" />
@@ -825,6 +891,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
         <div className={styles.screen} data-ui data-tone={screenTone} data-power={powerOn ? "on" : "off"}>
           {powerOn && <ChannelBroadcast active={active} index={activeIndex} locale={locale} reducedMotion={reducedMotion} onTerminal={terminalChannel ? () => setTerminalOpen(true) : undefined} />}
           {powerOn && terminalChannel && terminalOpen && <ConsoleSurface key={`desktop-${active.id}`} active={active} available={availableChannels} index={activeIndex} locale={locale} publicPaths={publicPaths} navigate={navigateChannel} onExit={() => setTerminalOpen(false)} />}
+          {powerOn && !reducedMotion && <ChannelBoot key={active.id} active={active} index={activeIndex} />}
         </div>
         <button type="button" className={styles.powerButton} aria-pressed={powerOn} aria-label={locale === "id" ? powerOn ? "Matikan komputer" : "Nyalakan komputer" : powerOn ? "Turn computer off" : "Turn computer on"} title={locale === "id" ? "Daya komputer" : "Computer power"} onClick={() => setPowerOn((on) => !on)} />
         <button type="button" className={styles.indicatorButton} aria-pressed={screenTone === "amber"} aria-label={locale === "id" ? "Ganti warna layar hijau atau amber" : "Switch screen between green and amber"} title={locale === "id" ? "Warna layar: hijau / amber" : "Screen color: green / amber"} onClick={() => setScreenTone((tone) => tone === "green" ? "amber" : "green")} />
@@ -848,6 +915,8 @@ export function CyberLandingHero({ locale, visible }: Props) {
           ))}
         </div>
       </div>
+
+      <WeatherWindowStatus locale={locale} data={outdoorWeather} />
 
       {terminalChannel && !terminalOpen && (
         <button type="button" className={styles.mobileTerminalLaunch} onClick={() => setTerminalOpen(true)}>

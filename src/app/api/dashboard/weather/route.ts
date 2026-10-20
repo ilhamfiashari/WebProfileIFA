@@ -8,6 +8,11 @@ type OpenMeteoResponse = {
     weather_code?: unknown;
     is_day?: unknown;
     time?: unknown;
+    relative_humidity_2m?: unknown;
+    dew_point_2m?: unknown;
+    cloud_cover?: unknown;
+    precipitation?: unknown;
+    wind_speed_10m?: unknown;
   };
 };
 
@@ -34,7 +39,7 @@ export async function POST(request: Request) {
   const url = new URL("https://api.open-meteo.com/v1/forecast");
   url.searchParams.set("latitude", latitude.toFixed(2));
   url.searchParams.set("longitude", longitude.toFixed(2));
-  url.searchParams.set("current", "temperature_2m,apparent_temperature,weather_code,is_day");
+  url.searchParams.set("current", "temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,dew_point_2m,cloud_cover,precipitation,wind_speed_10m");
   url.searchParams.set("timezone", "auto");
   url.searchParams.set("forecast_days", "1");
 
@@ -66,6 +71,11 @@ export async function POST(request: Request) {
         isDay: current.is_day === 1,
         time: current.time,
         timezone: data.timezone,
+        humidity: typeof current.relative_humidity_2m === "number" && Number.isFinite(current.relative_humidity_2m) ? current.relative_humidity_2m : null,
+        dewPoint: typeof current.dew_point_2m === "number" && Number.isFinite(current.dew_point_2m) ? current.dew_point_2m : null,
+        cloudCover: typeof current.cloud_cover === "number" && Number.isFinite(current.cloud_cover) ? current.cloud_cover : null,
+        precipitation: typeof current.precipitation === "number" && Number.isFinite(current.precipitation) ? current.precipitation : null,
+        windSpeed: typeof current.wind_speed_10m === "number" && Number.isFinite(current.wind_speed_10m) ? current.wind_speed_10m : null,
       },
       { headers: { "Cache-Control": "private, max-age=0" } },
     );
