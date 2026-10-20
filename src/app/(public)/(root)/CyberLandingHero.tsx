@@ -69,6 +69,7 @@ function formatPublicLinks(paths: readonly string[], heading: string) {
 const MAX_TERMINAL_INPUT = 96;
 const MAX_DEMO_CODE_LENGTH = 512;
 const terminalCommands = new Set(["help", "ls", "pwd", "cd", "clear", "video", "back", "code", "scan", "audit", "hash"]);
+const svgCoordinate = (value: number) => value.toFixed(3);
 
 // This is a presentation-only command prompt: no shell, file-system, or API
 // execution. Reject shell operators and URLs, then resolve only exact commands
@@ -379,10 +380,10 @@ function LiveDeskClock({ locale, reducedMotion }: { locale: "id" | "en"; reduced
         return (
           <line
             key={index}
-            x1={120 + Math.sin(angle) * inner}
-            y1={141 - Math.cos(angle) * inner}
-            x2={120 + Math.sin(angle) * outer}
-            y2={141 - Math.cos(angle) * outer}
+            x1={svgCoordinate(120 + Math.sin(angle) * inner)}
+            y1={svgCoordinate(141 - Math.cos(angle) * inner)}
+            x2={svgCoordinate(120 + Math.sin(angle) * outer)}
+            y2={svgCoordinate(141 - Math.cos(angle) * outer)}
             stroke={major ? "#574b3c" : "#796d59"}
             strokeWidth={major ? 1.1 : .65}
             strokeLinecap="round"
@@ -393,7 +394,7 @@ function LiveDeskClock({ locale, reducedMotion }: { locale: "id" | "en"; reduced
         {Array.from({ length: 12 }, (_, index) => {
           const number = index + 1;
           const angle = (number * Math.PI) / 6;
-          return <text key={number} x={120 + Math.sin(angle) * 49} y={146 - Math.cos(angle) * 49}>{number}</text>;
+          return <text key={number} x={svgCoordinate(120 + Math.sin(angle) * 49)} y={svgCoordinate(146 - Math.cos(angle) * 49)}>{number}</text>;
         })}
       </g>
       <text x="120" y="169" fill="#96836d" fontFamily="Georgia, serif" fontSize="5" letterSpacing="1.2" textAnchor="middle">WIND-UP</text>
