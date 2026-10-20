@@ -284,6 +284,7 @@ export default async function AdminDashboardPage() {
     <div className="flex min-w-0 max-w-full flex-col gap-6">
       <AdminPageTour pageKey="admin-dashboard" steps={tourSteps} />
       <DashboardWelcomeHero
+        animatedSky
         name={adminUser?.username ?? t("Admin")}
         eyebrow={t("Panel Admin IFA")}
         description={t(

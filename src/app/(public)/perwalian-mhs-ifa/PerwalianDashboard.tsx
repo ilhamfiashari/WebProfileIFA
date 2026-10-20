@@ -175,6 +175,7 @@ export async function PerwalianDashboard({ user, student, view, filter, guideId,
         >
           {view === "chat" ? (
             <DashboardWelcomeHero
+              animatedSky
               name={name}
               eyebrow={t("Dashboard Perwalian")}
               description={t(

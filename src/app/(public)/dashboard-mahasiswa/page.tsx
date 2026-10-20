@@ -274,6 +274,7 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
     <div className="flex flex-col gap-6">
       <PageTour pageKey="dashboard-home" steps={tourSteps} />
       <DashboardWelcomeHero
+        animatedSky
         name={profile.name || profile.nim}
         eyebrow={t("Dashboard Bimbingan")}
         description={t(

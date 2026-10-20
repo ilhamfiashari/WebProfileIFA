@@ -1,5 +1,4 @@
 import { getT } from "@/i18n/server";
-import { DashboardWelcomeHero } from "@/components/dashboard/DashboardWelcomeHero";
 import {
   getThesisDashboardSummary,
   listPlagiarismChecks,
@@ -7,7 +6,7 @@ import {
   listThesisLogbooksForAdmin,
   listThesisStudentRequests,
 } from "@/lib/adminApi";
-import { getAdminToken, getAdminUser } from "@/lib/adminAuth";
+import { getAdminToken } from "@/lib/adminAuth";
 import {
   AlertTriangle,
   CalendarClock,
@@ -92,8 +91,8 @@ export default async function AdminBimbinganPage({
 }: {
   searchParams: Promise<{ jadwal?: string }>;
 }) {
-  const { t, locale } = await getT();
-  const [token, adminUser] = await Promise.all([getAdminToken(), getAdminUser()]);
+  const { t } = await getT();
+  const token = await getAdminToken();
   if (!token) redirect("/login-admin-ifa");
   const [summary, pendingRequests, plagiarismChecks, logbooks, approvalLetters] = await Promise.all(
     [
@@ -156,19 +155,6 @@ export default async function AdminBimbinganPage({
   return (
     <div className="flex flex-col gap-6">
       <AdminPageTour pageKey="admin-bimbingan" steps={tourSteps} />
-      <DashboardWelcomeHero
-        name={adminUser?.username ?? t("Dosen")}
-        eyebrow={t("Dashboard Bimbingan")}
-        description={t(
-          "Kelola progres mahasiswa, jadwal konsultasi, dan dokumen tugas akhir dengan lebih terarah.",
-        )}
-        facts={[
-          { label: t("Total mahasiswa"), value: String(summary.totalStudents) },
-          { label: t("Jadwal minggu ini"), value: String(summary.weekScheduleCount) },
-          { label: t("Perlu follow-up"), value: String(summary.followUpCount) },
-        ]}
-        locale={locale}
-      />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">

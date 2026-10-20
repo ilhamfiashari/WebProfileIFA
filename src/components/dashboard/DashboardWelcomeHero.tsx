@@ -15,7 +15,7 @@ import {
   SunMedium,
   ThermometerSun,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import styles from "./DashboardWelcomeHero.module.css";
 
 type HeroFact = { label: string; value: string };
@@ -46,6 +46,7 @@ type Props = {
   facts: HeroFact[];
   locale?: string;
   className?: string;
+  animatedSky?: boolean;
 };
 
 // Coordinates from the Indonesian government education registry for ITERA.
@@ -90,6 +91,81 @@ const PARTICLES = Array.from({ length: 62 }, (_, index) => ({
   delay: `-${((index * 31) % 91) / 10}s`,
   height: `${13 + ((index * 11) % 24)}px`,
   opacity: 0.18 + ((index * 7) % 11) / 35,
+}));
+
+const CLOUDS = [
+  {
+    top: 5,
+    scale: 1.2,
+    duration: 110,
+    progress: 0.62,
+    opacity: 0.85,
+    staticX: 60,
+  },
+  {
+    top: 26,
+    scale: 0.85,
+    duration: 88,
+    progress: 0.86,
+    opacity: 0.75,
+    staticX: 80,
+  },
+  {
+    top: 14,
+    scale: 1.4,
+    duration: 140,
+    progress: 0.38,
+    opacity: 0.8,
+    staticX: 44,
+  },
+  {
+    top: 30,
+    scale: 1,
+    duration: 100,
+    progress: 0.12,
+    opacity: 0.7,
+    staticX: 68,
+  },
+  {
+    top: 20,
+    scale: 0.75,
+    duration: 78,
+    progress: 0.74,
+    opacity: 0.7,
+    staticX: 88,
+  },
+  {
+    top: 9,
+    scale: 1,
+    duration: 124,
+    progress: 0.93,
+    opacity: 0.75,
+    staticX: 54,
+  },
+  {
+    top: 33,
+    scale: 0.9,
+    duration: 96,
+    progress: 0.5,
+    opacity: 0.65,
+    staticX: 72,
+  },
+  {
+    top: 2,
+    scale: 0.8,
+    duration: 82,
+    progress: 0.25,
+    opacity: 0.7,
+    staticX: 92,
+  },
+];
+
+const STARS = Array.from({ length: 26 }, (_, index) => ({
+  left: `${40 + ((index * 37 + 9) % 58)}%`,
+  top: `${3 + ((index * 23 + 5) % 38)}%`,
+  size: `${1 + ((index * 7) % 3) * 0.7}px`,
+  duration: `${2.6 + ((index * 13) % 29) / 8}s`,
+  delay: `-${((index * 17) % 40) / 8}s`,
 }));
 
 function locationKey(location: Location) {
@@ -170,6 +246,7 @@ export function DashboardWelcomeHero({
   facts,
   locale = "id",
   className = "",
+  animatedSky = false,
 }: Props) {
   const [location, setLocation] = useState<Location | null>(null);
   const [locating, setLocating] = useState(true);
@@ -278,9 +355,52 @@ export function DashboardWelcomeHero({
     <section
       aria-label={`${eyebrow} — ${greeting}, ${name}`}
       data-weather={scene}
-      className={`${styles.hero} ${isNight ? styles.night : styles.day} ${className}`}
+      className={`${styles.hero} ${isNight ? styles.night : styles.day} ${animatedSky ? styles.animated : ""} ${className}`}
     >
       <div className={styles.backdrop} aria-hidden="true" />
+      {animatedSky && (
+        <div className={styles.sky} aria-hidden="true">
+          <div className={styles.moon}>
+            <span />
+          </div>
+          <div className={styles.sun}>
+            <span />
+          </div>
+          <div className={styles.stars}>
+            {STARS.map((star, index) => (
+              <i
+                key={index}
+                style={{
+                  left: star.left,
+                  top: star.top,
+                  width: star.size,
+                  height: star.size,
+                  animationDuration: star.duration,
+                  animationDelay: star.delay,
+                }}
+              />
+            ))}
+          </div>
+          <div className={styles.clouds}>
+            {CLOUDS.map((cloud, index) => (
+              <div
+                key={index}
+                className={styles.cloud}
+                style={
+                  {
+                    "--top": `${cloud.top}%`,
+                    "--scale": cloud.scale,
+                    "--opacity": cloud.opacity,
+                    "--sx": `${cloud.staticX}%`,
+                    animationDuration: `${cloud.duration}s`,
+                    animationDelay: `${-cloud.progress * cloud.duration}s`,
+                  } as CSSProperties
+                }
+              />
+            ))}
+          </div>
+        </div>
+      )}
       <div className={styles.atmosphere} aria-hidden="true" />
       {hasPrecipitation && (
         <div className={styles.precipitation} aria-hidden="true">
