@@ -304,6 +304,25 @@
 .globeSweep { background: linear-gradient(110deg, transparent 33%, hsl(var(--accent) / 0%) 42%, hsl(var(--accent) / 35%) 52%, transparent 63%); background-size: 230% 100%; animation: globeSweep 8.5s ease-in-out infinite; }
 .hero[data-night="true"] .globeGlow { box-shadow: 0 0 24px 7px hsl(var(--primary) / 35%); }
 
+.deskClock {
+  position: absolute;
+  z-index: 5;
+  top: 58.5%;
+  left: 83%;
+  width: 16%;
+  height: auto;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(2px 7px 5px rgb(18 30 44 / 38%));
+}
+.clockNumerals {
+  font: 600 15px Georgia, "Times New Roman", serif;
+  text-anchor: middle;
+}
+.hero[data-night="true"] .deskClock {
+  filter: drop-shadow(2px 7px 7px rgb(0 4 17 / 65%)) drop-shadow(-2px -1px 9px rgb(255 193 106 / 22%));
+}
+
 .transmission { z-index: 3; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .transmissionTrack, .transmissionPulse { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .transmissionTrack { stroke: hsl(var(--accent) / 11%); stroke-width: 2; }
@@ -1053,4 +1072,701 @@
   .screenTuning, .bootPrompt { display: none; }
   .dialRotor, .channelCard, .primaryAction, .secondaryAction { transition: none; }
   .channelCard:hover, .primaryAction:hover, .secondaryAction:hover { transform: none; }
+}
+
+/* Wide lab tableau: its image is shown in full, with all interactive pieces
+   registered to the original 1672 × 941 scene coordinates. */
+.hero {
+  display: block;
+  overflow: hidden;
+  background: hsl(var(--background));
+}
+.ambient { display: none; }
+.intro {
+  display: grid;
+  grid-template-columns: minmax(130px, 190px) minmax(250px, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: clamp(22px, 3vw, 44px);
+  padding: clamp(20px, 2.2vw, 32px) clamp(24px, 3vw, 44px) 22px;
+}
+.brandLogo { grid-row: 1 / 3; width: 100%; max-width: 190px; margin: 0; }
+.lead { grid-column: 2; min-height: 0; margin: 0; font-size: clamp(22px, 2.05vw, 30px); }
+.description { grid-column: 2; max-width: 780px; margin: 6px 0 0; font-size: clamp(12px, .93vw, 14px); line-height: 1.45; }
+.actions { grid-column: 3; grid-row: 1 / 3; align-self: center; margin: 0; }
+.artwork, .hero[data-night="true"] .artwork {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  filter: none;
+}
+.artImage { aspect-ratio: 1672 / 941; background-size: 100% 100%; }
+.wallNoteLeft, .wallNoteRight {
+  position: absolute;
+  z-index: 2;
+  color: #203c61;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(5px, .96vw, 15px);
+  font-weight: 600;
+  letter-spacing: .045em;
+  line-height: 1.5;
+  pointer-events: none;
+}
+.wallNoteLeft { top: 9%; left: 5%; }
+.wallNoteRight { top: 12.3%; left: 58.2%; }
+.hero[data-night="true"] .wallNoteLeft, .hero[data-night="true"] .wallNoteRight { color: #b4cbe9; }
+.channelSection { padding: 16px clamp(24px, 3vw, 44px) 26px; }
+.channelCardActive::after { display: none; }
+.mapNetwork {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.mapNetwork path {
+  fill: none;
+  stroke: #54bdff;
+  stroke-width: 1.6;
+  stroke-dasharray: 3 14;
+  opacity: .42;
+  animation: mapFlow 8s linear infinite;
+}
+.mapNetwork circle {
+  fill: #b4eaff;
+  filter: drop-shadow(0 0 5px #10aaff);
+  animation: mapNode 3.2s ease-in-out infinite;
+}
+.camera {
+  position: absolute;
+  z-index: 4;
+  top: 66%;
+  left: 16.1%;
+  width: 6.1%;
+  aspect-ratio: 1271 / 1237;
+  pointer-events: none;
+}
+.cameraBase, .cameraHead {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: url('/images/home/pan-tilt-camera.webp') center / contain no-repeat;
+}
+.cameraBase { clip-path: inset(61% 0 0 0); }
+.cameraHead { clip-path: inset(0 0 37% 0); transform-origin: 50% 64%; animation: cameraPanTilt 11s ease-in-out infinite; }
+.cameraContact {
+  position: absolute;
+  right: 16%;
+  bottom: -1%;
+  left: 15%;
+  height: 4%;
+  border-radius: 50%;
+  background: rgb(8 26 52 / 18%);
+  filter: blur(3px);
+}
+.accessPointLeds {
+  position: absolute;
+  z-index: 4;
+  top: 72.95%;
+  left: 25.35%;
+  display: flex;
+  width: 1.85%;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.accessPointLeds i {
+  width: 16%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #64efff;
+  box-shadow: 0 0 5px 2px #11bcff;
+  animation: accessBlink 2.8s steps(1, end) infinite;
+}
+.accessPointLeds i:nth-child(2) { animation-delay: .45s; }
+.accessPointLeds i:nth-child(3) { animation-delay: .92s; }
+.accessPointLeds i:nth-child(4) { animation-delay: 1.3s; }
+.globeGlow { top: 49.3%; left: 74.2%; width: 10.5%; height: 18.5%; opacity: .55; }
+.deskClock { top: 62.8%; left: 84%; width: 12.5%; filter: none; }
+.hero[data-night="true"] .deskClock { filter: none; }
+.screen {
+  z-index: 5;
+  top: 41.2%;
+  left: 35%;
+  width: 25.8%;
+  height: 29.2%;
+  overflow: hidden;
+  border-radius: 3% / 5%;
+  color: #c3e5ff;
+  background: radial-gradient(circle at 50% 50%, #08254b, #04142d 90%);
+  box-shadow: inset 0 0 15px rgb(0 5 23 / 58%), 0 0 12px rgb(19 116 220 / 13%);
+}
+.screen::after { z-index: 6; opacity: .34; }
+.broadcastSurface {
+  position: relative;
+  z-index: 7;
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  gap: 4%;
+  padding: 3% 4%;
+  color: #bfdef9;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+.broadcastTop, .broadcastFooter { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 4px; color: #89cdf6; font-size: clamp(5px, .55vw, 8px); font-weight: 750; letter-spacing: .065em; white-space: nowrap; }
+.broadcastTop > span:first-child { display: inline-flex; align-items: center; gap: 4px; }
+.broadcastStage { position: relative; display: flex; min-height: 0; flex: 1; align-items: center; overflow: hidden; border-radius: 5px; background: #071b3a; }
+.broadcastVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .42; mix-blend-mode: screen; pointer-events: none; }
+.broadcastGrid { position: absolute; inset: 0; opacity: .34; background-image: linear-gradient(rgb(72 172 239 / 13%) 1px, transparent 1px), linear-gradient(90deg, rgb(72 172 239 / 13%) 1px, transparent 1px); background-size: 14px 14px; }
+.broadcastOrbit { position: absolute; top: 7%; left: 46%; width: 43%; aspect-ratio: 1; border: 1px solid rgb(89 202 255 / 48%); border-radius: 50%; animation: broadcastSpin 10s linear infinite; }
+.broadcastOrbit::before, .broadcastOrbit::after { position: absolute; border: 1px solid rgb(89 202 255 / 40%); border-radius: 50%; content: ""; }
+.broadcastOrbit::before { inset: 22%; }
+.broadcastOrbit::after { inset: 40%; }
+.broadcastPacket { position: absolute; top: 44%; left: 10%; width: 8px; height: 8px; border-radius: 50%; background: #65e3ff; box-shadow: 0 0 8px #46cfff; animation: broadcastTravel 4.8s ease-in-out infinite; }
+.broadcastSignal { position: absolute; right: 9%; bottom: 13%; width: 36%; height: 2px; background: #4fd4ff; box-shadow: 0 0 7px rgb(79 212 255 / 58%); animation: broadcastPulse 2.6s ease-in-out infinite; }
+.broadcastTitle { position: relative; z-index: 2; max-width: 58%; margin-left: 8%; color: #effaff; }
+.broadcastTitle svg { width: clamp(12px, 1.15vw, 18px); height: clamp(12px, 1.15vw, 18px); color: #66dfff; }
+.broadcastTitle strong { display: block; margin-top: 4px; font-size: clamp(8px, .95vw, 14px); line-height: 1.05; }
+.broadcastTitle p { margin: 5px 0 0; color: #9fc8e8; font-size: clamp(5px, .52vw, 8px); line-height: 1.35; }
+.broadcastCode { position: absolute; right: 8%; bottom: 9%; color: #70dfff; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: clamp(4px, .45vw, 7px); letter-spacing: .04em; }
+.broadcastFooter button { display: inline-flex; align-items: center; gap: 3px; border: 1px solid rgb(93 213 255 / 58%); border-radius: 4px; padding: 3px 5px; color: #e6fbff; background: #145a8f; cursor: pointer; font: inherit; }
+.broadcastFooter button svg { width: 10px; height: 10px; }
+.broadcastBars { display: inline-flex; height: 8px; align-items: end; gap: 2px; }
+.broadcastBars i { width: 2px; background: #6ee2ff; }
+.broadcastBars i:nth-child(1) { height: 3px; }.broadcastBars i:nth-child(2) { height: 5px; }.broadcastBars i:nth-child(3) { height: 7px; }.broadcastBars i:nth-child(4) { height: 8px; }
+.mobileTerminalLaunch { display: none; }
+.consoleSurface {
+  position: relative;
+  z-index: 7;
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  gap: 3%;
+  padding: 3% 4%;
+  color: #bfdef9;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: clamp(7px, .78vw, 11px);
+  line-height: 1.25;
+}
+.screen > .consoleSurface { position: absolute; inset: 0; background: #061a39; }
+.consoleTop, .consoleFooter { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 4px; white-space: nowrap; }
+.consoleTop { color: #80cfff; font-size: .95em; font-weight: 750; letter-spacing: .075em; }
+.consoleTop > span:first-child { display: inline-flex; align-items: center; gap: 5px; }
+.consoleToolbar { display: flex; flex: none; min-width: 0; align-items: center; justify-content: space-between; gap: 6px; }
+.consoleTitle { min-width: 0; overflow: hidden; color: #f2faff; font-size: 1.2em; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
+.consoleToolbar [role="tablist"] { display: flex; flex: none; gap: 3px; }
+.consoleToolbar button {
+  border: 1px solid rgb(90 176 232 / 38%);
+  border-radius: 4px;
+  padding: 3px 5px;
+  color: #9cd3f4;
+  background: rgb(8 46 85 / 68%);
+  cursor: pointer;
+  font: inherit;
+  white-space: nowrap;
+}
+.consoleToolbar button:hover { border-color: #56d4ff; color: white; background: #12558b; }
+.consoleToolbar .consoleMenuToggle { flex: none; color: #e4f7ff; }
+.consoleChannelMenu {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  overflow: auto;
+}
+.consoleChannelMenu button {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  border: 1px solid rgb(79 158 216 / 32%);
+  border-radius: 4px;
+  padding: 2px 5px;
+  color: #ceeaff;
+  background: rgb(9 46 81 / 75%);
+  cursor: pointer;
+  font: inherit;
+}
+.consoleChannelMenu button:hover, .consoleChannelMenu button[aria-current="page"] { border-color: #54d7ff; background: #155a91; }
+.consoleChannelMenu button svg { width: 12px; height: 12px; flex: none; }
+.consoleTerminal, .codePractice { display: flex; min-height: 0; flex: 1; flex-direction: column; border: 1px solid rgb(79 158 216 / 42%); border-radius: 6px; background: rgb(0 8 25 / 45%); }
+.consoleLog { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 1px; overflow: auto; padding: 5px 6px 1px; scrollbar-width: thin; }
+.consoleLog > span { display: block; overflow-wrap: anywhere; }
+.consoleCommand { color: #60e3ff; }
+.consolePrompt { display: flex; flex: none; min-height: 22px; align-items: center; gap: 4px; border-top: 1px solid rgb(79 158 216 / 25%); padding: 1px 4px 1px 6px; }
+.consolePrompt > span { color: #5de8ff; }
+.consolePrompt input { width: 100%; min-width: 0; border: 0; outline: 0; color: #eaf8ff; background: transparent; font: inherit; }
+.consolePrompt input::placeholder { color: #87a9c1; }
+.consolePrompt button { display: grid; width: 18px; height: 18px; flex: none; place-items: center; border: 0; border-radius: 4px; color: #d8f6ff; background: #195b8d; cursor: pointer; }
+.consolePrompt button svg, .codePracticeFooter button svg { width: 12px; height: 12px; }
+.codePractice { gap: 4px; padding: 5px; }
+.codePractice textarea { width: 100%; min-height: 0; flex: 1; resize: none; border: 0; outline: 0; color: #99eaff; background: transparent; font: inherit; line-height: 1.45; }
+.codePracticeFooter { display: flex; align-items: center; gap: 5px; }
+.codePracticeFooter button { display: inline-flex; flex: none; align-items: center; gap: 3px; border: 1px solid rgb(90 176 232 / 45%); border-radius: 4px; padding: 3px 4px; color: #e4f7ff; background: #145a8f; cursor: pointer; font: inherit; }
+.codePracticeFooter span { overflow: hidden; color: #bcdbf1; font-size: .85em; text-overflow: ellipsis; white-space: nowrap; }
+.consoleFooter { color: #78b8e7; font-size: .85em; letter-spacing: .08em; }
+.consoleSurface button:focus-visible, .consoleSurface input:focus-visible, .consoleSurface textarea:focus-visible { outline: 2px solid #74deff; outline-offset: 1px; }
+.dialAssembly { z-index: 6; top: 45.25%; left: 62.7%; width: 4.45%; height: 8.15%; }
+.dialAssembly button svg { width: 60%; height: 54%; }
+.dialRotor, .channelNumber { display: none; }
+.panelMenu {
+  z-index: 6;
+  top: 62.5%;
+  left: 62.15%;
+  width: 5.6%;
+  height: 11.1%;
+  border: 0;
+  border-radius: 5%;
+  padding: 1%;
+  background: transparent;
+  box-shadow: none;
+}
+.panelMenu button { gap: 3px; padding: 0 1px; color: #193554; font-size: clamp(4px, .43vw, 7px); }
+.panelMenu button > span { width: 4px; height: 4px; }
+.panelMenu .panelMenuActive { color: #0a55a1; background: rgb(77 175 247 / 18%); }
+.hero[data-night="true"] .panelMenu { border: 0; background: transparent; }
+.lampGlow, .lampBulb, .lampBeam, .lampPool, .lampShadow, .keyboardLight, .globeSweep, .transmission, .boardLight, .connectorLight { display: none; }
+
+@keyframes mapFlow { to { stroke-dashoffset: -68; } }
+@keyframes mapNode { 0%, 100% { opacity: .42; } 45% { opacity: 1; r: 5; } }
+@keyframes accessBlink { 0%, 42%, 78%, 100% { opacity: .95; } 43%, 77% { opacity: .12; } }
+@keyframes cameraPanTilt { 0%, 100% { transform: translateX(0) rotate(0deg); } 24% { transform: translateX(-8%) rotate(-6deg); } 51% { transform: translateX(8%) rotate(6deg); } 74% { transform: translateX(3%) rotate(2deg); } }
+@keyframes broadcastSpin { to { transform: rotate(360deg); } }
+@keyframes broadcastTravel { 0%, 100% { transform: translateX(0); opacity: .55; } 50% { transform: translateX(700%); opacity: 1; } }
+@keyframes broadcastPulse { 0%, 100% { transform: scaleX(.5); transform-origin: right; opacity: .35; } 50% { transform: scaleX(1); transform-origin: right; opacity: 1; } }
+
+@media (max-width: 900px) {
+  .intro { grid-template-columns: 130px minmax(0, 1fr); padding: 24px 28px 20px; }
+  .brandLogo { grid-row: 1 / 3; }
+  .lead, .description { grid-column: 2; }
+  .actions { grid-column: 1 / -1; grid-row: 3; margin-top: 15px; }
+  .artwork { width: 100%; margin: 0; }
+  .consoleSurface { font-size: clamp(5px, .9vw, 9px); }
+  .consolePrompt { min-height: 15px; }
+  .consolePrompt button { width: 14px; height: 14px; }
+}
+
+@media (max-width: 640px) {
+  .hero { border-radius: 20px; }
+  .intro { display: block; padding: 25px 20px 22px; }
+  .brandLogo { width: 160px; margin: 0 0 12px; }
+  .lead { margin: 0; font-size: 23px; }
+  .description { margin: 10px 0 0; font-size: 13px; }
+  .actions { margin-top: 16px; }
+  .artwork { width: 100%; margin: 0; }
+  .wallNoteLeft, .wallNoteRight { display: none; }
+  .screen > .consoleSurface { display: none; }
+  .screen::before { content: none; }
+  .mobileTerminalLaunch { display: flex; width: calc(100% - 32px); align-items: center; justify-content: space-between; margin: 14px 16px 0; border: 0; border-radius: 9px; padding: 12px 14px; color: #e6faff; background: #0b315f; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .mobileTerminalLaunch svg { width: 16px; height: 16px; }
+  .dialAssembly, .panelMenu { display: none; }
+  .mobileTerminal { display: block; width: auto; max-width: none; margin: 15px 16px 0; border-radius: 12px; }
+  .mobileTerminal .consoleSurface { min-height: 258px; gap: 9px; padding: 12px; font-size: 11px; }
+  .mobileTerminal .consoleToolbar { display: flex; flex-wrap: wrap; row-gap: 7px; }
+  .mobileTerminal .consoleTitle { flex-basis: 100%; font-size: 14px; }
+  .mobileTerminal .consoleMenuToggle { margin-left: auto; }
+  .mobileTerminal .consoleToolbar button { padding: 4px 6px; }
+  .mobileTerminal .consolePrompt { min-height: 30px; }
+  .mobileTerminal .consolePrompt button { width: 25px; height: 25px; }
+  .mobileTerminal .consoleLog { padding: 9px; }
+  .mobileTerminal .codePractice { padding: 8px; }
+  .mobileTerminal .codePracticeFooter { flex-wrap: wrap; }
+  .mobileTerminal .codePracticeFooter span { flex-basis: 100%; overflow: visible; white-space: normal; line-height: 1.4; }
+  .channelSection { padding: 15px 16px 24px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mapNetwork path, .mapNetwork circle, .cameraHead, .accessPointLeds i, .broadcastOrbit, .broadcastPacket, .broadcastSignal { animation: none; }
+}
+
+/* Return the monitor to a compact, typed command broadcast. The fifth channel
+   keeps its full interactive terminal as a separate layer. */
+.broadcastSurface { gap: 2.5%; padding: 3% 4.5%; }
+.broadcastTop, .broadcastFooter { font-size: clamp(6px, .58vw, 9px); }
+.broadcastHeading {
+  display: flex;
+  min-width: 0;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: #e6f5ff;
+  line-height: 1.1;
+}
+.broadcastHeading svg { width: clamp(10px, .9vw, 15px); height: clamp(10px, .9vw, 15px); flex: none; color: #6adfff; }
+.broadcastHeading strong { min-width: 0; overflow: hidden; font-size: clamp(7px, .76vw, 12px); text-overflow: ellipsis; white-space: nowrap; }
+.broadcastHeading > span { flex: none; margin-left: auto; color: #74d4f9; font-size: clamp(5px, .5vw, 8px); white-space: nowrap; }
+.broadcastStage { align-items: stretch; border: 1px solid rgb(83 165 216 / 36%); background: #061b39; }
+.broadcastTerminal {
+  display: flex;
+  width: 100%;
+  min-height: 0;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  padding: 3% 4%;
+  color: #a9cee9;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: clamp(6px, .68vw, 10px);
+  line-height: 1.28;
+}
+.broadcastTerminal > span { display: block; overflow: hidden; text-overflow: clip; white-space: nowrap; }
+.broadcastCommand { color: #6be5ff; }
+.broadcastCursor { width: .65em; height: 1px; margin-top: .35em; background: #8eeaff; animation: broadcastCursorBlink 1s steps(1, end) infinite; }
+@keyframes broadcastCursorBlink { 50% { opacity: 0; } }
+
+/* On desktop, place the complete 1672:941 scene beside the introduction. This
+   keeps the monitor and all props legible while the channel selector stays in
+   the first viewport, including shorter laptop displays. */
+@media (min-width: 1000px) {
+  .hero {
+    display: grid;
+    width: 100%;
+    max-width: 100%;
+    grid-template-columns: minmax(0, 34%) minmax(0, 66%);
+    align-items: stretch;
+  }
+  .intro {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    padding: clamp(20px, 2.4vw, 38px);
+  }
+  .brandLogo { width: min(70%, 235px); max-width: 235px; }
+  .lead { min-height: 2.24em; margin-top: 15px; font-size: clamp(24px, 1.65vw, 28px); line-height: 1.1; }
+  .description { margin-top: 12px; font-size: clamp(12px, .95vw, 15px); line-height: 1.45; }
+  .actions { grid-column: auto; grid-row: auto; gap: 7px; margin-top: 18px; }
+  .primaryAction, .secondaryAction { min-height: 36px; padding: 7px 10px; font-size: 11px; }
+  .artwork, .hero[data-night="true"] .artwork { grid-column: 2; grid-row: 1; align-self: center; }
+  .channelSection { grid-column: 1 / -1; padding: 10px 18px 14px; }
+  .channelList { grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 8px; margin-top: 6px; }
+  .channelCard { min-height: 76px; gap: 8px; padding: 8px; border-radius: 12px; }
+  .cardIcon { width: 33px; height: 33px; flex-basis: 33px; border-radius: 9px; }
+  .cardIcon svg { width: 19px; height: 19px; }
+  .cardText strong { font-size: 11px; }
+  .cardText > span { margin-top: 3px; font-size: 9px; }
+  .cardText small { font-size: 8px; }
+  .cardArrow { width: 13px; }
+}
+
+@media (max-width: 640px) {
+  .channelList { display: grid; grid-template-columns: minmax(0, 1fr); overflow: visible; padding: 0; scroll-snap-type: none; }
+  .channelCard { min-width: 0; min-height: 70px; scroll-snap-align: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .broadcastCursor { animation: none; }
+}
+
+/* All scene coordinates below are percentages of the uncropped 1672 × 941
+   artwork. Container units keep lettering and props proportional when the
+   complete tableau is reduced to the desktop split layout. */
+.artwork { container-type: inline-size; overflow: hidden; background: #eef2f7; }
+.hero[data-night="true"] .artwork { background: #111d32; }
+.artImage {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 3.5%, #000 96.5%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 3.5%, #000 96.5%, transparent);
+}
+.wallNoteLeft, .wallNoteRight {
+  box-sizing: border-box;
+  overflow: hidden;
+  color: #183a5f;
+  font-size: clamp(5px, 1.08cqw, 17px);
+  font-weight: 650;
+  letter-spacing: .018em;
+  line-height: 1.37;
+  white-space: nowrap;
+}
+.wallNoteLeft { top: 10.1%; left: 5%; width: 10.6%; }
+.wallNoteRight { top: 12.9%; left: 58%; width: 8.6%; font-size: clamp(5px, 1.02cqw, 16px); }
+.camera { top: 77.4%; left: 7.2%; width: 7.2%; }
+.cameraContact { bottom: 0; height: 3%; opacity: .2; filter: blur(1px); }
+.deskClock { top: 64.9%; left: 80.9%; width: 13.1%; }
+.panelMenu { box-sizing: border-box; top: 62.7%; left: 62.2%; width: 5.45%; height: 10.45%; padding: 0 .25%; }
+.panelMenu button { gap: 2px; padding: 0; font-size: clamp(3px, .48cqw, 8px); line-height: 1; }
+.panelMenu button > span { width: clamp(2px, .29cqw, 5px); height: clamp(2px, .29cqw, 5px); }
+.panelMenu .panelMenuActive { color: #073f70; background: rgb(51 163 211 / 12%); }
+
+.dataCable { position: absolute; z-index: 4; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.cableTrack, .cablePulse { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.cableTrack { stroke: rgb(47 211 255 / 28%); stroke-width: 2.5; }
+.cablePulse {
+  stroke: #b3ffff;
+  stroke-width: 5;
+  stroke-dasharray: 2.5 97.5;
+  filter: drop-shadow(0 0 3px #44eaff) drop-shadow(0 0 7px #12a9ff);
+  animation: cableTravel 3.9s linear infinite;
+}
+.cablePulse:nth-child(3) { animation-delay: -1.3s; }
+.cablePulse:nth-child(4) { animation-delay: -2.6s; }
+@keyframes cableTravel { from { stroke-dashoffset: 103; } to { stroke-dashoffset: 3; } }
+
+.keyboardRgb { position: absolute; z-index: 4; top: 79.2%; left: 33.8%; width: 33.5%; height: 10.3%; pointer-events: none; mix-blend-mode: screen; }
+.keyboardKeys {
+  position: absolute;
+  inset: 4% 3% 21%;
+  display: block;
+  background: linear-gradient(105deg, #05d9f5, #4d9eff 31%, #995bff 52%, #ff6b9a 73%, #72efc8);
+  -webkit-mask: radial-gradient(ellipse 35% 19% at center, #000 12%, transparent 86%) 0 0 / 6.25% 25% repeat;
+  mask: radial-gradient(ellipse 35% 19% at center, #000 12%, transparent 86%) 0 0 / 6.25% 25% repeat;
+  opacity: .9;
+  filter: drop-shadow(0 0 2px #4bdbff);
+  animation: keyColorShift 7s ease-in-out infinite alternate;
+}
+.keyboardBody { position: absolute; inset: 0 0 1%; border-bottom: max(1px, .35cqw) solid rgb(87 188 255 / 87%); border-radius: 12% 12% 9% 9%; box-shadow: inset 0 -6px 8px -5px #2be8ff, 0 3px 8px #3f96ff; opacity: .85; }
+.hero[data-night="true"] .keyboardKeys, .hero[data-night="true"] .keyboardBody { opacity: .9; }
+@keyframes keyColorShift { 50% { filter: hue-rotate(70deg); } to { filter: hue-rotate(130deg); } }
+
+.powerButton:focus-visible, .indicatorButton:focus-visible { outline: max(2px, .18cqw) solid #24d6e7; outline-offset: 2px; }
+
+.powerButton, .indicatorButton { position: absolute; z-index: 9; left: 64.65%; width: 2.2%; height: 3.55%; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.powerButton { top: 54%; }
+.indicatorButton { top: 57.5%; }
+.powerButton::after, .indicatorButton::after { position: absolute; inset: 26%; border-radius: 50%; content: ""; opacity: .7; transition: box-shadow .2s, opacity .2s; }
+.powerButton::after { box-shadow: 0 0 7px 3px #24b9ff; }
+.indicatorButton::after { box-shadow: 0 0 7px 2px #ffc04f; }
+.powerButton:hover::after, .indicatorButton:hover::after { opacity: 1; }
+.powerButton[aria-pressed="false"]::after { box-shadow: 0 0 1px 2px #26313d; }
+.screen[data-tone="green"] { color: #bdffdc; background: radial-gradient(circle at 48% 47%, #0a3724, #03170e 90%); box-shadow: inset 0 0 15px rgb(0 4 4 / 78%), 0 0 12px rgb(22 226 113 / 15%); }
+.screen[data-tone="amber"] { color: #ffe4ac; background: radial-gradient(circle at 48% 47%, #442806, #1d1003 90%); box-shadow: inset 0 0 15px rgb(13 5 0 / 75%), 0 0 12px rgb(255 161 45 / 18%); }
+.screen[data-tone="green"] .broadcastSurface, .screen[data-tone="green"] .consoleSurface { filter: hue-rotate(-90deg) saturate(.82); }
+.screen[data-tone="amber"] .broadcastSurface, .screen[data-tone="amber"] .consoleSurface { filter: hue-rotate(-175deg) saturate(.78); }
+.screen[data-power="off"] { background: radial-gradient(circle at 50% 50%, #101b21, #061012 90%); box-shadow: inset 0 0 18px #000; }
+.screen[data-power="off"]::after { opacity: .08; }
+
+@media (max-width: 640px) {
+  .wallNoteLeft, .wallNoteRight, .panelMenu, .dialAssembly { display: none; }
+  .powerButton, .indicatorButton { min-width: 17px; min-height: 17px; }
+  .broadcastSurface { gap: 1%; padding: 2% 4%; }
+  .broadcastTop, .broadcastFooter { font-size: 3.5px; }
+  .broadcastHeading strong { font-size: 5px; }
+  .broadcastHeading > span { display: none; }
+  .broadcastTerminal { font-size: 4.5px; line-height: 1.12; }
+}
+@media (min-width: 1280px) {
+  .hero { grid-template-columns: minmax(0, 29%) minmax(0, 71%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cablePulse, .keyboardKeys { animation: none; }
+}
+
+/* The complete-edge photos keep their props inside the frame. A short feather
+   joins only the studio wall to the introduction; overlays remain sharp. */
+.hero { border-radius: 0; box-shadow: none; }
+.artwork, .hero[data-night="true"] .artwork { background: hsl(var(--background)); }
+.artImage {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.artwork::after {
+  display: block;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 8.5%;
+  background: linear-gradient(90deg, #fff, rgb(255 255 255 / 50%) 42%, transparent 96%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 18%, transparent 33%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 18%, transparent 33%);
+}
+.hero[data-night="true"] .artwork::after { background: linear-gradient(90deg, #030711, rgb(3 7 17 / 50%) 42%, transparent 96%); }
+.wallNoteLeft { left: 8%; width: 10.5%; }
+.screen { top: 41%; left: 35.8%; width: 24.8%; height: 29.1%; }
+.dialAssembly { top: 45.25%; left: 62.2%; width: 4.25%; }
+.powerButton, .indicatorButton { left: 63.8%; }
+.keyboardRgb { left: 34.4%; width: 32.1%; }
+.camera { top: 83.8%; left: 9.8%; width: 5.9%; }
+.cameraContact { right: 11%; bottom: -2%; left: 10%; height: 6%; opacity: .42; filter: blur(1.5px); }
+.deskClock { top: 74%; left: 67.3%; width: 11.8%; }
+.panelMenu { left: 61.6%; width: 5.3%; }
+.channelCard, .cardIcon { border-radius: 0; }
+.channelCard { box-shadow: none; transition: border-color 180ms ease, background-color 180ms ease; }
+.channelCard:hover { transform: none; border-color: hsl(var(--foreground) / 45%); box-shadow: none; }
+.channelCardActive { background: hsl(var(--muted)); box-shadow: none; }
+@media (min-width: 1000px) {
+  .channelList { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
+}
+
+/* The image contains only four printed pilot marks. The six/seven-channel
+   surface masks those marks, then draws one aligned row and one LED per item. */
+.panelMenu {
+  top: 62.75%;
+  left: 61.6%;
+  width: 5.35%;
+  height: 10.45%;
+  padding: .3cqw .22cqw;
+  border: 1px solid #adb8c2;
+  border-radius: 4%;
+  background: #d6dce0;
+  box-shadow: inset 0 1px rgb(255 255 255 / 75%);
+}
+.hero[data-night="true"] .panelMenu { border-color: #81909c; background: #a9b5bf; }
+
+/* Local light in the photographic lamp: the existing shade and tabletop are
+   already lit, so only their highlights breathe; no drawn cone crosses props. */
+.deskLampEmber,
+.deskLampHaze,
+.deskLampPool {
+  position: absolute;
+  z-index: 2;
+  display: block;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0;
+}
+.deskLampEmber {
+  top: 40.3%;
+  left: 76%;
+  width: 7.5%;
+  height: 7.5%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 15%, rgb(255 250 224 / 58%), rgb(255 214 138 / 32%) 30%, transparent 73%);
+  filter: blur(3px);
+  transform: rotate(15deg);
+}
+.deskLampHaze {
+  top: 45%;
+  left: 72%;
+  width: 22%;
+  height: 35%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 49% 5%, rgb(255 207 131 / 26%), rgb(255 189 109 / 10%) 39%, transparent 73%);
+  filter: blur(15px);
+}
+.deskLampPool {
+  top: 75%;
+  left: 76%;
+  width: 22%;
+  height: 22%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgb(255 196 116 / 31%), rgb(255 187 108 / 10%) 46%, transparent 77%);
+  filter: blur(12px);
+}
+.hero[data-night="true"] .deskLampEmber { opacity: .9; animation: deskLampFlicker 8.3s ease-in-out infinite; }
+.hero[data-night="true"] .deskLampHaze { opacity: .7; animation: deskLampFlicker 8.3s ease-in-out infinite; }
+.hero[data-night="true"] .deskLampPool { opacity: .45; animation: deskLampFlicker 8.3s ease-in-out infinite; }
+@keyframes deskLampFlicker {
+  0%, 9%, 12%, 49%, 53%, 100% { opacity: var(--lamp-opacity, .7); }
+  10% { opacity: .38; }
+  11% { opacity: .83; }
+  50% { opacity: .42; }
+  51% { opacity: .74; }
+  52% { opacity: .52; }
+}
+.hero[data-night="true"] .deskLampEmber { --lamp-opacity: .9; }
+.hero[data-night="true"] .deskLampHaze { --lamp-opacity: .7; }
+.hero[data-night="true"] .deskLampPool { --lamp-opacity: .45; }
+@media (prefers-reduced-motion: reduce) {
+  .hero[data-night="true"] .deskLampEmber,
+  .hero[data-night="true"] .deskLampHaze,
+  .hero[data-night="true"] .deskLampPool { animation: none; }
+}
+.panelMenu button {
+  min-height: 0;
+  gap: .2cqw;
+  padding: 0 .06cqw;
+  color: #183450;
+  font-size: clamp(3px, .59cqw, 8px);
+  font-weight: 750;
+  line-height: 1;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+.panelMenu button > span {
+  width: clamp(3px, .4cqw, 6px);
+  height: clamp(3px, .4cqw, 6px);
+  background: #647687;
+  box-shadow: inset 0 1px 1px rgb(0 0 0 / 30%);
+  transition: background-color 180ms ease, box-shadow 180ms ease;
+}
+.panelMenu .panelMenuActive { color: #113a56; background: rgb(63 143 183 / 12%); }
+.panelMenu .panelMenuActive > span {
+  background: #53e9ff;
+  box-shadow: 0 0 .3cqw .15cqw #17baff, 0 0 .7cqw .25cqw rgb(27 176 255 / 46%);
+  animation: panelLedOn 300ms ease-out both;
+}
+.broadcastSurface, .screen > .consoleSurface { animation: channelReveal 360ms cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes panelLedOn { from { opacity: .3; } to { opacity: 1; } }
+@keyframes channelReveal { from { opacity: .32; transform: translateY(2%); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .panelMenu .panelMenuActive > span, .broadcastSurface, .screen > .consoleSurface { animation: none; }
+}
+
+/* The scene keeps its full objects; only a narrow outer strip is softened. */
+.artEdgeLeft,
+.artEdgeRight {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  width: 3.5%;
+  pointer-events: none;
+  background-image: url('/images/home/cyber-lab-day-lit-inset.webp');
+  background-repeat: no-repeat;
+  background-size: 2857.142% 100%;
+  filter: blur(5px);
+}
+.hero[data-night="true"] .artEdgeLeft,
+.hero[data-night="true"] .artEdgeRight { background-image: url('/images/home/cyber-lab-night-lit-inset.webp'); }
+.artEdgeLeft::after,
+.artEdgeRight::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+.artEdgeLeft {
+  left: 0;
+  background-position: left center;
+  -webkit-mask-image: linear-gradient(90deg, #000, transparent);
+  mask-image: linear-gradient(90deg, #000, transparent);
+}
+.artEdgeLeft::after { background: linear-gradient(90deg, hsl(var(--background) / 92%), transparent); }
+.artEdgeRight {
+  right: 0;
+  background-position: right center;
+  -webkit-mask-image: linear-gradient(270deg, #000, transparent);
+  mask-image: linear-gradient(270deg, #000, transparent);
+}
+.artEdgeRight::after { background: linear-gradient(270deg, hsl(var(--background) / 92%), transparent); }
+
+/* The camera pivots at its neck; its base stays planted on the desk. */
+.cameraHead {
+  animation: none;
+  transform-origin: 50% 67%;
+  transform: perspective(150px) translate(var(--camera-shift-x, 0%), var(--camera-shift-y, 0%)) rotateY(var(--camera-pan, 0deg)) rotateX(var(--camera-tilt, 0deg));
+  transition: transform 280ms cubic-bezier(.22, 1, .36, 1);
+}
+
+/* The canvas projects the map across a fixed sphere. The stand and books stay
+   in the photograph; neither tilts with the moving geography. */
+.globeSpin {
+  position: absolute;
+  z-index: 3;
+  top: 48.7%;
+  left: 73.6%;
+  width: 9.2%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  -webkit-mask-image: radial-gradient(circle, #000 0 89%, transparent 99%);
+  mask-image: radial-gradient(circle, #000 0 89%, transparent 99%);
+  pointer-events: none;
+}
+.globeGlow {
+  top: 48.7%;
+  left: 73.6%;
+  width: 9.2%;
+  height: auto;
+  aspect-ratio: 1;
+  opacity: .38;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cameraHead { transform: none; transition: none; }
 }

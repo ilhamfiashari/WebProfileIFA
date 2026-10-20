@@ -153,11 +153,15 @@ export default async function IndexPage() {
       <CyberLandingHero
         locale={locale}
         visible={{
+          education: isMenuVisible(visibility, "education"),
           courses: isMenuVisible(visibility, "courses"),
+          calendar: isMenuVisible(visibility, "calendar"),
           skills: isMenuVisible(visibility, "skills"),
           projects: isMenuVisible(visibility, "projects"),
           blogs: isMenuVisible(visibility, "blogs"),
           contact: isMenuVisible(visibility, "contact"),
+          experience: isMenuVisible(visibility, "experience"),
+          certifications: isMenuVisible(visibility, "certifications"),
         }}
       />
 
