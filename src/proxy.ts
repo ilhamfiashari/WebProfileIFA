@@ -93,6 +93,10 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/api/admin") ||
     pathname.startsWith("/login-admin-ifa") ||
     pathname.startsWith("/api/auth") ||
+    // The maintenance screen needs these exact, public utility handlers for
+    // its live window and language switch. Keep all other handlers gated.
+    pathname === "/api/dashboard/weather" ||
+    pathname === "/api/locale" ||
     pathname === "/maintenance";
 
   if (!isExemptFromMaintenance) {

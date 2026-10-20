@@ -6,6 +6,7 @@ import {
   CloudDrizzle,
   CloudFog,
   CloudLightning,
+  CloudMoon,
   CloudRain,
   CloudSnow,
   CloudSun,
@@ -233,8 +234,8 @@ function WeatherIcon({ scene, isNight }: { scene: WeatherScene; isNight: boolean
   if (scene === "drizzle") return <CloudDrizzle size={22} aria-hidden="true" />;
   if (scene === "fog") return <CloudFog size={22} aria-hidden="true" />;
   if (scene === "cloudy") return <Cloud size={22} aria-hidden="true" />;
-  if (scene === "partlyCloudy") return <CloudSun size={22} aria-hidden="true" />;
-  if (scene === "hot") return <ThermometerSun size={22} aria-hidden="true" />;
+  if (scene === "partlyCloudy") return isNight ? <CloudMoon size={22} aria-hidden="true" /> : <CloudSun size={22} aria-hidden="true" />;
+  if (scene === "hot" && !isNight) return <ThermometerSun size={22} aria-hidden="true" />;
   return isNight ? <MoonStar size={22} aria-hidden="true" /> : <Sun size={22} aria-hidden="true" />;
 }
 
@@ -419,7 +420,6 @@ export function DashboardWelcomeHero({
           ))}
         </div>
       )}
-      <div className={styles.glassArc} aria-hidden="true" />
 
       <div className={styles.content}>
         <div className={styles.copy}>

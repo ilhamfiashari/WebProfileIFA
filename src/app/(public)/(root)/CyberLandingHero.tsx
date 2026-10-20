@@ -8,6 +8,7 @@ import {
   Code2,
   Fingerprint,
   KeyRound,
+  LampDesk,
   LockKeyhole,
   Network,
   ShieldCheck,
@@ -16,7 +17,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
 import { useTheme } from "../_components/common/theme-provider";
 
 import styles from "./CyberLandingHero.module.css";
@@ -584,6 +585,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
   const { resolvedTheme } = useTheme();
   const outdoorWeather = useWindowWeather();
   const nightMode = outdoorWeather.isNight || resolvedTheme === "dark" || resolvedTheme === "cyberpunk" || resolvedTheme === "synthwave";
+  const studioPhoto = nightMode ? "/images/home/cyber-lab-night-lit-inset.webp" : "/images/home/cyber-lab-day-lit-inset.webp";
   const copy = content[locale];
   const publicPaths = publicMenuPaths.filter((path) => {
     if (path === "/") return true;
@@ -612,6 +614,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
   const [leadChars, setLeadChars] = useState(0);
   const [terminalOpen, setTerminalOpen] = useState(false);
   const [powerOn, setPowerOn] = useState(true);
+  const [lampOn, setLampOn] = useState(true);
   const [screenTone, setScreenTone] = useState<"green" | "amber">("green");
   const artworkRef = useRef<HTMLDivElement>(null);
   const cameraHeadRef = useRef<HTMLSpanElement>(null);
@@ -826,6 +829,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
       className={styles.hero}
       data-channel={active.id}
       data-night={nightMode}
+      data-lamp={lampOn ? "on" : "off"}
       data-paused={paused}
       aria-label={locale === "id" ? "Beranda keamanan siber" : "Cybersecurity homepage"}
       onFocusCapture={() => setPaused(true)}
@@ -853,15 +857,17 @@ export function CyberLandingHero({ locale, visible }: Props) {
         </div>
       </div>
 
-      <div ref={artworkRef} className={styles.artwork} onContextMenu={(event) => event.preventDefault()} onDragStart={(event) => event.preventDefault()}>
+      <div ref={artworkRef} className={styles.artwork} style={{ "--studio-photo": `url("${studioPhoto}")` } as CSSProperties} onContextMenu={(event) => event.preventDefault()} onDragStart={(event) => event.preventDefault()}>
         <div
           role="img"
           aria-label={locale === "id" ? "Studio keamanan siber dengan komputer retro, peta jaringan, router, kamera, lampu, dan jam" : "Cybersecurity studio with retro computer, network map, router, camera, lamp, and clock"}
           className={styles.artImage}
-          style={{ backgroundImage: `url(${nightMode ? "/images/home/cyber-lab-night-lit-inset.webp" : "/images/home/cyber-lab-day-lit-inset.webp"})` }}
+          style={{ backgroundImage: `url(${studioPhoto})` }}
         />
         <span className={styles.artEdgeLeft} aria-hidden="true" />
         <span className={styles.artEdgeRight} aria-hidden="true" />
+        <span className={styles.deskLampShadeOff} aria-hidden="true" />
+        <span className={styles.deskLampRoomOff} aria-hidden="true" />
         <span className={styles.deskLampEmber} aria-hidden="true" />
         <span className={styles.deskLampHaze} aria-hidden="true" />
         <span className={styles.deskLampPool} aria-hidden="true" />
@@ -933,14 +939,19 @@ export function CyberLandingHero({ locale, visible }: Props) {
       <div className={styles.channelSection} id="cyber-channels">
         <div className={styles.channelHeader}>
           <span><span className={styles.headerLine} />{copy.channelPrompt}</span>
-          <div className={styles.pager}>
-            <button type="button" onClick={() => change(-1)} aria-label={copy.previous} disabled={availableChannels.length < 2}>
-              <ChevronLeft size={18} aria-hidden="true" />
+          <div className={styles.channelTools}>
+            <button type="button" className={styles.lampSwitch} aria-label={locale === "id" ? "Lampu meja" : "Desk lamp"} aria-pressed={lampOn} title={locale === "id" ? lampOn ? "Matikan lampu meja" : "Nyalakan lampu meja" : lampOn ? "Turn desk lamp off" : "Turn desk lamp on"} onClick={() => setLampOn((on) => !on)}>
+              <LampDesk size={20} aria-hidden="true" />
             </button>
-            <span>{String(activeIndex + 1).padStart(2, "0")} / {String(availableChannels.length).padStart(2, "0")}</span>
-            <button type="button" onClick={() => change(1)} aria-label={copy.next} disabled={availableChannels.length < 2}>
-              <ChevronRight size={18} aria-hidden="true" />
-            </button>
+            <div className={styles.pager}>
+              <button type="button" onClick={() => change(-1)} aria-label={copy.previous} disabled={availableChannels.length < 2}>
+                <ChevronLeft size={18} aria-hidden="true" />
+              </button>
+              <span>{String(activeIndex + 1).padStart(2, "0")} / {String(availableChannels.length).padStart(2, "0")}</span>
+              <button type="button" onClick={() => change(1)} aria-label={copy.next} disabled={availableChannels.length < 2}>
+                <ChevronRight size={18} aria-hidden="true" />
+              </button>
+            </div>
           </div>
         </div>
         <div className={styles.channelList}>

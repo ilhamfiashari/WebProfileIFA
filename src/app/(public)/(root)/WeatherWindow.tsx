@@ -204,6 +204,15 @@ export function useWindowWeather() {
 
 type WindowWeather = ReturnType<typeof useWindowWeather>;
 
+export function windowWeatherLabel(scene: Scene, locale: "id" | "en") {
+  return LABELS[scene][locale === "en" ? 1 : 0];
+}
+
+/** A full-size view of the same live weather used by the public hero window. */
+export function WeatherLandscape({ data, locale, night }: { data: WindowWeather; locale: "id" | "en"; night?: boolean }) {
+  return <div className={styles.landscapeViewport} aria-hidden="true"><WindowScene data={night === undefined ? data : { ...data, isNight: night }} locale={locale} /></div>;
+}
+
 function ConditionIcon({ scene, night }: { scene: Scene; night: boolean }) {
   const Icon = scene === "storm" ? CloudLightning : scene === "snow" ? CloudSnow : scene === "rain" ? CloudRain : scene === "drizzle" ? CloudDrizzle : scene === "fog" ? CloudFog : scene === "dew" ? Droplets : scene === "overcast" || scene === "unknown" ? Cloud : scene === "partly-cloudy" ? night ? CloudMoon : CloudSun : night ? Moon : Sun;
   return <Icon aria-hidden="true" strokeWidth={1.5} />;
