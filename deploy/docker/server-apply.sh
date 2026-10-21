@@ -110,7 +110,9 @@ if [[ "$PRUNE" == 1 ]]; then
   log "removing old image tags (never one that any container still references)"
   IN_USE="$(docker ps -a --format '{{.Image}}')"
   for s in backend frontend; do
-    docker images --format '{{.Tag}}' "webprofileifa-$s" | grep -v -x -e "$NEW" -e "$PREV" -e '<none>' | while read -r t; do
+    # `grep -v` exits 1 when nothing is left to remove; that is the normal case
+    # right after a first switch, so it must not abort the script under set -e.
+    { docker images --format '{{.Tag}}' "webprofileifa-$s" | grep -v -x -e "$NEW" -e "$PREV" -e '<none>' || true; } | while read -r t; do
       grep -qx "webprofileifa-$s:$t" <<<"$IN_USE" && continue
       docker rmi "webprofileifa-$s:$t" >/dev/null 2>&1 && echo "  removed webprofileifa-$s:$t" || true
     done
