@@ -1,0 +1,80 @@
+# Server variant of docker-compose.yml: pre-built images (no `build:`), env files
+# kept outside the repo in /opt/webprofile-docker, host nginx in front (no nginx
+# service), and the two fonts the Turnitin PDF needs mounted read-only.
+#
+# On the server (/opt/webprofile-docker, root-owned):
+#   docker-compose.yml  <- this file          .env  <- IMAGE_TAG, SITE_URL, FRONTEND_PORT, TZ
+#   backend.env, frontend.env (mode 600)      fonts/ <- LiberationSerif-{Regular,Bold}.ttf
+#   sudo docker compose up -d --no-build
+#
+# Run exactly ONE backend instance: it owns the SQLite file and the cron jobs.
+# Never run this together with the old systemd units (split-brain database).
+
+name: webprofileifa
+
+services:
+  backend:
+    image: webprofileifa-backend:${IMAGE_TAG}
+    env_file: /opt/webprofile-docker/backend.env
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3000"
+      DATABASE_URL: file:./data/dev.db
+      FRONTEND_URL: ${SITE_URL}
+      TZ: ${TZ:-UTC}
+      TURNITIN_TNR_REGULAR_FONT_PATH: /fonts/LiberationSerif-Regular.ttf
+      TURNITIN_TNR_BOLD_FONT_PATH: /fonts/LiberationSerif-Bold.ttf
+    volumes:
+      - db:/app/prisma/data
+      - uploads:/app/uploads
+      - backups:/app/backups
+      - /opt/webprofile-docker/fonts:/fonts:ro,z
+    expose: ["3000"]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+
+  frontend:
+    image: webprofileifa-frontend:${IMAGE_TAG}
+    env_file: /opt/webprofile-docker/frontend.env
+    environment:
+      NODE_ENV: production
+      HOSTNAME: 0.0.0.0
+      PORT: "3001"
+      API_URL: http://backend:3000/api
+      TZ: ${TZ:-UTC}
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3001}:3001"
+    volumes:
+      - next-cache:/app/.next/cache
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 640m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/robots.txt').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+volumes:
+  db:
+  uploads:
+  backups:
+  next-cache:
