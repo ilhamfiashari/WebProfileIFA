@@ -29,7 +29,7 @@ const formatters = (locale: Locale) => ({
 function Metric({ label, value, note }: { label: string; value: number; note: string }) {
   const numberFormat = formatters(useLocale()).number;
   return (
-    <div className="rounded-xl border border-gray-100 bg-gray-50 p-4 dark:border-gray-800 dark:bg-white/2">
+    <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
       <p className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
         {label}
       </p>
