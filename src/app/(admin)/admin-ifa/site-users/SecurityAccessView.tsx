@@ -97,6 +97,60 @@ function Avatar({
   );
 }
 
+function Pager({
+  page,
+  total,
+  summary,
+  onChange,
+}: {
+  page: number;
+  total: number;
+  summary: string;
+  onChange: (page: number) => void;
+}) {
+  const t = useT();
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (total <= PAGE_SIZE) return null;
+  const start = Math.max(1, Math.min(page - 2, totalPages - 4));
+  const numbers = Array.from({ length: Math.min(5, totalPages) }, (_, index) => start + index);
+  return (
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <p className="text-sm text-gray-500 dark:text-gray-400">{summary}</p>
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          disabled={page <= 1}
+          onClick={() => onChange(page - 1)}
+          aria-label={t("Halaman sebelumnya")}
+          className="h-9 rounded-lg border border-gray-300 px-3 text-sm disabled:opacity-40 dark:border-gray-700"
+        >
+          ‹
+        </button>
+        {numbers.map((number) => (
+          <button
+            key={number}
+            type="button"
+            onClick={() => onChange(number)}
+            aria-current={number === page ? "page" : undefined}
+            className={`h-9 min-w-9 rounded-lg px-3 text-sm ${number === page ? "bg-brand-500 font-semibold text-white" : "border border-gray-300 text-gray-700 dark:border-gray-700 dark:text-gray-300"}`}
+          >
+            {number}
+          </button>
+        ))}
+        <button
+          type="button"
+          disabled={page >= totalPages}
+          onClick={() => onChange(page + 1)}
+          aria-label={t("Halaman berikutnya")}
+          className="h-9 rounded-lg border border-gray-300 px-3 text-sm disabled:opacity-40 dark:border-gray-700"
+        >
+          ›
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function StatCard({
   icon: Icon,
   tone,
@@ -147,6 +201,8 @@ export function SecurityAccessView({
   const [role, setRole] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
+  const [sessionPage, setSessionPage] = useState(1);
+  const [attemptPage, setAttemptPage] = useState(1);
   const [detail, setDetail] = useState<SiteUser | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -199,6 +255,21 @@ export function SecurityAccessView({
     const start = Math.max(1, Math.min(page - 2, totalPages - 4));
     return start + index;
   });
+
+  const sessions = overview?.sessions ?? [];
+  const sessionsTotalPages = Math.max(1, Math.ceil(sessions.length / PAGE_SIZE));
+  const currentSessionPage = Math.min(sessionPage, sessionsTotalPages);
+  const shownSessions = sessions.slice(
+    (currentSessionPage - 1) * PAGE_SIZE,
+    currentSessionPage * PAGE_SIZE,
+  );
+  const attempts = overview?.loginAttempts ?? [];
+  const attemptsTotalPages = Math.max(1, Math.ceil(attempts.length / PAGE_SIZE));
+  const currentAttemptPage = Math.min(attemptPage, attemptsTotalPages);
+  const shownAttempts = attempts.slice(
+    (currentAttemptPage - 1) * PAGE_SIZE,
+    currentAttemptPage * PAGE_SIZE,
+  );
 
   const revoke = async (id: string) => {
     if (!window.confirm(t("Akhiri sesi login ini? Pengguna harus login ulang."))) return;
@@ -699,14 +770,14 @@ export function SecurityAccessView({
                     </tr>
                   </thead>
                   <tbody>
-                    {(overview?.sessions.length ?? 0) === 0 && (
+                    {sessions.length === 0 && (
                       <tr>
                         <td colSpan={6} className="px-3 py-12 text-center text-gray-500">
                           {t("Tidak ada sesi aktif.")}
                         </td>
                       </tr>
                     )}
-                    {overview?.sessions.map((session) => (
+                    {shownSessions.map((session) => (
                       <tr
                         key={session.id}
                         className="border-b border-gray-100 last:border-0 dark:border-gray-800"
@@ -749,6 +820,17 @@ export function SecurityAccessView({
                   </tbody>
                 </table>
               </div>
+
+              <Pager
+                page={currentSessionPage}
+                total={sessions.length}
+                onChange={setSessionPage}
+                summary={t("Menampilkan {from} – {to} dari {total} sesi", {
+                  from: (currentSessionPage - 1) * PAGE_SIZE + 1,
+                  to: Math.min(currentSessionPage * PAGE_SIZE, sessions.length),
+                  total: sessions.length,
+                })}
+              />
             </div>
           )}
 
@@ -763,12 +845,12 @@ export function SecurityAccessView({
                 )}
               </p>
               <ul className="mt-4 flex flex-col divide-y divide-gray-100 dark:divide-gray-800">
-                {(overview?.loginAttempts.length ?? 0) === 0 && (
+                {attempts.length === 0 && (
                   <li className="py-8 text-center text-sm text-gray-500">
                     {t("Belum ada catatan.")}
                   </li>
                 )}
-                {overview?.loginAttempts.map((item) => (
+                {shownAttempts.map((item) => (
                   <li
                     key={item.id}
                     className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
@@ -788,6 +870,16 @@ export function SecurityAccessView({
                   </li>
                 ))}
               </ul>
+              <Pager
+                page={currentAttemptPage}
+                total={attempts.length}
+                onChange={setAttemptPage}
+                summary={t("Menampilkan {from} – {to} dari {total} catatan", {
+                  from: (currentAttemptPage - 1) * PAGE_SIZE + 1,
+                  to: Math.min(currentAttemptPage * PAGE_SIZE, attempts.length),
+                  total: attempts.length,
+                })}
+              />
             </div>
           )}
         </div>

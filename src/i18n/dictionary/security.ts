@@ -28,6 +28,8 @@ export const SECURITY: Record<string, string> = {
   "Tidak ada pengguna yang cocok.": "No matching users.",
   "Lihat detail pengguna": "View user details",
   "Menampilkan {from} – {to} dari {total} pengguna": "Showing {from} – {to} of {total} users",
+  "Menampilkan {from} – {to} dari {total} sesi": "Showing {from} – {to} of {total} sessions",
+  "Menampilkan {from} – {to} dari {total} catatan": "Showing {from} – {to} of {total} records",
   "Login pertama": "First login",
   "Logout terakhir": "Last logout",
   "Jumlah login": "Number of logins",
