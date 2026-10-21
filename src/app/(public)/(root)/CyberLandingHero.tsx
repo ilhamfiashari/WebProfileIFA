@@ -18,7 +18,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
-import { useTheme } from "../_components/common/theme-provider";
 
 import styles from "./CyberLandingHero.module.css";
 import { useWindowWeather, WeatherWindow, WeatherWindowStatus } from "./WeatherWindow";
@@ -582,9 +581,8 @@ const content = {
 };
 
 export function CyberLandingHero({ locale, visible }: Props) {
-  const { resolvedTheme } = useTheme();
   const outdoorWeather = useWindowWeather();
-  const nightMode = outdoorWeather.isNight || resolvedTheme === "dark" || resolvedTheme === "cyberpunk" || resolvedTheme === "synthwave";
+  const nightMode = outdoorWeather.isNight;
   const studioPhoto = nightMode ? "/images/home/cyber-lab-night-lit-inset.webp" : "/images/home/cyber-lab-day-lit-inset.webp";
   const copy = content[locale];
   const publicPaths = publicMenuPaths.filter((path) => {
@@ -866,6 +864,8 @@ export function CyberLandingHero({ locale, visible }: Props) {
         />
         <span className={styles.artEdgeLeft} aria-hidden="true" />
         <span className={styles.artEdgeRight} aria-hidden="true" />
+        <span className={styles.shelfOrbLight} aria-hidden="true" />
+        <span className={styles.shelfCloudLight} aria-hidden="true" />
         <span className={styles.deskLampShadeOff} aria-hidden="true" />
         <span className={styles.deskLampRoomOff} aria-hidden="true" />
         <span className={styles.deskLampEmber} aria-hidden="true" />

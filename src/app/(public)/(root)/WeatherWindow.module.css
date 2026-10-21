@@ -35,7 +35,7 @@
 .scene[data-weather="snow"] .landscape { filter: saturate(.2) brightness(1.25); }
 .scene[data-weather="unknown"] .landscape { filter: saturate(.4); }
 
-.sun { display: none !important; top: 28%; right: 17%; width: 23%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 45% 45%, #fffef3 20%, #fff1b3 61%, #ffd070); box-shadow: 0 0 12cqw 4cqw rgb(255 231 159 / 37%), 0 0 30cqw 13cqw rgb(255 219 127 / 14%); animation: sunDrift 10s ease-in-out infinite alternate; }
+.sun { display: none !important; top: 28%; right: 17%; width: 23%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 43% 38%, #fffbd7 0 15%, #ffe886 48%, #ffc247 82%, #efa12e 100%); box-shadow: inset 0 0 0 1px rgb(255 224 127 / 85%), 0 0 10cqw 3cqw rgb(255 203 85 / 43%), 0 0 27cqw 10cqw rgb(255 192 65 / 18%); animation: sunDrift 10s ease-in-out infinite alternate; }
 .scene[data-night="false"][data-weather="clear"] .sun, .scene[data-night="false"][data-weather="hot"] .sun, .scene[data-night="false"][data-weather="partly-cloudy"] .sun { display: block !important; }
 .scene[data-weather="hot"] .sun { box-shadow: 0 0 13cqw 5cqw rgb(255 232 147 / 58%), 0 0 40cqw 18cqw rgb(255 214 118 / 22%); }
 .sunlight { inset: 0; display: none !important; overflow: hidden; }

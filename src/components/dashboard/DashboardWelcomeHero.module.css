@@ -71,20 +71,15 @@
 .day .sun {
   opacity: 1;
 }
-.hero[data-weather="cloudy"] .moon,
-.hero[data-weather="cloudy"] .sun,
-.hero[data-weather="fog"] .moon,
-.hero[data-weather="fog"] .sun,
-.hero[data-weather="drizzle"] .moon,
-.hero[data-weather="drizzle"] .sun,
-.hero[data-weather="rain"] .moon,
-.hero[data-weather="rain"] .sun,
-.hero[data-weather="storm"] .moon,
-.hero[data-weather="storm"] .sun,
-.hero[data-weather="snow"] .moon,
-.hero[data-weather="snow"] .sun {
+/* Weather can veil the active body, never reveal the opposite time of day. */
+.night:is([data-weather="cloudy"], [data-weather="fog"], [data-weather="drizzle"], [data-weather="rain"], [data-weather="storm"], [data-weather="snow"]) .moon {
   opacity: 0.22;
 }
+.day[data-weather="cloudy"] .sun { opacity: .95; }
+.day[data-weather="fog"] .sun { opacity: .65; }
+.day[data-weather="drizzle"] .sun { opacity: .55; }
+.day:is([data-weather="rain"], [data-weather="snow"]) .sun { opacity: .28; }
+.day[data-weather="storm"] .sun { opacity: .12; }
 
 .moon {
   animation: celestialDrift 80s ease-in-out infinite alternate;
@@ -100,8 +95,9 @@
   background: radial-gradient(circle, rgb(199 219 252 / 15%), rgb(154 189 231 / 5%) 35%, transparent 68%);
 }
 .sun > span {
-  background: radial-gradient(circle at 45% 40%, #fffef4 0 40%, #fff1ba 78%, #ffde80);
-  box-shadow: 0 0 24px 9px rgb(255 224 151 / 44%), 0 0 70px 22px rgb(255 216 120 / 16%);
+  /* Keep the disc sharp and golden; only the surrounding light is diffuse. */
+  background: radial-gradient(circle at 43% 38%, #fffbd7 0 15%, #ffe886 48%, #ffc247 82%, #efa12e 100%);
+  box-shadow: inset 0 0 0 1px rgb(255 224 127 / 85%), 0 0 15px 5px rgb(255 203 85 / 50%), 0 0 58px 19px rgb(255 192 65 / 23%);
 }
 .sun::before {
   width: 640px;

@@ -2,6 +2,7 @@
 
 import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSnow, CloudSun, Droplets, LocateFixed, Moon, RefreshCw, Sun, Wind, X } from "lucide-react";
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import { useLocalDaylight } from "@/lib/use-local-daylight";
 
 import styles from "./WeatherWindow.module.css";
 
@@ -42,7 +43,7 @@ const LABELS: Record<Scene, [string, string]> = {
   snow: ["Bersalju", "Snow"],
 };
 
-function sceneFor(weather: Conditions | null): Scene {
+function sceneFor(weather: Conditions | null, isNight: boolean): Scene {
   if (!weather) return "unknown";
   const code = weather.code;
   if ([95, 96, 99].includes(code)) return "storm";
@@ -52,9 +53,9 @@ function sceneFor(weather: Conditions | null): Scene {
   if ([45, 48].includes(code)) return "fog";
   if (code === 3) return "overcast";
   // Dew is a humidity/dew-point indication, never an invented rain condition.
-  if (!weather.isDay && weather.humidity !== null && weather.humidity >= 90 && weather.dewPoint !== null && weather.temperature - weather.dewPoint <= 2) return "dew";
+  if (isNight && weather.humidity !== null && weather.humidity >= 90 && weather.dewPoint !== null && weather.temperature - weather.dewPoint <= 2) return "dew";
   if (code === 2) return "partly-cloudy";
-  if (code === 0 || code === 1) return weather.isDay && weather.feelsLike >= 33 ? "hot" : "clear";
+  if (code === 0 || code === 1) return !isNight && weather.feelsLike >= 33 ? "hot" : "clear";
   return "unknown";
 }
 
@@ -82,7 +83,6 @@ export function useWindowWeather() {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [refreshIndex, setRefreshIndex] = useState(0);
-  const [now, setNow] = useState<number | null>(null);
   const locationRequest = useRef(0);
   const geocodeRequest = useRef<AbortController | null>(null);
 
@@ -135,9 +135,7 @@ export function useWindowWeather() {
 
   useEffect(() => {
     locate();
-    const clock = window.setInterval(() => setNow(Date.now()), 60_000);
-    setNow(Date.now());
-    return () => { window.clearInterval(clock); locationRequest.current += 1; geocodeRequest.current?.abort(); };
+    return () => { locationRequest.current += 1; geocodeRequest.current?.abort(); };
   }, [locate]);
 
   useEffect(() => {
@@ -166,7 +164,6 @@ export function useWindowWeather() {
         fetchedAt = Date.now();
         setConditions({ ...data, humidity: numeric(data.humidity), dewPoint: numeric(data.dewPoint), cloudCover: numeric(data.cloudCover), precipitation: numeric(data.precipitation), windSpeed: numeric(data.windSpeed), receivedAt: fetchedAt, locationKey: `${location.latitude},${location.longitude}` });
         setFailed(false);
-        setNow(fetchedAt);
       } catch {
         if (!controller.signal.aborted) setFailed(true);
       } finally {
@@ -188,18 +185,16 @@ export function useWindowWeather() {
   }, [location, refreshIndex]);
 
   const current = conditions?.locationKey === `${location.latitude},${location.longitude}` ? conditions : null;
+  const { now, isNight } = useLocalDaylight(current?.timezone);
   const stale = current !== null && now !== null && now - current.receivedAt >= STALE_MS;
   const weather = stale ? null : current;
-  const timezone = weather?.timezone ?? (location.source === "campus" ? "Asia/Jakarta" : undefined);
-  const hour = now === null ? 12 : Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: timezone }).format(now));
-  const isNight = weather ? !weather.isDay : hour < 6 || hour >= 18;
   const locationName = location.source === "campus"
     ? "Lampung Selatan"
     : place?.key === `${location.latitude},${location.longitude}`
       ? place.name
       : `${location.latitude.toFixed(2)}°, ${location.longitude.toFixed(2)}°`;
 
-  return { location, locationName, locating, weather, loading, failed, stale, scene: sceneFor(weather), isNight, locate, refresh: () => setRefreshIndex((value) => value + 1) };
+  return { location, locationName, locating, weather, loading, failed, stale, scene: sceneFor(weather, isNight), isNight, locate, refresh: () => setRefreshIndex((value) => value + 1) };
 }
 
 type WindowWeather = ReturnType<typeof useWindowWeather>;
@@ -227,11 +222,10 @@ function WindowScene({ data, locale }: { data: WindowWeather; locale: "id" | "en
   return (
     <span className={styles.scene} data-weather={scene} data-night={isNight} aria-hidden="true" style={{ "--cloud-density": Math.min(1, .35 + (weather?.cloudCover ?? 65) / 100), "--rain-drift": `${Math.min(22, 8 + (weather?.windSpeed ?? 12) * .4)}cqh` } as CSSProperties}>
       <span className={styles.sky} />
-      <span className={styles.stars}>{Array.from({ length: 15 }, (_, i) => <i key={i} style={{ left: `${(i * 37 + 8) % 100}%`, top: `${(i * 19 + 7) % 67}%`, animationDelay: `${-i * .7}s` }} />)}</span>
-      <span className={styles.sun} /><span className={styles.moon} />
+      {isNight ? <><span className={styles.stars}>{Array.from({ length: 15 }, (_, i) => <i key={i} style={{ left: `${(i * 37 + 8) % 100}%`, top: `${(i * 19 + 7) % 67}%`, animationDelay: `${-i * .7}s` }} />)}</span><span className={styles.moon} /></> : <span className={styles.sun} />}
       <span className={styles.clouds}><i /><i /><i /></span>
       <span className={styles.landscape} />
-      <span className={styles.sunlight} />
+      {!isNight && <span className={styles.sunlight} />}
       <span className={styles.mist} />
       {precipitation && <span className={styles.precipitation}>{Array.from({ length: particleCount }, (_, i) => <i key={i} style={{ left: `${(i * 73.7 + 7) % 100}%`, "--duration": `${scene === "snow" ? 5 + i % 7 : .72 + i % 8 * .11}s`, "--delay": `${-(i * .47)}s`, "--length": `${3 + i % 6}cqw`, opacity: .26 + i % 5 * .09 } as CSSProperties} />)}</span>}
       {wet && <span className={styles.glassDrops}>{Array.from({ length: scene === "dew" ? 32 : 23 }, (_, i) => <i key={i} style={{ left: `${(i * 43.3 + 4) % 96}%`, top: `${(i * 29.9 + 15) % 96}%`, width: `${1 + i % 4 * .55}cqw`, height: `${1.5 + i % 4 * .9}cqw`, animationDelay: `${-i * 1.7}s`, animationDuration: `${13 + i % 12}s` }} />)}</span>}

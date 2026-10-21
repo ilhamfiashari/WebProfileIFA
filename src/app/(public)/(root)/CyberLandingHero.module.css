@@ -1670,6 +1670,55 @@
 }
 .hero[data-night="true"] .panelMenu { border-color: #81909c; background: #a9b5bf; }
 
+/* Reuse the registered photo inside each light's silhouette: the wire cage and
+   acrylic cloud keep their original detail as the illumination rises and falls. */
+.shelfOrbLight, .shelfCloudLight {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.shelfOrbLight {
+  --light-cycle: 6.8s;
+  --light-delay: 0s;
+  --light-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1672 941'%3E%3Cdefs%3E%3Cfilter id='soft'%3E%3CfeGaussianBlur stdDeviation='1.2'/%3E%3C/filter%3E%3C/defs%3E%3Cellipse cx='1538' cy='102' rx='44' ry='45' fill='white' filter='url(%23soft)'/%3E%3C/svg%3E");
+}
+.shelfCloudLight {
+  --light-cycle: 5.4s;
+  --light-delay: -1.3s;
+  --light-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1672 941'%3E%3Cdefs%3E%3Cfilter id='soft'%3E%3CfeGaussianBlur stdDeviation='1.2'/%3E%3C/filter%3E%3C/defs%3E%3Crect x='1453' y='224' width='127' height='129' rx='7' fill='white' filter='url(%23soft)'/%3E%3C/svg%3E");
+}
+.shelfOrbLight::before, .shelfOrbLight::after,
+.shelfCloudLight::before, .shelfCloudLight::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: var(--studio-photo) center / 100% 100% no-repeat;
+  mask-image: var(--light-mask);
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+}
+.shelfOrbLight::before, .shelfCloudLight::before {
+  filter: brightness(.14) saturate(.65);
+  animation: shelfLightDim var(--light-cycle) var(--light-delay) ease-in-out infinite;
+}
+.shelfOrbLight::after, .shelfCloudLight::after {
+  filter: brightness(1.45) saturate(1.15);
+  animation: shelfLightBright var(--light-cycle) var(--light-delay) ease-in-out infinite;
+}
+@keyframes shelfLightDim {
+  0%, 22%, 76%, 100% { opacity: 0; }
+  43%, 53% { opacity: .92; }
+}
+@keyframes shelfLightBright {
+  0%, 22%, 76%, 100% { opacity: .85; }
+  43%, 53% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shelfOrbLight::before, .shelfCloudLight::before { animation: none; opacity: 0; }
+  .shelfOrbLight::after, .shelfCloudLight::after { animation: none; opacity: .35; }
+}
+
 /* Local light in the photographic lamp: the existing shade and tabletop are
    already lit, so only their highlights breathe; no drawn cone crosses props. */
 .deskLampEmber,

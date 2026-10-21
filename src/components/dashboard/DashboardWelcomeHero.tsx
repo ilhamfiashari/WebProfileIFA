@@ -17,6 +17,7 @@ import {
   ThermometerSun,
 } from "lucide-react";
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useLocalDaylight } from "@/lib/use-local-daylight";
 import styles from "./DashboardWelcomeHero.module.css";
 
 type HeroFact = { label: string; value: string };
@@ -173,7 +174,7 @@ function locationKey(location: Location) {
   return `${location.latitude.toFixed(2)},${location.longitude.toFixed(2)},${location.source}`;
 }
 
-function weatherScene(weather: Weather | null): WeatherScene {
+function weatherScene(weather: Weather | null, isDay: boolean): WeatherScene {
   if (!weather) return "none";
   const code = weather.code;
   if ([71, 73, 75, 77, 85, 86].includes(code)) return "snow";
@@ -182,38 +183,28 @@ function weatherScene(weather: Weather | null): WeatherScene {
   if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return "rain";
   if (code === 45 || code === 48) return "fog";
   if (code === 3) return "cloudy";
-  if (weather.isDay && weather.feelsLike >= 33 && [0, 1, 2].includes(code)) return "hot";
+  if (isDay && weather.feelsLike >= 33 && [0, 1, 2].includes(code)) return "hot";
   if (code === 2) return "partlyCloudy";
   return code === 0 || code === 1 ? "clear" : "none";
 }
 
-function getMoment(locale: string, timezone: string) {
-  const now = new Date();
-  const hour = Number(
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone: timezone,
-      hour: "2-digit",
-      hourCycle: "h23",
-    })
-      .formatToParts(now)
-      .find((part) => part.type === "hour")?.value ?? 12,
-  );
+function getMoment(locale: string, timezone: string, now: number, hour: number) {
   const greeting =
     locale === "en"
-      ? hour < 11
-        ? "Good morning"
-        : hour < 15
-          ? "Good afternoon"
-          : hour < 18
-            ? "Good evening"
-            : "Good night"
-      : hour < 11
-        ? "Selamat pagi"
-        : hour < 15
-          ? "Selamat siang"
-          : hour < 18
-            ? "Selamat sore"
-            : "Selamat malam";
+      ? hour < 6 || hour >= 18
+        ? "Good night"
+        : hour < 11
+          ? "Good morning"
+          : hour < 15
+            ? "Good afternoon"
+            : "Good evening"
+      : hour < 6 || hour >= 18
+        ? "Selamat malam"
+        : hour < 11
+          ? "Selamat pagi"
+          : hour < 15
+            ? "Selamat siang"
+            : "Selamat sore";
   return {
     date: new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "id-ID", {
       weekday: "long",
@@ -223,7 +214,6 @@ function getMoment(locale: string, timezone: string) {
       timeZone: timezone,
     }).format(now),
     greeting,
-    isNight: hour < 6 || hour >= 18,
   };
 }
 
@@ -253,7 +243,6 @@ export function DashboardWelcomeHero({
   const [locating, setLocating] = useState(true);
   const [weather, setWeather] = useState<Weather | null>(null);
   const [weatherError, setWeatherError] = useState(false);
-  const [moment, setMoment] = useState<ReturnType<typeof getMoment> | null>(null);
 
   const locate = useCallback(() => {
     setLocating(true);
@@ -323,22 +312,9 @@ export function DashboardWelcomeHero({
 
   const currentWeather =
     location && weather?.locationKey === locationKey(location) ? weather : null;
-  const timezone = currentWeather?.timezone ?? "Asia/Jakarta";
-  useEffect(() => {
-    const refresh = () => {
-      try {
-        setMoment(getMoment(locale, timezone));
-      } catch {
-        setMoment(getMoment(locale, "Asia/Jakarta"));
-      }
-    };
-    refresh();
-    const interval = window.setInterval(refresh, 60_000);
-    return () => window.clearInterval(interval);
-  }, [locale, timezone]);
-
-  const isNight = currentWeather ? !currentWeather.isDay : (moment?.isNight ?? false);
-  const scene = weatherScene(currentWeather);
+  const { now, hour, timeZone, isNight } = useLocalDaylight(currentWeather?.timezone);
+  const moment = now === null ? null : getMoment(locale, timeZone, now, hour);
+  const scene = weatherScene(currentWeather, !isNight);
   const english = locale === "en";
   const conditionLabel =
     scene === "hot"
@@ -361,13 +337,12 @@ export function DashboardWelcomeHero({
       <div className={styles.backdrop} aria-hidden="true" />
       {animatedSky && (
         <div className={styles.sky} aria-hidden="true">
-          <div className={styles.moon}>
+          {now !== null && (isNight ? <div className={styles.moon}>
             <span />
-          </div>
-          <div className={styles.sun}>
+          </div> : <div className={styles.sun}>
             <span />
-          </div>
-          <div className={styles.stars}>
+          </div>)}
+          {now !== null && isNight && <div className={styles.stars}>
             {STARS.map((star, index) => (
               <i
                 key={index}
@@ -381,7 +356,7 @@ export function DashboardWelcomeHero({
                 }}
               />
             ))}
-          </div>
+          </div>}
           <div className={styles.clouds}>
             {CLOUDS.map((cloud, index) => (
               <div
