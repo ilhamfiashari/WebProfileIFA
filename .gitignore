@@ -15,3 +15,6 @@ prisma/dev.db-journal
 # Generated database/file backups — same reasoning as /uploads above, and
 # these can get large, so they should never end up in git history either.
 /backups
+
+# Docker: real env files stay local (examples are committed).
+deploy/docker/*.env

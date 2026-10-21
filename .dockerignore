@@ -1,0 +1,15 @@
+# Never bake secrets, real data, or student uploads into an image.
+.env
+.env.*
+deploy/docker/*.env
+prisma/dev.db*
+prisma/data
+uploads
+backups
+
+node_modules
+dist
+.git
+.DS_Store
+coverage
+postman

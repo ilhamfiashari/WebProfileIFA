@@ -1,0 +1,115 @@
+# WebProfileIFA — 2 containers by default (frontend + backend), 3 with nginx.
+#
+#   cp backend.env.example backend.env && cp frontend.env.example frontend.env
+#   # fill in real values, then:
+#   docker compose up -d --build                     # frontend + backend
+#   docker compose --profile proxy up -d --build     # + nginx (plain HTTP)
+#
+# First admin (printed once; or set ADMIN_PASSWORD yourself):
+#   docker compose exec backend node dist/scripts/seed-admin.js
+#
+# SITE_URL must be the exact public URL people type (e.g. https://example.com).
+# It is baked into the frontend at build time and drives its CSRF/origin
+# check, so changing it needs `docker compose build frontend`. Export it before
+# building. TZ also decides when the in-process cron jobs fire.
+#
+# If `npm run dev` already uses port 3001 on this machine, set FRONTEND_PORT=3011.
+# Run exactly ONE backend instance: it owns the SQLite file and the cron jobs.
+#
+# Ports are bound to 127.0.0.1 only. The backend is never published: it is
+# reachable solely by the frontend over the internal compose network. For
+# production, point the host's nginx (TLS) at 127.0.0.1:3001, or use the
+# `proxy` profile behind your own TLS terminator.
+
+name: webprofileifa
+
+services:
+  backend:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    env_file: backend.env
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3000"
+      # Relative to prisma/schema.prisma (backup/restore code resolves it the
+      # same way), so the database lives on the `db` volume, not in the image.
+      DATABASE_URL: file:./data/dev.db
+      FRONTEND_URL: ${SITE_URL:-http://localhost:3001}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - db:/app/prisma/data
+      - uploads:/app/uploads
+      - backups:/app/backups
+    expose: ["3000"]
+    # Restore asks the process to exit so it reloads the database; the restart
+    # policy is what brings it back.
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+
+  frontend:
+    build:
+      context: ${FRONTEND_CONTEXT:-../../../WebProfileIFA-FrontEnd}
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_SITE_URL: ${SITE_URL:-http://localhost:3001}
+    env_file: frontend.env
+    environment:
+      NODE_ENV: production
+      HOSTNAME: 0.0.0.0
+      PORT: "3001"
+      API_URL: http://backend:3000/api
+      TZ: ${TZ:-UTC}
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3001}:3001"
+    volumes:
+      - next-cache:/app/.next/cache
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 640m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/robots.txt').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  nginx:
+    profiles: ["proxy"]
+    image: nginxinc/nginx-unprivileged:1.26-alpine
+    depends_on:
+      frontend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${NGINX_PORT:-8080}:8080"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+
+volumes:
+  db:
+  uploads:
+  backups:
+  next-cache:
