@@ -119,7 +119,7 @@ export function MaintenanceModeCard({ initial }: { initial: MaintenanceSettings 
         />
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
           {t(
-            "Kosongkan jika tidak ada jadwal khusus. Ini hanya informasi yang ditampilkan ke pengunjung — mode maintenance tidak mati otomatis, Anda tetap perlu mematikannya secara manual.",
+            "Waktu ini ditampilkan ke pengunjung sebagai perkiraan selesai. Begitu waktunya lewat, mode maintenance mati otomatis. Kosongkan jika tidak ada jadwal; maintenance baru akan berhenti saat Anda mematikannya secara manual.",
           )}
         </p>
       </div>

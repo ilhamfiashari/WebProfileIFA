@@ -102,6 +102,19 @@ export default function MaintenanceScreen({
   }, []);
 
   useEffect(() => {
+    if (!hasFinish) return;
+    const delay = Math.max(finish - Date.now(), 0) + 3000;
+    if (delay > 2_147_483_647) return;
+    let poll: number | undefined;
+    const reloadIfVisible = () => { if (document.visibilityState === "visible") window.location.reload(); };
+    const start = window.setTimeout(() => {
+      reloadIfVisible();
+      poll = window.setInterval(reloadIfVisible, 20_000);
+    }, delay);
+    return () => { window.clearTimeout(start); window.clearInterval(poll); };
+  }, [finish, hasFinish]);
+
+  useEffect(() => {
     if (!menuOpen) return;
     const close = (event: MouseEvent | KeyboardEvent) => {
       if (event instanceof KeyboardEvent && event.key !== "Escape") return;
