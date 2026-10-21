@@ -14,6 +14,9 @@
 # building. TZ also decides when the in-process cron jobs fire.
 #
 # If `npm run dev` already uses port 3001 on this machine, set FRONTEND_PORT=3011.
+# On a server without build resources, build images elsewhere with
+# ./build-images.sh, `docker load` the tarball there, then:
+#   IMAGE_TAG=<tag> docker compose up -d --no-build
 # Run exactly ONE backend instance: it owns the SQLite file and the cron jobs.
 #
 # Ports are bound to 127.0.0.1 only. The backend is never published: it is
@@ -25,6 +28,7 @@ name: webprofileifa
 
 services:
   backend:
+    image: webprofileifa-backend:${IMAGE_TAG:-latest}
     build:
       context: ../..
       dockerfile: Dockerfile
@@ -59,6 +63,7 @@ services:
       retries: 3
 
   frontend:
+    image: webprofileifa-frontend:${IMAGE_TAG:-latest}
     build:
       context: ${FRONTEND_CONTEXT:-../../../WebProfileIFA-FrontEnd}
       dockerfile: Dockerfile

@@ -18,3 +18,4 @@ prisma/dev.db-journal
 
 # Docker: real env files stay local (examples are committed).
 deploy/docker/*.env
+deploy/docker/dist-images/
