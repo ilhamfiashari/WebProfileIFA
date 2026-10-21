@@ -6,6 +6,13 @@
 # rolls back to the previous tag if anything is wrong.
 set -Eeuo pipefail
 
+# The whole script lives in one function so bash has parsed all of it before it
+# runs, and stdin is detached: `ssh ... bash -s < file` feeds this very file on
+# stdin, and any command that reads stdin (docker exec, ...) would otherwise
+# swallow the rest of the script and exit 0 half-way.
+main() {
+exec </dev/null
+
 DIR="${1:?compose directory}"; NEW="${2:?image tag}"; SMOKE_URL="${3:-}"
 PRUNE="${PRUNE:-1}"
 C=(docker compose --project-directory "$DIR")
@@ -34,6 +41,8 @@ wait_healthy() {
     b="$(docker inspect -f '{{.State.Health.Status}}' "$("${C[@]}" ps -q backend)" 2>/dev/null || echo none)"
     f="$(docker inspect -f '{{.State.Health.Status}}' "$("${C[@]}" ps -q frontend)" 2>/dev/null || echo none)"
     [[ "$b" == healthy && "$f" == healthy ]] && return 0
+    # Docker already gave up on one of them - no point waiting out the timeout.
+    [[ "$b" == unhealthy || "$f" == unhealthy ]] && break
     sleep 3
   done
   echo "health after timeout: backend=$b frontend=$f" >&2
@@ -83,7 +92,13 @@ fi
 START="$(date -u +%Y-%m-%dT%H:%M:%S)"
 set_tag "$NEW"; SWITCHED=1
 log "starting the new containers"
-"${C[@]}" up -d --no-build 2>&1 | grep -E 'Started|Recreated|Error' || true
+# `up` itself fails fast when a container cannot start or is unhealthy early; a
+# pipe into grep would hide that exit code, so capture it explicitly.
+if ! UP_OUT="$("${C[@]}" up -d --no-build 2>&1)"; then
+  printf '%s\n' "$UP_OUT" | tail -8
+  false
+fi
+printf '%s\n' "$UP_OUT" | grep -E 'Started|Recreated|Error' || true
 log "waiting for both containers to become healthy"
 wait_healthy
 MIGRATED="$(docker logs --since "$START" "$("${C[@]}" ps -q backend)" 2>&1 | grep -c 'have been applied' || true)"
@@ -104,3 +119,5 @@ if [[ "$PRUNE" == 1 ]]; then
 fi
 
 printf '\nDEPLOY_OK  tag=%s  previous=%s  migrations_applied=%s\n' "$NEW" "$PREV" "$MIGRATED"
+}
+main "$@"
