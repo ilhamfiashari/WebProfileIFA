@@ -47,10 +47,9 @@ const DEFAULT_GENERAL_SETTINGS: GeneralSettings = {
 export type MaintenanceSettings = {
   enabled: boolean;
   message: string;
-  // ISO datetime or null. Purely informational — shown on the maintenance
-  // page as an expected-back time. Maintenance does NOT auto-disable when
-  // this passes; the admin still has to turn it off explicitly, so the
-  // toggle's state never silently drifts from what's actually enforced.
+  // ISO datetime or null. Shown on the maintenance page as the expected-back
+  // time. Once it passes, getMaintenanceSettings switches `enabled` off and
+  // persists that, so the stored toggle always matches what is enforced.
   endAt: string | null;
   // When true, a request carrying the admin session cookie skips the
   // maintenance page entirely — same presence-only trust level the proxy
@@ -225,17 +224,34 @@ export class SiteSettingsService {
       where: { key: MAINTENANCE_MODE_KEY },
     });
     if (!row) return DEFAULT_MAINTENANCE_SETTINGS;
+    let settings: MaintenanceSettings;
     try {
       const stored = JSON.parse(row.value) as Partial<MaintenanceSettings>;
-      return { ...DEFAULT_MAINTENANCE_SETTINGS, ...stored };
+      settings = { ...DEFAULT_MAINTENANCE_SETTINGS, ...stored };
     } catch {
       return DEFAULT_MAINTENANCE_SETTINGS;
     }
+    if (settings.enabled && this.hasPassed(settings.endAt)) {
+      const expired = { ...settings, enabled: false };
+      // Only write if nobody changed the row since we read it, so an admin
+      // re-enabling maintenance at the same moment is never overwritten.
+      await this.prisma.siteSetting.updateMany({
+        where: { key: MAINTENANCE_MODE_KEY, value: row.value },
+        data: { value: JSON.stringify(expired) },
+      });
+      return expired;
+    }
+    return settings;
   }
 
   async setMaintenanceSettings(
     settings: MaintenanceSettings,
   ): Promise<MaintenanceSettings> {
+    if (settings.enabled && this.hasPassed(settings.endAt)) {
+      throw new BadRequestException(
+        'Jadwal berakhir sudah lewat. Ubah ke waktu yang akan datang atau kosongkan untuk mengaktifkan maintenance.',
+      );
+    }
     const value = JSON.stringify(settings);
     await this.prisma.siteSetting.upsert({
       where: { key: MAINTENANCE_MODE_KEY },
@@ -243,6 +259,12 @@ export class SiteSettingsService {
       update: { value },
     });
     return this.getMaintenanceSettings();
+  }
+
+  private hasPassed(iso: string | null): boolean {
+    if (!iso) return false;
+    const time = Date.parse(iso);
+    return !Number.isNaN(time) && time <= Date.now();
   }
 
   getStaticPageOverrides() {
