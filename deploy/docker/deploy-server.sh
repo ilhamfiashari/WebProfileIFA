@@ -48,4 +48,9 @@ scp -q "$TARBALL" "$SERVER:$REMOTE_TAR"
 ssh "$SERVER" "REMOTE=\$(sha256sum '$REMOTE_TAR' | cut -d' ' -f1); [ \"\$REMOTE\" = '$LOCAL_SHA' ] || { echo 'checksum MISMATCH'; rm -f '$REMOTE_TAR'; exit 1; }; echo 'checksum match'; gunzip -c '$REMOTE_TAR' | sudo docker load | tail -2; rm -f '$REMOTE_TAR'"
 
 say "Switching the stack on the server"
-ssh "$SERVER" "sudo PRUNE='${PRUNE:-1}' bash -s -- '$REMOTE_DIR' '$TAG' '$SMOKE_URL'" < server-apply.sh
+LOG="$(mktemp)"
+trap 'rm -f "$LOG"' EXIT
+ssh "$SERVER" "sudo PRUNE='${PRUNE:-1}' bash -s -- '$REMOTE_DIR' '$TAG' '$SMOKE_URL'" < server-apply.sh | tee "$LOG"
+# Success means the server script reached its last line - never trust a bare exit code.
+grep -q '^DEPLOY_OK' "$LOG" || die "the server script did not report DEPLOY_OK - treat this deploy as NOT done"
+say "Done: $TAG is live on $SERVER"
