@@ -1,206 +1,24 @@
 "use client";
 
 import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSnow, CloudSun, Droplets, LocateFixed, Moon, RefreshCw, Sun, Wind, X } from "lucide-react";
-import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
-import { useLocalDaylight } from "@/lib/use-local-daylight";
-
+import { type CSSProperties, useRef } from "react";
+import { useLocalWeather } from "@/lib/use-local-weather";
+import { weatherLabel, type RainIntensity, type WeatherScene as Scene } from "@/lib/local-weather";
+import { WeatherPrecipitation } from "@/components/weather/WeatherPrecipitation";
 import styles from "./WeatherWindow.module.css";
 
-type Coordinates = { latitude: number; longitude: number; source: "campus" | "device" };
-type Conditions = {
-  temperature: number;
-  feelsLike: number;
-  code: number;
-  isDay: boolean;
-  timezone: string;
-  time: string;
-  humidity: number | null;
-  dewPoint: number | null;
-  cloudCover: number | null;
-  precipitation: number | null;
-  windSpeed: number | null;
-  receivedAt: number;
-  locationKey: string;
-};
-type Scene = "unknown" | "clear" | "hot" | "partly-cloudy" | "overcast" | "fog" | "dew" | "drizzle" | "rain" | "storm" | "snow";
-
-const CAMPUS: Coordinates = { latitude: -5.36, longitude: 105.31, source: "campus" };
-const REFRESH_MS = 5 * 60_000;
-const STALE_MS = 20 * 60_000;
+export { useLocalWeather as useWindowWeather } from "@/lib/use-local-weather";
+type WindowWeather = ReturnType<typeof useLocalWeather>;
 const WEATHER_DIALOG_ID = "weather-window-details";
 
-const LABELS: Record<Scene, [string, string]> = {
-  unknown: ["Cuaca belum tersedia", "Weather unavailable"],
-  clear: ["Cerah", "Clear"],
-  hot: ["Cerah & panas", "Sunny & hot"],
-  "partly-cloudy": ["Cerah berawan", "Partly cloudy"],
-  overcast: ["Awan tebal", "Overcast"],
-  fog: ["Berkabut", "Foggy"],
-  dew: ["Udara lembap", "Humid air"],
-  drizzle: ["Gerimis", "Drizzle"],
-  rain: ["Hujan", "Rain"],
-  storm: ["Badai petir", "Thunderstorm"],
-  snow: ["Bersalju", "Snow"],
-};
-
-function sceneFor(weather: Conditions | null, isNight: boolean): Scene {
-  if (!weather) return "unknown";
-  const code = weather.code;
-  if ([95, 96, 99].includes(code)) return "storm";
-  if ([71, 73, 75, 77, 85, 86].includes(code)) return "snow";
-  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return "rain";
-  if ([51, 53, 55, 56, 57].includes(code)) return "drizzle";
-  if ([45, 48].includes(code)) return "fog";
-  if (code === 3) return "overcast";
-  // Dew is a humidity/dew-point indication, never an invented rain condition.
-  if (isNight && weather.humidity !== null && weather.humidity >= 90 && weather.dewPoint !== null && weather.temperature - weather.dewPoint <= 2) return "dew";
-  if (code === 2) return "partly-cloudy";
-  if (code === 0 || code === 1) return !isNight && weather.feelsLike >= 33 ? "hot" : "clear";
-  return "unknown";
+export function windowWeatherLabel(scene: Scene, locale: "id" | "en", intensity?: RainIntensity) {
+  return weatherLabel(scene, locale, intensity);
 }
 
-const numeric = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : null;
-
-function placeFromGeocode(value: unknown): string | null {
-  if (!value || typeof value !== "object") return null;
-  const result = value as Record<string, unknown>;
-  const details = result.localityInfo;
-  const administrative = details && typeof details === "object" ? (details as Record<string, unknown>).administrative : null;
-  const district = result.countryCode === "ID" && Array.isArray(administrative)
-    ? administrative.find((item) => item && typeof item === "object" && /kabupaten|kota|regency|municipality/i.test(`${item.name ?? ""} ${item.description ?? ""}`))
-    : null;
-  const candidate = district?.name ?? result.city ?? result.locality ?? result.principalSubdivision ?? result.countryName;
-  if (typeof candidate !== "string") return null;
-  const name = candidate.trim().replace(/^(Kabupaten|Kota)\s+/i, "");
-  return name ? name.slice(0, 70) : null;
-}
-
-export function useWindowWeather() {
-  const [location, setLocation] = useState<Coordinates>(CAMPUS);
-  const [place, setPlace] = useState<{ key: string; name: string } | null>(null);
-  const [locating, setLocating] = useState(true);
-  const [conditions, setConditions] = useState<Conditions | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
-  const [refreshIndex, setRefreshIndex] = useState(0);
-  const locationRequest = useRef(0);
-  const geocodeRequest = useRef<AbortController | null>(null);
-
-  const locate = useCallback(() => {
-    const requestId = ++locationRequest.current;
-    geocodeRequest.current?.abort();
-    setLocating(true);
-    if (!navigator.geolocation) {
-      setLocation(CAMPUS);
-      setPlace(null);
-      setLocating(false);
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        if (requestId !== locationRequest.current) return;
-        const latitude = Number(coords.latitude.toFixed(2));
-        const longitude = Number(coords.longitude.toFixed(2));
-        const key = `${latitude},${longitude}`;
-        setLocation({ latitude, longitude, source: "device" });
-        setPlace(null);
-        setLocating(false);
-        // The free reverse geocoder requires a direct browser call with the
-        // current device coordinates. Weather continues to use rounded values.
-        const controller = new AbortController();
-        geocodeRequest.current = controller;
-        const timer = window.setTimeout(() => controller.abort(), 7000);
-        const url = new URL("https://api.bigdatacloud.net/data/reverse-geocode-client");
-        url.searchParams.set("latitude", coords.latitude.toString());
-        url.searchParams.set("longitude", coords.longitude.toString());
-        url.searchParams.set("localityLanguage", "id");
-        void fetch(url, { signal: controller.signal, credentials: "omit", referrerPolicy: "no-referrer" })
-          .then((response) => response.ok ? response.json() : null)
-          .then((data) => {
-            const name = placeFromGeocode(data);
-            if (name && requestId === locationRequest.current) setPlace({ key, name });
-          })
-          .catch(() => {})
-          .finally(() => window.clearTimeout(timer));
-      },
-      () => {
-        if (requestId !== locationRequest.current) return;
-        setLocation(CAMPUS);
-        setPlace(null);
-        setLocating(false);
-      },
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 30 * 60_000 },
-    );
-  }, []);
-
-  useEffect(() => {
-    locate();
-    return () => { locationRequest.current += 1; geocodeRequest.current?.abort(); };
-  }, [locate]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    let inFlight = false;
-    let fetchedAt = 0;
-    setConditions(null);
-    const update = async () => {
-      if (inFlight || controller.signal.aborted) return;
-      inFlight = true;
-      setLoading(true);
-      try {
-        const response = await fetch("/api/dashboard/weather", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ latitude: location.latitude, longitude: location.longitude }),
-          cache: "no-store",
-          signal: controller.signal,
-        });
-        if (!response.ok) throw new Error("Weather unavailable");
-        const data = await response.json();
-        if (numeric(data.temperature) === null || numeric(data.feelsLike) === null || numeric(data.code) === null || typeof data.isDay !== "boolean" || typeof data.timezone !== "string" || typeof data.time !== "string") throw new Error("Invalid weather response");
-        // Validate the IANA zone before using it in the clock formatter.
-        new Intl.DateTimeFormat("en", { timeZone: data.timezone }).format();
-        if (controller.signal.aborted) return;
-        fetchedAt = Date.now();
-        setConditions({ ...data, humidity: numeric(data.humidity), dewPoint: numeric(data.dewPoint), cloudCover: numeric(data.cloudCover), precipitation: numeric(data.precipitation), windSpeed: numeric(data.windSpeed), receivedAt: fetchedAt, locationKey: `${location.latitude},${location.longitude}` });
-        setFailed(false);
-      } catch {
-        if (!controller.signal.aborted) setFailed(true);
-      } finally {
-        inFlight = false;
-        if (!controller.signal.aborted) setLoading(false);
-      }
-    };
-    const onVisible = () => { if (!document.hidden && Date.now() - fetchedAt >= REFRESH_MS) void update(); };
-    void update();
-    const timer = window.setInterval(onVisible, REFRESH_MS);
-    document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("online", onVisible);
-    return () => {
-      controller.abort();
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("online", onVisible);
-    };
-  }, [location, refreshIndex]);
-
-  const current = conditions?.locationKey === `${location.latitude},${location.longitude}` ? conditions : null;
-  const { now, isNight } = useLocalDaylight(current?.timezone);
-  const stale = current !== null && now !== null && now - current.receivedAt >= STALE_MS;
-  const weather = stale ? null : current;
-  const locationName = location.source === "campus"
-    ? "Lampung Selatan"
-    : place?.key === `${location.latitude},${location.longitude}`
-      ? place.name
-      : `${location.latitude.toFixed(2)}°, ${location.longitude.toFixed(2)}°`;
-
-  return { location, locationName, locating, weather, loading, failed, stale, scene: sceneFor(weather, isNight), isNight, locate, refresh: () => setRefreshIndex((value) => value + 1) };
-}
-
-type WindowWeather = ReturnType<typeof useWindowWeather>;
-
-export function windowWeatherLabel(scene: Scene, locale: "id" | "en") {
-  return LABELS[scene][locale === "en" ? 1 : 0];
+function displayLocation(data: WindowWeather, locale: "id" | "en") {
+  return data.locationName ?? (locale === "en"
+    ? data.resolvingPlace ? "Finding area name…" : "Area name unavailable"
+    : data.resolvingPlace ? "Mencari nama daerah…" : "Nama daerah belum tersedia");
 }
 
 /** A full-size view of the same live weather used by the public hero window. */
@@ -214,20 +32,18 @@ function ConditionIcon({ scene, night }: { scene: Scene; night: boolean }) {
 }
 
 function WindowScene({ data, locale }: { data: WindowWeather; locale: "id" | "en" }) {
-  const { scene, isNight, weather } = data;
+  const { scene, isNight, weather, intensity } = data;
   const wet = ["rain", "drizzle", "storm", "dew"].includes(scene);
-  const precipitation = ["rain", "drizzle", "storm", "snow"].includes(scene);
-  const particleCount = scene === "drizzle" ? 18 : scene === "storm" || (weather?.precipitation ?? 0) >= 2 ? 54 : 42;
-  const label = LABELS[scene][locale === "en" ? 1 : 0];
+  const label = weatherLabel(scene, locale, data.intensity);
   return (
-    <span className={styles.scene} data-weather={scene} data-night={isNight} aria-hidden="true" style={{ "--cloud-density": Math.min(1, .35 + (weather?.cloudCover ?? 65) / 100), "--rain-drift": `${Math.min(22, 8 + (weather?.windSpeed ?? 12) * .4)}cqh` } as CSSProperties}>
+    <span className={styles.scene} data-weather={scene} data-night={isNight} data-intensity={intensity} aria-hidden="true" style={{ "--cloud-density": Math.min(1, .35 + (weather?.cloudCover ?? 65) / 100), "--rain-drift": `${Math.min(22, 8 + (weather?.windSpeed ?? 12) * .4)}cqh` } as CSSProperties}>
       <span className={styles.sky} />
       {isNight ? <><span className={styles.stars}>{Array.from({ length: 15 }, (_, i) => <i key={i} style={{ left: `${(i * 37 + 8) % 100}%`, top: `${(i * 19 + 7) % 67}%`, animationDelay: `${-i * .7}s` }} />)}</span><span className={styles.moon} /></> : <span className={styles.sun} />}
       <span className={styles.clouds}><i /><i /><i /></span>
       <span className={styles.landscape} />
       {!isNight && <span className={styles.sunlight} />}
       <span className={styles.mist} />
-      {precipitation && <span className={styles.precipitation}>{Array.from({ length: particleCount }, (_, i) => <i key={i} style={{ left: `${(i * 73.7 + 7) % 100}%`, "--duration": `${scene === "snow" ? 5 + i % 7 : .72 + i % 8 * .11}s`, "--delay": `${-(i * .47)}s`, "--length": `${3 + i % 6}cqw`, opacity: .26 + i % 5 * .09 } as CSSProperties} />)}</span>}
+      <WeatherPrecipitation scene={scene} intensity={intensity} windSpeed={weather?.windSpeed} className={styles.precipitation} />
       {wet && <span className={styles.glassDrops}>{Array.from({ length: scene === "dew" ? 32 : 23 }, (_, i) => <i key={i} style={{ left: `${(i * 43.3 + 4) % 96}%`, top: `${(i * 29.9 + 15) % 96}%`, width: `${1 + i % 4 * .55}cqw`, height: `${1.5 + i % 4 * .9}cqw`, animationDelay: `${-i * 1.7}s`, animationDuration: `${13 + i % 12}s` }} />)}</span>}
       <span className={styles.lightning} />
       <span className={styles.glass} />
@@ -235,7 +51,7 @@ function WindowScene({ data, locale }: { data: WindowWeather; locale: "id" | "en
         <span className={styles.readoutMain}><ConditionIcon scene={scene} night={isNight} /><strong>{weather ? `${Math.round(weather.temperature)}°C` : "—°"}</strong></span>
         <span className={styles.condition}>{data.loading && !weather ? locale === "id" ? "Memuat cuaca…" : "Loading weather…" : label}</span>
       </span>
-      <span className={styles.windowLocation}><LocateFixed aria-hidden="true" /><span>{data.locationName}</span></span>
+      <span className={styles.windowLocation}><LocateFixed aria-hidden="true" /><span>{displayLocation(data, locale)}</span></span>
     </span>
   );
 }
@@ -243,8 +59,8 @@ function WindowScene({ data, locale }: { data: WindowWeather; locale: "id" | "en
 export function WeatherWindow({ locale, data }: { locale: "id" | "en"; data: WindowWeather }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const english = locale === "en";
-  const label = LABELS[data.scene][english ? 1 : 0];
-  const location = data.location.source === "device" ? data.locationName : `ITERA, ${data.locationName}`;
+  const label = weatherLabel(data.scene, locale, data.intensity);
+  const location = data.location.source === "device" ? displayLocation(data, locale) : `ITERA, ${displayLocation(data, locale)}`;
   const open = () => dialog.current?.showModal();
   return (
     <>
@@ -282,15 +98,14 @@ export function WeatherWindow({ locale, data }: { locale: "id" | "en"; data: Win
 
 /** Keep the location readable when the studio is scaled down on a phone. */
 export function WeatherWindowStatus({ locale, data }: { locale: "id" | "en"; data: WindowWeather }) {
-  const english = locale === "en";
-  const location = data.location.source === "device" ? data.locationName : `${data.locationName} · ITERA`;
+  const location = data.location.source === "device" ? displayLocation(data, locale) : `${displayLocation(data, locale)} · ITERA`;
   return (
     <button type="button" className={styles.mobileStatus} aria-haspopup="dialog" aria-controls={WEATHER_DIALOG_ID} onClick={() => {
       const dialog = document.getElementById(WEATHER_DIALOG_ID);
       if (dialog instanceof HTMLDialogElement) dialog.showModal();
     }}>
       <LocateFixed size={18} aria-hidden="true" />
-      <span><strong>{location}</strong><small>{LABELS[data.scene][english ? 1 : 0]}</small></span>
+      <span><strong>{location}</strong><small>{weatherLabel(data.scene, locale, data.intensity)}</small></span>
       <b>{data.weather ? `${Math.round(data.weather.temperature)}°C` : "—°"}</b>
       <span aria-hidden="true">↗</span>
     </button>

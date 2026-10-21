@@ -178,7 +178,7 @@ export default function MaintenanceScreen({
         </div>
 
         <footer className={styles.footer}>
-          <button type="button" className={styles.weatherStatus} onClick={weather.locate} title={words.location}><MapPin aria-hidden="true" /><span>{weather.locationName}<small>{weather.weather ? `${Math.round(weather.weather.temperature)}°C · ${windowWeatherLabel(weather.scene, locale)}` : weather.loading ? words.loadingWeather : words.unavailable}</small></span></button>
+          <button type="button" className={styles.weatherStatus} onClick={weather.locate} title={words.location}><MapPin aria-hidden="true" /><span>{weather.locationName ?? (locale === "en" ? "Area name unavailable" : "Nama daerah belum tersedia")}<small>{weather.weather ? `${Math.round(weather.weather.temperature)}°C · ${windowWeatherLabel(weather.scene, locale, weather.intensity)}` : weather.loading ? words.loadingWeather : words.unavailable}</small></span></button>
           <div className={styles.footerActions}><button type="button" className={styles.iconButton} aria-label={words.lamp} aria-pressed={lamp} title={words.lamp} onClick={() => setLamp((value) => !value)}><LampDesk /></button><button type="button" className={styles.retry} onClick={() => window.location.reload()}><RefreshCw aria-hidden="true" />{words.check}</button></div>
           <span className={styles.thanks}>{words.thanks}</span>
         </footer>

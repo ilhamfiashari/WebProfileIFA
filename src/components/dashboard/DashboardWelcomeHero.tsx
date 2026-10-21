@@ -16,31 +16,13 @@ import {
   SunMedium,
   ThermometerSun,
 } from "lucide-react";
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
-import { useLocalDaylight } from "@/lib/use-local-daylight";
+import { type CSSProperties } from "react";
+import { useLocalWeather } from "@/lib/use-local-weather";
+import { weatherLabel, type WeatherScene } from "@/lib/local-weather";
+import { WeatherPrecipitation } from "@/components/weather/WeatherPrecipitation";
 import styles from "./DashboardWelcomeHero.module.css";
 
 type HeroFact = { label: string; value: string };
-type Location = { latitude: number; longitude: number; source: "device" | "campus" };
-type Weather = {
-  temperature: number;
-  feelsLike: number;
-  code: number;
-  isDay: boolean;
-  timezone: string;
-  locationKey: string;
-};
-type WeatherScene =
-  | "none"
-  | "clear"
-  | "hot"
-  | "partlyCloudy"
-  | "cloudy"
-  | "fog"
-  | "drizzle"
-  | "rain"
-  | "storm"
-  | "snow";
 type Props = {
   name: string;
   eyebrow: string;
@@ -49,51 +31,8 @@ type Props = {
   locale?: string;
   className?: string;
   animatedSky?: boolean;
+  layout?: "inline" | "weather-wide";
 };
-
-// Coordinates from the Indonesian government education registry for ITERA.
-const CAMPUS: Location = { latitude: -5.3582642, longitude: 105.3148127, source: "campus" };
-const WEATHER_REFRESH_MS = 10 * 60 * 1000;
-const WEATHER_LABELS: Record<number, [string, string]> = {
-  0: ["Cerah", "Clear"],
-  1: ["Sebagian besar cerah", "Mostly clear"],
-  2: ["Cerah berawan", "Partly cloudy"],
-  3: ["Berawan", "Overcast"],
-  45: ["Berkabut", "Foggy"],
-  48: ["Kabut tebal", "Dense fog"],
-  51: ["Gerimis ringan", "Light drizzle"],
-  53: ["Gerimis", "Drizzle"],
-  55: ["Gerimis lebat", "Heavy drizzle"],
-  56: ["Gerimis beku", "Freezing drizzle"],
-  57: ["Gerimis beku lebat", "Heavy freezing drizzle"],
-  61: ["Hujan ringan", "Light rain"],
-  63: ["Hujan", "Rain"],
-  65: ["Hujan lebat", "Heavy rain"],
-  66: ["Hujan beku", "Freezing rain"],
-  67: ["Hujan beku lebat", "Heavy freezing rain"],
-  71: ["Salju ringan", "Light snow"],
-  73: ["Bersalju", "Snow"],
-  75: ["Salju lebat", "Heavy snow"],
-  77: ["Butiran salju", "Snow grains"],
-  80: ["Hujan sesaat ringan", "Light showers"],
-  81: ["Hujan sesaat", "Showers"],
-  82: ["Hujan sesaat lebat", "Heavy showers"],
-  85: ["Hujan salju ringan", "Light snow showers"],
-  86: ["Hujan salju lebat", "Heavy snow showers"],
-  95: ["Badai petir", "Thunderstorm"],
-  96: ["Badai petir dan es", "Thunderstorm with hail"],
-  97: ["Badai petir lebat", "Heavy thunderstorm"],
-  99: ["Badai petir dan es lebat", "Heavy thunderstorm with hail"],
-};
-
-const PARTICLES = Array.from({ length: 62 }, (_, index) => ({
-  left: `${(index * 73.7 + 11) % 100}%`,
-  rainDuration: `${0.72 + ((index * 17) % 13) / 18}s`,
-  snowDuration: `${5.5 + ((index * 19) % 33) / 5}s`,
-  delay: `-${((index * 31) % 91) / 10}s`,
-  height: `${13 + ((index * 11) % 24)}px`,
-  opacity: 0.18 + ((index * 7) % 11) / 35,
-}));
 
 const CLOUDS = [
   {
@@ -170,24 +109,6 @@ const STARS = Array.from({ length: 26 }, (_, index) => ({
   delay: `-${((index * 17) % 40) / 8}s`,
 }));
 
-function locationKey(location: Location) {
-  return `${location.latitude.toFixed(2)},${location.longitude.toFixed(2)},${location.source}`;
-}
-
-function weatherScene(weather: Weather | null, isDay: boolean): WeatherScene {
-  if (!weather) return "none";
-  const code = weather.code;
-  if ([71, 73, 75, 77, 85, 86].includes(code)) return "snow";
-  if ([95, 96, 97, 99].includes(code)) return "storm";
-  if ([51, 53, 55, 56, 57].includes(code)) return "drizzle";
-  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return "rain";
-  if (code === 45 || code === 48) return "fog";
-  if (code === 3) return "cloudy";
-  if (isDay && weather.feelsLike >= 33 && [0, 1, 2].includes(code)) return "hot";
-  if (code === 2) return "partlyCloudy";
-  return code === 0 || code === 1 ? "clear" : "none";
-}
-
 function getMoment(locale: string, timezone: string, now: number, hour: number) {
   const greeting =
     locale === "en"
@@ -223,8 +144,8 @@ function WeatherIcon({ scene, isNight }: { scene: WeatherScene; isNight: boolean
   if (scene === "rain") return <CloudRain size={22} aria-hidden="true" />;
   if (scene === "drizzle") return <CloudDrizzle size={22} aria-hidden="true" />;
   if (scene === "fog") return <CloudFog size={22} aria-hidden="true" />;
-  if (scene === "cloudy") return <Cloud size={22} aria-hidden="true" />;
-  if (scene === "partlyCloudy") return isNight ? <CloudMoon size={22} aria-hidden="true" /> : <CloudSun size={22} aria-hidden="true" />;
+  if (scene === "overcast") return <Cloud size={22} aria-hidden="true" />;
+  if (scene === "partly-cloudy") return isNight ? <CloudMoon size={22} aria-hidden="true" /> : <CloudSun size={22} aria-hidden="true" />;
   if (scene === "hot" && !isNight) return <ThermometerSun size={22} aria-hidden="true" />;
   return isNight ? <MoonStar size={22} aria-hidden="true" /> : <Sun size={22} aria-hidden="true" />;
 }
@@ -238,101 +159,21 @@ export function DashboardWelcomeHero({
   locale = "id",
   className = "",
   animatedSky = false,
+  layout = "inline",
 }: Props) {
-  const [location, setLocation] = useState<Location | null>(null);
-  const [locating, setLocating] = useState(true);
-  const [weather, setWeather] = useState<Weather | null>(null);
-  const [weatherError, setWeatherError] = useState(false);
-
-  const locate = useCallback(() => {
-    setLocating(true);
-    if (!navigator.geolocation) {
-      setLocation({ ...CAMPUS });
-      setLocating(false);
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        setLocation({ latitude: coords.latitude, longitude: coords.longitude, source: "device" });
-        setLocating(false);
-      },
-      () => {
-        setLocation({ ...CAMPUS });
-        setLocating(false);
-      },
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 30 * 60 * 1000 },
-    );
-  }, []);
-
-  useEffect(() => {
-    locate();
-  }, [locate]);
-
-  useEffect(() => {
-    if (!location) return;
-    const controller = new AbortController();
-    const key = locationKey(location);
-    const refresh = async () => {
-      try {
-        const response = await fetch("/api/dashboard/weather", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ latitude: location.latitude, longitude: location.longitude }),
-          cache: "no-store",
-          signal: controller.signal,
-        });
-        if (!response.ok) throw new Error(`Weather HTTP ${response.status}`);
-        const data = await response.json();
-        if (
-          typeof data.temperature !== "number" ||
-          typeof data.feelsLike !== "number" ||
-          typeof data.code !== "number" ||
-          typeof data.isDay !== "boolean" ||
-          typeof data.timezone !== "string"
-        )
-          throw new Error("Invalid weather data");
-        if (!controller.signal.aborted) {
-          setWeather({ ...data, locationKey: key });
-          setWeatherError(false);
-        }
-      } catch {
-        if (!controller.signal.aborted) {
-          setWeather(null);
-          setWeatherError(true);
-        }
-      }
-    };
-    void refresh();
-    const interval = window.setInterval(() => void refresh(), WEATHER_REFRESH_MS);
-    return () => {
-      controller.abort();
-      window.clearInterval(interval);
-    };
-  }, [location]);
-
-  const currentWeather =
-    location && weather?.locationKey === locationKey(location) ? weather : null;
-  const { now, hour, timeZone, isNight } = useLocalDaylight(currentWeather?.timezone);
+  const data = useLocalWeather();
+  const { now, hour, timeZone, isNight, scene, intensity, weather: currentWeather, location, locationName, locating, resolvingPlace, failed: weatherError, locate } = data;
   const moment = now === null ? null : getMoment(locale, timeZone, now, hour);
-  const scene = weatherScene(currentWeather, !isNight);
   const english = locale === "en";
-  const conditionLabel =
-    scene === "hot"
-      ? english
-        ? "Hot"
-        : "Panas"
-      : currentWeather
-        ? (WEATHER_LABELS[currentWeather.code]?.[english ? 1 : 0] ??
-          (english ? "Current weather" : "Cuaca saat ini"))
-        : "";
+  const conditionLabel = weatherLabel(scene, english ? "en" : "id", intensity);
   const greeting = moment?.greeting ?? (english ? "Welcome" : "Selamat datang");
-  const hasPrecipitation = ["drizzle", "rain", "storm", "snow"].includes(scene);
 
   return (
     <section
       aria-label={`${eyebrow} — ${greeting}, ${name}`}
       data-weather={scene}
-      className={`${styles.hero} ${isNight ? styles.night : styles.day} ${animatedSky ? styles.animated : ""} ${className}`}
+      data-intensity={intensity}
+      className={`${styles.hero} ${isNight ? styles.night : styles.day} ${animatedSky ? styles.animated : ""} ${layout === "weather-wide" ? styles.weatherWide : ""} ${className}`}
     >
       <div className={styles.backdrop} aria-hidden="true" />
       {animatedSky && (
@@ -378,23 +219,7 @@ export function DashboardWelcomeHero({
         </div>
       )}
       <div className={styles.atmosphere} aria-hidden="true" />
-      {hasPrecipitation && (
-        <div className={styles.precipitation} aria-hidden="true">
-          {PARTICLES.map((particle, index) => (
-            <span
-              key={index}
-              className={styles.particle}
-              style={{
-                left: particle.left,
-                height: particle.height,
-                opacity: particle.opacity,
-                animationDuration: scene === "snow" ? particle.snowDuration : particle.rainDuration,
-                animationDelay: particle.delay,
-              }}
-            />
-          ))}
-        </div>
-      )}
+      <WeatherPrecipitation scene={scene} intensity={intensity} windSpeed={currentWeather?.windSpeed} className={styles.precipitation} />
 
       <div className={styles.content}>
         <div className={styles.copy}>
@@ -422,7 +247,7 @@ export function DashboardWelcomeHero({
                     ? english
                       ? "Finding your location…"
                       : "Mencari lokasi Anda…"
-                    : weatherError
+                    : weatherError || data.stale
                       ? english
                         ? "Weather unavailable"
                         : "Cuaca belum tersedia"
@@ -431,15 +256,15 @@ export function DashboardWelcomeHero({
                         : "Memuat cuaca…"}
               </strong>
               <small>
-                {locating && !location
+                {locating
                   ? english
                     ? "Waiting for location access"
                     : "Menunggu izin lokasi"
-                  : location?.source === "device"
-                    ? `${english ? "Your location" : "Lokasi Anda"} (${location.latitude.toFixed(2)}°, ${location.longitude.toFixed(2)}°)`
-                    : english
-                    ? "Fallback: ITERA Campus"
-                    : "Cadangan: Kampus ITERA"}
+                  : locationName
+                    ? location.source === "campus" ? `${locationName} · ITERA` : locationName
+                    : resolvingPlace
+                      ? english ? "Finding area name…" : "Mencari nama daerah…"
+                      : english ? "Area name unavailable" : "Nama daerah belum tersedia"}
                 {currentWeather &&
                   ` · ${english ? "Feels like" : "Terasa"} ${Math.round(currentWeather.feelsLike)}°C`}
               </small>

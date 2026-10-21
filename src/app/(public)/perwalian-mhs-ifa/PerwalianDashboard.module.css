@@ -18,11 +18,10 @@
    The .rightRail aside isn't rendered at all for these views. */
 .dashboardFull { grid-template-columns: minmax(0, 1fr); }
 
-/* Chat view only — gives .mainChat's `height: 100%` a definite reference so
-   the fixed-frame/scroll-inside-messages layout actually resolves (a grid's
-   auto-sized row otherwise has no definite height for a percentage child to
-   read). */
-.dashboardChat { height: 100%; min-height: 0; }
+/* The welcome row spans chat and summary; keep enough workspace beneath it
+   for the message thread and composer, with the shell providing page scroll. */
+.dashboardChat { height: auto; min-height: 100%; grid-template-rows: auto minmax(520px, 1fr); }
+.welcomeHero { grid-column: 1 / -1; min-width: 0; padding: 23px 17px 0 clamp(17px, 2.2vw, 35px); }
 
 .main,
 .rightRail { min-width: 0; }
@@ -489,11 +488,13 @@
   .semesterCard { grid-column: 1 / -1; }
   .infoCard { grid-row: span 3; }
   .main { min-height: auto; padding-bottom: 16px; }
+  .welcomeHero { padding-right: clamp(17px, 2.2vw, 35px); }
 }
 
 @media (max-width: 760px) {
   .dashboard { display: block; }
   .main { gap: 14px; padding: 19px 15px 15px; }
+  .welcomeHero { padding: 19px 15px 0; }
   .topBar { flex-wrap: wrap; }
   .topActions { order: -1; justify-content: flex-end; width: 100%; }
   .chatPanel { min-height: 585px; padding: 14px; }

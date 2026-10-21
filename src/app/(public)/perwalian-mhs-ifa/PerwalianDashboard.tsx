@@ -169,13 +169,11 @@ export async function PerwalianDashboard({ user, student, view, filter, guideId,
       <div
         className={`${styles.dashboard} ${view === "chat" ? styles.dashboardChat : ""} ${isAccountView ? styles.dashboardFull : ""}`}
       >
-        <main
-          id="perwalian-chat"
-          className={`${styles.main} ${view === "chat" ? styles.mainChat : ""}`}
-        >
-          {view === "chat" ? (
+        {view === "chat" && (
+          <div className={styles.welcomeHero}>
             <DashboardWelcomeHero
               animatedSky
+              layout="weather-wide"
               name={name}
               eyebrow={t("Dashboard Perwalian")}
               description={t(
@@ -188,7 +186,13 @@ export async function PerwalianDashboard({ user, student, view, filter, guideId,
               ]}
               locale={locale}
             />
-          ) : (
+          </div>
+        )}
+        <main
+          id="perwalian-chat"
+          className={`${styles.main} ${view === "chat" ? styles.mainChat : ""}`}
+        >
+          {view !== "chat" && (
             <header className={styles.topBar}>
               <div>
                 <div className={styles.headingRow}>
