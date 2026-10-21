@@ -1,6 +1,8 @@
 # Postman collection
 
-`WebProfileIFA-API.postman_collection.json` covers every endpoint in this API (120 requests), grouped by module — public content CRUD, the thesis-supervision (bimbingan) portal, and site administration.
+`WebProfileIFA-API.postman_collection.json` covers **part** of this API: 120 requests against roughly 330 routes, grouped by module — public content CRUD, the core of the thesis-supervision (bimbingan) portal, and basic site administration. It was written by hand early on and has not kept up with later modules.
+
+**Not in the collection yet:** `admin-security`, `user-account` (student sessions/MFA), `roles` (including admin users and upload rules), `backups`, `seo`, `activity-logs`, `announcements`, `media`, `perwalian`, `perwalian-chatbot`, `quality-chatbot`, `plagiarism-checks`, `categories`, `tags`, `comments` and `translations`. **Only partly covered:** `thesis-students` (26 of 64 routes), `site-settings` (2 of 16, so no maintenance mode, SEO defaults or static-page overrides), `schedule-activities`, `course-materials`, `posts`, `site-users`, `feedback-reports` and `uploads`. The source of truth for the full route list is the controllers and `src/access-control.spec.ts`.
 
 ## Setup
 
@@ -17,4 +19,4 @@
 
 ## Keeping it in sync
 
-This collection is generated from the controllers by hand, not from OpenAPI — if you add, rename, or remove an endpoint, update the matching request here too (`postman/` is a plain JSON file, safe to hand-edit or regenerate).
+This collection is maintained by hand, not generated from OpenAPI — if you add, rename, or remove an endpoint, update the matching request here too (`postman/` is a plain JSON file, safe to hand-edit or regenerate).
