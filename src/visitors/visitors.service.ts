@@ -175,7 +175,7 @@ export class VisitorsService {
       })),
       topPages: Array.from(pageCounts, ([path, visits]) => ({ path, visits }))
         .sort((a, b) => b.visits - a.visits || a.path.localeCompare(b.path))
-        .slice(0, 8),
+        .slice(0, 20),
       recentVisits,
     };
   }
