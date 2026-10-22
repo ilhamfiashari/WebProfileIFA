@@ -4,7 +4,7 @@ import { useLocale, useT } from "@/i18n/client";
 import { formatDate as formatLocaleDate } from "@/i18n/format";
 import { Bell } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -73,6 +73,8 @@ export function NotificationBell() {
     });
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [seenIds, setSeenIds] = useState<Set<string>>(new Set());
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [alignOffset, setAlignOffset] = useState(0);
 
   useEffect(() => {
     setSeenIds(loadSeenIds());
@@ -101,6 +103,17 @@ export function NotificationBell() {
   const unseenCount = items.filter((item) => !seenIds.has(item.id)).length;
 
   const handleOpenChange = (open: boolean) => {
+    // On phones other header buttons sit right of the bell, so a menu aligned
+    // to it floats mid-screen — shift it to the screen's right edge instead.
+    if (open) {
+      const trigger = triggerRef.current;
+      if (trigger && window.innerWidth < 768) {
+        const gap = window.innerWidth - trigger.getBoundingClientRect().right - 16;
+        setAlignOffset(-Math.max(gap, 0));
+      } else {
+        setAlignOffset(0);
+      }
+    }
     if (open && items.length > 0) {
       const next = new Set(seenIds);
       items.forEach((item) => next.add(item.id));
@@ -113,6 +126,7 @@ export function NotificationBell() {
     <DropdownMenu onOpenChange={handleOpenChange}>
       <DropdownMenuTrigger asChild>
         <button
+          ref={triggerRef}
           type="button"
           aria-label={t("Notifikasi ({unseen} baru)", { unseen: unseenCount })}
           className="relative flex h-10 w-10 items-center justify-center rounded-lg border border-border text-foreground"
@@ -125,7 +139,11 @@ export function NotificationBell() {
           )}
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-72">
+      <DropdownMenuContent
+        align="end"
+        alignOffset={alignOffset}
+        className="w-72 max-w-[calc(100vw-2rem)]"
+      >
         <DropdownMenuLabel className="font-normal text-muted-foreground">
           {t("Notifikasi terbaru")}
         </DropdownMenuLabel>
