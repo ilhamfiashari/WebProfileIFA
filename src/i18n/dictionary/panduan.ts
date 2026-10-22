@@ -111,4 +111,58 @@ export const PANDUAN: Record<string, string> = {
   "Batal dan keluar": "Cancel and sign out",
   "Verifikasi Login": "Login Verification",
   ". Satu langkah lagi untuk menyelesaikan login.": ". One more step to finish signing in.",
+  "Setelah jadwal dipilih, buka menu": "After booking a slot, open the",
+  "lalu isi form Catat progress baru: pilih tanggal bimbingan (hanya tanggal yang sudah kamu daftarkan), tulis topik / catatan progress, pilih kategori dokumen (Bab I–V), dan tempel link Google Drive dokumennya. File tambahan bersifat opsional (PDF atau DOCX, maks. 1MB).":
+    "menu, then fill in the Record new progress form: pick the supervision date (only dates you've booked), write the topic / progress notes, choose the document category (Chapters I–V), and paste the Google Drive link to your document. An extra file is optional (PDF or DOCX, max 1MB).",
+  "Pilih dari jadwal yang sudah terdaftar": "Choose from your booked slots",
+  "Gambaran form pengisian riwayat — isian bertanda * wajib diisi.":
+    "A sketch of the history form — fields marked * are required.",
+  "Sudah kamu kirim, belum ditinjau dosen.":
+    "Submitted by you, not yet reviewed by your supervisor.",
+  "Dosen meminta perbaikan — baca catatan dosen, lalu perbaiki.":
+    "Your supervisor asked for changes — read the notes, then revise.",
+  "Diterima dosen — bab ini menambah 20% progress TA.":
+    "Accepted by your supervisor — this chapter adds 20% thesis progress.",
+  "Unggah dokumen Tugas Akhir": "Upload your thesis documents",
+  "Draft dokumen bisa kamu kumpulkan di menu": "You can collect your draft documents in the",
+  ": tekan Unggah Dokumen, pilih kategori, beri judul (opsional), lalu tempel link Google Drive. Pastikan link dapat diakses oleh dosen pembimbing (bukan private), dan status dokumen akan diperbarui dosen setelah direview.":
+    " menu: press Upload Document, choose a category, add a title (optional), then paste the Google Drive link. Make sure the link is accessible to your supervisor (not private); your supervisor updates the document status after review.",
+  "Siapkan dokumen": "Prepare the document",
+  "Nama file jelas, sesuai template dan pedoman TA":
+    "Clear file name, following the template and thesis guidelines",
+  "Bagikan link Drive": "Share the Drive link",
+  "Atur akses agar dosen pembimbing bisa membuka": "Set access so your supervisor can open it",
+  "Unggah di dashboard": "Upload on the dashboard",
+  "Kategori + judul + link Google Drive": "Category + title + Google Drive link",
+  "Dosen mereview": "Supervisor reviews",
+  "Status: Menunggu, Perlu Revisi, atau Disetujui": "Status: Pending, Needs Revision, or Approved",
+  "Lengkapi profil & tanda tangan": "Complete your profile & signature",
+  "dan pastikan judul Tugas Akhir sudah terisi. Unggah tanda tangan kamu di sana (file PNG/JPG maks. 1 MB, atau gambar langsung di layar) — tanda tangan ini akan dibubuhkan otomatis pada surat persetujuan.":
+    "menu and make sure your thesis title is filled in. Upload your signature there (PNG/JPG file, max 1 MB, or draw it on screen) — it is added automatically to your approval letters.",
+  "Yang perlu ada di Profil": "What your Profile needs",
+  "Dipakai di logbook dan surat persetujuan": "Used in the logbook and approval letters",
+  "Tanda tangan": "Signature",
+  "Unggah file atau gambar langsung di layar": "Upload a file or draw it on screen",
+  "Tanpa tanda tangan di profil, surat persetujuan belum bisa diajukan.":
+    "Without a signature in your profile, an approval letter can't be submitted yet.",
+  "Ajukan logbook bimbingan": "Submit your supervision logbook",
+  "Di menu": "In the",
+  "logbook baru bisa diajukan setelah minimal 2 riwayat bimbingan tercatat. Cek dulu Checklist Validasi Logbook, tulis catatan untuk dosen (opsional), lalu tekan Ajukan Logbook ke Dosen. Setelah dosen menyetujui, logbook terbit dalam bentuk PDF yang bisa kamu unduh.":
+    "menu, the logbook can only be submitted once at least 2 supervision history entries are recorded. Check the Logbook Validation Checklist first, write a note for your supervisor (optional), then press Submit Logbook to Supervisor. Once your supervisor approves, the logbook is issued as a PDF you can download.",
+  "2 dari minimal 2 sesi": "2 of at least 2 sessions",
+  "Contoh checklist — baris merah artinya masih perlu dilengkapi.":
+    "Example checklist — a red row means it still needs to be completed.",
+  "Surat persetujuan seminar & sidang": "Seminar & defence approval letters",
+  "Dari halaman Logbook, tekan": "From the Logbook page, press",
+  "lalu pilih jenis dokumen: Persetujuan Seminar Proposal atau Persetujuan Sidang Akhir. Syaratnya: data mahasiswa lengkap, data pembimbing tersedia, tanda tangan tersimpan di profil, serta — untuk seminar proposal — logbook sudah memenuhi minimal 2 sesi, atau — untuk sidang akhir — seminar proposal sudah dilaksanakan.":
+    "then choose the document type: Proposal Seminar Approval or Final Defence Approval. Requirements: complete student data, a supervisor assigned, a signature saved in your profile, and — for the proposal seminar — a logbook with at least 2 sessions, or — for the final defence — a completed proposal seminar.",
+  "Cek plagiarisme (Turnitin) & dokumen BAP": "Plagiarism check (Turnitin) & BAP document",
+  "Menjelang sidang akhir, buka menu": "Ahead of the final defence, open the",
+  "dan isi pengajuan: link folder Drive TA, tanggal sidang akhir, dan unggah dokumen BAP Sidang Akhir (PDF, maks. 1MB). Pastikan dokumen sudah final atau mendekati final. Dosen pembimbing akan mengisi nilai similarity dari hasil Turnitin; setelah disetujui, surat Turnitin tervalidasi bisa kamu unduh. Dokumen BAP yang kamu lampirkan tersimpan di menu Dokumen BAP.":
+    "menu and fill in the submission: your thesis Drive folder link, the final defence date, and upload the Final Defence BAP document (PDF, max 1MB). Make sure the document is final or close to final. Your supervisor enters the similarity score from the Turnitin result; once approved, you can download the validated Turnitin letter. The BAP document you attach is kept in the BAP Documents menu.",
+  "Batas ≤ 25%": "Limit ≤ 25%",
+  Aman: "Safe",
+  "Kemungkinan diminta revisi": "May be asked to revise",
+  "Batas similarity yang direkomendasikan untuk Skripsi/Tugas Akhir — dapat berbeda sesuai kebijakan program studi.":
+    "Recommended similarity limit for a thesis/final project — it may differ per study programme policy.",
 };

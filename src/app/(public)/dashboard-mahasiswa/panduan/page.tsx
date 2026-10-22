@@ -1,22 +1,36 @@
+import { getT } from "@/i18n/server";
+import type { TFunction } from "@/i18n/translate";
+import type { DriveStep } from "driver.js";
 import {
   Bell,
   Calendar,
   CalendarClock,
   Check,
   ChevronRight,
+  ClipboardCheck,
+  FileSignature,
+  FileText,
+  FolderCheck,
   GraduationCap,
   Mail,
   MousePointerClick,
   ScrollText,
+  Send,
+  ShieldCheck,
   TrendingUp,
+  UserCircle,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import type { DriveStep } from "driver.js";
 import Image from "next/image";
 import Link from "next/link";
-import { getT } from "@/i18n/server";
-import type { TFunction } from "@/i18n/translate";
 import { PageTour } from "../_components/PageTour";
+import {
+  ChecklistIllustration,
+  FlowIllustration,
+  FormIllustration,
+  SimilarityIllustration,
+  StatusLegendIllustration,
+} from "../_components/guide-illustrations";
 
 type StepImage = { src: string; width: number; height: number; alt: string; caption: string };
 
@@ -25,6 +39,8 @@ type Step = {
   title: string;
   description: React.ReactNode;
   images?: StepImage[];
+  /** Drawn diagram/mock-up shown under the description (and any screenshots). */
+  illustration?: React.ReactNode;
   tone: string;
 };
 
@@ -169,8 +185,74 @@ function buildSteps(t: TFunction): Step[] {
     {
       icon: TrendingUp,
       title: t("Isi riwayat, progress bertambah"),
-      description: t(
-        "Progress TA naik 20% setiap Bab (I-V) yang statusnya sudah disetujui dosen pembimbing — bukan sekadar diunggah.",
+      description: (
+        <>
+          {t("Setelah jadwal dipilih, buka menu")}{" "}
+          <Link
+            href="/dashboard-mahasiswa/riwayat"
+            className="font-semibold text-primary hover:underline"
+          >
+            {t("Riwayat Bimbingan")}
+          </Link>{" "}
+          {t(
+            "lalu isi form Catat progress baru: pilih tanggal bimbingan (hanya tanggal yang sudah kamu daftarkan), tulis topik / catatan progress, pilih kategori dokumen (Bab I–V), dan tempel link Google Drive dokumennya. File tambahan bersifat opsional (PDF atau DOCX, maks. 1MB).",
+          )}
+          <br />
+          <br />
+          {t(
+            "Progress TA naik 20% setiap Bab (I-V) yang statusnya sudah disetujui dosen pembimbing — bukan sekadar diunggah.",
+          )}
+        </>
+      ),
+      illustration: (
+        <>
+          <FormIllustration
+            title={t("Catat progress baru")}
+            fields={[
+              {
+                label: t("Tanggal bimbingan"),
+                value: t("Pilih dari jadwal yang sudah terdaftar"),
+                required: true,
+              },
+              {
+                label: t("Topik / catatan progress"),
+                value: t("Apa yang sudah dikerjakan sejak bimbingan terakhir..."),
+                required: true,
+                tall: true,
+              },
+              { label: t("Kategori Dokumen"), value: t("Bab I - Pendahuluan"), required: true },
+              {
+                label: t("Link Google Drive"),
+                value: t("https://drive.google.com/..."),
+                required: true,
+              },
+            ]}
+            button={t("Simpan progress")}
+            note={t("Gambaran form pengisian riwayat — isian bertanda * wajib diisi.")}
+          />
+          <StatusLegendIllustration
+            items={[
+              {
+                label: t("Menunggu"),
+                detail: t("Sudah kamu kirim, belum ditinjau dosen."),
+                tone: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-400",
+                dot: "bg-blue-500",
+              },
+              {
+                label: t("Perlu Revisi"),
+                detail: t("Dosen meminta perbaikan — baca catatan dosen, lalu perbaiki."),
+                tone: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400",
+                dot: "bg-amber-500",
+              },
+              {
+                label: t("Disetujui"),
+                detail: t("Diterima dosen — bab ini menambah 20% progress TA."),
+                tone: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400",
+                dot: "bg-emerald-500",
+              },
+            ]}
+          />
+        </>
       ),
       images: [
         {
@@ -203,6 +285,202 @@ function buildSteps(t: TFunction): Step[] {
         },
       ],
       tone: "bg-orange-100 text-orange-600 dark:bg-orange-950 dark:text-orange-400",
+    },
+    {
+      icon: FileText,
+      title: t("Unggah dokumen Tugas Akhir"),
+      description: (
+        <>
+          {t("Draft dokumen bisa kamu kumpulkan di menu")}{" "}
+          <Link
+            href="/dashboard-mahasiswa/dokumen"
+            className="font-semibold text-primary hover:underline"
+          >
+            {t("Dokumen Tugas Akhir")}
+          </Link>
+          {t(
+            ": tekan Unggah Dokumen, pilih kategori, beri judul (opsional), lalu tempel link Google Drive. Pastikan link dapat diakses oleh dosen pembimbing (bukan private), dan status dokumen akan diperbarui dosen setelah direview.",
+          )}
+        </>
+      ),
+      illustration: (
+        <FlowIllustration
+          steps={[
+            {
+              icon: FileText,
+              title: t("Siapkan dokumen"),
+              detail: t("Nama file jelas, sesuai template dan pedoman TA"),
+              tone: "bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400",
+            },
+            {
+              icon: Send,
+              title: t("Bagikan link Drive"),
+              detail: t("Atur akses agar dosen pembimbing bisa membuka"),
+              tone: "bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400",
+            },
+            {
+              icon: ClipboardCheck,
+              title: t("Unggah di dashboard"),
+              detail: t("Kategori + judul + link Google Drive"),
+              tone: "bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400",
+            },
+            {
+              icon: Check,
+              title: t("Dosen mereview"),
+              detail: t("Status: Menunggu, Perlu Revisi, atau Disetujui"),
+              tone: "bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400",
+            },
+          ]}
+        />
+      ),
+      tone: "bg-sky-100 text-sky-600 dark:bg-sky-950 dark:text-sky-400",
+    },
+    {
+      icon: UserCircle,
+      title: t("Lengkapi profil & tanda tangan"),
+      description: (
+        <>
+          {t("Buka menu")}{" "}
+          <Link
+            href="/dashboard-mahasiswa/profil"
+            className="font-semibold text-primary hover:underline"
+          >
+            {t("Profil")}
+          </Link>{" "}
+          {t(
+            "dan pastikan judul Tugas Akhir sudah terisi. Unggah tanda tangan kamu di sana (file PNG/JPG maks. 1 MB, atau gambar langsung di layar) — tanda tangan ini akan dibubuhkan otomatis pada surat persetujuan.",
+          )}
+        </>
+      ),
+      illustration: (
+        <ChecklistIllustration
+          title={t("Yang perlu ada di Profil")}
+          items={[
+            {
+              label: t("Judul Tugas Akhir"),
+              detail: t("Dipakai di logbook dan surat persetujuan"),
+              ok: true,
+            },
+            {
+              label: t("Tanda tangan"),
+              detail: t("Unggah file atau gambar langsung di layar"),
+              ok: true,
+            },
+          ]}
+          note={t("Tanpa tanda tangan di profil, surat persetujuan belum bisa diajukan.")}
+        />
+      ),
+      tone: "bg-teal-100 text-teal-600 dark:bg-teal-950 dark:text-teal-400",
+    },
+    {
+      icon: ClipboardCheck,
+      title: t("Ajukan logbook bimbingan"),
+      description: (
+        <>
+          {t("Di menu")}{" "}
+          <Link
+            href="/dashboard-mahasiswa/logbook"
+            className="font-semibold text-primary hover:underline"
+          >
+            {t("Logbook Bimbingan")}
+          </Link>{" "}
+          {t(
+            "logbook baru bisa diajukan setelah minimal 2 riwayat bimbingan tercatat. Cek dulu Checklist Validasi Logbook, tulis catatan untuk dosen (opsional), lalu tekan Ajukan Logbook ke Dosen. Setelah dosen menyetujui, logbook terbit dalam bentuk PDF yang bisa kamu unduh.",
+          )}
+        </>
+      ),
+      illustration: (
+        <>
+          <FlowIllustration
+            steps={[
+              {
+                icon: FileText,
+                title: t("Catatan Bimbingan"),
+                detail: t("Sesi bimbingan tercatat dalam riwayat"),
+                tone: "bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400",
+              },
+              {
+                icon: Send,
+                title: t("Ajukan ke Dosen"),
+                detail: t("Kirim logbook untuk divalidasi"),
+                tone: "bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400",
+              },
+              {
+                icon: ClipboardCheck,
+                title: t("Review Dosen"),
+                detail: t("Dosen memeriksa dan menyetujui"),
+                tone: "bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400",
+              },
+              {
+                icon: FileText,
+                title: t("PDF Terbit"),
+                detail: t("Logbook diterbitkan dalam format PDF"),
+                tone: "bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400",
+              },
+            ]}
+          />
+          <ChecklistIllustration
+            title={t("Checklist Validasi Logbook")}
+            items={[
+              {
+                label: t("Minimal sesi bimbingan terpenuhi"),
+                detail: t("2 dari minimal 2 sesi"),
+                ok: true,
+              },
+              {
+                label: t("Semua sesi memiliki catatan"),
+                detail: t("Tidak ada sesi kosong"),
+                ok: true,
+              },
+              { label: t("Data Tugas Akhir lengkap"), detail: t("Judul TA sudah diisi"), ok: true },
+              {
+                label: t("Status review sesi"),
+                detail: t("Sebagian sesi masih menunggu review dosen"),
+                ok: false,
+              },
+            ]}
+            note={t("Contoh checklist — baris merah artinya masih perlu dilengkapi.")}
+          />
+        </>
+      ),
+      tone: "bg-lime-100 text-lime-600 dark:bg-lime-950 dark:text-lime-400",
+    },
+    {
+      icon: FileSignature,
+      title: t("Surat persetujuan seminar & sidang"),
+      description: (
+        <>
+          {t("Dari halaman Logbook, tekan")} <strong>{t("Buat Surat Persetujuan")}</strong>{" "}
+          {t(
+            "lalu pilih jenis dokumen: Persetujuan Seminar Proposal atau Persetujuan Sidang Akhir. Syaratnya: data mahasiswa lengkap, data pembimbing tersedia, tanda tangan tersimpan di profil, serta — untuk seminar proposal — logbook sudah memenuhi minimal 2 sesi, atau — untuk sidang akhir — seminar proposal sudah dilaksanakan.",
+          )}
+        </>
+      ),
+      illustration: (
+        <FlowIllustration
+          steps={[
+            {
+              icon: ClipboardCheck,
+              title: t("Data & Syarat"),
+              detail: t("Periksa data diri dan data bimbingan"),
+              tone: "bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400",
+            },
+            {
+              icon: FileText,
+              title: t("Preview Surat"),
+              detail: t("Tinjau isi surat sebelum diterbitkan"),
+              tone: "bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400",
+            },
+            {
+              icon: FileSignature,
+              title: t("Terbitkan PDF"),
+              detail: t("Ajukan dokumen persetujuan untuk divalidasi dosen"),
+              tone: "bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400",
+            },
+          ]}
+        />
+      ),
+      tone: "bg-purple-100 text-purple-600 dark:bg-purple-950 dark:text-purple-400",
     },
     {
       icon: ScrollText,
@@ -246,6 +524,66 @@ function buildSteps(t: TFunction): Step[] {
         },
       ],
       tone: "bg-fuchsia-100 text-fuchsia-600 dark:bg-fuchsia-950 dark:text-fuchsia-400",
+    },
+    {
+      icon: ShieldCheck,
+      title: t("Cek plagiarisme (Turnitin) & dokumen BAP"),
+      description: (
+        <>
+          {t("Menjelang sidang akhir, buka menu")}{" "}
+          <Link
+            href="/dashboard-mahasiswa/plagiarisme"
+            className="font-semibold text-primary hover:underline"
+          >
+            {t("Cek Plagiarisme")}
+          </Link>{" "}
+          {t(
+            "dan isi pengajuan: link folder Drive TA, tanggal sidang akhir, dan unggah dokumen BAP Sidang Akhir (PDF, maks. 1MB). Pastikan dokumen sudah final atau mendekati final. Dosen pembimbing akan mengisi nilai similarity dari hasil Turnitin; setelah disetujui, surat Turnitin tervalidasi bisa kamu unduh. Dokumen BAP yang kamu lampirkan tersimpan di menu Dokumen BAP.",
+          )}
+        </>
+      ),
+      illustration: (
+        <>
+          <FlowIllustration
+            steps={[
+              {
+                icon: FolderCheck,
+                title: t("Isi Pengajuan"),
+                detail: t("Lengkapi data dan unggah dokumen"),
+                tone: "bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400",
+              },
+              {
+                icon: ShieldCheck,
+                title: t("Review Dosen"),
+                detail: t("Dosen meninjau hasil Turnitin"),
+                tone: "bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400",
+              },
+              {
+                icon: Check,
+                title: t("Validasi"),
+                detail: t("Hasil disetujui atau direvisi"),
+                tone: "bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400",
+              },
+              {
+                icon: FileText,
+                title: t("Surat Terbit"),
+                detail: t("Unduh surat Turnitin tervalidasi"),
+                tone: "bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400",
+              },
+            ]}
+          />
+          <SimilarityIllustration
+            limit={25}
+            limitLabel={t("Batas ≤ 25%")}
+            goodLabel={t("Aman")}
+            reviseLabel={t("Kemungkinan diminta revisi")}
+            caption={t(
+              "Batas similarity yang direkomendasikan untuk Skripsi/Tugas Akhir — dapat berbeda sesuai kebijakan program studi.",
+            )}
+          />
+        </>
+      ),
+      tone: "bg-cyan-100 text-cyan-600 dark:bg-cyan-950 dark:text-cyan-400",
     },
     {
       icon: Mail,
@@ -385,6 +723,7 @@ export default async function PanduanPage() {
                   {step.description}
                 </p>
                 {step.images && step.images.length > 0 && <StepImages images={step.images} />}
+                {step.illustration}
               </div>
             </li>
           );
