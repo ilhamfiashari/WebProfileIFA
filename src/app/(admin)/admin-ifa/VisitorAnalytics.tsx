@@ -1,6 +1,15 @@
 "use client";
 
-import { ArrowDown, ArrowUp, CalendarDays, Clock, User, Users } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  User,
+  Users,
+} from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { useLocale, useT } from "@/i18n/client";
@@ -14,6 +23,8 @@ import {
   AdminTableToolbar,
   useAdminTable,
 } from "./_shared/AdminTableTools";
+
+const TOP_PAGES_PER_PAGE = 5;
 
 const formatters = (locale: Locale) => ({
   number: new Intl.NumberFormat(intlTag(locale)),
@@ -314,6 +325,7 @@ export function VisitorAnalytics({ data }: { data: VisitorAnalyticsData | null }
   const { number: numberFormat, dateTime: dateTimeFormat } = formatters(locale);
   const t = useT();
   const [range, setRange] = useState<number | null>(null);
+  const [topPage, setTopPage] = useState(0);
   const visitTable = useAdminTable({
     items: data?.recentVisits ?? [],
     searchText: visitSearchText,
@@ -347,6 +359,10 @@ export function VisitorAnalytics({ data }: { data: VisitorAnalyticsData | null }
       ? ((sumVisits(shownDaily) - previousTotal) / previousTotal) * 100
       : null;
   const topPagesMax = Math.max(1, ...data.topPages.map((item) => item.visits));
+  const topPageCount = Math.max(1, Math.ceil(data.topPages.length / TOP_PAGES_PER_PAGE));
+  const currentTopPage = Math.min(topPage, topPageCount - 1);
+  const topPageOffset = currentTopPage * TOP_PAGES_PER_PAGE;
+  const visibleTopPages = data.topPages.slice(topPageOffset, topPageOffset + TOP_PAGES_PER_PAGE);
 
   return (
     <section id="visitor-analytics" className="min-w-0 max-w-full space-y-6">
@@ -465,10 +481,10 @@ export function VisitorAnalytics({ data }: { data: VisitorAnalyticsData | null }
             </p>
           ) : (
             <ol className="mt-4 divide-y divide-gray-100 dark:divide-gray-800">
-              {data.topPages.map((item, index) => (
+              {visibleTopPages.map((item, index) => (
                 <li key={item.path} className="flex min-w-0 items-center gap-3 py-3">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-sm font-semibold text-brand-500 dark:bg-brand-500/15 dark:text-brand-400">
-                    {index + 1}
+                    {topPageOffset + index + 1}
                   </span>
                   <div className="min-w-0 flex-1">
                     <span
@@ -493,6 +509,33 @@ export function VisitorAnalytics({ data }: { data: VisitorAnalyticsData | null }
                 </li>
               ))}
             </ol>
+          )}
+          {data.topPages.length > TOP_PAGES_PER_PAGE && (
+            <div className="mt-3 flex items-center justify-between gap-2 border-t border-gray-100 pt-3 dark:border-gray-800">
+              <span className="text-xs text-gray-500 dark:text-gray-400">
+                {currentTopPage + 1} / {topPageCount}
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTopPage(currentTopPage - 1)}
+                  disabled={currentTopPage === 0}
+                  aria-label={t("Sebelumnya")}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-800 dark:text-gray-300 dark:hover:bg-white/5"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTopPage(currentTopPage + 1)}
+                  disabled={currentTopPage >= topPageCount - 1}
+                  aria-label={t("Berikutnya")}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-800 dark:text-gray-300 dark:hover:bg-white/5"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
           )}
         </div>
       </div>
