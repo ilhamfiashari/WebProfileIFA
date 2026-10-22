@@ -1,5 +1,8 @@
 "use client";
 
+import { ArrowDown, ArrowUp, CalendarDays, Clock, User, Users } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+
 import { useLocale, useT } from "@/i18n/client";
 import { type Locale, intlTag } from "@/i18n/config";
 import { msg } from "@/i18n/translate";
@@ -26,17 +29,247 @@ const formatters = (locale: Locale) => ({
   }),
 });
 
-function Metric({ label, value, note }: { label: string; value: number; note: string }) {
+const METRIC_TONES = {
+  brand: "bg-brand-50 text-brand-500 dark:bg-brand-500/15 dark:text-brand-400",
+  green: "bg-success-50 text-success-600 dark:bg-success-500/15 dark:text-success-500",
+} as const;
+
+function Metric({
+  label,
+  value,
+  note,
+  icon,
+  tone = "brand",
+}: {
+  label: string;
+  value: number;
+  note: string;
+  icon: ReactNode;
+  tone?: keyof typeof METRIC_TONES;
+}) {
   const numberFormat = formatters(useLocale()).number;
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
-      <p className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
-        {label}
-      </p>
-      <p className="mt-2 text-2xl font-bold text-gray-800 dark:text-white/90">
-        {numberFormat.format(value)}
-      </p>
-      <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">{note}</p>
+    <div className="flex items-start gap-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs dark:border-gray-800 dark:bg-white/3">
+      <span
+        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${METRIC_TONES[tone]}`}
+      >
+        {icon}
+      </span>
+      <div className="min-w-0">
+        <p className="truncate text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          {label}
+        </p>
+        <p className="mt-1 text-3xl font-bold leading-tight text-gray-800 dark:text-white/90">
+          {numberFormat.format(value)}
+        </p>
+        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{note}</p>
+      </div>
+    </div>
+  );
+}
+
+type DailyPoint = VisitorAnalyticsData["daily"][number];
+
+const CHART_HEIGHT = 288;
+const CHART_PAD = { top: 16, right: 16, bottom: 32, left: 40 };
+
+/** Smooth line through the points (Catmull-Rom converted to cubic beziers). */
+function smoothPath(points: { x: number; y: number }[]) {
+  if (points.length === 0) return "";
+  let d = `M${points[0].x},${points[0].y}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i - 1] ?? points[i];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[i + 2] ?? p2;
+    const c1x = p1.x + (p2.x - p0.x) / 6;
+    const c1y = p1.y + (p2.y - p0.y) / 6;
+    const c2x = p2.x - (p3.x - p1.x) / 6;
+    const c2y = p2.y - (p3.y - p1.y) / 6;
+    d += ` C${c1x},${c1y} ${c2x},${c2y} ${p2.x},${p2.y}`;
+  }
+  return d;
+}
+
+function niceMax(value: number) {
+  if (value <= 4) return 4;
+  const magnitude = 10 ** Math.floor(Math.log10(value));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((m) => m * 4 >= value);
+  return Math.ceil(value / (step ?? magnitude)) * (step ?? magnitude);
+}
+
+function VisitsChart({ daily }: { daily: DailyPoint[] }) {
+  const t = useT();
+  const locale = useLocale();
+  const { number: numberFormat, shortDate: shortDateFormat } = formatters(locale);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  const [hover, setHover] = useState<number | null>(null);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    setWidth(el.clientWidth);
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const innerW = Math.max(0, width - CHART_PAD.left - CHART_PAD.right);
+  const innerH = CHART_HEIGHT - CHART_PAD.top - CHART_PAD.bottom;
+  const yMax = niceMax(Math.max(1, ...daily.map((d) => d.visits)));
+  const x = (i: number) =>
+    CHART_PAD.left + (daily.length <= 1 ? innerW / 2 : (i / (daily.length - 1)) * innerW);
+  const y = (v: number) => CHART_PAD.top + innerH - (v / yMax) * innerH;
+
+  const visitPoints = daily.map((d, i) => ({ x: x(i), y: y(d.visits) }));
+  const uniquePoints = daily.map((d, i) => ({ x: x(i), y: y(d.uniqueVisitors) }));
+  const visitLine = smoothPath(visitPoints);
+  const uniqueLine = smoothPath(uniquePoints);
+  const baseline = CHART_PAD.top + innerH;
+  const areaFor = (line: string, pts: { x: number }[]) =>
+    pts.length ? `${line} L${pts[pts.length - 1].x},${baseline} L${pts[0].x},${baseline} Z` : "";
+
+  const labelEvery = Math.max(1, Math.ceil(daily.length / Math.max(2, Math.floor(innerW / 64))));
+  const dateOf = (item: DailyPoint) =>
+    shortDateFormat.format(new Date(`${item.date}T12:00:00+07:00`));
+  const gridValues = [0, 1, 2, 3, 4].map((i) => (yMax / 4) * i);
+
+  const handleMove = (event: React.MouseEvent<SVGSVGElement>) => {
+    if (daily.length === 0 || innerW === 0) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const ratio = (event.clientX - rect.left - CHART_PAD.left) / innerW;
+    setHover(Math.min(daily.length - 1, Math.max(0, Math.round(ratio * (daily.length - 1)))));
+  };
+
+  const hovered = hover === null ? null : daily[hover];
+  const tooltipLeft = hover === null ? 0 : Math.min(Math.max(x(hover), 80), width - 80);
+
+  return (
+    <div ref={containerRef} className="relative w-full">
+      {width > 0 && (
+        <svg
+          width={width}
+          height={CHART_HEIGHT}
+          role="img"
+          aria-label={t("Grafik kunjungan")}
+          onMouseMove={handleMove}
+          onMouseLeave={() => setHover(null)}
+          className="block overflow-visible"
+        >
+          <defs>
+            <linearGradient id="visits-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="currentColor" stopOpacity="0.28" />
+              <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+
+          {gridValues.map((v) => (
+            <g key={v}>
+              <line
+                x1={CHART_PAD.left}
+                x2={width - CHART_PAD.right}
+                y1={y(v)}
+                y2={y(v)}
+                className="stroke-gray-200 dark:stroke-gray-800"
+                strokeDasharray="4 4"
+              />
+              <text
+                x={CHART_PAD.left - 10}
+                y={y(v) + 4}
+                textAnchor="end"
+                className="fill-gray-400 text-[11px]"
+              >
+                {numberFormat.format(Math.round(v))}
+              </text>
+            </g>
+          ))}
+
+          {daily.map((item, i) =>
+            i % labelEvery === 0 ? (
+              <text
+                key={item.date}
+                x={x(i)}
+                y={CHART_HEIGHT - 8}
+                textAnchor="middle"
+                className="fill-gray-400 text-[11px]"
+              >
+                {dateOf(item)}
+              </text>
+            ) : null,
+          )}
+
+          <path
+            d={areaFor(visitLine, visitPoints)}
+            fill="url(#visits-fill)"
+            className="text-brand-500"
+          />
+          <path
+            d={uniqueLine}
+            fill="none"
+            strokeWidth={2}
+            strokeLinecap="round"
+            className="stroke-brand-300 dark:stroke-brand-400/60"
+          />
+          <path
+            d={visitLine}
+            fill="none"
+            strokeWidth={2.5}
+            strokeLinecap="round"
+            className="stroke-brand-500"
+          />
+
+          {hover !== null && hovered && (
+            <g>
+              <line
+                x1={x(hover)}
+                x2={x(hover)}
+                y1={CHART_PAD.top}
+                y2={baseline}
+                className="stroke-brand-300"
+                strokeDasharray="4 4"
+              />
+              <circle
+                cx={x(hover)}
+                cy={y(hovered.uniqueVisitors)}
+                r={5}
+                strokeWidth={2.5}
+                className="fill-white stroke-brand-300 dark:fill-gray-900"
+              />
+              <circle
+                cx={x(hover)}
+                cy={y(hovered.visits)}
+                r={6}
+                strokeWidth={3}
+                className="fill-white stroke-brand-500 dark:fill-gray-900"
+              />
+            </g>
+          )}
+        </svg>
+      )}
+
+      {hovered && (
+        <div
+          className="pointer-events-none absolute top-0 z-10 w-44 -translate-x-1/2 rounded-xl border border-gray-200 bg-white p-3 text-xs shadow-theme-lg dark:border-gray-700 dark:bg-gray-900"
+          style={{ left: tooltipLeft }}
+        >
+          <p className="mb-2 text-gray-500 dark:text-gray-400">{dateOf(hovered)}</p>
+          <p className="flex items-center justify-between gap-3 text-gray-700 dark:text-gray-200">
+            <span className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-full bg-brand-500" />
+              {t("Kunjungan")}
+            </span>
+            <span className="font-semibold">{numberFormat.format(hovered.visits)}</span>
+          </p>
+          <p className="mt-1 flex items-center justify-between gap-3 text-gray-700 dark:text-gray-200">
+            <span className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-full bg-brand-300" />
+              {t("Pengunjung unik")}
+            </span>
+            <span className="font-semibold">{numberFormat.format(hovered.uniqueVisitors)}</span>
+          </p>
+        </div>
+      )}
     </div>
   );
 }
@@ -78,12 +311,9 @@ const visitSearchText = (visit: Visit) =>
 
 export function VisitorAnalytics({ data }: { data: VisitorAnalyticsData | null }) {
   const locale = useLocale();
-  const {
-    number: numberFormat,
-    dateTime: dateTimeFormat,
-    shortDate: shortDateFormat,
-  } = formatters(locale);
+  const { number: numberFormat, dateTime: dateTimeFormat } = formatters(locale);
   const t = useT();
+  const [range, setRange] = useState<number | null>(null);
   const visitTable = useAdminTable({
     items: data?.recentVisits ?? [],
     searchText: visitSearchText,
@@ -104,7 +334,19 @@ export function VisitorAnalytics({ data }: { data: VisitorAnalyticsData | null }
     );
   }
 
-  const maxVisits = Math.max(1, ...data.daily.map((item) => item.visits));
+  const rangeOptions = [7, 14, data.daily.length].filter(
+    (n, i, all) => n > 0 && n <= data.daily.length && all.indexOf(n) === i,
+  );
+  const activeRange = range !== null && rangeOptions.includes(range) ? range : data.daily.length;
+  const shownDaily = data.daily.slice(-activeRange);
+  const previousDaily = data.daily.slice(-activeRange * 2, -activeRange);
+  const sumVisits = (items: DailyPoint[]) => items.reduce((sum, item) => sum + item.visits, 0);
+  const previousTotal = sumVisits(previousDaily);
+  const trend =
+    previousDaily.length === activeRange && previousTotal > 0
+      ? ((sumVisits(shownDaily) - previousTotal) / previousTotal) * 100
+      : null;
+  const topPagesMax = Math.max(1, ...data.topPages.map((item) => item.visits));
 
   return (
     <section id="visitor-analytics" className="min-w-0 max-w-full space-y-6">
@@ -122,11 +364,14 @@ export function VisitorAnalytics({ data }: { data: VisitorAnalyticsData | null }
           label={t("Total kunjungan")}
           value={data.summary.totalVisits}
           note={t("Sejak pencatatan aktif")}
+          icon={<Users className="h-6 w-6" strokeWidth={1.75} />}
         />
         <Metric
           label={t("Pengunjung unik")}
           value={data.summary.uniqueVisitors}
           note={t("Berdasarkan alamat IP")}
+          icon={<User className="h-6 w-6" strokeWidth={1.75} />}
+          tone="green"
         />
         <Metric
           label={t("{periodDays} hari terakhir", { periodDays: data.periodDays })}
@@ -134,6 +379,7 @@ export function VisitorAnalytics({ data }: { data: VisitorAnalyticsData | null }
           note={t("{count} pengunjung unik", {
             count: numberFormat.format(data.summary.uniquePeriodVisitors),
           })}
+          icon={<Clock className="h-6 w-6" strokeWidth={1.75} />}
         />
         <Metric
           label={t("Hari ini")}
@@ -141,77 +387,112 @@ export function VisitorAnalytics({ data }: { data: VisitorAnalyticsData | null }
           note={t("{count} pengunjung unik", {
             count: numberFormat.format(data.summary.uniqueTodayVisitors),
           })}
+          icon={<CalendarDays className="h-6 w-6" strokeWidth={1.75} />}
         />
       </div>
 
       <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
-        <div className="w-full min-w-0 max-w-full overflow-hidden rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3 md:p-6">
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">
-              {t("Grafik kunjungan")}
-            </h3>
-            <span className="text-xs text-gray-400">
-              {t("{days} hari terakhir", { days: data.periodDays })}
+        <div className="w-full min-w-0 max-w-full overflow-hidden rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs dark:border-gray-800 dark:bg-white/3 md:p-6">
+          <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">
+                {t("Grafik kunjungan")}
+              </h3>
+              {trend !== null && (
+                <p className="mt-2 flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium ${
+                      trend >= 0
+                        ? "bg-success-50 text-success-600 dark:bg-success-500/15 dark:text-success-500"
+                        : "bg-error-50 text-error-600 dark:bg-error-500/15 dark:text-error-500"
+                    }`}
+                  >
+                    {trend >= 0 ? (
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    ) : (
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    )}
+                    {numberFormat.format(Math.round(Math.abs(trend) * 10) / 10)}%
+                  </span>
+                  {t("dari {days} hari sebelumnya", { days: activeRange })}
+                </p>
+              )}
+            </div>
+            {rangeOptions.length > 1 && (
+              <div className="inline-flex rounded-xl border border-gray-200 bg-white p-1 dark:border-gray-800 dark:bg-white/3">
+                {rangeOptions.map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    onClick={() => setRange(option)}
+                    className={`rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
+                      option === activeRange
+                        ? "bg-brand-500 text-white"
+                        : "text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5"
+                    }`}
+                  >
+                    {t("{days} hari", { days: option })}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="mb-3 flex flex-wrap items-center gap-5 text-sm text-gray-600 dark:text-gray-300">
+            <span className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-full bg-brand-500" />
+              {t("Kunjungan")}
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-full bg-brand-300" />
+              {t("Pengunjung unik")}
             </span>
           </div>
-          <div className="w-full max-w-full overflow-x-auto pb-2">
-            <div className="flex h-64 min-w-180 items-end gap-1.5 border-b border-gray-200 pt-6 dark:border-gray-800">
-              {data.daily.map((item, index) => {
-                const height = item.visits === 0 ? 2 : Math.max(8, (item.visits / maxVisits) * 100);
-                const showLabel = index === 0 || index === data.daily.length - 1 || index % 5 === 0;
-                return (
-                  <div
-                    key={item.date}
-                    className="group relative flex h-full min-w-3 flex-1 items-end"
-                    title={t("{v}: {visits} kunjungan, {uniqueVisitors} unik", {
-                      v: shortDateFormat.format(new Date(`${item.date}T12:00:00+07:00`)),
-                      visits: item.visits,
-                      uniqueVisitors: item.uniqueVisitors,
-                    })}
-                  >
-                    <div
-                      className="w-full rounded-t bg-brand-500 transition-colors group-hover:bg-brand-600"
-                      style={{ height: `${height}%` }}
-                    />
-                    {showLabel && (
-                      <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] text-gray-400">
-                        {shortDateFormat.format(new Date(`${item.date}T12:00:00+07:00`))}
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+
+          <VisitsChart daily={shownDaily} />
         </div>
 
-        <div className="w-full min-w-0 max-w-full overflow-hidden rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3 md:p-6">
+        <div className="w-full min-w-0 max-w-full overflow-hidden rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs dark:border-gray-800 dark:bg-white/3 md:p-6">
           <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">
             {t("Halaman teratas")}
           </h3>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            {t("Halaman yang paling banyak dikunjungi.")}
+          </p>
           {data.topPages.length === 0 ? (
             <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">
               {t("Belum ada kunjungan.")}
             </p>
           ) : (
-            <div className="mt-4 space-y-3">
-              {data.topPages.map((item) => (
-                <div
-                  key={item.path}
-                  className="flex min-w-0 items-center justify-between gap-4 text-sm"
-                >
-                  <span
-                    className="block min-w-0 flex-1 truncate text-gray-600 dark:text-gray-300"
-                    title={item.path}
-                  >
-                    {item.path}
+            <ol className="mt-4 divide-y divide-gray-100 dark:divide-gray-800">
+              {data.topPages.map((item, index) => (
+                <li key={item.path} className="flex min-w-0 items-center gap-3 py-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-sm font-semibold text-brand-500 dark:bg-brand-500/15 dark:text-brand-400">
+                    {index + 1}
                   </span>
-                  <span className="shrink-0 font-semibold text-gray-800 dark:text-white/90">
-                    {numberFormat.format(item.visits)}
-                  </span>
-                </div>
+                  <div className="min-w-0 flex-1">
+                    <span
+                      className="block truncate text-sm font-medium text-gray-800 dark:text-white/90"
+                      title={item.path}
+                    >
+                      {item.path}
+                    </span>
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-white/5">
+                      <div
+                        className="h-full rounded-full bg-brand-500"
+                        style={{ width: `${Math.max(4, (item.visits / topPagesMax) * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="text-sm font-semibold text-gray-800 dark:text-white/90">
+                      {numberFormat.format(item.visits)}
+                    </p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">{t("kunjungan")}</p>
+                  </div>
+                </li>
               ))}
-            </div>
+            </ol>
           )}
         </div>
       </div>

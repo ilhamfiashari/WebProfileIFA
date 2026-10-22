@@ -46,6 +46,21 @@ export function UserAuthMenu({
   const [user, setUser] = React.useState<CurrentUser>(null);
   const [loaded, setLoaded] = React.useState(false);
   const [loggingOut, setLoggingOut] = React.useState(false);
+  const accountTriggerRef = React.useRef<HTMLButtonElement>(null);
+  const [menuAlignOffset, setMenuAlignOffset] = React.useState(0);
+
+  // On phones the account button sits left of the language/theme toggles, so a
+  // menu aligned to it floats mid-screen. Shift it to the screen's right edge.
+  const handleAccountMenuOpenChange = (open: boolean) => {
+    if (!open) return;
+    const trigger = accountTriggerRef.current;
+    if (!trigger || window.innerWidth >= 768) {
+      setMenuAlignOffset(0);
+      return;
+    }
+    const gap = window.innerWidth - trigger.getBoundingClientRect().right - 16;
+    setMenuAlignOffset(-Math.max(gap, 0));
+  };
 
   React.useEffect(() => {
     let cancelled = false;
@@ -222,9 +237,10 @@ export function UserAuthMenu({
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-      <DropdownMenu>
+      <DropdownMenu onOpenChange={handleAccountMenuOpenChange}>
         <DropdownMenuTrigger asChild>
           <button
+            ref={accountTriggerRef}
             type="button"
             className="flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent"
           >
@@ -235,7 +251,7 @@ export function UserAuthMenu({
             <span className="hidden max-w-36 truncate sm:inline">{user.name || user.email}</span>
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align="end" alignOffset={menuAlignOffset}>
           <DropdownMenuLabel className="max-w-64 truncate font-normal text-muted-foreground">
             {user.email}
           </DropdownMenuLabel>

@@ -1,9 +1,10 @@
+import { getT } from "@/i18n/server";
+import { downloadRestrictedResponse } from "@/lib/download-restricted";
 import { getManagedSoftwareSecurityMeetings } from "@/lib/managed-software-security";
 import { getPublicOrigin } from "@/lib/sameOrigin";
 import { buildSoftwareSecurityMeetingHtml } from "@/lib/software-security-html";
 import { canDownloadMaterials, getCurrentUser } from "@/lib/userSession";
 import type { NextRequest } from "next/server";
-import { getT } from "@/i18n/server";
 
 type DownloadRouteContext = {
   params: Promise<{ meeting: string }>;
@@ -21,9 +22,10 @@ export async function GET(request: NextRequest, { params }: DownloadRouteContext
     return Response.redirect(loginUrl, 307);
   }
   if (!(await canDownloadMaterials(user))) {
-    return new Response(
+    return downloadRestrictedResponse(
+      request,
       t("Materi hanya dapat diunduh dengan akun @if.itera.ac.id atau @student.itera.ac.id."),
-      { status: 403 },
+      `/courses/keamanan-dalam-perangkat-lunak/pertemuan/${(await params).meeting}`,
     );
   }
 

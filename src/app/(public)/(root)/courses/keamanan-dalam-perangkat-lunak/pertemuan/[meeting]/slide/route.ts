@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import type { NextRequest } from "next/server";
 import { getT } from "@/i18n/server";
+import { downloadRestrictedResponse } from "@/lib/download-restricted";
+import type { NextRequest } from "next/server";
 
 import {
   formatManagedReleaseAt,
@@ -29,9 +30,10 @@ export async function GET(request: NextRequest, { params }: SlideRouteContext) {
     return Response.redirect(loginUrl, 307);
   }
   if (!(await canDownloadMaterials(user))) {
-    return new Response(
+    return downloadRestrictedResponse(
+      request,
       t("Materi hanya dapat diunduh dengan akun @if.itera.ac.id atau @student.itera.ac.id."),
-      { status: 403 },
+      `/courses/keamanan-dalam-perangkat-lunak/pertemuan/${(await params).meeting}`,
     );
   }
 

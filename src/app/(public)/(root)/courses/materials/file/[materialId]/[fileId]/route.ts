@@ -1,4 +1,5 @@
 import { getCourseMaterialReleaseInfo } from "@/lib/courseMaterialAccess";
+import { downloadRestrictedResponse } from "@/lib/download-restricted";
 import { getPublicOrigin } from "@/lib/sameOrigin";
 import { serviceFetch } from "@/lib/serviceFetch";
 import { canBypassReleaseGate, canDownloadMaterials, getCurrentUser } from "@/lib/userSession";
@@ -21,9 +22,10 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
     return Response.redirect(loginUrl, 307);
   }
   if (!(await canDownloadMaterials(user))) {
-    return new Response(
+    return downloadRestrictedResponse(
+      request,
       "Materi hanya dapat diunduh dengan akun @if.itera.ac.id atau @student.itera.ac.id.",
-      { status: 403 },
+      undefined,
     );
   }
 

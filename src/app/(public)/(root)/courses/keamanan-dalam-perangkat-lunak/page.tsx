@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { getT } from "@/i18n/server";
 import {
   formatManagedReleaseAt,
   getManagedSoftwareSecurityMeetings,
@@ -9,11 +10,11 @@ import {
 import { canDownloadMaterials, getCurrentUser } from "@/lib/userSession";
 import { AnimatedSection } from "../../../_components/common/animated-section";
 import { ClientPageWrapper } from "../../../_components/common/client-page-wrapper";
+import { DownloadRestrictedDialog } from "../../../_components/common/download-restricted-dialog";
 import { EnrolKeyDialog } from "../../../_components/common/enrol-key-dialog";
 import { Icons } from "../../../_components/common/icons";
 import { buttonVariants } from "../../../_components/ui/button";
 import { cn } from "../../../_lib/utils";
-import { getT } from "@/i18n/server";
 
 const ENROL_KEY = "SS-IFA-G26";
 
@@ -43,6 +44,7 @@ export default async function SoftwareSecurityCoursePage() {
   )}`;
   return (
     <ClientPageWrapper>
+      <DownloadRestrictedDialog loginHref={loginHref} email={user?.email} />
       <main className="teaching-history-page mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
         <nav aria-label={t("Breadcrumb")} className="mb-8">
           <ol className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">

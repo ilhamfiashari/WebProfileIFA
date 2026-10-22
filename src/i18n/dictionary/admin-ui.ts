@@ -753,6 +753,11 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "{created} ditambahkan, {skipped} dilewati (NIM yang sudah ada tidak ditimpa).":
     "{created} added, {skipped} skipped (existing NIMs are not overwritten).",
   "{days} hari terakhir": "last {days} days",
+  "dari {days} hari sebelumnya": "vs the previous {days} days",
+  "{days} hari": "{days} days",
+  "Halaman yang paling banyak dikunjungi.": "The most visited pages.",
+  kunjungan: "visits",
+  Kunjungan: "Visits",
   "{matched} dari {totalRows} baris memuat inisial {initials} — {created} ditambahkan ke kalender, {skipped} dilewati.":
     "{matched} of {totalRows} rows contain the initials {initials} — {created} added to the calendar, {skipped} skipped.",
   "{periodDays} hari terakhir": "last {periodDays} days",

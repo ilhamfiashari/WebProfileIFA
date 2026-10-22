@@ -38,6 +38,7 @@ import {
 import type { DriveStep } from "driver.js";
 import Link from "next/link";
 import MonthlyCalendar from "../_components/calendar/monthly-calendar";
+import { GuidanceCharts } from "./_components/GuidanceCharts";
 import { CancelBookingButton } from "./_components/CancelBookingButton";
 import { StatusBadge } from "./_components/StatusBadge";
 import { PROGRESS_STATUS_STYLES } from "./_components/status-styles";
@@ -204,6 +205,9 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
   const notedProgressCount = progress.filter((entry) => entry.dosenNotes?.trim()).length;
 
   const today = new Date().toISOString().slice(0, 10);
+  const todayJakarta = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(
+    new Date(),
+  );
   const upcoming = bookings
     .filter((booking) => booking.date >= today)
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -411,6 +415,17 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
           />
         </Link>
       </div>
+
+      <GuidanceCharts
+        entries={progress.map((entry) => ({
+          date: entry.date,
+          status: entry.status,
+          category: entry.category,
+          hasDosenNotes: Boolean(entry.dosenNotes?.trim()),
+        }))}
+        todayIso={todayJakarta}
+        progressPercent={profile.percent}
+      />
 
       <div className="grid gap-4 md:grid-cols-2">
         <div

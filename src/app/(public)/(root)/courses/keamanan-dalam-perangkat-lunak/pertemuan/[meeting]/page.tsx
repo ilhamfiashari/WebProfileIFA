@@ -16,6 +16,7 @@ import {
 } from "@/lib/managed-software-security";
 import { canBypassReleaseGate, canDownloadMaterials, getCurrentUser } from "@/lib/userSession";
 import { ClientPageWrapper } from "../../../../../_components/common/client-page-wrapper";
+import { DownloadRestrictedDialog } from "../../../../../_components/common/download-restricted-dialog";
 import { Icons } from "../../../../../_components/common/icons";
 import { buttonVariants } from "../../../../../_components/ui/button";
 import { cn } from "../../../../../_lib/utils";
@@ -68,6 +69,7 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
 
   return (
     <ClientPageWrapper>
+      <DownloadRestrictedDialog loginHref={loginHref} email={user?.email} />
       <main className="teaching-history-page mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
         <nav aria-label={t("Breadcrumb")} className="mb-8">
           <ol className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">

@@ -7,6 +7,7 @@ import { getCourseMaterialReleaseInfo } from "@/lib/courseMaterialAccess";
 import { canBypassReleaseGate, canDownloadMaterials, getCurrentUser } from "@/lib/userSession";
 import { getCourseMaterials, getCourses } from "@/utils/api";
 import { ClientPageWrapper } from "../../../../../_components/common/client-page-wrapper";
+import { DownloadRestrictedDialog } from "../../../../../_components/common/download-restricted-dialog";
 import { Icons } from "../../../../../_components/common/icons";
 import { buttonVariants } from "../../../../../_components/ui/button";
 import { cn } from "../../../../../_lib/utils";
@@ -64,6 +65,10 @@ export default async function CourseMaterialPublicPage({
 
   return (
     <ClientPageWrapper>
+      <DownloadRestrictedDialog
+        loginHref={`/api/auth/google/login?redirect_to=${encodeURIComponent(currentPath)}`}
+        email={user?.email}
+      />
       <main className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
         <Link
           href={`/courses/materials/${encodeURIComponent(courseId)}`}

@@ -32,6 +32,17 @@ export const PUBLIC_EN: Record<string, string> = {
     "Location of Building D, Sumatera Institute of Technology",
   "Materi hanya dapat diunduh dengan akun @if.itera.ac.id atau @student.itera.ac.id.":
     "Materials can only be downloaded with an @if.itera.ac.id or @student.itera.ac.id account.",
+  "Akses Unduhan Dibatasi": "Download Access Restricted",
+  "Materi hanya dapat diunduh dengan akun institusi ITERA.":
+    "Materials can only be downloaded with an ITERA institutional account.",
+  "Untuk menjaga keamanan dan hak materi perkuliahan, unduhan hanya dapat dilakukan menggunakan akun resmi Program Studi Teknik Informatika ITERA atau akun mahasiswa ITERA.":
+    "To protect the security and rights of course materials, downloads are only available with an official ITERA Informatics Engineering account or an ITERA student account.",
+  "Akun dosen/staf Program Studi Informatika ITERA":
+    "ITERA Informatics lecturer/staff account",
+  "Akun mahasiswa ITERA": "ITERA student account",
+  "Akun {email} tidak memiliki akses.": "The account {email} does not have access.",
+  "Ganti Akun": "Switch Account",
+  Kembali: "Back",
   "Materi Keamanan dalam Perangkat Lunak": "Software Security Course Materials",
   "Rencana materi Keamanan dalam Perangkat Lunak untuk 16 pertemuan, lengkap dengan slide dan deskripsi tiap pertemuan.":
     "The Software Security course plan for 16 sessions, with slides and a description of each session.",
