@@ -4,9 +4,10 @@ import { Dropdown } from "@/components/ui/dropdown/Dropdown";
 import { useLocale, useT } from "@/i18n/client";
 import { intlTag } from "@/i18n/config";
 import { msg } from "@/i18n/translate";
-import { Bell, BellRing, Bug, ClipboardCheck, Info, MessageSquare } from "lucide-react";
+import { Bell, BellRing, Bug, ClipboardCheck, Info, MessageSquare, X } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 type BookingRequest = {
   id: string;
@@ -485,6 +486,23 @@ export function NotificationBells() {
     if (opening) markSeen("feedback");
   };
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMobileOpen(false);
+        setMobileSection(null);
+      }
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [mobileOpen]);
+
   // Mobile: one bell, an accordion of the 5 categories inside it.
   const totalUnseen = unseenBookings + unseenReviews + unseenInfo + unseenComments + unseenFeedback;
 
@@ -701,37 +719,77 @@ export function NotificationBells() {
           <Bell className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.75} />
           <Badge count={totalUnseen} />
         </button>
-        <Dropdown isOpen={mobileOpen} onClose={closeMobile} className="w-72 p-2">
-          <div className="flex flex-col gap-0.5">
-            {categoryDefs.map((cat) => (
-              <div key={cat.key}>
-                <button
-                  type="button"
-                  onClick={() => toggleMobileSection(cat.key)}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-gray-100 dark:hover:bg-white/5"
-                >
-                  <cat.Icon
-                    className="h-[1.05rem] w-[1.05rem] shrink-0 text-gray-500 dark:text-gray-400"
-                    strokeWidth={1.75}
-                  />
-                  <span className="flex-1 font-medium text-gray-700 dark:text-gray-300">
-                    {cat.label}
-                  </span>
-                  {cat.count > 0 && (
-                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-none text-white">
-                      {cat.count > 99 ? "99+" : cat.count}
+        {mobileOpen &&
+          createPortal(
+            <div
+              className="fixed inset-0 z-99999 flex items-center justify-center p-4"
+              role="dialog"
+              aria-modal="true"
+              aria-label={t("Notifikasi")}
+            >
+              <div
+                className="absolute inset-0 bg-gray-900/60 backdrop-blur-sm"
+                onClick={closeMobile}
+              />
+              <div className="relative flex max-h-[85vh] w-full max-w-sm flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-theme-lg dark:border-gray-800 dark:bg-gray-dark">
+                <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4 dark:border-gray-800">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-500 dark:bg-brand-500/15">
+                      <Bell className="h-5 w-5" strokeWidth={1.75} />
                     </span>
-                  )}
-                </button>
-                {mobileSection === cat.key && (
-                  <div className="border-t border-gray-100 pl-1 dark:border-gray-800">
-                    {cat.render(closeMobile)}
+                    <div>
+                      <p className="text-base font-semibold text-gray-800 dark:text-white/90">
+                        {t("Notifikasi")}
+                      </p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                        {t("Notifikasi ({count} baru)", { count: totalUnseen })}
+                      </p>
+                    </div>
                   </div>
-                )}
+                  <button
+                    type="button"
+                    onClick={closeMobile}
+                    aria-label={t("Tutup")}
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200 dark:bg-white/5 dark:text-gray-400 dark:hover:bg-white/10"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <div className="overflow-y-auto p-2">
+                  <div className="flex flex-col gap-0.5">
+              {categoryDefs.map((cat) => (
+                <div key={cat.key}>
+                  <button
+                    type="button"
+                    onClick={() => toggleMobileSection(cat.key)}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-gray-100 dark:hover:bg-white/5"
+                  >
+                    <cat.Icon
+                      className="h-[1.05rem] w-[1.05rem] shrink-0 text-gray-500 dark:text-gray-400"
+                      strokeWidth={1.75}
+                    />
+                    <span className="flex-1 font-medium text-gray-700 dark:text-gray-300">
+                      {cat.label}
+                    </span>
+                    {cat.count > 0 && (
+                      <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-none text-white">
+                        {cat.count > 99 ? "99+" : cat.count}
+                      </span>
+                    )}
+                  </button>
+                  {mobileSection === cat.key && (
+                    <div className="border-t border-gray-100 pl-1 dark:border-gray-800">
+                      {cat.render(closeMobile)}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+                </div>
               </div>
-            ))}
-          </div>
-        </Dropdown>
+            </div>,
+            document.body,
+          )}
       </div>
 
       {/* sm: and up — the original 5 independent bells, unchanged. */}
