@@ -1,4 +1,5 @@
 import { ADMIN_COOKIE } from "@/lib/adminCookie";
+import { ENFORCE_NONCE_CSP, buildPageCsp, createNonce } from "@/lib/csp";
 import { getPublicOrigin } from "@/lib/sameOrigin";
 import {
   USER_SESSION_COOKIE,
@@ -85,6 +86,26 @@ export async function proxy(request: NextRequest) {
   const hasSession = request.cookies.has(ADMIN_COOKIE);
   const { pathname } = request.nextUrl;
 
+  // Per-request CSP nonce. The policy is also placed on the *request* headers:
+  // that is where Next.js reads the nonce from to stamp it onto its own
+  // scripts while rendering. Pages are all rendered dynamically (the root
+  // layout reads the locale cookie), so every response gets a fresh nonce.
+  const nonce = createNonce();
+  const csp = buildPageCsp(nonce);
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", csp);
+  // The nonce policy is enforced, or (stage 1 of the rollout) only reported.
+  // The enforced legacy policy of stage 1 comes from next.config.mjs: if this
+  // proxy set a nonce-less Content-Security-Policy on the response, Next.js
+  // would no longer find the nonce and would stamp none onto its scripts.
+  const applyCsp = (res: NextResponse) => {
+    res.headers.set(
+      ENFORCE_NONCE_CSP ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only",
+      csp,
+    );
+  };
+
   // Admin login/panel and the public OAuth routes (also used by the admin's
   // own Google login) must always stay reachable — otherwise turning
   // maintenance mode on could lock the admin out of turning it back off.
@@ -102,7 +123,12 @@ export async function proxy(request: NextRequest) {
   if (!isExemptFromMaintenance) {
     const maintenance = await getMaintenanceSettingsCached();
     if (maintenance?.enabled && !(maintenance.adminBypass && hasSession)) {
-      return NextResponse.rewrite(new URL("/maintenance", getPublicOrigin(request)));
+      const maintenanceResponse = NextResponse.rewrite(
+        new URL("/maintenance", getPublicOrigin(request)),
+        { request: { headers: requestHeaders } },
+      );
+      applyCsp(maintenanceResponse);
+      return maintenanceResponse;
     }
   }
 
@@ -114,7 +140,8 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/admin-ifa", getPublicOrigin(request)));
   }
 
-  const response = NextResponse.next();
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  applyCsp(response);
   await refreshUserSession(request, response);
   return response;
 }

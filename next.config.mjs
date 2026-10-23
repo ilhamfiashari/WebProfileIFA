@@ -1,25 +1,29 @@
 const isProd = process.env.NODE_ENV === "production";
 
-const csp = [
+// Pages and route handlers get their Content-Security-Policy (with a per-request
+// script nonce) from src/proxy.ts. Only files the proxy never sees (static
+// images/templates) use this fixed, script-free policy.
+// Stage 1 of the CSP rollout: the policy that has always been enforced here
+// ('unsafe-inline' scripts) stays enforced, while src/proxy.ts only *reports*
+// the stricter nonce policy. Stage 2 deletes this and enforces the proxy's.
+const legacyPageCsp = [
   "default-src 'self'",
-  // Next.js injects inline hydration/runtime scripts; a nonce-based CSP would
-  // require wiring nonces through every layout, so we accept 'unsafe-inline'
-  // here rather than a brittle partial implementation.
   `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"}`,
   "style-src 'self' 'unsafe-inline'",
-  // Google's own avatar CDN, for OAuth profile photos (student/admin login).
   "img-src 'self' data: https://lh3.googleusercontent.com",
   "font-src 'self' data:",
-  // Reverse geocoding runs in the browser only after geolocation permission.
   "connect-src 'self' https://api.bigdatacloud.net",
-  // Public pages embed Google Calendar, the office location from Google Maps,
-  // and YouTube videos inserted through the blog post editor. 'self' is for
-  // the admin Perwalian chatbot's own PDF preview modal, which iframes one
-  // of our own routes.
   "frame-src 'self' https://calendar.google.com https://www.google.com https://maps.google.com https://www.youtube-nocookie.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
+  "frame-ancestors 'self'",
+].join("; ");
+
+const staticAssetCsp = [
+  "default-src 'none'",
+  "style-src 'unsafe-inline'",
+  "img-src 'self' data:",
   "frame-ancestors 'self'",
 ].join("; ");
 
@@ -35,9 +39,19 @@ const nextConfig = {
   async headers() {
     return [
       {
+        // Static files the proxy never sees: no scripts, ever (matters for SVGs
+        // opened directly, which can otherwise carry <script>).
+        source: "/(images|templates)/:path*",
+        headers: [{ key: "Content-Security-Policy", value: staticAssetCsp }],
+      },
+      {
+        // Everything except the static files covered by the rule above.
+        source: "/((?!images/|templates/).*)",
+        headers: [{ key: "Content-Security-Policy", value: legacyPageCsp }],
+      },
+      {
         source: "/:path*",
         headers: [
-          { key: "Content-Security-Policy", value: csp },
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
