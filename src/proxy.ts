@@ -95,10 +95,8 @@ export async function proxy(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", csp);
-  // The nonce policy is enforced, or (stage 1 of the rollout) only reported.
-  // The enforced legacy policy of stage 1 comes from next.config.mjs: if this
-  // proxy set a nonce-less Content-Security-Policy on the response, Next.js
-  // would no longer find the nonce and would stamp none onto its scripts.
+  // Enforced nonce policy (see ENFORCE_NONCE_CSP). Do not also set a nonce-less
+  // Content-Security-Policy elsewhere for pages: Next.js would stop stamping the nonce.
   const applyCsp = (res: NextResponse) => {
     res.headers.set(
       ENFORCE_NONCE_CSP ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only",

@@ -25,14 +25,14 @@ export function buildPageCsp(nonce: string): string {
 }
 
 /**
- * Rollout switch. false (stage 1): the legacy policy is enforced from
- * next.config.mjs and this nonce policy is only sent as
- * Content-Security-Policy-Report-Only, so browser consoles show "[Report Only]"
- * for anything that would be blocked while nothing can actually break.
- * true (stage 2): this nonce policy is enforced; remove the legacy header in
- * next.config.mjs in the same change.
+ * Rollout switch. true: this nonce policy is the enforced
+ * Content-Security-Policy (stage 2, live). false would send it only as
+ * Content-Security-Policy-Report-Only; if you ever go back to that, the enforced
+ * policy must come from next.config.mjs, not from the proxy: a nonce-less
+ * Content-Security-Policy on the proxy's response makes Next.js stamp no nonce
+ * onto its own scripts.
  */
-export const ENFORCE_NONCE_CSP = false;
+export const ENFORCE_NONCE_CSP = true;
 
 function buildCsp(scriptSrc: string): string {
   return [
