@@ -31,8 +31,25 @@ env:
   SERVER_HOST_KEY: ilhamfirmanashari.my.id ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFFReCudPeMSZQUonTCa6k1EXMU5znoYwJlUa7fo2qXJ
 
 jobs:
+  # Gate: a red backend test stops the deploy before anything is built.
+  test:
+    name: Backend tests
+    if: ${{ vars.CD_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx prisma generate
+      - run: npm test -- --ci
+
   deploy:
     name: Build, upload, switch
+    needs: test
     if: ${{ vars.CD_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
