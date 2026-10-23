@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Typecheck and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_SITE_URL: https://ilhamfirmanashari.my.id
+
+  # A green push to main asks the backend repo's deploy workflow to ship it
+  # (that workflow builds both images, so it always deploys the pair together).
+  trigger-deploy:
+    name: Ask for a production deploy
+    needs: check
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CD_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch frontend-updated to the backend repo
+        env:
+          CROSS_REPO_TOKEN: ${{ secrets.CROSS_REPO_TOKEN }}
+        run: |
+          [ -n "$CROSS_REPO_TOKEN" ] || { echo "::error::secret CROSS_REPO_TOKEN is not set"; exit 1; }
+          curl -fsS -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $CROSS_REPO_TOKEN" \
+            https://api.github.com/repos/ilhamfiashari/WebProfileIFA-Backend/dispatches \
+            -d '{"event_type":"frontend-updated"}'
