@@ -9,7 +9,8 @@ export function createReedScene(canvas: HTMLCanvasElement) {
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.25;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  // PCFSoftShadowMap is deprecated since three r186 (it already falls back to this).
+  renderer.shadowMap.type = T.PCFShadowMap;
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-1.7, 1.7, 3.2, -.1, .1, 40);
   camera.position.set(0, 3.6, 11);
