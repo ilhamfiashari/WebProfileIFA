@@ -1,7 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { campusAreaName, placeFromGeocode, rainIntensityFor, weatherSceneFor, type WeatherConditions } from "./local-weather";
+import {
+  type WeatherConditions,
+  campusAreaName,
+  placeFromGeocode,
+  rainIntensityFor,
+  weatherSceneFor,
+} from "./local-weather";
 import { useLocalDaylight } from "./use-local-daylight";
 
 type Coordinates = { latitude: number; longitude: number; source: "campus" | "device" };
@@ -11,13 +17,23 @@ const REFRESH_MS = 5 * 60_000;
 const STALE_MS = 20 * 60_000;
 const PLACE_CACHE_KEY = "ifa-weather-place-v1";
 const coordinateKey = (location: Coordinates) => `${location.latitude},${location.longitude}`;
-const numeric = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : null;
+const numeric = (value: unknown) =>
+  typeof value === "number" && Number.isFinite(value) ? value : null;
 
 function cachedPlace(key: string): Place | null {
   try {
     const cached = JSON.parse(sessionStorage.getItem(PLACE_CACHE_KEY) ?? "null");
-    if (cached?.key === key && typeof cached.name === "string" && cached.name.trim() && typeof cached.at === "number" && Date.now() - cached.at < 24 * 60 * 60_000) return cached;
-  } catch { /* Private browsing may disable storage. */ }
+    if (
+      cached?.key === key &&
+      typeof cached.name === "string" &&
+      cached.name.trim() &&
+      typeof cached.at === "number" &&
+      Date.now() - cached.at < 24 * 60 * 60_000
+    )
+      return cached;
+  } catch {
+    /* Private browsing may disable storage. */
+  }
   return null;
 }
 
@@ -49,7 +65,11 @@ export function useLocalWeather() {
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         if (requestId !== locationRequest.current) return;
-        const next: Coordinates = { latitude: Number(coords.latitude.toFixed(2)), longitude: Number(coords.longitude.toFixed(2)), source: "device" };
+        const next: Coordinates = {
+          latitude: Number(coords.latitude.toFixed(2)),
+          longitude: Number(coords.longitude.toFixed(2)),
+          source: "device",
+        };
         const key = coordinateKey(next);
         const cached = cachedPlace(key);
         setLocation(next);
@@ -60,16 +80,23 @@ export function useLocalWeather() {
         const controller = new AbortController();
         geocodeRequest.current = controller;
         const timer = window.setTimeout(() => controller.abort(), 10_000);
+        // BigDataCloud moved this endpoint to api-bdc.io (the old hostname now answers
+        // with a 307 redirect there, which the CSP connect-src rightly refuses to
+        // follow), so call the new host directly.
         // This provider's free endpoint must be called by the browser, with
         // current, consented GPS coordinates, never through a server proxy.
-        const url = new URL("https://api.bigdatacloud.net/data/reverse-geocode-client");
+        const url = new URL("https://api-bdc.io/data/reverse-geocode-client");
         url.searchParams.set("latitude", coords.latitude.toString());
         url.searchParams.set("longitude", coords.longitude.toString());
         url.searchParams.set("localityLanguage", "id");
         void (async () => {
           for (let attempt = 0; attempt < 2 && !controller.signal.aborted; attempt++) {
             try {
-              const response = await fetch(url, { signal: controller.signal, credentials: "omit", referrerPolicy: "no-referrer" });
+              const response = await fetch(url, {
+                signal: controller.signal,
+                credentials: "omit",
+                referrerPolicy: "no-referrer",
+              });
               if (response.status >= 400 && response.status < 500 && response.status !== 408) break;
               if (!response.ok) throw new Error("Place lookup unavailable");
               const name = placeFromGeocode(await response.json());
@@ -77,11 +104,16 @@ export function useLocalWeather() {
               if (!controller.signal.aborted && requestId === locationRequest.current) {
                 const resolved = { key, name, at: Date.now() };
                 setPlace(resolved);
-                try { sessionStorage.setItem(PLACE_CACHE_KEY, JSON.stringify(resolved)); } catch { /* Optional cache. */ }
+                try {
+                  sessionStorage.setItem(PLACE_CACHE_KEY, JSON.stringify(resolved));
+                } catch {
+                  /* Optional cache. */
+                }
               }
               break;
             } catch {
-              if (!attempt && !controller.signal.aborted) await new Promise<void>((resolve) => window.setTimeout(resolve, 1000));
+              if (!attempt && !controller.signal.aborted)
+                await new Promise<void>((resolve) => window.setTimeout(resolve, 1000));
             }
           }
         })().finally(() => {
@@ -96,7 +128,10 @@ export function useLocalWeather() {
 
   useEffect(() => {
     locate();
-    return () => { locationRequest.current += 1; geocodeRequest.current?.abort(); };
+    return () => {
+      locationRequest.current += 1;
+      geocodeRequest.current?.abort();
+    };
   }, [locate]);
 
   useEffect(() => {
@@ -109,17 +144,36 @@ export function useLocalWeather() {
       setLoading(true);
       try {
         const response = await fetch("/api/dashboard/weather", {
-          method: "POST", headers: { "Content-Type": "application/json" },
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ latitude: location.latitude, longitude: location.longitude }),
-          cache: "no-store", signal: controller.signal,
+          cache: "no-store",
+          signal: controller.signal,
         });
         if (!response.ok) throw new Error("Weather unavailable");
         const data = await response.json();
-        if (numeric(data.temperature) === null || numeric(data.feelsLike) === null || numeric(data.code) === null || typeof data.isDay !== "boolean" || typeof data.timezone !== "string" || typeof data.time !== "string") throw new Error("Invalid weather response");
+        if (
+          numeric(data.temperature) === null ||
+          numeric(data.feelsLike) === null ||
+          numeric(data.code) === null ||
+          typeof data.isDay !== "boolean" ||
+          typeof data.timezone !== "string" ||
+          typeof data.time !== "string"
+        )
+          throw new Error("Invalid weather response");
         new Intl.DateTimeFormat("en", { timeZone: data.timezone }).format();
         if (controller.signal.aborted) return;
         fetchedAt = Date.now();
-        setConditions({ ...data, humidity: numeric(data.humidity), dewPoint: numeric(data.dewPoint), cloudCover: numeric(data.cloudCover), precipitation: numeric(data.precipitation), windSpeed: numeric(data.windSpeed), receivedAt: fetchedAt, locationKey: coordinateKey(location) });
+        setConditions({
+          ...data,
+          humidity: numeric(data.humidity),
+          dewPoint: numeric(data.dewPoint),
+          cloudCover: numeric(data.cloudCover),
+          precipitation: numeric(data.precipitation),
+          windSpeed: numeric(data.windSpeed),
+          receivedAt: fetchedAt,
+          locationKey: coordinateKey(location),
+        });
         setFailed(false);
       } catch {
         if (!controller.signal.aborted) setFailed(true);
@@ -128,7 +182,9 @@ export function useLocalWeather() {
         if (!controller.signal.aborted) setLoading(false);
       }
     };
-    const onVisible = () => { if (!document.hidden && Date.now() - fetchedAt >= REFRESH_MS) void update(); };
+    const onVisible = () => {
+      if (!document.hidden && Date.now() - fetchedAt >= REFRESH_MS) void update();
+    };
     void update();
     const timer = window.setInterval(onVisible, REFRESH_MS);
     document.addEventListener("visibilitychange", onVisible);
@@ -145,12 +201,30 @@ export function useLocalWeather() {
 
   const current = conditions?.locationKey === coordinateKey(location) ? conditions : null;
   const clock = useLocalDaylight(current?.timezone);
-  const stale = current !== null && clock.now !== null && clock.now - current.receivedAt >= STALE_MS;
+  const stale =
+    current !== null && clock.now !== null && clock.now - current.receivedAt >= STALE_MS;
   const weather = stale ? null : current;
   // Never substitute another town's cached name after the device moves.
-  const locationName = location.source === "campus" ? "Lampung Selatan"
-    : place?.key === coordinateKey(location) ? place.name
-      : campusAreaName(location.latitude, location.longitude);
+  const locationName =
+    location.source === "campus"
+      ? "Lampung Selatan"
+      : place?.key === coordinateKey(location)
+        ? place.name
+        : campusAreaName(location.latitude, location.longitude);
 
-  return { ...clock, location, locationName, locating, resolvingPlace, weather, loading, failed, stale, scene: weatherSceneFor(weather, clock.isNight), intensity: rainIntensityFor(weather), locate, refresh: () => setRefreshIndex((value) => value + 1) };
+  return {
+    ...clock,
+    location,
+    locationName,
+    locating,
+    resolvingPlace,
+    weather,
+    loading,
+    failed,
+    stale,
+    scene: weatherSceneFor(weather, clock.isNight),
+    intensity: rainIntensityFor(weather),
+    locate,
+    refresh: () => setRefreshIndex((value) => value + 1),
+  };
 }

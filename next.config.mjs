@@ -12,7 +12,7 @@ const legacyPageCsp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https://lh3.googleusercontent.com",
   "font-src 'self' data:",
-  "connect-src 'self' https://api.bigdatacloud.net",
+  "connect-src 'self' https://api-bdc.io",
   "frame-src 'self' https://calendar.google.com https://www.google.com https://maps.google.com https://www.youtube-nocookie.com",
   "object-src 'none'",
   "base-uri 'self'",
