@@ -20,6 +20,8 @@ import { useRouter } from "next/navigation";
 import { type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
 
 import styles from "./CyberLandingHero.module.css";
+import { F35DeskModel } from "./F35DeskModel";
+import { ReedRichardsModel } from "./ReedRichardsModel";
 import { useWindowWeather, WeatherWindow, WeatherWindowStatus } from "./WeatherWindow";
 
 type ChannelId = "cyber" | "software" | "network" | "crypto" | "research" | "insights" | "terminal";
@@ -895,6 +897,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
           <path className={styles.cablePulse} d={dataCablePath} pathLength="100" />
         </svg>
         <LiveDeskClock locale={locale} reducedMotion={reducedMotion} />
+        <F35DeskModel locale={locale} reducedMotion={reducedMotion} />
         <div className={styles.screen} data-ui data-tone={screenTone} data-power={powerOn ? "on" : "off"}>
           {powerOn && <ChannelBroadcast active={active} index={activeIndex} locale={locale} reducedMotion={reducedMotion} onTerminal={terminalChannel ? () => setTerminalOpen(true) : undefined} />}
           {powerOn && terminalChannel && terminalOpen && <ConsoleSurface key={`desktop-${active.id}`} active={active} available={availableChannels} index={activeIndex} locale={locale} publicPaths={publicPaths} navigate={navigateChannel} onExit={() => setTerminalOpen(false)} />}
@@ -923,6 +926,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
         </div>
       </div>
 
+      <ReedRichardsModel locale={locale} reducedMotion={reducedMotion} anchor={artworkRef} />
       <WeatherWindowStatus locale={locale} data={outdoorWeather} />
 
       {terminalChannel && !terminalOpen && (

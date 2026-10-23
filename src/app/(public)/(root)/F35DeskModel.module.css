@@ -1,0 +1,121 @@
+.display {
+  position: absolute;
+  z-index: 6;
+  right: .9%;
+  bottom: 2.4%;
+  width: 20%;
+  aspect-ratio: 3 / 2;
+  isolation: isolate;
+  pointer-events: none;
+}
+.contactShadow {
+  position: absolute;
+  left: 16%;
+  bottom: -2%;
+  width: 74%;
+  height: 12%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgb(7 12 19 / 50%), transparent 72%);
+  filter: blur(.15cqw);
+}
+.pedestal {
+  position: absolute;
+  left: 22%;
+  bottom: 0;
+  width: 65%;
+  height: 17%;
+  clip-path: polygon(9% 0, 88% 0, 100% 80%, 89% 100%, 5% 100%, 0 78%);
+  background: linear-gradient(172deg, #414b56 0 33%, #121a23 35% 77%, #03070d 79%);
+  border-bottom: .2cqw solid #080d13;
+}
+.mount {
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  width: 4.6%;
+  height: 29%;
+  transform: skewX(-8deg);
+  background: linear-gradient(90deg, #111923, #59636b 20%, #1e2935 35%);
+  clip-path: polygon(20% 0, 88% 0, 100% 100%, 0 100%);
+}
+.aircraft {
+  position: absolute;
+  inset: 0;
+  transform-origin: 51% 61%;
+  z-index: 2;
+  animation: airframeBalance 4.6s ease-in-out infinite;
+  will-change: transform;
+}
+.aircraft img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.portLight, .tailLight, .beacon {
+  position: absolute;
+  border-radius: 50%;
+  width: 2.2%;
+  aspect-ratio: 1;
+}
+.portLight {
+  left: 93.5%; top: 50.8%;
+  color: #ff3426; background: #ffe9d4;
+  box-shadow: 0 0 .18cqw .06cqw currentColor, 0 0 .65cqw .15cqw rgb(255 44 28 / 60%);
+  animation: navigationPulse 2.4s ease-in-out infinite;
+}
+.tailLight {
+  left: 92.8%; top: 10.1%;
+  background: #fff;
+  box-shadow: 0 0 .35cqw .08cqw rgb(222 241 255 / 90%);
+  animation: tailStrobe 3.6s linear infinite;
+}
+.beacon {
+  left: 58%; top: 29%; width: 1.6%;
+  background: #ff6335;
+  box-shadow: 0 0 .3cqw .07cqw rgb(255 76 33 / 75%);
+  animation: beaconPulse 3.2s ease-in-out infinite;
+}
+.wind { position: absolute; z-index: 3; inset: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+.wind path {
+  stroke: #d6f7ff;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-dasharray: 52 254;
+  filter: drop-shadow(0 1px 1px rgb(27 101 130 / 70%));
+  animation: windStream 2.1s linear infinite;
+}
+.wind path:nth-child(2) { animation-delay: -.7s; }
+.wind path:nth-child(3) { animation-delay: -1.4s; }
+.toggle {
+  position: absolute; z-index: 4; inset: 0; min-height: 44px; padding: 0;
+  border: 0; background: transparent; cursor: pointer; pointer-events: auto;
+}
+.toggle:focus-visible { outline: 2px solid #70d6ff; outline-offset: 3px; }
+.plate {
+  position: absolute;
+  left: 29%; bottom: 1.5%;
+  display: flex; align-items: center; justify-content: center; gap: .18cqw;
+  width: 51%; min-height: 9%; padding: .08cqw .12cqw;
+  border: 0; background: transparent; color: #e1e8ee;
+  font: 600 clamp(3px, .45cqw, 8px)/1.1 Arial, sans-serif;
+  white-space: nowrap;
+}
+.toggle:hover .plate { color: #fff; background: rgb(100 190 228 / 15%); }
+.status { width: .23cqw; aspect-ratio: 1; border-radius: 50%; background: #b8c2ca; }
+.display[data-running="true"] .status { background: #7ed5ed; }
+.playState {
+  position: absolute; right: 12%; bottom: 1.7%; display: grid; place-items: center;
+  width: 8%; aspect-ratio: 1; border-radius: 50%; background: #152b3c; color: #b4edff;
+}
+.playState svg { width: 65%; height: 65%; }
+.display[data-running="false"] :is(.aircraft, .portLight, .tailLight, .beacon, .wind path) { animation-play-state: paused; }
+.display[data-running="false"] .wind { opacity: 0; }
+@keyframes airframeBalance {
+  0%, 100% { transform: perspective(420px) translateY(0) rotate(-3.5deg) rotateY(-4deg); }
+  40% { transform: perspective(420px) translateY(-3.2%) rotate(3.5deg) rotateY(4deg); }
+  75% { transform: perspective(420px) translateY(-.4%) rotate(-1deg) rotateY(-1deg); }
+}
+@keyframes navigationPulse { 0%, 20%, 100% { opacity: .12; } 45%, 65% { opacity: 1; } }
+@keyframes tailStrobe { 0%, 6%, 12%, 100% { opacity: .08; } 2%, 4%, 8%, 10% { opacity: 1; } }
+@keyframes beaconPulse { 0%, 62%, 100% { opacity: .08; } 70%, 78% { opacity: .9; } }
+@keyframes windStream { from { stroke-dashoffset: 58; opacity: 0; } 15%, 75% { opacity: .85; } to { stroke-dashoffset: -306; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .display:not([data-motion="full"]) :is(.aircraft, .portLight, .tailLight, .beacon, .wind path) { animation: none; }
+  .display:not([data-motion="full"]) .wind { display: none; }
+}
