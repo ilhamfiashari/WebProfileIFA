@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# SSH forced command for the CI deploy key (user `ghdeploy`). The key can do
+# nothing except the verbs below; every other command is refused. Installed to
+# /usr/local/sbin by install-server-gate.sh - do not edit it on the server.
+#
+#   size <tag>              bytes of the upload received so far (0 if none)
+#   reset <tag>             forget a partial upload
+#   append <tag>            append stdin to the upload (resumable transfer)
+#   sha <tag>               sha256 of the upload
+#   script-sha              sha256 of the installed server-apply.sh
+#   apply <tag> <sha256>    verify, `docker load`, switch the stack, roll back on failure
+set -Eeuo pipefail
+
+INCOMING=/var/lib/webprofile-ci/incoming
+MAX_BYTES=$((700 * 1024 * 1024))
+TAG_RE='^[0-9a-f]{7,40}-[0-9a-f]{7,40}$'
+SHA_RE='^[0-9a-f]{64}$'
+
+read -r verb tag arg _ <<<"${SSH_ORIGINAL_COMMAND:-}"
+deny() { echo "webprofile-ci-gate: $*" >&2; exit 2; }
+
+case "$verb" in
+  script-sha)
+    exec sudo -n /usr/local/sbin/webprofile-ci-root script-sha ;;
+esac
+
+[[ "$tag" =~ $TAG_RE ]] || deny "invalid tag"
+file="$INCOMING/webprofileifa-$tag.tar.gz"
+
+case "$verb" in
+  size)
+    if [[ -f "$file" ]]; then stat -c%s "$file"; else echo 0; fi ;;
+  reset)
+    rm -f "$file" ;;
+  append)
+    have=0; [[ -f "$file" ]] && have="$(stat -c%s "$file")"
+    (( have < MAX_BYTES )) || deny "upload already at the size limit"
+    head -c $(( MAX_BYTES - have )) >> "$file" ;;
+  sha)
+    [[ -f "$file" ]] || deny "no upload for this tag"
+    sha256sum "$file" | cut -d' ' -f1 ;;
+  apply)
+    [[ "$arg" =~ $SHA_RE ]] || deny "invalid checksum"
+    [[ -f "$file" ]] || deny "no upload for this tag"
+    exec sudo -n /usr/local/sbin/webprofile-ci-root apply "$tag" "$arg" ;;
+  *)
+    deny "command not allowed" ;;
+esac

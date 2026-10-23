@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Runs as root via sudo from webprofile-ci-gate only. Arguments are validated
+# here again, and the switch itself is the vetted server-apply.sh installed on
+# the server, so a CI key cannot make it run anything else.
+set -Eeuo pipefail
+
+INCOMING=/var/lib/webprofile-ci/incoming
+APPLY=/usr/local/lib/webprofile-ci/server-apply.sh
+STACK_DIR=/opt/webprofile-docker
+SMOKE_URL="${SMOKE_URL:-https://ilhamfirmanashari.my.id}"
+TAG_RE='^[0-9a-f]{7,40}-[0-9a-f]{7,40}$'
+SHA_RE='^[0-9a-f]{64}$'
+
+verb="${1:-}"
+case "$verb" in
+  script-sha)
+    sha256sum "$APPLY" | cut -d' ' -f1 ;;
+  apply)
+    tag="${2:-}"; want="${3:-}"
+    [[ "$tag" =~ $TAG_RE && "$want" =~ $SHA_RE ]] || { echo "bad arguments" >&2; exit 2; }
+    file="$INCOMING/webprofileifa-$tag.tar.gz"
+    [[ -f "$file" ]] || { echo "no upload for $tag" >&2; exit 2; }
+    got="$(sha256sum "$file" | cut -d' ' -f1)"
+    [[ "$got" == "$want" ]] || { echo "checksum MISMATCH (got $got)" >&2; rm -f "$file"; exit 1; }
+    echo "checksum match"
+    gunzip -c "$file" | docker load | tail -2
+    rm -f "$file"
+    PRUNE=1 exec bash "$APPLY" "$STACK_DIR" "$tag" "$SMOKE_URL" ;;
+  *)
+    echo "bad verb" >&2; exit 2 ;;
+esac

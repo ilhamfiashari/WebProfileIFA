@@ -1,0 +1,116 @@
+name: Deploy to production
+
+# Builds BOTH images on a native amd64 runner (the Dockerfiles compile the code,
+# so a broken build fails here before anything reaches the server), uploads them
+# through the restricted `ghdeploy` SSH gate and switches the stack. The server
+# snapshots the database first and rolls back by itself if the release is not
+# healthy.
+#
+# Triggers: push to main here, a push to main in the frontend repo (it sends a
+# `frontend-updated` dispatch), or the "Run workflow" button.
+# Off until the repository variable CD_ENABLED is set to "true".
+
+on:
+  push:
+    branches: [main]
+  repository_dispatch:
+    types: [frontend-updated]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+env:
+  SITE_URL: https://ilhamfirmanashari.my.id
+  SERVER: ghdeploy@ilhamfirmanashari.my.id
+  # Pinned host key of the server (public): ssh refuses anything else.
+  SERVER_HOST_KEY: ilhamfirmanashari.my.id ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFFReCudPeMSZQUonTCa6k1EXMU5znoYwJlUa7fo2qXJ
+
+jobs:
+  deploy:
+    name: Build, upload, switch
+    if: ${{ vars.CD_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    steps:
+      - name: Check the secrets exist
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          CROSS_REPO_TOKEN: ${{ secrets.CROSS_REPO_TOKEN }}
+        run: |
+          [ -n "$DEPLOY_SSH_KEY" ] || { echo "::error::secret DEPLOY_SSH_KEY is not set"; exit 1; }
+          [ -n "$CROSS_REPO_TOKEN" ] || { echo "::error::secret CROSS_REPO_TOKEN is not set"; exit 1; }
+
+      - uses: actions/checkout@v4
+        with:
+          path: backend
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ilhamfiashari/WebProfileIFA-Frontend
+          ref: main
+          token: ${{ secrets.CROSS_REPO_TOKEN }}
+          path: frontend
+
+      - name: Compute the image tag
+        id: tag
+        run: |
+          TAG="$(git -C backend rev-parse --short=7 HEAD)-$(git -C frontend rev-parse --short=7 HEAD)"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Deploying $TAG"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          platforms: linux/amd64
+          load: true
+          tags: webprofileifa-backend:${{ steps.tag.outputs.tag }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - name: Build frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          platforms: linux/amd64
+          load: true
+          build-args: NEXT_PUBLIC_SITE_URL=${{ env.SITE_URL }}
+          tags: webprofileifa-frontend:${{ steps.tag.outputs.tag }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
+      - name: Bundle the images
+        run: |
+          TAG='${{ steps.tag.outputs.tag }}'
+          mkdir -p dist-images
+          docker save "webprofileifa-backend:$TAG" "webprofileifa-frontend:$TAG" \
+            | gzip > "dist-images/webprofileifa-$TAG.tar.gz"
+          ls -lh dist-images
+
+      - name: Prepare SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$SERVER_HOST_KEY" > ~/.ssh/known_hosts
+
+      - name: Upload and switch the stack
+        run: |
+          TAG='${{ steps.tag.outputs.tag }}'
+          SSH_KEY="$HOME/.ssh/deploy_key" \
+          SSH_EXTRA="-o UserKnownHostsFile=$HOME/.ssh/known_hosts -o StrictHostKeyChecking=yes" \
+            backend/deploy/ci/push-and-apply.sh "dist-images/webprofileifa-$TAG.tar.gz" "$TAG"
+
+      - name: Remove the SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
