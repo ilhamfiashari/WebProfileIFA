@@ -46,6 +46,12 @@ describe('ThesisStudentsService', () => {
     plagiarismCheckRequest: {
       findMany: jest.fn(),
     },
+    thesisApprovalLetter: {
+      findMany: jest.fn(),
+    },
+    userSecurityEvent: {
+      findMany: jest.fn(),
+    },
     feedbackReport: {
       findMany: jest.fn(),
     },
@@ -85,6 +91,8 @@ describe('ThesisStudentsService', () => {
     prisma.thesisStudentRequest.findFirst.mockResolvedValue(null);
     // findAllWithProgress also reads each student's plagiarism-check count.
     prisma.plagiarismCheckRequest.findMany.mockResolvedValue([]);
+    // ...and which students already have an approved proposal/final letter.
+    prisma.thesisApprovalLetter.findMany.mockResolvedValue([]);
   });
 
   it('creates new students from valid rows', async () => {
@@ -1769,6 +1777,8 @@ describe('ThesisStudentsService', () => {
       prisma.scheduleAvailabilityNotification.findMany.mockResolvedValue([]);
       prisma.announcementRecipient.findMany.mockResolvedValue([]);
       prisma.progressRevisionRequest.findMany.mockResolvedValue([]);
+      prisma.thesisApprovalLetter.findMany.mockResolvedValue([]);
+      prisma.userSecurityEvent.findMany.mockResolvedValue([]);
     });
 
     it('returns an empty list when nothing recent happened', async () => {
