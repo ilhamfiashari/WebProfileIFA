@@ -13,6 +13,7 @@ const LAST_ANALYZED_KEY = 'seoLastAnalyzedAt';
 const FEATURED_COURSES_KEY = 'featuredCourses';
 const GENERAL_SETTINGS_KEY = 'generalSettings';
 const COMMENTS_ENABLED_KEY = 'commentsEnabled';
+const ACCESSIBILITY_ENABLED_KEY = 'accessibilityEnabled';
 const MAINTENANCE_MODE_KEY = 'maintenanceMode';
 const ABOUT_PAGE_KEY = 'aboutPage';
 
@@ -103,6 +104,24 @@ export class SiteSettingsService {
       where: { key: COMMENTS_ENABLED_KEY },
     });
     return row ? row.value === 'true' : true;
+  }
+
+  /** Whether the public site shows its accessibility menu. On by default, so
+   * visitors keep the aids until an admin explicitly switches them off. */
+  async getAccessibilityEnabled(): Promise<boolean> {
+    const row = await this.prisma.siteSetting.findUnique({
+      where: { key: ACCESSIBILITY_ENABLED_KEY },
+    });
+    return row ? row.value === 'true' : true;
+  }
+
+  async setAccessibilityEnabled(enabled: boolean): Promise<boolean> {
+    await this.prisma.siteSetting.upsert({
+      where: { key: ACCESSIBILITY_ENABLED_KEY },
+      create: { key: ACCESSIBILITY_ENABLED_KEY, value: String(enabled) },
+      update: { value: String(enabled) },
+    });
+    return enabled;
   }
 
   async setCommentsEnabled(enabled: boolean): Promise<boolean> {

@@ -156,3 +156,31 @@ describe('SiteSettingsService about page overrides', () => {
     expect(result).toEqual({ id: {}, en: dto.en });
   });
 });
+
+describe('SiteSettingsService accessibility menu switch', () => {
+  const prisma = { siteSetting: { findUnique: jest.fn(), upsert: jest.fn() } };
+  const service = new SiteSettingsService(prisma as never);
+
+  beforeEach(() => jest.resetAllMocks());
+
+  it('is on by default, until an admin saves a value', async () => {
+    prisma.siteSetting.findUnique.mockResolvedValue(null);
+    await expect(service.getAccessibilityEnabled()).resolves.toBe(true);
+  });
+
+  it('reads back a saved "false" as off and "true" as on', async () => {
+    prisma.siteSetting.findUnique.mockResolvedValueOnce({ value: 'false' });
+    await expect(service.getAccessibilityEnabled()).resolves.toBe(false);
+    prisma.siteSetting.findUnique.mockResolvedValueOnce({ value: 'true' });
+    await expect(service.getAccessibilityEnabled()).resolves.toBe(true);
+  });
+
+  it('saves under the accessibilityEnabled key as a string', async () => {
+    await expect(service.setAccessibilityEnabled(false)).resolves.toBe(false);
+    expect(prisma.siteSetting.upsert).toHaveBeenCalledWith({
+      where: { key: 'accessibilityEnabled' },
+      create: { key: 'accessibilityEnabled', value: 'false' },
+      update: { value: 'false' },
+    });
+  });
+});

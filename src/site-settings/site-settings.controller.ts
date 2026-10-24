@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Patch, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { UpdateAboutPageDto } from './dto/update-about-page.dto';
 import { UpdateCodeThemeDto } from './dto/update-code-theme.dto';
+import { UpdateAccessibilityEnabledDto } from './dto/update-accessibility-enabled.dto';
 import { UpdateCommentsEnabledDto } from './dto/update-comments-enabled.dto';
 import { UpdateFeaturedCoursesDto } from './dto/update-featured-courses.dto';
 import { UpdateGeneralSettingsDto } from './dto/update-general-settings.dto';
@@ -107,6 +108,19 @@ export class SiteSettingsController {
   @Patch('comments-enabled')
   async updateCommentsEnabled(@Body() dto: UpdateCommentsEnabledDto) {
     return { enabled: await this.service.setCommentsEnabled(dto.enabled) };
+  }
+
+  // Public: the main site reads this to decide whether to mount the
+  // accessibility menu at all.
+  @Get('accessibility-enabled')
+  async getAccessibilityEnabled() {
+    return { enabled: await this.service.getAccessibilityEnabled() };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('accessibility-enabled')
+  async updateAccessibilityEnabled(@Body() dto: UpdateAccessibilityEnabledDto) {
+    return { enabled: await this.service.setAccessibilityEnabled(dto.enabled) };
   }
 
   // Public: every static page's generateMetadata() reads this to know
