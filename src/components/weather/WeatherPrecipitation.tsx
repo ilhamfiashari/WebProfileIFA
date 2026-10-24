@@ -4,25 +4,25 @@ import { useEffect, useRef, type CSSProperties } from "react";
 import type { RainIntensity, WeatherScene } from "@/lib/local-weather";
 import styles from "./WeatherPrecipitation.module.css";
 
-type Props = { scene: WeatherScene; intensity: RainIntensity; windSpeed?: number | null; className?: string };
+type Props = { scene: WeatherScene; intensity: RainIntensity; windSpeed?: number | null; paused?: boolean; className?: string };
 
 /** Deterministic near/far drops keep hydration stable and give rain depth.
  * Tracks are as tall as the actual scene, including tall phone layouts.
  */
-export function WeatherPrecipitation({ scene, intensity, windSpeed, className = "" }: Props) {
+export function WeatherPrecipitation({ scene, intensity, windSpeed, paused = false, className = "" }: Props) {
   const root = useRef<HTMLSpanElement>(null);
   const wet = ["drizzle", "rain", "storm", "snow"].includes(scene);
   useEffect(() => {
     const element = root.current;
     if (!element) return;
     let visible = true;
-    const update = () => { element.dataset.paused = String(document.hidden || !visible); };
+    const update = () => { element.dataset.paused = String(paused || document.hidden || !visible); };
     const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; update(); });
     observer.observe(element);
     document.addEventListener("visibilitychange", update);
     update();
     return () => { observer.disconnect(); document.removeEventListener("visibilitychange", update); };
-  }, [wet]);
+  }, [wet, paused]);
   if (!wet) return null;
   const snow = scene === "snow";
   const drizzle = scene === "drizzle";

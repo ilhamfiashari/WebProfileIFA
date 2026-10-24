@@ -1,3 +1,5 @@
+import { solarPhase, type SolarMode, type SolarPhase } from "@/lib/solar-phase";
+
 /** Camera-space units: +z is distance ahead, +y is below the horizon. */
 export type FlightCloud = { x: number; y: number; z: number; width: number; opacity: number; heightScale?: number };
 export const FLIGHT_CLOUD_DEPTH = { near: 100, far: 14000, mistFar: 3000 } as const;
@@ -57,51 +59,9 @@ export function createFlightClouds(count: number, far: number = FLIGHT_CLOUD_DEP
   });
 }
 
-export type CockpitPhase = "dawn" | "morning" | "day" | "afternoon" | "dusk" | "night";
-export type CockpitMode = "auto" | CockpitPhase;
-
-/** Prefer today's absolute sunrise/sunset at the weather location. Only use the
- * shared local-zone clock while that forecast is unavailable or out of date. */
-export function cockpitPhase(
-  mode: CockpitMode,
-  hour: number,
-  now: number | null = null,
-  sunrise?: number | null,
-  sunset?: number | null,
-): CockpitPhase {
-  if (mode !== "auto") return mode;
-  const valid =
-    now !== null &&
-    typeof sunrise === "number" &&
-    typeof sunset === "number" &&
-    Number.isFinite(sunrise) &&
-    Number.isFinite(sunset) &&
-    sunset > sunrise &&
-    now >= sunrise - 6 * 3600_000 &&
-    now <= sunset + 6 * 3600_000;
-  if (valid) {
-    const dawn = sunrise!;
-    const dusk = sunset!;
-    const time = now!;
-    const warm = 35 * 60_000;
-    if (time < dawn - warm || time > dusk + warm) return "night";
-    if (time <= dawn + warm) return "dawn";
-    if (time >= dusk - warm) return "dusk";
-    const progress = (time - dawn) / (dusk - dawn);
-    return progress < 0.32 ? "morning" : progress > 0.72 ? "afternoon" : "day";
-  }
-  return hour < 5 || hour >= 19
-    ? "night"
-    : hour < 7
-      ? "dawn"
-      : hour < 11
-        ? "morning"
-        : hour < 15
-          ? "day"
-          : hour < 17
-            ? "afternoon"
-            : "dusk";
-}
+export type CockpitPhase = SolarPhase;
+export type CockpitMode = SolarMode;
+export const cockpitPhase = solarPhase;
 
 export function dampFlight(current: number, target: number, seconds: number) {
   return current + (target - current) * (1 - Math.exp(-5 * Math.max(0, seconds)));

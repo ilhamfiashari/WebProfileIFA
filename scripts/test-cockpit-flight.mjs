@@ -4,7 +4,10 @@ import ts from 'typescript';
 
 // Exercise the production projection without a test runner or browser dependency.
 const source = readFileSync(new URL('../src/app/(public)/(root)/about/cockpit-flight.ts', import.meta.url), 'utf8');
-const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+const solarSource = readFileSync(new URL('../src/lib/solar-phase.ts', import.meta.url), 'utf8');
+const solarCompiled = ts.transpileModule(solarSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+const solarModule = `data:text/javascript;base64,${Buffer.from(solarCompiled).toString('base64')}`;
+const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText.replace('"@/lib/solar-phase"', JSON.stringify(solarModule));
 const { advanceFlightCloud, projectFlightCloud, createFlightClouds, cockpitPhase, createPilotState, advancePilot, leadFromPilot, dampFlight, dampAttitude, flightScenery, flightControlSurfaces, flightCloudFade, flightExhaust, flightOpticalSpeed, projectAerialWater, FLIGHT_VIEW_HORIZON, FLIGHT_CLOUD_DEPTH, FLIGHT_CLOUDS, FLIGHT_LIMITS, FLIGHT_DEFAULTS } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
 
 for (const x of [-750, -200, 0, 200, 750]) {
