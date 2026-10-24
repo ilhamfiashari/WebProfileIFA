@@ -48,6 +48,8 @@ const PUBLIC = new Set([
   // whether to render the form; posting a comment needs a login, and flipping
   // the switch (PATCH) is admin-only.
   'GET /site-settings/comments-enabled',
+  // The About page's admin-edited copy: public site content, read by every visitor.
+  'GET /site-settings/about-page',
   // QR verification pages: anyone scanning a printed logbook, approval letter
   // or Turnitin certificate must be able to check it. Readable only with the 24-byte
   // random code from the QR (stored hashed), and only once approved.

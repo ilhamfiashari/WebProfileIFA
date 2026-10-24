@@ -97,3 +97,62 @@ describe('SiteSettingsService maintenance mode', () => {
     expect(prisma.siteSetting.upsert).toHaveBeenCalled();
   });
 });
+
+describe('SiteSettingsService about page overrides', () => {
+  const prisma = {
+    siteSetting: {
+      findUnique: jest.fn(),
+      upsert: jest.fn(),
+    },
+  };
+  const service = new SiteSettingsService(prisma as never);
+
+  beforeEach(() => jest.resetAllMocks());
+
+  it('returns empty overrides for both languages when nothing was saved', async () => {
+    prisma.siteSetting.findUnique.mockResolvedValue(null);
+    await expect(service.getAboutPage()).resolves.toEqual({ id: {}, en: {} });
+  });
+
+  it('returns what was saved, filling a missing language with {}', async () => {
+    prisma.siteSetting.findUnique.mockResolvedValue({
+      key: 'aboutPage',
+      value: JSON.stringify({ id: { heroAccent: 'di bidang riset.' } }),
+    });
+    await expect(service.getAboutPage()).resolves.toEqual({
+      id: { heroAccent: 'di bidang riset.' },
+      en: {},
+    });
+  });
+
+  it('falls back to empty overrides when the stored value is not valid JSON', async () => {
+    prisma.siteSetting.findUnique.mockResolvedValue({
+      key: 'aboutPage',
+      value: '{not json',
+    });
+    await expect(service.getAboutPage()).resolves.toEqual({ id: {}, en: {} });
+  });
+
+  it('saves the overrides under the aboutPage key and reads them back', async () => {
+    const dto = {
+      en: {
+        heroLead: 'Every idea…',
+        topics: [{ title: 'AI', detail: 'ML', image: 'selected-topics' }],
+      },
+    };
+    const saved = JSON.stringify({ id: {}, en: dto.en });
+    prisma.siteSetting.findUnique.mockResolvedValue({
+      key: 'aboutPage',
+      value: saved,
+    });
+
+    const result = await service.setAboutPage(dto as never);
+
+    expect(prisma.siteSetting.upsert).toHaveBeenCalledWith({
+      where: { key: 'aboutPage' },
+      create: { key: 'aboutPage', value: saved },
+      update: { value: saved },
+    });
+    expect(result).toEqual({ id: {}, en: dto.en });
+  });
+});

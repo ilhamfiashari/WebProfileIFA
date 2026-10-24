@@ -2,6 +2,7 @@
 // The frontend's routesConfig (mainNav/moreNav) must use these same keys —
 // see WebProfileIFA-FrontEnd/src/app/(public)/_config/routes.ts.
 export const MENU_KEYS = [
+  'about',
   'education',
   'courses',
   'calendar',

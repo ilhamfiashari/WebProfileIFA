@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, Patch, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { UpdateAboutPageDto } from './dto/update-about-page.dto';
 import { UpdateCodeThemeDto } from './dto/update-code-theme.dto';
 import { UpdateCommentsEnabledDto } from './dto/update-comments-enabled.dto';
 import { UpdateFeaturedCoursesDto } from './dto/update-featured-courses.dto';
@@ -126,5 +127,18 @@ export class SiteSettingsController {
       dto.title,
       dto.description,
     );
+  }
+
+  // Public: the About page's admin-edited copy (per language). The website
+  // merges it over its built-in text; empty means "no overrides".
+  @Get('about-page')
+  getAboutPage() {
+    return this.service.getAboutPage();
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('about-page')
+  updateAboutPage(@Body() dto: UpdateAboutPageDto) {
+    return this.service.setAboutPage(dto);
   }
 }

@@ -1,6 +1,10 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CodeTheme, DEFAULT_CODE_THEME } from './code-themes';
+import {
+  AboutContentDto,
+  UpdateAboutPageDto,
+} from './dto/update-about-page.dto';
 import { MENU_KEYS, MenuKey } from './menu-keys';
 
 const CODE_THEME_KEY = 'codeTheme';
@@ -10,6 +14,7 @@ const FEATURED_COURSES_KEY = 'featuredCourses';
 const GENERAL_SETTINGS_KEY = 'generalSettings';
 const COMMENTS_ENABLED_KEY = 'commentsEnabled';
 const MAINTENANCE_MODE_KEY = 'maintenanceMode';
+const ABOUT_PAGE_KEY = 'aboutPage';
 
 export type SeoDefaults = {
   siteTitleFormat: string;
@@ -27,6 +32,11 @@ const DEFAULT_SEO_DEFAULTS: SeoDefaults = {
   ogDescriptionDefault:
     'Temukan artikel menarik tentang teknologi, penelitian, dan pengalaman akademik di blog ini.',
   schemaEnabled: true,
+};
+
+export type AboutPageOverrides = {
+  id: Partial<AboutContentDto>;
+  en: Partial<AboutContentDto>;
 };
 
 export type GeneralSettings = {
@@ -217,6 +227,32 @@ export class SiteSettingsService {
       update: { value },
     });
     return this.getGeneralSettings();
+  }
+
+  // The About page's copy overrides, per language. Empty objects (the default)
+  // mean "use the built-in text"; the website merges these over its defaults.
+  async getAboutPage(): Promise<AboutPageOverrides> {
+    const empty: AboutPageOverrides = { id: {}, en: {} };
+    const row = await this.prisma.siteSetting.findUnique({
+      where: { key: ABOUT_PAGE_KEY },
+    });
+    if (!row) return empty;
+    try {
+      const stored = JSON.parse(row.value) as Partial<AboutPageOverrides>;
+      return { id: stored.id ?? {}, en: stored.en ?? {} };
+    } catch {
+      return empty;
+    }
+  }
+
+  async setAboutPage(dto: UpdateAboutPageDto): Promise<AboutPageOverrides> {
+    const value = JSON.stringify({ id: dto.id ?? {}, en: dto.en ?? {} });
+    await this.prisma.siteSetting.upsert({
+      where: { key: ABOUT_PAGE_KEY },
+      create: { key: ABOUT_PAGE_KEY, value },
+      update: { value },
+    });
+    return this.getAboutPage();
   }
 
   async getMaintenanceSettings(): Promise<MaintenanceSettings> {
