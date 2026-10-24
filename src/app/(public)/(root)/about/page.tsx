@@ -1,7 +1,8 @@
 import { aboutCopy } from "@/i18n/dictionary/about";
 import { getT } from "@/i18n/server";
+import { defaultAboutContent, mergeAboutContent } from "@/lib/about-content";
 import { assertMenuVisible } from "@/lib/menuGuard";
-import { getMenuVisibility } from "@/utils/api";
+import { getAboutPageOverrides, getMenuVisibility } from "@/utils/api";
 import {
   ArrowDownRight,
   ArrowRight,
@@ -35,8 +36,12 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AboutPage() {
   await assertMenuVisible("about");
   const { locale } = await getT();
-  const visibility = await getMenuVisibility();
-  const c = aboutCopy[locale];
+  const [visibility, overrides] = await Promise.all([getMenuVisibility(), getAboutPageOverrides()]);
+  // Built-in copy, with whatever the admin edited in "Tentang Saya" applied on top.
+  const c = {
+    ...aboutCopy[locale],
+    ...mergeAboutContent(defaultAboutContent(locale), overrides[locale]),
+  };
   const icons = [ShieldCheck, Cpu, Network, Code2, Binary, BrainCircuit];
   const researchHref = isMenuVisible(visibility, "skills") ? "/skills" : "#research";
   return (
@@ -102,7 +107,7 @@ export default async function AboutPage() {
           </div>
           <div className={styles.focusGrid}>
             {c.topics.map((topic, i) => {
-              const Icon = icons[i];
+              const Icon = icons[i % icons.length];
               return (
                 <a key={topic.image} href="#research" className={styles.focus}>
                   <Icon size={19} aria-hidden="true" />

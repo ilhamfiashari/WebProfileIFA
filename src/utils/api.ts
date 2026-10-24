@@ -1,4 +1,5 @@
 import { getLocale } from "@/i18n/server";
+import { type AboutOverrides, EMPTY_ABOUT_OVERRIDES } from "@/lib/about-content";
 import { fetchTranslations, localizeRecords } from "@/lib/content-i18n";
 import type { PublicCalendarEvent } from "@/lib/google-calendar";
 import { serviceFetch } from "@/lib/serviceFetch";
@@ -437,6 +438,12 @@ const DEFAULT_GENERAL_SITE_SETTINGS: GeneralSiteSettings = {
 export async function getGeneralSiteSettings(): Promise<GeneralSiteSettings> {
   const data = await apiFetch<GeneralSiteSettings>("/site-settings/general");
   return data || DEFAULT_GENERAL_SITE_SETTINGS;
+}
+
+/** The About page's admin-edited copy per language; empty means "use the built-in text". */
+export async function getAboutPageOverrides(): Promise<AboutOverrides> {
+  const data = await apiFetch<AboutOverrides>("/site-settings/about-page");
+  return data ?? EMPTY_ABOUT_OVERRIDES;
 }
 
 export type StaticPageSeoOverride = {

@@ -1,3 +1,4 @@
+import { type AboutOverrides, EMPTY_ABOUT_OVERRIDES } from "@/lib/about-content";
 import "server-only";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
@@ -751,6 +752,13 @@ export function getCodeTheme(token: string) {
 export function getCommentsEnabled(token: string) {
   return adminGet<{ enabled: boolean }>(token, "/site-settings/comments-enabled").then(
     (r) => r?.enabled ?? true,
+  );
+}
+
+/** The About page's saved copy overrides, per language (empty = built-in text). */
+export function getAboutPage(token: string) {
+  return adminGet<AboutOverrides>(token, "/site-settings/about-page").then(
+    (r) => r ?? EMPTY_ABOUT_OVERRIDES,
   );
 }
 
