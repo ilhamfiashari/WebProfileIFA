@@ -11,6 +11,7 @@ import { useState } from "react";
 const MENU_ITEMS: { key: string; label: string; group: string }[] = [
   { key: "education", label: msg("Education"), group: msg("Menu utama") },
   { key: "courses", label: msg("Course"), group: msg("Menu utama") },
+  { key: "about", label: msg("About me"), group: msg("Menu utama") },
   { key: "calendar", label: msg("Calendar"), group: msg("Menu utama") },
   { key: "supervision", label: msg("Supervision Monitoring"), group: msg("Menu utama") },
   { key: "perwalian", label: msg("Perwalian"), group: msg("Menu utama") },
@@ -18,7 +19,6 @@ const MENU_ITEMS: { key: string; label: string; group: string }[] = [
   { key: "projects", label: msg("Projects"), group: msg("Menu utama") },
   { key: "blogs", label: msg("Blogs"), group: msg("Menu utama") },
   { key: "contact", label: msg("Contact"), group: msg("Menu utama") },
-  { key: "about", label: msg("About"), group: 'Menu "More"' },
   { key: "experience", label: msg("Experience"), group: 'Menu "More"' },
   { key: "certifications", label: msg("Certifications"), group: 'Menu "More"' },
 ];

@@ -13,6 +13,7 @@ export const routesConfig = {
       href: "/courses",
       key: "courses",
     },
+    { title: msg("About me"), href: "/about", key: "about" },
     {
       title: msg("Calendar"),
       href: "/calendar",
@@ -50,7 +51,6 @@ export const routesConfig = {
     },
   ],
   moreNav: [
-    { title: msg("About"), href: "/about", key: "about" },
     {
       title: msg("Experience"),
       href: "/experience",
