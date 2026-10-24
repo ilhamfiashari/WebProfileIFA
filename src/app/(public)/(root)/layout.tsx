@@ -5,6 +5,8 @@ import { ModeToggle } from "../_components/common/mode-toggle";
 import { SiteFooter } from "../_components/common/site-footer";
 import { UserAuthMenu } from "../_components/common/user-auth-menu";
 import { VisitorTracker } from "../_components/common/visitor-tracker";
+import { AccessibilityMenu } from "../_components/accessibility/accessibility-menu";
+import { dyslexiaFont } from "../_components/accessibility/dyslexia-font";
 import { isMenuVisible, routesConfig } from "../_config/routes";
 
 export default async function MarketingLayout({ children }: { children: React.ReactNode }) {
@@ -13,7 +15,7 @@ export default async function MarketingLayout({ children }: { children: React.Re
   const moreNav = routesConfig.moreNav.filter((item) => isMenuVisible(visibility, item.key));
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className={`flex min-h-screen flex-col ${dyslexiaFont.variable}`}>
       <VisitorTracker />
       {/* The ::before strip covers the gap above a sticky header on iOS Safari,
           where the page still paints behind the status bar — without it, article
@@ -34,6 +36,7 @@ export default async function MarketingLayout({ children }: { children: React.Re
       </header>
       <main className="container flex-1">{children}</main>
       <SiteFooter />
+      <AccessibilityMenu />
     </div>
   );
 }
