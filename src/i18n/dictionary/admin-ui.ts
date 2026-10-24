@@ -1313,6 +1313,11 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Kartu 2: keterangan": "Card 2: description",
   "Kartu 3: judul": "Card 3: title",
   "Kartu 3: keterangan": "Card 3: description",
+  "Menu aksesibilitas": "Accessibility menu",
+  "Matikan untuk menyembunyikan menu aksesibilitas (tombol bulat di pojok kanan bawah) dari seluruh halaman utama. Saat dimatikan, pengaturan yang pernah dipilih pengunjung juga tidak diterapkan.":
+    "Turn off to hide the accessibility menu (the round button at the bottom right) from the whole main site. While it is off, settings a visitor chose earlier are not applied either.",
+  "Tampilkan menu aksesibilitas di situs": "Show the accessibility menu on the site",
+  "Gagal menyimpan pengaturan aksesibilitas.": "Failed to save the accessibility setting.",
 };
 
 // English source sentence -> Indonesian.

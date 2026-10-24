@@ -421,6 +421,13 @@ export async function getCommentsEnabledSetting(): Promise<boolean> {
   return data?.enabled ?? true;
 }
 
+/** Whether the public accessibility menu is shown — set in Site Settings.
+ * Defaults to on when the setting (or the backend) can't be read. */
+export async function getAccessibilityEnabledSetting(): Promise<boolean> {
+  const data = await apiFetch<{ enabled: boolean }>("/site-settings/accessibility-enabled");
+  return data?.enabled ?? true;
+}
+
 export type GeneralSiteSettings = {
   siteTitle: string;
   tagline: string;

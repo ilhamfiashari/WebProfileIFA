@@ -1,4 +1,4 @@
-import { getMenuVisibility } from "@/utils/api";
+import { getAccessibilityEnabledSetting, getMenuVisibility } from "@/utils/api";
 import { LocaleSwitcher } from "../_components/common/locale-switcher";
 import { MainNav } from "../_components/common/main-nav";
 import { ModeToggle } from "../_components/common/mode-toggle";
@@ -6,11 +6,15 @@ import { SiteFooter } from "../_components/common/site-footer";
 import { UserAuthMenu } from "../_components/common/user-auth-menu";
 import { VisitorTracker } from "../_components/common/visitor-tracker";
 import { AccessibilityMenu } from "../_components/accessibility/accessibility-menu";
+import { AccessibilityRestore } from "../_components/accessibility/accessibility-restore";
 import { dyslexiaFont } from "../_components/accessibility/dyslexia-font";
 import { isMenuVisible, routesConfig } from "../_config/routes";
 
 export default async function MarketingLayout({ children }: { children: React.ReactNode }) {
-  const visibility = await getMenuVisibility();
+  const [visibility, accessibilityEnabled] = await Promise.all([
+    getMenuVisibility(),
+    getAccessibilityEnabledSetting(),
+  ]);
   const mainNav = routesConfig.mainNav.filter((item) => isMenuVisible(visibility, item.key));
   const moreNav = routesConfig.moreNav.filter((item) => isMenuVisible(visibility, item.key));
 
@@ -36,7 +40,12 @@ export default async function MarketingLayout({ children }: { children: React.Re
       </header>
       <main className="container flex-1">{children}</main>
       <SiteFooter />
-      <AccessibilityMenu />
+      {accessibilityEnabled && (
+        <>
+          <AccessibilityRestore />
+          <AccessibilityMenu />
+        </>
+      )}
     </div>
   );
 }

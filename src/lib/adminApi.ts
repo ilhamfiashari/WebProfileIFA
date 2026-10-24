@@ -755,6 +755,12 @@ export function getCommentsEnabled(token: string) {
   );
 }
 
+export function getAccessibilityEnabled(token: string) {
+  return adminGet<{ enabled: boolean }>(token, "/site-settings/accessibility-enabled").then(
+    (r) => r?.enabled ?? true,
+  );
+}
+
 /** The About page's saved copy overrides, per language (empty = built-in text). */
 export function getAboutPage(token: string) {
   return adminGet<AboutOverrides>(token, "/site-settings/about-page").then(

@@ -185,5 +185,7 @@ export const ID: Record<string, string> = {
   "Stop reading": "Berhenti Membaca",
   "level {n} of {max}": "tingkat {n} dari {max}",
   "Your browser does not support speech": "Peramban Anda tidak mendukung suara",
+  "Hide accessibility button": "Sembunyikan tombol aksesibilitas",
+  "Show accessibility menu": "Tampilkan menu aksesibilitas",
   "Reset all accessibility settings": "Atur Ulang Semua Pengaturan Aksesibilitas",
 };

@@ -1,5 +1,6 @@
 import { getT } from "@/i18n/server";
 import {
+  getAccessibilityEnabled,
   getCodeTheme,
   getCommentsEnabled,
   getGeneralSettings,
@@ -8,6 +9,7 @@ import {
 } from "@/lib/adminApi";
 import { getAdminToken, requireAdminUser } from "@/lib/adminAuth";
 import { getCourses, getFeaturedCourseIds } from "@/utils/api";
+import { AccessibilitySettingsCard } from "./AccessibilitySettingsCard";
 import { CodeThemeCard } from "./CodeThemeCard";
 import { CommentsSettingsCard } from "./CommentsSettingsCard";
 import { FeaturedCoursesCard } from "./FeaturedCoursesCard";
@@ -22,6 +24,7 @@ export default async function SiteSettingsPage() {
   const visibility = token ? await getMenuVisibility(token) : {};
   const codeTheme = token ? await getCodeTheme(token) : "github-dark";
   const commentsEnabled = token ? await getCommentsEnabled(token) : true;
+  const accessibilityEnabled = token ? await getAccessibilityEnabled(token) : true;
   const generalSettings = token
     ? await getGeneralSettings(token)
     : { siteTitle: "", tagline: "", logoUrl: null };
@@ -45,6 +48,7 @@ export default async function SiteSettingsPage() {
       />
       <CodeThemeCard initial={codeTheme} />
       <CommentsSettingsCard initial={commentsEnabled} />
+      <AccessibilitySettingsCard initial={accessibilityEnabled} />
       <MaintenanceModeCard initial={maintenanceSettings} />
     </div>
   );

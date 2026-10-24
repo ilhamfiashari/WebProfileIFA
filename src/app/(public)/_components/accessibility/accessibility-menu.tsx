@@ -39,6 +39,7 @@ import {
   loadPrefs,
   savePrefs,
 } from "./accessibility-prefs";
+import { VISIBILITY_EVENT, isButtonHidden, setButtonHidden } from "./menu-visibility";
 import { speak, speakLong, speechSupported, stopSpeaking } from "./speech";
 
 type Tile = {
@@ -111,6 +112,7 @@ export function AccessibilityMenu() {
   const lang = locale === "id" ? "id-ID" : "en-US";
 
   const [open, setOpen] = useState(false);
+  const [buttonHidden, setHiddenState] = useState(false);
   const [prefs, setPrefs] = useState<A11yPrefs>(A11Y_DEFAULTS);
   const [reading, setReading] = useState(false);
   const [canSpeak, setCanSpeak] = useState(false);
@@ -123,10 +125,22 @@ export function AccessibilityMenu() {
     setPrefs(stored);
     applyPrefs(stored);
     setCanSpeak(speechSupported());
+    setHiddenState(isButtonHidden());
     return () => {
       clearAppliedPrefs();
       stopSpeaking();
     };
+  }, []);
+
+  // The footer link can bring the button back, so follow the shared flag.
+  useEffect(() => {
+    const sync = () => {
+      const hidden = isButtonHidden();
+      setHiddenState(hidden);
+      if (hidden) setOpen(false);
+    };
+    window.addEventListener(VISIBILITY_EVENT, sync);
+    return () => window.removeEventListener(VISIBILITY_EVENT, sync);
   }, []);
 
   const update = useCallback((next: A11yPrefs) => {
@@ -261,19 +275,35 @@ export function AccessibilityMenu() {
 
   return (
     <div className="a11y-root print:hidden">
-      <button
-        ref={buttonRef}
-        type="button"
-        aria-expanded={open}
-        aria-controls="a11y-panel"
-        aria-label={t("Accessibility menu")}
-        onClick={() => setOpen((value) => !value)}
-        className="fixed bottom-4 right-4 z-60 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/40 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring focus-visible:ring-offset-2"
-      >
-        <Accessibility className="h-7 w-7" aria-hidden="true" />
-      </button>
+      {!buttonHidden && (
+        <div className="fixed bottom-4 right-4 z-60">
+          <button
+            ref={buttonRef}
+            type="button"
+            aria-expanded={open}
+            aria-controls="a11y-panel"
+            aria-label={t("Accessibility menu")}
+            onClick={() => setOpen((value) => !value)}
+            className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/40 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
+            <Accessibility className="h-7 w-7" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label={t("Hide accessibility button")}
+            title={t("Hide accessibility button")}
+            onClick={() => {
+              setOpen(false);
+              setButtonHidden(true);
+            }}
+            className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-md transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
-      {open && (
+      {open && !buttonHidden && (
         <div
           id="a11y-panel"
           ref={panelRef}
