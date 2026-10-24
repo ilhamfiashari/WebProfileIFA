@@ -1,6 +1,7 @@
 // Public site: Indonesian source sentence -> English (the course pages, the
 // comment section and a few other screens are written in Indonesian).
 export const PUBLIC_EN: Record<string, string> = {
+  About: "About",
   "Terima kasih, komentar kamu berhasil dikirim! Admin akan meninjau dulu sebelum tampil di halaman ini — biasanya nggak lama, jadi cek lagi nanti ya.":
     "Thanks, your comment was sent! The admin will review it before it appears on this page — it usually doesn't take long, so check back later.",
   "Login untuk membalas": "Log in to reply",

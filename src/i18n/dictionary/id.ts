@@ -4,6 +4,7 @@ import { ADMIN_ID } from "./admin";
 import { ADMIN_UI_ID } from "./admin-ui";
 
 export const ID: Record<string, string> = {
+  About: "Tentang saya",
   ...ADMIN_ID,
   ...ADMIN_UI_ID,
   "Share on Bluesky": "Bagikan ke Bluesky",

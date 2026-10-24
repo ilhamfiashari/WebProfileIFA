@@ -50,6 +50,7 @@ export const routesConfig = {
     },
   ],
   moreNav: [
+    { title: msg("About"), href: "/about", key: "about" },
     {
       title: msg("Experience"),
       href: "/experience",

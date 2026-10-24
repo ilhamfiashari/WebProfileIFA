@@ -18,6 +18,7 @@ const MENU_ITEMS: { key: string; label: string; group: string }[] = [
   { key: "projects", label: msg("Projects"), group: msg("Menu utama") },
   { key: "blogs", label: msg("Blogs"), group: msg("Menu utama") },
   { key: "contact", label: msg("Contact"), group: msg("Menu utama") },
+  { key: "about", label: msg("About"), group: 'Menu "More"' },
   { key: "experience", label: msg("Experience"), group: 'Menu "More"' },
   { key: "certifications", label: msg("Certifications"), group: 'Menu "More"' },
 ];

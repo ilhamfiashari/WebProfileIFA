@@ -1,0 +1,238 @@
+"use client";
+
+import { useEffect, useRef, type RefObject } from "react";
+import type { WeatherScene } from "@/lib/local-weather";
+import {
+  advanceFlightCloud,
+  createFlightClouds,
+  flightScenery,
+  flightCloudFade,
+  dampFlight,
+  FLIGHT_CLOUD_DEPTH,
+  FLIGHT_VIEW_HORIZON,
+  projectFlightCloud,
+  type PilotState,
+} from "./cockpit-flight";
+import styles from "./AboutCockpit.module.css";
+
+/** A fixed forward camera through a depth-sorted cloud field; no lateral loop. */
+export function CockpitAtmosphere({
+  running,
+  night,
+  dusk,
+  scene,
+  flightRef,
+  foreground = false,
+  camera = "tps",
+  densityRef,
+  densityValue,
+}: {
+  running: boolean;
+  night: boolean;
+  dusk: boolean;
+  scene: WeatherScene;
+  flightRef: RefObject<PilotState>;
+  foreground?: boolean;
+  camera?: "fps" | "tps";
+  densityRef: RefObject<number>;
+  densityValue: number;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const redraw = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    densityRef.current = densityValue / 100;
+    redraw.current?.();
+  }, [densityValue, densityRef]);
+
+  useEffect(() => {
+    const element = canvas.current;
+    if (!element) return;
+    const context = element.getContext("2d", { alpha: true });
+    if (!context) return;
+    let disposed = false;
+    let frame = 0;
+    let previous = 0;
+    let width = 1;
+    let height = 1;
+    let vanishingX = 0.73;
+    const image = new window.Image();
+    image.src = "/images/maintenance/clouds.webp";
+    const sprite = document.createElement("canvas");
+    sprite.width = 840;
+    sprite.height = 276;
+    let ready = false;
+    let density = densityRef.current;
+    let lastFlightTime = flightRef.current.elapsed;
+    const wet = ["rain", "drizzle", "storm"].includes(scene);
+    const dense = wet || scene === "overcast" || scene === "fog";
+    const clouds = foreground
+      ? createFlightClouds(36, FLIGHT_CLOUD_DEPTH.mistFar).map((cloud, i) => {
+          const size = 520 + ((i * 73) % 380);
+          return {
+            ...cloud,
+            width: size,
+            x: ((i * 179) % 1600) - 800,
+            y: -65 + ((i * 53) % 145),
+          };
+        })
+      : createFlightClouds(448);
+    const draw = () => {
+      context.clearRect(0, 0, width, height);
+      if (!ready) return;
+      const pilot = flightRef.current;
+      const elapsed = pilot.elapsed;
+      density = running ? dampFlight(density, densityRef.current, Math.max(0, elapsed - lastFlightTime) * 0.5) : densityRef.current;
+      lastFlightTime = elapsed;
+      const scenery = flightScenery(pilot);
+      const travel = scenery.travel;
+      const ordered = clouds
+        .map((cloud, i) => ({
+          ...advanceFlightCloud(cloud, travel / 180, 180, foreground ? FLIGHT_CLOUD_DEPTH.mistFar : FLIGHT_CLOUD_DEPTH.far),
+          // Fade each fixed member of the deck out as we descend. Scaling only
+          // opacity leaves hundreds of overlapping sprites opaque at low altitude.
+          visibility: foreground ? 1 : Math.min(1, Math.max(0, scenery.cloudCover * density * clouds.length - i)),
+        }))
+        .sort((a, b) => b.z - a.z);
+      context.save();
+      if (foreground) {
+        // In-cloud billows can cross the airframe/eye line. Above the deck their
+        // opacity reaches zero, rather than clipping them against a hard line.
+        element.style.transform = `translateY(${pilot.pitch * 0.55}%) rotate(${-pilot.bank * 0.35}deg) scale(1.22)`;
+      }
+      for (const cloud of ordered) {
+        if (cloud.visibility === 0) continue;
+        const projected = projectFlightCloud(
+          { ...cloud, y: cloud.y + scenery.cloudHeight }, width, height, vanishingX,
+          FLIGHT_VIEW_HORIZON[camera],
+        );
+        const h = (projected.width * sprite.height) / sprite.width * (cloud.heightScale ?? 1);
+        if (
+          projected.x + projected.width / 2 < 0 ||
+          projected.x - projected.width / 2 > width ||
+          projected.y - h / 2 > height
+        )
+          continue;
+        // Fade in at far clip and out as billows pass the near camera plane.
+        const depthFade = flightCloudFade(cloud.z, foreground);
+        const opacity = foreground
+          ? scenery.cloudImmersion * density * (dense ? 0.54 : 0.44)
+          : (dense ? 0.3 : 0.25) * scenery.cloudPresence;
+        context.globalAlpha = cloud.opacity * opacity * depthFade * cloud.visibility;
+        context.drawImage(
+          sprite,
+          projected.x - projected.width / 2,
+          projected.y - h / 2,
+          projected.width,
+          h,
+        );
+      }
+      context.restore();
+      context.filter = "none";
+      context.globalAlpha = 1;
+      element.dataset.flightTime = elapsed.toFixed(2);
+      element.dataset.cloudDistance = travel.toFixed(2);
+      element.dataset.cloudCount = String(clouds.length);
+      element.dataset.cameraHeight = scenery.cloudHeight.toFixed(3);
+      element.dataset.airflow = scenery.airflow.toFixed(3);
+      element.dataset.cloudCover = scenery.cloudCover.toFixed(4);
+      element.dataset.cloudImmersion = scenery.cloudImmersion.toFixed(4);
+      element.dataset.cloudPresence = scenery.cloudPresence.toFixed(4);
+      element.dataset.density = density.toFixed(4);
+      element.dataset.camera = camera;
+      element.dataset.horizon = String(FLIGHT_VIEW_HORIZON[camera]);
+      if (foreground) return;
+
+      // Brief peripheral airflow/condensation, projected away from the same horizon.
+      // Very faint when dry; stronger in wet weather, never a central sci-fi tunnel.
+      context.lineWidth = 0.6;
+      context.strokeStyle = night ? "#b1d5f4" : "#f1faff";
+      for (let i = 0; i < 24; i++) {
+        const phase = (travel / 900 + i * 0.173) % 1;
+        const side = i % 2 ? 1 : -1;
+        const startX = width * vanishingX + side * width * (0.16 + phase * 0.48);
+        const startY = height * (0.43 + phase * 0.46 + (i % 3) * 0.045);
+        context.globalAlpha = Math.sin(phase * Math.PI) *
+          ((wet ? 0.09 : 0.025) + scenery.airflow * 0.15);
+        context.beginPath();
+        context.moveTo(startX, startY);
+        context.quadraticCurveTo(
+          startX + side * width * 0.024,
+          startY + height * 0.024,
+          startX + side * width * (0.025 + scenery.airflow * 0.1),
+          startY + height * (0.025 + scenery.airflow * 0.1),
+        );
+        context.stroke();
+      }
+      context.globalAlpha = 1;
+    };
+    redraw.current = draw;
+    const resize = () => {
+      // CSS attitude/overscan transforms must not change the projection's units.
+      width = Math.max(1, element.clientWidth);
+      height = Math.max(1, element.clientHeight);
+      vanishingX =
+        parseFloat(getComputedStyle(element).getPropertyValue("--flight-vanish-x")) || 0.73;
+      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+      element.width = Math.round(width * ratio);
+      element.height = Math.round(height * ratio);
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      draw();
+    };
+    const update = (now: number) => {
+      if (disposed) return;
+      if (previous && now - previous < 30) {
+        frame = requestAnimationFrame(update);
+        return;
+      }
+      previous = now;
+      draw();
+      frame = requestAnimationFrame(update);
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(element);
+    image.onload = () => {
+      if (disposed) return;
+      const tint = sprite.getContext("2d");
+      if (!tint) return;
+      tint.filter = night
+        ? "brightness(.3) saturate(.45)"
+        : scene === "storm"
+          ? "brightness(.38) saturate(.4)"
+          : dusk
+            ? "sepia(.3) saturate(1.1) brightness(.98)"
+            : dense
+              ? "brightness(1.1) saturate(.35)"
+              : "brightness(1.12) saturate(.4)";
+      tint.drawImage(image, 0, 0, sprite.width, sprite.height);
+      // Feather the bitmap perimeter once, not by blurring detail every frame.
+      tint.filter = "none";
+      tint.globalCompositeOperation = "destination-in";
+      const edge = tint.createLinearGradient(0, 0, sprite.width, 0);
+      edge.addColorStop(0, "transparent"); edge.addColorStop(0.12, "#fff");
+      edge.addColorStop(0.88, "#fff"); edge.addColorStop(1, "transparent");
+      tint.fillStyle = edge;
+      tint.fillRect(0, 0, sprite.width, sprite.height);
+      ready = true;
+      draw();
+    };
+    resize();
+    if (running) frame = requestAnimationFrame(update);
+    return () => {
+      disposed = true;
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      image.onload = null;
+      redraw.current = null;
+    };
+  }, [running, night, dusk, scene, flightRef, foreground, camera, densityRef]);
+
+  return (
+    <canvas
+      ref={canvas}
+      className={foreground ? styles.cloudWisps : styles.atmosphere}
+      aria-hidden="true"
+      data-flight-direction="forward"
+      data-cloud-layer={foreground ? "foreground" : "background"}
+    />
+  );
+}

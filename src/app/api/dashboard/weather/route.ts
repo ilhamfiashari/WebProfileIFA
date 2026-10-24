@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 
 type OpenMeteoResponse = {
   timezone?: unknown;
+  utc_offset_seconds?: unknown;
+  daily?: { sunrise?: unknown[]; sunset?: unknown[] };
   current?: {
     temperature_2m?: unknown;
     apparent_temperature?: unknown;
@@ -41,6 +43,7 @@ export async function POST(request: Request) {
   url.searchParams.set("longitude", longitude.toFixed(2));
   url.searchParams.set("current", "temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,dew_point_2m,cloud_cover,precipitation,wind_speed_10m");
   url.searchParams.set("timezone", "auto");
+  url.searchParams.set("daily", "sunrise,sunset");
   url.searchParams.set("forecast_days", "1");
 
   try {
@@ -63,6 +66,12 @@ export async function POST(request: Request) {
       throw new Error("Open-Meteo response missing current weather");
     }
 
+    // ISO timestamps use the provider's location offset, never the server zone.
+    const solarTime = (value: unknown) => {
+      if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(value) || typeof data.utc_offset_seconds !== "number" || !Number.isFinite(data.utc_offset_seconds)) return null;
+      const timestamp = Date.parse(`${value}Z`) - data.utc_offset_seconds * 1000;
+      return Number.isFinite(timestamp) ? timestamp : null;
+    };
     return NextResponse.json(
       {
         temperature: current.temperature_2m,
@@ -71,6 +80,8 @@ export async function POST(request: Request) {
         isDay: current.is_day === 1,
         time: current.time,
         timezone: data.timezone,
+        sunrise: solarTime(data.daily?.sunrise?.[0]),
+        sunset: solarTime(data.daily?.sunset?.[0]),
         humidity: typeof current.relative_humidity_2m === "number" && Number.isFinite(current.relative_humidity_2m) ? current.relative_humidity_2m : null,
         dewPoint: typeof current.dew_point_2m === "number" && Number.isFinite(current.dew_point_2m) ? current.dew_point_2m : null,
         cloudCover: typeof current.cloud_cover === "number" && Number.isFinite(current.cloud_cover) ? current.cloud_cover : null,

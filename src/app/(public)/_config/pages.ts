@@ -13,6 +13,14 @@ type PagesConfig = {
 };
 
 export const pagesConfig: PagesConfig = {
+  about: {
+    title: msg("About"),
+    description: msg("Research and teaching expertise in computer science and informatics."),
+    metadata: {
+      title: msg("About"),
+      description: msg("Ilham Firman Ashari — Informatics lecturer at Institut Teknologi Sumatera (ITERA), working on cybersecurity, IoT, and web/mobile development. Explore his writing and academic profile."),
+    },
+  },
   home: {
     title: msg("Home"),
     description: msg("Welcome to my portfolio website."),

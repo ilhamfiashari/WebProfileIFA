@@ -1,0 +1,546 @@
+"use client";
+
+import { LocateFixed, Moon, Pause, Play, Sun, Sunrise, Sunset, Minus, Plus, Eye, EyeOff, PanelBottom } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useLocalWeather } from "@/lib/use-local-weather";
+import {
+  weatherLabel,
+  weatherSceneFor,
+  type RainIntensity,
+  type WeatherScene,
+} from "@/lib/local-weather";
+import { WeatherPrecipitation } from "@/components/weather/WeatherPrecipitation";
+import { aboutCopy } from "@/i18n/dictionary/about";
+import { CockpitAtmosphere } from "./CockpitAtmosphere";
+import { CockpitSurface } from "./CockpitSurface";
+import { cockpitPhase, FLIGHT_CLOUDS, FLIGHT_DEFAULTS, FLIGHT_LIMITS, type CockpitMode } from "./cockpit-flight";
+import { usePilotFlight } from "./use-pilot-flight";
+import { FlightHud, FlightValue } from "./FlightHud";
+import styles from "./AboutCockpit.module.css";
+
+const F35ChaseView = lazy(() => import("./F35ChaseView"));
+type Preview = "live" | "clear" | "drizzle" | "rain" | "storm";
+type View = "fps" | "tps";
+
+export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
+  const c = aboutCopy[locale];
+  const local = useLocalWeather();
+  const root = useRef<HTMLDivElement>(null);
+  const [mode, setMode] = useState<CockpitMode>("auto");
+  const [view, setView] = useState<View>("tps");
+  const [hudVisible, setHudVisible] = useState(true);
+  const [navigationVisible, setNavigationVisible] = useState(true);
+  const [preview, setPreview] = useState<Preview>("live");
+  const [paused, setPaused] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [reduced, setReduced] = useState(false);
+  const [targetSpeed, setTargetSpeed] = useState<number>(FLIGHT_DEFAULTS.speed);
+  const [targetAltitude, setTargetAltitude] = useState<number>(FLIGHT_DEFAULTS.altitude);
+  const [holdAltitude, setHoldAltitude] = useState(false);
+  const [cloudDensity, setCloudDensity] = useState<number>(FLIGHT_CLOUDS.density);
+  const densityRef = useRef<number>(FLIGHT_CLOUDS.density / 100);
+  useEffect(() => { densityRef.current = cloudDensity / 100; }, [cloudDensity]);
+  const phase = cockpitPhase(
+    mode,
+    local.hour,
+    local.now,
+    local.weather?.sunrise,
+    local.weather?.sunset,
+  );
+  const night = phase === "night";
+  const warm = phase === "dusk" || phase === "dawn";
+  const rise = local.weather?.sunrise,
+    set = local.weather?.sunset;
+  const solarValid =
+    local.now !== null &&
+    typeof rise === "number" &&
+    typeof set === "number" &&
+    Number.isFinite(rise) &&
+    Number.isFinite(set) &&
+    set > rise &&
+    local.now >= rise - 6 * 3600_000 &&
+    local.now <= set + 6 * 3600_000;
+  const sunProgress =
+    mode === "auto" && solarValid
+      ? Math.max(0, Math.min(1, (local.now! - rise!) / (set! - rise!)))
+      : { dawn: 0, morning: 0.25, day: 0.5, afternoon: 0.75, dusk: 1, night: 0.5 }[phase];
+  const sunUp =
+    !night && (mode !== "auto" || !solarValid || (local.now! >= rise! && local.now! <= set!));
+  const sunPosition = {
+    "--solar-x": 56 + 22 * sunProgress,
+    "--solar-y": 42 - 24 * Math.sin(Math.PI * sunProgress),
+  } as CSSProperties;
+  const localTime =
+    local.now === null
+      ? "—"
+      : new Intl.DateTimeFormat(locale, {
+          timeZone: local.timeZone,
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
+        }).format(local.now);
+  const scene: WeatherScene = preview === "live" ? weatherSceneFor(local.weather, night) : preview;
+  const intensity: RainIntensity =
+    preview === "live"
+      ? local.intensity
+      : preview === "drizzle"
+        ? "light"
+        : preview === "rain" || preview === "storm"
+          ? "heavy"
+          : "none";
+  const running = visible && !paused && !reduced;
+  const {
+    viewportRef,
+    worldRef,
+    landscapeRef,
+    terrainRef,
+    leadRef,
+    contactRef,
+    sweepRef,
+    readoutRef,
+    ladderRef,
+    bankRef,
+    flightRef,
+    onPointerMove,
+    resetInput,
+    onKeyDown,
+  } = usePilotFlight(
+    running,
+    local.location.latitude,
+    local.location.longitude,
+    targetSpeed,
+    holdAltitude ? targetAltitude : null,
+  );
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReduced(media.matches);
+    media.addEventListener("change", update);
+    update();
+    return () => media.removeEventListener("change", update);
+  }, []);
+  useEffect(() => {
+    if (!root.current) return;
+    let inView = false;
+    const update = () => setVisible(inView && !document.hidden);
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      update();
+    });
+    observer.observe(root.current);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+
+  const status =
+    preview !== "live"
+      ? weatherLabel(scene, locale, intensity)
+      : local.weather
+        ? `${Math.round(local.weather.temperature)}°C · ${weatherLabel(scene, locale, intensity)}`
+        : local.loading
+          ? c.loading
+          : c.weatherUnavailable;
+  const solar =
+    local.weather?.sunrise && local.weather?.sunset
+      ? `${c.dawn} ${new Intl.DateTimeFormat(locale, { timeZone: local.timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(local.weather.sunrise)} · ${c.dusk} ${new Intl.DateTimeFormat(locale, { timeZone: local.timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(local.weather.sunset)}`
+      : c.solarFallback;
+
+  return (
+    <div
+      ref={root}
+      className={styles.cockpit}
+      data-view={view}
+      data-hud={hudVisible}
+      data-navigation={navigationVisible}
+      data-phase={phase}
+      data-night={night}
+      data-weather={scene}
+      data-intensity={intensity}
+      data-paused={!running}
+      data-user-paused={paused}
+      aria-label={c.flight}
+    >
+      <div
+        ref={viewportRef}
+        className={styles.viewport}
+        tabIndex={0}
+        aria-label={c.pilotControls}
+        onPointerMove={onPointerMove}
+        onPointerLeave={resetInput}
+        onBlur={resetInput}
+        onKeyDown={onKeyDown}
+        onKeyUp={resetInput}
+      >
+        <div className={styles.stage}>
+          <div ref={worldRef} className={styles.world} aria-hidden="true">
+            <div ref={landscapeRef} className={styles.distantLandscape}>
+              <div className={styles.dayLandscape} />
+              <div className={styles.duskLandscape} />
+              <div className={styles.nightLandscape} />
+            </div>
+            <div ref={terrainRef} className={styles.terrainMotion} data-moving-terrain>
+              <div className={styles.oceanBase} />
+              <CockpitSurface running={running} night={night} dusk={warm} flightRef={flightRef} densityRef={densityRef} densityValue={cloudDensity} camera={view} scene={scene} />
+            </div>
+            <div className={styles.weatherTint} />
+            <div className={styles.stars}>
+              {Array.from({ length: 52 }, (_, i) => (
+                <i
+                  key={i}
+                  style={{
+                    left: `${(i * 37.17 + 7) % 98}%`,
+                    top: `${(i * 13.27 + 3) % 43}%`,
+                    animationDelay: `${-i * 0.37}s`,
+                    width: `${1 + (i % 4) * 0.35}px`,
+                    height: `${1 + (i % 4) * 0.35}px`,
+                  }}
+                />
+              ))}
+            </div>
+            <span className={styles.sun} data-sun-up={sunUp} style={sunPosition} />
+            <span className={styles.moon} />
+            <div ref={leadRef} className={styles.leadAircraft} data-formation-aircraft="01">
+              <div className={styles.airframe}>
+                <div className={styles.fighterImage} />
+                <div className={styles.jetExhaust} data-lead-exhaust>
+                  <span className={styles.engineHeat} />
+                  <span className={styles.jetPlume} />
+                  <span className={styles.jetCore} />
+                </div>
+                <i className={styles.portLight} />
+                <i className={styles.starboardLight} />
+                <i className={styles.beaconLight} />
+                <span className={styles.wingVapor} />
+                <span className={styles.wingVaporRight} />
+              </div>
+            </div>
+            <CockpitAtmosphere
+              camera={view}
+              running={running}
+              night={night}
+              dusk={warm}
+              scene={scene}
+              flightRef={flightRef}
+              densityRef={densityRef}
+              densityValue={cloudDensity}
+            />
+            <div className={styles.fog} />
+            {scene === "storm" && (
+              <div className={styles.lightning}>
+                <svg viewBox="0 0 100 100">
+                  <path d="m72 8-13 17 6 2-17 18 9-3-13 23M59 25l-12-2-9 10" />
+                </svg>
+              </div>
+            )}
+          </div>
+          {view === "tps" && (
+            <Suspense
+              fallback={
+                <div className={styles.chaseAircraft}>
+                  <div className={styles.chaseFallback} />
+                </div>
+              }
+            >
+              <F35ChaseView running={running} phase={phase} flightRef={flightRef} />
+            </Suspense>
+          )}
+          <CockpitAtmosphere foreground camera={view} running={running}
+            night={night} dusk={warm} scene={scene} flightRef={flightRef} densityRef={densityRef} densityValue={cloudDensity} />
+          <div className={styles.rainGlass}>
+            <WeatherPrecipitation
+              scene={scene}
+              intensity={intensity}
+              windSpeed={local.weather?.windSpeed}
+            />
+          </div>
+          <div className={styles.readingScrim} aria-hidden="true" />
+          <svg className={styles.dither} aria-hidden="true">
+            <filter id="ifa-scene-grain">
+              <feTurbulence
+                type="fractalNoise"
+                baseFrequency=".85"
+                numOctaves="3"
+                stitchTiles="stitch"
+                seed="8"
+              />
+            </filter>
+            <rect width="100%" height="100%" filter="url(#ifa-scene-grain)" />
+          </svg>
+          <FlightHud ladderRef={ladderRef} bankRef={bankRef} visible={hudVisible} />
+          <div className={styles.deck} data-cockpit-frame="integrated">
+            <div className={styles.canopy} aria-hidden="true" />
+            <div className={styles.screens} data-ui aria-hidden="true">
+              <div className={styles.radar}>
+                <span>AIR / TRACK · SIM</span>
+                <div className={styles.radarFace}>
+                  <i ref={sweepRef} className={styles.radarSweep} />
+                  <svg viewBox="0 0 100 100" fill="none">
+                    <circle cx="50" cy="50" r="45" />
+                    <circle cx="50" cy="50" r="30" />
+                    <circle cx="50" cy="50" r="15" />
+                    <path d="M50 4v92M4 50h92m39 0 7-4 7 4-7 4z" />
+                  </svg>
+                  <b ref={contactRef} className={styles.radarContact} data-formation-contact="01">
+                    <i />
+                    <em>01</em>
+                  </b>
+                </div>
+                <small ref={readoutRef} className={styles.trackReadout}>
+                  01 · 2.4 KM
+                </small>
+              </div>
+              <div className={styles.navigation}>
+                <span>NAV / F-35A</span>
+                <div className={styles.movingMap} />
+                <svg viewBox="0 0 240 140" fill="none">
+                  <path
+                    className={styles.terrain}
+                    d="M0 51q25-30 45-9t43-8 37 15 43-20 72-2M0 95q38-16 60-4t51-19 58 14 71-10M25 0v140M70 0v140M115 0v140M160 0v140M205 0v140M0 25h240M0 70h240M0 115h240"
+                  />
+                  <path className={styles.route} d="M122 145V-10" />
+                  {[18, 48, 105, 132].map((y) => (
+                    <circle cx="122" cy={y} r="2" key={y} />
+                  ))}
+                  <g className={styles.navAircraft}>
+                    <path d="m119 73 3-20 3 20 12 8v4l-13-4-1 11-1-2-1 2-1-11-13 4v-4z" />
+                  </g>
+                </svg>
+                <small>
+                  <FlightValue name="latitude" /> / <FlightValue name="longitude" />
+                </small>
+              </div>
+              <div className={styles.systems}>
+                <span>F-35 LIGHTNING II</span>
+                <p>
+                  SPD <FlightValue name="speed" /> KTS
+                </p>
+                <p>
+                  ALT <FlightValue name="altitude" /> FT
+                </p>
+                <p>
+                  HDG <FlightValue name="heading" />°
+                </p>
+                <p>
+                  FUEL <FlightValue name="fuel" />%
+                </p>
+                <p>
+                  G <FlightValue name="g" /> · α <FlightValue name="aoa" />
+                </p>
+                <p>WX {scene.toUpperCase()}</p>
+                <small>FLIGHT SIMULATION</small>
+              </div>
+            </div>
+            <span className={styles.panelLed} aria-hidden="true" />
+          </div>
+          <div className={styles.location}>
+            <span className={styles.liveDot} aria-hidden="true" />
+            <div>
+              <strong>{local.locationName || c.unavailable}</strong>
+              <small>
+                {preview === "live" ? c.actual : c.preview} · {status}
+              </small>
+            </div>
+            <button
+              type="button"
+              onClick={local.locate}
+              disabled={local.locating}
+              title={c.location}
+              aria-label={c.location}
+            >
+              <LocateFixed size={15} />
+            </button>
+          </div>
+        </div>
+      </div>
+      <button type="button" className={styles.hudToggle} aria-pressed={hudVisible}
+        aria-controls="about-flight-hud" aria-label={hudVisible ? c.hideHud : c.showHud}
+        title={hudVisible ? c.hideHud : c.showHud} onClick={() => setHudVisible(value => !value)}>
+        {hudVisible ? <Eye size={14} /> : <EyeOff size={14} />}<span>HUD</span>
+      </button>
+      <button type="button" className={`${styles.hudToggle} ${styles.navigationToggle}`}
+        aria-expanded={navigationVisible} aria-controls="about-flight-navigation"
+        aria-label={navigationVisible ? c.hideNavigation : c.showNavigation}
+        title={navigationVisible ? c.hideNavigation : c.showNavigation}
+        onClick={() => setNavigationVisible(value => !value)}>
+        <PanelBottom size={14} /><span>NAV</span>
+      </button>
+      <div id="about-flight-navigation" className={styles.bottomNavigation} hidden={!navigationVisible}>
+      <div className={styles.flightControls} data-ui aria-label={c.pilotControls}>
+        <div className={styles.cloudControl}>
+          <label htmlFor="about-cloud-density">{c.cloudDensity}</label>
+          <input id="about-cloud-density" type="range" min={FLIGHT_CLOUDS.minDensity}
+            max={FLIGHT_CLOUDS.maxDensity} step="1" value={cloudDensity}
+            aria-label={c.cloudDensity} aria-valuetext={`${cloudDensity}%`}
+            onChange={event => setCloudDensity(Number(event.target.value))} />
+          <output htmlFor="about-cloud-density">{cloudDensity}%</output>
+        </div>
+        <fieldset className={styles.flightControl}>
+          <legend>{c.throttle}</legend>
+          <div className={styles.controlReadout}>
+            <output>{targetSpeed}</output>
+            <span>KTS</span>
+            <small>
+              {c.actualSpeed} <FlightValue name="speed" />
+            </small>
+          </div>
+          <div className={styles.leverRow}>
+            <button
+              type="button"
+              aria-label={c.decreaseSpeed}
+              onClick={() => setTargetSpeed((value) => Math.max(FLIGHT_LIMITS.minSpeed, value - 30))}
+            >
+              <Minus size={12} />
+            </button>
+            <input
+              type="range"
+              min={FLIGHT_LIMITS.minSpeed}
+              max={FLIGHT_LIMITS.maxSpeed}
+              step="1"
+              value={targetSpeed}
+              aria-label={c.throttle}
+              aria-valuetext={`${targetSpeed} knots`}
+              onChange={(event) => setTargetSpeed(Number(event.target.value))}
+            />
+            <button
+              type="button"
+              aria-label={c.increaseSpeed}
+              onClick={() => setTargetSpeed((value) => Math.min(FLIGHT_LIMITS.maxSpeed, value + 30))}
+            >
+              <Plus size={12} />
+            </button>
+          </div>
+        </fieldset>
+        <fieldset className={styles.flightControl}>
+          <legend>{c.selectedAltitude}</legend>
+          <div className={styles.controlReadout}>
+            <output>{targetAltitude.toLocaleString("en-US")}</output>
+            <span>FT</span>
+            <button
+              type="button"
+              className={styles.altHold}
+              aria-pressed={holdAltitude}
+              aria-label={c.altitudeHold}
+              title={holdAltitude ? c.altitudeManual : c.altitudeHold}
+              onClick={() => setHoldAltitude((value) => !value)}
+            >
+              ALT HOLD
+            </button>
+          </div>
+          <div className={styles.leverRow}>
+            <button
+              type="button"
+              aria-label={c.decreaseAltitude}
+              onClick={() => {
+                setTargetAltitude((value) => Math.max(FLIGHT_LIMITS.minAltitude, value - 2000));
+                setHoldAltitude(true);
+              }}
+            >
+              <Minus size={12} />
+            </button>
+            <input
+              type="range"
+              min={FLIGHT_LIMITS.minAltitude}
+              max={FLIGHT_LIMITS.maxAltitude}
+              step="500"
+              value={targetAltitude}
+              aria-label={c.selectedAltitude}
+              aria-valuetext={`${targetAltitude} feet`}
+              onChange={(event) => {
+                setTargetAltitude(Number(event.target.value));
+                setHoldAltitude(true);
+              }}
+            />
+            <button
+              type="button"
+              aria-label={c.increaseAltitude}
+              onClick={() => {
+                setTargetAltitude((value) => Math.min(FLIGHT_LIMITS.maxAltitude, value + 2000));
+                setHoldAltitude(true);
+              }}
+            >
+              <Plus size={12} />
+            </button>
+          </div>
+        </fieldset>
+      </div>
+      <div className={styles.controls} data-ui>
+        <div className={styles.switches} role="group" aria-label={c.cameraView}>
+          {(["fps", "tps"] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={view === value}
+              title={value === "fps" ? c.firstPerson : c.thirdPerson}
+              aria-label={value === "fps" ? c.firstPerson : c.thirdPerson}
+              onClick={() => {
+                setView(value);
+                resetInput();
+              }}
+            >
+              <span>{value.toUpperCase()}</span>
+            </button>
+          ))}
+        </div>
+        <select
+          aria-label={c.timeMode}
+          title={solar}
+          value={mode}
+          onChange={(event) => setMode(event.target.value as CockpitMode)}
+        >
+          {(["auto", "dawn", "morning", "day", "afternoon", "dusk", "night"] as const).map(
+            (value) => (
+              <option key={value} value={value}>
+                {c[value]}
+              </option>
+            ),
+          )}
+        </select>
+        <select
+          aria-label={c.preview}
+          value={preview}
+          onChange={(event) => setPreview(event.target.value as Preview)}
+        >
+          <option value="live">{c.actual}</option>
+          <option value="clear">{c.sunny}</option>
+          <option value="drizzle">{c.drizzle}</option>
+          <option value="rain">{c.rain}</option>
+          <option value="storm">{c.storm}</option>
+        </select>
+        <button
+          type="button"
+          className={styles.pause}
+          aria-pressed={paused}
+          title={paused ? c.play : c.pause}
+          aria-label={paused ? c.play : c.pause}
+          onClick={() => setPaused((value) => !value)}
+        >
+          {paused ? <Play size={16} /> : <Pause size={16} />}
+        </button>
+        <span className={styles.phaseIcon} title={c[phase]} aria-hidden="true">
+          {night ? (
+            <Moon size={13} />
+          ) : phase === "dawn" ? (
+            <Sunrise size={13} />
+          ) : phase === "dusk" ? (
+            <Sunset size={13} />
+          ) : (
+            <Sun size={13} />
+          )}
+        </span>
+      </div>
+      </div>
+      <p className={styles.caption}>
+        {preview === "live" ? c.simulatorNote : `${c.simulation} · ${c.preview}`}{" "}
+        <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+          Open-Meteo
+        </a>
+        <span className={styles.solarCaption}>
+          {localTime} · {c[phase]} · {solar}
+        </span>
+      </p>
+    </div>
+  );
+}

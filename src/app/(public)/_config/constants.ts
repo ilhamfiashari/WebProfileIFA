@@ -1,5 +1,6 @@
 export type ValidPages =
   | "home"
+  | "about"
   | "skills"
   | "projects"
   | "experience"

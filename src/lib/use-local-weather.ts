@@ -166,6 +166,8 @@ export function useLocalWeather() {
         fetchedAt = Date.now();
         setConditions({
           ...data,
+          sunrise: numeric(data.sunrise),
+          sunset: numeric(data.sunset),
           humidity: numeric(data.humidity),
           dewPoint: numeric(data.dewPoint),
           cloudCover: numeric(data.cloudCover),

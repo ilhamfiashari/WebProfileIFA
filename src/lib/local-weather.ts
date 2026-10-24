@@ -5,6 +5,9 @@ export type WeatherConditions = {
   isDay: boolean;
   timezone: string;
   time: string;
+  /** Absolute milliseconds from the location's daily solar forecast. */
+  sunrise?: number | null;
+  sunset?: number | null;
   humidity: number | null;
   dewPoint: number | null;
   cloudCover: number | null;

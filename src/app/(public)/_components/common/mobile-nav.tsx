@@ -13,6 +13,7 @@ import {
   Landmark,
   LineChart,
   Mail,
+  UserRound,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -40,6 +41,7 @@ interface MobileNavProps {
 // visibility toggle) doesn't need to know anything about iconography.
 const NAV_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   "/": Home,
+  "/about": UserRound,
   "/education": Landmark,
   "/courses": Icons.course,
   "/calendar": CalendarDays,

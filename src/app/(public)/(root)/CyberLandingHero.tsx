@@ -43,7 +43,7 @@ const channelPaths: Record<ChannelId, string> = {
 // tree. Adding a route here requires an explicit review: account dashboards,
 // verification links, token routes, API handlers, and dynamic IDs stay out.
 const publicMenuPaths = [
-  "/", "/education", "/courses", "/calendar", "/skills",
+  "/", "/about", "/education", "/courses", "/calendar", "/skills",
   "/projects", "/blogs", "/contact", "/experience", "/certifications",
 ] as const;
 
@@ -425,6 +425,7 @@ const panelLabels: Record<ChannelId, string> = {
 type Props = {
   locale: "id" | "en";
   visible: {
+    about?: boolean;
     education: boolean;
     courses: boolean;
     calendar: boolean;
@@ -589,6 +590,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
   const copy = content[locale];
   const publicPaths = publicMenuPaths.filter((path) => {
     if (path === "/") return true;
+    if (path === "/about") return visible.about !== false;
     if (path === "/education") return visible.education;
     if (path === "/courses") return visible.courses;
     if (path === "/calendar") return visible.calendar;

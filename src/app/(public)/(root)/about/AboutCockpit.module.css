@@ -1,0 +1,166 @@
+.cockpit { --flight-vanish-x: .68; position: absolute; z-index: 1; inset: 0; width: 100%; color: #c7ffe2; background: #517c9c; container-type: inline-size; }
+.viewport { position: absolute; inset: 0; overflow: hidden; isolation: isolate; touch-action: pan-y; }
+.viewport:focus-visible { outline: 2px solid #b6ffb4; outline-offset: -3px; }
+.stage { position: absolute; inset: 0; }
+.world, .dayLandscape, .duskLandscape, .nightLandscape, .weatherTint, .stars, .canopy, .fog, .atmosphere, .cloudWisps { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.world { overflow: hidden; background: #5b8cba; transform: scale(1.22); transform-origin: 68% 43%; }
+.distantLandscape { position: absolute; inset: -9%; transform-origin: 68% 43%; }
+.readingScrim { position: absolute; z-index: 2; inset: 0; pointer-events: none; background: linear-gradient(90deg, hsl(var(--background)) 0 26%, hsl(var(--background) / 99%) 29%, hsl(var(--background) / 96%) 32%, hsl(var(--background) / 89%) 35%, hsl(var(--background) / 76%) 38%, hsl(var(--background) / 57%) 41%, hsl(var(--background) / 35%) 44%, hsl(var(--background) / 15%) 47%, hsl(var(--background) / 4%) 50%, hsl(var(--background) / 0%) 54%); }
+.dither { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; opacity: .028; mix-blend-mode: soft-light; pointer-events: none; }
+.terrainMotion { position: absolute; inset: 0; pointer-events: none; }
+.oceanBase { position: absolute; inset: 0; background: #0b4d75; mask-image: linear-gradient(transparent 48%, #000 59%); }
+.cockpit[data-night="true"] .oceanBase { background: #061a30; }
+.surfaceMotion { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.cockpit[data-night="true"] .world { background: #07172b; }
+.dayLandscape, .duskLandscape, .nightLandscape { inset: -2%; width: 104%; height: 104%; background: url('/images/about/aerial-day.webp') center 53% / cover; transition: opacity 1200ms ease, filter 1200ms ease; }
+.duskLandscape { background-image: url('/images/about/aerial-dusk.webp'); opacity: 0; }
+.nightLandscape { background-image: url('/images/about/aerial-night.webp'); opacity: 0; }
+.cockpit:is([data-phase="dawn"], [data-phase="dusk"]) .duskLandscape { opacity: 1; }
+.cockpit:is([data-phase="dawn"], [data-phase="dusk"], [data-night="true"]) .dayLandscape { opacity: 0; }
+.cockpit[data-phase="dawn"] .duskLandscape { filter: saturate(.78) brightness(1.12) hue-rotate(-8deg); }
+.cockpit[data-phase="morning"] .dayLandscape { filter: saturate(.94) brightness(1.05); }
+.cockpit[data-phase="afternoon"] .dayLandscape { filter: sepia(.16) saturate(1.1); }
+.cockpit[data-night="true"] .nightLandscape { opacity: 1; }
+.weatherTint { background: #8898a4; opacity: 0; transition: opacity 1200ms ease; }
+.cockpit:is([data-weather="drizzle"], [data-weather="rain"], [data-weather="overcast"]) .weatherTint { opacity: .4; }
+.cockpit[data-weather="storm"] .weatherTint { background: #182635; opacity: .75; }
+.cockpit:is([data-weather="rain"], [data-weather="drizzle"], [data-weather="storm"]) :is(.dayLandscape, .duskLandscape) { filter: saturate(.55) brightness(.65); }
+.cockpit[data-weather="fog"] .weatherTint { opacity: .65; background: #b6c4d1; }
+.cockpit[data-night="true"] .weatherTint { background: #091323; }
+.atmosphere { z-index: 1; animation: cloudReveal 1.6s ease-out both; }
+.cloudWisps { z-index: 2; transform-origin: 68% 43%; animation: cloudReveal 1.6s ease-out both; }
+.sun, .moon { position: absolute; top: 22%; left: 76%; width: 3.5%; aspect-ratio: 1; border-radius: 50%; opacity: 0; transition: opacity 1s ease, top 3s ease, left 3s ease; }
+.sun { background: radial-gradient(circle at 40% 40%, #fffde9, #fff2a0 48%, #ffc762); box-shadow: 0 0 25px 12px #ffd77266, 0 0 100px 42px #ffd27933; }
+.sun::after { content: ""; position: absolute; inset: -260%; border-radius: 50%; background: conic-gradient(transparent 0 18%, #ffefb82e 19%, transparent 22% 43%, #ffefb81f 45%, transparent 48% 76%, #ffefb81a 78%, transparent 82%); mask-image: radial-gradient(circle, transparent 4%, #000 25%, transparent 70%); animation: sunlightShift 26s ease-in-out infinite alternate; }
+.cockpit[data-phase="dawn"] .sun { left: 56%; top: 40%; background: #ffe5b2; box-shadow: 0 0 30px 12px #ffca8c80, 0 0 100px 50px #ffa86f33; }
+.cockpit[data-phase="morning"] .sun { left: 62%; top: 23%; }
+.cockpit[data-phase="afternoon"] .sun { left: 78%; top: 28%; }
+.cockpit[data-phase="dusk"] .sun { left: 78%; top: 40%; background: #ffe2a1; box-shadow: 0 0 20px 8px #ffbd6e80, 0 0 90px 36px #ef9a4933; }
+.cockpit[data-phase] .sun { left: calc(var(--solar-x, 67) * 1%); top: calc(var(--solar-y, 18) * 1%); }
+.moon { top: 16%; left: 62%; width: 3.2%; background: url('/images/maintenance/moon.webp') center / 118% no-repeat; filter: drop-shadow(0 0 12px #d5e6ff59); transition: opacity 1s ease; }
+.cockpit[data-night="false"]:is([data-weather="clear"], [data-weather="hot"], [data-weather="partly-cloudy"], [data-weather="unknown"]) .sun { opacity: 1; }
+.cockpit[data-phase] .sun[data-sun-up="false"] { opacity: 0; }
+.cockpit[data-night="true"] .moon { opacity: 1; }
+.stars { opacity: 0; }.stars i { position: absolute; width: 1.5px; height: 1.5px; background: #fff; border-radius: 50%; animation: starTwinkle 5s ease-in-out infinite; }
+.cockpit[data-night="true"] .stars { opacity: .85; }
+.cockpit[data-night="true"]:is([data-weather="rain"], [data-weather="storm"], [data-weather="overcast"], [data-weather="fog"]) .moon { opacity: .5; }
+.cockpit[data-night="true"]:is([data-weather="rain"], [data-weather="storm"], [data-weather="overcast"], [data-weather="fog"]) .stars { opacity: .3; }
+.stars { transition: opacity 1.2s ease; }
+.rainGlass { position: absolute; z-index: 1; inset: 0; opacity: .85; pointer-events: none; transform: skewX(-9deg) scale(1.12); }
+.fog { z-index: 1; background: linear-gradient(transparent 35%, #aec3d140 75%, transparent); opacity: 0; }
+.cockpit:is([data-weather="fog"], [data-weather="drizzle"], [data-weather="rain"], [data-weather="storm"]) .fog { opacity: .5; }
+.cockpit[data-night="true"] .fog { background: linear-gradient(transparent 35%, #44587840 75%, transparent); }
+.lightning { position: absolute; z-index: 1; inset: 0; opacity: 0; background: #dbebff7a; animation: thunderFlash 11s ease-out infinite; }
+.lightning svg { position: absolute; top: 2%; right: 18%; width: 18%; height: 50%; overflow: visible; }.lightning path { fill: none; stroke: #eff6ff; stroke-width: .75; filter: drop-shadow(0 0 5px #afdaff); }
+/* Distant wingman is independent of mouse commands. */
+.leadAircraft { position: absolute; left: 72%; top: 32%; width: clamp(44px, 7cqw, 98px); aspect-ratio: 3 / 2; transform: translate(-50%, -50%); pointer-events: none; }
+.airframe { position: absolute; inset: 0; }
+.jetExhaust { position: absolute; inset: 0; transform-origin: 49.9% 68%; }
+.fighterImage { position: absolute; inset: 0; background: url('/images/about/formation-fighter.webp') center / contain no-repeat; filter: brightness(.86) contrast(1.08); transition: filter 1s; }
+.cockpit:is([data-phase="dawn"], [data-phase="dusk"]) .fighterImage { filter: brightness(.68) sepia(.18) saturate(.85); }
+.cockpit[data-night="true"] .fighterImage { filter: brightness(.35) saturate(.5); }
+.jetCore, .jetPlume, .engineHeat { position: absolute; left: 49.9%; top: 68%; border-radius: 50%; transform: translate(-50%, -50%); }
+.jetCore { width: 8.5%; height: 12%; background: radial-gradient(ellipse, #fffef2 0 24%, #fff4b2 40%, #ffb447 65%, #ed7332 85%, transparent); box-shadow: 0 0 5px 1px #ffc478b3, 0 0 13px 3px #ff9f414d; animation: exhaustCore .19s ease-in-out infinite alternate; }
+.jetPlume { width: 11%; height: 30%; top: 73%; background: radial-gradient(ellipse at 50% 30%, #ffefb9bb 0 18%, #ffc17499 30%, #9e96ff55 48%, #678bff22 63%, transparent 76%); filter: blur(.8px); transform-origin: 50% 15%; animation: exhaustPlume .27s ease-in-out infinite alternate; }
+.engineHeat { top: 78%; width: 17%; height: 41%; background: repeating-radial-gradient(ellipse at 50% 10%, transparent 0 12%, #d2dfff14 15% 17%, transparent 21% 27%); filter: blur(1.5px); opacity: .5; animation: heatRipple .8s linear infinite; }
+.portLight, .starboardLight, .beaconLight { position: absolute; left: 3%; top: 54%; width: 1.7%; aspect-ratio: 1; border-radius: 50%; background: #ff7d76; box-shadow: 0 0 4px 1px #ff4a39; animation: navigationStrobe 2.7s step-end infinite; }
+.starboardLight { left: 95%; background: #b8ffd4; box-shadow: 0 0 4px 1px #73ffb2; }.beaconLight { left: 51%; top: 32%; width: 1.2%; animation-delay: -.7s; }
+.wingVapor, .wingVaporRight { position: absolute; left: 2%; top: 55%; width: 1.5%; height: 65%; transform: rotate(18deg); transform-origin: top; border-radius: 50%; background: linear-gradient(#e8f5ff66, #e8f5ff11 65%, transparent); filter: blur(1px); opacity: .45; animation: vaporFlow 1.8s ease-in-out infinite alternate; }
+.wingVaporRight { left: 96%; transform: rotate(-18deg); animation-delay: -.6s; }
+/* A single native-aspect photograph: frame, sill and level touchscreen are one body. */
+.deck { position: absolute; z-index: 2; bottom: 0; left: 0; width: 100%; aspect-ratio: 1983 / 793; pointer-events: none; }
+.canopy { background: url('/images/about/cockpit-f35-level.webp') center / contain no-repeat; filter: brightness(.88); transition: filter 1s ease; }
+.cockpit[data-night="true"] .canopy { filter: brightness(.43) saturate(.7); }
+.cockpit:is([data-phase="dawn"], [data-phase="dusk"]) .canopy { filter: brightness(.75) sepia(.16); }
+.screens { position: absolute; left: 51.05%; top: 58.4%; width: 33.7%; height: 19.1%; display: grid; grid-template-columns: 31% 38% 31%; overflow: hidden; border-radius: .3cqw; color: #9cf4c3; background: #031217; font: 500 clamp(4px, .61cqw, 10px)/1.5 ui-monospace, monospace; box-shadow: inset 0 0 1cqw #000; }
+.radar, .navigation, .systems { position: relative; min-width: 0; overflow: hidden; border-right: 1px solid #41696677; }
+.systems { border: 0; padding: 1.3cqw .6cqw 0; }.systems p { margin: .02cqw 0; white-space: nowrap; }.systems > span { position: absolute; top: .3cqw; left: .5cqw; font-size: .65em; }.systems > small { position: absolute; bottom: .2cqw; left: .5cqw; font-size: .55em; color: #7bbdaf; }
+.navigation > span, .radar > span { position: absolute; top: .3cqw; left: .5cqw; z-index: 2; font-size: .65em; color: #b0e3c5; }
+.movingMap { position: absolute; inset: -35% -10%; background: url('/images/about/aerial-day.webp') 50% 85% / cover; filter: brightness(.35) saturate(.4) hue-rotate(115deg); animation: mapAdvance 38s linear infinite; opacity: .7; }
+.navigation > svg { position: absolute; inset: 4% 0 0; width: 100%; height: 96%; }.terrain { stroke: #36a1b3; stroke-width: .6; opacity: .55; }.route { stroke: #72ebbf; stroke-width: .9; stroke-dasharray: 4 4; animation: routeFlow 5s linear infinite; }.navigation circle { fill: #b1ffe7; }.navAircraft { fill: #c6fff0; filter: drop-shadow(0 0 2px #74decc); }.navigation > small { position: absolute; bottom: .25cqw; left: .4cqw; font-size: .55em; color: #b4dae3; white-space: nowrap; }
+.radarFace { position: absolute; top: 10%; bottom: 14%; left: 50%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; overflow: hidden; }.radarFace svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke: #4ccda4; stroke-width: .6; }.radarSweep { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0deg 275deg, #43e0990f 300deg, #43e09973 357deg, #8ff5bc 360deg); }
+.radarContact { position: absolute; left: 50%; top: 29%; width: 8%; aspect-ratio: 1; transform: translate(-50%, -50%); color: #c4ffcd; filter: drop-shadow(0 0 2px #62e7ac); }.radarContact > i { position: absolute; inset: 0; border: 1px solid currentColor; transform: rotate(45deg); }.radarContact > em { position: absolute; left: 150%; top: -20%; font-size: .6em; font-style: normal; font-weight: 500; }.radarContact[data-detected="true"] > i { box-shadow: 0 0 5px 2px #9dffb888; }
+.trackReadout { position: absolute; bottom: .1cqw; left: 0; width: 100%; text-align: center; font-size: .65em; color: #b8f8d9; }
+.panelLed { position: absolute; z-index: 4; left: 64.2%; top: 79%; width: .3%; aspect-ratio: 1; background: #7dff94; box-shadow: 0 0 .5cqw #63f98c; animation: panelPulse 4s ease-in-out infinite; }
+/* HUD stays attached to the eye line. Pitch ladder and roll pointer use ownship. */
+.hud { position: absolute; z-index: 3; left: 54%; top: 14%; width: 30%; height: 42%; color: #b4ffa3; text-shadow: 0 0 3px #37623f99; font: 500 clamp(7px, .8cqw, 12px)/1.5 ui-monospace, monospace; pointer-events: none; }
+.hud[hidden] { display: none; }
+.hudToggle { position: absolute; z-index: 6; right: 3%; top: 20%; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 58px; min-height: 32px; padding: 6px 9px; border: 1px solid #657772; border-radius: 5px; color: #d8f6e6; background: #101d24e8; font-family: inherit; font-size: 10px; line-height: 1.2; font-weight: 600; cursor: pointer; }
+.hudToggle[aria-pressed="false"] { color: #d8e3ed; border-color: #576a77; background: #101d24cc; }.hudToggle:hover { background: #243b43; }.hudToggle:active { transform: translateY(1px); }.hudToggle:focus-visible { outline: 2px solid #bdebd5; outline-offset: 3px; }
+.navigationToggle { top: calc(20% + 40px); }
+.bottomNavigation { display: contents; }
+.bottomNavigation[hidden] { display: none; }
+.flightLadder { position: absolute; inset: 0; width: 100%; height: 100%; stroke: currentColor; stroke-width: .7; }.flightLadder text { fill: currentColor; stroke: none; font: 9px ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.flightLadder .hudSelected { font-size: 13px; }.flightLadder .hudUnit { font-size: 7px; }.flightLadder .hudTick { font-size: 6px; }.flightLadder .hudCoordinates text { font-size: 7px; }
+.chaseAircraft { position: absolute; z-index: 1; left: 48%; top: 18%; width: 46%; height: 59%; pointer-events: none; }.chaseAircraft > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }.chaseFallback { position: absolute; inset: 0; background: url('/images/about/formation-fighter.webp') center / contain no-repeat; }.chaseAircraft[data-fallback="false"] .chaseFallback { display: none; }
+.cockpit[data-view="tps"] .deck { visibility: hidden; }.cockpit[data-view="tps"] .hud { top: 9%; height: 47%; }.cockpit[data-view="tps"] .rainGlass { opacity: .35; }
+.location { position: absolute; z-index: 4; right: 3%; top: 5%; display: flex; align-items: center; gap: 7px; color: #e2fff0; text-shadow: 0 1px 4px #0a2636; }.location > div { min-width: 0; }.location strong { display: block; font-size: 11px; font-weight: 600; }.location small { display: block; font-size: 10px; color: #e0f5ed; }.location button { display: grid; place-items: center; width: 27px; height: 30px; border: 0; background: transparent; color: inherit; cursor: pointer; }.location button:disabled { opacity: .5; cursor: wait; }.liveDot { width: 4px; height: 4px; border-radius: 50%; background: #91f4b0; box-shadow: 0 0 5px #91f4b0; flex: none; }
+.location { pointer-events: none; }.location button { pointer-events: auto; }
+.flightControls { position: absolute; z-index: 5; right: 2.6%; bottom: 47px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(390px, 43%); padding: 4px 8px; background: #11191edb; border: 1px solid #53615f; border-radius: 3px; color: #c5dfd3; font: 8px/1.2 ui-monospace, monospace; }
+.flightControl { margin: 0; padding: 3px 5px 2px; min-width: 0; border: 0; }.flightControl legend { padding: 0; font-size: 7px; color: #aac4ba; }
+.cloudControl { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; min-height: 24px; padding: 0 5px; }
+.cloudControl label { flex: none; color: #c5dfd3; font-size: 9px; line-height: 1.3; }
+.cloudControl output { flex: none; min-width: 34px; text-align: right; color: #d3ffdc; font-variant-numeric: tabular-nums; }
+.controlReadout { display: flex; align-items: baseline; gap: 5px; min-height: 18px; }.controlReadout > output { color: #d3ffdc; font-size: 12px; font-variant-numeric: tabular-nums; }.controlReadout > span { font-size: 7px; }.controlReadout > small { margin-left: auto; font-size: 6px; color: #91b5a8; }
+.leverRow { display: flex; align-items: center; gap: 4px; height: 20px; }
+.flightControls button { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border: 1px solid #566861; border-radius: 2px; color: #cff8e0; background: linear-gradient(#3c4a4c, #1a2527); cursor: pointer; }
+.controlReadout .altHold { width: auto; height: 17px; padding: 1px 4px; margin-left: auto; font-size: 6px; white-space: nowrap; color: #8ea79a; }.controlReadout .altHold[aria-pressed="true"] { color: #bfffcc; border-color: #87b293; box-shadow: inset 0 0 5px #75fca433; }
+.flightControls input[type="range"] { appearance: none; -webkit-appearance: none; min-width: 0; width: 100%; height: 16px; margin: 0; background: transparent; cursor: ew-resize; }
+.flightControls input[type="range"]::-webkit-slider-runnable-track { height: 4px; background: #070d10; border: 1px solid #596967; border-radius: 2px; }
+.flightControls input[type="range"]::-moz-range-track { height: 4px; background: #070d10; border: 1px solid #596967; border-radius: 2px; }
+.flightControls input[type="range"]::-webkit-slider-thumb { appearance: none; width: 12px; height: 17px; margin-top: -7px; background: linear-gradient(90deg, #6b7c7b, #d2dcd6 45%, #465b56); border: 1px solid #263d34; border-radius: 2px; box-shadow: 0 1px 2px #0008; }
+.flightControls input[type="range"]::-moz-range-thumb { width: 12px; height: 17px; background: #aebfb6; border: 1px solid #263d34; border-radius: 2px; }
+.flightControls :is(input, button):focus-visible { outline: 2px solid #c5ffd3; outline-offset: 3px; }
+.controls { position: absolute; z-index: 5; right: 2.6%; bottom: 6px; display: flex; align-items: center; gap: 6px; padding: 4px 14px; background: linear-gradient(#1d2326, #0a0e10); border: 2px solid #373b3b; border-radius: 3px; box-shadow: 0 2px 4px #0008, inset 0 1px #7775; color: #afc4be; }
+.switches { display: flex; gap: 4px; flex: none; }.phaseIcon { display: grid; place-items: center; width: 17px; }
+.controls button { display: flex; gap: 2px; width: 35px; min-height: 30px; align-items: center; justify-content: center; border: 1px solid #4b5355; border-radius: 2px; color: #b8c7c2; background: linear-gradient(#303a3d, #151c20); box-shadow: 0 2px 0 #020608, inset 0 1px #657174; font: 8px ui-monospace, monospace; cursor: pointer; transition: transform 140ms, color 180ms; }
+.controls button[aria-pressed="true"] { color: #b7ffdc; border-color: #708f7e; box-shadow: inset 0 0 6px #7fffc633, 0 1px #000; }.controls button:hover { color: #effff8; border-color: #a2b5ac; }.controls button:active { transform: translateY(1px); box-shadow: inset 0 2px 3px #000; }.controls .pause { width: 28px; }
+.controls select { min-width: 0; width: 100px; min-height: 30px; padding: 4px; border: 2px inset #3c4645; border-radius: 2px; font: 9px ui-monospace, monospace; color: #b6ffd8; background: #071713; cursor: pointer; }.controls :is(button, select):focus-visible, .location button:focus-visible { outline: 2px solid #d8fff4; outline-offset: 3px; }
+.caption { position: absolute; z-index: 4; top: 11%; right: 3%; max-width: 26%; margin: 0; color: #d9f5e9; text-shadow: 0 1px 3px #123344; font-size: 8px; line-height: 1.4; text-align: right; }.caption a { text-decoration: underline; }.solarCaption { display: block; font-size: .9em; }
+.caption { pointer-events: none; }.caption a { pointer-events: auto; }
+.cockpit[data-paused="true"] *, .cockpit[data-paused="true"] *::after { animation-play-state: paused !important; }
+@keyframes sunlightShift { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+@keyframes cloudReveal { from { opacity: 0; } to { opacity: 1; } }
+@keyframes starTwinkle { 0%, 100% { opacity: .3; } 50% { opacity: .9; } }
+@keyframes thunderFlash { 0%, 45%, 51%, 100% { opacity: 0; } 46% { opacity: .75; } 49% { opacity: .2; } }
+@keyframes routeFlow { to { stroke-dashoffset: 32; } }
+@keyframes mapAdvance { from { transform: translateY(-8%); } to { transform: translateY(8%); } }
+@keyframes exhaustCore { from { opacity: .88; transform: translate(-50%, -50%) scale(.96); } to { opacity: 1; transform: translate(-50%, -50%) scale(1.06); } }
+@keyframes exhaustPlume { from { opacity: .65; transform: translate(-50%, -50%) scale(.9, .9); } to { opacity: .95; transform: translate(-50%, -50%) scale(1.08, 1.14); } }
+@keyframes heatRipple { from { transform: translate(-50%, -50%) scale(.92, .9); opacity: .18; } to { transform: translate(-50%, -40%) scale(1.15, 1.2); opacity: .05; } }
+@keyframes navigationStrobe { 0%, 5%, 12%, 17% { opacity: 1; } 6%, 13%, 18%, 100% { opacity: .12; } }
+@keyframes vaporFlow { from { transform: scaleY(.7) rotate(18deg); } to { transform: scaleY(1.1) rotate(18deg); } }
+@keyframes panelPulse { 0%, 85%, 100% { opacity: .4; } 90% { opacity: 1; } }
+@media (max-width: 1100px) {
+  .hudToggle { top: 54px; right: 12px; min-height: 36px; }
+  .navigationToggle { top: 96px; }
+  .cockpit { --flight-vanish-x: .543; position: relative; inset: auto; display: flex; flex-direction: column; width: 100%; background: #0e151a; }
+  .viewport { position: relative; inset: auto; width: 100%; aspect-ratio: 13881 / 7930; }
+  .world, .cloudWisps { transform-origin: 54.3% 43%; }.distantLandscape { transform-origin: 54.3% 43%; }.readingScrim { display: none; }
+  .sun, .moon { left: 68%; }
+  .moon { left: 38%; top: 17%; }
+  .cockpit[data-phase="morning"] .sun { left: 44%; }
+  .cockpit[data-phase="afternoon"] .sun, .cockpit[data-phase="dusk"] .sun { left: 70%; }
+  .cockpit[data-phase="dawn"] .sun { left: 38%; }
+  .cockpit[data-phase] .sun { left: calc((var(--solar-x, 67) - 30) / .7 * 1%); }
+  /* Only the source's empty 30% margin is outside the viewport. */
+  .deck { left: -42.857143%; width: 142.857143%; }
+  .hud { left: 30%; width: 43%; top: 17%; height: 39%; }
+  .location { right: 4%; top: 4%; }.location strong { font-size: 11px; }.location small { font-size: 10px; }
+  .chaseAircraft { left: 16%; width: 77%; top: 22%; height: 70%; }
+  .cockpit[data-view="tps"] .hud { left: 28%; width: 46%; top: 15%; height: 46%; }
+  .flightControls { position: relative; inset: auto; width: 100%; padding: 8px 12px; border-width: 1px 0; border-radius: 0; background: #172126; gap: 12px; }.flightControl { padding: 3px 5px; }.flightControl legend { font-size: 9px; }.controlReadout { min-height: 23px; }.controlReadout > output { font-size: 15px; }.controlReadout > span { font-size: 8px; }.controlReadout > small { font-size: 7px; }.leverRow { height: 29px; }.flightControls button { width: 28px; height: 28px; }.controlReadout .altHold { height: 22px; font-size: 7px; }
+  .cloudControl { min-height: 36px; }.cloudControl label, .cloudControl output { font-size: 11px; }
+  .controls { position: relative; inset: auto; margin: 0; justify-content: center; padding: 8px 10px; gap: 6px; border-width: 2px 0; }
+  .controls button { width: 36px; min-height: 42px; font-size: 9px; }.controls .pause { width: 32px; }.controls select { min-height: 42px; width: 115px; font-size: 11px; }
+  .caption { position: relative; inset: auto; max-width: none; padding: 5px 10px; font-size: 10px; text-align: left; }
+}
+@media (max-width: 760px) {
+  .hud { font-size: 6px; }.hudCoordinates { font-size: 5px; }.sun, .moon { width: 5%; }
+  .location strong { font-size: 9px; }.location small { font-size: 8px; }
+  .controls { padding: 8px 7px; gap: 5px; }.controls button { width: 31px; min-height: 42px; font-size: 8px; }.controls .pause { width: 28px; }.controls select { width: 88px; font-size: 9px; }.phaseIcon { display: none; }
+  .caption { font-size: 9px; }.screens { font-size: 4px; }.systems { padding-top: 2cqw; }
+  .flightControls { gap: 6px; padding: 8px 7px; }.flightControl { padding: 3px; }.flightControl legend { font-size: 8px; }.controlReadout > small { display: none; }.controlReadout .altHold { padding: 1px 3px; font-size: 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .cockpit *, .cockpit *::after { animation: none !important; transition: none; }.lightning { display: none; } }
+@media print { .cockpit { display: none; } }
