@@ -241,6 +241,53 @@ export default function F35ChaseView({
     );
     canopy.position.set(0, 0.42, -2.1);
     canopy.scale.set(0.42, 0.43, 1.1);
+    // Blinking exterior lights: wingtip nav (red left, green right) with a white
+    // double-flash strobe on each tip, and one red beacon on top of the canopy.
+    // They glow at full strength only at night; in daylight they are subdued.
+    const lightLevel = phase === "night" ? 1 : phase === "dawn" || phase === "dusk" ? 0.55 : 0.22;
+    const glowCanvas = document.createElement("canvas");
+    glowCanvas.width = glowCanvas.height = 64;
+    const glowContext = glowCanvas.getContext("2d")!;
+    const glowGradient = glowContext.createRadialGradient(32, 32, 0, 32, 32, 32);
+    glowGradient.addColorStop(0, "#ffffff");
+    glowGradient.addColorStop(0.25, "#ffffffcc");
+    glowGradient.addColorStop(1, "#ffffff00");
+    glowContext.fillStyle = glowGradient;
+    glowContext.fillRect(0, 0, 64, 64);
+    const glowTexture = new THREE.CanvasTexture(glowCanvas);
+    const smooth = (x: number) => x * x * (3 - 2 * x);
+    const blink = (period: number, phase: number, duty: number) => (time: number) => {
+      const cycle = (((time + phase) % period) + period) % period / period;
+      return cycle < duty ? smooth(Math.min(1, cycle / (duty * 0.18))) : Math.max(0, 1 - (cycle - duty) / 0.08);
+    };
+    // Two quick flashes, then a pause: the classic aircraft strobe.
+    const strobe = (phase: number) => (time: number) => {
+      const cycle = (((time + phase) % 1.5) + 1.5) % 1.5;
+      return cycle < 0.07 || (cycle > 0.17 && cycle < 0.24) ? 1 : 0;
+    };
+    const lights: { sprite: THREE.Sprite; pattern: (time: number) => number }[] = [];
+    const light = (color: number, x: number, y: number, z: number, size: number, pattern: (time: number) => number) => {
+      const sprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: glowTexture,
+          color,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        }),
+      );
+      sprite.position.set(x, y, z);
+      sprite.scale.setScalar(size);
+      plane.add(sprite);
+      lights.push({ sprite, pattern });
+    };
+    for (const side of [-1, 1]) {
+      const tipX = side * 3.9;
+      light(side < 0 ? 0xff2a1f : 0x35ff8c, tipX, 0.03, 1.9, 0.75, blink(1.2, side < 0 ? 0 : 0.6, 0.55));
+      light(0xffffff, tipX, 0.03, 1.9, 1.05, strobe(side < 0 ? 0 : 0.35));
+    }
+    light(0xff2a1f, 0, 0.9, -2.05, 0.6, blink(1.1, 0.3, 0.3));
     const collar = add(new THREE.CylinderGeometry(0.47, 0.43, 0.56, 32, 1, true), dark);
     collar.rotation.x = Math.PI / 2;
     collar.position.set(0, -0.02, 3.85);
@@ -301,9 +348,9 @@ export default function F35ChaseView({
     glow.position.set(0, 0, 4.3);
     plane.add(glow);
     const vaporMaterial = new THREE.LineBasicMaterial({
-      color: 0xe0efff,
+      color: 0xffffff,
       transparent: true,
-      opacity: 0.12,
+      opacity: 0.06,
       depthWrite: false,
     });
     const vaporLines = [-1, 1].map((side) => {
@@ -320,6 +367,35 @@ export default function F35ChaseView({
       plane.add(line);
       return line;
     });
+    // Airflow: short streaks that rush past the wings and fuselage from nose to
+    // tail, longer and faster with airspeed. Positions are recomputed every frame.
+    const STREAKS = 7;
+    const streakSeed = Array.from({ length: STREAKS }, (_, i) => {
+      const hash = (n: number) => {
+        const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453;
+        return x - Math.floor(x);
+      };
+      // Few and faint, hugging the wing/fuselage surface: air sliding over the skin.
+      const wing = hash(1) < 0.75;
+      return {
+        x: wing ? (hash(2) * 2 - 1) * 3.4 : (hash(2) * 2 - 1) * 0.5,
+        y: wing ? 0.12 + hash(3) * 0.14 : 0.45 + hash(3) * 0.2,
+        z0: hash(4) * 8.5,
+        rate: 0.75 + hash(5) * 0.6,
+      };
+    });
+    const streakPositions = new Float32Array(STREAKS * 6);
+    const streakGeometry = new THREE.BufferGeometry();
+    streakGeometry.setAttribute("position", new THREE.BufferAttribute(streakPositions, 3));
+    const streakMaterial = new THREE.LineBasicMaterial({
+      color: night ? 0x9fc4ff : 0xffffff,
+      transparent: true,
+      opacity: 0.5,
+      depthWrite: false,
+    });
+    const streaks = new THREE.LineSegments(streakGeometry, streakMaterial);
+    streaks.frustumCulled = false;
+    plane.add(streaks);
     let frame = 0,
       previous = 0;
     const draw = () => {
@@ -327,12 +403,21 @@ export default function F35ChaseView({
       const chase = chaseRef.current;
       const dt = Math.max(0, Math.min(0.1, state.elapsed - chase.time));
       chase.time = state.elapsed;
-      const targets = flightControlSurfaces(state.bank, state.pitch, state.bankRate, state.pitchRate);
+      const targets = flightControlSurfaces(
+        state.bank,
+        state.pitch,
+        state.bankRate,
+        state.pitchRate,
+        state.verticalSpeed,
+      );
       for (const key of Object.keys(targets) as (keyof typeof targets)[]) {
-        chase.surfaces[key] = dampFlight(chase.surfaces[key], targets[key], dt * 1.4);
+        chase.surfaces[key] = dampFlight(chase.surfaces[key], targets[key], dt * 3);
       }
       for (const { pivot, key, axis } of hinges) {
         pivot.quaternion.setFromAxisAngle(axis, THREE.MathUtils.degToRad(chase.surfaces[key]));
+      }
+      for (const { sprite, pattern } of lights) {
+        sprite.material.opacity = pattern(state.elapsed) * lightLevel;
       }
       const deltaHeading = ((state.heading - chase.heading + 540) % 360) - 180;
       chase.heading = (chase.heading + deltaHeading * (1 - Math.exp(-dt * 1.4)) + 360) % 360;
@@ -358,8 +443,17 @@ export default function F35ChaseView({
       innerMaterial.opacity = 0.2 + power * 0.4;
       glow.intensity = exhaust.glow;
       vaporMaterial.opacity =
-        0.035 + (Math.abs(state.bank) / 28) * 0.1 + (Math.abs(state.pitch) / 11) * 0.08;
+        0.06 + (Math.abs(state.bank) / 28) * 0.28 + (Math.abs(state.pitch) / 11) * 0.22;
       vaporLines.forEach((line) => (line.scale.z = 0.75 + power * 0.25));
+      const streakLength = 0.35 + power * 0.65;
+      const streakSpeed = 3 + power * 5;
+      for (let i = 0; i < STREAKS; i++) {
+        const seed = streakSeed[i];
+        const head = ((seed.z0 + state.elapsed * streakSpeed * seed.rate) % 8.5) - 3.5;
+        streakPositions.set([seed.x, seed.y, head - streakLength, seed.x, seed.y, head], i * 6);
+      }
+      streakGeometry.attributes.position.needsUpdate = true;
+      streakMaterial.opacity = 0.1 + power * 0.12;
       core.scale.setScalar(exhaust.coreScale * (0.98 + Math.sin(state.elapsed * 5.3) * 0.02));
       mount.dataset.jetLength = plumeLength.toFixed(4);
       mount.dataset.jetWidth = exhaust.width.toFixed(4);
@@ -407,6 +501,7 @@ export default function F35ChaseView({
       observer.disconnect();
       renderer.domElement.removeEventListener("webglcontextlost", onLost);
       scene.traverse((object) => {
+        if (object instanceof THREE.Sprite) object.material.dispose();
         if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
           object.geometry.dispose();
           const materials = Array.isArray(object.material) ? object.material : [object.material];
@@ -416,6 +511,7 @@ export default function F35ChaseView({
       renderer.dispose();
       skinTexture.dispose();
       emissionTexture.dispose();
+      glowTexture.dispose();
       renderer.domElement.remove();
     };
   }, [running, phase, flightRef]);

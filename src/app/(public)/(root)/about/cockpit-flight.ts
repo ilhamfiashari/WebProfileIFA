@@ -114,16 +114,31 @@ export function dampAttitude(angle: number, rate: number, target: number, second
   return { angle: target + (error + impulse) * decay, rate: (rate - response * impulse) * decay };
 }
 
-/** Illustrative control mixing, in degrees. Hinges use smooth, bounded motion. */
-export function flightControlSurfaces(bank: number, pitch: number, rollRate = 0, pitchRate = 0) {
-  const roll = bounded(bank * 0.22 + rollRate * 0.18, -18, 18);
-  const elevator = bounded(-pitch * 0.85 - pitchRate * 0.2, -16, 16);
+/**
+ * Illustrative control mixing, in degrees. Hinges use smooth, bounded motion.
+ * Deliberately exaggerated so a ~7 degree attitude change is readable on a small
+ * chase view: surfaces lead the attitude (the rate terms) and settle as it does.
+ * `verticalSpeed` (ft/min) adds elevator on top of pitch while climbing or
+ * descending, so a new altitude target is visible in the tail before the nose moves.
+ */
+export function flightControlSurfaces(
+  bank: number,
+  pitch: number,
+  rollRate = 0,
+  pitchRate = 0,
+  verticalSpeed = 0,
+) {
+  const roll = bounded(bank * 0.8 + rollRate * 0.35, -26, 26);
+  const climbTrim = bounded(-verticalSpeed / 2500, -6, 6);
+  const elevator = bounded(-pitch * 1.9 - pitchRate * 0.4 + climbTrim, -28, 28);
   return {
     leftFlaperon: roll,
     rightFlaperon: -roll,
-    leftStabilator: bounded(elevator + roll * 0.3, -20, 20),
-    rightStabilator: bounded(elevator - roll * 0.3, -20, 20),
-    rudder: bounded(bank * 0.075 + rollRate * 0.08, -10, 10),
+    // Stabilators move together for pitch and differentially to help the roll.
+    leftStabilator: bounded(elevator + roll * 0.55, -32, 32),
+    rightStabilator: bounded(elevator - roll * 0.55, -32, 32),
+    // Rudders toe into the turn, plus a little with the roll rate.
+    rudder: bounded(bank * 0.55 + rollRate * 0.2, -24, 24),
   };
 }
 
