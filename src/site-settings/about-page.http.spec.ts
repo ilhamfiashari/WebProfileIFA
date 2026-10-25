@@ -94,6 +94,109 @@ describe('About page settings over HTTP', () => {
       .expect({ id: body.id, en: body.en });
   });
 
+  it('saves steganography project previews, drafts included, for the admin', async () => {
+    const body = {
+      en: {
+        stego: 'Steganography projects',
+        stegoProjects: [
+          {
+            title: 'Ninja',
+            medium: 'Video',
+            summary: 'Hidden in landing order.',
+            method: 'Landing sequence.',
+            image: 'ninja',
+            published: true,
+          },
+          {
+            title: 'Draft',
+            medium: 'Audio',
+            summary: 's',
+            method: 'm',
+            image: 'cat',
+            published: false,
+          },
+        ],
+      },
+    };
+    await request(app.getHttpServer())
+      .patch('/site-settings/about-page')
+      .send(body)
+      .expect(200);
+    await request(app.getHttpServer())
+      .get('/site-settings/about-page/admin')
+      .expect(200)
+      .expect({ id: {}, en: body.en });
+  });
+
+  const project = (image: string, published: boolean) => ({
+    title: image,
+    medium: 'Video',
+    summary: 's',
+    method: 'm',
+    image,
+    published,
+  });
+
+  it('never serves draft projects publicly, but gives them to the admin', async () => {
+    const body = {
+      en: { stegoProjects: [project('ninja', true), project('cat', false)] },
+    };
+    await request(app.getHttpServer())
+      .patch('/site-settings/about-page')
+      .send(body)
+      .expect(200);
+
+    const publicRes = await request(app.getHttpServer())
+      .get('/site-settings/about-page')
+      .expect(200);
+    expect(publicRes.body.en.stegoProjects).toEqual([project('ninja', true)]);
+    expect(JSON.stringify(publicRes.body)).not.toContain('"cat"');
+
+    const adminRes = await request(app.getHttpServer())
+      .get('/site-settings/about-page/admin')
+      .expect(200);
+    expect(adminRes.body.en.stegoProjects).toHaveLength(2);
+  });
+
+  it('removes the whole section from the public response when switched off', async () => {
+    await request(app.getHttpServer())
+      .patch('/site-settings/about-page')
+      .send({
+        id: { stegoProjects: [project('ninja', true)] },
+        stegoEnabled: false,
+      })
+      .expect(200);
+    const publicRes = await request(app.getHttpServer())
+      .get('/site-settings/about-page')
+      .expect(200);
+    expect(publicRes.body.stegoEnabled).toBe(false);
+    expect(publicRes.body.id.stegoProjects).toBeUndefined();
+    const adminRes = await request(app.getHttpServer())
+      .get('/site-settings/about-page/admin')
+      .expect(200);
+    expect(adminRes.body.id.stegoProjects).toHaveLength(1);
+  });
+
+  it('keeps the admin read and the switch behind the admin guard', async () => {
+    adminAllowed = false;
+    await request(app.getHttpServer())
+      .get('/site-settings/about-page/admin')
+      .expect(403);
+    await request(app.getHttpServer())
+      .patch('/site-settings/about-page')
+      .send({ stegoEnabled: false })
+      .expect(403);
+    expect(store.size).toBe(0);
+  });
+
+  it('refuses a switch that is not a boolean', async () => {
+    await request(app.getHttpServer())
+      .patch('/site-settings/about-page')
+      .send({ stegoEnabled: 'no' })
+      .expect(400);
+    expect(store.size).toBe(0);
+  });
+
   it('refuses a save from a non-admin and stores nothing', async () => {
     adminAllowed = false;
     await request(app.getHttpServer())
@@ -109,6 +212,39 @@ describe('About page settings over HTTP', () => {
       {
         id: {
           topics: [{ title: 'a', detail: 'b', image: '../../etc/passwd' }],
+        },
+      },
+    ],
+    [
+      'a stego image that tries to leave the folder',
+      {
+        id: {
+          stegoProjects: [
+            {
+              title: 'a',
+              medium: 'b',
+              summary: 'c',
+              method: 'd',
+              image: '../x',
+              published: true,
+            },
+          ],
+        },
+      },
+    ],
+    [
+      'a stego project without the published flag',
+      {
+        id: {
+          stegoProjects: [
+            {
+              title: 'a',
+              medium: 'b',
+              summary: 'c',
+              method: 'd',
+              image: 'ninja',
+            },
+          ],
         },
       },
     ],
@@ -135,5 +271,43 @@ describe('About page settings over HTTP', () => {
       .send(body)
       .expect(400);
     expect(store.size).toBe(0);
+  });
+
+  describe('main menu order', () => {
+    it('serves the default order with "about" first, to anyone', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/site-settings/menu-order')
+        .expect(200);
+      expect(res.body.order[0]).toBe('about');
+    });
+
+    it('lets an admin save a new order and serves it back', async () => {
+      await request(app.getHttpServer())
+        .patch('/site-settings/menu-order')
+        .send({ order: ['blogs', 'about'] })
+        .expect(200);
+      const res = await request(app.getHttpServer())
+        .get('/site-settings/menu-order')
+        .expect(200);
+      expect(res.body.order.slice(0, 2)).toEqual(['blogs', 'about']);
+    });
+
+    it('refuses non-admins, unknown keys and repeated keys', async () => {
+      adminAllowed = false;
+      await request(app.getHttpServer())
+        .patch('/site-settings/menu-order')
+        .send({ order: ['about'] })
+        .expect(403);
+      adminAllowed = true;
+      await request(app.getHttpServer())
+        .patch('/site-settings/menu-order')
+        .send({ order: ['about', 'nope'] })
+        .expect(400);
+      await request(app.getHttpServer())
+        .patch('/site-settings/menu-order')
+        .send({ order: ['about', 'about'] })
+        .expect(400);
+      expect(store.size).toBe(0);
+    });
   });
 });

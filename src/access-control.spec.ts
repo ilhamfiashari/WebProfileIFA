@@ -1,7 +1,11 @@
 import 'reflect-metadata';
 import { readdirSync, statSync } from 'fs';
 import { join } from 'path';
-import { GUARDS_METADATA, METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
+import {
+  GUARDS_METADATA,
+  METHOD_METADATA,
+  PATH_METADATA,
+} from '@nestjs/common/constants';
 import { RequestMethod } from '@nestjs/common';
 import { UserServiceGuard } from './user-account/user-service.guard';
 import { OptionalUserServiceGuard } from './user-account/service-identity';
@@ -38,6 +42,7 @@ const PUBLIC = new Set([
   'GET /translations/:entity',
   'GET /uploads/image/:filename',
   'GET /site-settings/menu-visibility',
+  'GET /site-settings/menu-order',
   'GET /site-settings/code-theme',
   'GET /site-settings/featured-courses',
   'GET /site-settings/seo-defaults',
@@ -51,6 +56,8 @@ const PUBLIC = new Set([
   // Only says whether the public accessibility menu is shown; flipping it (PATCH) is admin-only.
   'GET /site-settings/accessibility-enabled',
   // The About page's admin-edited copy: public site content, read by every visitor.
+  // Draft steganography projects are stripped server-side; the editor reads them
+  // from the guarded GET /site-settings/about-page/admin instead.
   'GET /site-settings/about-page',
   // QR verification pages: anyone scanning a printed logbook, approval letter
   // or Turnitin certificate must be able to check it. Readable only with the 24-byte
@@ -123,7 +130,8 @@ const controllers = (() => {
 type Route = { key: string; guards: unknown[] };
 
 function routesOf(controller: new (...args: never[]) => object): Route[] {
-  const prefix = (Reflect.getMetadata(PATH_METADATA, controller) as string) ?? '';
+  const prefix =
+    (Reflect.getMetadata(PATH_METADATA, controller) as string) ?? '';
   const classGuards =
     (Reflect.getMetadata(GUARDS_METADATA, controller) as unknown[]) ?? [];
   const out: Route[] = [];
@@ -131,8 +139,7 @@ function routesOf(controller: new (...args: never[]) => object): Route[] {
     const handler = (controller.prototype as Record<string, unknown>)[name];
     if (typeof handler !== 'function') continue;
     const method = Reflect.getMetadata(METHOD_METADATA, handler) as
-      | RequestMethod
-      | undefined;
+      RequestMethod | undefined;
     if (method === undefined) continue;
     const path = (Reflect.getMetadata(PATH_METADATA, handler) as string) ?? '/';
     const guards = [

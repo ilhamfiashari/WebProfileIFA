@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsOptional,
   IsString,
   Matches,
@@ -50,8 +51,38 @@ export class AboutTopicDto {
   image: string;
 }
 
+// A steganography project preview. `image` is the slug of the artwork under
+// the site's /images/stego/ folder (same restricted shape as the topic image);
+// `published: false` keeps an unreleased project out of the public page.
+export class AboutStegoProjectDto {
+  @IsString()
+  @MaxLength(80)
+  title: string;
+
+  @IsString()
+  @MaxLength(40)
+  medium: string;
+
+  @IsString()
+  @MaxLength(200)
+  summary: string;
+
+  @IsString()
+  @MaxLength(200)
+  method: string;
+
+  @Matches(TOPIC_IMAGE_PATTERN, {
+    message: 'image must be the name of a stego image',
+  })
+  image: string;
+
+  @IsBoolean()
+  published: boolean;
+}
+
 export const MAX_ABOUT_EDUCATION_ITEMS = 10;
 export const MAX_ABOUT_TOPICS = 12;
+export const MAX_ABOUT_STEGO_PROJECTS = 16;
 
 export class AboutContentDto {
   @IsOptional() @IsString() @MaxLength(300) heroLead?: string;
@@ -69,14 +100,21 @@ export class AboutContentDto {
 
   @IsOptional() @IsString() @MaxLength(60) research?: string;
   @IsOptional() @IsString() @MaxLength(40) all?: string;
-  @IsOptional() @IsString() @MaxLength(80) developed?: string;
-  @IsOptional() @IsString() @MaxLength(40) details?: string;
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(MAX_ABOUT_TOPICS)
   @ValidateNested({ each: true })
   @Type(() => AboutTopicDto)
   topics?: AboutTopicDto[];
+
+  @IsOptional() @IsString() @MaxLength(80) stego?: string;
+  @IsOptional() @IsString() @MaxLength(300) stegoLead?: string;
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_ABOUT_STEGO_PROJECTS)
+  @ValidateNested({ each: true })
+  @Type(() => AboutStegoProjectDto)
+  stegoProjects?: AboutStegoProjectDto[];
 
   @IsOptional() @IsString() @MaxLength(120) collaboration?: string;
   @IsOptional() @IsString() @MaxLength(80) writing?: string;
@@ -97,4 +135,9 @@ export class UpdateAboutPageDto {
   @ValidateNested()
   @Type(() => AboutContentDto)
   en?: AboutContentDto;
+
+  // Master switch for the steganography section. Left out means "on".
+  @IsOptional()
+  @IsBoolean()
+  stegoEnabled?: boolean;
 }

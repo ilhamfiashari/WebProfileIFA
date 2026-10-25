@@ -7,6 +7,7 @@ import { UpdateCommentsEnabledDto } from './dto/update-comments-enabled.dto';
 import { UpdateFeaturedCoursesDto } from './dto/update-featured-courses.dto';
 import { UpdateGeneralSettingsDto } from './dto/update-general-settings.dto';
 import { UpdateMaintenanceSettingsDto } from './dto/update-maintenance-settings.dto';
+import { UpdateMenuOrderDto } from './dto/update-menu-order.dto';
 import { UpdateMenuVisibilityDto } from './dto/update-menu-visibility.dto';
 import { UpdateSeoDefaultsDto } from './dto/update-seo-defaults.dto';
 import { UpdateStaticPageSeoDto } from './dto/update-static-page-seo.dto';
@@ -27,6 +28,18 @@ export class SiteSettingsController {
   @Patch('menu-visibility')
   updateMenuVisibility(@Body() dto: UpdateMenuVisibilityDto) {
     return this.service.setMenuVisibility(dto.key, dto.visible);
+  }
+
+  // Public: the main navigation reads the left-to-right order of its items.
+  @Get('menu-order')
+  getMenuOrder() {
+    return this.service.getMenuOrder();
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('menu-order')
+  updateMenuOrder(@Body() dto: UpdateMenuOrderDto) {
+    return this.service.setMenuOrder(dto.order);
   }
 
   // Public: the blog post renderer reads this, unauthenticated, to pick
@@ -148,6 +161,13 @@ export class SiteSettingsController {
   @Get('about-page')
   getAboutPage() {
     return this.service.getAboutPage();
+  }
+
+  // Admin only: the same data including draft projects, for the editor.
+  @UseGuards(JwtAuthGuard)
+  @Get('about-page/admin')
+  getAboutPageForAdmin() {
+    return this.service.getAboutPageForAdmin();
   }
 
   @UseGuards(JwtAuthGuard)

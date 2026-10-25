@@ -5,7 +5,7 @@ import {
   AboutContentDto,
   UpdateAboutPageDto,
 } from './dto/update-about-page.dto';
-import { MENU_KEYS, MenuKey } from './menu-keys';
+import { MAIN_MENU_KEYS, MENU_KEYS, MenuKey } from './menu-keys';
 
 const CODE_THEME_KEY = 'codeTheme';
 const SEO_DEFAULTS_KEY = 'seoDefaults';
@@ -16,6 +16,7 @@ const COMMENTS_ENABLED_KEY = 'commentsEnabled';
 const ACCESSIBILITY_ENABLED_KEY = 'accessibilityEnabled';
 const MAINTENANCE_MODE_KEY = 'maintenanceMode';
 const ABOUT_PAGE_KEY = 'aboutPage';
+const MENU_ORDER_KEY = 'menuOrder';
 
 export type SeoDefaults = {
   siteTitleFormat: string;
@@ -38,6 +39,8 @@ const DEFAULT_SEO_DEFAULTS: SeoDefaults = {
 export type AboutPageOverrides = {
   id: Partial<AboutContentDto>;
   en: Partial<AboutContentDto>;
+  // Only present once an admin has saved the switch; absent means "on".
+  stegoEnabled?: boolean;
 };
 
 export type GeneralSettings = {
@@ -200,6 +203,45 @@ export class SiteSettingsService {
     return this.getMenuVisibility();
   }
 
+  // The main navigation's left-to-right order. Whatever was saved is kept,
+  // minus unknown or repeated keys; keys it lacks follow in their default order.
+  async getMenuOrder(): Promise<{ order: string[] }> {
+    const row = await this.prisma.siteSetting.findUnique({
+      where: { key: MENU_ORDER_KEY },
+    });
+    let saved: unknown = [];
+    if (row) {
+      try {
+        saved = JSON.parse(row.value);
+      } catch {
+        saved = [];
+      }
+    }
+    const known = (MAIN_MENU_KEYS as readonly string[]).slice();
+    const order: string[] = [];
+    for (const key of Array.isArray(saved) ? saved : []) {
+      if (
+        typeof key === 'string' &&
+        known.includes(key) &&
+        !order.includes(key)
+      ) {
+        order.push(key);
+      }
+    }
+    for (const key of known) if (!order.includes(key)) order.push(key);
+    return { order };
+  }
+
+  async setMenuOrder(order: string[]) {
+    const value = JSON.stringify(order);
+    await this.prisma.siteSetting.upsert({
+      where: { key: MENU_ORDER_KEY },
+      create: { key: MENU_ORDER_KEY, value },
+      update: { value },
+    });
+    return this.getMenuOrder();
+  }
+
   async getSeoDefaults(): Promise<SeoDefaults> {
     const row = await this.prisma.siteSetting.findUnique({
       where: { key: SEO_DEFAULTS_KEY },
@@ -250,7 +292,45 @@ export class SiteSettingsService {
 
   // The About page's copy overrides, per language. Empty objects (the default)
   // mean "use the built-in text"; the website merges these over its defaults.
+  // This is the PUBLIC view: draft steganography projects never leave the
+  // server, and switching the section off removes its content entirely.
   async getAboutPage(): Promise<AboutPageOverrides> {
+    const stored = await this.readAboutPage();
+    const result: AboutPageOverrides = { id: stored.id, en: stored.en };
+    if (stored.stegoEnabled !== undefined)
+      result.stegoEnabled = stored.stegoEnabled;
+    for (const locale of ['id', 'en'] as const) {
+      const { stegoProjects, ...rest } = stored[locale];
+      result[locale] = rest;
+      if (Array.isArray(stegoProjects) && stored.stegoEnabled !== false) {
+        result[locale].stegoProjects = stegoProjects.filter(
+          (project) => project.published === true,
+        );
+      }
+    }
+    return result;
+  }
+
+  // The admin view: everything that was saved, drafts included.
+  getAboutPageForAdmin(): Promise<AboutPageOverrides> {
+    return this.readAboutPage();
+  }
+
+  async setAboutPage(dto: UpdateAboutPageDto): Promise<AboutPageOverrides> {
+    const value = JSON.stringify({
+      id: dto.id ?? {},
+      en: dto.en ?? {},
+      stegoEnabled: dto.stegoEnabled,
+    });
+    await this.prisma.siteSetting.upsert({
+      where: { key: ABOUT_PAGE_KEY },
+      create: { key: ABOUT_PAGE_KEY, value },
+      update: { value },
+    });
+    return this.readAboutPage();
+  }
+
+  private async readAboutPage(): Promise<AboutPageOverrides> {
     const empty: AboutPageOverrides = { id: {}, en: {} };
     const row = await this.prisma.siteSetting.findUnique({
       where: { key: ABOUT_PAGE_KEY },
@@ -258,20 +338,17 @@ export class SiteSettingsService {
     if (!row) return empty;
     try {
       const stored = JSON.parse(row.value) as Partial<AboutPageOverrides>;
-      return { id: stored.id ?? {}, en: stored.en ?? {} };
+      const result: AboutPageOverrides = {
+        id: stored.id ?? {},
+        en: stored.en ?? {},
+      };
+      if (typeof stored.stegoEnabled === 'boolean') {
+        result.stegoEnabled = stored.stegoEnabled;
+      }
+      return result;
     } catch {
       return empty;
     }
-  }
-
-  async setAboutPage(dto: UpdateAboutPageDto): Promise<AboutPageOverrides> {
-    const value = JSON.stringify({ id: dto.id ?? {}, en: dto.en ?? {} });
-    await this.prisma.siteSetting.upsert({
-      where: { key: ABOUT_PAGE_KEY },
-      create: { key: ABOUT_PAGE_KEY, value },
-      update: { value },
-    });
-    return this.getAboutPage();
   }
 
   async getMaintenanceSettings(): Promise<MaintenanceSettings> {

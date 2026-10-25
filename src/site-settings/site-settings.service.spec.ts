@@ -184,3 +184,34 @@ describe('SiteSettingsService accessibility menu switch', () => {
     });
   });
 });
+
+describe('SiteSettingsService main menu order', () => {
+  const prisma = {
+    siteSetting: { findUnique: jest.fn(), upsert: jest.fn() },
+  };
+  const service = new SiteSettingsService(prisma as never);
+  beforeEach(() => jest.resetAllMocks());
+
+  it('puts "about" first by default', async () => {
+    prisma.siteSetting.findUnique.mockResolvedValue(null);
+    const { order } = await service.getMenuOrder();
+    expect(order[0]).toBe('about');
+    expect(order).toHaveLength(10);
+  });
+
+  it('keeps the saved order, drops unknown or repeated keys, appends the missing ones', async () => {
+    prisma.siteSetting.findUnique.mockResolvedValue({
+      value: JSON.stringify(['blogs', 'evil', 'about', 'blogs']),
+    });
+    const { order } = await service.getMenuOrder();
+    expect(order.slice(0, 2)).toEqual(['blogs', 'about']);
+    expect(new Set(order).size).toBe(10);
+    expect(order).not.toContain('evil');
+  });
+
+  it('survives a corrupt stored value', async () => {
+    prisma.siteSetting.findUnique.mockResolvedValue({ value: '{nope' });
+    const { order } = await service.getMenuOrder();
+    expect(order[0]).toBe('about');
+  });
+});
