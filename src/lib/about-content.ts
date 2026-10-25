@@ -15,6 +15,20 @@ export type AboutEducationItem = {
 
 export type AboutTopic = { title: string; detail: string; image: string };
 
+/**
+ * A short preview of a steganography project. `image` names the artwork under
+ * /images/stego/ (`<image>-frames.webp`, `<image>-result.webp`); `published:
+ * false` keeps an unreleased project off the public page.
+ */
+export type AboutStegoProject = {
+  title: string;
+  medium: string;
+  summary: string;
+  method: string;
+  image: string;
+  published: boolean;
+};
+
 /** Plain text fields, in the order the page shows them. */
 export const ABOUT_TEXT_KEYS = [
   "heroLead",
@@ -24,8 +38,8 @@ export const ABOUT_TEXT_KEYS = [
   "contact",
   "research",
   "all",
-  "developed",
-  "details",
+  "stego",
+  "stegoLead",
   "collaboration",
   "writing",
   "writingDetail",
@@ -40,32 +54,33 @@ export type AboutTextKey = (typeof ABOUT_TEXT_KEYS)[number];
 export type AboutContent = Record<AboutTextKey, string> & {
   educationHistory: AboutEducationItem[];
   topics: AboutTopic[];
+  stegoProjects: AboutStegoProject[];
 };
 
-export type AboutOverrides = Record<AboutLocale, Partial<AboutContent>>;
+/** What the API serves: per-language overrides, plus the section's master switch (absent = on). */
+export type AboutOverrides = Record<AboutLocale, Partial<AboutContent>> & {
+  stegoEnabled?: boolean;
+};
 
 export const EMPTY_ABOUT_OVERRIDES: AboutOverrides = { id: {}, en: {} };
 
-/** Images under /images/courses/ that a research topic can show. */
-export const ABOUT_TOPIC_IMAGES = [
-  "algorithms-programming",
-  "computer-networks",
-  "computer-software-1",
-  "computer-software-2",
-  "computing-fundamentals",
-  "cryptography",
-  "cybersecurity",
-  "digital-technology",
-  "embedded-systems",
-  "field-practice",
-  "final-project",
-  "informatics-orientation",
-  "network-security",
-  "operating-systems",
-  "selected-topics",
-  "software-security",
-  "web-programming",
-] as const;
+/** Artwork under /images/stego/, with how many animation frames its sprite holds. */
+export const ABOUT_STEGO_IMAGES = {
+  candlestick: 1,
+  ninja: 1,
+  kora: 1,
+  hutan: 1,
+  windmill: 4,
+  skyline: 4,
+  cat: 4,
+  farm: 1,
+} as const;
+
+export type AboutStegoImage = keyof typeof ABOUT_STEGO_IMAGES;
+
+export function stegoFrameCount(image: string): number {
+  return (ABOUT_STEGO_IMAGES as Record<string, number>)[image] ?? 1;
+}
 
 const IMAGE_SLUG = /^[a-z0-9-]{1,60}$/;
 
@@ -85,6 +100,20 @@ function isTopic(value: unknown): value is AboutTopic {
   );
 }
 
+function isStegoProject(value: unknown): value is AboutStegoProject {
+  const v = value as Record<string, unknown> | null;
+  return (
+    !!v &&
+    isString(v.title) &&
+    isString(v.medium) &&
+    isString(v.summary) &&
+    isString(v.method) &&
+    isString(v.image) &&
+    Object.hasOwn(ABOUT_STEGO_IMAGES, v.image) &&
+    typeof v.published === "boolean"
+  );
+}
+
 /** The built-in copy for one language, limited to the editable fields. */
 export function defaultAboutContent(locale: AboutLocale): AboutContent {
   const source = aboutCopy[locale];
@@ -96,6 +125,7 @@ export function defaultAboutContent(locale: AboutLocale): AboutContent {
     ...text,
     educationHistory: source.educationHistory.map((item) => ({ ...item })),
     topics: source.topics.map((topic) => ({ ...topic })),
+    stegoProjects: source.stegoProjects.map((project) => ({ ...project })),
   };
 }
 
@@ -112,6 +142,7 @@ export function mergeAboutContent(
     ...base,
     educationHistory: base.educationHistory,
     topics: base.topics,
+    stegoProjects: base.stegoProjects,
   };
   if (!override) return merged;
   for (const key of ABOUT_TEXT_KEYS) {
@@ -125,6 +156,10 @@ export function mergeAboutContent(
   if (Array.isArray(override.topics)) {
     const topics = override.topics.filter(isTopic);
     if (topics.length) merged.topics = topics;
+  }
+  if (Array.isArray(override.stegoProjects)) {
+    // An empty list is a valid override: it hides the whole section.
+    merged.stegoProjects = override.stegoProjects.filter(isStegoProject);
   }
   return merged;
 }
@@ -143,6 +178,9 @@ export function diffAboutContent(base: AboutContent, edited: AboutContent): Part
   }
   if (edited.topics.length && JSON.stringify(edited.topics) !== JSON.stringify(base.topics)) {
     diff.topics = edited.topics;
+  }
+  if (JSON.stringify(edited.stegoProjects) !== JSON.stringify(base.stegoProjects)) {
+    diff.stegoProjects = edited.stegoProjects;
   }
   return diff;
 }

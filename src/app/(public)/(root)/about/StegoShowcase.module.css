@@ -1,0 +1,107 @@
+.section { position: relative; min-width: 0; margin-top: 15px; padding: 20px; border: 1px solid hsl(var(--border)); border-radius: 12px; background: hsl(var(--card)); overflow: hidden; }
+.section::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: linear-gradient(90deg, #006bff, #8248ff 60%, transparent); opacity: .7; }
+.heading { display: flex; align-items: flex-start; gap: 10px; }
+.heading > svg { flex: none; width: 22px; height: 22px; margin-top: 2px; color: #2878db; }
+.heading h2 { margin: 0; font-size: 18px; font-weight: 650; line-height: 1.3; letter-spacing: -.025em; }
+.heading p { margin: 5px 0 0; max-width: 62ch; font-size: 13px; line-height: 1.55; color: hsl(var(--foreground) / 72%); }
+
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 18px 0 0; padding: 0; list-style: none; }
+.grid > li { min-width: 0; }
+
+.card { display: flex; width: 100%; height: 100%; flex-direction: column; padding: 0; overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--background)); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: transform .35s cubic-bezier(.2, .8, .2, 1), border-color .25s, box-shadow .35s; }
+.card:hover, .card:focus-visible { transform: translateY(-4px); border-color: #4285ef; box-shadow: 0 14px 30px -14px #2a6fe0aa; }
+.card:focus-visible { outline: 2px solid #4285ef; outline-offset: 2px; }
+
+.media { position: relative; display: block; aspect-ratio: 560 / 350; overflow: hidden; background: #070b16; }
+.badge { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 600; letter-spacing: .02em; color: #d8e6ff; background: #0a1226cc; border: 1px solid #4285ef66; backdrop-filter: blur(6px); }
+.media .badge { position: absolute; left: 8px; bottom: 8px; }
+
+/* The encode frames are one sprite: --frames cells side by side. A single cell
+   just sits still (and drifts on hover); several cells are stepped through. */
+.frames { position: absolute; inset: 0; background-repeat: no-repeat; background-size: calc(var(--frames) * 100%) 100%; background-position: 0 0; transition: transform .8s cubic-bezier(.2, .8, .2, 1); }
+.card:hover .still { transform: scale(1.08); }
+
+.scan { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: linear-gradient(180deg, transparent 0 46%, #79b4ff55 49%, #cfe4ffcc 50%, #79b4ff55 51%, transparent 54% 100%); background-size: 100% 220%; background-position: 0 -120%; }
+.corner { display: block; position: absolute; inset: 7px; pointer-events: none; opacity: 0; transition: opacity .3s;
+  --c: linear-gradient(#79b4ff, #79b4ff);
+  background: var(--c) 0 0 / 14px 1px, var(--c) 0 0 / 1px 14px, var(--c) 100% 0 / 14px 1px, var(--c) 100% 0 / 1px 14px, var(--c) 0 100% / 14px 1px, var(--c) 0 100% / 1px 14px, var(--c) 100% 100% / 14px 1px, var(--c) 100% 100% / 1px 14px; background-repeat: no-repeat; }
+.card:hover .corner, .card:focus-visible .corner { opacity: .9; }
+
+.body { display: flex; flex: 1; flex-direction: column; gap: 6px; padding: 12px 13px 13px; }
+.body strong { font-size: 14px; font-weight: 650; line-height: 1.35; }
+.body small { font-size: 12.5px; line-height: 1.5; color: hsl(var(--foreground) / 72%); }
+.cta { display: inline-flex; align-items: center; gap: 5px; margin-top: auto; padding-top: 4px; font-size: 12px; font-weight: 600; color: #2378d9; }
+.cta > svg { transition: transform .25s; }
+.card:hover .cta > svg { transform: translateX(4px); }
+
+.dialog { width: min(920px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 0; overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: 16px; background: hsl(var(--card)); color: hsl(var(--foreground)); box-shadow: 0 40px 90px -20px #000c; }
+.dialog::backdrop { background: radial-gradient(circle at 50% 40%, #12306b99, #02050dd9); backdrop-filter: blur(6px); }
+.dialog[open] { animation: stegoIn .42s cubic-bezier(.2, .9, .25, 1) both; }
+.dialog[open]::backdrop { animation: stegoFade .35s ease both; }
+
+.panel { display: flex; max-height: calc(100dvh - 24px); flex-direction: column; gap: 14px; padding: 18px; overflow-y: auto; }
+.panelHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.panelHead h3 { margin: 8px 0 0; font-size: 20px; font-weight: 650; line-height: 1.25; letter-spacing: -.02em; }
+.panelHead .badge { color: #2563c4; background: #2a6fe01a; }
+
+.iconButton { display: inline-flex; width: 36px; height: 36px; flex: none; align-items: center; justify-content: center; border: 1px solid hsl(var(--border)); border-radius: 9px; background: hsl(var(--background)); color: inherit; cursor: pointer; }
+.iconButton:hover { background: hsl(var(--muted)); }
+
+.modes { display: inline-flex; align-self: flex-start; padding: 3px; border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--muted) / 60%); }
+.mode { padding: 8px 14px; border: 0; border-radius: 7px; background: transparent; color: hsl(var(--foreground) / 72%); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background .2s, color .2s; }
+.mode[aria-selected="true"] { background: #2a6fe0; color: #fff; }
+
+.stage { position: relative; display: flex; min-height: 180px; align-items: center; justify-content: center; overflow: hidden; border-radius: 12px; border: 1px solid hsl(var(--border)); background: #070b16; animation: stegoSwap .45s ease both; }
+.stageFrames { position: relative; inset: auto; width: 100%; aspect-ratio: 560 / 350; max-height: 52dvh; }
+.stage .scan { opacity: 1; animation: stegoScan 3.2s linear infinite; }
+.playButton { position: absolute; right: 10px; bottom: 10px; color: #fff; background: #0a1226cc; border-color: #4285ef66; }
+.result { display: block; width: 100%; max-height: 56dvh; object-fit: contain; background: #fff; }
+
+.info h4 { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #2378d9; }
+.info p { margin: 6px 0 0; font-size: 14px; line-height: 1.6; color: hsl(var(--foreground) / 85%); }
+.info .note { padding: 9px 12px; border-left: 3px solid #8248ff; border-radius: 0 8px 8px 0; background: hsl(var(--muted) / 70%); font-size: 12.5px; color: hsl(var(--foreground) / 72%); }
+
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 4px; font-size: 12.5px; font-variant-numeric: tabular-nums; color: hsl(var(--foreground) / 70%); }
+.pagerButton { display: inline-flex; align-items: center; gap: 4px; padding: 8px 11px; border: 1px solid hsl(var(--border)); border-radius: 9px; background: hsl(var(--background)); color: inherit; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.pagerButton:hover { background: hsl(var(--muted)); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .stepping { animation: stegoFrames 4.8s steps(var(--frames), jump-none) infinite; }
+  .stepping[data-running="false"] { animation-play-state: paused; }
+  .card:hover .scan, .card:focus-visible .scan { opacity: 1; animation: stegoScan 1.9s linear infinite; }
+  .heading > svg { animation: stegoPulse 3s ease-in-out infinite; }
+}
+/* Where hover exists, only step through frames while the card is pointed at. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .card .stepping { animation-play-state: paused; }
+  .card:hover .stepping, .card:focus-visible .stepping { animation-play-state: running; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card, .frames, .cta > svg { transition: none; }
+  .dialog[open], .dialog[open]::backdrop, .stage { animation: none; }
+}
+
+@keyframes stegoFrames { to { background-position-x: 100%; } }
+@keyframes stegoScan { to { background-position: 0 120%; } }
+@keyframes stegoPulse { 50% { opacity: .55; transform: scale(.92); } }
+@keyframes stegoIn { from { opacity: 0; transform: translateY(18px) scale(.96); } }
+@keyframes stegoFade { from { opacity: 0; } }
+@keyframes stegoSwap { from { opacity: 0; transform: translateX(10px); } }
+
+@media (max-width: 1100px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) {
+  .section { padding: 16px; }
+  .grid { gap: 10px; }
+  .body { padding: 10px; }
+  .body small { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .panel { padding: 14px; }
+  .pagerButton { padding: 8px; }
+}
+@media print { .section { display: none; } }
+
+.pagination { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 18px; }
+.pageNumber { min-width: 34px; height: 34px; padding: 0 8px; border: 1px solid hsl(var(--border)); border-radius: 9px; background: hsl(var(--background)); color: inherit; font: inherit; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; transition: background .2s, color .2s, border-color .2s; }
+.pageNumber:hover { background: hsl(var(--muted)); }
+.pageNumber[aria-current="page"] { background: #2a6fe0; border-color: #2a6fe0; color: #fff; }
+.pagination .pagerButton { height: 34px; padding: 0 8px; }
+.pagination .pagerButton:disabled { opacity: .4; cursor: default; }

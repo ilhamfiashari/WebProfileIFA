@@ -1,21 +1,25 @@
-import { getAccessibilityEnabledSetting, getMenuVisibility } from "@/utils/api";
+import { getAccessibilityEnabledSetting, getMenuOrder, getMenuVisibility } from "@/utils/api";
+import { AccessibilityMenu } from "../_components/accessibility/accessibility-menu";
+import { AccessibilityRestore } from "../_components/accessibility/accessibility-restore";
+import { dyslexiaFont } from "../_components/accessibility/dyslexia-font";
 import { LocaleSwitcher } from "../_components/common/locale-switcher";
 import { MainNav } from "../_components/common/main-nav";
 import { ModeToggle } from "../_components/common/mode-toggle";
 import { SiteFooter } from "../_components/common/site-footer";
 import { UserAuthMenu } from "../_components/common/user-auth-menu";
 import { VisitorTracker } from "../_components/common/visitor-tracker";
-import { AccessibilityMenu } from "../_components/accessibility/accessibility-menu";
-import { AccessibilityRestore } from "../_components/accessibility/accessibility-restore";
-import { dyslexiaFont } from "../_components/accessibility/dyslexia-font";
-import { isMenuVisible, routesConfig } from "../_config/routes";
+import { isMenuVisible, orderMainNav, routesConfig } from "../_config/routes";
 
 export default async function MarketingLayout({ children }: { children: React.ReactNode }) {
-  const [visibility, accessibilityEnabled] = await Promise.all([
+  const [visibility, accessibilityEnabled, menuOrder] = await Promise.all([
     getMenuVisibility(),
     getAccessibilityEnabledSetting(),
+    getMenuOrder(),
   ]);
-  const mainNav = routesConfig.mainNav.filter((item) => isMenuVisible(visibility, item.key));
+  const mainNav = orderMainNav(
+    routesConfig.mainNav.filter((item) => isMenuVisible(visibility, item.key)),
+    menuOrder,
+  );
   const moreNav = routesConfig.moreNav.filter((item) => isMenuVisible(visibility, item.key));
 
   return (

@@ -402,6 +402,13 @@ export async function getMenuVisibility(): Promise<Record<string, boolean>> {
   return data || {};
 }
 
+/** The main nav's left-to-right key order — set in Site Settings. [] when it can't be read,
+ * which leaves the built-in order (About me first). */
+export async function getMenuOrder(): Promise<string[]> {
+  const data = await apiFetch<{ order: string[] }>("/site-settings/menu-order");
+  return data?.order ?? [];
+}
+
 /** Course ids the admin chose to feature on the home page, in order ([] = not chosen). */
 export async function getFeaturedCourseIds(): Promise<string[]> {
   const data = await apiFetch<{ ids: string[] }>("/site-settings/featured-courses");

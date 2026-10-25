@@ -45,7 +45,11 @@ export default async function AdminAboutPage() {
           {t("Lihat halaman →")}
         </Link>
       </div>
-      <AboutPageForm defaults={defaults} initial={initial} />
+      <AboutPageForm
+        defaults={defaults}
+        initial={initial}
+        initialStegoEnabled={overrides.stegoEnabled !== false}
+      />
     </div>
   );
 }

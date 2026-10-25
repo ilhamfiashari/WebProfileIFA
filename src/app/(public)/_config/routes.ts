@@ -3,6 +3,7 @@ import { msg } from "@/i18n/translate";
 // it's what admin's menu-visibility toggle and each guarded page key off of.
 export const routesConfig = {
   mainNav: [
+    { title: msg("About me"), href: "/about", key: "about" },
     {
       title: msg("Education"),
       href: "/education",
@@ -13,7 +14,6 @@ export const routesConfig = {
       href: "/courses",
       key: "courses",
     },
-    { title: msg("About me"), href: "/about", key: "about" },
     {
       title: msg("Calendar"),
       href: "/calendar",
@@ -68,4 +68,14 @@ export const routesConfig = {
  * a failed/empty fetch (see getMenuVisibility) never hides everything. */
 export function isMenuVisible(visibility: Record<string, boolean>, key: string): boolean {
   return visibility[key] !== false;
+}
+
+/** The main nav items in the admin's saved left-to-right order. Items the saved
+ * order doesn't name (or a failed fetch) keep their position in routesConfig. */
+export function orderMainNav<T extends { key: string }>(items: T[], order: string[]): T[] {
+  const rank = (key: string) => {
+    const index = order.indexOf(key);
+    return index === -1 ? order.length + items.findIndex((item) => item.key === key) : index;
+  };
+  return [...items].sort((a, b) => rank(a.key) - rank(b.key));
 }

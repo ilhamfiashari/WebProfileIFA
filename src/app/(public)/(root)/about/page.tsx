@@ -4,7 +4,6 @@ import { defaultAboutContent, mergeAboutContent } from "@/lib/about-content";
 import { assertMenuVisible } from "@/lib/menuGuard";
 import { getAboutPageOverrides, getMenuVisibility } from "@/utils/api";
 import {
-  ArrowDownRight,
   ArrowRight,
   Binary,
   BookOpen,
@@ -25,6 +24,7 @@ import { getStaticPageMetadata } from "../../_lib/static-page-metadata";
 import styles from "./About.module.css";
 import { AboutCockpit } from "./AboutCockpit";
 import { ProfileCircuit } from "./ProfileCircuit";
+import { StegoShowcase } from "./StegoShowcase";
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -42,8 +42,11 @@ export default async function AboutPage() {
     ...aboutCopy[locale],
     ...mergeAboutContent(defaultAboutContent(locale), overrides[locale]),
   };
+  // Unreleased projects stay in the admin list but never reach the public page.
+  const stegoProjects =
+    overrides.stegoEnabled === false ? [] : c.stegoProjects.filter((project) => project.published);
   const icons = [ShieldCheck, Cpu, Network, Code2, Binary, BrainCircuit];
-  const researchHref = isMenuVisible(visibility, "skills") ? "/skills" : "#research";
+  const researchHref = "/skills";
   return (
     <div className={styles.page}>
       <section className={styles.hero} aria-labelledby="about-title">
@@ -109,10 +112,10 @@ export default async function AboutPage() {
             {c.topics.map((topic, i) => {
               const Icon = icons[i % icons.length];
               return (
-                <a key={topic.image} href="#research" className={styles.focus}>
+                <div key={topic.title} className={styles.focus}>
                   <Icon size={19} aria-hidden="true" />
                   <span>{topic.title}</span>
-                </a>
+                </div>
               );
             })}
           </div>
@@ -125,42 +128,27 @@ export default async function AboutPage() {
         </section>
       </div>
 
-      <section className={`${styles.card} ${styles.research}`} id="research">
-        <div className={styles.sectionHeading}>
-          <div className={styles.cardHeading}>
-            <Layers3 aria-hidden="true" />
-            <h2>{c.developed}</h2>
-          </div>
-          {isMenuVisible(visibility, "skills") && (
-            <Link href={researchHref} className={styles.textLink}>
-              {c.all}
-              <ArrowRight size={16} aria-hidden="true" />
-            </Link>
-          )}
-        </div>
-        <div className={styles.researchGrid}>
-          {c.topics.map((topic) => (
-            <article className={styles.researchItem} key={topic.image}>
-              <Image
-                src={`/images/courses/${topic.image}.webp`}
-                alt={topic.title}
-                width={128}
-                height={128}
-                sizes="(max-width: 600px) 80px, 100px"
-              />
-              <div>
-                <h3>{topic.title}</h3>
-                <p>{topic.detail}</p>
-                {isMenuVisible(visibility, "skills") && (
-                  <Link href={researchHref} aria-label={`${c.details}: ${topic.title}`}>
-                    <ArrowDownRight size={17} aria-hidden="true" />
-                  </Link>
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
+      {stegoProjects.length > 0 && (
+        <StegoShowcase
+          projects={stegoProjects}
+          labels={{
+            heading: c.stego,
+            lead: c.stegoLead,
+            open: c.stegoOpen,
+            close: c.stegoClose,
+            encoded: c.stegoEncoded,
+            result: c.stegoResult,
+            method: c.stegoMethod,
+            note: c.stegoNote,
+            frame: c.stegoFrame,
+            previous: c.previous,
+            next: c.next,
+            pause: c.pause,
+            play: c.play,
+            pagination: c.stegoPagination,
+          }}
+        />
+      )}
 
       <section className={`${styles.card} ${styles.resources}`}>
         <div className={styles.cardHeading}>

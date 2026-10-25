@@ -761,9 +761,12 @@ export function getAccessibilityEnabled(token: string) {
   );
 }
 
-/** The About page's saved copy overrides, per language (empty = built-in text). */
+/**
+ * The About page's saved copy overrides, per language (empty = built-in text).
+ * Read from the admin-only endpoint: unlike the public one it keeps draft projects.
+ */
 export function getAboutPage(token: string) {
-  return adminGet<AboutOverrides>(token, "/site-settings/about-page").then(
+  return adminGet<AboutOverrides>(token, "/site-settings/about-page/admin").then(
     (r) => r ?? EMPTY_ABOUT_OVERRIDES,
   );
 }

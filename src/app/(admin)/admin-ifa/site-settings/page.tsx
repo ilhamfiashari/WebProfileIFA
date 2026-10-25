@@ -8,14 +8,28 @@ import {
   getMenuVisibility,
 } from "@/lib/adminApi";
 import { getAdminToken, requireAdminUser } from "@/lib/adminAuth";
-import { getCourses, getFeaturedCourseIds } from "@/utils/api";
+import { getCourses, getFeaturedCourseIds, getMenuOrder } from "@/utils/api";
 import { AccessibilitySettingsCard } from "./AccessibilitySettingsCard";
 import { CodeThemeCard } from "./CodeThemeCard";
 import { CommentsSettingsCard } from "./CommentsSettingsCard";
 import { FeaturedCoursesCard } from "./FeaturedCoursesCard";
 import { GeneralSettingsCard } from "./GeneralSettingsCard";
 import { MaintenanceModeCard } from "./MaintenanceModeCard";
+import { MenuOrderCard } from "./MenuOrderCard";
 import { MenuVisibilityCard } from "./MenuVisibilityCard";
+
+const DEFAULT_MENU_ORDER = [
+  "about",
+  "education",
+  "courses",
+  "calendar",
+  "supervision",
+  "perwalian",
+  "skills",
+  "projects",
+  "blogs",
+  "contact",
+];
 
 export default async function SiteSettingsPage() {
   const { t } = await getT();
@@ -31,7 +45,11 @@ export default async function SiteSettingsPage() {
   const maintenanceSettings = token
     ? await getMaintenanceSettings(token)
     : { enabled: false, message: "", endAt: null, adminBypass: true };
-  const [courses, featuredIds] = await Promise.all([getCourses(), getFeaturedCourseIds()]);
+  const [courses, featuredIds, menuOrder] = await Promise.all([
+    getCourses(),
+    getFeaturedCourseIds(),
+    getMenuOrder(),
+  ]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -42,6 +60,7 @@ export default async function SiteSettingsPage() {
       <GeneralSettingsCard initial={generalSettings} />
 
       <MenuVisibilityCard initial={visibility} />
+      <MenuOrderCard initial={menuOrder.length ? menuOrder : DEFAULT_MENU_ORDER} />
       <FeaturedCoursesCard
         courses={courses.map((course) => ({ id: course.id, name: course.name }))}
         initial={featuredIds}

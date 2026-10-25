@@ -3,14 +3,16 @@
 import Label from "@/components/form/Label";
 import Input from "@/components/form/input/InputField";
 import TextArea from "@/components/form/input/TextArea";
+import Switch from "@/components/form/switch/Switch";
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
 import { useT } from "@/i18n/client";
 import {
-  ABOUT_TOPIC_IMAGES,
+  ABOUT_STEGO_IMAGES,
   type AboutContent,
   type AboutEducationItem,
   type AboutLocale,
+  type AboutStegoProject,
   type AboutTextKey,
   type AboutTopic,
   diffAboutContent,
@@ -19,6 +21,8 @@ import { useState } from "react";
 
 const MAX_EDUCATION_ITEMS = 10;
 const MAX_TOPICS = 12;
+const MAX_STEGO_PROJECTS = 16;
+const STEGO_PAGE_SIZE = 4;
 
 const LOCALE_LABEL: Record<AboutLocale, string> = { id: "Bahasa Indonesia", en: "English" };
 
@@ -26,6 +30,7 @@ const clone = (content: AboutContent): AboutContent => ({
   ...content,
   educationHistory: content.educationHistory.map((item) => ({ ...item })),
   topics: content.topics.map((topic) => ({ ...topic })),
+  stegoProjects: content.stegoProjects.map((project) => ({ ...project })),
 });
 
 const selectClass =
@@ -96,12 +101,62 @@ function ListControls({
   );
 }
 
+function StegoPager({
+  page,
+  pages,
+  onPage,
+}: {
+  page: number;
+  pages: number;
+  onPage: (page: number) => void;
+}) {
+  const t = useT();
+  const button =
+    "rounded-md px-2.5 py-1 text-xs font-medium ring-1 ring-inset ring-gray-300 hover:bg-gray-50 disabled:opacity-40 dark:ring-gray-700 dark:hover:bg-white/5";
+  return (
+    <nav aria-label={t("Halaman project")} className="flex items-center justify-between gap-2">
+      <button
+        type="button"
+        className={button}
+        disabled={page === 0}
+        onClick={() => onPage(page - 1)}
+      >
+        ←
+      </button>
+      <div className="flex flex-wrap justify-center gap-1.5">
+        {Array.from({ length: pages }, (_, i) => (
+          <button
+            // biome-ignore lint/suspicious/noArrayIndexKey: page numbers are positional
+            key={i}
+            type="button"
+            aria-current={i === page ? "page" : undefined}
+            onClick={() => onPage(i)}
+            className={`${button} ${i === page ? "bg-brand-500 text-white ring-brand-500 hover:bg-brand-500" : "text-gray-600 dark:text-gray-300"}`}
+          >
+            {i + 1}
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        className={button}
+        disabled={page === pages - 1}
+        onClick={() => onPage(page + 1)}
+      >
+        →
+      </button>
+    </nav>
+  );
+}
+
 export function AboutPageForm({
   defaults,
   initial,
+  initialStegoEnabled,
 }: {
   defaults: Record<AboutLocale, AboutContent>;
   initial: Record<AboutLocale, AboutContent>;
+  initialStegoEnabled: boolean;
 }) {
   const t = useT();
   const [locale, setLocale] = useState<AboutLocale>("id");
@@ -112,6 +167,8 @@ export function AboutPageForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [stegoPage, setStegoPage] = useState(0);
+  const [stegoEnabled, setStegoEnabled] = useState(initialStegoEnabled);
 
   const current = content[locale];
   const update = (patch: Partial<AboutContent>) =>
@@ -159,6 +216,16 @@ export function AboutPageForm({
       topics: current.topics.map((topic, i) => (i === index ? { ...topic, ...patch } : topic)),
     });
 
+  const stegoPages = Math.max(1, Math.ceil(current.stegoProjects.length / STEGO_PAGE_SIZE));
+  const stegoStart = Math.min(stegoPage, stegoPages - 1) * STEGO_PAGE_SIZE;
+
+  const setStego = (index: number, patch: Partial<AboutStegoProject>) =>
+    update({
+      stegoProjects: current.stegoProjects.map((project, i) =>
+        i === index ? { ...project, ...patch } : project,
+      ),
+    });
+
   const save = async () => {
     setSaving(true);
     setError("");
@@ -167,6 +234,7 @@ export function AboutPageForm({
       const body = {
         id: diffAboutContent(defaults.id, content.id),
         en: diffAboutContent(defaults.en, content.en),
+        stegoEnabled,
       };
       const res = await fetch("/api/admin/site-settings/about-page", {
         method: "PATCH",
@@ -329,79 +397,36 @@ export function AboutPageForm({
       </Card>
 
       <Card
-        title={t("Fokus riset dan riset yang dikembangkan")}
+        title={t("Fokus riset")}
         hint={t(
-          'Daftar topik yang sama tampil dua kali: sebagai kartu "Fokus riset" (judul saja) dan di bagian "Riset yang dikembangkan" (judul, keterangan, dan gambar).',
+          'Daftar topik pada kartu "Fokus riset". Penjelasan riset yang lebih visual ada di bagian Project steganografi di bawah.',
         )}
       >
         <div className="grid gap-3 sm:grid-cols-2">
           {text("research", t("Judul kartu fokus riset"))}
           {text("all", t('Teks tautan "lihat semua"'))}
-          {text("developed", t("Judul bagian riset yang dikembangkan"))}
-          {text("details", t("Teks tautan detail"))}
         </div>
         <div className="flex flex-col gap-3">
           {current.topics.map((topic, index) => (
             <div
               // biome-ignore lint/suspicious/noArrayIndexKey: rows are reordered by index and have no stable id
               key={index}
-              className="flex flex-col gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-800"
+              className="flex items-end gap-3"
             >
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                  {t("Topik {n}", { n: index + 1 })}
-                </p>
+              <div className="flex-1">
+                <Label htmlFor={`topic-title-${index}`}>{t("Topik {n}", { n: index + 1 })}</Label>
+                <Input
+                  id={`topic-title-${index}`}
+                  value={topic.title}
+                  onChange={(e) => setTopic(index, { title: e.target.value })}
+                />
+              </div>
+              <div className="pb-1.5">
                 <ListControls
                   index={index}
                   count={current.topics.length}
                   onMove={(from, to) => update({ topics: move(current.topics, from, to) })}
                   onRemove={(i) => update({ topics: current.topics.filter((_, k) => k !== i) })}
-                />
-              </div>
-              <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-                <div className="flex flex-col gap-3">
-                  <div>
-                    <Label htmlFor={`topic-title-${index}`}>{t("Judul topik")}</Label>
-                    <Input
-                      id={`topic-title-${index}`}
-                      value={topic.title}
-                      onChange={(e) => setTopic(index, { title: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor={`topic-detail-${index}`}>{t("Keterangan")}</Label>
-                    <TextArea
-                      id={`topic-detail-${index}`}
-                      rows={2}
-                      value={topic.detail}
-                      onChange={(value) => setTopic(index, { detail: value })}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor={`topic-image-${index}`}>{t("Gambar")}</Label>
-                    <select
-                      id={`topic-image-${index}`}
-                      value={topic.image}
-                      onChange={(e) => setTopic(index, { image: e.target.value })}
-                      className={selectClass}
-                    >
-                      {!(ABOUT_TOPIC_IMAGES as readonly string[]).includes(topic.image) && (
-                        <option value={topic.image}>{topic.image}</option>
-                      )}
-                      {ABOUT_TOPIC_IMAGES.map((slug) => (
-                        <option key={slug} value={slug}>
-                          {slug}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-                <img
-                  src={`/images/courses/${topic.image}.webp`}
-                  alt=""
-                  width={112}
-                  height={112}
-                  className="size-28 rounded-lg object-cover"
                 />
               </div>
             </div>
@@ -413,14 +438,192 @@ export function AboutPageForm({
               disabled={current.topics.length >= MAX_TOPICS}
               onClick={() =>
                 update({
-                  topics: [
-                    ...current.topics,
-                    { title: "", detail: "", image: ABOUT_TOPIC_IMAGES[0] },
-                  ],
+                  topics: [...current.topics, { title: "", detail: "", image: "selected-topics" }],
                 })
               }
             >
               {t("+ Tambah topik")}
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      <Card
+        title={t("Project steganografi")}
+        hint={t(
+          'Pratinjau singkat di halaman Tentang Saya, terpisah dari fokus riset. Project yang belum dipublikasikan bisa disimpan sebagai draf: hilangkan centang "Tampilkan di halaman publik".',
+        )}
+      >
+        <div className="flex items-center justify-between gap-4 rounded-xl bg-gray-50 p-4 dark:bg-white/5">
+          <div>
+            <p className="text-sm font-medium text-gray-800 dark:text-white/90">
+              {t("Tampilkan bagian ini di halaman publik")}
+            </p>
+            <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
+              {stegoEnabled
+                ? t("Pengunjung melihat project yang dicentang tampil.")
+                : t("Bagian disembunyikan sepenuhnya; isinya tidak dikirim ke pengunjung.")}
+            </p>
+          </div>
+          <Switch
+            label={t("Tampilkan bagian ini di halaman publik")}
+            defaultChecked={stegoEnabled}
+            onChange={setStegoEnabled}
+          />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {text("stego", t("Judul bagian"))}
+          {text("stegoLead", t("Kalimat pengantar"), { long: true })}
+        </div>
+        <div className="flex flex-col gap-3">
+          {stegoPages > 1 && (
+            <StegoPager
+              page={stegoStart / STEGO_PAGE_SIZE}
+              pages={stegoPages}
+              onPage={setStegoPage}
+            />
+          )}
+          {current.stegoProjects
+            .slice(stegoStart, stegoStart + STEGO_PAGE_SIZE)
+            .map((project, offset) => {
+              const index = stegoStart + offset;
+              return (
+                <div
+                  key={index}
+                  className="flex flex-col gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-800"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                      {t("Project {n}", { n: index + 1 })}
+                      {!project.published && (
+                        <span className="ml-2 rounded-full bg-warning-50 px-2 py-0.5 text-[11px] font-medium normal-case text-warning-600 dark:bg-warning-500/15 dark:text-orange-400">
+                          {t("Draf")}
+                        </span>
+                      )}
+                    </p>
+                    <ListControls
+                      index={index}
+                      count={current.stegoProjects.length}
+                      onMove={(from, to) =>
+                        update({ stegoProjects: move(current.stegoProjects, from, to) })
+                      }
+                      onRemove={(i) =>
+                        update({ stegoProjects: current.stegoProjects.filter((_, k) => k !== i) })
+                      }
+                    />
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+                    <div className="flex flex-col gap-3">
+                      <div className="grid gap-3 sm:grid-cols-[1fr_180px]">
+                        <div>
+                          <Label htmlFor={`stego-title-${index}`}>{t("Judul project")}</Label>
+                          <Input
+                            id={`stego-title-${index}`}
+                            value={project.title}
+                            onChange={(e) => setStego(index, { title: e.target.value })}
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor={`stego-medium-${index}`}>{t("Media")}</Label>
+                          <Input
+                            id={`stego-medium-${index}`}
+                            value={project.medium}
+                            onChange={(e) => setStego(index, { medium: e.target.value })}
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <Label htmlFor={`stego-summary-${index}`}>
+                          {t("Ringkasan (kartu depan)")}
+                        </Label>
+                        <TextArea
+                          id={`stego-summary-${index}`}
+                          rows={2}
+                          value={project.summary}
+                          onChange={(value) => setStego(index, { summary: value })}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor={`stego-method-${index}`}>
+                          {t("Cara kerja singkat (detail)")}
+                        </Label>
+                        <TextArea
+                          id={`stego-method-${index}`}
+                          rows={2}
+                          value={project.method}
+                          onChange={(value) => setStego(index, { method: value })}
+                        />
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div>
+                          <Label htmlFor={`stego-image-${index}`}>{t("Gambar")}</Label>
+                          <select
+                            id={`stego-image-${index}`}
+                            value={project.image}
+                            onChange={(e) => setStego(index, { image: e.target.value })}
+                            className={selectClass}
+                          >
+                            {Object.keys(ABOUT_STEGO_IMAGES).map((slug) => (
+                              <option key={slug} value={slug}>
+                                {slug}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <label className="flex items-center gap-2 self-end pb-3 text-sm text-gray-700 dark:text-gray-300">
+                          <input
+                            type="checkbox"
+                            checked={project.published}
+                            onChange={(e) => setStego(index, { published: e.target.checked })}
+                            className="size-4"
+                          />
+                          {t("Tampilkan di halaman publik")}
+                        </label>
+                      </div>
+                    </div>
+                    <div
+                      role="img"
+                      aria-label={project.title}
+                      className="aspect-[16/10] w-full rounded-lg bg-gray-900 bg-no-repeat sm:w-44"
+                      style={{
+                        backgroundImage: `url(/images/stego/${project.image}-frames.webp)`,
+                        backgroundSize: `${(ABOUT_STEGO_IMAGES as Record<string, number>)[project.image] ?? 1}00% 100%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          {stegoPages > 1 && (
+            <StegoPager
+              page={stegoStart / STEGO_PAGE_SIZE}
+              pages={stegoPages}
+              onPage={setStegoPage}
+            />
+          )}
+          <div>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={current.stegoProjects.length >= MAX_STEGO_PROJECTS}
+              onClick={() => {
+                setStegoPage(Math.floor(current.stegoProjects.length / STEGO_PAGE_SIZE));
+                update({
+                  stegoProjects: [
+                    ...current.stegoProjects,
+                    {
+                      title: "",
+                      medium: "",
+                      summary: "",
+                      method: "",
+                      image: Object.keys(ABOUT_STEGO_IMAGES)[0],
+                      published: false,
+                    },
+                  ],
+                });
+              }}
+            >
+              {t("+ Tambah project")}
             </Button>
           </div>
         </div>
