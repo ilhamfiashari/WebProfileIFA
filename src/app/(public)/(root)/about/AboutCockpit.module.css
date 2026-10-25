@@ -137,6 +137,8 @@
   .cockpit { --flight-vanish-x: .543; position: relative; inset: auto; display: flex; flex-direction: column; width: 100%; background: #0e151a; }
   .viewport { position: relative; inset: auto; width: 100%; aspect-ratio: 13881 / 7930; }
   .world, .cloudWisps { transform-origin: 54.3% 43%; }.distantLandscape { transform-origin: 54.3% 43%; }.readingScrim { display: none; }
+  /* The wide-screen crop puts the mountain below the 0.36 surface horizon on this shorter viewport, so the cloud/sea layer hides it; zoom and shift the photo to lift it above the horizon. */
+  .dayLandscape, .duskLandscape, .nightLandscape { background-size: auto 125%; background-position: 0% 97%; }
   .sun, .moon { left: 68%; }
   .moon { left: 38%; top: 17%; }
   .cockpit[data-phase="morning"] .sun { left: 44%; }
