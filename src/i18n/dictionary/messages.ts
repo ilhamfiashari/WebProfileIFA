@@ -9,6 +9,22 @@ export const MESSAGES: Record<string, string> = {
     "Your supervision is complete, so access to this system has been closed.",
   "Bimbingan mahasiswa ini sudah selesai, jadi kelonggaran tidak bisa diberikan.":
     "This student's supervision is complete, so an extension can't be granted.",
+  "NIM wajib diisi.": "The student ID (NIM) is required.",
+  "Mahasiswa dengan NIM tersebut tidak ditemukan.": "No student found with that NIM.",
+  "Mahasiswa hanya bisa ditambahkan ke jadwal Bimbingan.":
+    "Students can only be added to supervision sessions.",
+  "Tidak bisa menambahkan mahasiswa ke tanggal yang sudah lewat.":
+    "A student can't be added to a date that has already passed.",
+  "Tanggal ini bukan jadwal sesi bimbingan tersebut.":
+    "This date isn't one of that session's dates.",
+  "Bimbingan mahasiswa ini sudah selesai, jadi tidak bisa ditambahkan ke jadwal.":
+    "This student's supervision is complete, so they can't be added to a session.",
+  "Hanya jadwal bimbingan yang bisa dibatalkan dari sini.":
+    "Only supervision sessions can be cancelled from here.",
+  "Jadwal ini sudah dibatalkan, jadi tidak perlu dibatalkan lagi.":
+    "This session is already cancelled, so it doesn't need cancelling again.",
+  "Sesi ini dibatalkan oleh dosen, jadi tidak perlu kelonggaran.":
+    "This session was cancelled by the lecturer, so no extension is needed.",
   "Booking ini tidak dibatalkan otomatis, jadi tidak perlu kelonggaran.":
     "This booking wasn't cancelled automatically, so no extension is needed.",
   "Kelonggaran untuk tanggal ini sudah pernah diberikan dan tidak bisa diberikan lagi.":

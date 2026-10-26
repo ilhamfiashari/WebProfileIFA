@@ -589,6 +589,12 @@ export function listThesisProgressForAdmin(token: string, studentId: string) {
 
 export type AdminBimbinganBooking = {
   bookingId: string;
+  activityId: string;
+  /** True when the dosen cancelled this session; it no longer counts for the student. */
+  cancelled: boolean;
+  cancelledReason: string | null;
+  /** True when the dosen added this student outside the slot's quota. */
+  extra: boolean;
   studentId: string;
   date: string;
   startTime: string;

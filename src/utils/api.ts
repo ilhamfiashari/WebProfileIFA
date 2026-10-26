@@ -578,6 +578,9 @@ export type MyBooking = {
   location: string | null;
   className: string | null;
   noShowAt: string | null;
+  /** Set when the dosen cancelled this session (as opposed to the automatic no-riwayat cancel). */
+  cancelledAt?: string | null;
+  cancelledReason?: string | null;
   /** End of the dosen's one-time 24h late-fill for this auto-cancelled booking, if granted. */
   lateFillUntil?: string | null;
   order: number;

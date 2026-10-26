@@ -645,10 +645,12 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
               {noShowBookings.length > 0 && (
                 <div>
                   <h2 className="mb-2 text-sm font-semibold text-foreground">
-                    {t("Dibatalkan Otomatis")}
+                    {t("Jadwal Dibatalkan")}
                   </h2>
                   <p className="mb-2 text-xs text-muted-foreground">
-                    {t("Riwayat bimbingan tidak diisi sebelum batas waktu (1 jam sebelum jadwal).")}
+                    {t(
+                      "Dibatalkan otomatis jika riwayat tidak diisi sebelum batas waktu (1 jam sebelum jadwal), atau dibatalkan dosen. Sesi yang dibatalkan tidak dihitung sebagai bimbingan.",
+                    )}
                   </p>
                   <div className="overflow-x-auto rounded-2xl border border-border bg-background shadow-sm">
                     <table className="w-full text-sm">
@@ -674,7 +676,12 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                             </td>
                             <td className="px-4 py-3">{booking.location || "-"}</td>
                             <td className="px-4 py-3">
-                              {booking.lateFillUntil ? (
+                              {booking.cancelledAt ? (
+                                <span>
+                                  {t("Dibatalkan dosen")}
+                                  {booking.cancelledReason ? `: ${booking.cancelledReason}` : ""}
+                                </span>
+                              ) : booking.lateFillUntil ? (
                                 new Date(booking.lateFillUntil).getTime() > Date.now() ? (
                                   <a
                                     href="/dashboard-mahasiswa/riwayat"

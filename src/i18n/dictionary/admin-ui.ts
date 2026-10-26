@@ -346,6 +346,46 @@ export const ADMIN_UI_EN: Record<string, string> = {
     'Fill in an access code, or click "Generate", before enabling the access token.',
   Jadwal: "Schedule",
   "Jadwal Bimbingan Minggu Ini": "This Week's Supervision Schedule",
+  "Aksi": "Action",
+  "Input Mahasiswa": "Add Student",
+  "Tambah mahasiswa ke sesi bimbingan": "Add a student to a supervision session",
+  "Untuk mahasiswa yang tertinggal saat kuota penuh. Mahasiswa mendapat 1 kursi tambahan di luar kuota, tanpa mengurangi kuota mahasiswa lain.":
+    "For a student left behind when the quota is full. They get 1 extra seat outside the quota, without taking any from other students.",
+  "Pilih sesi": "Choose a session",
+  "NIM mahasiswa": "Student ID (NIM)",
+  "Cari": "Search",
+  "Mencari…": "Searching…",
+  "Mahasiswa ditemukan": "Student found",
+  "Mahasiswa akan menerima email dan punya waktu 24 jam untuk mengisi riwayat bimbingan. Jika belum diisi, sesi ini dibatalkan dan dianggap tidak ada bimbingan.":
+    "The student will receive an email and has 24 hours to fill in their supervision history. If it isn't filled in, the session is cancelled and counts as no supervision.",
+  "Mahasiswa ini belum punya email terdaftar, jadi pemberitahuan tidak bisa dikirim.":
+    "This student has no email on file, so no notification can be sent.",
+  "Tambahkan": "Add",
+  "Menambahkan…": "Adding…",
+  "Tambahan": "Extra",
+  "Mahasiswa berhasil ditambahkan. Pemberitahuan dikirim ke email, batas pengisian: {until}.":
+    "Student added. A notification was emailed; fill-in deadline: {until}.",
+  "Mahasiswa berhasil ditambahkan. Tidak ada email terdaftar, jadi pemberitahuan tidak terkirim.":
+    "Student added. There is no email on file, so no notification was sent.",
+  "Tidak ada sesi bimbingan di daftar ini untuk dipilih.":
+    "There is no supervision session in this list to choose from.",
+  "Gagal mencari mahasiswa.": "Failed to look up the student.",
+  "Gagal menambahkan mahasiswa.": "Failed to add the student.",
+  "Dibatalkan dosen": "Cancelled by the lecturer",
+  "Jadwal Dibatalkan": "Cancelled Sessions",
+  "Dibatalkan otomatis jika riwayat tidak diisi sebelum batas waktu (1 jam sebelum jadwal), atau dibatalkan dosen. Sesi yang dibatalkan tidak dihitung sebagai bimbingan.":
+    "Cancelled automatically if the riwayat isn't filled before the deadline (1 hour before the session), or cancelled by the lecturer. Cancelled sessions don't count as supervision.",
+  "Batalkan": "Cancel",
+  "Batalkan bimbingan": "Cancel supervision session",
+  "Batalkan bimbingan {name}?": "Cancel {name}'s supervision session?",
+  "Sesi ini tidak akan dihitung sebagai bimbingan untuk mahasiswa. Riwayat yang sudah diisi tetap tersimpan, dan tanggal ini tidak bisa dipesan ulang oleh mahasiswa.":
+    "This session will not count as a supervision for the student. Any riwayat already filled stays on file, and the student can't book this date again.",
+  "Alasan (opsional, terlihat oleh mahasiswa)": "Reason (optional, visible to the student)",
+  "Contoh: tidak bisa hadir karena sakit": "Example: unable to attend due to illness",
+  "Ya, batalkan": "Yes, cancel",
+  "Kembali": "Back",
+  "Membatalkan…": "Cancelling…",
+  "Gagal membatalkan bimbingan.": "Failed to cancel the supervision session.",
   "Jadwal Minggu Ini": "This Week's Schedule",
   "Jadwal rilis": "Release schedule",
   "Jadwal yang dibatalkan otomatis karena riwayat tidak diisi tepat waktu. Kamu bisa memberi satu kali kelonggaran 24 jam per jadwal untuk mahasiswa ini; setelah itu tanggalnya tertutup dan dianggap tidak ada bimbingan.":

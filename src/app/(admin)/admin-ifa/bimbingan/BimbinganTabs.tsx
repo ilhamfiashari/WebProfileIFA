@@ -14,10 +14,12 @@ import {
   FolderOpen,
   TrendingUp,
   UploadCloud,
+  UserPlus,
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { BimbinganActivityChart } from "./BimbinganActivityChart";
 import { ImportStudentsCard } from "./ImportStudentsCard";
 
@@ -52,6 +54,10 @@ type ThesisDashboardSummary = {
   }[];
   weekSchedule: {
     bookingId: string;
+    activityId: string;
+    cancelled: boolean;
+    cancelledReason: string | null;
+    extra: boolean;
     date: string;
     startTime: string;
     endTime: string;
@@ -184,7 +190,170 @@ export function BimbinganTabs({
 }) {
   const t = useT();
   const locale = useLocale();
+  const router = useRouter();
   const [tab, setTab] = useState<Tab>("progress");
+  const [cancelTarget, setCancelTarget] = useState<
+    ThesisDashboardSummary["weekSchedule"][number] | null
+  >(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState("");
+
+  // --- Add a student outside the quota (typically one left behind by a full slot) ---
+  type Slot = { key: string; activityId: string; date: string; startTime: string; endTime: string };
+  const slots: Slot[] = [];
+  for (const item of weekSchedule) {
+    const key = `${item.activityId}|${item.date}`;
+    if (item.cancelled || slots.some((slot) => slot.key === key)) continue;
+    slots.push({
+      key,
+      activityId: item.activityId,
+      date: item.date,
+      startTime: item.startTime,
+      endTime: item.endTime,
+    });
+  }
+  const extraDialogRef = useRef<HTMLDialogElement>(null);
+  const [extraOpen, setExtraOpen] = useState(false);
+  const [slotKey, setSlotKey] = useState("");
+  const [nim, setNim] = useState("");
+  const [found, setFound] = useState<{
+    name: string | null;
+    nim: string;
+    scheme: string | null;
+    hasEmail: boolean;
+  } | null>(null);
+  const [lookingUp, setLookingUp] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [extraError, setExtraError] = useState("");
+  const [extraNotice, setExtraNotice] = useState("");
+
+  useEffect(() => {
+    const dialog = extraDialogRef.current;
+    if (!dialog) return;
+    if (extraOpen && !dialog.open) dialog.showModal();
+    if (!extraOpen && dialog.open) dialog.close();
+  }, [extraOpen]);
+
+  const openExtra = () => {
+    const today = slots.find((slot) => slot.date === todayKey) ?? slots[0];
+    setSlotKey(today?.key ?? "");
+    setNim("");
+    setFound(null);
+    setExtraError("");
+    setExtraOpen(true);
+  };
+  const closeExtra = () => {
+    if (adding) return;
+    setExtraOpen(false);
+  };
+  const lookUp = async () => {
+    const value = nim.trim();
+    if (!value) return;
+    setLookingUp(true);
+    setExtraError("");
+    setFound(null);
+    try {
+      const response = await fetch(
+        `/api/admin/schedule/student-lookup?nim=${encodeURIComponent(value)}`,
+      );
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message = Array.isArray(data?.message) ? data.message[0] : data?.message;
+        throw new Error(t(message || "Gagal mencari mahasiswa."));
+      }
+      setFound(data);
+    } catch (caught) {
+      setExtraError(caught instanceof Error ? caught.message : t("Gagal mencari mahasiswa."));
+    } finally {
+      setLookingUp(false);
+    }
+  };
+  const addExtra = async () => {
+    const slot = slots.find((item) => item.key === slotKey);
+    if (!slot || !found) return;
+    setAdding(true);
+    setExtraError("");
+    try {
+      const response = await fetch(
+        `/api/admin/schedule/${encodeURIComponent(slot.activityId)}/bookings/extra`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ date: slot.date, nim: found.nim }),
+        },
+      );
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message = Array.isArray(data?.message) ? data.message[0] : data?.message;
+        throw new Error(t(message || "Gagal menambahkan mahasiswa."));
+      }
+      setExtraNotice(
+        data?.emailed
+          ? t(
+              "Mahasiswa berhasil ditambahkan. Pemberitahuan dikirim ke email, batas pengisian: {until}.",
+              {
+                until: new Intl.DateTimeFormat(intlTag(locale), {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                  timeZone: "Asia/Jakarta",
+                }).format(new Date(data.fillUntil)),
+              },
+            )
+          : t(
+              "Mahasiswa berhasil ditambahkan. Tidak ada email terdaftar, jadi pemberitahuan tidak terkirim.",
+            ),
+      );
+      setExtraOpen(false);
+      router.refresh();
+    } catch (caught) {
+      setExtraError(caught instanceof Error ? caught.message : t("Gagal menambahkan mahasiswa."));
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const cancelDialogRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = cancelDialogRef.current;
+    if (!dialog) return;
+    if (cancelTarget && !dialog.open) dialog.showModal();
+    if (!cancelTarget && dialog.open) dialog.close();
+  }, [cancelTarget]);
+
+  const closeCancel = () => {
+    if (cancelling) return;
+    setCancelTarget(null);
+    setCancelReason("");
+    setCancelError("");
+  };
+  const confirmCancel = async () => {
+    if (!cancelTarget) return;
+    setCancelling(true);
+    setCancelError("");
+    try {
+      const response = await fetch(
+        `/api/admin/schedule/${encodeURIComponent(cancelTarget.activityId)}/bookings/${encodeURIComponent(cancelTarget.bookingId)}/cancel`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason: cancelReason.trim() || undefined }),
+        },
+      );
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        const message = Array.isArray(data?.message) ? data.message[0] : data?.message;
+        throw new Error(t(message || "Gagal membatalkan bimbingan."));
+      }
+      setCancelling(false);
+      setCancelTarget(null);
+      setCancelReason("");
+      router.refresh();
+    } catch (caught) {
+      setCancelError(caught instanceof Error ? caught.message : t("Gagal membatalkan bimbingan."));
+      setCancelling(false);
+    }
+  };
 
   const tabs: { key: Tab; icon: React.ElementType; title: string; description: string }[] = [
     {
@@ -286,12 +455,33 @@ export function BimbinganTabs({
                   {t("Hari Ini")}
                 </Link>
               </div>
-              <p className="text-xs text-gray-400">
-                {showTodayOnly
-                  ? t("{count} sesi hari ini", { count: weekSchedule.length })
-                  : t("{count} sesi sisa minggu ini", { count: weekSchedule.length })}
-              </p>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={openExtra}
+                  disabled={slots.length === 0}
+                  title={
+                    slots.length === 0
+                      ? t("Tidak ada sesi bimbingan di daftar ini untuk dipilih.")
+                      : undefined
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-brand-600 ring-1 ring-inset ring-brand-200 transition-colors hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-brand-400 dark:ring-brand-500/30 dark:hover:bg-brand-500/10"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  {t("Input Mahasiswa")}
+                </button>
+                <p className="text-xs text-gray-400">
+                  {showTodayOnly
+                    ? t("{count} sesi hari ini", { count: weekSchedule.length })
+                    : t("{count} sesi sisa minggu ini", { count: weekSchedule.length })}
+                </p>
+              </div>
             </div>
+            {extraNotice && (
+              <output className="mb-3 block rounded-lg bg-success-50 px-3 py-2 text-xs text-success-700 dark:bg-success-500/15 dark:text-success-400">
+                {extraNotice}
+              </output>
+            )}
             {weekSchedule.length === 0 ? (
               <p className="py-6 text-center text-sm text-gray-400">
                 {showTodayOnly
@@ -309,7 +499,8 @@ export function BimbinganTabs({
                       <th className="py-2 pr-4 font-medium">{t("Urutan")}</th>
                       <th className="py-2 pr-4 font-medium">{t("Topik")}</th>
                       <th className="py-2 pr-4 font-medium">{t("Bab")}</th>
-                      <th className="py-2 font-medium">{t("Riwayat")}</th>
+                      <th className="py-2 pr-4 font-medium">{t("Riwayat")}</th>
+                      <th className="py-2 font-medium">{t("Aksi")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -317,6 +508,8 @@ export function BimbinganTabs({
                       <tr
                         key={item.bookingId}
                         className={`border-b border-gray-100 last:border-0 dark:border-gray-800 ${
+                          item.cancelled ? "opacity-60" : ""
+                        } ${
                           item.date === todayKey
                             ? "bg-brand-50/60 dark:bg-brand-500/10"
                             : index % 2 === 1
@@ -352,15 +545,22 @@ export function BimbinganTabs({
                           </div>
                         </td>
                         <td className="whitespace-nowrap py-2.5 pr-4 text-gray-500">
-                          {item.quota != null
-                            ? t("Ke-{order} dari {quota}", { order: item.order, quota: item.quota })
-                            : t("Ke-{order}", { order: item.order })}
+                          {item.cancelled
+                            ? "-"
+                            : item.extra
+                              ? t("Tambahan")
+                              : item.quota != null
+                                ? t("Ke-{order} dari {quota}", {
+                                    order: item.order,
+                                    quota: item.quota,
+                                  })
+                                : t("Ke-{order}", { order: item.order })}
                         </td>
                         <td className="py-2.5 pr-4 text-gray-500">{item.topic || "-"}</td>
                         <td className="whitespace-nowrap py-2.5 pr-4 text-gray-500">
                           {item.chapter || "-"}
                         </td>
-                        <td className="whitespace-nowrap py-2.5">
+                        <td className="whitespace-nowrap py-2.5 pr-4">
                           <span
                             className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
                               item.progressSubmitted
@@ -370,6 +570,24 @@ export function BimbinganTabs({
                           >
                             {item.progressSubmitted ? t("Sudah") : t("Belum")}
                           </span>
+                        </td>
+                        <td className="whitespace-nowrap py-2.5">
+                          {item.cancelled ? (
+                            <span
+                              title={item.cancelledReason ?? undefined}
+                              className="rounded-full bg-error-50 px-2.5 py-1 text-xs font-semibold text-error-600 dark:bg-error-500/15 dark:text-error-400"
+                            >
+                              {t("Dibatalkan")}
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setCancelTarget(item)}
+                              className="rounded-lg px-2.5 py-1 text-xs font-semibold text-error-600 ring-1 ring-inset ring-error-200 transition-colors hover:bg-error-50 dark:text-error-400 dark:ring-error-500/30 dark:hover:bg-error-500/10"
+                            >
+                              {t("Batalkan")}
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -581,6 +799,206 @@ export function BimbinganTabs({
           </CardShell>
         </div>
       )}
+
+      <dialog
+        ref={extraDialogRef}
+        aria-labelledby="extra-booking-title"
+        onClose={closeExtra}
+        onCancel={(event) => {
+          if (adding) event.preventDefault();
+        }}
+        className="m-auto w-full max-w-md rounded-2xl border border-gray-200 bg-white p-0 text-left shadow-xl backdrop:bg-gray-900/50 backdrop:backdrop-blur-sm dark:border-gray-800 dark:bg-gray-900"
+      >
+        {extraOpen && (
+          <div className="p-6">
+            <h2
+              id="extra-booking-title"
+              className="text-base font-semibold text-gray-800 dark:text-white/90"
+            >
+              {t("Tambah mahasiswa ke sesi bimbingan")}
+            </h2>
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              {t(
+                "Untuk mahasiswa yang tertinggal saat kuota penuh. Mahasiswa mendapat 1 kursi tambahan di luar kuota, tanpa mengurangi kuota mahasiswa lain.",
+              )}
+            </p>
+
+            <label
+              htmlFor="extra-booking-slot"
+              className="mt-4 block text-sm font-medium text-gray-700 dark:text-gray-300"
+            >
+              {t("Pilih sesi")}
+            </label>
+            <select
+              id="extra-booking-slot"
+              value={slotKey}
+              onChange={(event) => setSlotKey(event.target.value)}
+              className="mt-1 h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+            >
+              {slots.map((slot) => (
+                <option key={slot.key} value={slot.key}>
+                  {formatDate(locale, slot.date)} · {slot.startTime} - {slot.endTime}
+                </option>
+              ))}
+            </select>
+
+            <label
+              htmlFor="extra-booking-nim"
+              className="mt-4 block text-sm font-medium text-gray-700 dark:text-gray-300"
+            >
+              {t("NIM mahasiswa")}
+            </label>
+            <div className="mt-1 flex gap-2">
+              <input
+                id="extra-booking-nim"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={30}
+                value={nim}
+                onChange={(event) => {
+                  setNim(event.target.value);
+                  setFound(null);
+                  setExtraError("");
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    void lookUp();
+                  }
+                }}
+                className="h-11 min-w-0 flex-1 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 dark:border-gray-700 dark:text-white/90"
+              />
+              <button
+                type="button"
+                onClick={lookUp}
+                disabled={lookingUp || !nim.trim()}
+                className="rounded-lg px-4 text-sm font-medium text-gray-700 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 disabled:opacity-50 dark:text-gray-300 dark:ring-gray-700 dark:hover:bg-white/5"
+              >
+                {lookingUp ? t("Mencari…") : t("Cari")}
+              </button>
+            </div>
+
+            {found && (
+              <div className="mt-3 rounded-xl bg-gray-50 p-3 dark:bg-white/5">
+                <p className="text-xs font-medium text-success-600 dark:text-success-400">
+                  {t("Mahasiswa ditemukan")}
+                </p>
+                <p className="mt-0.5 text-sm font-semibold text-gray-800 dark:text-white/90">
+                  {found.name || found.nim}
+                  {found.scheme && (
+                    <span className="ml-2 text-xs font-normal text-gray-500">
+                      {t(found.scheme)}
+                    </span>
+                  )}
+                </p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">{found.nim}</p>
+                <p className="mt-2 text-xs text-gray-600 dark:text-gray-300">
+                  {found.hasEmail
+                    ? t(
+                        "Mahasiswa akan menerima email dan punya waktu 24 jam untuk mengisi riwayat bimbingan. Jika belum diisi, sesi ini dibatalkan dan dianggap tidak ada bimbingan.",
+                      )
+                    : t(
+                        "Mahasiswa ini belum punya email terdaftar, jadi pemberitahuan tidak bisa dikirim.",
+                      )}
+                </p>
+              </div>
+            )}
+
+            {extraError && (
+              <p className="mt-3 text-sm text-error-600 dark:text-error-400" role="alert">
+                {extraError}
+              </p>
+            )}
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={closeExtra}
+                disabled={adding}
+                className="rounded-lg px-4 py-2 text-sm font-medium text-gray-600 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 disabled:opacity-50 dark:text-gray-300 dark:ring-gray-700 dark:hover:bg-white/5"
+              >
+                {t("Kembali")}
+              </button>
+              <button
+                type="button"
+                onClick={addExtra}
+                disabled={adding || !found || !slotKey}
+                className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+              >
+                {adding ? t("Menambahkan…") : t("Tambahkan")}
+              </button>
+            </div>
+          </div>
+        )}
+      </dialog>
+
+      <dialog
+        ref={cancelDialogRef}
+        aria-labelledby="cancel-booking-title"
+        onClose={closeCancel}
+        onCancel={(event) => {
+          if (cancelling) event.preventDefault();
+        }}
+        className="m-auto w-full max-w-md rounded-2xl border border-gray-200 bg-white p-0 text-left shadow-xl backdrop:bg-gray-900/50 backdrop:backdrop-blur-sm dark:border-gray-800 dark:bg-gray-900"
+      >
+        {cancelTarget && (
+          <div className="p-6">
+            <h2
+              id="cancel-booking-title"
+              className="text-base font-semibold text-gray-800 dark:text-white/90"
+            >
+              {t("Batalkan bimbingan {name}?", { name: cancelTarget.studentName })}
+            </h2>
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              {formatDate(locale, cancelTarget.date)} · {cancelTarget.startTime} -{" "}
+              {cancelTarget.endTime}
+            </p>
+            <p className="mt-3 text-sm text-gray-600 dark:text-gray-300">
+              {t(
+                "Sesi ini tidak akan dihitung sebagai bimbingan untuk mahasiswa. Riwayat yang sudah diisi tetap tersimpan, dan tanggal ini tidak bisa dipesan ulang oleh mahasiswa.",
+              )}
+            </p>
+            <label
+              htmlFor="cancel-booking-reason"
+              className="mt-4 block text-sm font-medium text-gray-700 dark:text-gray-300"
+            >
+              {t("Alasan (opsional, terlihat oleh mahasiswa)")}
+            </label>
+            <textarea
+              id="cancel-booking-reason"
+              rows={2}
+              maxLength={200}
+              value={cancelReason}
+              onChange={(event) => setCancelReason(event.target.value)}
+              placeholder={t("Contoh: tidak bisa hadir karena sakit")}
+              className="mt-1 w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-sm text-gray-800 dark:border-gray-700 dark:text-white/90"
+            />
+            {cancelError && (
+              <p className="mt-2 text-sm text-error-600 dark:text-error-400" role="alert">
+                {cancelError}
+              </p>
+            )}
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={closeCancel}
+                disabled={cancelling}
+                className="rounded-lg px-4 py-2 text-sm font-medium text-gray-600 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 disabled:opacity-50 dark:text-gray-300 dark:ring-gray-700 dark:hover:bg-white/5"
+              >
+                {t("Kembali")}
+              </button>
+              <button
+                type="button"
+                onClick={confirmCancel}
+                disabled={cancelling}
+                className="rounded-lg bg-error-500 px-4 py-2 text-sm font-medium text-white hover:bg-error-600 disabled:opacity-50"
+              >
+                {cancelling ? t("Membatalkan…") : t("Ya, batalkan")}
+              </button>
+            </div>
+          </div>
+        )}
+      </dialog>
     </div>
   );
 }
