@@ -359,6 +359,33 @@ export class ThesisNotificationMailer {
     );
   }
 
+  /** The dosen added this student to a session by hand (outside its quota):
+   * they have 24 hours to fill the riwayat or the date counts as no bimbingan. */
+  async notifyStudentExtraBooking(params: {
+    to: string;
+    studentName: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    location: string | null;
+    until: Date;
+    locale?: string | null;
+  }): Promise<void> {
+    await this.sendStudentEmail(
+      { to: params.to },
+      studentEmailCopy.extraBooking(normalizeLocale(params.locale), {
+        name: params.studentName,
+        date: params.date,
+        start: params.startTime,
+        end: params.endTime,
+        location: params.location,
+        until: params.until,
+        url: dashboardUrl('/dashboard-mahasiswa/riwayat'),
+      }),
+      'extra-booking notification',
+    );
+  }
+
   async notifyStudentLateFillGranted(params: {
     to: string;
     studentName: string;

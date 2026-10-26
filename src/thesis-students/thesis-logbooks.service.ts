@@ -122,6 +122,8 @@ export class ThesisLogbooksService {
       where: { id: thesisStudentId },
       include: {
         progressEntries: {
+          // A session the dosen cancelled is not part of the control card.
+          where: { cancelledAt: null },
           orderBy: { date: 'asc' },
           include: { documents: { select: { category: true } } },
         },
@@ -189,7 +191,7 @@ export class ThesisLogbooksService {
       throw new NotFoundException('Mahasiswa bimbingan tidak ditemukan.');
     const [entries, logbooks] = await Promise.all([
       this.prisma.thesisProgress.findMany({
-        where: { thesisStudentId: student.id },
+        where: { thesisStudentId: student.id, cancelledAt: null },
         select: { notes: true },
       }),
       this.prisma.thesisLogbook.findMany({

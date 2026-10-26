@@ -308,7 +308,7 @@ export class ThesisStudentsService {
         email: { not: null },
         notifyReminderEnabled: true,
         status: 'Berjalan',
-        progressEntries: { none: {} },
+        progressEntries: { none: { cancelledAt: null } },
         OR: [
           { lastNoActivityReminderAt: null },
           { lastNoActivityReminderAt: { lte: reminderCutoff } },
@@ -489,6 +489,11 @@ export class ThesisStudentsService {
     if (booking.thesisStudent.status === FINISHED_STATUS) {
       throw new BadRequestException(
         'Bimbingan mahasiswa ini sudah selesai, jadi kelonggaran tidak bisa diberikan.',
+      );
+    }
+    if (booking.cancelledAt) {
+      throw new BadRequestException(
+        'Sesi ini dibatalkan oleh dosen, jadi tidak perlu kelonggaran.',
       );
     }
     if (!booking.noShowAt) {
@@ -1098,7 +1103,8 @@ export class ThesisStudentsService {
   async getMyInsight(student: { id: string; createdAt: Date }) {
     const [entries, documents] = await Promise.all([
       this.prisma.thesisProgress.findMany({
-        where: { thesisStudentId: student.id },
+        // A session the dosen cancelled does not count as a bimbingan.
+        where: { thesisStudentId: student.id, cancelledAt: null },
         orderBy: { date: 'desc' },
       }),
       this.prisma.thesisDocument.findMany({
@@ -1696,7 +1702,10 @@ export class ThesisStudentsService {
     const [students, allProgress, allDocuments, allChecks, approvedLetters] =
       await Promise.all([
         this.prisma.thesisStudent.findMany({ orderBy: { order: 'asc' } }),
-        this.prisma.thesisProgress.findMany({ orderBy: { date: 'desc' } }),
+        this.prisma.thesisProgress.findMany({
+          where: { cancelledAt: null },
+          orderBy: { date: 'desc' },
+        }),
         this.prisma.thesisDocument.findMany(),
         this.prisma.plagiarismCheckRequest.findMany({
           select: { thesisStudentId: true, status: true },
@@ -2213,6 +2222,9 @@ export class ThesisStudentsService {
       thesisStudentId: string;
       scheduleActivityId: string;
       createdAt: Date;
+      cancelledAt: Date | null;
+      cancelledReason: string | null;
+      addedByDosenAt: Date | null;
       thesisStudent: {
         name: string | null;
         nim: string;
@@ -2258,6 +2270,8 @@ export class ThesisStudentsService {
     const orderByBookingId = new Map<string, number>();
     const slotGroups = new Map<string, typeof bookings>();
     for (const booking of bookings) {
+      // A cancelled session gives up its place in the order.
+      if (booking.cancelledAt) continue;
       const key = `${booking.scheduleActivityId}_${booking.date.getTime()}`;
       const list = slotGroups.get(key) ?? [];
       list.push(booking);
@@ -2289,6 +2303,7 @@ export class ThesisStudentsService {
           : undefined;
         return {
           bookingId: booking.id,
+          activityId: booking.scheduleActivityId,
           studentId: booking.thesisStudentId,
           date: booking.date.toISOString().slice(0, 10),
           startTime: exception?.startTime ?? activity.startTime,
@@ -2299,6 +2314,9 @@ export class ThesisStudentsService {
           chapter: chapterDocument?.category ?? null,
           progressSubmitted: Boolean(sessionProgress),
           order: orderByBookingId.get(booking.id) ?? 1,
+          cancelled: Boolean(booking.cancelledAt),
+          extra: Boolean(booking.addedByDosenAt),
+          cancelledReason: booking.cancelledReason,
           quota: exception?.quota ?? activity.quota,
         };
       })
@@ -2454,7 +2472,10 @@ export class ThesisStudentsService {
     const [students, allProgress, allDocuments, weekBookings, recentBookings] =
       await Promise.all([
         this.prisma.thesisStudent.findMany({ orderBy: { order: 'asc' } }),
-        this.prisma.thesisProgress.findMany({ orderBy: { date: 'desc' } }),
+        this.prisma.thesisProgress.findMany({
+          where: { cancelledAt: null },
+          orderBy: { date: 'desc' },
+        }),
         this.prisma.thesisDocument.findMany({ orderBy: { createdAt: 'desc' } }),
         this.prisma.scheduleBooking.findMany({
           where: { date: { gte: todayMidnight, lt: weekEnd } },

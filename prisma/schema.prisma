@@ -598,6 +598,10 @@ model ThesisProgress {
   // out for this entry, so the daily sweep sends it exactly once instead of
   // re-firing every day the entry stays unreviewed.
   dosenReminderSentAt DateTime?
+  // Set when the dosen cancelled the booked session this entry belongs to. The
+  // entry (notes, file, documents) is kept, but it no longer counts as a
+  // bimbingan session for the student.
+  cancelledAt         DateTime?
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
@@ -765,6 +769,20 @@ model ScheduleBooking {
   // the host booking being cancelled) without that ever invalidating this
   // booking.
   originInviteId         String?   @unique
+  // Set when the dosen cancelled this session on the student's behalf (e.g. the
+  // student cannot attend). noShowAt is set at the same moment, so the booking
+  // is treated as inactive everywhere the auto-cancel already is (quota,
+  // reminders, the student's active schedule); cancelledAt is what tells the
+  // two apart, and it also rules out a late-fill grant.
+  cancelledAt            DateTime?
+  cancelledReason        String?
+  // Set when the dosen added this student to a session by hand (typically a
+  // student who missed out because the quota was full). Such a booking sits
+  // outside the slot's quota — it neither needs a free seat nor takes one from
+  // anyone else — and the student has until extraFillUntil (24h from adding)
+  // to fill the riwayat; otherwise the usual no-show sweep voids it.
+  addedByDosenAt         DateTime?
+  extraFillUntil         DateTime?
   createdAt              DateTime  @default(now())
 
   scheduleActivity ScheduleActivity        @relation(fields: [scheduleActivityId], references: [id], onDelete: Cascade)

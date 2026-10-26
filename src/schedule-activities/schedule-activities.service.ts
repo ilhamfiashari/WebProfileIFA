@@ -243,10 +243,15 @@ export class ScheduleActivitiesService {
       if (exception?.cancelled) continue; // admin already cancelled this occurrence
 
       const startTime = effectiveStartTime(activity, exception);
-      const deadline = new Date(
-        occurrenceStartInstant(booking.date, startTime).getTime() -
-          NO_SHOW_DEADLINE_HOURS * HOUR_MS,
-      );
+      // A student the dosen added by hand gets a fixed window to fill the
+      // riwayat (24h from being added) instead of the usual cut-off before
+      // the session — otherwise a same-day add would be voided at once.
+      const deadline = booking.extraFillUntil
+        ? booking.extraFillUntil
+        : new Date(
+            occurrenceStartInstant(booking.date, startTime).getTime() -
+              NO_SHOW_DEADLINE_HOURS * HOUR_MS,
+          );
       if (now < deadline) continue;
 
       const progress = await this.prisma.thesisProgress.findUnique({
@@ -592,7 +597,11 @@ export class ScheduleActivitiesService {
     const quota = effectiveQuota(activity, exception);
     if (quota !== null) {
       const bookedCount = activity.bookings.filter(
-        (booking) => dateKey(booking.date) === dayKeyStr && !booking.noShowAt,
+        (booking) =>
+          dateKey(booking.date) === dayKeyStr &&
+          !booking.noShowAt &&
+          // A student the dosen added by hand sits outside the quota.
+          !booking.addedByDosenAt,
       ).length;
       if (bookedCount >= quota) {
         throw new BadRequestException('Kuota sudah penuh');
@@ -629,6 +638,224 @@ export class ScheduleActivitiesService {
       where: { id: bookingId, scheduleActivityId: activityId },
     });
     return { success: true };
+  }
+
+  /**
+   * The dosen cancels one student's booked session. The booking is kept (so the
+   * same date can't simply be re-booked) and marked inactive via noShowAt, which
+   * every quota/reminder/active-schedule check already honours; cancelledAt marks
+   * it as a dosen cancellation. A riwayat the student already filled for that
+   * date stays on file but is flagged, so it no longer counts as a bimbingan.
+   */
+  async cancelBookingByDosen(
+    activityId: string,
+    bookingId: string,
+    reason?: string,
+  ) {
+    const booking = await this.prisma.scheduleBooking.findFirst({
+      where: { id: bookingId, scheduleActivityId: activityId },
+      include: { scheduleActivity: true },
+    });
+    if (!booking) {
+      throw new NotFoundException(`Booking "${bookingId}" not found`);
+    }
+    if (booking.scheduleActivity.category !== 'Bimbingan') {
+      throw new BadRequestException(
+        'Hanya jadwal bimbingan yang bisa dibatalkan dari sini.',
+      );
+    }
+    if (booking.noShowAt) {
+      throw new BadRequestException(
+        'Jadwal ini sudah dibatalkan, jadi tidak perlu dibatalkan lagi.',
+      );
+    }
+
+    const now = new Date();
+    const cleanReason = reason?.trim() || null;
+    const [claimed] = await this.prisma.$transaction([
+      // Guarded on noShowAt so two quick clicks cancel exactly once.
+      this.prisma.scheduleBooking.updateMany({
+        where: { id: bookingId, noShowAt: null },
+        data: {
+          noShowAt: now,
+          cancelledAt: now,
+          cancelledReason: cleanReason,
+        },
+      }),
+      this.prisma.thesisProgress.updateMany({
+        where: {
+          thesisStudentId: booking.thesisStudentId,
+          date: booking.date,
+          cancelledAt: null,
+        },
+        data: { cancelledAt: now },
+      }),
+    ]);
+    if (claimed.count === 0) {
+      throw new BadRequestException(
+        'Jadwal ini sudah dibatalkan, jadi tidak perlu dibatalkan lagi.',
+      );
+    }
+    return { success: true, cancelledAt: now.toISOString() };
+  }
+
+  /** Resolves a NIM to the student a dosen is about to add to a session. */
+  async lookupStudentByNim(nim: string) {
+    const cleanNim = nim?.trim();
+    if (!cleanNim) {
+      throw new BadRequestException('NIM wajib diisi.');
+    }
+    const student = await this.prisma.thesisStudent.findUnique({
+      where: { nim: cleanNim },
+    });
+    if (!student) {
+      throw new NotFoundException(
+        'Mahasiswa dengan NIM tersebut tidak ditemukan.',
+      );
+    }
+    return {
+      id: student.id,
+      nim: student.nim,
+      name: student.name,
+      scheme: student.scheme,
+      status: student.status,
+      hasEmail: Boolean(student.email),
+    };
+  }
+
+  /**
+   * Adds one student to a Bimbingan session by hand — for someone left behind
+   * because the slot's quota was full. The seat is extra: it needs no free
+   * quota and takes none from anyone else. The student is emailed and has 24
+   * hours to fill the riwayat; if they don't, the regular no-show sweep voids
+   * the booking, so the date counts as no bimbingan.
+   */
+  async addExtraBooking(activityId: string, date: string, nim: string) {
+    const activity = await this.findOneAny(activityId);
+    if (activity.category !== 'Bimbingan') {
+      throw new BadRequestException(
+        'Mahasiswa hanya bisa ditambahkan ke jadwal Bimbingan.',
+      );
+    }
+    const day = dateAtUtcMidnight(date);
+    if (day < dateAtUtcMidnight(new Date())) {
+      throw new BadRequestException(
+        'Tidak bisa menambahkan mahasiswa ke tanggal yang sudah lewat.',
+      );
+    }
+    const dayKeyStr = dateKey(day);
+    const anchor = dateAtUtcMidnight(activity.startDate);
+    const weeksFromStart = Math.round(
+      (day.getTime() - anchor.getTime()) / (7 * DAY_MS),
+    );
+    const isOccurrence =
+      isoDayOfWeek(day) === activity.dayOfWeek &&
+      weeksFromStart >= 0 &&
+      weeksFromStart < activity.recurrenceWeeks &&
+      Math.abs(
+        day.getTime() - (anchor.getTime() + weeksFromStart * 7 * DAY_MS),
+      ) <
+        7 * DAY_MS;
+    if (!isOccurrence) {
+      throw new BadRequestException(
+        'Tanggal ini bukan jadwal sesi bimbingan tersebut.',
+      );
+    }
+    const exception = activity.exceptions.find(
+      (item) => dateKey(item.date) === dayKeyStr,
+    );
+    if (exception?.cancelled) {
+      throw new BadRequestException('Tanggal ini sedang dibatalkan');
+    }
+
+    const student = await this.prisma.thesisStudent.findUnique({
+      where: { nim: nim.trim() },
+    });
+    if (!student) {
+      throw new NotFoundException(
+        'Mahasiswa dengan NIM tersebut tidak ditemukan.',
+      );
+    }
+    if (student.status === FINISHED_STATUS) {
+      throw new BadRequestException(
+        'Bimbingan mahasiswa ini sudah selesai, jadi tidak bisa ditambahkan ke jadwal.',
+      );
+    }
+
+    const now = new Date();
+    const fillUntil = new Date(now.getTime() + 24 * HOUR_MS);
+    const existing = await this.prisma.scheduleBooking.findUnique({
+      where: {
+        scheduleActivityId_date_thesisStudentId: {
+          scheduleActivityId: activityId,
+          date: day,
+          thesisStudentId: student.id,
+        },
+      },
+    });
+    const extraFields = {
+      addedByDosenAt: now,
+      extraFillUntil: fillUntil,
+      // The "fill your riwayat" nudge would only repeat the email below.
+      unfilledReminderSentAt: now,
+    };
+    let booking: { id: string };
+    if (existing && !existing.noShowAt) {
+      throw new BadRequestException(
+        'Mahasiswa ini sudah terdaftar pada tanggal ini',
+      );
+    }
+    if (existing) {
+      // Left behind by an earlier cancel (auto or by the dosen): bring that
+      // same booking back rather than fighting its unique key.
+      booking = await this.prisma.scheduleBooking.update({
+        where: { id: existing.id },
+        data: {
+          ...extraFields,
+          noShowAt: null,
+          cancelledAt: null,
+          cancelledReason: null,
+        },
+        include: { thesisStudent: true },
+      });
+      await this.prisma.thesisProgress.updateMany({
+        where: { thesisStudentId: student.id, date: day },
+        data: { cancelledAt: null },
+      });
+    } else {
+      booking = await this.prisma.scheduleBooking.create({
+        data: {
+          scheduleActivityId: activityId,
+          date: day,
+          thesisStudentId: student.id,
+          ...extraFields,
+        },
+        include: { thesisStudent: true },
+      });
+    }
+
+    let emailed = false;
+    if (student.email) {
+      emailed = true;
+      void this.mailer
+        .notifyStudentExtraBooking({
+          to: student.email,
+          locale: student.locale,
+          studentName: student.name || student.nim,
+          date: dayKeyStr,
+          startTime: effectiveStartTime(activity, exception),
+          endTime: exception?.endTime ?? activity.endTime,
+          location: exception?.location ?? activity.location,
+          until: fillUntil,
+        })
+        .catch(() => {});
+    }
+    return {
+      bookingId: booking.id,
+      studentName: student.name || student.nim,
+      fillUntil: fillUntil.toISOString(),
+      emailed,
+    };
   }
 
   /** A student whose bimbingan the dosen has closed ("Selesai") can no
@@ -740,6 +967,8 @@ export class ScheduleActivitiesService {
         thesisStudentId: student.id,
         date: { gte: weekStart, lt: weekEnd },
         scheduleActivity: { category: 'Bimbingan' },
+        // A session the dosen added doesn't use up the student's own picks.
+        addedByDosenAt: null,
       },
     });
     if (weeklyCount >= SELF_BOOK_WEEKLY_LIMIT) {
@@ -1049,6 +1278,8 @@ export class ScheduleActivitiesService {
             scheduleActivityId: activity.id,
             date: booking.date,
             createdAt: { lt: booking.createdAt },
+            // A session the dosen cancelled gives up its place in the order.
+            cancelledAt: null,
           },
         });
 
@@ -1085,6 +1316,12 @@ export class ScheduleActivitiesService {
           location: exception?.location ?? activity.location,
           className: exception?.className ?? activity.className,
           noShowAt: booking.noShowAt ? booking.noShowAt.toISOString() : null,
+          // Set when the dosen cancelled this session (vs. the automatic
+          // no-riwayat cancel above); the reason is shown beside it.
+          cancelledAt: booking.cancelledAt
+            ? booking.cancelledAt.toISOString()
+            : null,
+          cancelledReason: booking.cancelledReason,
           // Set once the dosen has granted the one-time 24-hour late-fill for
           // this (auto-cancelled) booking; the student's riwayat form opens
           // that date until then.
@@ -1287,7 +1524,7 @@ export class ScheduleActivitiesService {
     );
     const bookedCountByDate = new Map<string, number>();
     for (const booking of activity.bookings) {
-      if (booking.noShowAt) continue;
+      if (booking.noShowAt || booking.addedByDosenAt) continue;
       const key = dateKey(booking.date);
       bookedCountByDate.set(key, (bookedCountByDate.get(key) ?? 0) + 1);
     }

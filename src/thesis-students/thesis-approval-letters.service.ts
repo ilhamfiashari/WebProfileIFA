@@ -138,7 +138,9 @@ export class ThesisApprovalLettersService {
   private async findEligibleStudent(email: string, type: ApprovalLetterType) {
     const student = await this.prisma.thesisStudent.findUnique({
       where: { email: email.trim().toLowerCase() },
-      include: { progressEntries: { select: { id: true } } },
+      include: {
+        progressEntries: { where: { cancelledAt: null }, select: { id: true } },
+      },
     });
     if (!student)
       throw new NotFoundException('Mahasiswa bimbingan tidak ditemukan.');
@@ -189,7 +191,9 @@ export class ThesisApprovalLettersService {
   async mine(email: string) {
     const student = await this.prisma.thesisStudent.findUnique({
       where: { email: email.trim().toLowerCase() },
-      include: { progressEntries: { select: { id: true } } },
+      include: {
+        progressEntries: { where: { cancelledAt: null }, select: { id: true } },
+      },
     });
     if (!student)
       throw new NotFoundException('Mahasiswa bimbingan tidak ditemukan.');

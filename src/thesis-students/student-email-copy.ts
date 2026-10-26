@@ -774,6 +774,69 @@ export const studentEmailCopy = {
         };
   },
 
+  extraBooking(
+    locale: Locale,
+    p: {
+      name: string;
+      date: string;
+      start: string;
+      end: string;
+      location: string | null;
+      until: Date;
+      url: Url;
+    },
+  ): EmailSpec {
+    const day = formatDayLabel(p.date, locale);
+    const until = formatDateTimeWib(p.until, locale);
+    return locale === 'en'
+      ? {
+          subject: 'Your supervisor added you to a supervision session',
+          heading: 'You were added to a supervision session',
+          greeting: `Hello ${p.name},`,
+          paragraphs: [
+            'Your supervisor added you to the supervision session below, on top of the regular quota. Please fill in your **Supervision History** for it.',
+          ],
+          details: [
+            ['Date', day],
+            ['Time', `${p.start}-${p.end}`],
+            ...(p.location
+              ? ([['Room', p.location]] as [string, string][])
+              : []),
+            ['Deadline to fill in', `${until} WIB (24 hours from now)`],
+          ],
+          closing: [
+            "If the Supervision History isn't filled in by the deadline, this session is cancelled and counts as a session that didn't take place.",
+          ],
+          cta: p.url
+            ? { label: 'Fill in Supervision History', url: p.url }
+            : undefined,
+          textLink: p.url ? `Fill it in here: ${p.url}` : undefined,
+        }
+      : {
+          subject: 'Dosen menambahkan kamu ke sesi bimbingan',
+          heading: 'Kamu ditambahkan ke sesi bimbingan',
+          greeting: `Halo ${p.name},`,
+          paragraphs: [
+            'Dosen pembimbing menambahkan kamu ke sesi bimbingan berikut, di luar kuota biasa. Silakan isi **Riwayat Bimbingan** untuk sesi ini.',
+          ],
+          details: [
+            ['Hari/Tanggal', day],
+            ['Waktu', `${p.start}-${p.end}`],
+            ...(p.location
+              ? ([['Ruangan', p.location]] as [string, string][])
+              : []),
+            ['Batas pengisian', `${until} WIB (24 jam dari sekarang)`],
+          ],
+          closing: [
+            'Jika riwayat bimbingan belum diisi sampai batas waktu itu, sesi ini dibatalkan dan dianggap tidak ada bimbingan.',
+          ],
+          cta: p.url
+            ? { label: 'Isi Riwayat Bimbingan', url: p.url }
+            : undefined,
+          textLink: p.url ? `Isi riwayat di sini: ${p.url}` : undefined,
+        };
+  },
+
   lateFillGranted(
     locale: Locale,
     p: {

@@ -16,6 +16,8 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { assertXlsxArchive } from '../common/upload-safety';
+import { AddExtraBookingDto } from './dto/add-extra-booking.dto';
+import { CancelScheduleBookingDto } from './dto/cancel-schedule-booking.dto';
 import { CreateScheduleActivityDto } from './dto/create-schedule-activity.dto';
 import { CreateScheduleBookingDto } from './dto/create-schedule-booking.dto';
 import { CreateScheduleExceptionDto } from './dto/create-schedule-exception.dto';
@@ -65,6 +67,13 @@ export class ScheduleActivitiesController {
   @Get('admin/notifications/missing-quota')
   getMissingQuotaAlerts() {
     return this.service.getMissingQuotaAlerts();
+  }
+
+  // Admin: resolves a NIM to the student's name before adding them to a session.
+  @UseGuards(JwtAuthGuard)
+  @Get('admin/student-lookup')
+  lookupStudentByNim(@Query('nim') nim: string) {
+    return this.service.lookupStudentByNim(nim);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -122,6 +131,26 @@ export class ScheduleActivitiesController {
   @Post(':id/bookings')
   addBooking(@Param('id') id: string, @Body() dto: CreateScheduleBookingDto) {
     return this.service.addBooking(id, dto);
+  }
+
+  // Adds one student to a session outside its quota (a student left behind
+  // by a full slot), and emails them to fill the riwayat within 24 hours.
+  @UseGuards(JwtAuthGuard)
+  @Post(':id/bookings/extra')
+  addExtraBooking(@Param('id') id: string, @Body() dto: AddExtraBookingDto) {
+    return this.service.addExtraBooking(id, dto.date, dto.nim);
+  }
+
+  // The dosen cancels one student's session (e.g. they cannot attend). The
+  // booking is kept, marked cancelled, and no longer counts as a bimbingan.
+  @UseGuards(JwtAuthGuard)
+  @Patch(':id/bookings/:bookingId/cancel')
+  cancelBooking(
+    @Param('id') id: string,
+    @Param('bookingId') bookingId: string,
+    @Body() dto: CancelScheduleBookingDto,
+  ) {
+    return this.service.cancelBookingByDosen(id, bookingId, dto.reason);
   }
 
   @UseGuards(JwtAuthGuard)

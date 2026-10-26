@@ -1401,14 +1401,17 @@ describe('ThesisStudentsService', () => {
     });
 
     it('excludes students who already have at least one progress entry', async () => {
-      // The `progressEntries: { none: {} }` filter is what does this in
-      // real Prisma — this test locks in that the query is actually built
+      // The `progressEntries: { none: { cancelledAt: null } }` filter is what
+      // does this in real Prisma (an entry from a session the dosen cancelled
+      // doesn't count) — this test locks in that the query is actually built
       // with that filter, since a mocked findMany can't enforce it itself.
       await service.checkAndSendNoActivityReminders();
 
       expect(prisma.thesisStudent.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ progressEntries: { none: {} } }),
+          where: expect.objectContaining({
+            progressEntries: { none: { cancelledAt: null } },
+          }),
         }),
       );
     });
