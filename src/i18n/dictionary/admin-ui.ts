@@ -347,6 +347,9 @@ export const ADMIN_UI_EN: Record<string, string> = {
   Jadwal: "Schedule",
   "Jadwal Bimbingan Minggu Ini": "This Week's Supervision Schedule",
   "Aksi": "Action",
+  "Lihat {count} mahasiswa: {stage}": "View {count} students: {stage}",
+  "Filter tahap": "Filter by stage",
+  "Semua Tahap": "All Stages",
   "Input Mahasiswa": "Add Student",
   "Tambah mahasiswa ke sesi bimbingan": "Add a student to a supervision session",
   "Untuk mahasiswa yang tertinggal saat kuota penuh. Mahasiswa mendapat 1 kursi tambahan di luar kuota, tanpa mengurangi kuota mahasiswa lain.":

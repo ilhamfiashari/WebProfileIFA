@@ -80,7 +80,21 @@ function statusBadgeColor(status: string) {
   return "primary" as const;
 }
 
-export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithProgress[] }) {
+// Same order as the backend's STAGE_ORDER; the dashboard's stage bars link here with ?tahap=.
+const STAGES = [
+  "Belum Mulai Bimbingan",
+  "Sedang Bimbingan",
+  "Siap Seminar Proposal",
+  "Siap Sidang Akhir",
+] as const;
+
+export function ThesisStudentsTable({
+  items,
+  initialStage,
+}: {
+  items: AdminThesisStudentWithProgress[];
+  initialStage?: string;
+}) {
   const t = useT();
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -95,12 +109,17 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
   const [schemeFilter, setSchemeFilter] = useState<
     "all" | "Reguler" | "Capstone" | "Teknologi Tepat Guna"
   >("all");
+  const [stageFilter, setStageFilter] = useState<string>(
+    (STAGES as readonly string[]).includes(initialStage ?? "") ? (initialStage as string) : "all",
+  );
   const schemeFiltered = useMemo(
     () =>
-      schemeFilter === "all"
-        ? items
-        : items.filter((item) => (item.scheme || "Reguler") === schemeFilter),
-    [items, schemeFilter],
+      items.filter(
+        (item) =>
+          (schemeFilter === "all" || (item.scheme || "Reguler") === schemeFilter) &&
+          (stageFilter === "all" || item.stageLabel === stageFilter),
+      ),
+    [items, schemeFilter, stageFilter],
   );
   const table = useAdminTable({
     items: schemeFiltered,
@@ -306,21 +325,36 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
           sortOptions={SORTS}
           placeholder={t("Cari NIM, nama, atau judul TA...")}
           extraFilter={
-            <select
-              value={schemeFilter}
-              onChange={(event) =>
-                setSchemeFilter(
-                  event.target.value as "all" | "Reguler" | "Capstone" | "Teknologi Tepat Guna",
-                )
-              }
-              aria-label={t("Filter skema")}
-              className="h-10 min-w-44 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-700 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
-            >
-              <option value="all">{t("Semua Skema")}</option>
-              <option value="Reguler">{t("Reguler")}</option>
-              <option value="Capstone">{t("Capstone")}</option>
-              <option value="Teknologi Tepat Guna">{t("Teknologi Tepat Guna")}</option>
-            </select>
+            <>
+              <select
+                value={stageFilter}
+                onChange={(event) => setStageFilter(event.target.value)}
+                aria-label={t("Filter tahap")}
+                className="h-10 min-w-44 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-700 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+              >
+                <option value="all">{t("Semua Tahap")}</option>
+                {STAGES.map((stage) => (
+                  <option key={stage} value={stage}>
+                    {t(stage)}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={schemeFilter}
+                onChange={(event) =>
+                  setSchemeFilter(
+                    event.target.value as "all" | "Reguler" | "Capstone" | "Teknologi Tepat Guna",
+                  )
+                }
+                aria-label={t("Filter skema")}
+                className="h-10 min-w-44 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-700 outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+              >
+                <option value="all">{t("Semua Skema")}</option>
+                <option value="Reguler">{t("Reguler")}</option>
+                <option value="Capstone">{t("Capstone")}</option>
+                <option value="Teknologi Tepat Guna">{t("Teknologi Tepat Guna")}</option>
+              </select>
+            </>
           }
         />
         <div className="overflow-x-auto">
@@ -383,6 +417,7 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
                       {item.phase || t("Belum ada dokumen")} ·{" "}
                       {t("{count}x bimbingan", { count: item.bimbinganCount })}
                     </p>
+                    <p className="mt-0.5 text-[11px] text-gray-400">{t(item.stageLabel)}</p>
                     <StudentProgressBar
                       percent={item.percent}
                       sessions={item.bimbinganCount}

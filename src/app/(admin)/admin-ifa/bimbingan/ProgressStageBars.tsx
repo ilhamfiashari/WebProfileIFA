@@ -14,10 +14,32 @@ const STAGE_BAR_CLASS = [
 ];
 
 import { getT } from "@/i18n/server";
+import Link from "next/link";
 
 export async function ProgressStageBars({ data }: { data: StageCount[] }) {
   const { t } = await getT();
   const total = data.reduce((sum, item) => sum + item.count, 0);
+
+  const row = (item: StageCount, percent: number, index: number, clickable: boolean) => (
+    <>
+      <div className="mb-1.5 flex items-center justify-between gap-2 text-sm">
+        <span
+          className={`text-gray-700 dark:text-gray-300 ${clickable ? "group-hover:text-brand-600 dark:group-hover:text-brand-400" : ""}`}
+        >
+          {t(item.stage)}
+        </span>
+        <span className="shrink-0 text-gray-500 dark:text-gray-400">
+          {item.count} ({percent}%){clickable ? " →" : ""}
+        </span>
+      </div>
+      <div className="h-2.5 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-white/5">
+        <div
+          className={`h-full rounded-full ${STAGE_BAR_CLASS[index % STAGE_BAR_CLASS.length]}`}
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+    </>
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -30,18 +52,21 @@ export async function ProgressStageBars({ data }: { data: StageCount[] }) {
           const percent = total > 0 ? Math.round((item.count / total) * 1000) / 10 : 0;
           return (
             <li key={item.stage}>
-              <div className="mb-1.5 flex items-center justify-between gap-2 text-sm">
-                <span className="text-gray-700 dark:text-gray-300">{t(item.stage)}</span>
-                <span className="shrink-0 text-gray-500 dark:text-gray-400">
-                  {item.count} ({percent}%)
-                </span>
-              </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-white/5">
-                <div
-                  className={`h-full rounded-full ${STAGE_BAR_CLASS[index % STAGE_BAR_CLASS.length]}`}
-                  style={{ width: `${percent}%` }}
-                />
-              </div>
+              {/* A stage with students opens the student list filtered to it. */}
+              {item.count > 0 ? (
+                <Link
+                  href={`/admin-ifa/bimbingan/mahasiswa?tahap=${encodeURIComponent(item.stage)}`}
+                  className="group -mx-2 block rounded-lg px-2 py-1 transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 dark:hover:bg-white/5"
+                  aria-label={t("Lihat {count} mahasiswa: {stage}", {
+                    count: item.count,
+                    stage: t(item.stage),
+                  })}
+                >
+                  {row(item, percent, index, true)}
+                </Link>
+              ) : (
+                <div className="-mx-2 px-2 py-1">{row(item, percent, index, false)}</div>
+              )}
             </li>
           );
         })}

@@ -53,7 +53,12 @@ function StatChip({
   );
 }
 
-export default async function AdminBimbinganMahasiswaPage() {
+export default async function AdminBimbinganMahasiswaPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tahap?: string }>;
+}) {
+  const { tahap } = await searchParams;
   const { t } = await getT();
   const token = await getAdminToken();
   if (!token) redirect("/login-admin-ifa");
@@ -141,7 +146,7 @@ export default async function AdminBimbinganMahasiswaPage() {
         />
       </div>
 
-      <ThesisStudentsTable items={items} />
+      <ThesisStudentsTable items={items} initialStage={tahap} />
     </div>
   );
 }
