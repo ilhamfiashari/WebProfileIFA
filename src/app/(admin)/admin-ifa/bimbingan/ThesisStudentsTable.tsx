@@ -18,6 +18,7 @@ import {
   AdminTableToolbar,
   useAdminTable,
 } from "../_shared/AdminTableTools";
+import { StudentProgressBar } from "./StudentProgressBar";
 
 type ImportSummary = {
   created: number;
@@ -382,12 +383,11 @@ export function ThesisStudentsTable({ items }: { items: AdminThesisStudentWithPr
                       {item.phase || t("Belum ada dokumen")} ·{" "}
                       {t("{count}x bimbingan", { count: item.bimbinganCount })}
                     </p>
-                    <div className="mt-1.5 h-1.5 w-32 overflow-hidden rounded-full bg-gray-100 dark:bg-white/5">
-                      <div
-                        className={`h-full rounded-full ${item.percent >= 100 ? "bg-success-500" : "bg-brand-500"}`}
-                        style={{ width: `${item.percent}%` }}
-                      />
-                    </div>
+                    <StudentProgressBar
+                      percent={item.percent}
+                      sessions={item.bimbinganCount}
+                      className="mt-1.5 h-1.5 w-32"
+                    />
                   </TableCell>
                   <TableCell className="px-5 py-4">
                     <Badge size="sm" color={statusBadgeColor(item.status)}>
