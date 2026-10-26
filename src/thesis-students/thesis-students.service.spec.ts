@@ -2029,4 +2029,45 @@ describe('ThesisStudentsService', () => {
       ]);
     });
   });
+
+  describe('stage label follows the real sessions', () => {
+    const student = { id: 's1', createdAt: new Date('2026-01-01T00:00:00Z') };
+    const entry = (id: string, status = 'Menunggu') => ({
+      id,
+      status,
+      notes: null,
+      date: new Date('2026-09-01T00:00:00Z'),
+    });
+
+    it('is "Belum Mulai" with no sessions at all', async () => {
+      prisma.thesisProgress.findMany.mockResolvedValue([]);
+      prisma.thesisDocument.findMany.mockResolvedValue([]);
+      await expect(service.getMyInsight(student)).resolves.toMatchObject({
+        stageLabel: 'Belum Mulai Bimbingan',
+      });
+    });
+
+    it('is "Sedang Bimbingan" once there are sessions, even with no approved chapter', async () => {
+      prisma.thesisProgress.findMany.mockResolvedValue([
+        entry('p1'),
+        entry('p2'),
+      ]);
+      prisma.thesisDocument.findMany.mockResolvedValue([]);
+      await expect(service.getMyInsight(student)).resolves.toMatchObject({
+        percent: 0,
+        stageLabel: 'Sedang Bimbingan',
+      });
+    });
+
+    it('only counts sessions the dosen has not cancelled', async () => {
+      prisma.thesisProgress.findMany.mockResolvedValue([]);
+      prisma.thesisDocument.findMany.mockResolvedValue([]);
+      await service.getMyInsight(student);
+      expect(prisma.thesisProgress.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { thesisStudentId: 's1', cancelledAt: null },
+        }),
+      );
+    });
+  });
 });

@@ -181,10 +181,14 @@ const MONTH_LABELS = [
 ];
 const MONTHLY_ACTIVITY_MONTHS = 6;
 
-function stageLabel(percent: number): string {
+// The early stages follow the sessions the student really had (riwayat entries,
+// never one the dosen cancelled), not the chapters: a student who has been
+// supervised several times is "Sedang Bimbingan" even before the dosen has
+// approved a first chapter. The later stages still need approved chapters.
+function stageLabel(percent: number, sessionCount: number): string {
   if (percent >= 100) return 'Siap Sidang Akhir';
   if (percent >= 60) return 'Siap Seminar Proposal';
-  if (percent > 0) return 'Sedang Bimbingan';
+  if (percent > 0 || sessionCount > 0) return 'Sedang Bimbingan';
   return 'Belum Mulai Bimbingan';
 }
 
@@ -1647,7 +1651,7 @@ export class ThesisStudentsService {
     return {
       phase,
       percent,
-      stageLabel: stageLabel(percent),
+      stageLabel: stageLabel(percent, entries.length),
       bimbinganCount: entries.length,
       daysSinceLast,
       attentionStatus,
