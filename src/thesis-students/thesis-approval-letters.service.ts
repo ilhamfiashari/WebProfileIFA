@@ -95,6 +95,7 @@ function decryptVerificationCode(value: string) {
     'aes-256-gcm',
     verificationEncryptionKey(),
     packed.subarray(0, 12),
+    { authTagLength: 16 },
   );
   decipher.setAuthTag(packed.subarray(12, 28));
   return Buffer.concat([
