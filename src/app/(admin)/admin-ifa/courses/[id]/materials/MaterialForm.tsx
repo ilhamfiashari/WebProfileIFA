@@ -70,9 +70,11 @@ function formatFileSize(bytes: number) {
 const ACCESS_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I
 
 function generateAccessCode(length = 6) {
+  // The alphabet has 32 characters, so `byte % 32` picks each one uniformly.
+  const bytes = crypto.getRandomValues(new Uint8Array(length));
   let code = "";
-  for (let i = 0; i < length; i += 1) {
-    code += ACCESS_CODE_ALPHABET[Math.floor(Math.random() * ACCESS_CODE_ALPHABET.length)];
+  for (const byte of bytes) {
+    code += ACCESS_CODE_ALPHABET[byte % ACCESS_CODE_ALPHABET.length];
   }
   return code;
 }
