@@ -17,6 +17,9 @@ RUN npx prisma generate && npm run build
 FROM base AS runtime
 ENV NODE_ENV=production \
     HOME=/tmp
+# npm is only needed by the build stages; drop it from the shipped image (it
+# bundles dependencies that Trivy flags and nothing here runs npm/npx).
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 # Full node_modules on purpose: `prisma migrate deploy` (a devDependency) runs
 # at startup. One-off scripts run compiled: `node dist/scripts/seed-admin.js`.
 COPY --from=build /app/node_modules ./node_modules

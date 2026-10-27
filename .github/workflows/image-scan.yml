@@ -47,4 +47,4 @@ jobs:
       - name: Scan
         run: |
           ./trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
-            --skip-version-check --exit-code 1 scan-image
+            --skip-version-check --no-progress --exit-code 1 scan-image
