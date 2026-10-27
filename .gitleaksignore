@@ -1,0 +1,8 @@
+# Reviewed gitleaks false positives (one fingerprint per finding).
+# Format: <commit>:<file>:<rule>:<line>
+
+# Public CircleCI badge token from the default NestJS README template.
+0bcb0a914eaf810820ece8d227520401871dcb6e:README.md:generic-api-key:5
+
+# Dummy value ("test-secret-...") used only by an integration test.
+558866000674e133c41f3472b89ed7d25c5791e8:src/user-account/user-account.integration.spec.ts:generic-api-key:25
