@@ -1,0 +1,50 @@
+name: Image scan
+
+# Builds the production image and scans it with Trivy (OS packages and the npm
+# packages inside the image) for HIGH/CRITICAL vulnerabilities that already have
+# a fix. Not run on every push: the build is slow. It runs weekly (new CVEs
+# appear without code changes), by hand, and on PRs that touch the Dockerfile or
+# the lockfile. It never blocks or triggers a deploy.
+#
+# Trivy is installed as a pinned, checksummed binary (v0.69.3, one of the
+# versions Aqua lists as unaffected by the March 2026 supply-chain compromise)
+# instead of the trivy-action, whose tags were force-pushed to malicious
+# commits. Do not bump it without checking Aqua's advisory.
+
+on:
+  pull_request:
+    paths:
+      - 'Dockerfile*'
+      - 'package-lock.json'
+      - '.github/workflows/image-scan.yml'
+  workflow_dispatch:
+  schedule:
+    # Mondays 02:30 UTC.
+    - cron: '30 2 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  trivy:
+    name: Trivy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - name: Build image
+        run: docker build -t scan-image .
+      - name: Install Trivy
+        run: |
+          curl -fsSL -o trivy.tgz \
+            https://github.com/aquasecurity/trivy/releases/download/v0.69.3/trivy_0.69.3_Linux-64bit.tar.gz
+          echo "1816b632dfe529869c740c0913e36bd1629cb7688bd5634f4a858c1d57c88b75  trivy.tgz" | sha256sum -c -
+          tar xzf trivy.tgz trivy
+      - name: Scan
+        run: |
+          ./trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+            --skip-version-check --exit-code 1 scan-image

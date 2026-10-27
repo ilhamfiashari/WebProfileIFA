@@ -1,0 +1,125 @@
+name: Security
+
+# Semgrep OSS (SAST), gitleaks (secrets), npm audit (dependencies) and hadolint
+# (Dockerfiles). The container image scan is in image-scan.yml.
+#
+# Both repos are private on a free account, so CodeQL / the Security tab
+# (GitHub Advanced Security) are not available; Semgrep findings are printed in
+# the log and kept as a SARIF artifact instead.
+#
+# Each job fails the run on its findings. This workflow is separate from
+# deploy.yml on purpose: a SAST finding never blocks or triggers a deploy.
+# To make Semgrep report-only, drop `--error` below.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Mondays 02:00 UTC: catches rules published after the last push.
+    - cron: '0 2 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  semgrep:
+    name: Semgrep
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - name: Install Semgrep
+        run: pipx install semgrep==1.182.1
+      - name: Scan
+        env:
+          SEMGREP_SEND_METRICS: 'off'
+        run: |
+          semgrep scan \
+            --config p/typescript \
+            --config p/nodejs \
+            --config p/owasp-top-ten \
+            --exclude node_modules --exclude dist --exclude uploads \
+            --exclude backups --exclude test --exclude '*.spec.ts' \
+            --severity ERROR --error \
+            --disable-version-check \
+            --sarif-output=semgrep.sarif \
+            src prisma scripts Dockerfile
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: semgrep-sarif
+          path: semgrep.sarif
+          if-no-files-found: ignore
+          retention-days: 30
+
+  # Secrets: pushes and PRs scan only the new commits, so an old finding in the
+  # history can never keep every later run red; the weekly/manual run scans the
+  # whole history.
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks
+        run: |
+          curl -fsSL -o gitleaks.tgz \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tgz" | sha256sum -c -
+          tar xzf gitleaks.tgz gitleaks
+      - name: Scan
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          args=()
+          case "$EVENT" in
+            push)
+              if [[ -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+                args=(--log-opts="$BEFORE..$HEAD_SHA")
+              fi
+              ;;
+            pull_request)
+              args=(--log-opts="$BASE_SHA..$PR_HEAD_SHA")
+              ;;
+          esac
+          ./gitleaks git --redact --no-banner --verbose "${args[@]}" .
+
+  # Known vulnerabilities in the production dependency tree (package-lock.json).
+  # The weekly run matters most: advisories appear without any code change.
+  dependencies:
+    name: Dependency audit (npm)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+      - run: npm audit --omit=dev --audit-level=high
+
+  # Dockerfile lint. Only real errors fail the run; style warnings are printed.
+  dockerfile:
+    name: Dockerfile lint (hadolint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - name: Install hadolint
+        run: |
+          curl -fsSL -o hadolint \
+            https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-linux-x86_64
+          echo "c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507  hadolint" | sha256sum -c -
+          chmod +x hadolint
+      - run: ./hadolint --failure-threshold error Dockerfile
