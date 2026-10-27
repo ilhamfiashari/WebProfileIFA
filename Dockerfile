@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM node:22-bookworm-slim AS base
+FROM node:26-bookworm-slim AS base
 # Same IPv4-first workaround the production deploy script uses: this stack's
 # hosts have flaky IPv6 routes, and Node's happy-eyeballs otherwise hangs.
 ENV NODE_OPTIONS=--dns-result-order=ipv4first
