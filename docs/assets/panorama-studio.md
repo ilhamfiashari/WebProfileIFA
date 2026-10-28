@@ -1,7 +1,7 @@
 # Panorama desktop theme
 
 The Beranda hero has two selectable desktop themes. **Studio klasik** is the
-existing default. **Studio panorama** is a new interactive workspace overlooking
+previous default. **Studio panorama** is now the default interactive workspace overlooking
 a fictional cyberpunk waterfront. The change-theme button sits beside the desk
 lamp and channel navigation in the classic studio, and in the panorama controls
 when the panorama is active. The browser remembers the selected theme;

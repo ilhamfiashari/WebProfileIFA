@@ -31,7 +31,7 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
   const local = useLocalWeather();
   const root = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<CockpitMode>("auto");
-  const [environment, setEnvironment] = useState<"ocean" | "city">("ocean");
+  const [environment, setEnvironment] = useState<"ocean" | "city">("city");
   const [view, setView] = useState<View>("tps");
   const [hudVisible, setHudVisible] = useState(true);
   const [navigationVisible, setNavigationVisible] = useState(true);
@@ -39,8 +39,8 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
   const [paused, setPaused] = useState(false);
   const [visible, setVisible] = useState(false);
   const [reduced, setReduced] = useState(false);
-  const [targetSpeed, setTargetSpeed] = useState<number>(OCEAN_FLIGHT.speed);
-  const [targetAltitude, setTargetAltitude] = useState<number>(OCEAN_FLIGHT.altitude);
+  const [targetSpeed, setTargetSpeed] = useState<number>(CITY_FLIGHT.speed);
+  const [targetAltitude, setTargetAltitude] = useState<number>(CITY_FLIGHT.altitude);
   const [holdAltitude, setHoldAltitude] = useState(false);
   const [cloudDensity, setCloudDensity] = useState<number>(FLIGHT_CLOUDS.density);
   const densityRef = useRef<number>(FLIGHT_CLOUDS.density / 100);
@@ -116,7 +116,7 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
     local.location.longitude,
     targetSpeed,
     holdAltitude ? targetAltitude : null,
-    OCEAN_FLIGHT,
+    CITY_FLIGHT,
     environment === "city" ? CITY_ALTITUDE_LIMITS : undefined,
   );
 

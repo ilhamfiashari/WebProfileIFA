@@ -31,8 +31,11 @@ const WindowStudio = dynamic(() => import("./WindowStudio"));
 type DesktopTheme = "classic" | "window";
 const desktopThemeKey = "ifa-desktop-theme";
 function readDesktopTheme(): DesktopTheme {
-  if (new URLSearchParams(window.location.search).get("studio") === "panorama") return "window";
-  try { return localStorage.getItem(desktopThemeKey) === "window" ? "window" : "classic"; } catch { return "classic"; }
+  const studio = new URLSearchParams(window.location.search).get("studio");
+  if (studio === "panorama") return "window";
+  if (studio === "classic") return "classic";
+  // Cyberpunk panorama is the default; only an explicit saved choice opts out.
+  try { return localStorage.getItem(desktopThemeKey) === "classic" ? "classic" : "window"; } catch { return "window"; }
 }
 function subscribeDesktopTheme(update: () => void) {
   window.addEventListener("storage", update);
@@ -43,8 +46,7 @@ function subscribeDesktopTheme(update: () => void) {
 function saveDesktopTheme(theme: DesktopTheme) {
   const url = new URL(window.location.href);
   // The URL also provides a shareable preview when browser storage is disabled.
-  if (theme === "window") url.searchParams.set("studio", "panorama");
-  else url.searchParams.delete("studio");
+  url.searchParams.set("studio", theme === "window" ? "panorama" : "classic");
   window.history.replaceState(null, "", url);
   try { localStorage.setItem(desktopThemeKey, theme); } catch { /* The URL keeps the choice usable without storage. */ }
   window.dispatchEvent(new Event(desktopThemeKey));
@@ -614,7 +616,7 @@ const content = {
 };
 
 export function CyberLandingHero({ locale, visible }: Props) {
-  const desktopTheme = useSyncExternalStore(subscribeDesktopTheme, readDesktopTheme, () => "classic" as const);
+  const desktopTheme = useSyncExternalStore(subscribeDesktopTheme, readDesktopTheme, () => "window" as const);
   const outdoorWeather = useWindowWeather();
   const atmosphere = useStudioAtmosphere(outdoorWeather);
   const nightMode = atmosphere.phase === "night";
