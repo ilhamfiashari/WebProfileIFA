@@ -1759,6 +1759,11 @@
 .hero[data-lamp="off"] :is(.deskLampShadeOff, .deskLampRoomOff) { opacity: 1; }
 .hero[data-lamp="off"][data-night] :is(.deskLampEmber, .deskLampHaze, .deskLampPool) { opacity: 0; animation: none; }
 .channelTools { display: flex; align-items: center; gap: 12px; flex: none; }
+.hero[data-running="false"] *, .hero[data-running="false"] *::before, .hero[data-running="false"] *::after { animation-play-state: paused !important; }
+.hero[data-phase="dawn"] .artImage { filter: brightness(.82) sepia(.18); }
+.hero[data-phase="morning"] .artImage { filter: sepia(.08); }
+.hero[data-phase="afternoon"] .artImage { filter: sepia(.2) saturate(1.05); }
+.hero[data-phase="dusk"] .artImage { filter: brightness(.72) sepia(.25); }
 .lampSwitch {
   display: inline-grid;
   position: relative;

@@ -15,14 +15,40 @@ import {
   SquareTerminal,
 } from "lucide-react";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import styles from "./CyberLandingHero.module.css";
 import { F35DeskModel } from "./F35DeskModel";
 import { ReedRichardsModel } from "./ReedRichardsModel";
 import { useWindowWeather, WeatherWindow, WeatherWindowStatus } from "./WeatherWindow";
+import { useStudioAtmosphere } from "./studio-atmosphere";
+import { ClassicStudioControls } from "./StudioSceneControls";
+
+const WindowStudio = dynamic(() => import("./WindowStudio"));
+type DesktopTheme = "classic" | "window";
+const desktopThemeKey = "ifa-desktop-theme";
+function readDesktopTheme(): DesktopTheme {
+  if (new URLSearchParams(window.location.search).get("studio") === "panorama") return "window";
+  try { return localStorage.getItem(desktopThemeKey) === "window" ? "window" : "classic"; } catch { return "classic"; }
+}
+function subscribeDesktopTheme(update: () => void) {
+  window.addEventListener("storage", update);
+  window.addEventListener(desktopThemeKey, update);
+  window.addEventListener("popstate", update);
+  return () => { window.removeEventListener("storage", update); window.removeEventListener(desktopThemeKey, update); window.removeEventListener("popstate", update); };
+}
+function saveDesktopTheme(theme: DesktopTheme) {
+  const url = new URL(window.location.href);
+  // The URL also provides a shareable preview when browser storage is disabled.
+  if (theme === "window") url.searchParams.set("studio", "panorama");
+  else url.searchParams.delete("studio");
+  window.history.replaceState(null, "", url);
+  try { localStorage.setItem(desktopThemeKey, theme); } catch { /* The URL keeps the choice usable without storage. */ }
+  window.dispatchEvent(new Event(desktopThemeKey));
+}
 
 type ChannelId = "cyber" | "software" | "network" | "crypto" | "research" | "insights" | "terminal";
 type Channel = {
@@ -318,7 +344,7 @@ function ChannelBroadcast({
   );
 }
 
-function LiveDeskClock({ locale, reducedMotion }: { locale: "id" | "en"; reducedMotion: boolean }) {
+function LiveDeskClock({ locale, reducedMotion, timeZone }: { locale: "id" | "en"; reducedMotion: boolean; timeZone: string }) {
   const clockRef = useRef<SVGSVGElement>(null);
   const handsRef = useRef<SVGGElement>(null);
   const hourRef = useRef<SVGGElement>(null);
@@ -327,12 +353,15 @@ function LiveDeskClock({ locale, reducedMotion }: { locale: "id" | "en"; reduced
 
   useEffect(() => {
     let lastMinute = -1;
+    const localClock = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
     const updateClock = () => {
       if (document.visibilityState === "hidden") return;
       const now = new Date();
-      const seconds = now.getSeconds() + now.getMilliseconds() / 1000;
-      const minutes = now.getMinutes() + seconds / 60;
-      const hours = (now.getHours() % 12) + minutes / 60;
+      const parts = localClock.formatToParts(now);
+      const local = (type: string) => Number(parts.find(part => part.type === type)?.value ?? 0);
+      const seconds = local("second") + now.getMilliseconds() / 1000;
+      const minutes = local("minute") + seconds / 60;
+      const hours = (local("hour") % 12) + minutes / 60;
 
       // The pivot matches the center of the blank enamel dial in the clock asset.
       hourRef.current?.setAttribute("transform", `rotate(${hours * 30} 120 141)`);
@@ -345,6 +374,7 @@ function LiveDeskClock({ locale, reducedMotion }: { locale: "id" | "en"; reduced
         const formatted = new Intl.DateTimeFormat(locale === "id" ? "id-ID" : "en-US", {
           hour: "2-digit",
           minute: "2-digit",
+          timeZone,
         }).format(now);
         clockRef.current?.setAttribute(
           "aria-label",
@@ -360,7 +390,7 @@ function LiveDeskClock({ locale, reducedMotion }: { locale: "id" | "en"; reduced
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", updateClock);
     };
-  }, [locale, reducedMotion]);
+  }, [locale, reducedMotion, timeZone]);
 
   return (
     <svg
@@ -584,8 +614,11 @@ const content = {
 };
 
 export function CyberLandingHero({ locale, visible }: Props) {
+  const desktopTheme = useSyncExternalStore(subscribeDesktopTheme, readDesktopTheme, () => "classic" as const);
   const outdoorWeather = useWindowWeather();
-  const nightMode = outdoorWeather.isNight;
+  const atmosphere = useStudioAtmosphere(outdoorWeather);
+  const nightMode = atmosphere.phase === "night";
+  const classicWeather = { ...outdoorWeather, scene: atmosphere.scene, isNight: nightMode, intensity: atmosphere.weatherMode === "auto" ? outdoorWeather.intensity : atmosphere.scene === "storm" ? "heavy" as const : atmosphere.scene === "rain" ? "moderate" as const : atmosphere.scene === "drizzle" ? "light" as const : "none" as const };
   const studioPhoto = nightMode ? "/images/home/cyber-lab-night-lit-inset.webp" : "/images/home/cyber-lab-day-lit-inset.webp";
   const copy = content[locale];
   const publicPaths = publicMenuPaths.filter((path) => {
@@ -612,6 +645,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
   const availableChannels = channels.length > 0 ? channels : copy.channels.slice(0, 1);
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [scenePaused, setScenePaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [leadChars, setLeadChars] = useState(0);
   const [terminalOpen, setTerminalOpen] = useState(false);
@@ -657,13 +691,13 @@ export function CyberLandingHero({ locale, visible }: Props) {
   }, [copy.lead, reducedMotion]);
 
   useEffect(() => {
-    if (paused || terminalOpen || reducedMotion || availableChannels.length < 2) return;
+    if (paused || scenePaused || terminalOpen || reducedMotion || availableChannels.length < 2) return;
     const timer = window.setInterval(() => {
       setTerminalOpen(false);
       setActiveIndex((index) => (index + 1) % availableChannels.length);
     }, 8500);
     return () => window.clearInterval(timer);
-  }, [availableChannels.length, paused, reducedMotion, terminalOpen]);
+  }, [availableChannels.length, paused, scenePaused, reducedMotion, terminalOpen]);
 
   useEffect(() => {
     if (!paused || terminalOpen) return;
@@ -672,6 +706,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
   }, [paused, terminalOpen]);
 
   useEffect(() => {
+    if (desktopTheme !== "classic") return;
     const globe = globeSpinRef.current;
     if (!globe) return;
     const context = globe.getContext("2d");
@@ -746,7 +781,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
       frame = window.requestAnimationFrame(tick);
     };
     const update = () => {
-      const shouldRun = !reducedMotion && !document.hidden && globe.getBoundingClientRect().width > 0 && inView;
+      const shouldRun = !reducedMotion && !scenePaused && !document.hidden && globe.getBoundingClientRect().width > 0 && inView;
       if (shouldRun === active) return;
       active = shouldRun;
       if (active) frame = window.requestAnimationFrame(tick);
@@ -766,7 +801,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
       observer.disconnect();
       document.removeEventListener("visibilitychange", update);
     };
-  }, [nightMode, reducedMotion]);
+  }, [desktopTheme, nightMode, reducedMotion, scenePaused]);
 
   useEffect(() => () => {
     if (cameraFrameRef.current !== null) window.cancelAnimationFrame(cameraFrameRef.current);
@@ -788,7 +823,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
   };
 
   const trackCamera = (event: ReactPointerEvent<HTMLElement>) => {
-    if (reducedMotion || event.pointerType !== "mouse") return;
+    if (reducedMotion || scenePaused || event.pointerType !== "mouse") return;
     const rect = artworkRef.current?.getBoundingClientRect();
     if (!rect) return;
     const x = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
@@ -827,8 +862,15 @@ export function CyberLandingHero({ locale, visible }: Props) {
   };
 
   return (
+    <>
+      {desktopTheme === "window" ? <WindowStudio locale={locale} weather={outdoorWeather} onSwitchTheme={() => saveDesktopTheme("classic")} /> : <>
     <section
       className={styles.hero}
+      data-studio-theme="classic"
+      data-phase={atmosphere.phase}
+      data-weather={atmosphere.scene}
+      data-preview={atmosphere.preview}
+      data-running={!scenePaused && !reducedMotion}
       data-channel={active.id}
       data-night={nightMode}
       data-lamp={lampOn ? "on" : "off"}
@@ -876,7 +918,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
         <span className={styles.deskLampHaze} aria-hidden="true" />
         <span className={styles.deskLampPool} aria-hidden="true" />
         <div className={styles.wallNoteLeft} aria-hidden="true">NETWORKING<br />IoT<br />CYBERSECURITY<br />RESEARCH<br />TEACHING</div>
-        <WeatherWindow locale={locale} data={outdoorWeather} />
+        <WeatherWindow locale={locale} data={classicWeather} />
         <svg className={styles.mapNetwork} viewBox="0 0 1672 941" preserveAspectRatio="none" aria-hidden="true">
           <path d="M379 223 Q440 162 509 189 Q610 150 703 189 Q771 177 831 265" />
           <path d="M466 286 Q479 244 499 259 Q560 203 574 222 Q660 202 736 228" />
@@ -898,10 +940,10 @@ export function CyberLandingHero({ locale, visible }: Props) {
           <path className={styles.cablePulse} d={dataCablePath} pathLength="100" />
           <path className={styles.cablePulse} d={dataCablePath} pathLength="100" />
         </svg>
-        <LiveDeskClock locale={locale} reducedMotion={reducedMotion} />
-        <F35DeskModel locale={locale} reducedMotion={reducedMotion} />
+        <LiveDeskClock locale={locale} reducedMotion={reducedMotion} timeZone={outdoorWeather.timeZone} />
+        <F35DeskModel locale={locale} reducedMotion={reducedMotion || scenePaused} />
         <div className={styles.screen} data-ui data-tone={screenTone} data-power={powerOn ? "on" : "off"}>
-          {powerOn && <ChannelBroadcast active={active} index={activeIndex} locale={locale} reducedMotion={reducedMotion} onTerminal={terminalChannel ? () => setTerminalOpen(true) : undefined} />}
+          {powerOn && <ChannelBroadcast active={active} index={activeIndex} locale={locale} reducedMotion={reducedMotion || scenePaused} onTerminal={terminalChannel ? () => setTerminalOpen(true) : undefined} />}
           {powerOn && terminalChannel && terminalOpen && <ConsoleSurface key={`desktop-${active.id}`} active={active} available={availableChannels} index={activeIndex} locale={locale} publicPaths={publicPaths} navigate={navigateChannel} onExit={() => setTerminalOpen(false)} />}
           {powerOn && !reducedMotion && <ChannelBoot key={active.id} active={active} index={activeIndex} />}
         </div>
@@ -928,8 +970,9 @@ export function CyberLandingHero({ locale, visible }: Props) {
         </div>
       </div>
 
-      <ReedRichardsModel locale={locale} reducedMotion={reducedMotion} anchor={artworkRef} />
+      <ReedRichardsModel locale={locale} reducedMotion={reducedMotion || scenePaused} anchor={artworkRef} />
       <WeatherWindowStatus locale={locale} data={outdoorWeather} />
+      <ClassicStudioControls locale={locale} atmosphere={atmosphere} paused={scenePaused} onPause={() => setScenePaused(value => !value)} onTheme={() => saveDesktopTheme("window")} lampOn={lampOn} onLamp={setLampOn} powerOn={powerOn} onPower={setPowerOn} tone={screenTone} onTone={setScreenTone} channels={availableChannels} active={active.id} onChannel={id => navigateChannel(id as ChannelId)} />
 
       {terminalChannel && !terminalOpen && (
         <button type="button" className={styles.mobileTerminalLaunch} onClick={() => setTerminalOpen(true)}>
@@ -989,5 +1032,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
         )}
       </div>
     </section>
+      </>}
+    </>
   );
 }

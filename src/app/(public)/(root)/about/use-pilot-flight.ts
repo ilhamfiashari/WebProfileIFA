@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from "react";
-import { advancePilot, createPilotState, flightScenery, flightExhaust, leadFromPilot } from "./cockpit-flight";
+import { advancePilot, createPilotState, flightScenery, flightExhaust, leadFromPilot, FLIGHT_DEFAULTS } from "./cockpit-flight";
 
 /** One ownship model feeds FPS scenery, TPS airframe, every instrument and radar. */
 export function usePilotFlight(
@@ -10,6 +10,8 @@ export function usePilotFlight(
   longitude: number,
   targetSpeed: number,
   targetAltitude: number | null,
+  initialFlight?: { speed: number; altitude: number },
+  altitudeLimits?: { min: number; max: number },
 ) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
@@ -19,7 +21,11 @@ export function usePilotFlight(
   const readoutRef = useRef<HTMLElement>(null);
   const ladderRef = useRef<SVGGElement>(null);
   const bankRef = useRef<SVGGElement>(null);
-  const flightRef = useRef(createPilotState(latitude, longitude));
+  const flightRef = useRef({
+    ...createPilotState(latitude, longitude),
+    ...initialFlight,
+    mach: (initialFlight?.speed ?? FLIGHT_DEFAULTS.speed) / 592.6,
+  });
   const inputRef = useRef({ x: 0, y: 0 });
   const commandsRef = useRef({ targetSpeed, targetAltitude });
   const terrainRef = useRef<HTMLDivElement>(null);
@@ -50,7 +56,7 @@ export function usePilotFlight(
     const draw = (dt: number) => {
       const pilot = advancePilot(
         flightRef.current,
-        { ...inputRef.current, ...commandsRef.current },
+        { ...inputRef.current, ...commandsRef.current, altitudeLimits },
         dt,
       );
       flightRef.current = pilot;
@@ -159,7 +165,7 @@ export function usePilotFlight(
       cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [running]);
+  }, [running, altitudeLimits]);
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (!running || event.pointerType !== "mouse") return;
@@ -184,6 +190,14 @@ export function usePilotFlight(
       y: event.key === "ArrowUp" ? -0.7 : event.key === "ArrowDown" ? 0.7 : 0,
     };
   };
+  const resetFlight = (initial: { speed: number; altitude: number }) => {
+    flightRef.current = {
+      ...createPilotState(flightRef.current.latitude, flightRef.current.longitude),
+      ...initial,
+      mach: initial.speed / 592.6,
+    };
+    inputRef.current = { x: 0, y: 0 };
+  };
   return {
     viewportRef,
     worldRef,
@@ -196,6 +210,7 @@ export function usePilotFlight(
     ladderRef,
     bankRef,
     flightRef,
+    resetFlight,
     onPointerMove,
     resetInput,
     onKeyDown,

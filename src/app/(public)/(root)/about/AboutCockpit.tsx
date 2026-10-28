@@ -13,12 +13,16 @@ import { WeatherPrecipitation } from "@/components/weather/WeatherPrecipitation"
 import { aboutCopy } from "@/i18n/dictionary/about";
 import { CockpitAtmosphere } from "./CockpitAtmosphere";
 import { CockpitSurface } from "./CockpitSurface";
-import { cockpitPhase, FLIGHT_CLOUDS, FLIGHT_DEFAULTS, FLIGHT_LIMITS, type CockpitMode } from "./cockpit-flight";
+import { cockpitPhase, FLIGHT_CLOUDS, FLIGHT_LIMITS, type CockpitMode } from "./cockpit-flight";
 import { usePilotFlight } from "./use-pilot-flight";
 import { FlightHud, FlightValue } from "./FlightHud";
 import styles from "./AboutCockpit.module.css";
 
 const F35ChaseView = lazy(() => import("./F35ChaseView"));
+const CyberpunkCity = lazy(() => import("./CyberpunkCity"));
+const OCEAN_FLIGHT = { speed: 800, altitude: 38000 };
+const CITY_FLIGHT = { speed: 400, altitude: 1500 };
+const CITY_ALTITUDE_LIMITS = { min: FLIGHT_LIMITS.minAltitude, max: 3000 };
 type Preview = "live" | "clear" | "drizzle" | "rain" | "storm";
 type View = "fps" | "tps";
 
@@ -27,6 +31,7 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
   const local = useLocalWeather();
   const root = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<CockpitMode>("auto");
+  const [environment, setEnvironment] = useState<"ocean" | "city">("ocean");
   const [view, setView] = useState<View>("tps");
   const [hudVisible, setHudVisible] = useState(true);
   const [navigationVisible, setNavigationVisible] = useState(true);
@@ -34,8 +39,8 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
   const [paused, setPaused] = useState(false);
   const [visible, setVisible] = useState(false);
   const [reduced, setReduced] = useState(false);
-  const [targetSpeed, setTargetSpeed] = useState<number>(FLIGHT_DEFAULTS.speed);
-  const [targetAltitude, setTargetAltitude] = useState<number>(FLIGHT_DEFAULTS.altitude);
+  const [targetSpeed, setTargetSpeed] = useState<number>(OCEAN_FLIGHT.speed);
+  const [targetAltitude, setTargetAltitude] = useState<number>(OCEAN_FLIGHT.altitude);
   const [holdAltitude, setHoldAltitude] = useState(false);
   const [cloudDensity, setCloudDensity] = useState<number>(FLIGHT_CLOUDS.density);
   const densityRef = useRef<number>(FLIGHT_CLOUDS.density / 100);
@@ -101,6 +106,7 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
     ladderRef,
     bankRef,
     flightRef,
+    resetFlight,
     onPointerMove,
     resetInput,
     onKeyDown,
@@ -110,6 +116,8 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
     local.location.longitude,
     targetSpeed,
     holdAltitude ? targetAltitude : null,
+    OCEAN_FLIGHT,
+    environment === "city" ? CITY_ALTITUDE_LIMITS : undefined,
   );
 
   useEffect(() => {
@@ -153,6 +161,7 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
       ref={root}
       className={styles.cockpit}
       data-view={view}
+      data-environment={environment}
       data-hud={hudVisible}
       data-navigation={navigationVisible}
       data-phase={phase}
@@ -176,6 +185,13 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
       >
         <div className={styles.stage}>
           <div ref={worldRef} className={styles.world} aria-hidden="true">
+            {environment === "city" && (
+              <Suspense fallback={<div className={styles.cityFallback} />}>
+                <CyberpunkCity running={running} phase={phase} scene={scene}
+                  camera={view} flightRef={flightRef} />
+              </Suspense>
+            )}
+            {environment === "ocean" && <>
             <div ref={landscapeRef} className={styles.distantLandscape}>
               <div className={styles.dayLandscape} />
               <div className={styles.duskLandscape} />
@@ -185,7 +201,8 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
               <div className={styles.oceanBase} />
               <CockpitSurface running={running} night={night} dusk={warm} flightRef={flightRef} densityRef={densityRef} densityValue={cloudDensity} camera={view} scene={scene} />
             </div>
-            <div className={styles.weatherTint} />
+            </>}
+            {environment === "ocean" && <div className={styles.weatherTint} />}
             <div className={styles.stars}>
               {Array.from({ length: 52 }, (_, i) => (
                 <i
@@ -217,7 +234,7 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
                 <span className={styles.wingVaporRight} />
               </div>
             </div>
-            <CockpitAtmosphere
+            {environment === "ocean" && <CockpitAtmosphere
               camera={view}
               running={running}
               night={night}
@@ -226,7 +243,7 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
               flightRef={flightRef}
               densityRef={densityRef}
               densityValue={cloudDensity}
-            />
+            />}
             <div className={styles.fog} />
             {scene === "storm" && (
               <div className={styles.lightning}>
@@ -247,8 +264,8 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
               <F35ChaseView running={running} phase={phase} flightRef={flightRef} />
             </Suspense>
           )}
-          <CockpitAtmosphere foreground camera={view} running={running}
-            night={night} dusk={warm} scene={scene} flightRef={flightRef} densityRef={densityRef} densityValue={cloudDensity} />
+          {environment === "ocean" && <CockpitAtmosphere foreground camera={view} running={running}
+            night={night} dusk={warm} scene={scene} flightRef={flightRef} densityRef={densityRef} densityValue={cloudDensity} />}
           <div className={styles.rainGlass}>
             <WeatherPrecipitation
               scene={scene}
@@ -369,14 +386,14 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
       </button>
       <div id="about-flight-navigation" className={styles.bottomNavigation} hidden={!navigationVisible}>
       <div className={styles.flightControls} data-ui aria-label={c.pilotControls}>
-        <div className={styles.cloudControl}>
+        {environment === "ocean" && <div className={styles.cloudControl}>
           <label htmlFor="about-cloud-density">{c.cloudDensity}</label>
           <input id="about-cloud-density" type="range" min={FLIGHT_CLOUDS.minDensity}
             max={FLIGHT_CLOUDS.maxDensity} step="1" value={cloudDensity}
             aria-label={c.cloudDensity} aria-valuetext={`${cloudDensity}%`}
             onChange={event => setCloudDensity(Number(event.target.value))} />
           <output htmlFor="about-cloud-density">{cloudDensity}%</output>
-        </div>
+        </div>}
         <fieldset className={styles.flightControl}>
           <legend>{c.throttle}</legend>
           <div className={styles.controlReadout}>
@@ -434,7 +451,7 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
               type="button"
               aria-label={c.decreaseAltitude}
               onClick={() => {
-                setTargetAltitude((value) => Math.max(FLIGHT_LIMITS.minAltitude, value - 2000));
+                setTargetAltitude((value) => Math.max(FLIGHT_LIMITS.minAltitude, value - (environment === "city" ? 500 : 2000)));
                 setHoldAltitude(true);
               }}
             >
@@ -443,7 +460,7 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
             <input
               type="range"
               min={FLIGHT_LIMITS.minAltitude}
-              max={FLIGHT_LIMITS.maxAltitude}
+              max={environment === "city" ? CITY_ALTITUDE_LIMITS.max : FLIGHT_LIMITS.maxAltitude}
               step="500"
               value={targetAltitude}
               aria-label={c.selectedAltitude}
@@ -457,7 +474,10 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
               type="button"
               aria-label={c.increaseAltitude}
               onClick={() => {
-                setTargetAltitude((value) => Math.min(FLIGHT_LIMITS.maxAltitude, value + 2000));
+                setTargetAltitude((value) => Math.min(
+                  environment === "city" ? CITY_ALTITUDE_LIMITS.max : FLIGHT_LIMITS.maxAltitude,
+                  value + (environment === "city" ? 500 : 2000),
+                ));
                 setHoldAltitude(true);
               }}
             >
@@ -467,6 +487,19 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
         </fieldset>
       </div>
       <div className={styles.controls} data-ui>
+        <select aria-label={locale === "id" ? "Lingkungan penerbangan" : "Flight environment"}
+          value={environment} onChange={event => {
+            const next = event.target.value as "ocean" | "city";
+            const profile = next === "city" ? CITY_FLIGHT : OCEAN_FLIGHT;
+            setEnvironment(next);
+            setTargetSpeed(profile.speed);
+            setTargetAltitude(profile.altitude);
+            setHoldAltitude(false);
+            resetFlight(profile);
+          }}>
+          <option value="ocean">{locale === "id" ? "Laut terbuka" : "Open ocean"}</option>
+          <option value="city">{locale === "id" ? "Kota cyberpunk" : "Cyberpunk city"}</option>
+        </select>
         <div className={styles.switches} role="group" aria-label={c.cameraView}>
           {(["fps", "tps"] as const).map((value) => (
             <button

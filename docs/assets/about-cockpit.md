@@ -1,5 +1,104 @@
 # About cockpit
 
+## Revision: live cyberpunk city district
+
+The hero defaults to the open-ocean scene at 800 KTS / 38,000 FT. Cyberpunk city
+mode begins at 400 KTS / 1,500 FT.
+`CyberpunkCity.tsx` renders stepped towers, an observation spire, structural fins,
+clustered illuminated windows, local IFA billboards, elevated transit decks,
+canal promenades and moving aerial traffic. The canal reflects the actual scene
+with a low-resolution planar reflection and animated surface distortion. Sky
+environment lighting, daytime shadows, distance fog and restrained neon bloom
+give the geometry depth. This is illustrative real-time 3D, not filmed footage
+or photorealistic architecture; the skyline is fictional, not a model of Jakarta.
+
+The environment selector switches between the existing open ocean and the city,
+applying the appropriate starting flight profile on every switch.
+The existing time/weather selectors provide morning/clear, dusk/drizzle,
+night/rain and night/storm combinations, as well as automatic local conditions.
+Flight distance drives city approach and recycling; altitude sets camera height.
+Changing time, weather or camera does not reset flight progress; changing
+environment deliberately resets flight progress to its scene profile.
+The optional initial-flight parameter is local to this hero; the shared flight
+engine's 800 KTS / 40,000 FT defaults are unchanged. FPS/TPS, HUD, NAV, throttle,
+altitude, pause, offscreen suspension and reduced motion retain their controls.
+
+The renderer reuses instanced geometry/materials, caps pixel ratio at 1.25,
+targets 30 renders per second and uses a 512px reflection target. These are
+rendering limits, not a guaranteed device frame rate. Geometry, textures,
+postprocessing buffers, shadow maps and observers are disposed on unmount.
+A local SVG skyline appears if WebGL is unavailable/lost. All new artwork is
+procedural; no new photographs, video, remote models or dependencies were added.
+The IFA/Jakarta signs are fictional set dressing. Existing asset credits remain.
+
+ROUND 15
+Seen in one second: IFA profile beside a jet approaching a neon city canal.
+Idea (one sentence): IFA's existing flight experience becomes a journey through
+a fictional technology district carrying its own initials.
+Live thing: fly past actual 3D buildings and traffic while selecting time/weather.
+Layout words by section: hero=brand/flight split / education=record / research=topics.
+Scores: design 6.5 · usability 7.5 · creativity 7 · content 8 → overall 7.0 raw.
+Caps applied: 6.5 for the preserved reference typography, long mobile statement,
+circuit decoration, instrument labels and procedural imagery rather than photos.
+No direction draw/seed/redraw: this is a scene within the supplied composition,
+not a redesign of the page. Remaining limitation: procedural buildings still
+read as rendered architecture rather than cinema-quality footage.
+Top three problems (most visible first), each with its screenshot and fix:
+1. First city render (`/private/tmp/ifa-city-first/desktop-fold.jpg`, overwritten
+   by final inspection): uniformly bright windows resemble visual noise. Reduce
+   emissive intensity/occupancy and cluster lit offices into groups.
+2. Initial daylight scenario: dark flat facades lack reflected illumination.
+   Add sky environment reflections, physical sun shadows, structural fins,
+   mechanical floors and stepped upper volumes.
+3. Initial skyline: similarly shaped office towers repeat. Add tapered
+   observation towers, antennae, setbacks, signs and elevated transit decks.
+
+Browser validation: shared-clock city travel advances, all four time/weather
+scenarios render, pause freezes travel/time, paused scenario changes redraw,
+FPS/TPS and ocean/city remount work, controls remain onscreen with no page
+overflow at 1440/768/390px, reduced motion freezes time, WebGL loss reveals the
+fallback, and no runtime exceptions occur. Results and scenario screenshots:
+`/private/tmp/ifa-city-browser/`. Production build (229 generated pages),
+TypeScript, targeted ESLint, city taste-source lint and diff whitespace checks
+pass. The sandboxed build stalled during compilation; rerunning with approved
+host permissions completed successfully.
+
+Final visual inspection: opened all six inspector screenshots and scenario/
+responsive captures. Inspector reports 0 FAIL / 6 WARN with nine explicit
+reference-style allowances (mono, gradients, shadows, text shadows, hairlines,
+outlined boxes, picture count, instrument text size and long supplied headline).
+Without allowances, the first run reported 9 FAIL / 6 WARN; these measurements
+are not a claim that the existing page meets the skill's default house style.
+The remaining warnings concern preserved fonts/sizes, the existing logo title,
+copy/margins and real-time canvas rather than footage. No new direction, photos,
+clip credits or sample editorial copy need approval.
+
+The existing flight regression script fails at line 121: its stale assertion
+expects every control surface to stay within 20 degrees, while the unchanged
+production function permits 24–32 degrees. The flight engine file matches HEAD;
+this unrelated assertion was not changed as part of the city work.
+
+## Revision: dense low-altitude cyberpunk traversal
+
+Cyberpunk city mode no longer displays the CSS sun and removes the cloud-density
+control completely. Its actual flight envelope is now 1,000–3,000 FT: the slider,
+buttons, altitude hold and manual pitch share the same bounded pilot dynamics, so
+the aircraft cannot climb through the city ceiling. Ocean mode retains its original
+50,000 FT envelope and cloud-density control.
+
+City travel combines geographic distance with speed-sensitive optical distance,
+so a 400 KTS cruise moves the district about 596 units/second in the final browser
+test, while full throttle at 1,043 KTS moves it about 2,858 units/second. City-mode
+engine response reaches the selected throttle faster and FOV opens modestly at high
+speed. This makes throttle changes visible without claiming a physically calibrated
+camera or city scale.
+
+The district now includes two elevated maglev corridors, lit guide rails, support
+piers and seven four-car trains with glazing and cabin illumination. Buildings,
+railway and traffic remain local procedural geometry. Rendering samples at up to
+60 fps, retains instancing, and increases the pixel-ratio ceiling to 1.4 to reduce
+visible stepping without adding model files or remote assets.
+
 ## Revision: aerial ocean scale, irregular wave spectrum and cloud-bank relief
 
 The water camera now intersects the sea plane in metres using actual altitude,

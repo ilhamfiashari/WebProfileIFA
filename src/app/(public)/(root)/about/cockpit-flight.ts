@@ -173,6 +173,7 @@ export type PilotInput = {
   y: number;
   targetSpeed?: number;
   targetAltitude?: number | null;
+  altitudeLimits?: { min: number; max: number };
 };
 export type PilotState = {
   elapsed: number;
@@ -221,6 +222,8 @@ export function createPilotState(latitude: number, longitude: number): PilotStat
  * commands OUR bank/pitch. Coordinates integrate forward ground travel. */
 export function advancePilot(state: PilotState, input: PilotInput, seconds: number): PilotState {
   const dt = Math.max(0, Math.min(0.1, seconds));
+  const minAltitude = input.altitudeLimits?.min ?? FLIGHT_LIMITS.minAltitude;
+  const maxAltitude = input.altitudeLimits?.max ?? FLIGHT_LIMITS.maxAltitude;
   if (dt === 0) return state.opticalDistance === undefined
     ? { ...state, opticalDistance: state.distance * 1.1 } : state;
   const roll = dampAttitude(state.bank, state.bankRate, bounded(input.x, -1, 1) * 28, dt);
@@ -231,7 +234,7 @@ export function advancePilot(state: PilotState, input: PilotInput, seconds: numb
     Number.isFinite(input.targetAltitude) &&
     Math.abs(input.y) < 0.1;
   const altitudeError = altitudeHold
-    ? bounded(input.targetAltitude!, FLIGHT_LIMITS.minAltitude, FLIGHT_LIMITS.maxAltitude) - state.altitude
+    ? bounded(input.targetAltitude!, minAltitude, maxAltitude) - state.altitude
     : 0;
   let commandedPitch = altitudeHold
     ? Math.max(
@@ -239,25 +242,26 @@ export function advancePilot(state: PilotState, input: PilotInput, seconds: numb
         Math.min(8, Math.atan2(altitudeError * 0.3048 * 0.12, state.speed * 0.514444) / rad),
       )
     : Math.max(-1, Math.min(1, -input.y)) * 11;
-  if ((state.altitude >= FLIGHT_LIMITS.maxAltitude && commandedPitch > 0) ||
-      (state.altitude <= FLIGHT_LIMITS.minAltitude && commandedPitch < 0)) commandedPitch = 0;
+  if ((state.altitude >= maxAltitude && commandedPitch > 0) ||
+      (state.altitude <= minAltitude && commandedPitch < 0)) commandedPitch = 0;
   const pitchMotion = dampAttitude(state.pitch, state.pitchRate, commandedPitch, dt);
   const pitch = pitchMotion.angle;
   const targetSpeed = bounded(Number.isFinite(input.targetSpeed) ? input.targetSpeed! : FLIGHT_DEFAULTS.speed,
     FLIGHT_LIMITS.minSpeed, FLIGHT_LIMITS.maxSpeed);
   const desiredSpeed = bounded(targetSpeed - pitch * 0.25 - Math.abs(bank) * 0.05,
     FLIGHT_LIMITS.minSpeed, FLIGHT_LIMITS.maxSpeed);
+  const speedResponse = maxAltitude <= 3000 ? 140 : 32;
   const speed = bounded(
     state.speed +
     Math.max(
-      -32 * dt,
-      Math.min(32 * dt, dampFlight(state.speed, desiredSpeed, dt * 0.24) - state.speed),
+      -speedResponse * dt,
+      Math.min(speedResponse * dt, dampFlight(state.speed, desiredSpeed, dt * 0.6) - state.speed),
     ), FLIGHT_LIMITS.minSpeed, FLIGHT_LIMITS.maxSpeed);
   const heading =
     (state.heading + ((9.80665 * Math.tan(bank * rad)) / (speed * 0.514444) / rad) * dt + 360) %
     360;
   const climb = (speed * 0.514444 * Math.sin(pitch * rad)) / 0.3048;
-  const altitude = bounded(state.altitude + climb * dt, FLIGHT_LIMITS.minAltitude, FLIGHT_LIMITS.maxAltitude);
+  const altitude = bounded(state.altitude + climb * dt, minAltitude, maxAltitude);
   const distance = (speed * 0.514444 * dt) / 6371000;
   const lat = state.latitude * rad;
   const bearing = heading * rad;

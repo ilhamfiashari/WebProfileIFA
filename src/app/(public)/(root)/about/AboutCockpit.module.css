@@ -11,6 +11,11 @@
 .oceanBase { position: absolute; inset: 0; background: #0b4d75; mask-image: linear-gradient(transparent 48%, #000 59%); }
 .cockpit[data-night="true"] .oceanBase { background: #061a30; }
 .surfaceMotion { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.cyberCity { position: absolute; inset: 0; overflow: hidden; pointer-events: none; background: #0d2031; }
+.cyberCity > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cityFallback { position: absolute; inset: 0; width: 100%; height: 100%; background: #102333; }
+.cyberCity[data-renderer="webgl"] .cityFallback { display: none; }
+.cyberCity[data-renderer="fallback"] > canvas { visibility: hidden; }
 .cockpit[data-night="true"] .world { background: #07172b; }
 .dayLandscape, .duskLandscape, .nightLandscape { inset: -2%; width: 104%; height: 104%; background: url('/images/about/aerial-day.webp') center 53% / cover; transition: opacity 1200ms ease, filter 1200ms ease; }
 .duskLandscape { background-image: url('/images/about/aerial-dusk.webp'); opacity: 0; }
@@ -31,6 +36,7 @@
 .cloudWisps { z-index: 2; transform-origin: 68% 43%; animation: cloudReveal 1.6s ease-out both; }
 .sun, .moon { position: absolute; top: 22%; left: 76%; width: 3.5%; aspect-ratio: 1; border-radius: 50%; opacity: 0; transition: opacity 1s ease, top 3s ease, left 3s ease; }
 .sun { background: radial-gradient(circle at 40% 40%, #fffde9, #fff2a0 48%, #ffc762); box-shadow: 0 0 25px 12px #ffd77266, 0 0 100px 42px #ffd27933; }
+.cockpit[data-environment="city"] .sun { display: none; }
 .sun::after { content: ""; position: absolute; inset: -260%; border-radius: 50%; background: conic-gradient(transparent 0 18%, #ffefb82e 19%, transparent 22% 43%, #ffefb81f 45%, transparent 48% 76%, #ffefb81a 78%, transparent 82%); mask-image: radial-gradient(circle, transparent 4%, #000 25%, transparent 70%); animation: sunlightShift 26s ease-in-out infinite alternate; }
 .cockpit[data-phase="dawn"] .sun { left: 56%; top: 40%; background: #ffe5b2; box-shadow: 0 0 30px 12px #ffca8c80, 0 0 100px 50px #ffa86f33; }
 .cockpit[data-phase="morning"] .sun { left: 62%; top: 23%; }
@@ -111,7 +117,7 @@
 .flightControls input[type="range"]::-webkit-slider-thumb { appearance: none; width: 12px; height: 17px; margin-top: -7px; background: linear-gradient(90deg, #6b7c7b, #d2dcd6 45%, #465b56); border: 1px solid #263d34; border-radius: 2px; box-shadow: 0 1px 2px #0008; }
 .flightControls input[type="range"]::-moz-range-thumb { width: 12px; height: 17px; background: #aebfb6; border: 1px solid #263d34; border-radius: 2px; }
 .flightControls :is(input, button):focus-visible { outline: 2px solid #c5ffd3; outline-offset: 3px; }
-.controls { position: absolute; z-index: 5; right: 2.6%; bottom: 6px; display: flex; align-items: center; gap: 6px; padding: 4px 14px; background: linear-gradient(#1d2326, #0a0e10); border: 2px solid #373b3b; border-radius: 3px; box-shadow: 0 2px 4px #0008, inset 0 1px #7775; color: #afc4be; }
+.controls { position: absolute; z-index: 5; right: 2.6%; bottom: 6px; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; max-width: 65%; padding: 4px 14px; background: linear-gradient(#1d2326, #0a0e10); border: 2px solid #373b3b; border-radius: 3px; box-shadow: 0 2px 4px #0008, inset 0 1px #7775; color: #afc4be; }
 .switches { display: flex; gap: 4px; flex: none; }.phaseIcon { display: grid; place-items: center; width: 17px; }
 .controls button { display: flex; gap: 2px; width: 35px; min-height: 30px; align-items: center; justify-content: center; border: 1px solid #4b5355; border-radius: 2px; color: #b8c7c2; background: linear-gradient(#303a3d, #151c20); box-shadow: 0 2px 0 #020608, inset 0 1px #657174; font: 8px ui-monospace, monospace; cursor: pointer; transition: transform 140ms, color 180ms; }
 .controls button[aria-pressed="true"] { color: #b7ffdc; border-color: #708f7e; box-shadow: inset 0 0 6px #7fffc633, 0 1px #000; }.controls button:hover { color: #effff8; border-color: #a2b5ac; }.controls button:active { transform: translateY(1px); box-shadow: inset 0 2px 3px #000; }.controls .pause { width: 28px; }
@@ -153,7 +159,7 @@
   .cockpit[data-view="tps"] .hud { left: 28%; width: 46%; top: 15%; height: 46%; }
   .flightControls { position: relative; inset: auto; width: 100%; padding: 8px 12px; border-width: 1px 0; border-radius: 0; background: #172126; gap: 12px; }.flightControl { padding: 3px 5px; }.flightControl legend { font-size: 9px; }.controlReadout { min-height: 23px; }.controlReadout > output { font-size: 15px; }.controlReadout > span { font-size: 8px; }.controlReadout > small { font-size: 7px; }.leverRow { height: 29px; }.flightControls button { width: 28px; height: 28px; }.controlReadout .altHold { height: 22px; font-size: 7px; }
   .cloudControl { min-height: 36px; }.cloudControl label, .cloudControl output { font-size: 11px; }
-  .controls { position: relative; inset: auto; margin: 0; justify-content: center; padding: 8px 10px; gap: 6px; border-width: 2px 0; }
+  .controls { position: relative; inset: auto; margin: 0; max-width: none; justify-content: center; padding: 8px 10px; gap: 6px; border-width: 2px 0; }
   .controls button { width: 36px; min-height: 42px; font-size: 9px; }.controls .pause { width: 32px; }.controls select { min-height: 42px; width: 115px; font-size: 11px; }
   .caption { position: relative; inset: auto; max-width: none; padding: 5px 10px; font-size: 10px; text-align: left; }
 }
