@@ -10,6 +10,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import type { WeatherScene } from "@/lib/local-weather";
 import { FLIGHT_VIEW_HORIZON, type CockpitPhase, type PilotState } from "./cockpit-flight";
 import styles from "./AboutCockpit.module.css";
+import { canalWaterShader, createCanalShips } from "./canal-ships";
 
 type Props = {
   running: boolean;
@@ -260,17 +261,21 @@ export default function CyberpunkCity(props: Props) {
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(30000, 40000), streets);
     ground.receiveShadow = true;
     ground.rotation.x = -Math.PI / 2; ground.position.set(0, -4, -14000); scene.add(ground);
+    // Canal traffic: ten vessels whose wakes are drawn by the water shader below.
+    const canal = createCanalShips();
+    scene.add(canal.group);
+    materials.push(...canal.materials);
+    textures.push(...canal.textures);
     // Planar reflection actually renders this district, rather than a second skyline image.
     const waterGeometry = new THREE.PlaneGeometry(510, 36000);
-    const water = new Reflector(waterGeometry, { textureWidth: 512, textureHeight: 512,
-      color: 0x526d7b, multisample: 0, clipBias: 0.003 });
+    const water = new Reflector(waterGeometry, { textureWidth: 1024, textureHeight: 1024,
+      color: 0x526d7b, multisample: 0, clipBias: 0.003,
+      shader: canalWaterShader(canal.shipUniform, canal.hullUniform) });
     water.rotation.x = -Math.PI / 2; water.position.set(0, 0, -14000);
     const waterMaterial = water.material as THREE.ShaderMaterial;
-    waterMaterial.uniforms.time = { value: 0 };
-    waterMaterial.fragmentShader = waterMaterial.fragmentShader
-      .replace("uniform vec3 color;", "uniform vec3 color; uniform float time;")
-      .replace("texture2DProj( tDiffuse, vUv )", `texture2DProj( tDiffuse,
-        vUv + vec4(sin(vUv.y*170.+time*.6)*.00065,cos(vUv.x*220.+time*.4)*.00035,0.,0.)*vUv.w )`);
+    // The material deep-clones uniform arrays; rebind the live ones the fleet updates.
+    waterMaterial.uniforms.ships.value = canal.shipUniform;
+    waterMaterial.uniforms.hulls.value = canal.hullUniform;
     scene.add(water);
 
     const vehicles = new THREE.Group();
@@ -389,6 +394,13 @@ export default function CyberpunkCity(props: Props) {
       // it deliberately has no visible cloud layer or cloud-density control.
       skyMaterial.uniforms.density.value = 0;
       waterMaterial.uniforms.time.value = pilot.elapsed;
+      waterMaterial.uniforms.waterTravel.value = travel;
+      waterMaterial.uniforms.fogDensity.value = fog.density;
+      (waterMaterial.uniforms.skyColor.value as THREE.Color).setRGB(
+        ...(night ? [0.08, 0.14, 0.2] : warm ? [0.52, 0.34, 0.27] : [0.32, 0.48, 0.58]) as [number, number, number]);
+      (waterMaterial.uniforms.foamColor.value as THREE.Color).setRGB(
+        ...(night ? [0.16, 0.23, 0.27] : warm ? [0.78, 0.68, 0.64] : wet ? [0.6, 0.66, 0.7] : [0.86, 0.9, 0.92]) as [number, number, number]);
+      canal.update(pilot.elapsed, travel, night);
       // A distant flash lights the whole district as well as the rain overlay.
       if (storm && mod(pilot.elapsed, 11) > 5.05 && mod(pilot.elapsed, 11) < 5.2) sun.intensity = 7;
       composer.render();
