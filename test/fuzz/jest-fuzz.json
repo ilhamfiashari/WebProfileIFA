@@ -1,0 +1,10 @@
+{
+  "moduleFileExtensions": ["js", "json", "ts"],
+  "rootDir": "../..",
+  "roots": ["<rootDir>/test/fuzz"],
+  "testEnvironment": "node",
+  "testRegex": ".*\\.fuzz\\.ts$",
+  "transform": { "^.+\\.(t|j)s$": "ts-jest" },
+  "testTimeout": 1800000,
+  "maxWorkers": 1
+}
