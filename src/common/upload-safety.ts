@@ -71,8 +71,10 @@ export function hasMatchingSignature(
   buffer: Buffer,
   mimetype: string,
 ): boolean {
+  // Own keys only: a client-supplied "constructor" / "__proto__" must not
+  // resolve to something inherited from Object.prototype.
+  if (!Object.hasOwn(SIGNATURES_BY_MIMETYPE, mimetype)) return false;
   const signatures = SIGNATURES_BY_MIMETYPE[mimetype];
-  if (!signatures) return false;
 
   // WEBP needs every listed signature (RIFF header *and* WEBP tag); the
   // multi-entry ZIP types need any one of them. Splitting on "same offset"
@@ -152,6 +154,12 @@ export function sanitizeUploadFilename(
     // Node's header writer, taking the whole download response with them.
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f\u007f]/g, '')
+    // A lone UTF-16 surrogate cannot be encoded: encodeURIComponent throws on
+    // it, which turned a download of such a name into a 500.
+    .replace(
+      /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g,
+      '\uFFFD',
+    )
     .replace(/["\\]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
