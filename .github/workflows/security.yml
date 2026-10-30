@@ -46,9 +46,15 @@ jobs:
             --config p/react \
             --config p/nextjs \
             --config p/owasp-top-ten \
+            --config p/security-audit \
+            --config p/jwt \
+            --config p/insecure-transport \
+            --config p/command-injection \
+            --config p/sql-injection \
+            --config p/xss \
             --exclude node_modules --exclude .next --exclude materials \
             --exclude public --exclude '*.spec.ts' \
-            --severity ERROR --error \
+            --severity WARNING --severity ERROR --error \
             --disable-version-check \
             --sarif-output=semgrep.sarif \
             src scripts Dockerfile Dockerfile.standalone next.config.mjs
