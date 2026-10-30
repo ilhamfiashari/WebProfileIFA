@@ -1,0 +1,176 @@
+name: DAST
+
+# Dynamic scan of a THROWAWAY copy of the whole stack (frontend + backend,
+# fresh empty SQLite, random secrets, no outbound mail, no Google keys), built
+# from the code on main. Never points at production.
+#
+#  - OWASP ZAP full scan (spider + AJAX spider + active attack rules) against
+#    the public site. SQL/command/template injection, path traversal, XSS and
+#    SSRF findings FAIL the run; everything else is reported only.
+#  - Nuclei (high/critical templates for Next.js, Node, exposed files and
+#    misconfiguration) against the same instance.
+#
+# Reports are kept as artifacts. Separate from deploy.yml on purpose: a DAST
+# finding never blocks or triggers a deploy. Uses CROSS_REPO_TOKEN to read the
+# frontend repo, like deploy.yml.
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Saturdays 02:00 UTC.
+    - cron: '0 2 * * 6'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dast
+  cancel-in-progress: false
+
+env:
+  SITE_URL: http://localhost:3001
+  ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:2.16.1@sha256:7840969c7c9fead565bf9734b12f49f6886db90b1d35b1f74d79710bbd081dab
+  NUCLEI_IMAGE: projectdiscovery/nuclei:v3.11.1@sha256:582d5546902e67052097cb2d07296c642d50a1afc5e44623cb038845df9a32eb
+
+jobs:
+  dast:
+    name: ZAP + Nuclei
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: backend
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ilhamfiashari/WebProfileIFA-Frontend
+          ref: main
+          token: ${{ secrets.CROSS_REPO_TOKEN }}
+          path: frontend
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build backend image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: backend
+          load: true
+          tags: webprofileifa-backend:dast
+          cache-from: type=gha,scope=backend
+
+      - name: Build frontend image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: frontend
+          load: true
+          build-args: NEXT_PUBLIC_SITE_URL=${{ env.SITE_URL }}
+          tags: webprofileifa-frontend:dast
+          cache-from: type=gha,scope=frontend
+
+      - name: Start the stack
+        working-directory: backend/deploy/docker
+        run: |
+          set -euo pipefail
+          rnd() { openssl rand -hex 32; }
+          cp backend.env.example backend.env
+          cp frontend.env.example frontend.env
+          SHARED="$(rnd)"
+          sed -i \
+            -e "s|^JWT_SECRET=.*|JWT_SECRET=$(rnd)|" \
+            -e "s|^INTERNAL_API_SECRET=.*|INTERNAL_API_SECRET=$SHARED|" \
+            -e "s|^LOGBOOK_QR_ENCRYPTION_KEY=.*|LOGBOOK_QR_ENCRYPTION_KEY=$(rnd)|" \
+            -e "s|^TURNITIN_QR_ENCRYPTION_KEY=.*|TURNITIN_QR_ENCRYPTION_KEY=$(rnd)|" \
+            -e "s|^SMTP_HOST=.*|SMTP_HOST=127.0.0.1|" \
+            -e "s|^SMTP_PORT=.*|SMTP_PORT=1|" \
+            -e "s|^SMTP_SECURE=.*|SMTP_SECURE=false|" \
+            backend.env
+          sed -i \
+            -e "s|^USER_SESSION_SECRET=.*|USER_SESSION_SECRET=$(rnd)|" \
+            -e "s|^INTERNAL_API_SECRET=.*|INTERNAL_API_SECRET=$SHARED|" \
+            frontend.env
+          export IMAGE_TAG=dast SITE_URL
+          docker compose up -d --no-build
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null "$SITE_URL/robots.txt"; then echo "stack is up"; exit 0; fi
+            sleep 3
+          done
+          docker compose ps
+          docker compose logs --tail=80
+          echo "::error::the stack did not become healthy"
+          exit 1
+
+      - name: Warm up the public pages
+        run: |
+          for path in / /about /blog /projects /courses /contact; do
+            curl -sS -o /dev/null -w "%{http_code} $path\n" "$SITE_URL$path" || true
+          done
+
+      - name: ZAP rules (what fails the run)
+        run: |
+          mkdir -p reports
+          chmod 777 reports
+          # id <TAB> action <TAB> name. Anything not listed is WARN (reported only).
+          printf '%s\t%s\t%s\n' \
+            40018 FAIL 'SQL Injection' \
+            40019 FAIL 'SQL Injection - MySQL' \
+            40020 FAIL 'SQL Injection - Hypersonic' \
+            40021 FAIL 'SQL Injection - Oracle' \
+            40022 FAIL 'SQL Injection - PostgreSQL' \
+            40024 FAIL 'SQL Injection - SQLite' \
+            90020 FAIL 'Remote OS Command Injection' \
+            6     FAIL 'Path Traversal' \
+            7     FAIL 'Remote File Inclusion' \
+            40012 FAIL 'Cross Site Scripting (Reflected)' \
+            40014 FAIL 'Cross Site Scripting (Persistent)' \
+            40016 FAIL 'Cross Site Scripting (Persistent) - Prime' \
+            40017 FAIL 'Cross Site Scripting (Persistent) - Spider' \
+            40046 FAIL 'Server Side Request Forgery' \
+            90035 FAIL 'Server Side Template Injection' \
+            90036 FAIL 'Server Side Template Injection (Blind)' \
+            90023 FAIL 'XML External Entity Attack' \
+            > reports/zap-rules.tsv
+          cat reports/zap-rules.tsv
+
+      - name: ZAP full scan
+        run: |
+          # --network host: the container reaches the stack on localhost:3001.
+          docker run --rm --network host -v "$PWD/reports:/zap/wrk:rw" "$ZAP_IMAGE" \
+            zap-full-scan.py -t "$SITE_URL" \
+              -c zap-rules.tsv \
+              -m 8 -T 40 -j -I \
+              -r zap-report.html -J zap-report.json -w zap-report.md
+
+      - name: Nuclei
+        run: |
+          docker run --rm --network host -v "$PWD/reports:/out:rw" "$NUCLEI_IMAGE" \
+            -u "$SITE_URL" \
+            -tags nextjs,nodejs,exposure,config,misconfig,cve,takeover,xss,sqli,lfi,ssrf,redirect,cors \
+            -severity medium,high,critical \
+            -rate-limit 50 -timeout 10 -retries 1 \
+            -jsonl -o /out/nuclei.jsonl -silent -no-color || true
+          # Fail on high / critical only; medium is reported.
+          if [ -s reports/nuclei.jsonl ] && grep -Eq '"severity":"(high|critical)"' reports/nuclei.jsonl; then
+            echo "::error::Nuclei reported high/critical findings:"
+            grep -E '"severity":"(high|critical)"' reports/nuclei.jsonl | head -20
+            exit 1
+          fi
+
+      - name: Container logs
+        if: ${{ always() }}
+        working-directory: backend/deploy/docker
+        run: |
+          docker compose logs --no-color --tail=300 > ../../../reports/stack.log 2>&1 || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: dast-reports
+          path: reports
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Stop the stack
+        if: ${{ always() }}
+        working-directory: backend/deploy/docker
+        run: docker compose down -v || true

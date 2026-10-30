@@ -9,7 +9,9 @@ name: Security
 #
 # Each job fails the run on its findings. This workflow is separate from
 # deploy.yml on purpose: a SAST finding never blocks or triggers a deploy.
-# To make Semgrep report-only, drop `--error` below.
+# Semgrep blocks on WARNING and ERROR findings (INFO is ignored); the baseline
+# was zero findings across all rulesets when they were added. To make it
+# report-only, drop `--error` below.
 
 on:
   push:
@@ -44,9 +46,16 @@ jobs:
             --config p/typescript \
             --config p/nodejs \
             --config p/owasp-top-ten \
+            --config p/security-audit \
+            --config p/jwt \
+            --config p/expressjs \
+            --config p/insecure-transport \
+            --config p/command-injection \
+            --config p/sql-injection \
+            --config p/xss \
             --exclude node_modules --exclude dist --exclude uploads \
             --exclude backups --exclude test --exclude '*.spec.ts' \
-            --severity ERROR --error \
+            --severity WARNING --severity ERROR --error \
             --disable-version-check \
             --sarif-output=semgrep.sarif \
             src prisma scripts Dockerfile
