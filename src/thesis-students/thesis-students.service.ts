@@ -2227,6 +2227,7 @@ export class ThesisStudentsService {
       scheduleActivityId: string;
       createdAt: Date;
       cancelledAt: Date | null;
+      noShowAt: Date | null;
       cancelledReason: string | null;
       addedByDosenAt: Date | null;
       thesisStudent: {
@@ -2319,6 +2320,7 @@ export class ThesisStudentsService {
           progressSubmitted: Boolean(sessionProgress),
           order: orderByBookingId.get(booking.id) ?? 1,
           cancelled: Boolean(booking.cancelledAt),
+          noShow: Boolean(booking.noShowAt),
           extra: Boolean(booking.addedByDosenAt),
           cancelledReason: booking.cancelledReason,
           quota: exception?.quota ?? activity.quota,
