@@ -375,6 +375,8 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Gagal mencari mahasiswa.": "Failed to look up the student.",
   "Gagal menambahkan mahasiswa.": "Failed to add the student.",
   "Dibatalkan dosen": "Cancelled by the lecturer",
+  "Batal otomatis": "Auto-cancelled",
+  "Dibatalkan otomatis karena riwayat tidak diisi tepat waktu.": "Automatically cancelled because the riwayat was not filled in on time.",
   "Jadwal Dibatalkan": "Cancelled Sessions",
   "Dibatalkan otomatis jika riwayat tidak diisi sebelum batas waktu (1 jam sebelum jadwal), atau dibatalkan dosen. Sesi yang dibatalkan tidak dihitung sebagai bimbingan.":
     "Cancelled automatically if the riwayat isn't filled before the deadline (1 hour before the session), or cancelled by the lecturer. Cancelled sessions don't count as supervision.",

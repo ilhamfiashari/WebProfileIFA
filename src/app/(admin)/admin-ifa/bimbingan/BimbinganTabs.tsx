@@ -57,6 +57,7 @@ type ThesisDashboardSummary = {
     bookingId: string;
     activityId: string;
     cancelled: boolean;
+    noShow?: boolean;
     cancelledReason: string | null;
     extra: boolean;
     date: string;
@@ -205,7 +206,7 @@ export function BimbinganTabs({
   const slots: Slot[] = [];
   for (const item of weekSchedule) {
     const key = `${item.activityId}|${item.date}`;
-    if (item.cancelled || slots.some((slot) => slot.key === key)) continue;
+    if (item.cancelled || item.noShow || slots.some((slot) => slot.key === key)) continue;
     slots.push({
       key,
       activityId: item.activityId,
@@ -509,7 +510,7 @@ export function BimbinganTabs({
                       <tr
                         key={item.bookingId}
                         className={`border-b border-gray-100 last:border-0 dark:border-gray-800 ${
-                          item.cancelled ? "opacity-60" : ""
+                          item.cancelled || item.noShow ? "opacity-60" : ""
                         } ${
                           item.date === todayKey
                             ? "bg-brand-50/60 dark:bg-brand-500/10"
@@ -546,7 +547,7 @@ export function BimbinganTabs({
                           </div>
                         </td>
                         <td className="whitespace-nowrap py-2.5 pr-4 text-gray-500">
-                          {item.cancelled
+                          {item.cancelled || item.noShow
                             ? "-"
                             : item.extra
                               ? t("Tambahan")
@@ -573,12 +574,16 @@ export function BimbinganTabs({
                           </span>
                         </td>
                         <td className="whitespace-nowrap py-2.5">
-                          {item.cancelled ? (
+                          {item.cancelled || item.noShow ? (
                             <span
-                              title={item.cancelledReason ?? undefined}
+                              title={
+                                item.cancelled
+                                  ? (item.cancelledReason ?? undefined)
+                                  : t("Dibatalkan otomatis karena riwayat tidak diisi tepat waktu.")
+                              }
                               className="rounded-full bg-error-50 px-2.5 py-1 text-xs font-semibold text-error-600 dark:bg-error-500/15 dark:text-error-400"
                             >
-                              {t("Dibatalkan")}
+                              {item.cancelled ? t("Dibatalkan") : t("Batal otomatis")}
                             </span>
                           ) : (
                             <button
