@@ -124,8 +124,9 @@ export const fuzzValue = fc.letrec((tie) => ({
     tie('object'),
   ),
   array: fc.array(tie('value'), { maxLength: 6 }),
-  object: fc.array(fc.tuple(fuzzKey, tie('value')), { maxLength: 8 }).map(
-    (entries) => {
+  object: fc
+    .array(fc.tuple(fuzzKey, tie('value')), { maxLength: 8 })
+    .map((entries) => {
       const out: Record<string, unknown> = {};
       for (const [key, value] of entries) {
         // `__proto__` as a plain assignment would change the prototype of
@@ -139,8 +140,7 @@ export const fuzzValue = fc.letrec((tie) => ({
         });
       }
       return out;
-    },
-  ),
+    }),
 })).value;
 
 export type FuzzBody =
@@ -160,7 +160,16 @@ export const fuzzBody: fc.Arbitrary<FuzzBody> = fc.oneof(
   {
     weight: 2,
     arbitrary: fc
-      .constantFrom('{', '{"a":', '[1,2', '{"a":1}}', 'null', '"', '\u0000', '{"__proto__":{"x":1}}')
+      .constantFrom(
+        '{',
+        '{"a":',
+        '[1,2',
+        '{"a":1}}',
+        'null',
+        '"',
+        '\u0000',
+        '{"__proto__":{"x":1}}',
+      )
       .map<FuzzBody>((text) => ({ kind: 'raw-json', text })),
   },
   {

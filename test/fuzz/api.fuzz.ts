@@ -19,12 +19,7 @@ import { Logger } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { PrismaClient } from '@prisma/client';
 import helmet from 'helmet';
-import {
-  fuzzBody,
-  fuzzQuery,
-  fuzzString,
-  type FuzzBody,
-} from './arbitraries';
+import { fuzzBody, fuzzQuery, fuzzString, type FuzzBody } from './arbitraries';
 import { FUZZ_RUNS, FUZZ_SEED } from './settings';
 
 /**
@@ -78,7 +73,12 @@ type Route = {
 
 type Identity = 'anonymous' | 'admin' | 'visitor';
 
-type Failure = { route: string; identity: Identity; reason: string; seed: number };
+type Failure = {
+  route: string;
+  identity: Identity;
+  reason: string;
+  seed: number;
+};
 
 describe('API fuzzing (every route, 3 identities)', () => {
   let app: INestApplication;
@@ -116,8 +116,10 @@ describe('API fuzzing (every route, 3 identities)', () => {
     uploadsBefore = listUploads();
 
     // Loaded only now: some modules read process.env at import time.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { AppModule } = require('../../src/app.module') as typeof import('../../src/app.module');
+    /* eslint-disable @typescript-eslint/no-require-imports */
+    const { AppModule } =
+      require('../../src/app.module') as typeof import('../../src/app.module');
+    /* eslint-enable @typescript-eslint/no-require-imports */
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       // 60 req/min would turn the run into one long wall of 429s.
       .overrideGuard(ThrottlerGuard)
@@ -126,7 +128,11 @@ describe('API fuzzing (every route, 3 identities)', () => {
     app = moduleRef.createNestApplication();
     if (!process.env.FUZZ_VERBOSE) app.useLogger(false);
     // Mirror src/main.ts.
-    app.getHttpAdapter().getInstance().set('trust proxy', 1);
+    (
+      app.getHttpAdapter().getInstance() as {
+        set: (key: string, value: unknown) => void;
+      }
+    ).set('trust proxy', 1);
     app.use(helmet());
     app.useGlobalPipes(
       new ValidationPipe({
@@ -182,7 +188,9 @@ describe('API fuzzing (every route, 3 identities)', () => {
     const out = new Set<string>();
     if (!existsSync(dir)) return out;
     const walk = (base: string, rel: string) => {
-      for (const name of readdirSync(join(base, rel), { withFileTypes: true })) {
+      for (const name of readdirSync(join(base, rel), {
+        withFileTypes: true,
+      })) {
         const next = rel ? `${rel}/${name.name}` : name.name;
         out.add(next);
         if (name.isDirectory()) walk(base, next);
@@ -201,18 +209,19 @@ describe('API fuzzing (every route, 3 identities)', () => {
     for (const wrapper of controllers) {
       const controller = wrapper.metatype as new (...args: never[]) => object;
       const base = String(Reflect.getMetadata(PATH_METADATA, controller) ?? '');
-      const classGuards: unknown[] =
-        Reflect.getMetadata(GUARDS_METADATA, controller) ?? [];
+      const classGuards =
+        (Reflect.getMetadata(GUARDS_METADATA, controller) as
+          unknown[] | undefined) ?? [];
       for (const name of Object.getOwnPropertyNames(controller.prototype)) {
         const handler = (controller.prototype as Record<string, unknown>)[name];
         if (typeof handler !== 'function') continue;
         const method = Reflect.getMetadata(METHOD_METADATA, handler) as
-          | number
-          | undefined;
+          number | undefined;
         if (method === undefined || !(method in HTTP_METHODS)) continue;
         const sub = String(Reflect.getMetadata(PATH_METADATA, handler) ?? '');
-        const methodGuards: unknown[] =
-          Reflect.getMetadata(GUARDS_METADATA, handler) ?? [];
+        const methodGuards =
+          (Reflect.getMetadata(GUARDS_METADATA, handler) as
+            unknown[] | undefined) ?? [];
         const path = `/api/${[base, sub].join('/')}`
           .replace(/\/+/g, '/')
           .replace(/\/$/, '');
@@ -339,14 +348,17 @@ describe('API fuzzing (every route, 3 identities)', () => {
     return null;
   }
 
-  async function fuzzRoute(route: Route, identity: Identity): Promise<Failure | null> {
+  async function fuzzRoute(
+    route: Route,
+    identity: Identity,
+  ): Promise<Failure | null> {
     const paramCount = (route.path.match(/:[A-Za-z0-9_]+|\*/g) ?? []).length;
     const property = fc.asyncProperty(
       fc.array(fuzzString, { minLength: paramCount, maxLength: paramCount }),
       fuzzQuery,
       fuzzBody,
       async (values, query, body) => {
-        let outcome;
+        let outcome: Awaited<ReturnType<typeof fire>> | undefined;
         // A real hang or crash reproduces; a one-off stall (the server shares
         // this process's event loop with the client) does not. Report only
         // what fails twice.
@@ -369,6 +381,7 @@ describe('API fuzzing (every route, 3 identities)', () => {
             await new Promise((resolve) => setTimeout(resolve, 250));
           }
         }
+        if (!outcome) return;
         const problem = judge(route, identity, outcome.res, outcome.ms);
         if (problem) throw new Error(`${problem}  [${outcome.url}]`);
       },
@@ -398,7 +411,11 @@ describe('API fuzzing (every route, 3 identities)', () => {
       for (const route of routes) {
         if (SKIP_ROUTES.has(route.key)) continue;
         // FUZZ_ROUTE='posts' reruns only matching routes (for reproducing).
-        if (process.env.FUZZ_ROUTE && !new RegExp(process.env.FUZZ_ROUTE).test(route.key)) continue;
+        if (
+          process.env.FUZZ_ROUTE &&
+          !new RegExp(process.env.FUZZ_ROUTE).test(route.key)
+        )
+          continue;
         const failure = await fuzzRoute(route, identity);
         if (failure) failures.push(failure);
       }

@@ -5,5 +5,6 @@ export const FUZZ_SEED = process.env.FUZZ_SEED
   : Math.floor(Math.random() * 0x7fffffff);
 export const FUZZ_RUNS = Number(process.env.FUZZ_RUNS ?? 20);
 
-// eslint-disable-next-line no-console
-console.log(`[fuzz] seed=${FUZZ_SEED} runs=${FUZZ_RUNS}  (rerun: FUZZ_SEED=${FUZZ_SEED} npm run test:fuzz)`);
+console.log(
+  `[fuzz] seed=${FUZZ_SEED} runs=${FUZZ_RUNS}  (rerun: FUZZ_SEED=${FUZZ_SEED} npm run test:fuzz)`,
+);

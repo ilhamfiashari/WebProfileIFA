@@ -115,7 +115,12 @@ describe('upload-safety (property-based)', () => {
     const pdf = Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(32)]);
     fc.assert(
       fc.property(
-        fc.constantFrom('image/png', 'image/jpeg', 'image/webp', 'application/zip'),
+        fc.constantFrom(
+          'image/png',
+          'image/jpeg',
+          'image/webp',
+          'application/zip',
+        ),
         (mimetype) => {
           expect(hasMatchingSignature(pdf, mimetype)).toBe(false);
         },
