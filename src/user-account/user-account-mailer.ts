@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import nodemailer from 'nodemailer';
-import { EMAIL_LOGO_HTML } from '../auth/email-branding';
+import { emailHtml } from '../common/email-layout';
+import { renderEmail } from '../thesis-students/student-email';
 import type { Locale } from '../common/i18n';
 import { OTP_TTL_MS } from './user-account.constants';
 
@@ -75,6 +76,7 @@ export class UserAccountMailer {
       ? {
           subject: `Verification code ${code}`,
           heading: 'Verification code',
+          greeting: 'Hello,',
           intro: `Use this code to ${reason}:`,
           validity: `The code is valid for ${minutes} minutes and can only be used once. Do not share it with anyone.`,
           ignore:
@@ -83,31 +85,27 @@ export class UserAccountMailer {
       : {
           subject: `Kode verifikasi ${code}`,
           heading: 'Kode verifikasi',
+          greeting: 'Halo,',
           intro: `Gunakan kode berikut untuk ${reason}:`,
           validity: `Kode berlaku ${minutes} menit dan hanya bisa dipakai sekali. Jangan bagikan kode ini kepada siapa pun.`,
           ignore:
             'Jika Anda tidak sedang mencoba masuk atau mengubah pengaturan, abaikan email ini dan pertimbangkan mengganti password akun Google Anda.',
         };
+    // The same template as every other email to students: greeting, paragraphs, closing.
+    const { subject, text, html } = renderEmail({
+      subject: copy.subject,
+      heading: copy.heading,
+      greeting: copy.greeting,
+      paragraphs: [copy.intro],
+      code,
+      closing: [copy.validity, copy.ignore],
+    });
     await this.transporter().sendMail({
       from: requiredEnvironment('SMTP_FROM'),
       to: recipient,
-      subject: copy.subject,
-      text: [
-        copy.intro.replace(/:$/, `: ${code}`),
-        '',
-        copy.validity,
-        copy.ignore,
-      ].join('\n'),
-      html: `
-        <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
-          ${EMAIL_LOGO_HTML}
-          <h2 style="margin-bottom:8px">${copy.heading}</h2>
-          <p>${copy.intro}</p>
-          <p style="font-size:32px;letter-spacing:8px;font-weight:700;margin:20px 0">${escapeHtml(code)}</p>
-          <p>${copy.validity}</p>
-          <p>${copy.ignore}</p>
-        </div>
-      `,
+      subject,
+      text,
+      html,
     });
   }
 
@@ -131,15 +129,14 @@ export class UserAccountMailer {
           '',
           'Data bimbingan tidak dihapus otomatis. Tinjau lalu proses permintaan ini.',
         ].join('\n'),
-        html: `
-          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
-            ${EMAIL_LOGO_HTML}
-            <h2>Permintaan hapus akun</h2>
-            <p><strong>${escapeHtml(params.name)}</strong> (NIM ${escapeHtml(params.nim)}, ${escapeHtml(params.email)}) meminta penghapusan akun.</p>
+        html: emailHtml({
+          heading: `Permintaan hapus akun`,
+          body: `            <p><strong>${escapeHtml(params.name)}</strong> (NIM ${escapeHtml(params.nim)}, ${escapeHtml(params.email)}) meminta penghapusan akun.</p>
             <p>${params.reason ? `Alasan: ${escapeHtml(params.reason)}` : 'Tanpa alasan tertulis.'}</p>
             <p>Data bimbingan tidak dihapus otomatis. Tinjau lalu proses permintaan ini.</p>
-          </div>
-        `,
+          
+          `,
+        }),
       });
     } catch (error) {
       this.logger.warn(

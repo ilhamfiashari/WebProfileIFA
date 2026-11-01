@@ -41,4 +41,19 @@ describe('student email rich text', () => {
   it('strips markers for plain text', () => {
     expect(stripEmphasis('**a** *b* [c](https://d.id)')).toBe('a b c (https://d.id)');
   });
+
+  it('shows a verification code large, escaped, and on its own line in the text', () => {
+    const { html, text } = renderEmail({
+      subject: 's',
+      heading: 'Kode verifikasi',
+      greeting: 'Halo,',
+      paragraphs: ['Gunakan kode berikut:'],
+      code: '123<456',
+      closing: ['Berlaku 10 menit.'],
+    });
+    expect(html).toContain('font-size:32px');
+    expect(html).toContain('123&lt;456');
+    expect(html).not.toContain('123<456');
+    expect(text.split('\n')).toContain('123<456');
+  });
 });
