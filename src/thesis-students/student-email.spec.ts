@@ -39,7 +39,9 @@ describe('student email rich text', () => {
   });
 
   it('strips markers for plain text', () => {
-    expect(stripEmphasis('**a** *b* [c](https://d.id)')).toBe('a b c (https://d.id)');
+    expect(stripEmphasis('**a** *b* [c](https://d.id)')).toBe(
+      'a b c (https://d.id)',
+    );
   });
 
   it('shows a verification code large, escaped, and on its own line in the text', () => {
