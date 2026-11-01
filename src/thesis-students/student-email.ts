@@ -1,4 +1,9 @@
-import { EMAIL_LOGO_HTML } from '../auth/email-branding';
+import {
+  emailButton,
+  emailCodeBox,
+  emailDetails,
+  emailHtml,
+} from '../common/email-layout';
 
 export type EmailSpec = {
   subject: string;
@@ -6,6 +11,8 @@ export type EmailSpec = {
   greeting: string;
   /** `**bold**` marks emphasis; everything is HTML-escaped before it is applied. */
   paragraphs: string[];
+  /** A one-time code, shown large on its own line after the paragraphs (verification codes). */
+  code?: string;
   details?: [label: string, value: string][];
   /** Rendered after the details. */
   closing?: string[];
@@ -76,7 +83,7 @@ function renderParagraphs(paragraphs: string[]): string {
       items.push(paragraph.replace(kind === 'ul' ? BULLET : NUMBERED, ''));
     } else {
       flush();
-      html.push(`<p>${emphasise(paragraph)}</p>`);
+      html.push(`<p style="margin:0 0 12px">${emphasise(paragraph)}</p>`);
     }
   }
   flush();
@@ -92,6 +99,7 @@ export function renderEmail(spec: EmailSpec): {
     spec.greeting,
     '',
     ...spec.paragraphs.map(stripEmphasis),
+    ...(spec.code ? ['', spec.code, ''] : []),
     ...(spec.details ?? []).map(([label, value]) => `${label}: ${value}`),
     ...(spec.closing ?? []).map(stripEmphasis),
     ...(spec.textLink ? ['', spec.textLink] : []),
@@ -99,28 +107,20 @@ export function renderEmail(spec: EmailSpec): {
 
   const button =
     spec.cta?.url && spec.cta.label
-      ? `<p style="margin:24px 0">
-          <a href="${escapeHtml(spec.cta.url)}" style="background:#101828;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">
-            ${escapeHtml(spec.cta.label)}
-          </a>
-        </p>`
+      ? emailButton(escapeHtml(spec.cta.label), escapeHtml(spec.cta.url))
       : '';
 
-  const html = `
-    <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
-      ${EMAIL_LOGO_HTML}
-      <h2 style="margin-bottom:8px">${escapeHtml(spec.heading)}</h2>
-      <p>${escapeHtml(spec.greeting)}</p>
+  const html = emailHtml({
+    title: spec.subject,
+    heading: escapeHtml(spec.heading),
+    body: `
+      <p style="margin:0 0 12px">${escapeHtml(spec.greeting)}</p>
       ${renderParagraphs(spec.paragraphs)}
-      ${(spec.details ?? [])
-        .map(
-          ([label, value]) =>
-            `<p style="margin:4px 0"><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value)}</p>`,
-        )
-        .join('\n')}
-      ${(spec.closing ?? []).map((paragraph) => `<p>${emphasise(paragraph)}</p>`).join('\n')}
+      ${spec.code ? emailCodeBox(escapeHtml(spec.code)) : ''}
+      ${emailDetails((spec.details ?? []).map(([label, value]) => [escapeHtml(label), escapeHtml(value)]))}
+      ${(spec.closing ?? []).map((paragraph) => `<p style="margin:0 0 12px;font-size:14px;color:#6b7280">${emphasise(paragraph)}</p>`).join('\n')}
       ${button}
-    </div>
-  `;
+    `,
+  });
   return { subject: spec.subject, text, html };
 }

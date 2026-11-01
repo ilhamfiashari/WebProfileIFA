@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import nodemailer from 'nodemailer';
-import { EMAIL_LOGO_HTML } from './email-branding';
+import { emailHtml } from '../common/email-layout';
 
 function requiredEnvironment(name: string): string {
   const value = process.env[name]?.trim();
@@ -48,20 +48,19 @@ export class PasswordResetMailer {
         '',
         'Jika Anda tidak meminta reset password, abaikan email ini.',
       ].join('\n'),
-      html: `
-        <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
-          ${EMAIL_LOGO_HTML}
-          <h2 style="margin-bottom:8px">Reset password admin</h2>
-          <p>Kami menerima permintaan reset password admin WebProfileIFA.</p>
+      html: emailHtml({
+        heading: `Reset password admin`,
+        body: `          <p>Kami menerima permintaan reset password admin WebProfileIFA.</p>
           <p style="margin:24px 0">
-            <a href="${resetUrl}" style="background:#101828;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">
+            <a href="${resetUrl}" style="display:inline-block;background:#101828;color:#ffffff;padding:12px 22px;border-radius:10px;font-weight:600;text-decoration:none">
               Atur password baru
             </a>
           </p>
           <p>Tautan ini hanya berlaku selama 30 menit dan hanya dapat digunakan satu kali.</p>
           <p>Jika Anda tidak meminta reset password, abaikan email ini.</p>
-        </div>
-      `,
+        
+          `,
+      }),
     });
   }
 }
