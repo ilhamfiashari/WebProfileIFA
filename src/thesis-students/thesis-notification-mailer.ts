@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import nodemailer from 'nodemailer';
-import { EMAIL_LOGO_HTML } from '../auth/email-branding';
+import { emailHtml } from '../common/email-layout';
 import { LOCALES, normalizeLocale } from '../common/i18n';
 import { studentEmailCopy } from './student-email-copy';
 import { type EmailSpec, renderEmail } from './student-email';
@@ -143,16 +143,15 @@ export class ThesisNotificationMailer {
           '',
           'Buka panel admin (menu Perwalian) untuk menyetujui atau menolak.',
         ].join('\n'),
-        html: `
-          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
-            ${EMAIL_LOGO_HTML}
-            <h2 style="margin-bottom:8px">Pengajuan mahasiswa wali baru</h2>
-            <p><strong>${escapeHtml(params.email)}</strong> (NIM ${escapeHtml(params.nim)}) mengajukan diri sebagai mahasiswa wali.</p>
+        html: emailHtml({
+          heading: `Pengajuan mahasiswa wali baru`,
+          body: `            <p><strong>${escapeHtml(params.email)}</strong> (NIM ${escapeHtml(params.nim)}) mengajukan diri sebagai mahasiswa wali.</p>
             <p style="margin:4px 0"><strong>Angkatan:</strong> ${params.angkatan}</p>
             <p style="margin:4px 0"><strong>SKS:</strong> ${params.sks ?? 'belum diisi'}</p>
             <p>Buka panel admin (menu Perwalian) untuk menyetujui atau menolak.</p>
-          </div>
-        `,
+          
+          `,
+        }),
       });
     } catch (error) {
       this.logger.warn(
@@ -569,19 +568,18 @@ export class ThesisNotificationMailer {
         ]
           .filter(Boolean)
           .join('\n'),
-        html: `
-          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
-            ${EMAIL_LOGO_HTML}
-            <h2 style="margin-bottom:8px">Pengajuan ${letterName} baru</h2>
-            <p><strong>${escapeHtml(params.name)}</strong> (${escapeHtml(params.nim)}) mengajukan ${letterName}.</p>
+        html: emailHtml({
+          heading: `Pengajuan ${letterName} baru`,
+          body: `            <p><strong>${escapeHtml(params.name)}</strong> (${escapeHtml(params.nim)}) mengajukan ${letterName}.</p>
             ${params.submissionNote ? `<p style="margin:4px 0"><strong>Catatan mahasiswa:</strong> ${escapeHtml(params.submissionNote)}</p>` : ''}
             ${
               url
-                ? `<p style="margin:24px 0"><a href="${url}" style="background:#101828;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">Tinjau Pengajuan</a></p>`
+                ? `<p style="margin:24px 0"><a href="${url}" style="display:inline-block;background:#101828;color:#ffffff;padding:12px 22px;border-radius:10px;font-weight:600;text-decoration:none">Tinjau Pengajuan</a></p>`
                 : ''
             }
-          </div>
-        `,
+          
+          `,
+        }),
       });
     } catch (error) {
       this.logger.warn(
@@ -614,16 +612,15 @@ export class ThesisNotificationMailer {
         ]
           .filter(Boolean)
           .join('\n'),
-        html: `
-          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
-            ${EMAIL_LOGO_HTML}
-            <h2 style="margin-bottom:8px">Riwayat bimbingan baru</h2>
-            <p><strong>${escapeHtml(params.studentName)}</strong> (${params.nim}) baru saja mencatat progress bimbingan.</p>
+        html: emailHtml({
+          heading: `Riwayat bimbingan baru`,
+          body: `            <p><strong>${escapeHtml(params.studentName)}</strong> (${params.nim}) baru saja mencatat progress bimbingan.</p>
             <p style="margin:4px 0"><strong>Tanggal:</strong> ${params.date}</p>
             ${params.notes ? `<p style="margin:4px 0"><strong>Catatan mahasiswa:</strong> ${escapeHtml(params.notes)}</p>` : ''}
             <p>Buka panel admin untuk meninjau dan memberi catatan.</p>
-          </div>
-        `,
+          
+          `,
+        }),
       });
     } catch (error) {
       this.logger.warn(
@@ -678,23 +675,22 @@ export class ThesisNotificationMailer {
         ]
           .filter(Boolean)
           .join('\n'),
-        html: `
-          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
-            ${EMAIL_LOGO_HTML}
-            <h2 style="margin-bottom:8px">Riwayat bimbingan menunggu catatan</h2>
-            <p>Riwayat bimbingan berikut sudah diisi mahasiswa lebih dari 24 jam lalu dan belum diberi catatan:</p>
+        html: emailHtml({
+          heading: `Riwayat bimbingan menunggu catatan`,
+          body: `            <p>Riwayat bimbingan berikut sudah diisi mahasiswa lebih dari 24 jam lalu dan belum diberi catatan:</p>
             <ul>${listHtml}</ul>
             ${
               url
                 ? `<p style="margin:24px 0">
-                    <a href="${url}" style="background:#101828;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">
+                    <a href="${url}" style="display:inline-block;background:#101828;color:#ffffff;padding:12px 22px;border-radius:10px;font-weight:600;text-decoration:none">
                       Tinjau di Panel Admin
                     </a>
                   </p>`
                 : ''
             }
-          </div>
-        `,
+          
+          `,
+        }),
       });
     } catch (error) {
       this.logger.warn(
@@ -724,15 +720,14 @@ export class ThesisNotificationMailer {
           '',
           'Buka panel admin untuk menyetujui atau menolak.',
         ].join('\n'),
-        html: `
-          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
-            ${EMAIL_LOGO_HTML}
-            <h2 style="margin-bottom:8px">Permintaan revisi riwayat</h2>
-            <p><strong>${escapeHtml(params.studentName)}</strong> (${escapeHtml(params.nim)}) meminta revisi untuk riwayat bimbingan tanggal <strong>${escapeHtml(params.date)}</strong>.</p>
+        html: emailHtml({
+          heading: `Permintaan revisi riwayat`,
+          body: `            <p><strong>${escapeHtml(params.studentName)}</strong> (${escapeHtml(params.nim)}) meminta revisi untuk riwayat bimbingan tanggal <strong>${escapeHtml(params.date)}</strong>.</p>
             <p style="margin:4px 0"><strong>Alasan:</strong> ${escapeHtml(params.reason)}</p>
             <p>Buka panel admin untuk menyetujui atau menolak.</p>
-          </div>
-        `,
+          
+          `,
+        }),
       });
     } catch (error) {
       this.logger.warn(
@@ -774,24 +769,23 @@ export class ThesisNotificationMailer {
         ]
           .filter(Boolean)
           .join('\n'),
-        html: `
-          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
-            ${EMAIL_LOGO_HTML}
-            <h2 style="margin-bottom:8px">Kuota bimbingan belum diatur</h2>
-            <p>Jadwal bimbingan tanggal <strong>${params.date}</strong> (2 hari lagi) masih belum ada kuota:</p>
+        html: emailHtml({
+          heading: `Kuota bimbingan belum diatur`,
+          body: `            <p>Jadwal bimbingan tanggal <strong>${params.date}</strong> (2 hari lagi) masih belum ada kuota:</p>
             <ul>${listHtml}</ul>
             <p>Mahasiswa belum bisa mendaftar sampai kuota diatur. Segera atur kuotanya.</p>
             ${
               url
                 ? `<p style="margin:24px 0">
-                    <a href="${url}" style="background:#101828;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">
+                    <a href="${url}" style="display:inline-block;background:#101828;color:#ffffff;padding:12px 22px;border-radius:10px;font-weight:600;text-decoration:none">
                       Atur Kuota Bimbingan
                     </a>
                   </p>`
                 : ''
             }
-          </div>
-        `,
+          
+          `,
+        }),
       });
     } catch (error) {
       this.logger.warn(
@@ -825,19 +819,18 @@ export class ThesisNotificationMailer {
         ]
           .filter(Boolean)
           .join('\n'),
-        html: `
-          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
-            ${EMAIL_LOGO_HTML}
-            <h2 style="margin-bottom:8px">Permintaan pendaftaran bimbingan baru</h2>
-            <p><strong>${escapeHtml(params.name)}</strong> (${escapeHtml(params.nim)}, ${escapeHtml(params.email)}) mengajukan pendaftaran sebagai mahasiswa bimbingan.</p>
+        html: emailHtml({
+          heading: `Permintaan pendaftaran bimbingan baru`,
+          body: `            <p><strong>${escapeHtml(params.name)}</strong> (${escapeHtml(params.nim)}, ${escapeHtml(params.email)}) mengajukan pendaftaran sebagai mahasiswa bimbingan.</p>
             <p style="margin:4px 0"><strong>Judul TA:</strong> ${escapeHtml(params.thesisTitle)}</p>
             ${
               url
-                ? `<p style="margin:24px 0"><a href="${url}" style="background:#101828;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">Tinjau Permintaan</a></p>`
+                ? `<p style="margin:24px 0"><a href="${url}" style="display:inline-block;background:#101828;color:#ffffff;padding:12px 22px;border-radius:10px;font-weight:600;text-decoration:none">Tinjau Permintaan</a></p>`
                 : ''
             }
-          </div>
-        `,
+          
+          `,
+        }),
       });
     } catch (error) {
       this.logger.warn(
@@ -873,20 +866,19 @@ export class ThesisNotificationMailer {
         ]
           .filter(Boolean)
           .join('\n'),
-        html: `
-          <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
-            ${EMAIL_LOGO_HTML}
-            <h2 style="margin-bottom:8px">Pengajuan cek plagiarisme baru</h2>
-            <p><strong>${escapeHtml(params.name)}</strong> (${escapeHtml(params.nim)}, ${escapeHtml(params.email)}) mengajukan cek plagiarisme untuk sidang akhir.</p>
+        html: emailHtml({
+          heading: `Pengajuan cek plagiarisme baru`,
+          body: `            <p><strong>${escapeHtml(params.name)}</strong> (${escapeHtml(params.nim)}, ${escapeHtml(params.email)}) mengajukan cek plagiarisme untuk sidang akhir.</p>
             <p style="margin:4px 0"><strong>Tanggal sidang akhir:</strong> ${escapeHtml(params.examDate)}</p>
             <p style="margin:4px 0"><strong>Folder Drive:</strong> <a href="${escapeHtml(params.driveFolderLink)}">${escapeHtml(params.driveFolderLink)}</a></p>
             ${
               url
-                ? `<p style="margin:24px 0"><a href="${url}" style="background:#101828;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">Tinjau Pengajuan</a></p>`
+                ? `<p style="margin:24px 0"><a href="${url}" style="display:inline-block;background:#101828;color:#ffffff;padding:12px 22px;border-radius:10px;font-weight:600;text-decoration:none">Tinjau Pengajuan</a></p>`
                 : ''
             }
-          </div>
-        `,
+          
+          `,
+        }),
       });
     } catch (error) {
       this.logger.warn(
