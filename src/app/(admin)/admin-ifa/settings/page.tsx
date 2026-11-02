@@ -122,7 +122,7 @@ export default async function AdminSettingsPage() {
     );
   }
 
-  const now = Date.now();
+  const now = new Date().getTime();
   const mfaOn = overview.mfa.method !== "none";
 
   const tourSteps: DriveStep[] = [
