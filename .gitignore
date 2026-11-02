@@ -7,6 +7,8 @@ dist
 /generated/prisma
 prisma/dev.db
 prisma/dev.db-journal
+# Local copies made before risky migrations (prisma/dev.db.bak-before-*).
+prisma/dev.db.bak*
 
 # Uploaded course material files persist on disk across deploys (git pull
 # never touches untracked paths), same as prisma/dev.db above.
@@ -19,3 +21,11 @@ prisma/dev.db-journal
 # Docker: real env files stay local (examples are committed).
 deploy/docker/*.env
 deploy/docker/dist-images/
+
+# AI assistant tooling installed per machine (skills, agents, local settings).
+# Third-party content, large, and reinstallable; not part of the application.
+.claude/skills/
+.claude/agents/
+.claude/settings.local.json
+.agents/
+skills-lock.json
