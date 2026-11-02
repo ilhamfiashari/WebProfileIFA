@@ -734,7 +734,7 @@ function SettingsPanel({ settings, t }: { settings: AccountSettings | null; t: T
             </SettingsBadge>
           }
         />
-        <MfaSettings initial={settings.mfa} />
+        <MfaSettings initial={settings.mfa} email={settings.email} />
         <SettingsRow
           icon={UserRound}
           title={t("Sesi Login Aktif")}

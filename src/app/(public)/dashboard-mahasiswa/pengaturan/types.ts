@@ -16,6 +16,22 @@ export type MfaState = {
   maskedEmail: string;
   passkeys: PasskeySummary[];
   totpEnabled: boolean;
+  /** Which halves of "verify again" are currently fresh (each lasts 5 minutes). */
+  stepUp: { passphrase: boolean; mfa: boolean; satisfied: boolean };
+  /** Unused recovery codes left (0 while MFA is off). */
+  recoveryCodesRemaining: number;
+};
+
+/** How many recovery codes a full set holds. */
+export const RECOVERY_CODE_COUNT = 10;
+
+export type PassphraseStatus = { set: boolean; updatedAt: string | null };
+
+export type SecurityNotificationPrefs = {
+  enabled: boolean;
+  newLogin: boolean;
+  failedAttempts: boolean;
+  securityChanges: boolean;
 };
 
 export type TotpSetup = { secret: string; otpauthUri: string; qrDataUrl: string };
@@ -28,6 +44,8 @@ export type AccountSettings = {
   notifyEmail: boolean;
   notifyReminder: boolean;
   mfa: MfaState;
+  passphrase: PassphraseStatus;
+  securityNotifications: SecurityNotificationPrefs;
   activeSessionCount: number;
   deletionRequest: { id: string; createdAt: string } | null;
 };
@@ -53,6 +71,13 @@ export const SECURITY_EVENT_TYPES = [
   "sessions_revoked",
   "deletion_requested",
   "deletion_cancelled",
+  "step_up_failed",
+  "recovery_code_used",
+  "recovery_codes_generated",
+  "passphrase_set",
+  "passphrase_changed",
+  "passphrase_reset",
+  "security_alerts_disabled",
 ] as const;
 export type SecurityEventType = (typeof SECURITY_EVENT_TYPES)[number];
 
