@@ -345,7 +345,7 @@ describe('AuthService security', () => {
     expect(updateArgs.data.passwordResetTokenHash).toBeNull();
     expect(updateArgs.data.passwordResetExpiresAt).toBeNull();
     expect(updateArgs.data.tokenVersion).toEqual({ increment: 1 });
-    expect(updateArgs.data.passwordHash.startsWith('$argon2id$')).toBe(true);
+    expect(String(updateArgs.data.passwordHash)).toMatch(/^\$argon2id\$/);
     expect(adminSessions.revokeAll).toHaveBeenCalledWith('admin-1');
     expect(adminActivity.record).toHaveBeenCalledWith(
       'admin-1',
