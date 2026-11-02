@@ -17,6 +17,9 @@ export const MFA_PENDING_MS = 10 * MINUTE_MS;
 /** Window after a fresh OTP/passkey check in which MFA settings may change. */
 export const STEP_UP_MS = 5 * MINUTE_MS;
 
+/** Wrong passphrases a session may try at step-up before it is revoked. */
+export const STEP_UP_MAX_ATTEMPTS = 5;
+
 export const OTP_LENGTH = 6;
 export const OTP_TTL_MS = 10 * MINUTE_MS;
 export const OTP_MAX_ATTEMPTS = 5;
@@ -46,6 +49,12 @@ export const SESSION_RETENTION_MS = 30 * DAY_MS;
 export const USER_EVENT_TYPES = [
   'login_success',
   'mfa_failed',
+  'step_up_failed',
+  'recovery_code_used',
+  'recovery_codes_generated',
+  'passphrase_set',
+  'passphrase_changed',
+  'passphrase_reset',
   'mfa_method_changed',
   'passkey_added',
   'passkey_removed',
@@ -55,6 +64,7 @@ export const USER_EVENT_TYPES = [
   'sessions_revoked',
   'deletion_requested',
   'deletion_cancelled',
+  'security_alerts_disabled',
 ] as const;
 export type UserEventType = (typeof USER_EVENT_TYPES)[number];
 

@@ -30,6 +30,12 @@ const SECURITY_EVENTS: Record<
   login_success: { category: 'auth', success: true },
   login_failed: { category: 'auth', success: false },
   mfa_failed: { category: 'security', success: false },
+  step_up_failed: { category: 'security', success: false },
+  recovery_code_used: { category: 'security', success: true },
+  recovery_codes_generated: { category: 'security', success: true },
+  passphrase_set: { category: 'security', success: true },
+  passphrase_changed: { category: 'security', success: true },
+  passphrase_reset: { category: 'security', success: true },
   password_changed: { category: 'security', success: true },
   password_reset: { category: 'security', success: true },
   mfa_method_changed: { category: 'security', success: true },
@@ -37,6 +43,7 @@ const SECURITY_EVENTS: Record<
   passkey_removed: { category: 'security', success: true },
   session_revoked: { category: 'security', success: true },
   sessions_revoked: { category: 'security', success: true },
+  security_alerts_disabled: { category: 'security', success: true },
 };
 
 export function describeSecurityEvent(type: string): ActivityDescriptor {
