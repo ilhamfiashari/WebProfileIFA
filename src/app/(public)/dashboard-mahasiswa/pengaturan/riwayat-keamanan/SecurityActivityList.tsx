@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  BellOff,
   KeyRound,
+  LifeBuoy,
   LogIn,
   LogOut,
   type LucideIcon,
@@ -61,6 +63,41 @@ const EVENT_INFO: Record<string, { label: string; icon: LucideIcon; tone: string
     label: msg("Permintaan hapus akun dibatalkan"),
     icon: RotateCcw,
     tone: "bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400",
+  },
+  step_up_failed: {
+    label: msg("Verifikasi ulang gagal"),
+    icon: ShieldAlert,
+    tone: "bg-red-100 text-red-600 dark:bg-red-950 dark:text-red-400",
+  },
+  recovery_code_used: {
+    label: msg("Kode pemulihan dipakai"),
+    icon: LifeBuoy,
+    tone: "bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400",
+  },
+  recovery_codes_generated: {
+    label: msg("Kode pemulihan dibuat"),
+    icon: LifeBuoy,
+    tone: "bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400",
+  },
+  passphrase_set: {
+    label: msg("Passphrase dibuat"),
+    icon: KeyRound,
+    tone: "bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400",
+  },
+  passphrase_changed: {
+    label: msg("Passphrase diubah"),
+    icon: KeyRound,
+    tone: "bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400",
+  },
+  passphrase_reset: {
+    label: msg("Passphrase diatur ulang"),
+    icon: KeyRound,
+    tone: "bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400",
+  },
+  security_alerts_disabled: {
+    label: msg("Notifikasi keamanan dimatikan"),
+    icon: BellOff,
+    tone: "bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400",
   },
 };
 

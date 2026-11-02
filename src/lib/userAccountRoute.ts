@@ -108,6 +108,12 @@ export async function userAccountRoute(request: NextRequest, options: RouteOptio
       ...(typeof failure.retryAfterSeconds === "number"
         ? { retryAfterSeconds: failure.retryAfterSeconds }
         : {}),
+      // STEP_UP_REQUIRED lists which halves of the verification are missing.
+      ...(Array.isArray(failure.need)
+        ? {
+            need: failure.need.filter((part): part is string => typeof part === "string"),
+          }
+        : {}),
     });
   }
 

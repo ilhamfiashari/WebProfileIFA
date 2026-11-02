@@ -152,4 +152,108 @@ export const PENGATURAN: Record<string, string> = {
   "Kode ini sudah dipakai. Tunggu kode berikutnya.":
     "This code was already used. Wait for the next one.",
   "Disalin!": "Copied!",
+  "Gunakan kode pemulihan": "Use a recovery code",
+  "Kembali ke metode utama": "Back to the main method",
+  "Kode pemulihan": "Recovery code",
+  "Masukkan salah satu kode pemulihan kamu. Setiap kode hanya berlaku sekali.":
+    "Enter one of your recovery codes. Each code works only once.",
+  "Kode berlaku {time}": "Code valid for {time}",
+  "Kode kedaluwarsa. Kirim ulang kode.": "Code expired. Send a new code.",
+  // ---- Passphrase, step-up, recovery codes, security emails ---------------
+  Passphrase: "Passphrase",
+  "Pengaman tambahan untuk perubahan keamanan akun.":
+    "An extra safeguard for changes to your account security.",
+  "Passphrase dipakai untuk memastikan perubahan keamanan (seperti mengubah MFA) benar-benar dilakukan olehmu. Login tetap lewat Google.":
+    "Your passphrase confirms that security changes (like changing MFA) are really made by you. You still sign in with Google.",
+  "Passphrase verifikasi": "Verification passphrase",
+  "Belum dibuat": "Not created yet",
+  "Sudah dibuat": "Created",
+  "Diperbarui {tanggal}": "Updated {tanggal}",
+  Buat: "Create",
+  "Buat passphrase": "Create passphrase",
+  "Simpan passphrase": "Save passphrase",
+  "Passphrase dibuat.": "Passphrase created.",
+  "Passphrase diubah.": "Passphrase changed.",
+  "Passphrase berhasil diatur ulang.": "Passphrase reset.",
+  "Lupa passphrase?": "Forgot your passphrase?",
+  "Atur ulang passphrase": "Reset passphrase",
+  "Passphrase baru": "New passphrase",
+  "Ulangi passphrase baru": "Repeat the new passphrase",
+  "Passphrase belum sama.": "The passphrases don't match.",
+  "Tampilkan passphrase": "Show passphrase",
+  "Sembunyikan passphrase": "Hide passphrase",
+  "{min}–{max} karakter": "{min}–{max} characters",
+  "Tidak sama dengan email kamu": "Not the same as your email",
+  "Bukan satu karakter yang diulang": "Not a single repeated character",
+  terpenuhi: "met",
+  "belum terpenuhi": "not met yet",
+  Lemah: "Weak",
+  Cukup: "Fair",
+  Kuat: "Strong",
+  "Kekuatan passphrase: {level}": "Passphrase strength: {level}",
+  "Kami akan mengirim kode 6 digit ke": "We'll send a 6-digit code to",
+  "Dengan kode itu kamu bisa membuat passphrase baru.":
+    "With that code you can create a new passphrase.",
+  "Kode 6 digit sudah dikirim ke": "A 6-digit code was sent to",
+  "Buat passphrase baru, lalu masukkan kodenya.": "Create a new passphrase, then enter the code.",
+  "Isi passphrase baru dulu, lalu masukkan kodenya.":
+    "Fill in the new passphrase first, then enter the code.",
+  "Kode verifikasi": "Verification code",
+  "Verifikasi belum bisa diselesaikan. Muat ulang halaman, lalu coba lagi.":
+    "Verification can't be completed. Reload the page and try again.",
+  "Buat passphrase dulu": "Create a passphrase first",
+  "Untuk mengubah pengaturan keamanan, kamu perlu punya passphrase.":
+    "To change security settings, you need a passphrase.",
+  "Verifikasi ulang untuk mengubah pengaturan ini": "Verify again to change this setting",
+  "Langkah {current} dari {total}": "Step {current} of {total}",
+  "Masukkan passphrase verifikasimu": "Enter your verification passphrase",
+  "Untuk mengubah pengaturan ini, verifikasi dulu bahwa ini memang kamu.":
+    "To change this setting, first verify that it's really you.",
+  "Simpan kode pemulihanmu": "Save your recovery codes",
+  "Pakai kode pemulihan untuk login kalau kamu kehilangan akses ke verifikasi kedua. Tiap kode hanya bisa dipakai sekali.":
+    "Use a recovery code to sign in if you lose access to your second factor. Each code works only once.",
+  "Kode ini hanya ditampilkan sekali. Simpan di tempat aman, misalnya pengelola kata sandi.":
+    "These codes are shown only once. Keep them somewhere safe, like a password manager.",
+  "Unduh .txt": "Download .txt",
+  "Tidak bisa menyalin. Pilih kodenya secara manual atau unduh filenya.":
+    "Couldn't copy. Select the codes manually or download the file.",
+  "Saya sudah menyimpan kode ini": "I have saved these codes",
+  "Saya sudah menyimpannya": "I've saved them",
+  "Kode habis — buat ulang sekarang.": "No codes left — generate new ones now.",
+  "{remaining} dari {total} kode tersisa": "{remaining} of {total} codes left",
+  "Buat ulang kode": "Regenerate codes",
+  "Kirim email saat": "Send email when",
+  "Notifikasi keamanan": "Security notifications",
+  "Terima email untuk kejadian keamanan penting di akunmu.":
+    "Get an email for important security events on your account.",
+  "Login dari perangkat atau lokasi baru": "Login from a new device or location",
+  "Peringatan bila ada login dari perangkat, kota, atau negara yang belum pernah dipakai.":
+    "An alert when someone signs in from a device, city, or country you haven't used before.",
+  "Percobaan verifikasi gagal berulang": "Repeated failed verification attempts",
+  "Tanda ada yang mencoba menebak passphrase atau kode akunmu.":
+    "A sign that someone is trying to guess your passphrase or account codes.",
+  "Perubahan keamanan akun": "Account security changes",
+  "Passphrase diganti, MFA berubah, kode pemulihan dipakai, atau sesi dicabut.":
+    "Passphrase changed, MFA changed, a recovery code used, or a session revoked.",
+  "Kami akan mengirim email konfirmasi bahwa notifikasi ini dimatikan.":
+    "We'll send a confirmation email that this notification was turned off.",
+  "Kode pemulihan dipakai": "Recovery code used",
+  "Kode pemulihan dibuat": "Recovery codes generated",
+  "Passphrase dibuat": "Passphrase created",
+  "Passphrase diubah": "Passphrase changed",
+  "Passphrase diatur ulang": "Passphrase reset",
+  "Notifikasi keamanan dimatikan": "Security notifications turned off",
+  "Buat passphrase terlebih dulu.": "Create a passphrase first.",
+  "Passphrase salah. Sisa percobaan: {n}.": "Wrong passphrase. Attempts left: {n}.",
+  "Terlalu banyak percobaan. Silakan login ulang.": "Too many attempts. Please sign in again.",
+  "Passphrase minimal 12 karakter.": "Passphrase must be at least 12 characters.",
+  "Passphrase maksimal 128 karakter.": "Passphrase must be at most 128 characters.",
+  "Passphrase tidak boleh sama dengan email Anda.":
+    "Your passphrase can't be the same as your email.",
+  "Passphrase tidak boleh berupa satu karakter yang diulang.":
+    "Your passphrase can't be a single repeated character.",
+  "Aktifkan langkah verifikasi kedua dulu. Kode pemulihan adalah bagian darinya.":
+    "Turn on a second verification step first. Recovery codes are part of it.",
+  "Kode tidak valid atau sudah kedaluwarsa. Kirim ulang kode.":
+    "The code is invalid or has expired. Send a new code.",
 };

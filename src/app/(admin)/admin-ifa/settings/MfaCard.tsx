@@ -1,6 +1,5 @@
 "use client";
 
-import Input from "@/components/form/input/InputField";
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
 import { useLocale, useT } from "@/i18n/client";
@@ -19,11 +18,24 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { AdminMfaChallenge } from "../../_components/AdminMfaChallenge";
-import { AdminApiError, adminFetch, errorMessage, isStepUpRequired } from "../../_lib/admin-fetch";
+import { OtpInput } from "../../_components/OtpInput";
+import {
+  AdminApiError,
+  adminFetch,
+  errorMessage,
+  isStepUpRequired,
+  stepUpNeeds,
+} from "../../_lib/admin-fetch";
+import { RecoveryCodesPanel } from "./RecoveryCodesPanel";
+import { RecoveryCodesReveal } from "./RecoveryCodesReveal";
+import { StepUpPanel } from "./StepUpPanel";
 import { type AdminMfaState, type MfaMethod, type TotpSetup, formatDate } from "./types";
 
-const METHODS: { method: Exclude<MfaMethod, "none">; title: string; icon: typeof Mail }[] = [
+const METHODS: {
+  method: Exclude<MfaMethod, "none">;
+  title: string;
+  icon: typeof Mail;
+}[] = [
   { method: "email_otp", title: msg("Email OTP"), icon: Mail },
   { method: "totp", title: msg("Authenticator App"), icon: Smartphone },
   { method: "passkey", title: msg("Passkey"), icon: KeyRound },
@@ -39,6 +51,13 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
     initial.method === "none" ? "email_otp" : initial.method,
   );
   const [verifying, setVerifying] = useState(false);
+  // Which parts of the step-up are missing, and a counter that remounts the
+  // panel when a replay comes back asking for something different.
+  const [need, setNeed] = useState<string[]>([]);
+  const [stepUpRound, setStepUpRound] = useState(0);
+  // Fresh recovery codes, held only until the admin confirms they saved them.
+  const [revealCodes, setRevealCodes] = useState<string[] | null>(null);
+  const [totpFocusKey, setTotpFocusKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -47,6 +66,8 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
   const [secretCopied, setSecretCopied] = useState(false);
   // The action that hit "verify yourself again" — replayed once they have.
   const retry = useRef<(() => Promise<void>) | null>(null);
+  // Guards the TOTP confirm so Enter, paste and auto-submit never send a code twice.
+  const totpSubmittingRef = useRef(false);
 
   const target: MfaMethod = enabled ? selected : "none";
   const dirty = target !== mfa.method;
@@ -66,6 +87,11 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
     } catch (caught) {
       if (isStepUpRequired(caught)) {
         retry.current = action;
+        const asked = stepUpNeeds(caught);
+        setNeed(
+          asked.length > 0 ? asked : mfa.method === "none" ? ["passphrase"] : ["passphrase", "mfa"],
+        );
+        setStepUpRound((round) => round + 1);
         setVerifying(true);
       } else {
         setError(t(errorMessage(caught)));
@@ -90,11 +116,15 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
       if (target === "totp" && !mfa.totpEnabled) {
         throw new AdminApiError(t("Set up the authenticator app first."), 400);
       }
-      const next = await adminFetch<AdminMfaState>("/api/admin/security/mfa/method", {
+      const { recoveryCodes, ...next } = await adminFetch<
+        AdminMfaState & { recoveryCodes?: string[] }
+      >("/api/admin/security/mfa/method", {
         method: "PUT",
         body: { method: target },
       });
       applyState(next);
+      // Turning MFA on from nothing hands out the first set, shown only now.
+      if (recoveryCodes?.length) setRevealCodes(recoveryCodes);
       setNotice(next.method === "none" ? t("MFA turned off.") : t("MFA settings saved."));
     });
 
@@ -102,7 +132,9 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
     run(async () => {
       const optionsJSON = await adminFetch<Parameters<typeof startRegistration>[0]["optionsJSON"]>(
         "/api/admin/security/mfa/passkey/registration-options",
-        { method: "POST" },
+        {
+          method: "POST",
+        },
       );
       const response = await startRegistration({ optionsJSON });
       const next = await adminFetch<AdminMfaState>(
@@ -134,21 +166,42 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
       setSecretCopied(false);
     });
 
-  const confirmTotp = (event: React.FormEvent) => {
-    event.preventDefault();
-    void run(async () => {
-      if (!totpSetup) return;
+  const confirmTotp = async (code: string) => {
+    if (totpSubmittingRef.current || !totpSetup) return;
+    totpSubmittingRef.current = true;
+    let connected = false;
+    await run(async () => {
       const next = await adminFetch<AdminMfaState>("/api/admin/security/mfa/totp/confirm", {
         method: "POST",
-        body: { secret: totpSetup.secret, code: totpCode },
+        body: { secret: totpSetup.secret, code },
       });
+      connected = true;
       setMfa(next);
       router.refresh();
       setTotpSetup(null);
       setTotpCode("");
       setNotice(t("Authenticator app connected."));
     });
+    if (!connected) {
+      // A rejected (or step-up-blocked) code is retyped from empty boxes.
+      setTotpCode("");
+      setTotpFocusKey((key) => key + 1);
+    }
+    totpSubmittingRef.current = false;
   };
+
+  const regenerateCodes = () =>
+    run(async () => {
+      const result = await adminFetch<{
+        recoveryCodes: string[];
+        state: AdminMfaState;
+      }>("/api/admin/security/mfa/recovery-codes/regenerate", {
+        method: "POST",
+      });
+      setMfa(result.state);
+      router.refresh();
+      setRevealCodes(result.recoveryCodes);
+    });
 
   const copySecret = async () => {
     if (!totpSetup) return;
@@ -182,27 +235,18 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {verifying && mfa.method !== "none" ? (
-        <div className="flex flex-col gap-4 rounded-xl border border-gray-200 p-4 dark:border-gray-800">
-          <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-            {t("Verify again to change this setting")}
-          </p>
-          <AdminMfaChallenge
-            method={mfa.method}
-            maskedEmail={mfa.maskedEmail ?? "your admin email"}
-            onVerified={onVerified}
-          />
-          <button
-            type="button"
-            onClick={() => {
-              retry.current = null;
-              setVerifying(false);
-            }}
-            className="self-start text-sm font-medium text-brand-500 hover:text-brand-600"
-          >
-            {t("Back")}
-          </button>
-        </div>
+      {verifying ? (
+        <StepUpPanel
+          key={stepUpRound}
+          need={need}
+          method={mfa.method}
+          maskedEmail={mfa.maskedEmail}
+          onDone={onVerified}
+          onCancel={() => {
+            retry.current = null;
+            setVerifying(false);
+          }}
+        />
       ) : (
         <>
           <div className="flex items-center gap-4 rounded-xl bg-brand-50 p-4 dark:bg-brand-500/10">
@@ -292,7 +336,9 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
                               v: mfa.maskedEmail ?? "your admin email",
                             })
                           : method === "totp"
-                            ? t("Use a 6-digit code from Google Authenticator, Microsoft Authenticator or Authy.")
+                            ? t(
+                                "Use a 6-digit code from Google Authenticator, Microsoft Authenticator or Authy.",
+                              )
                             : t(
                                 "Use Face ID, fingerprint or device PIN (passkeys registered: {length}).",
                                 { length: mfa.passkeys.length },
@@ -304,7 +350,13 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
                   {method === "totp" && selected === "totp" && (
                     <div className="mt-2 flex flex-col gap-3 rounded-xl bg-gray-50 p-3 dark:bg-white/3">
                       {totpSetup ? (
-                        <form onSubmit={confirmTotp} className="flex flex-col gap-3">
+                        <form
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            if (totpCode.length === 6) void confirmTotp(totpCode);
+                          }}
+                          className="flex flex-col gap-3"
+                        >
                           <p className="text-xs text-gray-500 dark:text-gray-400">
                             {t(
                               "Scan this QR code with your authenticator app, then enter the 6-digit code it shows.",
@@ -341,14 +393,18 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
                               )}
                             </div>
                           </div>
-                          <Input
+                          <OtpInput
                             id="admin-totp-code"
                             value={totpCode}
-                            onChange={(event) =>
-                              setTotpCode(event.target.value.replace(/\D/g, "").slice(0, 6))
-                            }
-                            autoComplete="one-time-code"
-                            placeholder={t("6-digit code")}
+                            onChange={(value) => {
+                              setTotpCode(value);
+                              if (error) setError("");
+                            }}
+                            onComplete={(value) => void confirmTotp(value)}
+                            error={Boolean(error)}
+                            disabled={busy}
+                            focusKey={totpFocusKey}
+                            aria-label={t("6-digit code")}
                           />
                           <div className="flex gap-2">
                             <Button
@@ -390,7 +446,12 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
                           <p className="mb-2 text-xs text-gray-500 dark:text-gray-400">
                             {t("Not set up yet.")}
                           </p>
-                          <Button size="sm" variant="outline" onClick={startTotpSetup} disabled={busy}>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={startTotpSetup}
+                            disabled={busy}
+                          >
                             {t("Set up authenticator app")}
                           </Button>
                         </div>
@@ -412,14 +473,18 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
                               {passkey.deviceName || t("Passkey")}
                             </span>
                             <span className="block text-xs text-gray-500 dark:text-gray-400">
-                              {t("Added {date}", { date: formatDate(passkey.createdAt, locale) })}
+                              {t("Added {date}", {
+                                date: formatDate(passkey.createdAt, locale),
+                              })}
                             </span>
                           </span>
                           <button
                             type="button"
                             onClick={() => removePasskey(passkey.id)}
                             disabled={busy}
-                            aria-label={t("Remove {v}", { v: passkey.deviceName || "passkey" })}
+                            aria-label={t("Remove {v}", {
+                              v: passkey.deviceName || "passkey",
+                            })}
                             className="rounded-full p-2 text-gray-500 transition hover:bg-white hover:text-error-600 disabled:opacity-50 dark:hover:bg-gray-800"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -444,6 +509,14 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
             </fieldset>
           )}
 
+          {mfa.method !== "none" && mfa.recoveryCodesRemaining !== undefined && (
+            <RecoveryCodesPanel
+              remaining={mfa.recoveryCodesRemaining}
+              busy={busy}
+              onRegenerate={regenerateCodes}
+            />
+          )}
+
           {error && <Alert variant="error" title={t("Couldn't update MFA")} message={error} />}
           {notice && !error && <Alert variant="success" title={t("Done")} message={notice} />}
 
@@ -458,6 +531,9 @@ export function MfaCard({ initial }: { initial: AdminMfaState }) {
             )}
           </div>
         </>
+      )}
+      {revealCodes && (
+        <RecoveryCodesReveal codes={revealCodes} onClose={() => setRevealCodes(null)} />
       )}
     </div>
   );

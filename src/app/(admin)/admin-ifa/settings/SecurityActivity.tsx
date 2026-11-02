@@ -13,6 +13,10 @@ const EVENTS: Record<string, { title: string; dot: string }> = {
   passkey_removed: { title: msg("Passkey removed"), dot: "bg-warning-500" },
   session_revoked: { title: msg("Session signed out"), dot: "bg-blue-light-500" },
   sessions_revoked: { title: msg("Other sessions signed out"), dot: "bg-blue-light-500" },
+  step_up_failed: { title: msg("Failed identity re-verification"), dot: "bg-error-500" },
+  recovery_code_used: { title: msg("Recovery code used"), dot: "bg-warning-500" },
+  recovery_codes_generated: { title: msg("Recovery codes generated"), dot: "bg-blue-light-500" },
+  security_alerts_disabled: { title: msg("Security alert emails turned off"), dot: "bg-warning-500" },
 };
 
 export async function SecurityActivity({ events }: { events: AdminEvent[] }) {

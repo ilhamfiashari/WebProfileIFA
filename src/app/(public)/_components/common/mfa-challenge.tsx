@@ -2,13 +2,15 @@
 
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 import { KeyRound, Mail, Smartphone } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { accountFetch, errorMessage, AccountApiError } from "../../_lib/account-fetch";
 import { cn } from "../../_lib/utils";
 import { buttonVariants } from "../ui/button";
 import { OtpInput } from "./otp-input";
+import { RecoveryCodeForm } from "./recovery-code-form";
 import { useT } from "@/i18n/client";
+import { useCountdown } from "@/lib/useCountdown";
 
 type Props = {
   method: "email_otp" | "passkey" | "totp";
@@ -30,6 +32,12 @@ export function MfaChallenge({ method, maskedEmail, onVerified }: Props) {
   const [sent, setSent] = useState(false);
   const [code, setCode] = useState("");
   const [cooldown, setCooldown] = useState(0);
+  const [useRecovery, setUseRecovery] = useState(false);
+  const [focusKey, setFocusKey] = useState(0);
+  const countdown = useCountdown(null);
+  // Held from the moment a code goes out until it is rejected, so Enter, a
+  // paste and the last digit's auto-submit can never send the same code twice.
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -41,9 +49,15 @@ export function MfaChallenge({ method, maskedEmail, onVerified }: Props) {
     setBusy(true);
     setError("");
     try {
-      await accountFetch("/api/auth/mfa/otp/send", { method: "POST" });
+      const result = await accountFetch<{ expiresInSeconds?: number } | null>(
+        "/api/auth/mfa/otp/send",
+        { method: "POST" },
+      );
       setSent(true);
       setCooldown(60);
+      setCode("");
+      countdown.restart(result?.expiresInSeconds ?? 600);
+      setFocusKey((value) => value + 1);
     } catch (caught) {
       if (caught instanceof AccountApiError && caught.retryAfterSeconds) {
         setCooldown(caught.retryAfterSeconds);
@@ -54,31 +68,21 @@ export function MfaChallenge({ method, maskedEmail, onVerified }: Props) {
     }
   };
 
-  const verifyCode = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const submitCode = async (path: string, value: string) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setBusy(true);
     setError("");
     try {
-      await accountFetch("/api/auth/mfa/otp/verify", { method: "POST", body: { code } });
+      await accountFetch(path, { method: "POST", body: { code: value } });
+      // Navigation follows; the guard stays set so nothing can fire twice.
       onVerified();
     } catch (caught) {
       setError(errorMessage(caught));
       setCode("");
       setBusy(false);
-    }
-  };
-
-  const verifyTotp = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      await accountFetch("/api/auth/mfa/totp/verify", { method: "POST", body: { code } });
-      onVerified();
-    } catch (caught) {
-      setError(errorMessage(caught));
-      setCode("");
-      setBusy(false);
+      setFocusKey((key) => key + 1);
+      submittingRef.current = false;
     }
   };
 
@@ -98,9 +102,41 @@ export function MfaChallenge({ method, maskedEmail, onVerified }: Props) {
     }
   };
 
+  const recoveryLink = (
+    <button
+      type="button"
+      onClick={() => {
+        setError("");
+        setUseRecovery(true);
+      }}
+      disabled={busy}
+      className="text-center text-sm font-medium text-primary hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
+    >
+      {t("Gunakan kode pemulihan")}
+    </button>
+  );
+
+  if (useRecovery) {
+    return (
+      <RecoveryCodeForm
+        onVerified={onVerified}
+        onBack={() => {
+          setError("");
+          setUseRecovery(false);
+        }}
+      />
+    );
+  }
+
   if (method === "totp") {
     return (
-      <form onSubmit={verifyTotp} className="grid gap-4">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (code.length === 6) void submitCode("/api/auth/mfa/totp/verify", code);
+        }}
+        className="grid gap-4"
+      >
         <p className="text-center text-sm text-muted-foreground">
           {t("Masukkan kode 6 digit dari aplikasi authenticator kamu.")}
         </p>
@@ -110,9 +146,11 @@ export function MfaChallenge({ method, maskedEmail, onVerified }: Props) {
             setCode(value);
             if (error) setError("");
           }}
+          onComplete={(value) => void submitCode("/api/auth/mfa/totp/verify", value)}
           error={Boolean(error)}
           disabled={busy}
           autoFocus
+          focusKey={focusKey}
           aria-label={t("Kode verifikasi 6 digit")}
         />
         {error && <p className="text-sm text-red-600">{error}</p>}
@@ -124,6 +162,7 @@ export function MfaChallenge({ method, maskedEmail, onVerified }: Props) {
           <Smartphone className="h-4 w-4" />
           {busy ? t("Memverifikasi…") : t("Verifikasi")}
         </button>
+        {recoveryLink}
       </form>
     );
   }
@@ -148,10 +187,12 @@ export function MfaChallenge({ method, maskedEmail, onVerified }: Props) {
           <KeyRound className="h-4 w-4" />
           {busy ? t("Menunggu perangkat…") : t("Verifikasi dengan passkey")}
         </button>
+        {recoveryLink}
       </div>
     );
   }
 
+  const expired = sent && countdown.expired;
   return (
     <div className="grid gap-4">
       <p className="text-center text-sm text-muted-foreground">
@@ -176,22 +217,41 @@ export function MfaChallenge({ method, maskedEmail, onVerified }: Props) {
           </button>
         </>
       ) : (
-        <form onSubmit={verifyCode} className="grid gap-4">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (code.length === 6 && !expired) void submitCode("/api/auth/mfa/otp/verify", code);
+          }}
+          className="grid gap-4"
+        >
           <OtpInput
             value={code}
             onChange={(value) => {
               setCode(value);
               if (error) setError("");
             }}
+            onComplete={(value) => {
+              if (!expired) void submitCode("/api/auth/mfa/otp/verify", value);
+            }}
             error={Boolean(error)}
-            disabled={busy}
+            disabled={busy || expired}
             autoFocus
+            focusKey={focusKey}
             aria-label={t("Kode verifikasi 6 digit")}
           />
+          {expired ? (
+            <p className="text-center text-sm text-red-600">
+              {t("Kode kedaluwarsa. Kirim ulang kode.")}
+            </p>
+          ) : (
+            <p className="text-center text-sm text-muted-foreground">
+              {t("Kode berlaku {time}", { time: countdown.label })}
+            </p>
+          )}
           {error && <p className="text-sm text-red-600">{error}</p>}
           <button
             type="submit"
-            disabled={busy || code.length !== 6}
+            disabled={busy || expired || code.length !== 6}
             className={cn(buttonVariants({}), "w-full")}
           >
             {busy ? t("Memverifikasi…") : t("Verifikasi")}
@@ -206,6 +266,7 @@ export function MfaChallenge({ method, maskedEmail, onVerified }: Props) {
           </button>
         </form>
       )}
+      {recoveryLink}
     </div>
   );
 }

@@ -4,6 +4,8 @@
 // Indonesian source sentence -> English.
 export const ADMIN_UI_EN: Record<string, string> = {
   "Login ke situs dengan Google": "Signed in to the site with Google",
+  "Kode pemulihan IFA — dibuat {date}": "IFA recovery codes — created {date}",
+  "Tiap kode hanya bisa dipakai sekali.": "Each code works only once.",
   "Login baru terdeteksi": "New sign-in detected",
   "Semprop ✓": "Proposal ✓",
   "Sidang ✓": "Defence ✓",
@@ -346,7 +348,7 @@ export const ADMIN_UI_EN: Record<string, string> = {
     'Fill in an access code, or click "Generate", before enabling the access token.',
   Jadwal: "Schedule",
   "Jadwal Bimbingan Minggu Ini": "This Week's Supervision Schedule",
-  "Aksi": "Action",
+  Aksi: "Action",
   "Lihat {count} mahasiswa: {stage}": "View {count} students: {stage}",
   "Filter tahap": "Filter by stage",
   "Semua Tahap": "All Stages",
@@ -356,16 +358,16 @@ export const ADMIN_UI_EN: Record<string, string> = {
     "For a student left behind when the quota is full. They get 1 extra seat outside the quota, without taking any from other students.",
   "Pilih sesi": "Choose a session",
   "NIM mahasiswa": "Student ID (NIM)",
-  "Cari": "Search",
+  Cari: "Search",
   "Mencari…": "Searching…",
   "Mahasiswa ditemukan": "Student found",
   "Mahasiswa akan menerima email dan punya waktu 24 jam untuk mengisi riwayat bimbingan. Jika belum diisi, sesi ini dibatalkan dan dianggap tidak ada bimbingan.":
     "The student will receive an email and has 24 hours to fill in their supervision history. If it isn't filled in, the session is cancelled and counts as no supervision.",
   "Mahasiswa ini belum punya email terdaftar, jadi pemberitahuan tidak bisa dikirim.":
     "This student has no email on file, so no notification can be sent.",
-  "Tambahkan": "Add",
+  Tambahkan: "Add",
   "Menambahkan…": "Adding…",
-  "Tambahan": "Extra",
+  Tambahan: "Extra",
   "Mahasiswa berhasil ditambahkan. Pemberitahuan dikirim ke email, batas pengisian: {until}.":
     "Student added. A notification was emailed; fill-in deadline: {until}.",
   "Mahasiswa berhasil ditambahkan. Tidak ada email terdaftar, jadi pemberitahuan tidak terkirim.":
@@ -376,11 +378,12 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Gagal menambahkan mahasiswa.": "Failed to add the student.",
   "Dibatalkan dosen": "Cancelled by the lecturer",
   "Batal otomatis": "Auto-cancelled",
-  "Dibatalkan otomatis karena riwayat tidak diisi tepat waktu.": "Automatically cancelled because the riwayat was not filled in on time.",
+  "Dibatalkan otomatis karena riwayat tidak diisi tepat waktu.":
+    "Automatically cancelled because the riwayat was not filled in on time.",
   "Jadwal Dibatalkan": "Cancelled Sessions",
   "Dibatalkan otomatis jika riwayat tidak diisi sebelum batas waktu (1 jam sebelum jadwal), atau dibatalkan dosen. Sesi yang dibatalkan tidak dihitung sebagai bimbingan.":
     "Cancelled automatically if the riwayat isn't filled before the deadline (1 hour before the session), or cancelled by the lecturer. Cancelled sessions don't count as supervision.",
-  "Batalkan": "Cancel",
+  Batalkan: "Cancel",
   "Batalkan bimbingan": "Cancel supervision session",
   "Batalkan bimbingan {name}?": "Cancel {name}'s supervision session?",
   "Sesi ini tidak akan dihitung sebagai bimbingan untuk mahasiswa. Riwayat yang sudah diisi tetap tersimpan, dan tanggal ini tidak bisa dipesan ulang oleh mahasiswa.":
@@ -388,7 +391,7 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Alasan (opsional, terlihat oleh mahasiswa)": "Reason (optional, visible to the student)",
   "Contoh: tidak bisa hadir karena sakit": "Example: unable to attend due to illness",
   "Ya, batalkan": "Yes, cancel",
-  "Kembali": "Back",
+  Kembali: "Back",
   "Membatalkan…": "Cancelling…",
   "Gagal membatalkan bimbingan.": "Failed to cancel the supervision session.",
   "Jadwal Minggu Ini": "This Week's Schedule",
@@ -1795,4 +1798,80 @@ export const ADMIN_UI_ID: Record<string, string> = {
   "Google Sheets": "Google Sheets",
   "Google Slides": "Google Slides",
   Default: "Default",
+  "Use a recovery code": "Gunakan kode pemulihan",
+  "Back to the main method": "Kembali ke metode utama",
+  "Recovery code": "Kode pemulihan",
+  "Enter one of your recovery codes. Each code works only once.":
+    "Masukkan salah satu kode pemulihan Anda. Setiap kode hanya berlaku sekali.",
+  "Code valid for {time}": "Kode berlaku {time}",
+  "Code expired. Send a new code.": "Kode kedaluwarsa. Kirim ulang kode.",
+  "Verification can't be completed. Reload the page.":
+    "Verifikasi tidak dapat dilakukan. Muat ulang halaman.",
+  "Enter your admin password to verify": "Masukkan password admin untuk verifikasi",
+  "Step {current} of {total}": "Langkah {current} dari {total}",
+  "Save your recovery codes": "Simpan kode pemulihan",
+  "Use a recovery code to sign in if you lose access to your second factor. Each code works only once.":
+    "Pakai kode pemulihan untuk masuk jika Anda kehilangan akses ke verifikasi kedua. Setiap kode hanya bisa dipakai sekali.",
+  "These codes are shown only once. Store them somewhere safe, like a password manager.":
+    "Kode ini hanya ditampilkan sekali. Simpan di tempat aman, misalnya pengelola password.",
+  Copied: "Tersalin",
+  "Download .txt": "Unduh .txt",
+  "Couldn't copy. Select the codes manually or download them.":
+    "Tidak bisa menyalin. Pilih kodenya secara manual atau unduh.",
+  "I have saved these codes": "Saya sudah menyimpan kode ini",
+  "I've saved them": "Saya sudah menyimpannya",
+  "Recovery codes": "Kode pemulihan",
+  "{remaining} of {total} codes left": "{remaining} dari {total} kode tersisa",
+  "No codes left — generate new ones now.": "Kode habis — buat ulang sekarang.",
+  "Regenerate codes": "Buat ulang kode",
+  "Failed identity re-verification": "Verifikasi ulang identitas gagal",
+  "Recovery code used": "Kode pemulihan dipakai",
+  "Recovery codes generated": "Kode pemulihan dibuat",
+  "Security alert emails turned off": "Email peringatan keamanan dimatikan",
+  "Security email notifications": "Notifikasi email keamanan",
+  "Send email to {email} for important security events.":
+    "Kirim email ke {email} untuk kejadian keamanan penting.",
+  "your admin email": "email admin Anda",
+  "Send email when": "Kirim email saat",
+  "Sign-in from a new device or location": "Login dari perangkat atau lokasi baru",
+  "An alert when someone signs in from a device, city, or country you haven't used before.":
+    "Peringatan bila ada login dari perangkat, kota, atau negara yang belum pernah dipakai.",
+  "Repeated failed sign-in or verification attempts":
+    "Percobaan masuk atau verifikasi gagal berulang",
+  "A sign that someone is trying to guess your password or account codes.":
+    "Tanda ada yang mencoba menebak password atau kode akun Anda.",
+  "Account security changes": "Perubahan keamanan akun",
+  "Password changed, MFA changed, a recovery code used, or a session revoked.":
+    "Password diganti, MFA berubah, kode pemulihan dipakai, atau sesi dicabut.",
+  "Verification codes & password reset": "Kode verifikasi & reset password",
+  "Essential emails for signing in and recovering your account can't be turned off.":
+    "Email penting untuk masuk dan pemulihan akun tidak bisa dimatikan.",
+  "Always on": "Selalu aktif",
+  "We'll send a confirmation email that this alert was turned off.":
+    "Kami akan mengirim email konfirmasi bahwa peringatan ini dimatikan.",
+  "Email Notifications": "Notifikasi Email",
+  "Choose which security events are emailed to you.":
+    "Pilih kejadian keamanan mana yang dikirim ke email Anda.",
+  "Couldn't load notification settings.": "Pengaturan notifikasi tidak bisa dimuat.",
+  "App Preferences": "Preferensi Aplikasi",
+  "Personalize the admin panel on this device.": "Sesuaikan panel admin di perangkat ini.",
+  Theme: "Tema",
+  "Choose how the admin panel looks.": "Pilih tampilan panel admin.",
+  "Focus mode": "Mode fokus",
+  "Collapses the side menu to icons so the workspace has more room.":
+    "Menyempitkan menu samping menjadi ikon agar ruang kerja lebih luas.",
+  "Calendar export": "Ekspor kalender",
+  "Download every published class and mentoring schedule as a calendar file (.ics) with a 30-minute reminder. Import it into Google Calendar, Outlook, or Apple Calendar.":
+    "Unduh semua jadwal kuliah dan bimbingan yang sudah terbit sebagai file kalender (.ics) dengan pengingat 30 menit. Impor ke Google Calendar, Outlook, atau Apple Calendar.",
+  "Download .ics": "Unduh .ics",
+  "Incorrect code. Attempts left: {n}.": "Kode salah. Sisa percobaan: {n}.",
+  "Incorrect password. Attempts left: {n}.": "Password salah. Sisa percobaan: {n}.",
+  "Wait {n}s before requesting another code.": "Tunggu {n} detik sebelum meminta kode lagi.",
+  "Too many attempts. Request a new code.": "Terlalu banyak percobaan. Minta kode baru.",
+  "Too many attempts. Sign in again.": "Terlalu banyak percobaan. Masuk lagi.",
+  "Session is no longer valid. Sign in again.": "Sesi sudah tidak berlaku. Masuk lagi.",
+  "Verify again to change this setting.": "Verifikasi ulang untuk mengubah pengaturan ini.",
+  "Code is invalid or expired. Request a new one.":
+    "Kode tidak valid atau sudah kedaluwarsa. Minta yang baru.",
+  "Verify again to change your password": "Verifikasi ulang untuk mengubah password Anda",
 };

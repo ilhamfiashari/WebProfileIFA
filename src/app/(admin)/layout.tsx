@@ -1,5 +1,6 @@
 import { Outfit } from "next/font/google";
 import "./admin.css";
+import { ADMIN_FOCUS_MODE_KEY } from "@/context/focusMode";
 import { SidebarProvider } from "@/context/SidebarContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { LocaleProvider } from "@/i18n/client";
@@ -17,7 +18,7 @@ export default async function AdminGroupLayout({ children }: { children: React.R
     <div className={`${outfit.className} contents`}>
       <ThemeProvider>
         <LocaleProvider locale={locale}>
-          <SidebarProvider>{children}</SidebarProvider>
+          <SidebarProvider focusModeKey={ADMIN_FOCUS_MODE_KEY}>{children}</SidebarProvider>
         </LocaleProvider>
       </ThemeProvider>
     </div>

@@ -68,6 +68,10 @@ export const ACTIVITY: Record<string, string> = {
   "Hapus passkey": "Remove passkey",
   "Akhiri sesi": "End session",
   "Akhiri semua sesi lain": "End all other sessions",
+  "Verifikasi ulang gagal": "Re-verification failed",
+  "Pakai kode pemulihan": "Used a recovery code",
+  "Buat kode pemulihan": "Generated recovery codes",
+  "Matikan email peringatan keamanan": "Turned off security alert emails",
   "Export log": "Log export",
   // "<verb> <record>"
   Tambah: "Add",

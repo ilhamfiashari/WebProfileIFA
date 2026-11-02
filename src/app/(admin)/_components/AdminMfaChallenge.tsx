@@ -3,10 +3,12 @@
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
 import { useT } from "@/i18n/client";
+import { useCountdown } from "@/lib/useCountdown";
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AdminApiError, adminFetch, errorMessage } from "../_lib/admin-fetch";
 import { OtpInput } from "./OtpInput";
+import { RecoveryCodeForm } from "./RecoveryCodeForm";
 
 type Props = {
   method: "email_otp" | "passkey" | "totp";
@@ -27,6 +29,12 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
   const [sent, setSent] = useState(false);
   const [code, setCode] = useState("");
   const [cooldown, setCooldown] = useState(0);
+  const [useRecovery, setUseRecovery] = useState(false);
+  const [focusKey, setFocusKey] = useState(0);
+  const countdown = useCountdown(null);
+  // Held from the moment a code goes out until it is rejected, so Enter, a
+  // paste and the last digit's auto-submit can never send the same code twice.
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -38,9 +46,15 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
     setBusy(true);
     setError("");
     try {
-      await adminFetch("/api/admin/mfa/otp/send", { method: "POST" });
+      const result = await adminFetch<{ expiresInSeconds?: number } | null>(
+        "/api/admin/mfa/otp/send",
+        { method: "POST" },
+      );
       setSent(true);
       setCooldown(60);
+      setCode("");
+      countdown.restart(result?.expiresInSeconds ?? 600);
+      setFocusKey((value) => value + 1);
     } catch (caught) {
       if (caught instanceof AdminApiError && caught.retryAfterSeconds) {
         setCooldown(caught.retryAfterSeconds);
@@ -51,31 +65,21 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
     }
   };
 
-  const verifyCode = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const submitCode = async (path: string, value: string) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setBusy(true);
     setError("");
     try {
-      await adminFetch("/api/admin/mfa/otp/verify", { method: "POST", body: { code } });
+      await adminFetch(path, { method: "POST", body: { code: value } });
+      // Navigation follows; the guard stays set so nothing can fire twice.
       onVerified();
     } catch (caught) {
       setError(t(errorMessage(caught)));
       setCode("");
       setBusy(false);
-    }
-  };
-
-  const verifyTotp = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      await adminFetch("/api/admin/mfa/totp/verify", { method: "POST", body: { code } });
-      onVerified();
-    } catch (caught) {
-      setError(t(errorMessage(caught)));
-      setCode("");
-      setBusy(false);
+      setFocusKey((key) => key + 1);
+      submittingRef.current = false;
     }
   };
 
@@ -95,9 +99,43 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
     }
   };
 
+  const showRecovery = () => {
+    setError("");
+    setUseRecovery(true);
+  };
+
+  const recoveryLink = (
+    <button
+      type="button"
+      onClick={showRecovery}
+      disabled={busy}
+      className="text-center text-sm font-medium text-brand-500 hover:text-brand-600 disabled:cursor-not-allowed disabled:text-gray-400"
+    >
+      {t("Use a recovery code")}
+    </button>
+  );
+
+  if (useRecovery) {
+    return (
+      <RecoveryCodeForm
+        onVerified={onVerified}
+        onBack={() => {
+          setError("");
+          setUseRecovery(false);
+        }}
+      />
+    );
+  }
+
   if (method === "totp") {
     return (
-      <form onSubmit={verifyTotp} className="flex flex-col gap-5">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (code.length === 6) void submitCode("/api/admin/mfa/totp/verify", code);
+        }}
+        className="flex flex-col gap-5"
+      >
         <p className="text-center text-sm text-gray-500 dark:text-gray-400">
           {t("Enter the 6-digit code from your authenticator app.")}
         </p>
@@ -108,9 +146,11 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
             setCode(value);
             if (error) setError("");
           }}
+          onComplete={(value) => void submitCode("/api/admin/mfa/totp/verify", value)}
           error={Boolean(error)}
           disabled={busy}
           autoFocus
+          focusKey={focusKey}
           aria-label={t("6-digit code")}
         />
         {error && <Alert variant="error" title={t("Couldn't verify")} message={error} />}
@@ -123,6 +163,7 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
         >
           {t("Verify")}
         </Button>
+        {recoveryLink}
       </form>
     );
   }
@@ -151,10 +192,12 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
         >
           {t("Verify with passkey")}
         </Button>
+        {recoveryLink}
       </div>
     );
   }
 
+  const expired = sent && countdown.expired;
   return (
     <div className="flex flex-col gap-4">
       <p className="text-center text-sm text-gray-500 dark:text-gray-400">
@@ -174,7 +217,13 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
           </Button>
         </>
       ) : (
-        <form onSubmit={verifyCode} className="flex flex-col gap-4">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (code.length === 6 && !expired) void submitCode("/api/admin/mfa/otp/verify", code);
+          }}
+          className="flex flex-col gap-4"
+        >
           <OtpInput
             id="admin-mfa-code"
             value={code}
@@ -182,18 +231,31 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
               setCode(value);
               if (error) setError("");
             }}
+            onComplete={(value) => {
+              if (!expired) void submitCode("/api/admin/mfa/otp/verify", value);
+            }}
             error={Boolean(error)}
-            disabled={busy}
+            disabled={busy || expired}
             autoFocus
+            focusKey={focusKey}
             aria-label={t("6-digit code")}
           />
+          {expired ? (
+            <p className="text-center text-sm text-error-600 dark:text-error-400">
+              {t("Code expired. Send a new code.")}
+            </p>
+          ) : (
+            <p className="text-center text-sm text-gray-500 dark:text-gray-400">
+              {t("Code valid for {time}", { time: countdown.label })}
+            </p>
+          )}
           {error && <Alert variant="error" title={t("Couldn't verify")} message={error} />}
           <Button
             type="submit"
             className="w-full"
             size="sm"
             loading={busy}
-            disabled={code.length !== 6}
+            disabled={code.length !== 6 || expired}
           >
             {t("Verify")}
           </Button>
@@ -207,6 +269,7 @@ export function AdminMfaChallenge({ method, maskedEmail, onVerified }: Props) {
           </button>
         </form>
       )}
+      {recoveryLink}
     </div>
   );
 }

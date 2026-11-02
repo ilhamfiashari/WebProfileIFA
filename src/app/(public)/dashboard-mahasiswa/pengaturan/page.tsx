@@ -1,6 +1,7 @@
 import {
   Clock,
   Info,
+  KeyRound,
   Laptop,
   Mail,
   ShieldCheck,
@@ -13,6 +14,7 @@ import { getCurrentSession } from "@/lib/userSession";
 import { DataAndDeletion } from "./_components/DataAndDeletion";
 import { MfaSettings } from "./_components/MfaSettings";
 import { NotificationPreferences } from "./_components/NotificationPreferences";
+import { PassphraseSettings } from "./_components/PassphraseSettings";
 import {
   SettingsBadge,
   SettingsCard,
@@ -107,47 +109,61 @@ export default async function PengaturanPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_340px]">
-        <div data-tour="pengaturan-akun-keamanan">
+        <div className="flex flex-col gap-6">
+          <div data-tour="pengaturan-akun-keamanan">
+            <SettingsCard
+              icon={Lock}
+              title={t("Akun & Keamanan")}
+              description={t("Kelola keamanan akun dan akses login kamu.")}
+            >
+              <SettingsRow
+                icon={Mail}
+                title={t("Verifikasi Email")}
+                description={t("Email dari akun Google yang kamu pakai login.")}
+                trailing={
+                  <SettingsBadge
+                    tone={settings.emailVerified ? "success" : "muted"}
+                  >
+                    {settings.emailVerified
+                      ? t("Terverifikasi")
+                      : t("Belum terverifikasi")}
+                  </SettingsBadge>
+                }
+              />
+              <MfaSettings initial={settings.mfa} email={settings.email} />
+              <SettingsRow
+                icon={Laptop}
+                title={t("Sesi Login Aktif")}
+                description={t("Lihat dan kelola perangkat yang sedang login.")}
+                href="/dashboard-mahasiswa/pengaturan/sesi"
+                chevron
+                trailing={
+                  <span className="text-xs text-muted-foreground">
+                    {t("{count} aktif", { count: settings.activeSessionCount })}
+                  </span>
+                }
+              />
+              <SettingsRow
+                icon={Clock}
+                title={t("Riwayat Keamanan")}
+                description={t(
+                  "Lihat aktivitas login dan perubahan penting pada akun kamu.",
+                )}
+                href="/dashboard-mahasiswa/pengaturan/riwayat-keamanan"
+                chevron
+              />
+            </SettingsCard>
+          </div>
+
           <SettingsCard
-            icon={Lock}
-            title={t("Akun & Keamanan")}
-            description={t("Kelola keamanan akun dan akses login kamu.")}
+            icon={KeyRound}
+            title={t("Passphrase")}
+            description={t("Pengaman tambahan untuk perubahan keamanan akun.")}
           >
-            <SettingsRow
-              icon={Mail}
-              title={t("Verifikasi Email")}
-              description={t("Email dari akun Google yang kamu pakai login.")}
-              trailing={
-                <SettingsBadge
-                  tone={settings.emailVerified ? "success" : "muted"}
-                >
-                  {settings.emailVerified
-                    ? t("Terverifikasi")
-                    : t("Belum terverifikasi")}
-                </SettingsBadge>
-              }
-            />
-            <MfaSettings initial={settings.mfa} />
-            <SettingsRow
-              icon={Laptop}
-              title={t("Sesi Login Aktif")}
-              description={t("Lihat dan kelola perangkat yang sedang login.")}
-              href="/dashboard-mahasiswa/pengaturan/sesi"
-              chevron
-              trailing={
-                <span className="text-xs text-muted-foreground">
-                  {t("{count} aktif", { count: settings.activeSessionCount })}
-                </span>
-              }
-            />
-            <SettingsRow
-              icon={Clock}
-              title={t("Riwayat Keamanan")}
-              description={t(
-                "Lihat aktivitas login dan perubahan penting pada akun kamu.",
-              )}
-              href="/dashboard-mahasiswa/pengaturan/riwayat-keamanan"
-              chevron
+            <PassphraseSettings
+              initial={settings.passphrase}
+              email={settings.email}
+              mfa={settings.mfa}
             />
           </SettingsCard>
         </div>
@@ -163,6 +179,7 @@ export default async function PengaturanPage() {
                 notifyEmail: settings.notifyEmail,
                 notifyReminder: settings.notifyReminder,
               }}
+              security={settings.securityNotifications}
               canEdit={settings.isStudent}
             />
             <ThemePreference />

@@ -13,7 +13,14 @@ export type AdminMfaState = {
     lastUsedAt: string | null;
   }[];
   totpEnabled: boolean;
+  /** Which halves of the step-up are fresh (each lasts 5 minutes). */
+  stepUp?: { passphrase: boolean; mfa: boolean; satisfied: boolean };
+  /** Unused recovery codes left, out of RECOVERY_CODE_COUNT. */
+  recoveryCodesRemaining?: number;
 };
+
+/** Number of recovery codes handed out each time they are generated. */
+export const RECOVERY_CODE_COUNT = 10;
 
 export type TotpSetup = { secret: string; otpauthUri: string; qrDataUrl: string };
 
