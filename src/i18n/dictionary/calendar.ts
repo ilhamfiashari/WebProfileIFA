@@ -108,4 +108,19 @@ export const CALENDAR: Record<string, string> = {
   "Bimbingan: Sync Luring": "Supervision: In-person Sync",
   "Bimbingan: Sync Daring": "Supervision: Live Online Sync",
   "Bimbingan: Asynchronous": "Supervision: Asynchronous",
+  // Hybrid Bimbingan (Sync Luring + Async seats).
+  Hybrid: "Hybrid",
+  Async: "Async",
+  "Bimbingan: Hybrid": "Supervision: Hybrid",
+  "Hybrid (Sync Luring + Async)": "Hybrid (In-person Sync + Async)",
+  "Mahasiswa memilih Sync Luring atau Async saat mendaftar.":
+    "Students choose In-person Sync or Async when booking.",
+  "Kuota Sync Luring": "In-person Sync quota",
+  "Kuota Async": "Async quota",
+  "Kuota Sync Luring dan Kuota Async wajib diisi dengan bilangan bulat 0 atau lebih.":
+    "In-person Sync quota and Async quota are required and must be whole numbers of 0 or more.",
+  "Luring {luring} · Async {asyncSeats}": "In-person {luring} · Async {asyncSeats}",
+  "Luring {luringBooked}/{luringQuota} · Async {asyncBooked}/{asyncQuota}":
+    "In-person {luringBooked}/{luringQuota} · Async {asyncBooked}/{asyncQuota}",
+  "Pilih mode bimbingan": "Choose a supervision mode",
 };

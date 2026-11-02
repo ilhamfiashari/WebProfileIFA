@@ -4,6 +4,7 @@ import { Dropdown } from "@/components/ui/dropdown/Dropdown";
 import { useLocale, useT } from "@/i18n/client";
 import { intlTag } from "@/i18n/config";
 import { msg } from "@/i18n/translate";
+import type { SeatMode } from "@/lib/bimbingan-mode";
 import { Bell, BellRing, Bug, ClipboardCheck, Info, MessageSquare, X } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
@@ -27,11 +28,24 @@ type PendingReview = {
   notes: string | null;
 };
 
+type ModeSwitch = {
+  bookingId: string;
+  studentId: string;
+  studentName: string;
+  date: string;
+  activityId: string;
+  from: SeatMode;
+  to: SeatMode;
+  changedAt: string;
+};
+
 type NotificationsSummary = {
   bookingRequestsCount: number;
   pendingReviewCount: number;
   bookingRequests: BookingRequest[];
   pendingReviews: PendingReview[];
+  /** Student seat-mode switches, newest first (max 20). */
+  modeSwitches: ModeSwitch[];
 };
 
 type MissingQuotaAlert = {
@@ -131,6 +145,7 @@ type Category = "bookings" | "reviews" | "info" | "comments" | "feedback";
 
 const POLL_INTERVAL_MS = 60_000;
 const SEEN_BOOKINGS_KEY = "admin-notif-seen-bookings";
+const SEEN_MODE_SWITCHES_KEY = "admin-notif-seen-mode-switches";
 const SEEN_REVIEWS_KEY = "admin-notif-seen-reviews";
 const SEEN_INFO_KEY = "admin-notif-seen-info";
 const SEEN_COMMENTS_KEY = "admin-notif-seen-comments";
@@ -155,6 +170,10 @@ function saveSeenIds(key: string, ids: Set<string>) {
   }
 }
 
+// A student can switch back and forth on the same booking, so a switch is
+// identified by booking AND change time: a second switch shows up as new again.
+const modeSwitchKey = (item: ModeSwitch) => `${item.bookingId}|${item.changedAt}`;
+
 function Badge({ count }: { count: number }) {
   if (count <= 0) return null;
   return (
@@ -176,6 +195,15 @@ export function NotificationBells() {
       year: "numeric",
       timeZone: "UTC",
     }).format(new Date(value));
+  // "Mon, 9 Nov" — the session date of a mode switch, which is always upcoming
+  // or this week, so the year is noise.
+  const formatSessionDay = (value: string) =>
+    new Intl.DateTimeFormat(intlTag(locale), {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    }).format(new Date(value));
   const t = useT();
   const [summary, setSummary] = useState<NotificationsSummary | null>(null);
   const [infoItems, setInfoItems] = useState<InfoItem[]>([]);
@@ -187,6 +215,7 @@ export function NotificationBells() {
   const [openComments, setOpenComments] = useState(false);
   const [openFeedback, setOpenFeedback] = useState(false);
   const [seenBookingIds, setSeenBookingIds] = useState<Set<string>>(new Set());
+  const [seenModeSwitchKeys, setSeenModeSwitchKeys] = useState<Set<string>>(new Set());
   const [seenReviewIds, setSeenReviewIds] = useState<Set<string>>(new Set());
   const [seenInfoIds, setSeenInfoIds] = useState<Set<string>>(new Set());
   const [seenCommentIds, setSeenCommentIds] = useState<Set<string>>(new Set());
@@ -200,6 +229,7 @@ export function NotificationBells() {
   useEffect(() => {
     // localStorage isn't available during SSR, so seed these client-side.
     setSeenBookingIds(loadSeenIds(SEEN_BOOKINGS_KEY));
+    setSeenModeSwitchKeys(loadSeenIds(SEEN_MODE_SWITCHES_KEY));
     setSeenReviewIds(loadSeenIds(SEEN_REVIEWS_KEY));
     setSeenInfoIds(loadSeenIds(SEEN_INFO_KEY));
     setSeenCommentIds(loadSeenIds(SEEN_COMMENTS_KEY));
@@ -383,7 +413,13 @@ export function NotificationBells() {
 
   const bookingRequests = summary?.bookingRequests ?? [];
   const pendingReviews = summary?.pendingReviews ?? [];
-  const unseenBookings = bookingRequests.filter((item) => !seenBookingIds.has(item.id)).length;
+  const modeSwitches = summary?.modeSwitches ?? [];
+  const unseenModeSwitches = modeSwitches.filter(
+    (item) => !seenModeSwitchKeys.has(modeSwitchKey(item)),
+  ).length;
+  // Mode switches live in the same bell as booking requests.
+  const unseenBookings =
+    bookingRequests.filter((item) => !seenBookingIds.has(item.id)).length + unseenModeSwitches;
   const unseenReviews = pendingReviews.filter((item) => !seenReviewIds.has(item.id)).length;
   const unseenInfo = infoItems.filter((item) => !seenInfoIds.has(item.id)).length;
   const unseenComments = pendingComments.filter((item) => !seenCommentIds.has(item.id)).length;
@@ -397,6 +433,12 @@ export function NotificationBells() {
           bookingRequests.forEach((item) => next.add(item.id));
           setSeenBookingIds(next);
           saveSeenIds(SEEN_BOOKINGS_KEY, next);
+        }
+        if (modeSwitches.length > 0) {
+          const next = new Set(seenModeSwitchKeys);
+          modeSwitches.forEach((item) => next.add(modeSwitchKey(item)));
+          setSeenModeSwitchKeys(next);
+          saveSeenIds(SEEN_MODE_SWITCHES_KEY, next);
         }
         break;
       case "reviews":
@@ -525,7 +567,7 @@ export function NotificationBells() {
 
   const renderBookingsList = (onNavigate: () => void) => (
     <ul className="flex max-h-80 flex-col gap-0.5 overflow-y-auto pt-2">
-      {bookingRequests.length === 0 ? (
+      {bookingRequests.length === 0 && modeSwitches.length === 0 ? (
         <li className="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
           {t("Belum ada permintaan baru.")}
         </li>
@@ -548,6 +590,29 @@ export function NotificationBells() {
           </li>
         ))
       )}
+      {modeSwitches.length > 0 && (
+        <li className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+          {t("Ganti mode bimbingan")}
+        </li>
+      )}
+      {modeSwitches.map((item) => (
+        <li key={modeSwitchKey(item)}>
+          <Link
+            href={`/admin-ifa/schedule/${item.activityId}/bookings`}
+            onClick={onNavigate}
+            className="flex flex-col gap-0.5 rounded-lg px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-white/5"
+          >
+            <span className="font-medium text-gray-800 dark:text-white/90">
+              {item.to === "async"
+                ? t("{name} pindah ke Async", { name: item.studentName })
+                : t("{name} pindah ke Sync Luring", { name: item.studentName })}
+            </span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">
+              {formatSessionDay(item.date)}
+            </span>
+          </Link>
+        </li>
+      ))}
     </ul>
   );
 
@@ -667,7 +732,7 @@ export function NotificationBells() {
   }[] = [
     {
       key: "bookings",
-      label: t("Permintaan bimbingan"),
+      label: t("Permintaan & perubahan bimbingan"),
       Icon: BellRing,
       count: unseenBookings,
       render: renderBookingsList,
@@ -798,10 +863,10 @@ export function NotificationBells() {
           <button
             type="button"
             onClick={toggleBookings}
-            aria-label={t("Permintaan bimbingan dari mahasiswa ({unseenBookings} baru)", {
+            aria-label={t("Permintaan & perubahan bimbingan dari mahasiswa ({unseenBookings} baru)", {
               unseenBookings,
             })}
-            title={t("Permintaan bimbingan dari mahasiswa")}
+            title={t("Permintaan & perubahan bimbingan dari mahasiswa")}
             className={bellButtonClass}
           >
             <BellRing className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.75} />
@@ -814,7 +879,7 @@ export function NotificationBells() {
           >
             <div className="border-b border-gray-100 px-3 py-2 dark:border-gray-800">
               <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-                {t("Permintaan bimbingan")}
+                {t("Permintaan & perubahan bimbingan")}
               </p>
               <p className="text-xs text-gray-500 dark:text-gray-400">{t("7 hari terakhir")}</p>
             </div>

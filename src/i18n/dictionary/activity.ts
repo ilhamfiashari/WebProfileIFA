@@ -73,6 +73,7 @@ export const ACTIVITY: Record<string, string> = {
   "Buat kode pemulihan": "Generated recovery codes",
   "Matikan email peringatan keamanan": "Turned off security alert emails",
   "Export log": "Log export",
+  "Mengganti mode bimbingan": "Switched supervision mode",
   // "<verb> <record>"
   Tambah: "Add",
   Ubah: "Edit",

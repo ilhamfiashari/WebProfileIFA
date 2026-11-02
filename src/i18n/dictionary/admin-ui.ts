@@ -440,6 +440,19 @@ export const ADMIN_UI_EN: Record<string, string> = {
   Kamis: "Thursday",
   "Ke-{order}": "#{order}",
   "Ke-{order} dari {quota}": "#{order} of {quota}",
+  // Hybrid Bimbingan (Sync Luring + Async seats) in the admin tables and bell.
+  "Semua mode": "All modes",
+  "Luring ke-{order} dari {quota}": "In-person #{order} of {quota}",
+  "Async ke-{order} dari {quota}": "Async #{order} of {quota}",
+  "Ganti mode bimbingan": "Supervision mode switches",
+  "{name} pindah ke Async": "{name} switched to Async",
+  "{name} pindah ke Sync Luring": "{name} switched to In-person Sync",
+  "Jumlah kursi bimbingan luring per sesi. Wajib diisi.":
+    "Number of in-person supervision seats per session. Required.",
+  "Jumlah kursi bimbingan async per sesi. Wajib diisi.":
+    "Number of async supervision seats per session. Required.",
+  " · Kuota Luring {luring} · Async {asyncSeats}":
+    " · In-person quota {luring} · Async {asyncSeats}",
   Kegiatan: "Activity",
   "Kegiatan A–Z": "Activity A–Z",
   "Kegiatan Z–A": "Activity Z–A",
@@ -580,10 +593,10 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Perlu Perhatian dulu": "Needs attention first",
   "Perlu perhatian": "Needs attention",
   "Permintaan Pendaftaran": "Registration Requests",
-  "Permintaan bimbingan": "Supervision requests",
-  "Permintaan bimbingan dari mahasiswa": "Supervision requests from students",
-  "Permintaan bimbingan dari mahasiswa ({unseenBookings} baru)":
-    "Supervision requests from students ({unseenBookings} new)",
+  "Permintaan & perubahan bimbingan": "Supervision requests & changes",
+  "Permintaan & perubahan bimbingan dari mahasiswa": "Supervision requests & changes from students",
+  "Permintaan & perubahan bimbingan dari mahasiswa ({unseenBookings} baru)":
+    "Supervision requests & changes from students ({unseenBookings} new)",
   "Permintaan pendaftaran bimbingan baru": "New supervision registration requests",
   "Permintaan revisi": "Revision requests",
   Pertemuan: "Meeting",

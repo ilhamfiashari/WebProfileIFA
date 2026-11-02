@@ -61,6 +61,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "security.recovery_codes_generated": msg("Buat kode pemulihan"),
   "security.security_alerts_disabled": msg("Matikan email peringatan keamanan"),
   "activityLog.exported": msg("Export log"),
+  "schedule.seatModeSwitched": msg("Mengganti mode bimbingan"),
 };
 
 export const VERB_LABELS: Record<string, string> = {

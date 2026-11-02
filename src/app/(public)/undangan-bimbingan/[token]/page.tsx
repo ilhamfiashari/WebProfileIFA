@@ -1,7 +1,9 @@
 import { intlTag } from "@/i18n/config";
 import { getT } from "@/i18n/server";
+import { msg } from "@/i18n/translate";
+import type { SeatMode } from "@/lib/bimbingan-mode";
 import { getBookingInvite } from "@/utils/api";
-import { AlertTriangle, CalendarClock, Clock, MapPin, Users } from "lucide-react";
+import { AlertTriangle, CalendarClock, Clock, Layers, MapPin, Users } from "lucide-react";
 import type { Metadata } from "next";
 import { RespondInviteButtons } from "./RespondInviteButtons";
 
@@ -9,6 +11,11 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
   return { title: t("Undangan Sesi Bimbingan"), robots: { index: false, follow: false } };
 }
+
+const SEAT_MODE_LABELS: Record<SeatMode, string> = {
+  sync_luring: msg("Sync Luring"),
+  async: msg("Async"),
+};
 
 type PageProps = {
   params: Promise<{ token: string }>;
@@ -78,6 +85,15 @@ export default async function BookingInvitePage({ params, searchParams }: PagePr
                 <p className="flex items-center gap-2 text-foreground">
                   <MapPin className="h-4 w-4 text-muted-foreground" />
                   {invite.location}
+                </p>
+              )}
+              {/* On a hybrid session the teammate takes the host's kind of seat. */}
+              {invite.bimbinganMode === "hybrid" && invite.seatMode && (
+                <p className="flex items-center gap-2 text-foreground">
+                  <Layers className="h-4 w-4 text-muted-foreground" />
+                  {t("Kamu akan ikut sebagai {mode} (sesi Hybrid).", {
+                    mode: t(SEAT_MODE_LABELS[invite.seatMode]),
+                  })}
                 </p>
               )}
             </div>

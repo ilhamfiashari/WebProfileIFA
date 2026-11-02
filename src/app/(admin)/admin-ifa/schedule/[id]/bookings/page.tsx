@@ -1,7 +1,12 @@
 import { type Locale, intlTag } from "@/i18n/config";
 import { getT } from "@/i18n/server";
-import { msg } from "@/i18n/translate";
-import { getScheduleActivityAny, listActivityBookings } from "@/lib/adminApi";
+import { type TFunction, msg } from "@/i18n/translate";
+import Badge from "@/components/ui/badge/Badge";
+import {
+  type AdminScheduleBookingEntry,
+  getScheduleActivityAny,
+  listActivityBookings,
+} from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -27,6 +32,52 @@ function formatDate(locale: Locale, value: string) {
   }).format(new Date(value));
 }
 
+const isInactive = (booking: AdminScheduleBookingEntry) =>
+  Boolean(booking.noShowAt || booking.cancelledAt);
+
+/** Marks for a booking row: seat mode (hybrid only), and why it no longer holds a seat. */
+function BookingBadges({
+  booking,
+  isHybrid,
+  t,
+}: {
+  booking: AdminScheduleBookingEntry;
+  isHybrid: boolean;
+  t: TFunction;
+}) {
+  const seatLabel =
+    booking.seatMode === "sync_luring"
+      ? t("Sync Luring")
+      : booking.seatMode === "async"
+        ? t("Async")
+        : null;
+  const inactiveLabel = booking.cancelledAt
+    ? t("Dibatalkan dosen")
+    : booking.noShowAt
+      ? t("Dibatalkan Otomatis")
+      : null;
+  if (!(isHybrid && seatLabel) && !inactiveLabel && !booking.addedByDosenAt) return null;
+  return (
+    <span className="ml-2 inline-flex flex-wrap items-center gap-1 align-middle">
+      {isHybrid && seatLabel && (
+        <Badge size="sm" color={booking.seatMode === "async" ? "info" : "primary"}>
+          {seatLabel}
+        </Badge>
+      )}
+      {booking.addedByDosenAt && (
+        <Badge size="sm" color="light">
+          {t("Tambahan")}
+        </Badge>
+      )}
+      {inactiveLabel && (
+        <Badge size="sm" color="error">
+          {inactiveLabel}
+        </Badge>
+      )}
+    </span>
+  );
+}
+
 export default async function ScheduleActivityBookingsPage({
   params,
 }: {
@@ -43,6 +94,8 @@ export default async function ScheduleActivityBookingsPage({
   ]);
   if (!activity) notFound();
 
+  // seatMode on a booking is only meaningful while the activity is still hybrid.
+  const isHybrid = activity.bimbinganMode === "hybrid";
   const today = new Date().toISOString().slice(0, 10);
   const upcoming = bookings.filter((booking) => booking.date >= today);
   const past = bookings
@@ -60,7 +113,14 @@ export default async function ScheduleActivityBookingsPage({
         </h1>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
           {t(DAYS[activity.dayOfWeek])}, {activity.startTime}–{activity.endTime}
-          {activity.quota != null ? t(" · Kuota {quota}", { quota: activity.quota }) : ""}
+          {isHybrid
+            ? t(" · Kuota Luring {luring} · Async {asyncSeats}", {
+                luring: activity.quota ?? "-",
+                asyncSeats: activity.asyncQuota ?? "-",
+              })
+            : activity.quota != null
+              ? t(" · Kuota {quota}", { quota: activity.quota })
+              : ""}
         </p>
       </div>
 
@@ -88,13 +148,16 @@ export default async function ScheduleActivityBookingsPage({
                     key={booking.id}
                     className={`border-b border-gray-100 last:border-0 dark:border-gray-800 ${
                       index % 2 === 1 ? "bg-gray-50 dark:bg-white/3" : ""
-                    }`}
+                    } ${isInactive(booking) ? "opacity-60" : ""}`}
                   >
                     <td className="whitespace-nowrap py-2.5 pr-4 text-gray-500">
                       {formatDate(locale, booking.date)}
                     </td>
                     <td className="py-2.5 pr-4 font-medium text-gray-800 dark:text-white/90">
-                      {booking.thesisStudent.name || booking.thesisStudent.nim}
+                      <span className={isInactive(booking) ? "line-through" : ""}>
+                        {booking.thesisStudent.name || booking.thesisStudent.nim}
+                      </span>
+                      <BookingBadges booking={booking} isHybrid={isHybrid} t={t} />
                     </td>
                     <td className="py-2.5 text-gray-500">{booking.thesisStudent.nim}</td>
                   </tr>
@@ -125,13 +188,16 @@ export default async function ScheduleActivityBookingsPage({
                     key={booking.id}
                     className={`border-b border-gray-100 text-gray-500 last:border-0 dark:border-gray-800 ${
                       index % 2 === 1 ? "bg-gray-50 dark:bg-white/3" : ""
-                    }`}
+                    } ${isInactive(booking) ? "opacity-60" : ""}`}
                   >
                     <td className="whitespace-nowrap py-2.5 pr-4">
                       {formatDate(locale, booking.date)}
                     </td>
                     <td className="py-2.5 pr-4">
-                      {booking.thesisStudent.name || booking.thesisStudent.nim}
+                      <span className={isInactive(booking) ? "line-through" : ""}>
+                        {booking.thesisStudent.name || booking.thesisStudent.nim}
+                      </span>
+                      <BookingBadges booking={booking} isHybrid={isHybrid} t={t} />
                     </td>
                     <td className="py-2.5">{booking.thesisStudent.nim}</td>
                   </tr>

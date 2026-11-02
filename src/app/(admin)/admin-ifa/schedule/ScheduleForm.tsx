@@ -9,12 +9,13 @@ import { useT } from "@/i18n/client";
 import { Calendar, Clock, Eye as EyeIcon, ListOrdered, MapPin, Repeat, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { BimbinganMode as SharedBimbinganMode } from "@/lib/bimbingan-mode";
 import { AdminFormLayout } from "../_shared/AdminFormLayout";
 import { AdminPreviewCard } from "../_shared/AdminPreviewCard";
 import { AdminTipsCard } from "../_shared/AdminTipsCard";
 
 type Category = "Perkuliahan" | "Praktikum" | "Rapat" | "Bimbingan" | "Seminar TA" | "Lainnya";
-type BimbinganMode = "" | "async" | "sync_luring" | "sync_daring";
+type BimbinganMode = "" | SharedBimbinganMode;
 type Values = {
   title: string;
   category: Category;
@@ -28,6 +29,7 @@ type Values = {
   order: string;
   published: boolean;
   quota: string;
+  asyncQuota: string;
   bimbinganMode: BimbinganMode;
 };
 
@@ -44,6 +46,7 @@ const EMPTY: Values = {
   order: "0",
   published: true,
   quota: "",
+  asyncQuota: "",
   bimbinganMode: "",
 };
 
@@ -75,14 +78,42 @@ export function ScheduleForm({
   // Room/link only makes sense once a mode says whether there is one at all,
   // and which kind: a physical room (Sync Luring) or a Meet link (Sync
   // Daring) — Async is handled straight through the system, no room/link.
+  // Hybrid has a physical Luring room too, so it asks for the same field as
+  // Sync Luring.
   const needsLocation =
     isBimbingan &&
-    (values.bimbinganMode === "sync_luring" || values.bimbinganMode === "sync_daring");
+    (values.bimbinganMode === "sync_luring" ||
+      values.bimbinganMode === "sync_daring" ||
+      values.bimbinganMode === "hybrid");
+  const isHybrid = isBimbingan && values.bimbinganMode === "hybrid";
+
+  // Whole number >= 0 (rejects empty, negative and fractional input).
+  const isValidQuota = (raw: string) => /^\d+$/.test(raw.trim());
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    setSubmitting(true);
     setError("");
+
+    // Hybrid opens for booking only once both seat pools are set (0 allowed).
+    if (isHybrid && !(isValidQuota(values.quota) && isValidQuota(values.asyncQuota))) {
+      setError(
+        t("Kuota Sync Luring dan Kuota Async wajib diisi dengan bilangan bulat 0 atau lebih."),
+      );
+      return;
+    }
+
+    setSubmitting(true);
+
+    // An emptied quota on edit is sent as null so the backend clears it;
+    // on create an empty field is simply omitted.
+    const quotaPayload =
+      isBimbingan && values.bimbinganMode
+        ? values.quota.trim()
+          ? Number(values.quota)
+          : isEdit
+            ? null
+            : undefined
+        : undefined;
 
     const payload = {
       title: values.title,
@@ -96,10 +127,8 @@ export function ScheduleForm({
       recurrenceWeeks: Number(values.recurrenceWeeks),
       order: Number(values.order) || 0,
       published: values.published,
-      quota:
-        isBimbingan && values.bimbinganMode && values.quota.trim()
-          ? Number(values.quota)
-          : undefined,
+      quota: quotaPayload,
+      asyncQuota: isHybrid ? Number(values.asyncQuota) : undefined,
       bimbinganMode: isBimbingan && values.bimbinganMode ? values.bimbinganMode : undefined,
     };
 
@@ -226,12 +255,12 @@ export function ScheduleForm({
                 onChange={(event) => set("category", event.target.value as Category)}
                 className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
               >
-                <option>{t("Perkuliahan")}</option>
-                <option>{t("Praktikum")}</option>
-                <option>{t("Rapat")}</option>
-                <option>{t("Bimbingan")}</option>
-                <option>{t("Seminar TA")}</option>
-                <option>{t("Lainnya")}</option>
+                <option value="Perkuliahan">{t("Perkuliahan")}</option>
+                <option value="Praktikum">{t("Praktikum")}</option>
+                <option value="Rapat">{t("Rapat")}</option>
+                <option value="Bimbingan">{t("Bimbingan")}</option>
+                <option value="Seminar TA">{t("Seminar TA")}</option>
+                <option value="Lainnya">{t("Lainnya")}</option>
               </select>
             </div>
             <div>
@@ -284,8 +313,11 @@ export function ScheduleForm({
                   // Room/link belongs to a specific mode — dropping it whenever
                   // the mode changes keeps a stale room from surviving a switch
                   // to Async or the other sync mode.
-                  set("bimbinganMode", event.target.value as BimbinganMode);
+                  const nextMode = event.target.value as BimbinganMode;
+                  set("bimbinganMode", nextMode);
                   set("location", "");
+                  // Async seats only exist on hybrid; don't carry a stale value.
+                  if (nextMode !== "hybrid") set("asyncQuota", "");
                 }}
                 className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
               >
@@ -293,10 +325,16 @@ export function ScheduleForm({
                 <option value="async">{t("Asynchronous")}</option>
                 <option value="sync_luring">{t("Sync Luring")}</option>
                 <option value="sync_daring">{t("Sync Daring")}</option>
+                <option value="hybrid">{t("Hybrid (Sync Luring + Async)")}</option>
               </select>
               <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
                 {t("Bimbingan async dapat dilakukan minimal 1-2 x bimbingan luring.")}
               </p>
+              {isHybrid && (
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  {t("Mahasiswa memilih Sync Luring atau Async saat mendaftar.")}
+                </p>
+              )}
             </div>
           ) : (
             <div className="grid gap-5 sm:grid-cols-2">
@@ -364,7 +402,15 @@ export function ScheduleForm({
               />
             </div>
           </div>
-          <div className={isBimbingan ? "grid gap-5 sm:grid-cols-2" : "grid gap-5"}>
+          <div
+            className={
+              isHybrid
+                ? "grid gap-5 sm:grid-cols-3"
+                : isBimbingan
+                  ? "grid gap-5 sm:grid-cols-2"
+                  : "grid gap-5"
+            }
+          >
             <div>
               <Label htmlFor="order">{t("Urutan tampilan")}</Label>
               <Input
@@ -376,19 +422,38 @@ export function ScheduleForm({
             </div>
             {isBimbingan && (
               <div>
-                <Label htmlFor="quota">{t("Kuota bimbingan (opsional)")}</Label>
+                <Label htmlFor="quota">
+                  {isHybrid ? t("Kuota Sync Luring") : t("Kuota bimbingan (opsional)")}
+                </Label>
                 <Input
                   id="quota"
                   type="number"
                   min="0"
+                  step={1}
                   disabled={!values.bimbinganMode}
                   value={values.quota}
                   onChange={(event) => set("quota", event.target.value)}
                   hint={
-                    values.bimbinganMode
-                      ? t("Kosongkan untuk tanpa batas. Berlaku sebagai kuota mingguan default.")
-                      : t("Pilih mode bimbingan dahulu.")
+                    !values.bimbinganMode
+                      ? t("Pilih mode bimbingan dahulu.")
+                      : isHybrid
+                        ? t("Jumlah kursi bimbingan luring per sesi. Wajib diisi.")
+                        : t("Kosongkan untuk tanpa batas. Berlaku sebagai kuota mingguan default.")
                   }
+                />
+              </div>
+            )}
+            {isHybrid && (
+              <div>
+                <Label htmlFor="asyncQuota">{t("Kuota Async")}</Label>
+                <Input
+                  id="asyncQuota"
+                  type="number"
+                  min="0"
+                  step={1}
+                  value={values.asyncQuota}
+                  onChange={(event) => set("asyncQuota", event.target.value)}
+                  hint={t("Jumlah kursi bimbingan async per sesi. Wajib diisi.")}
                 />
               </div>
             )}
@@ -525,6 +590,20 @@ export function ScheduleForm({
                 value: values.recurrenceWeeks ? `${values.recurrenceWeeks} minggu` : "",
               },
               { icon: ListOrdered, label: t("Urutan tampilan"), value: values.order },
+              ...(isBimbingan && values.bimbinganMode
+                ? [
+                    {
+                      icon: Users,
+                      label: t("Kuota"),
+                      value: isHybrid
+                        ? t("Luring {luring} · Async {asyncSeats}", {
+                            luring: values.quota.trim() || "-",
+                            asyncSeats: values.asyncQuota.trim() || "-",
+                          })
+                        : values.quota,
+                    },
+                  ]
+                : []),
               {
                 icon: EyeIcon,
                 label: t("Ditampilkan di kalender"),

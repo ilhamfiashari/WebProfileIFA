@@ -1,3 +1,4 @@
+import { isSeatMode } from "@/lib/bimbingan-mode";
 import { clientIpHeaders } from "@/lib/clientIp";
 import { isTrustedMutation } from "@/lib/sameOrigin";
 import { getCurrentUser } from "@/lib/userSession";
@@ -37,13 +38,24 @@ export async function POST(request: NextRequest, { params }: Params) {
   const inviteNims = Array.isArray(body?.inviteNims)
     ? body.inviteNims.filter((value: unknown): value is string => typeof value === "string")
     : undefined;
+  // Required by the backend for hybrid sessions and rejected for every other
+  // mode. Omitted stays omitted; a present-but-unknown value is a 400 rather
+  // than being silently dropped (which would surface as a misleading error).
+  const rawSeatMode = body?.seatMode;
+  if (rawSeatMode !== undefined && !isSeatMode(rawSeatMode)) {
+    return NextResponse.json(
+      { message: "Pilih mode bimbingan: Sync Luring atau Async." },
+      { status: 400 },
+    );
+  }
+  const seatMode = rawSeatMode;
 
   let res: Response;
   try {
     res = await serviceFetch(user.email, `${API_URL}/schedule-activities/${encodeURIComponent(id)}/self-booking`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...clientIpHeaders(request) },
-      body: JSON.stringify({ date, email: user.email, inviteNims }),
+      body: JSON.stringify({ date, email: user.email, inviteNims, seatMode }),
       cache: "no-store",
     });
   } catch (error) {

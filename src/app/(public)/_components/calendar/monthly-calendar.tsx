@@ -7,6 +7,7 @@ import { useEffect, useId, useState } from "react";
 import { useLocale, useT } from "@/i18n/client";
 import { type Locale, intlTag } from "@/i18n/config";
 import { type TFunction, msg } from "@/i18n/translate";
+import type { SeatMode } from "@/lib/bimbingan-mode";
 import type { PublicCalendarEvent } from "@/lib/google-calendar";
 import { Icons } from "../common/icons";
 import { buttonVariants } from "../ui/button";
@@ -64,6 +65,8 @@ type ActivityFields = {
   className: string;
   location: string;
   quota: string;
+  // Hybrid only: Async seats (quota then means Sync Luring seats).
+  asyncQuota: string;
   bimbinganMode: string;
 };
 
@@ -75,6 +78,7 @@ const EMPTY_NEW_ACTIVITY: ActivityFields = {
   className: "",
   location: "",
   quota: "",
+  asyncQuota: "",
   bimbinganMode: "",
 };
 
@@ -87,6 +91,31 @@ type CalendarThesisStudent = {
 type CalendarBooking = {
   id: string;
   thesisStudent: CalendarThesisStudent;
+  // Non-null only for bookings on a hybrid session.
+  seatMode?: SeatMode | null;
+};
+
+function isHybridFields(values: Pick<ActivityFields, "category" | "bimbinganMode">) {
+  return values.category === "Bimbingan" && values.bimbinganMode === "hybrid";
+}
+
+function isHybridEvent(event: Pick<PublicCalendarEvent, "category" | "bimbinganMode">) {
+  return event.category === "Bimbingan" && event.bimbinganMode === "hybrid";
+}
+
+// Mirrors the backend's open-slot rule: a Bimbingan date is bookable once its
+// quota is set, and a hybrid one only once BOTH the Sync Luring quota and
+// the Async quota are set (0 allowed).
+function isBimbinganSlotOpen(
+  event: Pick<PublicCalendarEvent, "category" | "bimbinganMode" | "quota" | "asyncQuota">,
+) {
+  if (event.category !== "Bimbingan" || event.quota == null) return false;
+  return !isHybridEvent(event) || event.asyncQuota != null;
+}
+
+const SEAT_MODE_LABELS: Record<SeatMode, string> = {
+  sync_luring: msg("Sync Luring"),
+  async: msg("Async"),
 };
 
 function ActivityFieldsForm({
@@ -118,6 +147,9 @@ function ActivityFieldsForm({
   const fieldId = (name: string) => `${fieldIdPrefix}-${name}`;
   const set = <K extends keyof ActivityFields>(key: K, value: string) =>
     onChange({ ...values, [key]: value });
+  // In the per-date edit form the mode isn't editable, but it still comes
+  // from the event (see startEditing), so a hybrid date gets both quotas.
+  const isHybrid = isHybridFields(values);
 
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-border bg-background p-4">
@@ -243,7 +275,14 @@ function ActivityFieldsForm({
               // functional updater), so the second call would silently
               // overwrite the first and the mode change would appear to do
               // nothing.
-              onChange({ ...values, bimbinganMode: event.target.value, location: "" })
+              // Async seats only exist on hybrid, so any mode change also drops
+              // a stale asyncQuota.
+              onChange({
+                ...values,
+                bimbinganMode: event.target.value,
+                location: "",
+                asyncQuota: "",
+              })
             }
             className="h-9 w-full rounded-lg border border-border bg-background px-2 text-sm text-foreground"
           >
@@ -251,15 +290,21 @@ function ActivityFieldsForm({
             <option value="async">{t("Asynchronous")}</option>
             <option value="sync_luring">{t("Sync Luring")}</option>
             <option value="sync_daring">{t("Sync Daring")}</option>
+            <option value="hybrid">{t("Hybrid (Sync Luring + Async)")}</option>
           </select>
           <p className="mt-1 text-xs text-muted-foreground">
-            {t("Bimbingan async dapat dilakukan minimal 1-2 x bimbingan luring.")}
+            {isHybrid
+              ? t("Mahasiswa memilih Sync Luring atau Async saat mendaftar.")
+              : t("Bimbingan async dapat dilakukan minimal 1-2 x bimbingan luring.")}
           </p>
         </div>
       )}
 
+      {/* Hybrid has a physical Luring room too, so it gets the same field. */}
       {values.category === "Bimbingan" &&
-        (values.bimbinganMode === "sync_luring" || values.bimbinganMode === "sync_daring") && (
+        (values.bimbinganMode === "sync_luring" ||
+          values.bimbinganMode === "sync_daring" ||
+          isHybrid) && (
           <div>
             <label
               htmlFor={fieldId("location")}
@@ -282,22 +327,44 @@ function ActivityFieldsForm({
           </div>
         )}
 
-      <div>
-        <label
-          htmlFor={fieldId("quota")}
-          className="mb-1 block text-xs font-medium text-muted-foreground"
-        >
-          {t("Kuota bimbingan (opsional, kosongkan = tanpa batas)")}
-        </label>
-        <input
-          id={fieldId("quota")}
-          type="number"
-          min="0"
-          disabled={showBimbinganMode && values.category === "Bimbingan" && !values.bimbinganMode}
-          value={values.quota}
-          onChange={(event) => set("quota", event.target.value)}
-          className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground disabled:opacity-50"
-        />
+      <div className={isHybrid ? "grid grid-cols-2 gap-3" : undefined}>
+        <div>
+          <label
+            htmlFor={fieldId("quota")}
+            className="mb-1 block text-xs font-medium text-muted-foreground"
+          >
+            {isHybrid
+              ? t("Kuota Sync Luring")
+              : t("Kuota bimbingan (opsional, kosongkan = tanpa batas)")}
+          </label>
+          <input
+            id={fieldId("quota")}
+            type="number"
+            min="0"
+            disabled={showBimbinganMode && values.category === "Bimbingan" && !values.bimbinganMode}
+            value={values.quota}
+            onChange={(event) => set("quota", event.target.value)}
+            className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground disabled:opacity-50"
+          />
+        </div>
+        {isHybrid && (
+          <div>
+            <label
+              htmlFor={fieldId("async-quota")}
+              className="mb-1 block text-xs font-medium text-muted-foreground"
+            >
+              {t("Kuota Async")}
+            </label>
+            <input
+              id={fieldId("async-quota")}
+              type="number"
+              min="0"
+              value={values.asyncQuota}
+              onChange={(event) => set("asyncQuota", event.target.value)}
+              className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+            />
+          </div>
+        )}
       </div>
 
       {error && <p className="text-xs text-red-600">{error}</p>}
@@ -363,6 +430,14 @@ const CATEGORY_STYLES = {
     card: "border-violet-200 bg-violet-50/70 dark:border-violet-800 dark:bg-violet-950/30",
     badge: "bg-violet-100 text-violet-950 dark:bg-violet-900 dark:text-violet-100",
   },
+  // Cyan rather than the teal the admin schedule table uses for its Hybrid
+  // badge: teal is already Sync Daring on this calendar.
+  guidanceHybrid: {
+    pill: "border-cyan-300 bg-cyan-100 text-cyan-950 dark:border-cyan-700 dark:bg-cyan-950/70 dark:text-cyan-100",
+    dot: "bg-cyan-500 dark:bg-cyan-300",
+    card: "border-cyan-200 bg-cyan-50/70 dark:border-cyan-800 dark:bg-cyan-950/30",
+    badge: "bg-cyan-100 text-cyan-950 dark:bg-cyan-900 dark:text-cyan-100",
+  },
   seminar: {
     pill: "border-amber-300 bg-amber-100 text-amber-950 dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-100",
     dot: "bg-amber-500 dark:bg-amber-300",
@@ -384,6 +459,7 @@ function categoryStyle(category?: string, bimbinganMode?: string | null) {
     if (bimbinganMode === "async") return CATEGORY_STYLES.guidanceAsync;
     if (bimbinganMode === "sync_luring") return CATEGORY_STYLES.guidanceSync;
     if (bimbinganMode === "sync_daring") return CATEGORY_STYLES.guidanceSyncDaring;
+    if (bimbinganMode === "hybrid") return CATEGORY_STYLES.guidanceHybrid;
     return CATEGORY_STYLES.guidance;
   }
   if (category === "Seminar TA") return CATEGORY_STYLES.seminar;
@@ -394,6 +470,7 @@ const BIMBINGAN_MODE_LABELS: Record<string, string> = {
   async: msg("Asynchronous"),
   sync_luring: msg("Sync Luring"),
   sync_daring: msg("Sync Daring"),
+  hybrid: msg("Hybrid"),
 };
 
 // Plain colored outline icons kept fading into the category pill's own
@@ -602,12 +679,18 @@ export default function MonthlyCalendar({
   const [bookingsByEventId, setBookingsByEventId] = useState<Record<string, CalendarBooking[]>>({});
   const [loadingBookingsFor, setLoadingBookingsFor] = useState<Record<string, boolean>>({});
   const [bookingSelection, setBookingSelection] = useState<Record<string, string>>({});
+  // Admin roster add on a hybrid slot: which seat the student gets (default
+  // Sync Luring when unset).
+  const [bookingSeatMode, setBookingSeatMode] = useState<Record<string, SeatMode>>({});
   const [bookingActionFor, setBookingActionFor] = useState<string | null>(null);
   const [bookingErrorFor, setBookingErrorFor] = useState<Record<string, string>>({});
   const [selfBookState, setSelfBookState] = useState<
     Record<string, { status: "loading" | "error" | "success"; message?: string }>
   >({});
+  // Student self-book on a hybrid slot: no default, they must pick one.
+  const [selfBookSeatMode, setSelfBookSeatMode] = useState<Record<string, SeatMode>>({});
   const [quotaDraft, setQuotaDraft] = useState<Record<string, string>>({});
+  const [asyncQuotaDraft, setAsyncQuotaDraft] = useState<Record<string, string>>({});
   const [savingQuotaFor, setSavingQuotaFor] = useState<string | null>(null);
   const [quotaErrorFor, setQuotaErrorFor] = useState<Record<string, string>>({});
   const [activeCategories, setActiveCategories] = useState<Set<string>>(
@@ -658,6 +741,18 @@ export default function MonthlyCalendar({
       setAddError(t("Waktu selesai harus setelah waktu mulai."));
       return;
     }
+    const isHybrid = isHybridFields(newActivity);
+    // Same rule as the admin schedule form: a hybrid series only opens for
+    // booking once both seat pools are set, so require both here.
+    if (
+      isHybrid &&
+      !(/^\d+$/.test(newActivity.quota.trim()) && /^\d+$/.test(newActivity.asyncQuota.trim()))
+    ) {
+      setAddError(
+        t("Kuota Sync Luring dan Kuota Async wajib diisi dengan bilangan bulat 0 atau lebih."),
+      );
+      return;
+    }
     setAddError("");
     setAddingActivity(true);
     try {
@@ -681,6 +776,7 @@ export default function MonthlyCalendar({
             newActivity.quota.trim()
               ? Number(newActivity.quota)
               : undefined,
+          asyncQuota: isHybrid ? Number(newActivity.asyncQuota) : undefined,
           bimbinganMode:
             newActivity.category === "Bimbingan" && newActivity.bimbinganMode
               ? newActivity.bimbinganMode
@@ -712,6 +808,7 @@ export default function MonthlyCalendar({
       className: event.className || "",
       location: event.location || "",
       quota: event.quota === null || event.quota === undefined ? "" : String(event.quota),
+      asyncQuota: isHybridEvent(event) && event.asyncQuota != null ? String(event.asyncQuota) : "",
       // Not editable here — see the showBimbinganMode comment on
       // ActivityFieldsForm — but the field still has to exist to satisfy
       // ActivityFields.
@@ -748,6 +845,11 @@ export default function MonthlyCalendar({
           className: editValues.className.trim() || undefined,
           location: editValues.location.trim() || undefined,
           quota: editValues.quota.trim() ? Number(editValues.quota) : undefined,
+          // Empty = no per-date override (the series value applies).
+          asyncQuota:
+            isHybridFields(editValues) && editValues.asyncQuota.trim()
+              ? Number(editValues.asyncQuota)
+              : undefined,
         }),
       });
       if (!response.ok) {
@@ -773,6 +875,10 @@ export default function MonthlyCalendar({
     if (!event.activityId || !selectedDateKey) return;
     const raw = quotaDraft[event.id];
     const quota = raw === undefined ? (event.quota ?? "") : raw;
+    // Hybrid: resend the Async quota too, or the whole-override upsert would
+    // drop an existing per-date Async override.
+    const rawAsync = asyncQuotaDraft[event.id];
+    const asyncQuota = rawAsync === undefined ? (event.asyncQuota ?? "") : rawAsync;
     setSavingQuotaFor(event.id);
     setQuotaErrorFor((current) => ({ ...current, [event.id]: "" }));
     try {
@@ -788,6 +894,8 @@ export default function MonthlyCalendar({
           className: event.className || undefined,
           location: event.location || undefined,
           quota: String(quota).trim() ? Number(quota) : undefined,
+          asyncQuota:
+            isHybridEvent(event) && String(asyncQuota).trim() ? Number(asyncQuota) : undefined,
         }),
       });
       if (!response.ok) {
@@ -814,7 +922,12 @@ export default function MonthlyCalendar({
       const response = await fetch(`/api/admin/schedule/${event.activityId}/bookings`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ date: selectedDateKey, thesisStudentId }),
+        // seatMode only for hybrid — the backend rejects it on any other mode.
+        body: JSON.stringify({
+          date: selectedDateKey,
+          thesisStudentId,
+          ...(isHybridEvent(event) ? { seatMode: bookingSeatMode[event.id] ?? "sync_luring" } : {}),
+        }),
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) throw new Error(t(data?.message || "Gagal menambahkan mahasiswa."));
@@ -855,14 +968,19 @@ export default function MonthlyCalendar({
     }
   };
 
-  const handleSelfBook = async (event: PublicCalendarEvent) => {
+  const handleSelfBook = async (event: PublicCalendarEvent, seatMode?: SeatMode) => {
     if (!event.activityId || !selectedDateKey) return;
+    // Hybrid needs a chosen seat; any other mode must not send one.
+    if (isHybridEvent(event) && !seatMode) return;
     setSelfBookState((current) => ({ ...current, [event.id]: { status: "loading" } }));
     try {
       const response = await fetch(`/api/schedule/${event.activityId}/self-booking`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ date: selectedDateKey }),
+        body: JSON.stringify({
+          date: selectedDateKey,
+          ...(isHybridEvent(event) && seatMode ? { seatMode } : {}),
+        }),
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) {
@@ -1035,6 +1153,10 @@ export default function MonthlyCalendar({
               <span className={`h-2 w-2 rounded-full ${CATEGORY_STYLES.guidanceAsync.dot}`} />
               {t("Bimbingan: Asynchronous")}
             </span>
+            <span className="flex items-center gap-1.5">
+              <span className={`h-2 w-2 rounded-full ${CATEGORY_STYLES.guidanceHybrid.dot}`} />
+              {t("Bimbingan: Hybrid")}
+            </span>
           </div>
         </div>
 
@@ -1144,9 +1266,7 @@ export default function MonthlyCalendar({
                         >
                           <span>
                             {event.title}
-                            {event.category === "Bimbingan" && event.quota != null && (
-                              <QuotaSetBadge size="h-3 w-3" />
-                            )}
+                            {isBimbinganSlotOpen(event) && <QuotaSetBadge size="h-3 w-3" />}
                             {conflictsByEventId.has(event.id) && <ConflictBadge size="h-3 w-3" />}
                           </span>
                         </div>
@@ -1221,9 +1341,7 @@ export default function MonthlyCalendar({
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <h4 className="font-semibold leading-snug text-foreground">
                           {event.title}
-                          {event.category === "Bimbingan" && event.quota != null && (
-                            <QuotaSetBadge size="h-4 w-4" />
-                          )}
+                          {isBimbinganSlotOpen(event) && <QuotaSetBadge size="h-4 w-4" />}
                         </h4>
                         {event.category && (
                           <span
@@ -1282,21 +1400,27 @@ export default function MonthlyCalendar({
                       )}
                       {isAdmin && activityId && canAssignOwnStudent(event) && (
                         <div className="mt-3 border-t border-border/60 pt-3">
-                          <div className="flex items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-xs font-semibold text-foreground">
-                              {t("Terisi:")} {event.bookedCount ?? 0}
+                              {t("Terisi:")}{" "}
+                              {isHybridEvent(event)
+                                ? t("Luring {luring} · Async {asyncSeats}", {
+                                    luring: event.bookedCountLuring ?? 0,
+                                    asyncSeats: event.bookedCountAsync ?? 0,
+                                  })
+                                : (event.bookedCount ?? 0)}
                             </span>
                             {/* Kuota is a Bimbingan-only concept — a mahasiswa books a
                                 routine slot up to some cap. Seminar TA has no cap: the
                                 admin assigns their own supervised student directly via
                                 the roster below instead. */}
                             {event.category === "Bimbingan" && (
-                              <div className="flex items-center gap-1">
+                              <div className="flex flex-wrap items-center gap-1">
                                 <label
                                   htmlFor={`quota-${event.id}`}
                                   className="text-xs text-muted-foreground"
                                 >
-                                  {t("Kuota")}
+                                  {isHybridEvent(event) ? t("Kuota Sync Luring") : t("Kuota")}
                                 </label>
                                 <input
                                   id={`quota-${event.id}`}
@@ -1309,9 +1433,33 @@ export default function MonthlyCalendar({
                                       [event.id]: changeEvent.target.value,
                                     }))
                                   }
-                                  placeholder="∞"
+                                  placeholder={isHybridEvent(event) ? "-" : "∞"}
                                   className="h-7 w-16 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
                                 />
+                                {isHybridEvent(event) && (
+                                  <>
+                                    <label
+                                      htmlFor={`async-quota-${event.id}`}
+                                      className="text-xs text-muted-foreground"
+                                    >
+                                      {t("Kuota Async")}
+                                    </label>
+                                    <input
+                                      id={`async-quota-${event.id}`}
+                                      type="number"
+                                      min="0"
+                                      value={asyncQuotaDraft[event.id] ?? event.asyncQuota ?? ""}
+                                      onChange={(changeEvent) =>
+                                        setAsyncQuotaDraft((current) => ({
+                                          ...current,
+                                          [event.id]: changeEvent.target.value,
+                                        }))
+                                      }
+                                      placeholder="-"
+                                      className="h-7 w-16 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+                                    />
+                                  </>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() => handleSaveQuota(event)}
@@ -1339,6 +1487,11 @@ export default function MonthlyCalendar({
                                 >
                                   <span>
                                     {booking.thesisStudent.name || booking.thesisStudent.nim}
+                                    {isHybridEvent(event) && booking.seatMode && (
+                                      <span className="ml-1 text-muted-foreground">
+                                        · {t(SEAT_MODE_LABELS[booking.seatMode])}
+                                      </span>
+                                    )}
                                   </span>
                                   <button
                                     type="button"
@@ -1382,6 +1535,22 @@ export default function MonthlyCalendar({
                                   </option>
                                 ))}
                             </select>
+                            {isHybridEvent(event) && (
+                              <select
+                                value={bookingSeatMode[event.id] ?? "sync_luring"}
+                                onChange={(changeEvent) =>
+                                  setBookingSeatMode((current) => ({
+                                    ...current,
+                                    [event.id]: changeEvent.target.value as SeatMode,
+                                  }))
+                                }
+                                aria-label={t("Mode bimbingan")}
+                                className="h-8 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+                              >
+                                <option value="sync_luring">{t("Sync Luring")}</option>
+                                <option value="async">{t("Async")}</option>
+                              </select>
+                            )}
                             <button
                               type="button"
                               onClick={() => handleAddBooking(event)}
@@ -1403,11 +1572,26 @@ export default function MonthlyCalendar({
                         event.activityId &&
                         (!currentUserEmail || isThesisStudent) && (
                           <div className="mt-3 border-t border-border/60 pt-3">
-                            {(event.quota ?? null) !== null && (
-                              <p className="text-xs font-semibold text-foreground">
-                                {t("Kuota:")} {event.bookedCount ?? 0}/{event.quota}
-                              </p>
-                            )}
+                            {isHybridEvent(event)
+                              ? isBimbinganSlotOpen(event) && (
+                                  <p className="text-xs font-semibold text-foreground">
+                                    {t("Kuota:")}{" "}
+                                    {t(
+                                      "Luring {luringBooked}/{luringQuota} · Async {asyncBooked}/{asyncQuota}",
+                                      {
+                                        luringBooked: event.bookedCountLuring ?? 0,
+                                        luringQuota: event.quota ?? 0,
+                                        asyncBooked: event.bookedCountAsync ?? 0,
+                                        asyncQuota: event.asyncQuota ?? 0,
+                                      },
+                                    )}
+                                  </p>
+                                )
+                              : (event.quota ?? null) !== null && (
+                                  <p className="text-xs font-semibold text-foreground">
+                                    {t("Kuota:")} {event.bookedCount ?? 0}/{event.quota}
+                                  </p>
+                                )}
                             {(() => {
                               const existingBookingId = selectedDateKey
                                 ? myBookingByActivityDate.get(
@@ -1493,16 +1677,82 @@ export default function MonthlyCalendar({
                                 );
                               }
 
-                              if (
-                                event.category === "Bimbingan" &&
-                                (event.quota ?? null) === null
-                              ) {
+                              if (event.category === "Bimbingan" && !isBimbinganSlotOpen(event)) {
                                 return (
                                   <p className="mt-2 text-xs font-semibold text-amber-600">
                                     {t(
                                       "Kuota bimbingan belum diatur dosen pembimbing untuk tanggal ini. Coba lagi nanti atau konfirmasi langsung via WhatsApp.",
                                     )}
                                   </p>
+                                );
+                              }
+
+                              if (isHybridEvent(event)) {
+                                // Open slot here, so both quotas are non-null.
+                                const fullByMode: Record<SeatMode, boolean> = {
+                                  sync_luring: (event.bookedCountLuring ?? 0) >= (event.quota ?? 0),
+                                  async: (event.bookedCountAsync ?? 0) >= (event.asyncQuota ?? 0),
+                                };
+                                if (fullByMode.sync_luring && fullByMode.async) {
+                                  return (
+                                    <p className="mt-2 text-xs font-semibold text-red-600">
+                                      {t("Kuota penuh")}
+                                    </p>
+                                  );
+                                }
+                                // A pick that has since filled up no longer counts.
+                                const picked = selfBookSeatMode[event.id];
+                                const chosenSeatMode =
+                                  picked && !fullByMode[picked] ? picked : undefined;
+                                const isLoading = selfBookState[event.id]?.status === "loading";
+                                return (
+                                  <div className="mt-2">
+                                    <fieldset>
+                                      <legend className="mb-1 text-xs text-muted-foreground">
+                                        {t("Pilih mode bimbingan")}
+                                      </legend>
+                                      <div className="flex flex-wrap gap-2">
+                                        {(["sync_luring", "async"] as const).map((seatMode) => {
+                                          const isChosen = chosenSeatMode === seatMode;
+                                          return (
+                                            <button
+                                              key={seatMode}
+                                              type="button"
+                                              onClick={() =>
+                                                setSelfBookSeatMode((current) => ({
+                                                  ...current,
+                                                  [event.id]: seatMode,
+                                                }))
+                                              }
+                                              disabled={fullByMode[seatMode] || isLoading}
+                                              aria-pressed={isChosen}
+                                              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                                                isChosen
+                                                  ? "border-primary bg-primary/10 text-primary"
+                                                  : "border-border text-foreground hover:bg-muted"
+                                              }`}
+                                            >
+                                              {t(SEAT_MODE_LABELS[seatMode])}
+                                              {fullByMode[seatMode] ? ` · ${t("Penuh")}` : ""}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                    </fieldset>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleSelfBook(event, chosenSeatMode)}
+                                      disabled={!chosenSeatMode || isLoading}
+                                      className={`mt-2 ${buttonVariants({ size: "sm" })}`}
+                                    >
+                                      {isLoading ? t("Mendaftar…") : t("Daftar tanggal ini")}
+                                    </button>
+                                    {selfBookState[event.id]?.status === "error" && (
+                                      <p className="mt-1 text-xs text-red-600">
+                                        {selfBookState[event.id]?.message}
+                                      </p>
+                                    )}
+                                  </div>
                                 );
                               }
 
@@ -1628,9 +1878,7 @@ export default function MonthlyCalendar({
                             <div className="flex flex-wrap items-start justify-between gap-2">
                               <p className="font-semibold leading-snug text-foreground">
                                 {event.title}
-                                {event.category === "Bimbingan" && event.quota != null && (
-                                  <QuotaSetBadge />
-                                )}
+                                {isBimbinganSlotOpen(event) && <QuotaSetBadge />}
                                 {conflictsByEventId.has(event.id) && <ConflictBadge />}
                               </p>
                               {event.category && (
