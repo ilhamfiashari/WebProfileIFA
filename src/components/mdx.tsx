@@ -75,9 +75,18 @@ function createImage({ alt, src }: React.ComponentPropsWithoutRef<"img">) {
   // avoids remote tracking images and SVG/data-URL script edge cases.
   if (typeof src !== "string" || !src.startsWith("/") || src.startsWith("//")) return null;
 
+  // Natural aspect ratio at full width: diagrams and screenshots carry text,
+  // so cropping them into a fixed-height box would cut words off.
   return (
-    <span className="relative block h-80 w-full my-6">
-      <Image src={src} alt={alt || ""} fill className="object-cover rounded-lg" />
+    <span className="my-6 block">
+      <Image
+        src={src}
+        alt={alt || ""}
+        width={0}
+        height={0}
+        sizes="(min-width: 768px) 768px, 100vw"
+        className="h-auto w-full rounded-lg"
+      />
     </span>
   );
 }
@@ -132,7 +141,9 @@ export const mdxComponents: Components = {
       {...props}
     />
   ),
-  td: (props) => <td className="border border-gray-200 px-3 py-2 dark:border-gray-800" {...props} />,
+  td: (props) => (
+    <td className="border border-gray-200 px-3 py-2 dark:border-gray-800" {...props} />
+  ),
 };
 
 export function CustomMDX({ source }: { source: string }) {
