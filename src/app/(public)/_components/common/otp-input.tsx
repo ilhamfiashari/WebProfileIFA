@@ -12,6 +12,8 @@ type Props = {
   error?: boolean;
   disabled?: boolean;
   autoFocus?: boolean;
+  /** Bump to move focus back to the first box, e.g. after a rejected code. */
+  focusKey?: number;
   id?: string;
   "aria-label": string;
 };
@@ -29,6 +31,7 @@ export function OtpInput({
   error = false,
   disabled = false,
   autoFocus = false,
+  focusKey = 0,
   id = "otp",
   "aria-label": ariaLabel,
 }: Props) {
@@ -36,8 +39,8 @@ export function OtpInput({
   const digits = Array.from({ length }, (_, index) => value[index] ?? "");
 
   useEffect(() => {
-    if (autoFocus) inputsRef.current[0]?.focus();
-  }, [autoFocus]);
+    if (autoFocus || focusKey > 0) inputsRef.current[0]?.focus();
+  }, [autoFocus, focusKey]);
 
   const commit = (next: string) => {
     const clipped = next.replace(/\D/g, "").slice(0, length);
