@@ -2,7 +2,8 @@ import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 
 // Recovery for an admin locked out of MFA (e.g. the only passkey device was
-// lost): turns MFA off, removes the passkeys, and ends every admin session.
+// lost): turns MFA off, removes the passkeys and recovery codes, and ends
+// every admin session.
 // Needs shell access to the server, which is the point — it can't be reached
 // from the web. Afterwards sign in with the password and set MFA up again.
 const prisma = new PrismaClient();
@@ -22,6 +23,9 @@ async function main() {
   const passkeys = await prisma.adminPasskey.deleteMany({
     where: { adminId: admin.id },
   });
+  const recoveryCodes = await prisma.adminRecoveryCode.deleteMany({
+    where: { adminId: admin.id },
+  });
   const sessions = await prisma.adminSession.updateMany({
     where: { adminId: admin.id, revokedAt: null },
     data: { revokedAt: new Date() },
@@ -36,7 +40,7 @@ async function main() {
 
   console.log(`MFA reset for "${username}".`);
   console.log(
-    `Removed ${passkeys.count} passkey(s), ended ${sessions.count} session(s).`,
+    `Removed ${passkeys.count} passkey(s) and ${recoveryCodes.count} recovery code(s), ended ${sessions.count} session(s).`,
   );
 }
 

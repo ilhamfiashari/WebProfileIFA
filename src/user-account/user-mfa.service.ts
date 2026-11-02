@@ -22,7 +22,18 @@ import type {
 import { createHash, createHmac, randomInt, timingSafeEqual } from 'crypto';
 import QRCode from 'qrcode';
 import { normalizeLocale } from '../common/i18n';
+import {
+  generateRecoveryCodes,
+  normalizeRecoveryCode,
+  recoveryCodeDigest,
+} from '../common/recovery-codes';
 import { decryptSecret, encryptSecret } from '../common/secret-crypto';
+import {
+  stepUpRequired,
+  stepUpStatus,
+  type StepUpNeed,
+  type StepUpStatus,
+} from '../common/step-up';
 import { generateTotpSecret, totpUri, verifyTotp } from '../common/totp';
 import { PrismaService } from '../prisma/prisma.service';
 import { getEffectiveMfaMethod, isAdminEmail } from './mfa-state';
@@ -47,7 +58,11 @@ import { getServiceSecret } from './user-service.guard';
 import { UserSessionsService } from './user-sessions.service';
 import { getWebAuthnConfig } from './webauthn.config';
 
+export type { StepUpStatus };
+
 export type MfaPurpose = 'login' | 'step_up';
+
+type MfaState = Awaited<ReturnType<UserMfaService['getState']>>;
 
 export function maskEmail(email: string): string {
   const [local, domain] = email.split('@');
@@ -116,13 +131,36 @@ export class UserMfaService {
     }
   }
 
-  private requireStepUp(session: UserSession) {
-    if (!session.stepUpUntil || session.stepUpUntil.getTime() <= Date.now()) {
-      throw new ForbiddenException({
-        message: 'Verifikasi ulang diperlukan untuk mengubah pengaturan ini.',
-        code: 'STEP_UP_REQUIRED',
+  /**
+   * Changing MFA needs two halves, each with its own window: the passphrase
+   * (passphraseStepUpUntil) and, when MFA is on, a fresh MFA check
+   * (stepUpUntil). With MFA off only the passphrase half applies. Always
+   * enforced, so a hijacked session can't enrol its own second factor. A
+   * student who has no passphrase yet is told to create one
+   * ('passphrase_setup') instead of to enter it.
+   */
+  async requireStepUp(session: UserSession, method: MfaMethod, email: string) {
+    const status = stepUpStatus(session, method !== 'none');
+    if (status.satisfied) return;
+    const need: StepUpNeed[] = [];
+    if (!status.passphrase) {
+      const setting = await this.prisma.userSecuritySetting.findUnique({
+        where: { email },
+        select: { passphraseHash: true },
       });
+      need.push(setting?.passphraseHash ? 'passphrase' : 'passphrase_setup');
     }
+    if (!status.mfa) need.push('mfa');
+    throw stepUpRequired(need);
+  }
+
+  /** The step-up gate for the MFA-management calls: reads the current method. */
+  private async requireStepUpNow(session: UserSession, email: string) {
+    await this.requireStepUp(
+      session,
+      await getEffectiveMfaMethod(this.prisma, email),
+      email,
+    );
   }
 
   private assertMfaAvailable(email: string) {
@@ -133,17 +171,32 @@ export class UserMfaService {
     }
   }
 
-  private async markVerified(session: UserSession, purpose: MfaPurpose) {
+  /**
+   * `alsoOpenStepUp` gives a login the MFA half of step-up as well.
+   * `clearEmailCode` is for the email-code check only: any other factor must
+   * leave a pending emailed code alone (a passphrase reset keeps its code
+   * across the MFA challenge it asks for).
+   */
+  private async markVerified(
+    session: UserSession,
+    purpose: MfaPurpose,
+    alsoOpenStepUp = false,
+    clearEmailCode = false,
+  ) {
     const now = Date.now();
     await this.prisma.userSession.update({
       where: { id: session.id },
       data: {
         ...(purpose === 'login'
           ? { mfaVerifiedAt: new Date(now), lastSeenAt: new Date(now) }
-          : { stepUpUntil: new Date(now + STEP_UP_MS) }),
-        otpHash: null,
-        otpExpiresAt: null,
-        otpAttempts: 0,
+          : {}),
+        ...(purpose === 'step_up' || alsoOpenStepUp
+          ? { stepUpUntil: new Date(now + STEP_UP_MS) }
+          : {}),
+        ...(clearEmailCode ? { otpHash: null, otpExpiresAt: null } : {}),
+        // The guess counter is shared with a pending emailed code: a factor
+        // check must not hand that code fresh guesses.
+        ...(clearEmailCode || !session.otpHash ? { otpAttempts: 0 } : {}),
         webauthnChallenge: null,
         webauthnChallengeExpiresAt: null,
       },
@@ -195,18 +248,28 @@ export class UserMfaService {
 
   // ---- state ------------------------------------------------------------
 
-  async getState(email: string) {
-    const [method, passkeys, setting] = await Promise.all([
-      getEffectiveMfaMethod(this.prisma, email),
-      this.prisma.userPasskey.findMany({
-        where: { email },
-        orderBy: { createdAt: 'asc' },
-      }),
-      this.prisma.userSecuritySetting.findUnique({
-        where: { email },
-        select: { totpSecret: true },
-      }),
-    ]);
+  /** `sid` lets the caller see how much of its own step-up already holds. */
+  async getState(email: string, sid?: string) {
+    const [method, passkeys, setting, session, recoveryCodesRemaining] =
+      await Promise.all([
+        getEffectiveMfaMethod(this.prisma, email),
+        this.prisma.userPasskey.findMany({
+          where: { email },
+          orderBy: { createdAt: 'asc' },
+        }),
+        this.prisma.userSecuritySetting.findUnique({
+          where: { email },
+          select: { totpSecret: true },
+        }),
+        sid ? this.sessions.findSession(sid, email) : null,
+        this.prisma.userRecoveryCode.count({
+          where: { email, usedAt: null },
+        }),
+      ]);
+    const stepUp: StepUpStatus =
+      session?.state === 'active' && session.session
+        ? stepUpStatus(session.session, method !== 'none')
+        : { passphrase: false, mfa: false, satisfied: false };
     return {
       method,
       available: !isAdminEmail(email),
@@ -218,6 +281,8 @@ export class UserMfaService {
         lastUsedAt: passkey.lastUsedAt,
       })),
       totpEnabled: setting?.totpSecret != null,
+      stepUp,
+      recoveryCodesRemaining,
     };
   }
 
@@ -229,7 +294,25 @@ export class UserMfaService {
       email,
     );
     await this.requireMethod(email, 'email_otp');
+    return this.sendOtpTo(session, email, purpose);
+  }
 
+  /**
+   * Mails a fresh code to the account email and stores its hash on the
+   * session, under the per-session resend cooldown and send cap. Callers
+   * decide whether the account's MFA method allows it: the passphrase reset
+   * sends one whatever the method is.
+   * `otpAttempts` is also the TOTP guess counter, so a caller sending on
+   * behalf of another factor must pass `resetAttempts: false` or each send
+   * would hand out a fresh set of guesses.
+   */
+  async sendOtpTo(
+    session: UserSession,
+    email: string,
+    // 'passphrase_reset' only changes the wording of the email; the codes and counters are the same as for 'step_up'.
+    purpose: MfaPurpose | 'passphrase_reset',
+    { resetAttempts = true }: { resetAttempts?: boolean } = {},
+  ) {
     const now = Date.now();
     if (
       session.otpLastSentAt &&
@@ -257,7 +340,7 @@ export class UserMfaService {
       data: {
         otpHash: this.otpDigest(session.id, code).toString('hex'),
         otpExpiresAt: new Date(now + OTP_TTL_MS),
-        otpAttempts: 0,
+        ...(resetAttempts ? { otpAttempts: 0 } : {}),
         otpSendCount: { increment: 1 },
         otpLastSentAt: new Date(now),
       },
@@ -291,21 +374,24 @@ export class UserMfaService {
     return {
       sentTo: maskEmail(email),
       resendAfterSeconds: OTP_RESEND_COOLDOWN_MS / 1000,
+      expiresInSeconds: OTP_TTL_MS / 1000,
     };
   }
 
-  async verifyOtp(
-    sid: string | undefined,
+  /**
+   * Checks an emailed code against the one stored on the session, throwing
+   * unless it matches. The attempt is counted *before* comparing, atomically:
+   * N parallel guesses each get their own number, and everything past the
+   * limit is refused without ever being compared. What a match unlocks (and
+   * clearing the spent code) is the caller's business.
+   */
+  async checkEmailCode(
+    session: UserSession,
     email: string,
     code: string,
-    meta: RequestMeta = {},
+    meta: RequestMeta,
+    detail = 'Email OTP',
   ) {
-    const { session, purpose } = await this.requireVerifiableSession(
-      sid,
-      email,
-    );
-    await this.requireMethod(email, 'email_otp');
-
     if (
       !session.otpHash ||
       !session.otpExpiresAt ||
@@ -316,9 +402,6 @@ export class UserMfaService {
       );
     }
 
-    // Count the attempt *before* comparing, atomically: N parallel guesses
-    // each get their own number, and everything past the limit is refused
-    // without ever being compared.
     const { otpAttempts } = await this.prisma.userSession.update({
       where: { id: session.id },
       data: { otpAttempts: { increment: 1 } },
@@ -334,7 +417,7 @@ export class UserMfaService {
       expected.length === actual.length && timingSafeEqual(expected, actual);
 
     if (!matches) {
-      await this.activity.record(email, 'mfa_failed', meta, 'Email OTP');
+      await this.activity.record(email, 'mfa_failed', meta, detail);
       if (otpAttempts >= OTP_MAX_ATTEMPTS) {
         await this.prisma.userSession.update({
           where: { id: session.id },
@@ -346,8 +429,22 @@ export class UserMfaService {
         `Kode salah. Sisa percobaan: ${OTP_MAX_ATTEMPTS - otpAttempts}.`,
       );
     }
+  }
 
-    await this.markVerified(session, purpose);
+  async verifyOtp(
+    sid: string | undefined,
+    email: string,
+    code: string,
+    meta: RequestMeta = {},
+  ) {
+    const { session, purpose } = await this.requireVerifiableSession(
+      sid,
+      email,
+    );
+    await this.requireMethod(email, 'email_otp');
+    await this.checkEmailCode(session, email, code, meta);
+
+    await this.markVerified(session, purpose, false, true);
     if (purpose === 'login') {
       await this.activity.record(email, 'login_success', meta, 'Email OTP');
     }
@@ -446,10 +543,7 @@ export class UserMfaService {
   async passkeyRegistrationOptions(sid: string | undefined, email: string) {
     this.assertMfaAvailable(email);
     const session = await this.requireActiveSession(sid, email);
-    // With MFA already on, adding a credential is a security change.
-    if ((await getEffectiveMfaMethod(this.prisma, email)) !== 'none') {
-      this.requireStepUp(session);
-    }
+    await this.requireStepUpNow(session, email);
 
     const existing = await this.prisma.userPasskey.findMany({
       where: { email },
@@ -491,9 +585,7 @@ export class UserMfaService {
   ) {
     this.assertMfaAvailable(email);
     const session = await this.requireActiveSession(sid, email);
-    if ((await getEffectiveMfaMethod(this.prisma, email)) !== 'none') {
-      this.requireStepUp(session);
-    }
+    await this.requireStepUpNow(session, email);
     const challenge = await this.claimChallenge(session);
 
     const config = getWebAuthnConfig();
@@ -545,7 +637,7 @@ export class UserMfaService {
       throw new BadRequestException('Passkey ini sudah terdaftar.');
     }
     await this.activity.record(email, 'passkey_added', meta);
-    return this.getState(email);
+    return this.getState(email, sid);
   }
 
   async deletePasskey(
@@ -556,7 +648,7 @@ export class UserMfaService {
   ) {
     const session = await this.requireActiveSession(sid, email);
     const current = await getEffectiveMfaMethod(this.prisma, email);
-    if (current !== 'none') this.requireStepUp(session);
+    await this.requireStepUp(session, current, email);
 
     const count = await this.prisma.userPasskey.count({ where: { email } });
     if (current === 'passkey' && count <= 1) {
@@ -571,7 +663,7 @@ export class UserMfaService {
       throw new NotFoundException('Passkey tidak ditemukan.');
     }
     await this.activity.record(email, 'passkey_removed', meta);
-    return this.getState(email);
+    return this.getState(email, sid);
   }
 
   // ---- TOTP: "Aplikasi Authenticator" ------------------------------------
@@ -581,9 +673,7 @@ export class UserMfaService {
   async totpSetup(sid: string | undefined, email: string) {
     this.assertMfaAvailable(email);
     const session = await this.requireActiveSession(sid, email);
-    if ((await getEffectiveMfaMethod(this.prisma, email)) !== 'none') {
-      this.requireStepUp(session);
-    }
+    await this.requireStepUpNow(session, email);
 
     const secret = generateTotpSecret();
     const otpauthUri = totpUri(secret, email, TOTP_ISSUER);
@@ -604,9 +694,7 @@ export class UserMfaService {
   ) {
     this.assertMfaAvailable(email);
     const session = await this.requireActiveSession(sid, email);
-    if ((await getEffectiveMfaMethod(this.prisma, email)) !== 'none') {
-      this.requireStepUp(session);
-    }
+    await this.requireStepUpNow(session, email);
 
     const matchedStep = verifyTotp(secret, code, { window: TOTP_WINDOW_STEPS });
     if (matchedStep === null) {
@@ -620,7 +708,7 @@ export class UserMfaService {
       update: { totpSecret: encrypted, totpLastUsedStep: matchedStep },
     });
     await this.activity.record(email, 'totp_enabled', meta);
-    return this.getState(email);
+    return this.getState(email, sid);
   }
 
   /** Clears the stored secret so the account can be re-enrolled (lost
@@ -633,12 +721,12 @@ export class UserMfaService {
   ) {
     const session = await this.requireActiveSession(sid, email);
     const current = await getEffectiveMfaMethod(this.prisma, email);
+    await this.requireStepUp(session, current, email);
     if (current === 'totp') {
       throw new BadRequestException(
         'Pilih metode lain atau nonaktifkan MFA dulu sebelum mengatur ulang aplikasi authenticator.',
       );
     }
-    if (current !== 'none') this.requireStepUp(session);
 
     const result = await this.prisma.userSecuritySetting.updateMany({
       where: { email, totpSecret: { not: null } },
@@ -648,7 +736,7 @@ export class UserMfaService {
       throw new NotFoundException('Aplikasi authenticator belum diatur.');
     }
     await this.activity.record(email, 'totp_reset', meta);
-    return this.getState(email);
+    return this.getState(email, sid);
   }
 
   /** The login/step-up check — parallel to verifyOtp, but there is nothing
@@ -734,6 +822,115 @@ export class UserMfaService {
     return { purpose };
   }
 
+  // ---- recovery codes -----------------------------------------------------
+
+  /**
+   * Completes a pending login or the MFA half of a step-up with one of the
+   * account's single-use codes. Either way the code also opens the MFA half
+   * of step-up: someone who lost their device must be able to change method
+   * with only the passphrase left to give.
+   */
+  async verifyRecoveryCode(
+    sid: string | undefined,
+    email: string,
+    code: string,
+    meta: RequestMeta = {},
+  ) {
+    const { session, purpose } = await this.requireVerifiableSession(
+      sid,
+      email,
+    );
+    if ((await getEffectiveMfaMethod(this.prisma, email)) === 'none') {
+      throw new BadRequestException('Metode verifikasi ini tidak aktif.');
+    }
+
+    // Count before comparing, atomically, so parallel guesses each get their
+    // own number and everything past the limit is refused uncompared. A
+    // malformed code costs an attempt too: guesses are never free.
+    const { otpAttempts } = await this.prisma.userSession.update({
+      where: { id: session.id },
+      data: { otpAttempts: { increment: 1 } },
+      select: { otpAttempts: true },
+    });
+    if (otpAttempts > OTP_MAX_ATTEMPTS) {
+      throw tooManyRequests('Terlalu banyak percobaan. Login ulang.');
+    }
+
+    const normalized = normalizeRecoveryCode(code);
+    // The claim is the check: it matches only an unused code of this account,
+    // and of two parallel requests with the same code only one can flip it.
+    const claimed = normalized
+      ? await this.prisma.userRecoveryCode.updateMany({
+          where: {
+            email,
+            codeHash: recoveryCodeDigest('user', email, normalized),
+            usedAt: null,
+          },
+          data: { usedAt: new Date() },
+        })
+      : null;
+
+    if (claimed?.count !== 1) {
+      await this.activity.record(email, 'mfa_failed', meta, 'Recovery code');
+      throw new BadRequestException(
+        `Kode salah. Sisa percobaan: ${Math.max(OTP_MAX_ATTEMPTS - otpAttempts, 0)}.`,
+      );
+    }
+
+    await this.markVerified(session, purpose, true);
+    const remaining = await this.prisma.userRecoveryCode.count({
+      where: { email, usedAt: null },
+    });
+    await this.activity.record(
+      email,
+      'recovery_code_used',
+      meta,
+      `remaining: ${remaining}`,
+    );
+    if (purpose === 'login') {
+      await this.activity.record(email, 'login_success', meta, 'Recovery code');
+    }
+    return { purpose, remaining };
+  }
+
+  /** Swaps the account's codes for a fresh set; the old ones stop working. */
+  async regenerateRecoveryCodes(
+    sid: string | undefined,
+    email: string,
+    meta: RequestMeta = {},
+  ) {
+    const session = await this.requireActiveSession(sid, email);
+    const current = await getEffectiveMfaMethod(this.prisma, email);
+    await this.requireStepUp(session, current, email);
+    if (current === 'none') {
+      throw new BadRequestException(
+        'Aktifkan langkah verifikasi kedua dulu. Kode pemulihan adalah bagian darinya.',
+      );
+    }
+
+    const recoveryCodes = generateRecoveryCodes();
+    await this.prisma.$transaction(this.replaceCodesOps(email, recoveryCodes));
+    await this.activity.record(email, 'recovery_codes_generated', meta);
+    return { recoveryCodes, state: await this.getState(email, sid) };
+  }
+
+  /** Delete-then-insert as one unit, so there is never a half-replaced set. */
+  private replaceCodesOps(email: string, codes: string[]) {
+    return [
+      this.prisma.userRecoveryCode.deleteMany({ where: { email } }),
+      this.prisma.userRecoveryCode.createMany({
+        data: codes.map((code) => ({
+          email,
+          codeHash: recoveryCodeDigest(
+            'user',
+            email,
+            normalizeRecoveryCode(code)!,
+          ),
+        })),
+      }),
+    ];
+  }
+
   // ---- method selection ---------------------------------------------------
 
   async setMethod(
@@ -741,16 +938,16 @@ export class UserMfaService {
     email: string,
     method: MfaMethod,
     meta: RequestMeta = {},
-  ) {
+  ): Promise<MfaState & { recoveryCodes?: string[] }> {
     if (method !== 'none') this.assertMfaAvailable(email);
     const session = await this.requireActiveSession(sid, email);
     const current = await getEffectiveMfaMethod(this.prisma, email);
-    if (method === current) return this.getState(email);
+    if (method === current) return this.getState(email, sid);
 
-    // Moving away from an enabled method (switching or turning it off) needs
-    // proof of the *current* method — otherwise a hijacked cookie could
-    // simply disable the second factor that exists to stop it.
-    if (current !== 'none') this.requireStepUp(session);
+    // Any change needs the passphrase, plus proof of the *current* method
+    // when one is on — otherwise a hijacked cookie could simply disable the
+    // second factor that exists to stop it, or swap in its own.
+    await this.requireStepUp(session, current, email);
 
     if (method === 'passkey') {
       const count = await this.prisma.userPasskey.count({ where: { email } });
@@ -770,24 +967,56 @@ export class UserMfaService {
       }
     }
 
-    await this.prisma.userSecuritySetting.upsert({
+    // Turning MFA on from nothing issues the codes; turning it off retires
+    // them; switching between two methods leaves them alone. Each is one
+    // transaction with the method change, so MFA is never on without codes.
+    const setMethodOp = this.prisma.userSecuritySetting.upsert({
       where: { email },
       create: { email, mfaMethod: method },
       update: { mfaMethod: method },
     });
+    let recoveryCodes: string[] | undefined;
+    if (current === 'none' && method !== 'none') {
+      recoveryCodes = generateRecoveryCodes();
+      await this.prisma.$transaction([
+        setMethodOp,
+        ...this.replaceCodesOps(email, recoveryCodes),
+      ]);
+    } else if (method === 'none') {
+      await this.prisma.$transaction([
+        setMethodOp,
+        this.prisma.userRecoveryCode.deleteMany({ where: { email } }),
+      ]);
+    } else {
+      await setMethodOp;
+    }
+    if (recoveryCodes) {
+      // 'initial': part of switching MFA on, announced by the method change
+      // below, so no separate "regenerated" alert goes out for it.
+      await this.activity.record(
+        email,
+        'recovery_codes_generated',
+        meta,
+        'initial',
+      );
+    }
     await this.activity.record(
       email,
       'mfa_method_changed',
       meta,
       `${current} → ${method}`,
     );
-    return this.getState(email);
+    const state = await this.getState(email, sid);
+    return recoveryCodes ? { ...state, recoveryCodes } : state;
   }
 
   /** Recovery for a locked-out student (lost passkey device): admin only. */
   async adminReset(email: string) {
+    // The settings row also holds the passphrase hash, so this clears it too:
+    // the student sets a new one on their next sign-in.
     await this.prisma.userSecuritySetting.deleteMany({ where: { email } });
     await this.prisma.userPasskey.deleteMany({ where: { email } });
+    await this.prisma.userRecoveryCode.deleteMany({ where: { email } });
     const { revoked } = await this.sessions.revokeAll(email);
     return { success: true, revokedSessions: revoked };
   }

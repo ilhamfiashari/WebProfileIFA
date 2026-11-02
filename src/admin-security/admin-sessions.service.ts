@@ -155,6 +155,36 @@ export class AdminSessionsService {
     return { revoked: result.count };
   }
 
+  /**
+   * Atomically counts one password guess made on a live session and returns
+   * the new tally (null when the session is gone or revoked). Shared by every
+   * place a signed-in admin re-enters the password, so they draw on one
+   * budget instead of one each.
+   */
+  async countStepUpAttempt(
+    sid: string,
+    adminId: string,
+  ): Promise<number | null> {
+    try {
+      const { stepUpAttempts } = await this.prisma.adminSession.update({
+        where: { id: sid, adminId, revokedAt: null },
+        data: { stepUpAttempts: { increment: 1 } },
+        select: { stepUpAttempts: true },
+      });
+      return stepUpAttempts;
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2025') return null;
+      throw error;
+    }
+  }
+
+  async resetStepUpAttempts(sid: string) {
+    await this.prisma.adminSession.updateMany({
+      where: { id: sid },
+      data: { stepUpAttempts: 0 },
+    });
+  }
+
   async end(adminId: string, sid: string | undefined) {
     if (sid) {
       await this.prisma.adminSession.updateMany({

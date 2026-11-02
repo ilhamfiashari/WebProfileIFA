@@ -11,6 +11,22 @@ export class UpdatePreferencesDto {
   notifyReminder?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  notifySecurityEmail?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  notifyNewLogin?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  notifyFailedAttempts?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  notifySecurityChanges?: boolean;
+
+  @IsOptional()
   @IsIn(LOCALES)
   locale?: string;
 }

@@ -16,8 +16,11 @@ import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ActiveSessionGuard, SessionPolicy } from './active-session.guard';
 import { AdminResetMfaDto } from './dto/admin-reset-mfa.dto';
+import { CompletePassphraseResetDto } from './dto/complete-passphrase-reset.dto';
 import { ConfirmTotpDto } from './dto/confirm-totp.dto';
 import { CreateUserSessionDto } from './dto/create-user-session.dto';
+import { PassphraseDto } from './dto/passphrase.dto';
+import { RecoveryCodeDto } from './dto/recovery-code.dto';
 import { RequestAccountDeletionDto } from './dto/request-account-deletion.dto';
 import { SetMfaMethodDto } from './dto/set-mfa-method.dto';
 import { UpdatePreferencesDto } from './dto/update-preferences.dto';
@@ -26,6 +29,7 @@ import { WebAuthnResponseDto } from './dto/webauthn-response.dto';
 import { requestMeta } from './request-meta';
 import { UserActivityService } from './user-activity.service';
 import { UserMfaService } from './user-mfa.service';
+import { UserPassphraseService } from './user-passphrase.service';
 import {
   CurrentServiceUser,
   UserServiceGuard,
@@ -44,6 +48,7 @@ export class UserAccountController {
   constructor(
     private readonly sessions: UserSessionsService,
     private readonly mfa: UserMfaService,
+    private readonly passphrase: UserPassphraseService,
     private readonly settings: UserSettingsService,
     private readonly activity: UserActivityService,
   ) {}
@@ -161,8 +166,13 @@ export class UserAccountController {
   updatePreferences(
     @CurrentServiceUser() user: ServiceUser,
     @Body() dto: UpdatePreferencesDto,
+    @Req() request: Request,
   ) {
-    return this.settings.updatePreferences(user.email, dto);
+    return this.settings.updatePreferences(
+      user.email,
+      dto,
+      requestMeta(request),
+    );
   }
 
   // ---- MFA: email OTP ------------------------------------------------------
@@ -295,6 +305,40 @@ export class UserAccountController {
     );
   }
 
+  // ---- MFA: recovery codes -------------------------------------------------
+
+  // Same per-IP flood guard as mfa/totp/verify; the real limit is the
+  // per-session attempt counter shared with the other code checks.
+  @Throttle({ default: { limit: 80, ttl: 5 * 60_000 } })
+  @SessionPolicy('any')
+  @Post('mfa/recovery/verify')
+  verifyRecoveryCode(
+    @CurrentServiceUser() user: ServiceUser,
+    @Body() dto: RecoveryCodeDto,
+    @Req() request: Request,
+  ) {
+    return this.mfa.verifyRecoveryCode(
+      user.sid,
+      user.email,
+      dto.code,
+      requestMeta(request),
+    );
+  }
+
+  // Needs a live session and the full step-up (both halves), checked inside.
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('mfa/recovery-codes/regenerate')
+  regenerateRecoveryCodes(
+    @CurrentServiceUser() user: ServiceUser,
+    @Req() request: Request,
+  ) {
+    return this.mfa.regenerateRecoveryCodes(
+      user.sid,
+      user.email,
+      requestMeta(request),
+    );
+  }
+
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Delete('mfa/totp')
   totpReset(@CurrentServiceUser() user: ServiceUser, @Req() request: Request) {
@@ -312,6 +356,63 @@ export class UserAccountController {
       user.sid,
       user.email,
       dto.method,
+      requestMeta(request),
+    );
+  }
+
+  // ---- passphrase: the first half of every MFA change -----------------------
+
+  // The real limit on wrong guesses is per session (5, then the session is
+  // revoked); this is only a flood guard around the Argon2 work.
+  @Throttle({ default: { limit: 40, ttl: 5 * 60_000 } })
+  @Post('step-up/passphrase')
+  verifyPassphraseStepUp(
+    @CurrentServiceUser() user: ServiceUser,
+    @Body() dto: PassphraseDto,
+    @Req() request: Request,
+  ) {
+    return this.passphrase.verifyStepUp(
+      user.sid,
+      user.email,
+      dto.passphrase,
+      requestMeta(request),
+    );
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 5 * 60_000 } })
+  @Put('passphrase')
+  setPassphrase(
+    @CurrentServiceUser() user: ServiceUser,
+    @Body() dto: PassphraseDto,
+    @Req() request: Request,
+  ) {
+    return this.passphrase.setPassphrase(
+      user.sid,
+      user.email,
+      dto,
+      requestMeta(request),
+    );
+  }
+
+  // Sends share the session's resend cooldown and 5-send cap with the MFA
+  // email code; the per-IP limit is a loose flood guard (campus NAT).
+  @Throttle({ default: { limit: 40, ttl: 5 * 60_000 } })
+  @Post('passphrase/reset/send')
+  startPassphraseReset(@CurrentServiceUser() user: ServiceUser) {
+    return this.passphrase.startReset(user.sid, user.email);
+  }
+
+  @Throttle({ default: { limit: 40, ttl: 5 * 60_000 } })
+  @Post('passphrase/reset/complete')
+  completePassphraseReset(
+    @CurrentServiceUser() user: ServiceUser,
+    @Body() dto: CompletePassphraseResetDto,
+    @Req() request: Request,
+  ) {
+    return this.passphrase.completeReset(
+      user.sid,
+      user.email,
+      dto,
       requestMeta(request),
     );
   }
