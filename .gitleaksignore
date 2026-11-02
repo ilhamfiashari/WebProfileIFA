@@ -6,3 +6,7 @@
 
 # Dummy value ("test-secret-...") used only by an integration test.
 558866000674e133c41f3472b89ed7d25c5791e8:src/user-account/user-account.integration.spec.ts:generic-api-key:25
+
+# Dummy secrets ("fuzz-...") set only for the throwaway fuzz-test database.
+1c6683f961c1e649c1d9522b311e08c2824b2f7e:test/fuzz/api.fuzz.ts:generic-api-key:91
+1c6683f961c1e649c1d9522b311e08c2824b2f7e:test/fuzz/api.fuzz.ts:generic-api-key:92
