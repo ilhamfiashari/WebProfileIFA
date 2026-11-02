@@ -8,6 +8,7 @@ import { useLocale, useT } from "@/i18n/client";
 import type { MyRevisionRequest, MyThesisProgress } from "@/utils/api";
 import { buttonVariants } from "../../_components/ui/button";
 import { StatusBadge } from "../_components/StatusBadge";
+import { NoteMarkdown } from "@/components/notes/NoteMarkdown";
 
 const MAX_FILE_BYTES = 1024 * 1024;
 
@@ -445,8 +446,8 @@ export function ThesisProgressList({
             </div>
             {entry.dosenNotes && (
               <div className="mt-2 rounded-lg bg-muted/60 p-2 text-xs text-muted-foreground">
-                <span className="font-semibold text-foreground">{t("Catatan dosen:")} </span>
-                {entry.dosenNotes}
+                <span className="font-semibold text-foreground">{t("Catatan dosen:")}</span>
+                <NoteMarkdown value={entry.dosenNotes} className="mt-1" />
               </div>
             )}
             {pendingRevision && (

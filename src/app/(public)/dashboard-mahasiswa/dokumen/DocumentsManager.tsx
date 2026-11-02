@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import type { MyThesisDocument } from "@/utils/api";
 import { useLocale, useT } from "@/i18n/client";
 import { msg } from "@/i18n/translate";
+import { NoteMarkdown } from "@/components/notes/NoteMarkdown";
 
 const CATEGORIES = [
   "Bab I - Pendahuluan",
@@ -270,7 +271,9 @@ export function DocumentsManager({ items }: { items: MyThesisDocument[] }) {
                 {selected.dosenNotes && (
                   <div>
                     <dt className="text-muted-foreground">{t("Catatan Dosen")}</dt>
-                    <dd className="mt-1 text-foreground">{selected.dosenNotes}</dd>
+                    <dd className="mt-1 text-foreground">
+                      <NoteMarkdown value={selected.dosenNotes} />
+                    </dd>
                   </div>
                 )}
               </dl>
@@ -308,7 +311,10 @@ export function DocumentsManager({ items }: { items: MyThesisDocument[] }) {
                     <StatusPill status={entry.status} />
                   </div>
                   {entry.dosenNotes && (
-                    <p className="mt-0.5 text-xs text-muted-foreground">{entry.dosenNotes}</p>
+                    <NoteMarkdown
+                      value={entry.dosenNotes}
+                      className="mt-0.5 text-xs text-muted-foreground"
+                    />
                   )}
                 </li>
               ))}

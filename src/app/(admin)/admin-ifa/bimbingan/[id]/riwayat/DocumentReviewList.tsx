@@ -6,6 +6,7 @@ import { msg } from "@/i18n/translate";
 import type { AdminThesisDocument } from "@/lib/adminApi";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { RichNoteEditor } from "@/components/notes/RichNoteEditor";
 
 const STATUSES = [msg("Menunggu"), msg("Disetujui"), msg("Perlu Revisi")] as const;
 
@@ -36,7 +37,7 @@ function DocumentCard({ document }: { document: AdminThesisDocument }) {
 
   const dirty = status !== document.status || dosenNotes !== (document.dosenNotes || "");
 
-  const handleSave = async () => {
+  const handleSave = async (): Promise<boolean> => {
     setSaving(true);
     setError("");
     setSaved(false);
@@ -52,8 +53,10 @@ function DocumentCard({ document }: { document: AdminThesisDocument }) {
       }
       setSaved(true);
       router.refresh();
+      return true;
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : t("Gagal menyimpan review."));
+      return false;
     } finally {
       setSaving(false);
     }
@@ -105,18 +108,41 @@ function DocumentCard({ document }: { document: AdminThesisDocument }) {
             ))}
           </select>
         </div>
-        <div>
-          <label className="mb-1 block text-xs font-medium text-gray-500">
-            {t("Catatan dosen")}
-          </label>
-          <textarea
-            value={dosenNotes}
-            onChange={(event) => setDosenNotes(event.target.value)}
-            rows={2}
-            placeholder={t("Catatan dosen untuk dokumen ini...")}
-            className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
-          />
-        </div>
+        <RichNoteEditor
+          value={dosenNotes}
+          onChange={setDosenNotes}
+          label={t("Catatan dosen")}
+          placeholder={t("Catatan dosen untuk dokumen ini...")}
+          dialogTitle={t("Review dokumen")}
+          dialogSubtitle={[
+            t(document.category),
+            document.title,
+            formatDate(locale, document.createdAt),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          dialogAside={
+            <label className="block max-w-xs text-xs font-medium text-gray-500">
+              {t("Status review")}
+              <select
+                value={status}
+                onChange={(event) => setStatus(event.target.value)}
+                className="mt-1 h-10 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+              >
+                {STATUSES.map((option) => (
+                  <option key={option} value={option}>
+                    {t(option)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          }
+          onSave={handleSave}
+          saving={saving}
+          canSave={dirty}
+          saveLabel={t("Simpan review")}
+          error={error}
+        />
       </div>
       <div className="mt-2 flex items-center gap-3">
         <button
