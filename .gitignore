@@ -37,3 +37,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# AI assistant tooling installed per machine (skills, agents, local settings).
+# Third-party content and reinstallable; not part of the application.
+.claude/skills/
+.claude/agents/
+.claude/settings.local.json
+skills-lock.json
