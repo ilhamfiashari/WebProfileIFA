@@ -26,6 +26,7 @@ import { CreateScheduleExceptionDto } from './dto/create-schedule-exception.dto'
 import { RespondBookingInviteDto } from './dto/respond-booking-invite.dto';
 import { ScheduleRangeDto } from './dto/schedule-range.dto';
 import { SelfBookScheduleDto } from './dto/self-book-schedule.dto';
+import { SwitchSeatModeDto } from './dto/switch-seat-mode.dto';
 import { UpdateScheduleActivityDto } from './dto/update-schedule-activity.dto';
 import { ScheduleActivitiesService } from './schedule-activities.service';
 import { ScheduleCalendarService } from './schedule-calendar.service';
@@ -156,7 +157,7 @@ export class ScheduleActivitiesController {
   @UseGuards(JwtAuthGuard)
   @Post(':id/bookings/extra')
   addExtraBooking(@Param('id') id: string, @Body() dto: AddExtraBookingDto) {
-    return this.service.addExtraBooking(id, dto.date, dto.nim);
+    return this.service.addExtraBooking(id, dto.date, dto.nim, dto.seatMode);
   }
 
   // The dosen cancels one student's session (e.g. they cannot attend). The
@@ -186,7 +187,13 @@ export class ScheduleActivitiesController {
   @StudentSelfService()
   @Post(':id/self-booking')
   selfBook(@Param('id') id: string, @Body() dto: SelfBookScheduleDto) {
-    return this.service.selfBook(id, dto.date, dto.email, dto.inviteNims);
+    return this.service.selfBook(
+      id,
+      dto.date,
+      dto.email,
+      dto.inviteNims,
+      dto.seatMode,
+    );
   }
 
   // Public: the token itself is the authentication, same trust model as the
@@ -222,5 +229,18 @@ export class ScheduleActivitiesController {
     @Query('email') email: string,
   ) {
     return this.service.selfCancelBooking(bookingId, email);
+  }
+
+  // A student moves their own hybrid booking between Sync Luring and Async
+  // before the session starts. Same identity and ownership rules as the
+  // self-cancel route above.
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @StudentSelfService()
+  @Patch('self-booking/:bookingId/seat-mode')
+  switchMySeatMode(
+    @Param('bookingId') bookingId: string,
+    @Body() dto: SwitchSeatModeDto,
+  ) {
+    return this.service.switchSeatMode(bookingId, dto.email, dto.seatMode);
   }
 }

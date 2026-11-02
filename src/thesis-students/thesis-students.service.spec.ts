@@ -32,6 +32,7 @@ describe('ThesisStudentsService', () => {
       update: jest.fn(),
     },
     thesisProgress: {
+      count: jest.fn(),
       findMany: jest.fn(),
       findUnique: jest.fn(),
       create: jest.fn(),
@@ -40,6 +41,7 @@ describe('ThesisStudentsService', () => {
       delete: jest.fn(),
     },
     scheduleBooking: {
+      count: jest.fn(),
       findFirst: jest.fn(),
       findMany: jest.fn(),
     },
@@ -65,7 +67,7 @@ describe('ThesisStudentsService', () => {
     // Other sources the notification bell reads.
     scheduleAvailabilityNotification: { findMany: jest.fn() },
     announcementRecipient: { findMany: jest.fn() },
-    progressRevisionRequest: { findMany: jest.fn() },
+    progressRevisionRequest: { findMany: jest.fn(), count: jest.fn() },
   };
   const mailer = {
     notifyAdminNewProgress: jest.fn().mockResolvedValue(undefined),
@@ -2068,6 +2070,256 @@ describe('ThesisStudentsService', () => {
           where: { thesisStudentId: 's1', cancelledAt: null },
         }),
       );
+    });
+  });
+
+  describe('hybrid schedule rows and the admin bell', () => {
+    const DAY = new Date('2026-09-07T00:00:00.000Z');
+    const stamp = new Date('2026-09-02T00:00:00.000Z');
+    let seq = 0;
+    const activity = (extra: Record<string, unknown> = {}) => ({
+      id: 'act-h',
+      title: 'Bimbingan',
+      category: 'Bimbingan',
+      bimbinganMode: 'hybrid',
+      startTime: '11:00',
+      endTime: '13:00',
+      location: 'Ruang 1',
+      quota: 2,
+      asyncQuota: 3,
+      exceptions: [] as Record<string, unknown>[],
+      ...extra,
+    });
+    const booking = (
+      id: string,
+      seatMode: string | null,
+      extra: Record<string, unknown> = {},
+      act = activity(),
+    ) => ({
+      id,
+      date: DAY,
+      thesisStudentId: `stu-${id}`,
+      scheduleActivityId: 'act-h',
+      createdAt: new Date(Date.UTC(2026, 8, 1, 0, 0, seq++)),
+      seatMode,
+      seatModeChangedAt: null as Date | null,
+      cancelledAt: null,
+      noShowAt: null,
+      cancelledReason: null,
+      addedByDosenAt: null,
+      thesisStudent: { name: `Name ${id}`, nim: id, scheme: null },
+      scheduleActivity: act,
+      ...extra,
+    });
+
+    describe('schedule rows (getAllBookings)', () => {
+      const rows = async (bookings: ReturnType<typeof booking>[]) => {
+        prisma.scheduleBooking.findMany.mockResolvedValue(bookings);
+        prisma.thesisProgress.findMany.mockResolvedValue([]);
+        prisma.thesisDocument.findMany.mockResolvedValue([]);
+        const result = await service.getAllBookings();
+        return new Map(result.map((r) => [r.bookingId, r]));
+      };
+
+      it('numbers each hybrid mode on its own and returns that mode quota', async () => {
+        const result = await rows([
+          booking('a1', 'async'),
+          booking('l1', 'sync_luring'),
+          booking('a2', 'async'),
+          booking('l2', 'sync_luring'),
+        ]);
+
+        expect(result.get('a1')).toMatchObject({
+          order: 1,
+          quota: 3,
+          seatMode: 'async',
+          bimbinganMode: 'hybrid',
+        });
+        expect(result.get('a2')).toMatchObject({ order: 2, quota: 3 });
+        expect(result.get('l1')).toMatchObject({
+          order: 1,
+          quota: 2,
+          seatMode: 'sync_luring',
+        });
+        expect(result.get('l2')).toMatchObject({ order: 2, quota: 2 });
+      });
+
+      it('leaves no-show, cancelled and dosen-added rows out of the count and gives them order 0', async () => {
+        const result = await rows([
+          booking('x1', 'async', { noShowAt: stamp }),
+          booking('x2', 'async', { cancelledAt: stamp }),
+          booking('x3', 'async', { addedByDosenAt: stamp }),
+          booking('a1', 'async'),
+        ]);
+
+        expect(result.get('x1')).toMatchObject({ order: 0, noShow: true });
+        expect(result.get('x2')).toMatchObject({ order: 0, cancelled: true });
+        expect(result.get('x3')).toMatchObject({ order: 0, extra: true });
+        expect(result.get('a1')?.order).toBe(1);
+      });
+
+      it('ranks a booking that switched into async after an earlier async booking', async () => {
+        const result = await rows([
+          booking('late', 'async', {
+            createdAt: new Date('2026-08-30T00:00:00.000Z'),
+            seatModeChangedAt: new Date('2026-09-02T00:00:00.000Z'),
+          }),
+          booking('early', 'async', {
+            createdAt: new Date('2026-09-01T00:00:00.000Z'),
+          }),
+        ]);
+
+        expect(result.get('early')?.order).toBe(1);
+        expect(result.get('late')?.order).toBe(2);
+      });
+
+      it('orders equal createdAt by id', async () => {
+        const same = new Date('2026-09-01T00:00:00.000Z');
+        const result = await rows([
+          booking('zz', 'async', { createdAt: same }),
+          booking('aa', 'async', { createdAt: same }),
+        ]);
+
+        expect(result.get('aa')?.order).toBe(1);
+        expect(result.get('zz')?.order).toBe(2);
+      });
+
+      it('numbers a non-hybrid slot as one list, ignoring a stale seat mode', async () => {
+        const plain = activity({ bimbinganMode: 'sync_luring' });
+        const result = await rows([
+          booking('p1', null, {}, plain),
+          booking('p2', 'async', {}, plain),
+        ]);
+
+        expect(result.get('p1')).toMatchObject({
+          order: 1,
+          quota: 2,
+          seatMode: null,
+          bimbinganMode: 'sync_luring',
+        });
+        expect(result.get('p2')).toMatchObject({ order: 2, seatMode: null });
+      });
+
+      it('keeps slots of different dates apart and applies an exception quota', async () => {
+        const later = new Date('2026-09-14T00:00:00.000Z');
+        const withException = activity({
+          exceptions: [{ date: later, quota: 9, asyncQuota: 8 }],
+        });
+        const result = await rows([
+          booking('a1', 'async', {}, withException),
+          booking('a2', 'async', { date: later }, withException),
+        ]);
+
+        expect(result.get('a1')).toMatchObject({ order: 1, quota: 3 });
+        expect(result.get('a2')).toMatchObject({ order: 1, quota: 8 });
+      });
+    });
+
+    describe('listBookingsForAdmin', () => {
+      beforeEach(() => {
+        prisma.thesisStudent.findUnique.mockResolvedValue({ id: 'stu-1' });
+        prisma.thesisProgress.findMany.mockResolvedValue([]);
+      });
+
+      it('returns the session mode and the effective seat mode', async () => {
+        prisma.scheduleBooking.findMany.mockResolvedValue([
+          booking('h1', 'async'),
+          booking(
+            'p1',
+            'async',
+            {},
+            activity({ bimbinganMode: 'sync_daring' }),
+          ),
+        ]);
+
+        const rows = await service.listBookingsForAdmin('stu-1');
+
+        expect(rows[0]).toMatchObject({
+          bimbinganMode: 'hybrid',
+          seatMode: 'async',
+        });
+        expect(rows[1]).toMatchObject({
+          bimbinganMode: 'sync_daring',
+          seatMode: null,
+        });
+      });
+    });
+
+    describe('getNotifications', () => {
+      beforeEach(() => {
+        prisma.scheduleBooking.count.mockResolvedValue(0);
+        prisma.thesisProgress.count.mockResolvedValue(0);
+        prisma.thesisProgress.findMany.mockResolvedValue([]);
+        prisma.progressRevisionRequest.count.mockResolvedValue(0);
+        prisma.progressRevisionRequest.findMany.mockResolvedValue([]);
+      });
+      const loadSwitches = (switches: ReturnType<typeof booking>[]) =>
+        prisma.scheduleBooking.findMany.mockImplementation(
+          (args: { where: { seatModeChangedAt?: unknown } }) =>
+            Promise.resolve(args.where.seatModeChangedAt ? switches : []),
+        );
+
+      it('lists recent mode switches with from as the opposite of to', async () => {
+        const changed = new Date(Date.now() - 60 * 1000);
+        loadSwitches([
+          booking('b1', 'async', { seatModeChangedAt: changed }),
+          booking('b2', 'sync_luring', { seatModeChangedAt: changed }),
+        ]);
+
+        const result = await service.getNotifications();
+
+        expect(result.modeSwitches).toEqual([
+          {
+            bookingId: 'b1',
+            studentId: 'stu-b1',
+            studentName: 'Name b1',
+            date: '2026-09-07',
+            activityId: 'act-h',
+            from: 'sync_luring',
+            to: 'async',
+            changedAt: changed,
+          },
+          expect.objectContaining({
+            bookingId: 'b2',
+            from: 'async',
+            to: 'sync_luring',
+          }),
+        ]);
+      });
+
+      it('queries only hybrid Bimbingan changed inside the window, newest first, at most 20', async () => {
+        loadSwitches([]);
+        const before = Date.now();
+
+        await service.getNotifications();
+
+        const call = prisma.scheduleBooking.findMany.mock.calls
+          .map(([args]) => args)
+          .find((args) => args.where.seatModeChangedAt);
+        expect(call).toMatchObject({
+          where: {
+            scheduleActivity: {
+              category: 'Bimbingan',
+              bimbinganMode: 'hybrid',
+            },
+          },
+          orderBy: { seatModeChangedAt: 'desc' },
+          take: 20,
+        });
+        const gte = call.where.seatModeChangedAt.gte as Date;
+        expect(before - gte.getTime()).toBeGreaterThanOrEqual(
+          7 * DAY_MS - 1000,
+        );
+        expect(before - gte.getTime()).toBeLessThanOrEqual(7 * DAY_MS + 1000);
+      });
+
+      it('is empty when nobody switched', async () => {
+        loadSwitches([]);
+
+        const result = await service.getNotifications();
+
+        expect(result.modeSwitches).toEqual([]);
+      });
     });
   });
 });

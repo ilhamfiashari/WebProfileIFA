@@ -309,6 +309,7 @@ describe('student language (id / en)', () => {
             endTime: '10:00',
             location: 'Lab 1',
             quota: 5,
+            asyncQuota: null,
           },
         ],
         url,

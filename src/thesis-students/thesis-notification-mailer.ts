@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import nodemailer from 'nodemailer';
 import type { EmailCategory } from '../common/email-layout';
 import type { Locale } from '../common/i18n';
+import type { SeatMode } from '../schedule-activities/hybrid';
 import { adminEmailCopy } from './admin-email-copy';
 import { studentEmailCopy } from './student-email-copy';
 import { type EmailSpec, renderBilingualEmail } from './student-email';
@@ -211,6 +212,8 @@ export class ThesisNotificationMailer {
       endTime: string;
       location: string | null;
       quota: number;
+      // Hybrid sessions only: the separate Async quota (null otherwise).
+      asyncQuota: number | null;
     }[];
   }): Promise<void> {
     if (params.recipients.length === 0 || params.activities.length === 0)
@@ -391,6 +394,8 @@ export class ThesisNotificationMailer {
     startTime: string;
     endTime: string;
     location: string | null;
+    /** The booking's effective mode (see effectiveBookingMode). */
+    bimbinganMode: string | null;
     until: Date;
     locale?: string | null;
   }): Promise<void> {
@@ -405,12 +410,47 @@ export class ThesisNotificationMailer {
             start: params.startTime,
             end: params.endTime,
             location: params.location,
+            bimbinganMode: params.bimbinganMode,
             until: params.until,
             url: dashboardUrl('/dashboard-mahasiswa/riwayat'),
           }),
         ),
       },
       'extra-booking notification',
+    );
+  }
+
+  /** The student moved their own hybrid booking between Sync Luring and
+   * Async. `fromMode`/`toMode` (not from/to) because `to` is the recipient. */
+  async notifyStudentSeatModeChanged(params: {
+    to: string;
+    studentName: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    fromMode: SeatMode;
+    toMode: SeatMode;
+    location: string | null;
+    locale?: string | null;
+  }): Promise<void> {
+    await this.sendStudentEmail(
+      { to: params.to },
+      {
+        category: 'bimbingan',
+        pair: bilingual((locale) =>
+          studentEmailCopy.seatModeChanged(locale, {
+            name: params.studentName,
+            date: params.date,
+            start: params.startTime,
+            end: params.endTime,
+            fromMode: params.fromMode,
+            toMode: params.toMode,
+            location: params.location,
+            url: dashboardUrl('/dashboard-mahasiswa/jadwal'),
+          }),
+        ),
+      },
+      'seat-mode-changed notification',
     );
   }
 
@@ -478,6 +518,8 @@ export class ThesisNotificationMailer {
     startTime: string;
     endTime: string;
     location: string | null;
+    /** The host seat's effective mode (see effectiveBookingMode). */
+    bimbinganMode: string | null;
     token: string;
   }): Promise<void> {
     await this.sendStudentEmail(
@@ -491,6 +533,7 @@ export class ThesisNotificationMailer {
             startTime: params.startTime,
             endTime: params.endTime,
             location: params.location,
+            bimbinganMode: params.bimbinganMode,
             acceptUrl: dashboardUrl(
               `/undangan-bimbingan/${params.token}?action=accept`,
             ),
@@ -664,6 +707,27 @@ export class ThesisNotificationMailer {
     await this.sendAdminEmail(
       bilingual((locale) => adminEmailCopy.revisionRequest(locale, params)),
       'revision-request notification',
+    );
+  }
+
+  async notifyAdminSeatModeChanged(params: {
+    studentName: string;
+    nim: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    fromMode: SeatMode;
+    toMode: SeatMode;
+    remaining: { luring: number | null; async: number | null };
+  }): Promise<void> {
+    await this.sendAdminEmail(
+      bilingual((locale) =>
+        adminEmailCopy.seatModeChanged(locale, {
+          ...params,
+          url: dashboardUrl('/admin-ifa/schedule?category=Bimbingan'),
+        }),
+      ),
+      'seat-mode-changed admin notification',
     );
   }
 

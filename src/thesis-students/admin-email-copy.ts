@@ -1,4 +1,5 @@
-import type { Locale } from '../common/i18n';
+import { type Locale, formatDayLabel } from '../common/i18n';
+import { BIMBINGAN_MODE_LABEL } from './student-email-copy';
 import type { EmailSpec } from './student-email';
 
 type Url = string | null;
@@ -278,6 +279,91 @@ export const adminEmailCopy = {
           'Open the admin panel to approve or decline.',
         ),
       ],
+    };
+  },
+
+  /** A student moved their hybrid booking between Sync Luring and Async.
+   * `remaining` is the free seats per mode after the switch (null: no
+   * quota set). */
+  seatModeChanged(
+    locale: Locale,
+    p: {
+      studentName: string;
+      nim: string;
+      date: string;
+      startTime: string;
+      endTime: string;
+      fromMode: string;
+      toMode: string;
+      remaining: { luring: number | null; async: number | null };
+      url: Url;
+    },
+  ): EmailSpec {
+    const mode = (value: string) =>
+      BIMBINGAN_MODE_LABEL[value]?.[locale] ?? value;
+    const left = (value: number | null) =>
+      value === null
+        ? pick(locale, 'tidak dibatasi', 'no limit')
+        : String(value);
+    return {
+      subject: pick(
+        locale,
+        `Mode bimbingan diganti: ${p.studentName}`,
+        `Supervision mode switched: ${p.studentName}`,
+      ),
+      heading: pick(
+        locale,
+        'Mahasiswa mengganti mode bimbingan',
+        'A student switched supervision mode',
+      ),
+      greeting: GREETING(locale),
+      paragraphs: [
+        pick(
+          locale,
+          'Seorang mahasiswa mengganti mode bimbingannya pada sesi Hybrid.',
+          'A student switched their seat in a Hybrid supervision session.',
+        ),
+      ],
+      details: [
+        [pick(locale, 'Mahasiswa', 'Student'), p.studentName],
+        ['NIM', p.nim],
+        [pick(locale, 'Hari/Tanggal', 'Date'), formatDayLabel(p.date, locale)],
+        [pick(locale, 'Waktu', 'Time'), `${p.startTime}-${p.endTime}`],
+        [pick(locale, 'Dari', 'From'), mode(p.fromMode)],
+        [pick(locale, 'Ke', 'To'), mode(p.toMode)],
+        [
+          pick(locale, 'Sisa kursi Sync Luring', 'In-person Sync seats left'),
+          left(p.remaining.luring),
+        ],
+        [
+          pick(locale, 'Sisa kursi Async', 'Async seats left'),
+          left(p.remaining.async),
+        ],
+      ],
+      closing: [
+        pick(
+          locale,
+          'Tidak perlu tindakan apa pun; ini hanya pemberitahuan.',
+          'No action is needed; this is just a notice.',
+        ),
+      ],
+      cta: p.url
+        ? {
+            label: pick(
+              locale,
+              'Buka Jadwal Bimbingan',
+              'Open Supervision Schedule',
+            ),
+            url: p.url,
+          }
+        : undefined,
+      textLink: p.url
+        ? pick(
+            locale,
+            `Jadwal bimbingan: ${p.url}`,
+            `Supervision schedule: ${p.url}`,
+          )
+        : undefined,
     };
   },
 

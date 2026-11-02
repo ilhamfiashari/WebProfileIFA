@@ -87,6 +87,7 @@ const STUDENT = new Set([
   'POST /schedule-activities/:id/self-booking',
   'GET /schedule-activities/self-bookings',
   'DELETE /schedule-activities/self-booking/:bookingId',
+  'PATCH /schedule-activities/self-booking/:bookingId/seat-mode',
   'POST /feedback-reports',
   'GET /feedback-reports/me',
   'GET /feedback-reports/me/:id/screenshot',
@@ -111,6 +112,9 @@ const controllers = (() => {
       const full = join(dir, name);
       if (statSync(full).isDirectory()) walk(full);
       else if (name.endsWith('.controller.ts')) {
+        // Synchronous load of every controller found on disk: the set of
+        // files is only known at run time, so a static import can't list it.
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
         const mod = require(full) as Record<string, unknown>;
         for (const value of Object.values(mod)) {
           if (

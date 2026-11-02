@@ -710,9 +710,12 @@ model ScheduleActivity {
   published       Boolean  @default(true)
   quota           Int?
   // Only meaningful for category "Bimbingan": "async" | "sync_luring" |
-  // "sync_daring". Null for every other category, and for older Bimbingan rows created
+  // "sync_daring" | "hybrid". Null for every other category, and for older Bimbingan rows created
   // before this field existed.
   bimbinganMode   String?
+  // Hybrid sessions only: seats for students who choose Async. `quota` is then
+  // the Sync Luring seat count. Null (with quota) means "not set yet".
+  asyncQuota      Int?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -733,6 +736,8 @@ model ScheduleException {
   className          String?
   location           String?
   quota              Int?
+  // Per-date override of the hybrid Async seat count; null falls back to the series.
+  asyncQuota         Int?
   createdAt          DateTime @default(now())
 
   scheduleActivity ScheduleActivity @relation(fields: [scheduleActivityId], references: [id], onDelete: Cascade)
@@ -783,6 +788,12 @@ model ScheduleBooking {
   // to fill the riwayat; otherwise the usual no-show sweep voids it.
   addedByDosenAt         DateTime?
   extraFillUntil         DateTime?
+  // Hybrid sessions only: "sync_luring" | "async", the mode the student chose
+  // for this seat. Null for every non-hybrid session (and ignored if the
+  // activity is no longer hybrid).
+  seatMode               String?
+  // Set when the student last switched seatMode (null = never switched).
+  seatModeChangedAt      DateTime?
   createdAt              DateTime  @default(now())
 
   scheduleActivity ScheduleActivity        @relation(fields: [scheduleActivityId], references: [id], onDelete: Cascade)

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { buildCalendar, type IcsEvent } from '../common/ics';
 import { PrismaService } from '../prisma/prisma.service';
 import { BIMBINGAN_MODE_LABEL } from '../thesis-students/student-email-copy';
+import { bookingSeatMode, isHybrid } from './hybrid';
 import { dateKey, expandOccurrences } from './schedule-activities.service';
 
 const CALENDAR_NAME = 'Jadwal Ilham Firman Ashari';
@@ -48,13 +49,22 @@ export class ScheduleCalendarService {
         ALL_TO,
       );
 
+      // Per date: every student on the session, plus (hybrid only) the same
+      // list split by the seat each one picked.
       const studentsByDate = new Map<string, string[]>();
+      const luringByDate = new Map<string, string[]>();
+      const asyncByDate = new Map<string, string[]>();
+      const push = (map: Map<string, string[]>, key: string, label: string) =>
+        map.set(key, [...(map.get(key) ?? []), label]);
       for (const booking of activity.bookings) {
         // noShowAt also covers cancelledAt (set together by the dosen).
         if (booking.noShowAt || booking.cancelledAt) continue;
         const key = dateKey(booking.date);
         const label = `${booking.thesisStudent.nim} – ${booking.thesisStudent.name ?? '-'}`;
-        studentsByDate.set(key, [...(studentsByDate.get(key) ?? []), label]);
+        push(studentsByDate, key, label);
+        const seat = bookingSeatMode(activity.bimbinganMode, booking.seatMode);
+        if (seat === 'async') push(asyncByDate, key, label);
+        else if (seat === 'sync_luring') push(luringByDate, key, label);
       }
 
       for (const occurrence of occurrences) {
@@ -69,16 +79,31 @@ export class ScheduleCalendarService {
           : undefined;
         if (modeLabel) descriptionLines.push(`Mode: ${modeLabel}`);
         if (occurrence.category === 'Bimbingan') {
-          descriptionLines.push(...(studentsByDate.get(day) ?? []));
+          if (isHybrid(occurrence.bimbinganMode)) {
+            // A group's heading appears only when that group has students,
+            // so an empty session adds nothing beyond the quota line.
+            const luring = luringByDate.get(day) ?? [];
+            const asyncSeats = asyncByDate.get(day) ?? [];
+            descriptionLines.push(
+              `Kuota: Sync Luring ${occurrence.quota ?? '-'} · Async ${occurrence.asyncQuota ?? '-'}`,
+            );
+            if (luring.length) descriptionLines.push('Sync Luring:', ...luring);
+            if (asyncSeats.length)
+              descriptionLines.push('Async:', ...asyncSeats);
+          } else {
+            descriptionLines.push(...(studentsByDate.get(day) ?? []));
+          }
         }
 
         events.push({
           uid: `${activity.id}-${day.replace(/-/g, '')}@ilhamfirmanashari.my.id`,
           start: new Date(occurrence.start),
           end: new Date(occurrence.end),
-          summary: occurrence.className
-            ? `${occurrence.title} — ${occurrence.className}`
-            : occurrence.title,
+          summary:
+            (occurrence.className
+              ? `${occurrence.title} — ${occurrence.className}`
+              : occurrence.title) +
+            (isHybrid(occurrence.bimbinganMode) ? ' (Hybrid)' : ''),
           location: occurrence.location ?? undefined,
           description: descriptionLines.join('\n'),
           alarmMinutes: ALARM_MINUTES,

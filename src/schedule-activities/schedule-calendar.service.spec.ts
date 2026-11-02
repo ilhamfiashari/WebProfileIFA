@@ -187,6 +187,157 @@ describe('ScheduleCalendarService.exportAdminCalendar', () => {
     expect(second).toContain('121450003 – Gone');
   });
 
+  it('describes a hybrid session with both quotas and students under Sync Luring / Async headings', async () => {
+    const a = await activity({
+      title: 'Bimbingan',
+      category: 'Bimbingan',
+      bimbinganMode: 'hybrid',
+      quota: 6,
+      asyncQuota: 4,
+      recurrenceWeeks: 2,
+    });
+    const names = ['Budi', 'Siti', 'Rani', 'Gone'];
+    const students = [];
+    for (const [i, name] of names.entries()) {
+      students.push(
+        await prisma.thesisStudent.create({
+          data: { nim: `12145000${i + 1}`, name },
+        }),
+      );
+    }
+    const [budi, siti, rani, gone] = students;
+    const day = new Date('2026-11-02');
+    await prisma.scheduleBooking.createMany({
+      data: [
+        {
+          scheduleActivityId: a.id,
+          date: day,
+          thesisStudentId: budi.id,
+          seatMode: 'sync_luring',
+        },
+        {
+          scheduleActivityId: a.id,
+          date: day,
+          thesisStudentId: siti.id,
+          seatMode: 'async',
+        },
+        {
+          scheduleActivityId: a.id,
+          date: day,
+          thesisStudentId: rani.id,
+          seatMode: 'async',
+        },
+        {
+          scheduleActivityId: a.id,
+          date: day,
+          thesisStudentId: gone.id,
+          seatMode: 'async',
+          cancelledAt: new Date(),
+        },
+      ],
+    });
+    const ics = unfold(await service.exportAdminCalendar());
+    const [first, second] = events(ics);
+    expect(first).toContain(
+      'DESCRIPTION:Bimbingan\\nMode: Hybrid (Sync Luring + Async)' +
+        '\\nKuota: Sync Luring 6 · Async 4' +
+        '\\nSync Luring:\\n121450001 – Budi' +
+        '\\nAsync:\\n121450002 – Siti\\n121450003 – Rani\r\n',
+    );
+    expect(first).not.toContain('Gone');
+    expect(first).toContain('SUMMARY:Bimbingan (Hybrid)\r\n');
+    expect(second).toContain('SUMMARY:Bimbingan (Hybrid)\r\n');
+    // The second date has no bookings: just the quota line, no empty headings.
+    expect(second).toContain('\\nKuota: Sync Luring 6 · Async 4\r\n');
+    expect(second).not.toContain('Sync Luring:');
+    expect(second).not.toContain('Async:');
+  });
+
+  it('omits the heading of a hybrid group that has no students', async () => {
+    const a = await activity({
+      title: 'Bimbingan',
+      category: 'Bimbingan',
+      bimbinganMode: 'hybrid',
+      quota: 6,
+      asyncQuota: 4,
+      recurrenceWeeks: 1,
+    });
+    const budi = await prisma.thesisStudent.create({
+      data: { nim: '121450001', name: 'Budi' },
+    });
+    await prisma.scheduleBooking.create({
+      data: {
+        scheduleActivityId: a.id,
+        date: new Date('2026-11-02'),
+        thesisStudentId: budi.id,
+        seatMode: 'sync_luring',
+      },
+    });
+    const ics = unfold(await service.exportAdminCalendar());
+    expect(ics).toContain('\\nSync Luring:\\n121450001 – Budi\r\n');
+    expect(ics).not.toContain('Async:');
+  });
+
+  it("a hybrid session with a per-date quota override shows that date's quotas", async () => {
+    const a = await activity({
+      title: 'Bimbingan',
+      category: 'Bimbingan',
+      bimbinganMode: 'hybrid',
+      quota: 6,
+      asyncQuota: null,
+      recurrenceWeeks: 1,
+    });
+    await prisma.scheduleException.create({
+      data: {
+        scheduleActivityId: a.id,
+        date: new Date('2026-11-02'),
+        cancelled: false,
+        asyncQuota: 2,
+      },
+    });
+    const ics = unfold(await service.exportAdminCalendar());
+    expect(ics).toContain('Kuota: Sync Luring 6 · Async 2');
+  });
+
+  it('a hybrid session with no quota set yet shows a dash', async () => {
+    await activity({
+      title: 'Bimbingan',
+      category: 'Bimbingan',
+      bimbinganMode: 'hybrid',
+      recurrenceWeeks: 1,
+    });
+    const ics = unfold(await service.exportAdminCalendar());
+    expect(ics).toContain('Kuota: Sync Luring - · Async -');
+  });
+
+  it('a non-hybrid Bimbingan keeps its flat student list with no quota line or headings', async () => {
+    const a = await activity({
+      title: 'Bimbingan',
+      category: 'Bimbingan',
+      bimbinganMode: 'async',
+      quota: 5,
+      asyncQuota: 3,
+      recurrenceWeeks: 1,
+    });
+    const budi = await prisma.thesisStudent.create({
+      data: { nim: '121450001', name: 'Budi' },
+    });
+    await prisma.scheduleBooking.create({
+      data: {
+        scheduleActivityId: a.id,
+        date: new Date('2026-11-02'),
+        thesisStudentId: budi.id,
+        seatMode: 'async',
+      },
+    });
+    const ics = unfold(await service.exportAdminCalendar());
+    expect(ics).toContain(
+      'DESCRIPTION:Bimbingan\\nMode: Asynchronous\\n121450001 – Budi\r\n',
+    );
+    expect(ics).toContain('SUMMARY:Bimbingan\r\n');
+    expect(ics).not.toContain('(Hybrid)');
+  });
+
   it('a title containing CRLF + BEGIN:VEVENT cannot create a second event', async () => {
     await activity({
       title: 'Evil\r\nBEGIN:VEVENT\r\nSUMMARY:pwned',

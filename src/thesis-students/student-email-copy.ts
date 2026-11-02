@@ -12,6 +12,10 @@ export const BIMBINGAN_MODE_LABEL: Record<string, Record<Locale, string>> = {
   async: { id: 'Asynchronous', en: 'Asynchronous' },
   sync_luring: { id: 'Sync Luring', en: 'In-person Sync' },
   sync_daring: { id: 'Sync Daring', en: 'Live Online Sync' },
+  hybrid: {
+    id: 'Hybrid (Sync Luring + Async)',
+    en: 'Hybrid (in person + async)',
+  },
 };
 
 /** Only meaningful for category "Bimbingan": a "Mode Bimbingan" row, plus a
@@ -480,16 +484,26 @@ export const studentEmailCopy = {
         endTime: string;
         location: string | null;
         quota: number;
+        // Set only for a hybrid session, which has a separate Async quota.
+        asyncQuota: number | null;
       }[];
       url: Url;
     },
   ): EmailSpec {
+    const quotaText = (item: (typeof p.activities)[number]) => {
+      if (item.asyncQuota === null) {
+        return locale === 'en' ? `quota ${item.quota}` : `kuota ${item.quota}`;
+      }
+      return locale === 'en'
+        ? `quota ${item.quota} in person · ${item.asyncQuota} async`
+        : `kuota Luring ${item.quota} · Async ${item.asyncQuota}`;
+    };
     const line = (item: (typeof p.activities)[number]) =>
       [
         formatDayLabel(item.date, locale),
         `${item.startTime}-${item.endTime}`,
         item.location,
-        locale === 'en' ? `quota ${item.quota}` : `kuota ${item.quota}`,
+        quotaText(item),
       ]
         .filter(Boolean)
         .join(' · ');
@@ -565,12 +579,23 @@ export const studentEmailCopy = {
       startTime: string;
       endTime: string;
       location: string | null;
+      /** The mode the invitee joins in (the host seat's mode). Null keeps the
+       * plain wording; otherwise a mode row replaces the inline room, and
+       * Async (which has no room) gets the approval note. */
+      bimbinganMode: string | null;
       acceptUrl: Url;
       declineUrl: Url;
     },
   ): EmailSpec {
     const day = formatDayLabel(p.date, locale);
-    const when = `${day}, ${p.startTime}-${p.endTime}${p.location ? ` · ${escapeMarkdown(p.location)}` : ''}`;
+    const modeRows = bimbinganModeDetails(locale, p.bimbinganMode, p.location);
+    const inlineLocation =
+      p.location && modeRows.length === 0
+        ? ` · ${escapeMarkdown(p.location)}`
+        : '';
+    const when = `${day}, ${p.startTime}-${p.endTime}${inlineLocation}`;
+    const asyncNote =
+      p.bimbinganMode === 'async' ? [ASYNC_MODE_NOTE[locale]] : [];
     return locale === 'en'
       ? {
           subject: `${p.inviterName} invited you to a supervision session`,
@@ -580,12 +605,21 @@ export const studentEmailCopy = {
             `**${escapeMarkdown(p.inviterName)}** invited you, as a fellow Capstone teammate, to join their supervision slot on **${when}**.`,
             "Accepting uses one of that slot's available seats, same as booking it directly — if it has since filled up, accepting may no longer be possible.",
           ],
+          details: modeRows.length ? modeRows : undefined,
           cta: p.acceptUrl
             ? { label: 'Accept Invitation', url: p.acceptUrl }
             : undefined,
-          closing: p.declineUrl
-            ? [`Can't make it? [Decline the invitation](${p.declineUrl}).`]
-            : undefined,
+          closing:
+            asyncNote.length || p.declineUrl
+              ? [
+                  ...asyncNote,
+                  ...(p.declineUrl
+                    ? [
+                        `Can't make it? [Decline the invitation](${p.declineUrl}).`,
+                      ]
+                    : []),
+                ]
+              : undefined,
           textLink: p.acceptUrl ? `Accept here: ${p.acceptUrl}` : undefined,
         }
       : {
@@ -596,12 +630,21 @@ export const studentEmailCopy = {
             `**${escapeMarkdown(p.inviterName)}** mengundangmu, sebagai teman satu tim Capstone, untuk bergabung ke jadwal bimbingannya pada **${when}**.`,
             'Menyetujui akan memakai satu kuota jadwal ini, sama seperti mendaftar langsung — kalau kuotanya sudah penuh, persetujuan bisa jadi tidak berhasil.',
           ],
+          details: modeRows.length ? modeRows : undefined,
           cta: p.acceptUrl
             ? { label: 'Setujui Undangan', url: p.acceptUrl }
             : undefined,
-          closing: p.declineUrl
-            ? [`Tidak bisa hadir? [Tolak undangan ini](${p.declineUrl}).`]
-            : undefined,
+          closing:
+            asyncNote.length || p.declineUrl
+              ? [
+                  ...asyncNote,
+                  ...(p.declineUrl
+                    ? [
+                        `Tidak bisa hadir? [Tolak undangan ini](${p.declineUrl}).`,
+                      ]
+                    : []),
+                ]
+              : undefined,
           textLink: p.acceptUrl ? `Setujui di sini: ${p.acceptUrl}` : undefined,
         };
   },
@@ -788,12 +831,18 @@ export const studentEmailCopy = {
       start: string;
       end: string;
       location: string | null;
+      /** The booking's effective mode (a hybrid seat's own mode). Null keeps
+       * the plain Room row. */
+      bimbinganMode: string | null;
       until: Date;
       url: Url;
     },
   ): EmailSpec {
     const day = formatDayLabel(p.date, locale);
     const until = formatDateTimeWib(p.until, locale);
+    const modeRows = bimbinganModeDetails(locale, p.bimbinganMode, p.location);
+    const asyncNote =
+      p.bimbinganMode === 'async' ? [ASYNC_MODE_NOTE[locale]] : [];
     return locale === 'en'
       ? {
           subject: 'Your supervisor added you to a supervision session',
@@ -805,13 +854,15 @@ export const studentEmailCopy = {
           details: [
             ['Date', day],
             ['Time', `${p.start}-${p.end}`],
-            ...(p.location
+            ...modeRows,
+            ...(p.bimbinganMode === null && p.location
               ? ([['Room', p.location]] as [string, string][])
               : []),
             ['Deadline to fill in', `${until} WIB (24 hours from now)`],
           ],
           closing: [
             "If the Supervision History isn't filled in by the deadline, this session is cancelled and counts as a session that didn't take place.",
+            ...asyncNote,
           ],
           cta: p.url
             ? { label: 'Fill in Supervision History', url: p.url }
@@ -828,18 +879,83 @@ export const studentEmailCopy = {
           details: [
             ['Hari/Tanggal', day],
             ['Waktu', `${p.start}-${p.end}`],
-            ...(p.location
+            ...modeRows,
+            ...(p.bimbinganMode === null && p.location
               ? ([['Ruangan', p.location]] as [string, string][])
               : []),
             ['Batas pengisian', `${until} WIB (24 jam dari sekarang)`],
           ],
           closing: [
             'Jika riwayat bimbingan belum diisi sampai batas waktu itu, sesi ini dibatalkan dan dianggap tidak ada bimbingan.',
+            ...asyncNote,
           ],
           cta: p.url
             ? { label: 'Isi Riwayat Bimbingan', url: p.url }
             : undefined,
           textLink: p.url ? `Isi riwayat di sini: ${p.url}` : undefined,
+        };
+  },
+
+  /** A student moved their own hybrid booking between Sync Luring and Async.
+   * The mode labels are fixed wording; the room comes from the schedule and
+   * only goes into a details row. */
+  seatModeChanged(
+    locale: Locale,
+    p: {
+      name: string;
+      date: string;
+      start: string;
+      end: string;
+      fromMode: string;
+      toMode: string;
+      location: string | null;
+      url: Url;
+    },
+  ): EmailSpec {
+    const day = formatDayLabel(p.date, locale);
+    const from = BIMBINGAN_MODE_LABEL[p.fromMode]?.[locale] ?? p.fromMode;
+    const to = BIMBINGAN_MODE_LABEL[p.toMode]?.[locale] ?? p.toMode;
+    const details: [string, string][] = [
+      [locale === 'en' ? 'Date' : 'Hari/Tanggal', day],
+      [locale === 'en' ? 'Time' : 'Waktu', `${p.start}-${p.end}`],
+      ...bimbinganModeDetails(locale, p.toMode, p.location),
+    ];
+    const modeNote =
+      p.toMode === 'async'
+        ? ASYNC_MODE_NOTE[locale]
+        : locale === 'en'
+          ? 'Come to the room at the scheduled time.'
+          : 'Datang ke ruangan sesuai jadwal.';
+    return locale === 'en'
+      ? {
+          subject: 'Your supervision mode was changed',
+          heading: 'Supervision mode changed',
+          greeting: `Hello ${escapeMarkdown(p.name)},`,
+          paragraphs: [
+            `Your supervision session on **${day}** (${p.start}-${p.end}) changed from **${from}** to **${to}**.`,
+          ],
+          details,
+          closing: [
+            modeNote,
+            'You can still switch modes until the session starts. If you did not make this change, contact your supervisor.',
+          ],
+          cta: p.url ? { label: 'Open My Schedule', url: p.url } : undefined,
+          textLink: p.url ? `Your schedule: ${p.url}` : undefined,
+        }
+      : {
+          subject: 'Mode bimbingan kamu sudah diganti',
+          heading: 'Mode bimbingan diganti',
+          greeting: `Halo ${escapeMarkdown(p.name)},`,
+          paragraphs: [
+            `Mode bimbingan kamu untuk sesi **${day}** (${p.start}-${p.end}) sudah diganti dari **${from}** ke **${to}**.`,
+          ],
+          details,
+          closing: [
+            modeNote,
+            'Kamu masih bisa mengganti mode sampai sesi dimulai. Jika bukan kamu yang mengganti, hubungi dosen pembimbing.',
+          ],
+          cta: p.url ? { label: 'Lihat Jadwal Saya', url: p.url } : undefined,
+          textLink: p.url ? `Jadwal kamu: ${p.url}` : undefined,
         };
   },
 

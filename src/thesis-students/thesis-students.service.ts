@@ -23,7 +23,15 @@ import {
   normalizeLocale,
   statusLabel,
 } from '../common/i18n';
+import type { ThesisStudentRequest } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  bookingSeatMode,
+  effectiveQuotas,
+  isActiveSeat,
+  seatTakenAt,
+  type SeatMode,
+} from '../schedule-activities/hybrid';
 import {
   CreateThesisDocumentDto,
   THESIS_DOCUMENT_CATEGORIES,
@@ -600,6 +608,11 @@ export class ThesisStudentsService {
         startTime: booking.scheduleActivity.startTime,
         endTime: booking.scheduleActivity.endTime,
         location: booking.scheduleActivity.location,
+        bimbinganMode: booking.scheduleActivity.bimbinganMode,
+        seatMode: bookingSeatMode(
+          booking.scheduleActivity.bimbinganMode,
+          booking.seatMode,
+        ),
         state,
         noShowAt: booking.noShowAt,
         lateFillGrantedAt: booking.lateFillGrantedAt,
@@ -1803,6 +1816,7 @@ export class ThesisStudentsService {
       bookings,
       pendingProgress,
       pendingRevisions,
+      modeSwitchRows,
     ] = await Promise.all([
       this.prisma.scheduleBooking.count({ where: bookingWhere }),
       this.prisma.thesisProgress.count({ where: reviewWhere }),
@@ -1823,6 +1837,17 @@ export class ThesisStudentsService {
         include: { thesisStudent: true, progress: { select: { date: true } } },
         orderBy: { createdAt: 'desc' },
         take: 8,
+      }),
+      // Students who moved their own hybrid booking between modes lately: the
+      // dosen needs to know the room headcount changed.
+      this.prisma.scheduleBooking.findMany({
+        where: {
+          seatModeChangedAt: { gte: windowStart },
+          scheduleActivity: { category: 'Bimbingan', bimbinganMode: 'hybrid' },
+        },
+        include: { thesisStudent: true },
+        orderBy: { seatModeChangedAt: 'desc' },
+        take: 20,
       }),
     ]);
     const pendingRevisionCount =
@@ -1845,6 +1870,20 @@ export class ThesisStudentsService {
         location: booking.scheduleActivity.location,
         createdAt: booking.createdAt,
       })),
+      modeSwitches: modeSwitchRows.map((booking) => {
+        const to: SeatMode = bookingSeatMode('hybrid', booking.seatMode)!;
+        return {
+          bookingId: booking.id,
+          studentId: booking.thesisStudentId,
+          studentName: displayName(booking.thesisStudent),
+          date: booking.date.toISOString().slice(0, 10),
+          activityId: booking.scheduleActivityId,
+          // Not stored; only two modes exist, so it was the other one.
+          from: to === 'async' ? 'sync_luring' : 'async',
+          to,
+          changedAt: booking.seatModeChangedAt,
+        };
+      }),
       pendingReviews: [
         ...pendingRevisions.map((revision) => ({
           id: `revision-${revision.id}`,
@@ -1937,7 +1976,7 @@ export class ThesisStudentsService {
             orderBy: { reviewedAt: 'desc' },
             take: 1,
           })
-        : Promise.resolve([]),
+        : Promise.resolve<ThesisStudentRequest[]>([]),
       this.prisma.plagiarismCheckRequest.findMany({
         where: {
           thesisStudentId: student.id,
@@ -2226,24 +2265,29 @@ export class ThesisStudentsService {
       thesisStudentId: string;
       scheduleActivityId: string;
       createdAt: Date;
+      seatModeChangedAt: Date | null;
       cancelledAt: Date | null;
       noShowAt: Date | null;
       cancelledReason: string | null;
       addedByDosenAt: Date | null;
+      seatMode: string | null;
       thesisStudent: {
         name: string | null;
         nim: string;
         scheme: string | null;
       };
       scheduleActivity: {
+        bimbinganMode: string | null;
         startTime: string;
         endTime: string;
         quota: number | null;
+        asyncQuota: number | null;
         exceptions: {
           date: Date;
           startTime: string | null;
           endTime: string | null;
           quota: number | null;
+          asyncQuota: number | null;
         }[];
       };
     }[],
@@ -2272,12 +2316,20 @@ export class ThesisStudentsService {
       documentsByProgressId.set(document.thesisProgressId, list);
     }
 
+    // Registration order counts active seats only: a cancelled, auto-cancelled
+    // or dosen-added session gives up (or never had) its place. A hybrid slot
+    // is numbered per seat mode, any other slot as one list. A hybrid seat
+    // ranks by when it took its current mode (seatModeChangedAt, else
+    // createdAt), then id.
     const orderByBookingId = new Map<string, number>();
     const slotGroups = new Map<string, typeof bookings>();
     for (const booking of bookings) {
-      // A cancelled session gives up its place in the order.
-      if (booking.cancelledAt) continue;
-      const key = `${booking.scheduleActivityId}_${booking.date.getTime()}`;
+      if (!isActiveSeat(booking)) continue;
+      const mode = bookingSeatMode(
+        booking.scheduleActivity.bimbinganMode,
+        booking.seatMode,
+      );
+      const key = `${booking.scheduleActivityId}_${booking.date.getTime()}_${mode}`;
       const list = slotGroups.get(key) ?? [];
       list.push(booking);
       slotGroups.set(key, list);
@@ -2285,7 +2337,12 @@ export class ThesisStudentsService {
     for (const group of slotGroups.values()) {
       group
         .slice()
-        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+        .sort(
+          (a, b) =>
+            seatTakenAt(a.scheduleActivity.bimbinganMode, a).getTime() -
+              seatTakenAt(b.scheduleActivity.bimbinganMode, b).getTime() ||
+            (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+        )
         .forEach((booking, index) =>
           orderByBookingId.set(booking.id, index + 1),
         );
@@ -2306,6 +2363,8 @@ export class ThesisStudentsService {
         const chapterDocument = sessionProgress
           ? documentsByProgressId.get(sessionProgress.id)?.[0]
           : undefined;
+        const mode = bookingSeatMode(activity.bimbinganMode, booking.seatMode);
+        const quotas = effectiveQuotas(activity, exception);
         return {
           bookingId: booking.id,
           activityId: booking.scheduleActivityId,
@@ -2318,12 +2377,14 @@ export class ThesisStudentsService {
           topic: sessionProgress?.notes || null,
           chapter: chapterDocument?.category ?? null,
           progressSubmitted: Boolean(sessionProgress),
-          order: orderByBookingId.get(booking.id) ?? 1,
+          bimbinganMode: activity.bimbinganMode,
+          seatMode: mode,
+          order: orderByBookingId.get(booking.id) ?? 0,
           cancelled: Boolean(booking.cancelledAt),
           noShow: Boolean(booking.noShowAt),
           extra: Boolean(booking.addedByDosenAt),
           cancelledReason: booking.cancelledReason,
-          quota: exception?.quota ?? activity.quota,
+          quota: mode === 'async' ? quotas.async : quotas.luring,
         };
       })
       .sort(

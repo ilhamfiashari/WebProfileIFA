@@ -1,4 +1,5 @@
 import { LOCALES } from '../common/i18n';
+import { adminEmailCopy } from './admin-email-copy';
 import { studentEmailCopy } from './student-email-copy';
 
 type Copy = typeof studentEmailCopy;
@@ -93,6 +94,7 @@ const PARAMS: ParamsTable = {
       url: URL_A,
     },
     { ...slot, location: null, bimbinganMode: 'async', url: URL_A },
+    { ...slot, location: 'Ruang 101', bimbinganMode: 'hybrid', url: URL_A },
   ],
   sessionReminder: [
     {
@@ -123,6 +125,13 @@ const PARAMS: ParamsTable = {
       nextChapter: 'Bab II - Tinjauan Pustaka',
       url: URL_A,
     },
+    {
+      ...slot,
+      location: 'Ruang 101',
+      bimbinganMode: 'hybrid',
+      nextChapter: null,
+      url: URL_A,
+    },
   ],
   bookingCancelled: [
     { ...slot, location: null, url: null },
@@ -138,6 +147,7 @@ const PARAMS: ParamsTable = {
           endTime: '09:00',
           location: null,
           quota: 1,
+          asyncQuota: null,
         },
       ],
       url: null,
@@ -151,6 +161,16 @@ const PARAMS: ParamsTable = {
           endTime: '09:00',
           location: 'Ruang 1',
           quota: 3,
+          asyncQuota: null,
+        },
+        {
+          title: 'Bimbingan Hybrid',
+          date: '2026-11-12',
+          startTime: '09:00',
+          endTime: '10:00',
+          location: 'Ruang 2',
+          quota: 6,
+          asyncQuota: 4,
         },
         {
           title: 'Seminar',
@@ -159,6 +179,7 @@ const PARAMS: ParamsTable = {
           endTime: '11:00',
           location: null,
           quota: 5,
+          asyncQuota: null,
         },
       ],
       url: URL_A,
@@ -175,6 +196,7 @@ const PARAMS: ParamsTable = {
       startTime: '09:00',
       endTime: '10:00',
       location: null,
+      bimbinganMode: null,
       acceptUrl: null,
       declineUrl: null,
     },
@@ -184,8 +206,39 @@ const PARAMS: ParamsTable = {
       startTime: '09:00',
       endTime: '10:00',
       location: 'Ruang 101',
+      bimbinganMode: null,
       acceptUrl: URL_A,
       declineUrl: URL_A,
+    },
+    {
+      inviterName: 'Sari',
+      date: '2026-11-03',
+      startTime: '09:00',
+      endTime: '10:00',
+      location: 'Ruang 101',
+      bimbinganMode: 'sync_luring',
+      acceptUrl: URL_A,
+      declineUrl: URL_A,
+    },
+    {
+      inviterName: 'Sari',
+      date: '2026-11-03',
+      startTime: '09:00',
+      endTime: '10:00',
+      location: 'Ruang 101',
+      bimbinganMode: 'async',
+      acceptUrl: URL_A,
+      declineUrl: URL_A,
+    },
+    {
+      inviterName: 'Sari',
+      date: '2026-11-03',
+      startTime: '09:00',
+      endTime: '10:00',
+      location: 'Ruang 101',
+      bimbinganMode: 'async',
+      acceptUrl: null,
+      declineUrl: null,
     },
   ],
   groupInviteResponded: [
@@ -222,8 +275,51 @@ const PARAMS: ParamsTable = {
     },
   ],
   extraBooking: [
-    { ...slot, location: null, until: UNTIL, url: null },
-    { ...slot, location: 'Ruang 101', until: UNTIL, url: URL_A },
+    { ...slot, location: null, bimbinganMode: null, until: UNTIL, url: null },
+    {
+      ...slot,
+      location: 'Ruang 101',
+      bimbinganMode: null,
+      until: UNTIL,
+      url: URL_A,
+    },
+    {
+      ...slot,
+      location: 'Ruang 101',
+      bimbinganMode: 'sync_luring',
+      until: UNTIL,
+      url: URL_A,
+    },
+    {
+      ...slot,
+      location: 'Ruang 101',
+      bimbinganMode: 'async',
+      until: UNTIL,
+      url: URL_A,
+    },
+  ],
+  seatModeChanged: [
+    {
+      ...slot,
+      location: 'Ruang 101',
+      fromMode: 'async',
+      toMode: 'sync_luring',
+      url: URL_A,
+    },
+    {
+      ...slot,
+      location: 'Ruang 101',
+      fromMode: 'sync_luring',
+      toMode: 'async',
+      url: null,
+    },
+    {
+      ...slot,
+      location: null,
+      fromMode: 'async',
+      toMode: 'sync_luring',
+      url: null,
+    },
   ],
   lateFillGranted: [
     { ...slot, until: UNTIL, note: null, url: null },
@@ -269,4 +365,43 @@ describe('studentEmailCopy parity between Indonesian and English', () => {
       });
     });
   }
+});
+
+describe('adminEmailCopy.seatModeChanged parity between Indonesian and English', () => {
+  const variants: Parameters<typeof adminEmailCopy.seatModeChanged>[1][] = [
+    {
+      studentName: 'Budi',
+      nim: '121140001',
+      date: '2026-11-03',
+      startTime: '09:00',
+      endTime: '10:00',
+      fromMode: 'async',
+      toMode: 'sync_luring',
+      remaining: { luring: 0, async: 2 },
+      url: URL_A,
+    },
+    {
+      studentName: 'Budi',
+      nim: '121140001',
+      date: '2026-11-03',
+      startTime: '09:00',
+      endTime: '10:00',
+      fromMode: 'sync_luring',
+      toMode: 'async',
+      remaining: { luring: 1, async: null },
+      url: null,
+    },
+  ];
+
+  variants.forEach((params, index) => {
+    it(`variant ${index} has the same structure in id and en`, () => {
+      const id = adminEmailCopy.seatModeChanged('id', params);
+      const en = adminEmailCopy.seatModeChanged('en', params);
+      expect(en.paragraphs).toHaveLength(id.paragraphs.length);
+      expect(en.details?.length).toBe(id.details?.length);
+      expect(en.closing?.length).toBe(id.closing?.length);
+      expect(!!en.cta?.url).toBe(!!id.cta?.url);
+      expect(!!en.textLink).toBe(!!id.textLink);
+    });
+  });
 });
