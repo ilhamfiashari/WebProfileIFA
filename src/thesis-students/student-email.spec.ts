@@ -1,6 +1,7 @@
 import {
   type EmailSpec,
   escapeMarkdown,
+  plainNote,
   renderBilingualEmail,
   stripEmphasis,
 } from './student-email';
@@ -258,5 +259,36 @@ describe('escapeMarkdown', () => {
         expect(html).toContain('[x](https://evil.example)');
       }
     }
+  });
+});
+
+describe('plainNote', () => {
+  it('drops the note editor markers but keeps lines and list numbers', () => {
+    expect(plainNote('1. **Bab I** *rapikan*\n- ~~hapus~~ tabel')).toBe(
+      '1. Bab I rapikan\n- hapus tabel',
+    );
+  });
+
+  it('feeds the session-review email as plain, escaped text', () => {
+    const { html, text } = renderBilingualEmail({
+      category: 'bimbingan',
+      ...(['id', 'en'] as const).reduce(
+        (acc, locale) => ({
+          ...acc,
+          [locale]: studentEmailCopy.reviewed(locale, {
+            name: 'Ani',
+            date: '2026-11-02',
+            status: 'Perlu Revisi',
+            dosenNotes: '**Penting**\n<b>x</b>',
+            url: null,
+          }),
+        }),
+        {} as { id: EmailSpec; en: EmailSpec },
+      ),
+    });
+    expect(html).toContain('Penting<br>&lt;b&gt;x&lt;/b&gt;');
+    expect(html).not.toContain('**');
+    expect(text).toContain('Penting');
+    expect(text).not.toContain('**Penting**');
   });
 });

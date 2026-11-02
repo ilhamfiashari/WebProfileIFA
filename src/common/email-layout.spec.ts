@@ -45,6 +45,9 @@ describe('email layout', () => {
     ]);
     expect(panel).toContain('&lt;script&gt;');
     expect(panel).not.toContain('<script>');
+    expect(emailDetails([['Catatan', 'Note', 'baris 1\nbaris 2']])).toContain(
+      'baris 1<br>baris 2',
+    );
     const code = emailCodeBox('<b>1</b>');
     expect(code).toContain('&lt;b&gt;1&lt;/b&gt;');
     const button = emailButton('Buka', 'https://a.id/x?a=1&b="2"');

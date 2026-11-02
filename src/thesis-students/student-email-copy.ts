@@ -4,7 +4,7 @@ import {
   formatDayLabel,
   statusLabel,
 } from '../common/i18n';
-import { type EmailSpec, escapeMarkdown } from './student-email';
+import { type EmailSpec, escapeMarkdown, plainNote } from './student-email';
 
 type Url = string | null;
 
@@ -210,7 +210,10 @@ export const studentEmailCopy = {
           details: [
             ['Status', status],
             ...(p.dosenNotes
-              ? ([["Supervisor's notes", p.dosenNotes]] as [string, string][])
+              ? ([["Supervisor's notes", plainNote(p.dosenNotes)]] as [
+                  string,
+                  string,
+                ][])
               : []),
           ],
           cta: p.url
@@ -230,7 +233,10 @@ export const studentEmailCopy = {
           details: [
             ['Status', status],
             ...(p.dosenNotes
-              ? ([['Catatan dosen', p.dosenNotes]] as [string, string][])
+              ? ([['Catatan dosen', plainNote(p.dosenNotes)]] as [
+                  string,
+                  string,
+                ][])
               : []),
           ],
           cta: p.url

@@ -133,7 +133,7 @@ export function emailDetails(
         enLabel && enLabel !== idLabel
           ? `<br><span style="font-size:11px;color:#94a3b8;font-style:italic">${esc(enLabel)}</span>`
           : '';
-      return `<tr><td style="padding:7px 0;${border}width:40%;vertical-align:top;font-size:13px;color:#475569">${esc(idLabel)}${enLabelHtml}</td><td style="padding:7px 0;${border}vertical-align:top;font-size:14px;font-weight:600;color:#0f172a;overflow-wrap:anywhere;word-break:break-word">${esc(value)}${twin}</td></tr>`;
+      return `<tr><td style="padding:7px 0;${border}width:40%;vertical-align:top;font-size:13px;color:#475569">${esc(idLabel)}${enLabelHtml}</td><td style="padding:7px 0;${border}vertical-align:top;font-size:14px;font-weight:600;color:#0f172a;overflow-wrap:anywhere;word-break:break-word">${esc(value).replace(/\n/g, '<br>')}${twin}</td></tr>`;
     })
     .join('');
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 4px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px"><tr><td style="padding:10px 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${cells}</table></td></tr></table>`;

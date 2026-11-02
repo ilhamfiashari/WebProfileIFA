@@ -1,4 +1,4 @@
-import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsOptional, IsString } from 'class-validator';
 import { THESIS_PROGRESS_STATUSES } from './review-thesis-progress.dto';
 
 // Same status vocabulary as progress/plagiarism-check reviews — reused
@@ -10,6 +10,5 @@ export class ReviewThesisDocumentDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(2000)
   dosenNotes?: string;
 }

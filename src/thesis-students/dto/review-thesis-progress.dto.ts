@@ -1,4 +1,4 @@
-import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsOptional, IsString } from 'class-validator';
 
 export const THESIS_PROGRESS_STATUSES = [
   'Menunggu',
@@ -12,6 +12,5 @@ export class ReviewThesisProgressDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(2000)
   dosenNotes?: string;
 }
