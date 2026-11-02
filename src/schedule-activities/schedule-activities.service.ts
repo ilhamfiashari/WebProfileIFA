@@ -51,7 +51,7 @@ const NO_SHOW_DEADLINE_HOURS = 1;
 // it still has a full hour of runway before the auto-cancel deadline hits.
 const FILL_REMINDER_HOURS = 2;
 
-type ScheduleOccurrence = {
+export type ScheduleOccurrence = {
   id: string;
   activityId: string;
   title: string;
@@ -496,7 +496,7 @@ export class ScheduleActivitiesService {
     });
 
     return activities.flatMap((activity) =>
-      this.expandOccurrences(activity, from, to),
+      expandOccurrences(activity, from, to),
     );
   }
 
@@ -1504,58 +1504,59 @@ export class ScheduleActivitiesService {
       );
     }
   }
+}
 
-  private expandOccurrences(
-    activity: ScheduleActivity & {
-      exceptions: ScheduleException[];
-      bookings: ScheduleBooking[];
-    },
-    from: Date,
-    to: Date,
-  ) {
-    const anchor = dateAtUtcMidnight(activity.startDate);
-    const offset = (activity.dayOfWeek - isoDayOfWeek(anchor) + 7) % 7;
-    const firstOccurrence = new Date(anchor.getTime() + offset * DAY_MS);
-    const exceptionsByDate = new Map(
-      activity.exceptions.map((exception) => [
-        dateKey(exception.date),
-        exception,
-      ]),
-    );
-    const bookedCountByDate = new Map<string, number>();
-    for (const booking of activity.bookings) {
-      if (booking.noShowAt || booking.addedByDosenAt) continue;
-      const key = dateKey(booking.date);
-      bookedCountByDate.set(key, (bookedCountByDate.get(key) ?? 0) + 1);
-    }
-    const events: ScheduleOccurrence[] = [];
-
-    for (let week = 0; week < activity.recurrenceWeeks; week += 1) {
-      const occurrence = new Date(
-        firstOccurrence.getTime() + week * 7 * DAY_MS,
-      );
-      if (occurrence < from || occurrence >= to) continue;
-
-      const occurrenceDate = dateKey(occurrence);
-      const exception = exceptionsByDate.get(occurrenceDate);
-      if (exception?.cancelled) continue;
-
-      events.push({
-        id: `${activity.id}-${occurrenceDate}`,
-        activityId: activity.id,
-        title: exception?.title ?? activity.title,
-        category: exception?.category ?? activity.category,
-        className: exception?.className ?? activity.className,
-        location: exception?.location ?? activity.location,
-        start: `${occurrenceDate}T${exception?.startTime ?? activity.startTime}:00+07:00`,
-        end: `${occurrenceDate}T${exception?.endTime ?? activity.endTime}:00+07:00`,
-        allDay: false,
-        quota: effectiveQuota(activity, exception),
-        bookedCount: bookedCountByDate.get(occurrenceDate) ?? 0,
-        bimbinganMode: activity.bimbinganMode,
-      });
-    }
-
-    return events;
+/** Expands one activity's weekly recurrence into the occurrences that fall in
+ * [from, to), with cancelled exceptions dropped and override fields applied.
+ * Shared by the public schedule and the admin .ics export. */
+export function expandOccurrences(
+  activity: ScheduleActivity & {
+    exceptions: ScheduleException[];
+    bookings: ScheduleBooking[];
+  },
+  from: Date,
+  to: Date,
+) {
+  const anchor = dateAtUtcMidnight(activity.startDate);
+  const offset = (activity.dayOfWeek - isoDayOfWeek(anchor) + 7) % 7;
+  const firstOccurrence = new Date(anchor.getTime() + offset * DAY_MS);
+  const exceptionsByDate = new Map(
+    activity.exceptions.map((exception) => [
+      dateKey(exception.date),
+      exception,
+    ]),
+  );
+  const bookedCountByDate = new Map<string, number>();
+  for (const booking of activity.bookings) {
+    if (booking.noShowAt || booking.addedByDosenAt) continue;
+    const key = dateKey(booking.date);
+    bookedCountByDate.set(key, (bookedCountByDate.get(key) ?? 0) + 1);
   }
+  const events: ScheduleOccurrence[] = [];
+
+  for (let week = 0; week < activity.recurrenceWeeks; week += 1) {
+    const occurrence = new Date(firstOccurrence.getTime() + week * 7 * DAY_MS);
+    if (occurrence < from || occurrence >= to) continue;
+
+    const occurrenceDate = dateKey(occurrence);
+    const exception = exceptionsByDate.get(occurrenceDate);
+    if (exception?.cancelled) continue;
+
+    events.push({
+      id: `${activity.id}-${occurrenceDate}`,
+      activityId: activity.id,
+      title: exception?.title ?? activity.title,
+      category: exception?.category ?? activity.category,
+      className: exception?.className ?? activity.className,
+      location: exception?.location ?? activity.location,
+      start: `${occurrenceDate}T${exception?.startTime ?? activity.startTime}:00+07:00`,
+      end: `${occurrenceDate}T${exception?.endTime ?? activity.endTime}:00+07:00`,
+      allDay: false,
+      quota: effectiveQuota(activity, exception),
+      bookedCount: bookedCountByDate.get(occurrenceDate) ?? 0,
+      bimbinganMode: activity.bimbinganMode,
+    });
+  }
+
+  return events;
 }

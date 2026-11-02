@@ -8,12 +8,14 @@ import {
   Patch,
   Post,
   Query,
+  Res,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
+import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { assertXlsxArchive } from '../common/upload-safety';
 import { AddExtraBookingDto } from './dto/add-extra-booking.dto';
@@ -26,6 +28,7 @@ import { ScheduleRangeDto } from './dto/schedule-range.dto';
 import { SelfBookScheduleDto } from './dto/self-book-schedule.dto';
 import { UpdateScheduleActivityDto } from './dto/update-schedule-activity.dto';
 import { ScheduleActivitiesService } from './schedule-activities.service';
+import { ScheduleCalendarService } from './schedule-calendar.service';
 import { SeminarScheduleImportService } from './seminar-schedule-import.service';
 import { StudentSelfService } from '../user-account/service-identity';
 
@@ -36,6 +39,7 @@ export class ScheduleActivitiesController {
   constructor(
     private readonly service: ScheduleActivitiesService,
     private readonly seminarImport: SeminarScheduleImportService,
+    private readonly calendar: ScheduleCalendarService,
   ) {}
 
   @UseGuards(JwtAuthGuard)
@@ -74,6 +78,20 @@ export class ScheduleActivitiesController {
   @Get('admin/student-lookup')
   lookupStudentByNim(@Query('nim') nim: string) {
     return this.service.lookupStudentByNim(nim);
+  }
+
+  // Admin: the published schedule as an .ics file. Declared before
+  // admin/:id so "calendar.ics" is not taken for an activity id.
+  @UseGuards(JwtAuthGuard)
+  @Get('admin/calendar.ics')
+  async exportCalendar(@Res({ passthrough: true }) res: Response) {
+    const ics = await this.calendar.exportAdminCalendar();
+    res.set({
+      'Content-Type': 'text/calendar; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="jadwal-ifa.ics"',
+      'Cache-Control': 'no-store',
+    });
+    return ics;
   }
 
   @UseGuards(JwtAuthGuard)
