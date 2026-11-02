@@ -85,6 +85,15 @@ export function stripEmphasis(value: string): string {
   );
 }
 
+/**
+ * A supervisor's note (written with the admin note editor's Markdown: **bold**, *italic*, ~~strike~~, "- " / "1. " lists)
+ * as plain text for an email details row, which escapes everything it is given: the markers go, line breaks and list
+ * numbers stay.
+ */
+export function plainNote(value: string): string {
+  return stripEmphasis(value).replace(/~~(.+?)~~/g, '$1');
+}
+
 const BULLET = /^-\s+/;
 const NUMBERED = /^\d+[.)]\s+/;
 
