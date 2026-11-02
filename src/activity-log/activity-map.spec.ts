@@ -37,6 +37,21 @@ describe('describeAdminRequest', () => {
     ).toMatchObject({ action: 'announcement.retried', targetId: 'a1' });
   });
 
+  it('names a student switching the seat mode of their own booking', () => {
+    expect(
+      describeAdminRequest(
+        'PATCH',
+        '/api/schedule-activities/self-booking/b1/seat-mode',
+      ),
+    ).toEqual({
+      category: 'academic',
+      action: 'schedule.seatModeSwitched',
+      targetType: 'schedule',
+      targetId: 'b1',
+      success: true,
+    });
+  });
+
   it('points at the record, not the route prefix', () => {
     expect(
       describeAdminRequest(

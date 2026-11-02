@@ -24,7 +24,14 @@ export const SCHEDULE_CATEGORIES = [
 // - "async": handled directly through the system, no room/link needed.
 // - "sync_luring": in person — `location` holds the room.
 // - "sync_daring": live online — `location` holds the Google Meet link.
-export const BIMBINGAN_MODES = ['async', 'sync_luring', 'sync_daring'] as const;
+// - "hybrid": each student picks a Sync Luring or an Async seat; `quota` is the
+//   Sync Luring quota and `asyncQuota` the Async one.
+export const BIMBINGAN_MODES = [
+  'async',
+  'sync_luring',
+  'sync_daring',
+  'hybrid',
+] as const;
 
 export class CreateScheduleActivityDto {
   @IsString()
@@ -71,10 +78,19 @@ export class CreateScheduleActivityDto {
   @IsBoolean()
   published?: boolean;
 
+  // `null` clears the quota (slot not open yet); IsOptional lets null and
+  // undefined through, anything else must be a non-negative integer.
   @IsOptional()
   @IsInt()
   @Min(0)
-  quota?: number;
+  quota?: number | null;
+
+  // Async seats of a hybrid session. The service forces it to null for any
+  // other mode.
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  asyncQuota?: number | null;
 
   @IsOptional()
   @IsIn(BIMBINGAN_MODES)

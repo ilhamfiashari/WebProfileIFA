@@ -106,6 +106,8 @@ const VERB_WORDS: Record<string, string> = {
   import: 'imported',
   'late-fill': 'lateFillGranted',
   'mfa-reset': 'mfaReset',
+  // A student moving their own hybrid booking between Sync Luring and Async.
+  'seat-mode': 'seatModeSwitched',
 };
 
 const METHOD_VERB: Record<string, string> = {

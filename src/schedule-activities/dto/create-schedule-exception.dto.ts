@@ -44,4 +44,10 @@ export class CreateScheduleExceptionDto {
   @IsInt()
   @Min(0)
   quota?: number;
+
+  // Per-date Async quota override for a hybrid session.
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  asyncQuota?: number | null;
 }

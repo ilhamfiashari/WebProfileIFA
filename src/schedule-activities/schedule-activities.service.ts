@@ -21,6 +21,18 @@ import {
   generateBookingInviteToken,
   hashBookingInviteToken,
 } from './booking-invite-token';
+import {
+  bookingSeatMode,
+  countActiveSeats,
+  effectiveBookingMode,
+  effectiveQuotas,
+  isActiveSeat,
+  isHybrid,
+  isSlotOpen,
+  SEAT_MODES,
+  seatTakenAt,
+  type SeatMode,
+} from './hybrid';
 import { CreateScheduleActivityDto } from './dto/create-schedule-activity.dto';
 import { CreateScheduleBookingDto } from './dto/create-schedule-booking.dto';
 import { CreateScheduleExceptionDto } from './dto/create-schedule-exception.dto';
@@ -62,7 +74,14 @@ export type ScheduleOccurrence = {
   end: string;
   allDay: false;
   quota: number | null;
+  // Hybrid sessions only: the separate Async quota (null for every other
+  // mode, and while a hybrid session has not set one yet).
+  asyncQuota: number | null;
+  // Active seats in total (every mode); the two below split that total for a
+  // hybrid session and are 0 for any other mode.
   bookedCount: number;
+  bookedCountLuring: number;
+  bookedCountAsync: number;
   bimbinganMode: string | null;
 };
 
@@ -82,11 +101,50 @@ export function dateKey(date: Date) {
   return date.toISOString().slice(0, 10);
 }
 
-function effectiveQuota(
-  activity: Pick<ScheduleActivity, 'quota'>,
-  exception: Pick<ScheduleException, 'quota'> | undefined,
+/** Open for booking: a hybrid occurrence needs both quotas, any other mode
+ * only the regular one. */
+function isOccurrenceOpen(
+  event: Pick<ScheduleOccurrence, 'bimbinganMode' | 'quota' | 'asyncQuota'>,
 ) {
-  return exception?.quota ?? activity.quota;
+  return isSlotOpen(event.bimbinganMode, {
+    luring: event.quota,
+    async: event.asyncQuota,
+  });
+}
+
+const SEAT_MODE_ONLY_FOR_HYBRID =
+  'Mode bimbingan hanya bisa dipilih untuk sesi Hybrid.';
+
+/** The seat mode a new booking gets. Only a hybrid session takes one: any
+ * other session refuses a requested mode outright. A hybrid session falls
+ * back to `fallback` when none (or an unknown value) is sent, and without a
+ * fallback the request is refused. */
+function resolveSeatMode(
+  activityMode: string | null,
+  requested: string | null | undefined,
+  fallback?: SeatMode,
+): SeatMode | null {
+  if (!isHybrid(activityMode)) {
+    if (requested != null) {
+      throw new BadRequestException(SEAT_MODE_ONLY_FOR_HYBRID);
+    }
+    return null;
+  }
+  const chosen = SEAT_MODES.find((mode) => mode === requested) ?? fallback;
+  if (!chosen) {
+    throw new BadRequestException(
+      'Pilih mode bimbingan: Sync Luring atau Async.',
+    );
+  }
+  return chosen;
+}
+
+/** "Quota full" for one seat mode; null is a non-hybrid session's single
+ * quota. */
+function seatQuotaFullMessage(seatMode: SeatMode | null) {
+  if (seatMode === 'sync_luring') return 'Kuota Sync Luring sudah penuh';
+  if (seatMode === 'async') return 'Kuota Async sudah penuh';
+  return 'Kuota sudah penuh';
 }
 
 function effectiveStartTime(
@@ -161,7 +219,9 @@ export class ScheduleActivitiesService {
       dateKey(rangeEnd),
     );
     return occurrences
-      .filter((event) => event.category === 'Bimbingan' && event.quota === null)
+      .filter(
+        (event) => event.category === 'Bimbingan' && !isOccurrenceOpen(event),
+      )
       .map((event) => ({
         id: event.id,
         title: event.title,
@@ -370,7 +430,10 @@ export class ScheduleActivitiesService {
         startTime,
         endTime: exception?.endTime ?? activity.endTime,
         location: exception?.location ?? activity.location,
-        bimbinganMode: activity.bimbinganMode,
+        bimbinganMode: effectiveBookingMode(
+          activity.bimbinganMode,
+          booking.seatMode,
+        ),
       });
       await this.prisma.scheduleBooking.update({
         where: { id: booking.id },
@@ -456,7 +519,10 @@ export class ScheduleActivitiesService {
         startTime,
         endTime: exception?.endTime ?? activity.endTime,
         location: exception?.location ?? activity.location,
-        bimbinganMode: activity.bimbinganMode,
+        bimbinganMode: effectiveBookingMode(
+          activity.bimbinganMode,
+          booking.seatMode,
+        ),
         nextChapter,
       });
       await this.prisma.scheduleBooking.update({
@@ -503,6 +569,8 @@ export class ScheduleActivitiesService {
   async addException(activityId: string, dto: CreateScheduleExceptionDto) {
     await this.findOneAny(activityId);
     const day = dateAtUtcMidnight(dto.date);
+    // An explicit null means "no override", same as leaving it out.
+    const asyncQuota = dto.asyncQuota ?? undefined;
     // Presence of any override field means "change this date only"; with
     // none given it's a plain cancellation of that single occurrence.
     const hasOverride = [
@@ -513,6 +581,7 @@ export class ScheduleActivitiesService {
       dto.className,
       dto.location,
       dto.quota,
+      asyncQuota,
     ].some((value) => value !== undefined);
     const overrideFields = {
       title: dto.title,
@@ -522,6 +591,7 @@ export class ScheduleActivitiesService {
       className: dto.className,
       location: dto.location,
       quota: dto.quota,
+      asyncQuota,
     };
 
     const exception = await this.prisma.scheduleException.upsert({
@@ -543,6 +613,7 @@ export class ScheduleActivitiesService {
         className: overrideFields.className ?? null,
         location: overrideFields.location ?? null,
         quota: overrideFields.quota ?? null,
+        asyncQuota: overrideFields.asyncQuota ?? null,
       },
     });
     void this.announceUpcomingAvailability();
@@ -557,22 +628,44 @@ export class ScheduleActivitiesService {
     return { success: true };
   }
 
-  listBookings(activityId: string, date: string) {
-    return this.prisma.scheduleBooking.findMany({
+  async listBookings(activityId: string, date: string) {
+    const rows = await this.prisma.scheduleBooking.findMany({
       where: { scheduleActivityId: activityId, date: dateAtUtcMidnight(date) },
       include: { thesisStudent: true },
       orderBy: { createdAt: 'asc' },
     });
+    return this.withEffectiveSeatMode(activityId, rows);
   }
 
   /** All bookings across every occurrence of this activity — who's
    * registered and for which date, not scoped to a single day. */
-  listAllBookingsForActivity(activityId: string) {
-    return this.prisma.scheduleBooking.findMany({
+  async listAllBookingsForActivity(activityId: string) {
+    const rows = await this.prisma.scheduleBooking.findMany({
       where: { scheduleActivityId: activityId },
       include: { thesisStudent: true },
       orderBy: { date: 'asc' },
     });
+    return this.withEffectiveSeatMode(activityId, rows);
+  }
+
+  /** Rows leave here with the seat mode they effectively have: a hybrid
+   * session always carries one (a booking made before the series turned
+   * hybrid has none stored, so it reads as Sync Luring), any other session
+   * carries null whatever stale value is stored. */
+  private async withEffectiveSeatMode<T extends { seatMode: string | null }>(
+    activityId: string,
+    rows: T[],
+  ): Promise<T[]> {
+    if (rows.length === 0) return rows;
+    const activity = await this.prisma.scheduleActivity.findUnique({
+      where: { id: activityId },
+      select: { bimbinganMode: true },
+    });
+    const mode = activity?.bimbinganMode ?? null;
+    return rows.map((row) => ({
+      ...row,
+      seatMode: bookingSeatMode(mode, row.seatMode),
+    }));
   }
 
   async addBooking(
@@ -591,45 +684,117 @@ export class ScheduleActivitiesService {
       throw new BadRequestException('Tanggal ini sedang dibatalkan');
     }
 
+    // Hybrid sessions need a seat mode; every other session refuses one.
+    const seatMode = resolveSeatMode(activity.bimbinganMode, dto.seatMode);
+
     // Every booking counts toward the slot's quota, including one created
     // by accepting a Capstone teammate's invite — a teammate joining the
-    // sitting still takes a seat, same as anyone who booked it directly.
-    const quota = effectiveQuota(activity, exception);
+    // sitting still takes a seat, same as anyone who booked it directly. A
+    // hybrid session has a separate quota per seat mode.
+    const quotas = effectiveQuotas(activity, exception);
+    const quota = seatMode === 'async' ? quotas.async : quotas.luring;
     if (quota !== null) {
-      const bookedCount = activity.bookings.filter(
-        (booking) =>
-          dateKey(booking.date) === dayKeyStr &&
-          !booking.noShowAt &&
-          // A student the dosen added by hand sits outside the quota.
-          !booking.addedByDosenAt,
-      ).length;
+      // Dosen-added, no-show and cancelled bookings hold no seat.
+      const bookedCount = countActiveSeats(
+        activity.bookings,
+        dayKeyStr,
+        activity.bimbinganMode,
+        seatMode ?? undefined,
+      );
       if (bookedCount >= quota) {
-        throw new BadRequestException('Kuota sudah penuh');
+        throw new BadRequestException(seatQuotaFullMessage(seatMode));
       }
     }
 
-    try {
-      return await this.prisma.scheduleBooking.create({
+    const booking = await this.prisma.scheduleBooking
+      .create({
         data: {
           scheduleActivityId: activityId,
           date: day,
           thesisStudentId: dto.thesisStudentId,
           originInviteId: options?.originInviteId,
+          seatMode,
         },
         include: { thesisStudent: true },
+      })
+      .catch((error: unknown) => {
+        if (
+          error &&
+          typeof error === 'object' &&
+          'code' in error &&
+          error.code === 'P2002'
+        ) {
+          throw new BadRequestException(
+            'Mahasiswa ini sudah terdaftar pada tanggal ini',
+          );
+        }
+        throw error;
       });
-    } catch (error) {
-      if (
-        error &&
-        typeof error === 'object' &&
-        'code' in error &&
-        error.code === 'P2002'
-      ) {
-        throw new BadRequestException(
-          'Mahasiswa ini sudah terdaftar pada tanggal ini',
-        );
-      }
-      throw error;
+
+    // The check above ran before the row existed, so two requests can both
+    // pass it for the last seat. Recount now that the row is written; a
+    // booking that tipped the mode over its quota removes itself.
+    await this.assertWithinSeatQuota(
+      {
+        activityId,
+        activityMode: activity.bimbinganMode,
+        date: day,
+        seatMode,
+        quota,
+      },
+      () => this.prisma.scheduleBooking.delete({ where: { id: booking.id } }),
+    );
+    return booking;
+  }
+
+  /**
+   * Post-write seat check shared by every path that takes a quota seat
+   * (booking, switching a hybrid seat to luring). Call it after the caller's
+   * own write has committed: it counts the active seats of `seatMode` on
+   * `date`, the caller's row included, and if that count is over `quota` it
+   * runs `rollback` (which must undo only the caller's own write) and throws
+   * the matching "Kuota … sudah penuh" error. `seatMode` null is a non-hybrid
+   * session's single quota (every active seat counts); `quota` null means
+   * unlimited, so nothing is checked.
+   *
+   * Guarantee: whichever racer commits last sees every competing row, so an
+   * overbook can never survive. Trade-off: in an exact simultaneous race
+   * both racers may see each other and both be rejected, leaving the seat
+   * free — acceptable, the student just tries again. Counting (rather than
+   * ranking by createdAt/id) is deliberate: createdAt is stamped before the
+   * SQLite write lock is taken, so it does not follow commit order.
+   */
+  private async assertWithinSeatQuota(
+    target: {
+      activityId: string;
+      activityMode: string | null;
+      date: Date;
+      seatMode: SeatMode | null;
+      quota: number | null;
+    },
+    rollback: () => Promise<unknown>,
+  ): Promise<void> {
+    const { activityId, activityMode, date, seatMode, quota } = target;
+    if (quota === null) return;
+    const activeSeats = await this.prisma.scheduleBooking.findMany({
+      where: {
+        scheduleActivityId: activityId,
+        date,
+        noShowAt: null,
+        cancelledAt: null,
+        addedByDosenAt: null,
+      },
+      select: { id: true, seatMode: true },
+    });
+    const taken =
+      seatMode === null
+        ? activeSeats.length
+        : activeSeats.filter(
+            (seat) => bookingSeatMode(activityMode, seat.seatMode) === seatMode,
+          ).length;
+    if (taken > quota) {
+      await rollback();
+      throw new BadRequestException(seatQuotaFullMessage(seatMode));
     }
   }
 
@@ -730,13 +895,25 @@ export class ScheduleActivitiesService {
    * hours to fill the riwayat; if they don't, the regular no-show sweep voids
    * the booking, so the date counts as no bimbingan.
    */
-  async addExtraBooking(activityId: string, date: string, nim: string) {
+  async addExtraBooking(
+    activityId: string,
+    date: string,
+    nim: string,
+    requestedSeatMode?: SeatMode,
+  ) {
     const activity = await this.findOneAny(activityId);
     if (activity.category !== 'Bimbingan') {
       throw new BadRequestException(
         'Mahasiswa hanya bisa ditambahkan ke jadwal Bimbingan.',
       );
     }
+    // Still outside the quota, but a hybrid seat needs a mode (Sync Luring
+    // unless the dosen picks Async); any other session refuses one.
+    const seatMode = resolveSeatMode(
+      activity.bimbinganMode,
+      requestedSeatMode,
+      'sync_luring',
+    );
     const day = dateAtUtcMidnight(date);
     if (day < dateAtUtcMidnight(new Date())) {
       throw new BadRequestException(
@@ -798,6 +975,7 @@ export class ScheduleActivitiesService {
       extraFillUntil: fillUntil,
       // The "fill your riwayat" nudge would only repeat the email below.
       unfilledReminderSentAt: now,
+      seatMode,
     };
     let booking: { id: string };
     if (existing && !existing.noShowAt) {
@@ -815,6 +993,8 @@ export class ScheduleActivitiesService {
           noShowAt: null,
           cancelledAt: null,
           cancelledReason: null,
+          // An old switch must not resurface in the admin bell.
+          seatModeChangedAt: null,
         },
         include: { thesisStudent: true },
       });
@@ -846,6 +1026,7 @@ export class ScheduleActivitiesService {
           startTime: effectiveStartTime(activity, exception),
           endTime: exception?.endTime ?? activity.endTime,
           location: exception?.location ?? activity.location,
+          bimbinganMode: effectiveBookingMode(activity.bimbinganMode, seatMode),
           until: fillUntil,
         })
         .catch(() => {});
@@ -883,6 +1064,7 @@ export class ScheduleActivitiesService {
     date: string,
     email: string,
     inviteNims?: string[],
+    seatMode?: SeatMode,
   ) {
     const normalizedEmail = email.trim().toLowerCase();
     const student = await this.prisma.thesisStudent.findUnique({
@@ -932,12 +1114,15 @@ export class ScheduleActivitiesService {
     // A Bimbingan slot with no quota configured isn't actually open yet —
     // the admin hasn't confirmed it. Self-booking must stay blocked until
     // a quota is set (the H-2 reminder above nudges the admin to do so);
-    // this mirrors the "Jadwal Tersedia" list, which already hides these.
+    // this mirrors the "Jadwal Tersedia" list, which already hides these. A
+    // hybrid slot needs both its Sync Luring and its Async quota set.
     const dayKeyStr = dateKey(day);
     const exception = activity.exceptions.find(
       (item) => dateKey(item.date) === dayKeyStr,
     );
-    if (effectiveQuota(activity, exception) === null) {
+    if (
+      !isSlotOpen(activity.bimbinganMode, effectiveQuotas(activity, exception))
+    ) {
       throw new BadRequestException(
         'Kuota bimbingan untuk tanggal ini belum diatur dosen pembimbing. Coba lagi nanti atau konfirmasi langsung via WhatsApp.',
       );
@@ -977,9 +1162,12 @@ export class ScheduleActivitiesService {
       );
     }
 
+    // addBooking() is the seat-mode gate: it refuses a mode on a
+    // non-hybrid session and requires one on a hybrid session.
     const booking = await this.addBooking(activityId, {
       date,
       thesisStudentId: student.id,
+      seatMode,
     });
 
     // Capstone-only, and silently ignored (rather than rejected) for a
@@ -1014,7 +1202,7 @@ export class ScheduleActivitiesService {
     host: { id: string; nim: string; name: string | null },
     activity: Pick<
       ScheduleActivity,
-      'title' | 'startTime' | 'endTime' | 'location'
+      'title' | 'startTime' | 'endTime' | 'location' | 'bimbinganMode'
     >,
     exception:
       Pick<ScheduleException, 'startTime' | 'endTime' | 'location'> | undefined,
@@ -1100,6 +1288,10 @@ export class ScheduleActivitiesService {
           startTime: exception?.startTime ?? activity.startTime,
           endTime: exception?.endTime ?? activity.endTime,
           location: exception?.location ?? activity.location,
+          bimbinganMode: effectiveBookingMode(
+            activity.bimbinganMode,
+            hostBooking.seatMode,
+          ),
           token,
         })
         .catch(() => undefined);
@@ -1138,6 +1330,12 @@ export class ScheduleActivitiesService {
       startTime: hostBooking.scheduleActivity.startTime,
       endTime: hostBooking.scheduleActivity.endTime,
       location: hostBooking.scheduleActivity.location,
+      bimbinganMode: hostBooking.scheduleActivity.bimbinganMode,
+      // The teammate takes the host's kind of seat; null unless hybrid.
+      seatMode: bookingSeatMode(
+        hostBooking.scheduleActivity.bimbinganMode,
+        hostBooking.seatMode,
+      ),
     };
   }
 
@@ -1187,7 +1385,7 @@ export class ScheduleActivitiesService {
     // rather than trying to book (and double-charging the quota for) a
     // seat the invitee already holds. Otherwise this goes through the
     // normal quota gate in addBooking() and can fail with "Kuota sudah
-    // penuh" — a real failure that must reach the caller, not be papered
+    // penuh" (or the per-mode one for a hybrid seat) — a real failure that must reach the caller, not be papered
     // over: the invite stays Pending so the student sees why it didn't go
     // through and can decide what to do next.
     const existingBooking = await this.prisma.scheduleBooking.findUnique({
@@ -1200,11 +1398,18 @@ export class ScheduleActivitiesService {
       },
     });
     if (!existingBooking) {
+      // The teammate joins the host's sitting, so they take the same kind of
+      // seat — and none at all unless the session is (still) hybrid.
       await this.addBooking(
         hostBooking.scheduleActivityId,
         {
           date: dateKey(hostBooking.date),
           thesisStudentId: invite.invitedStudentId,
+          seatMode:
+            bookingSeatMode(
+              hostBooking.scheduleActivity.bimbinganMode,
+              hostBooking.seatMode,
+            ) ?? undefined,
         },
         { originInviteId: invite.id },
       );
@@ -1261,6 +1466,30 @@ export class ScheduleActivitiesService {
       orderBy: { date: 'asc' },
     });
 
+    // Every booking on the slots the student holds, to number them: one read
+    // instead of one count per booking.
+    const slotBookings = bookings.length
+      ? await this.prisma.scheduleBooking.findMany({
+          where: {
+            scheduleActivityId: {
+              in: [...new Set(bookings.map((b) => b.scheduleActivityId))],
+            },
+            date: { in: [...new Set(bookings.map((b) => b.date))] },
+          },
+          select: {
+            id: true,
+            scheduleActivityId: true,
+            date: true,
+            seatMode: true,
+            seatModeChangedAt: true,
+            createdAt: true,
+            noShowAt: true,
+            cancelledAt: true,
+            addedByDosenAt: true,
+          },
+        })
+      : [];
+
     return Promise.all(
       bookings.map(async (booking) => {
         const activity = booking.scheduleActivity;
@@ -1269,19 +1498,48 @@ export class ScheduleActivitiesService {
           (item) => dateKey(item.date) === bookingDateKey,
         );
 
-        // Registration order among everyone who booked this same
-        // date/slot — first to self-book (earliest createdAt) is #1, so
-        // "siapa yang pilih duluan" is answered by counting how many
-        // bookings on this slot were made before this one.
-        const earlierCount = await this.prisma.scheduleBooking.count({
-          where: {
-            scheduleActivityId: activity.id,
-            date: booking.date,
-            createdAt: { lt: booking.createdAt },
-            // A session the dosen cancelled gives up its place in the order.
-            cancelledAt: null,
-          },
-        });
+        const mode = bookingSeatMode(activity.bimbinganMode, booking.seatMode);
+        const quotas = effectiveQuotas(activity, exception);
+
+        // Registration order: position among the active seats of the same
+        // mode (hybrid) or the same slot (everything else), earliest first
+        // and by id on a tie. A hybrid seat ranks by when it took its current
+        // mode (seatModeChangedAt, else createdAt). A session that no longer holds a seat
+        // (cancelled, auto-cancelled, or added by the dosen) has no place.
+        let order = 0;
+        if (isActiveSeat(booking)) {
+          const ranked = slotBookings
+            .filter(
+              (other) =>
+                other.scheduleActivityId === activity.id &&
+                dateKey(other.date) === bookingDateKey &&
+                isActiveSeat(other) &&
+                bookingSeatMode(activity.bimbinganMode, other.seatMode) ===
+                  mode,
+            )
+            .sort(
+              (x, y) =>
+                seatTakenAt(activity.bimbinganMode, x).getTime() -
+                  seatTakenAt(activity.bimbinganMode, y).getTime() ||
+                (x.id < y.id ? -1 : x.id > y.id ? 1 : 0),
+            );
+          order = ranked.findIndex((other) => other.id === booking.id) + 1;
+        }
+
+        // The student can still move between modes until the session
+        // starts, same rule as switchSeatMode().
+        const startsAt = occurrenceStartInstant(
+          booking.date,
+          effectiveStartTime(activity, exception),
+        );
+        const switchableUntil =
+          mode !== null &&
+          !booking.noShowAt &&
+          !booking.cancelledAt &&
+          !exception?.cancelled &&
+          new Date() < startsAt
+            ? startsAt.toISOString()
+            : null;
 
         // Capstone-only, both directions: teammates who accepted *this*
         // student's own invite, and — if this booking itself came from
@@ -1328,8 +1586,12 @@ export class ScheduleActivitiesService {
           lateFillUntil: booking.lateFillUntil
             ? booking.lateFillUntil.toISOString()
             : null,
-          order: earlierCount + 1,
-          quota: effectiveQuota(activity, exception),
+          bimbinganMode: activity.bimbinganMode,
+          seatMode: mode,
+          order,
+          quota: mode === 'async' ? quotas.async : quotas.luring,
+          asyncQuota: mode === null ? null : quotas.async,
+          switchableUntil,
           teammates,
           invitedByName,
         };
@@ -1380,11 +1642,190 @@ export class ScheduleActivitiesService {
     return { success: true };
   }
 
+  /**
+   * A student moves their own booking on a hybrid session between Sync Luring
+   * and Async, up to the moment the session starts. Ownership is checked the
+   * same way as selfCancelBooking (someone else's booking is a 404). Moving to
+   * Async is always allowed, even past the Async quota; moving to Sync Luring
+   * needs a free luring seat, except for a booking the dosen added by hand,
+   * which never held a quota seat.
+   */
+  async switchSeatMode(bookingId: string, email: string, seatMode: SeatMode) {
+    const normalizedEmail = email.trim().toLowerCase();
+    const [booking, student] = await Promise.all([
+      this.prisma.scheduleBooking.findUnique({
+        where: { id: bookingId },
+        include: {
+          scheduleActivity: { include: { exceptions: true, bookings: true } },
+        },
+      }),
+      this.prisma.thesisStudent.findUnique({
+        where: { email: normalizedEmail },
+      }),
+    ]);
+    if (!booking || !student || booking.thesisStudentId !== student.id) {
+      throw new NotFoundException(`Booking "${bookingId}" not found`);
+    }
+    this.assertGuidanceOpen(student);
+
+    const activity = booking.scheduleActivity;
+    if (!isHybrid(activity.bimbinganMode)) {
+      throw new BadRequestException(SEAT_MODE_ONLY_FOR_HYBRID);
+    }
+    if (booking.noShowAt || booking.cancelledAt) {
+      throw new BadRequestException(
+        'Sesi yang sudah dibatalkan tidak bisa diganti modenya.',
+      );
+    }
+    const dayKeyStr = dateKey(booking.date);
+    const exception = activity.exceptions.find(
+      (item) => dateKey(item.date) === dayKeyStr,
+    );
+    if (exception?.cancelled) {
+      throw new BadRequestException('Tanggal ini sedang dibatalkan');
+    }
+    const now = new Date();
+    const startTime = effectiveStartTime(activity, exception);
+    if (now >= occurrenceStartInstant(booking.date, startTime)) {
+      throw new BadRequestException(
+        'Mode bimbingan hanya bisa diganti sebelum sesi dimulai.',
+      );
+    }
+    const current = bookingSeatMode(activity.bimbinganMode, booking.seatMode);
+    if (current === seatMode) {
+      throw new BadRequestException('Kamu sudah memakai mode ini.');
+    }
+
+    const quotas = effectiveQuotas(activity, exception);
+    // A dosen-added booking sits outside the quota in either mode.
+    const takesLuringSeat =
+      seatMode === 'sync_luring' && !booking.addedByDosenAt;
+    if (takesLuringSeat) {
+      const others = activity.bookings.filter((b) => b.id !== booking.id);
+      const taken = countActiveSeats(
+        others,
+        dayKeyStr,
+        activity.bimbinganMode,
+        'sync_luring',
+      );
+      // No luring quota means the slot isn't open (see isSlotOpen).
+      if (quotas.luring === null || taken >= quotas.luring) {
+        throw new BadRequestException(seatQuotaFullMessage('sync_luring'));
+      }
+    }
+
+    // Guarded on the mode we read (and on the booking still being active on
+    // a hybrid session), so a concurrent switch, cancel or mode change of the
+    // activity is not silently overwritten.
+    const { count } = await this.prisma.scheduleBooking.updateMany({
+      where: {
+        id: booking.id,
+        seatMode: booking.seatMode,
+        noShowAt: null,
+        cancelledAt: null,
+        scheduleActivity: { bimbinganMode: 'hybrid' },
+      },
+      data: { seatMode, seatModeChangedAt: now },
+    });
+    if (count === 0) {
+      throw new BadRequestException(
+        'Mode bimbingan baru saja berubah. Muat ulang halaman.',
+      );
+    }
+
+    if (takesLuringSeat) {
+      // Another student may have taken the last luring seat between the
+      // check above and the write; give it back if so.
+      await this.assertWithinSeatQuota(
+        {
+          activityId: activity.id,
+          activityMode: activity.bimbinganMode,
+          date: booking.date,
+          seatMode: 'sync_luring',
+          quota: quotas.luring,
+        },
+        () =>
+          this.prisma.scheduleBooking.updateMany({
+            where: { id: booking.id, seatMode: 'sync_luring' },
+            data: {
+              seatMode: booking.seatMode,
+              seatModeChangedAt: booking.seatModeChangedAt,
+            },
+          }),
+      );
+    }
+
+    const after = activity.bookings.map((b) =>
+      b.id === booking.id ? { ...b, seatMode } : b,
+    );
+    const booked = {
+      luring: countActiveSeats(
+        after,
+        dayKeyStr,
+        activity.bimbinganMode,
+        'sync_luring',
+      ),
+      async: countActiveSeats(
+        after,
+        dayKeyStr,
+        activity.bimbinganMode,
+        'async',
+      ),
+    };
+    const remaining = (quota: number | null, used: number) =>
+      quota === null ? null : Math.max(0, quota - used);
+
+    const fromMode = current ?? 'sync_luring';
+    const slot = {
+      date: dayKeyStr,
+      startTime,
+      endTime: exception?.endTime ?? activity.endTime,
+    };
+    const studentName = student.name || student.nim;
+    if (student.email && student.notifyEmailEnabled) {
+      void this.mailer
+        .notifyStudentSeatModeChanged({
+          to: student.email,
+          locale: student.locale,
+          studentName,
+          ...slot,
+          fromMode,
+          toMode: seatMode,
+          location: exception?.location ?? activity.location,
+        })
+        .catch(() => {});
+    }
+    void this.mailer
+      .notifyAdminSeatModeChanged({
+        studentName,
+        nim: student.nim,
+        ...slot,
+        fromMode,
+        toMode: seatMode,
+        remaining: {
+          luring: remaining(quotas.luring, booked.luring),
+          async: remaining(quotas.async, booked.async),
+        },
+      })
+      .catch(() => {});
+
+    return {
+      bookingId: booking.id,
+      seatMode,
+      quota: quotas,
+      booked,
+    };
+  }
+
   async create(dto: CreateScheduleActivityDto) {
     this.validateTimes(dto.startTime, dto.endTime);
     const activity = await this.prisma.scheduleActivity.create({
       data: {
         ...dto,
+        // Only a hybrid session has an Async quota.
+        asyncQuota: isHybrid(dto.bimbinganMode)
+          ? (dto.asyncQuota ?? null)
+          : null,
         title: dto.title.trim(),
         className: dto.className?.trim() || null,
         location: dto.location?.trim() || null,
@@ -1402,10 +1843,20 @@ export class ScheduleActivitiesService {
       dto.endTime ?? current.endTime,
     );
 
+    // The mode after this update: the DTO's when sent, else the stored one.
+    // Only a hybrid session may keep an Async quota; any other mode clears it.
+    // While it stays hybrid and the DTO omits asyncQuota, leave it untouched.
+    const resultingMode =
+      dto.bimbinganMode !== undefined
+        ? dto.bimbinganMode
+        : current.bimbinganMode;
+    const asyncQuota = isHybrid(resultingMode) ? dto.asyncQuota : null;
+
     const activity = await this.prisma.scheduleActivity.update({
       where: { id },
       data: {
         ...dto,
+        asyncQuota,
         title: dto.title?.trim(),
         className:
           dto.className === undefined
@@ -1444,8 +1895,9 @@ export class ScheduleActivitiesService {
         dateKey(today),
         dateKey(until),
       );
+      // A hybrid session is ready only once both its quotas are set.
       const ready = occurrences.filter(
-        (item) => item.category === 'Bimbingan' && item.quota !== null,
+        (item) => item.category === 'Bimbingan' && isOccurrenceOpen(item),
       );
       const created: typeof ready = [];
       for (const item of ready) {
@@ -1495,6 +1947,7 @@ export class ScheduleActivitiesService {
           endTime: item.end.slice(11, 16),
           location: item.location,
           quota: item.quota!,
+          asyncQuota: item.asyncQuota,
         })),
       });
     } catch (error) {
@@ -1526,12 +1979,6 @@ export function expandOccurrences(
       exception,
     ]),
   );
-  const bookedCountByDate = new Map<string, number>();
-  for (const booking of activity.bookings) {
-    if (booking.noShowAt || booking.addedByDosenAt) continue;
-    const key = dateKey(booking.date);
-    bookedCountByDate.set(key, (bookedCountByDate.get(key) ?? 0) + 1);
-  }
   const events: ScheduleOccurrence[] = [];
 
   for (let week = 0; week < activity.recurrenceWeeks; week += 1) {
@@ -1542,6 +1989,8 @@ export function expandOccurrences(
     const exception = exceptionsByDate.get(occurrenceDate);
     if (exception?.cancelled) continue;
 
+    const quotas = effectiveQuotas(activity, exception);
+    const hybrid = isHybrid(activity.bimbinganMode);
     events.push({
       id: `${activity.id}-${occurrenceDate}`,
       activityId: activity.id,
@@ -1552,8 +2001,29 @@ export function expandOccurrences(
       start: `${occurrenceDate}T${exception?.startTime ?? activity.startTime}:00+07:00`,
       end: `${occurrenceDate}T${exception?.endTime ?? activity.endTime}:00+07:00`,
       allDay: false,
-      quota: effectiveQuota(activity, exception),
-      bookedCount: bookedCountByDate.get(occurrenceDate) ?? 0,
+      quota: quotas.luring,
+      asyncQuota: hybrid ? (quotas.async ?? null) : null,
+      bookedCount: countActiveSeats(
+        activity.bookings,
+        occurrenceDate,
+        activity.bimbinganMode,
+      ),
+      bookedCountLuring: hybrid
+        ? countActiveSeats(
+            activity.bookings,
+            occurrenceDate,
+            activity.bimbinganMode,
+            'sync_luring',
+          )
+        : 0,
+      bookedCountAsync: hybrid
+        ? countActiveSeats(
+            activity.bookings,
+            occurrenceDate,
+            activity.bimbinganMode,
+            'async',
+          )
+        : 0,
       bimbinganMode: activity.bimbinganMode,
     });
   }

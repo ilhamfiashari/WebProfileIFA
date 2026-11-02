@@ -111,7 +111,9 @@ const THESIS_ROWS: {
     call: (m) =>
       m.notifyStudentsScheduleAvailable({
         recipients: [{ email: student.to, locale: 'en' }],
-        activities: [{ title: 'Bimbingan', quota: 3, ...slot }],
+        activities: [
+          { title: 'Bimbingan', quota: 3, asyncQuota: null, ...slot },
+        ],
       }),
     headings: ['Jadwal bimbingan terbaru tersedia', 'New supervision slots'],
     lines: ['Halo,', 'Hello,'],
@@ -191,6 +193,7 @@ const THESIS_ROWS: {
       m.notifyStudentExtraBooking({
         to: student.to,
         studentName: 'Budi',
+        bimbinganMode: 'sync_luring',
         until: new Date('2026-09-17T09:00:00Z'),
         ...slot,
       }),
@@ -198,6 +201,17 @@ const THESIS_ROWS: {
       'Kamu ditambahkan ke sesi bimbingan',
       'You were added to a supervision session',
     ],
+    lines: ['Halo Budi,', 'Hello Budi,'],
+  },
+  notifyStudentSeatModeChanged: {
+    call: (m) =>
+      m.notifyStudentSeatModeChanged({
+        ...student,
+        ...slot,
+        fromMode: 'async',
+        toMode: 'sync_luring',
+      }),
+    headings: ['Mode bimbingan diganti', 'Supervision mode changed'],
     lines: ['Halo Budi,', 'Hello Budi,'],
   },
   notifyStudentLateFillGranted: {
@@ -232,6 +246,7 @@ const THESIS_ROWS: {
       m.notifyStudentGroupInvite({
         to: student.to,
         inviterName: 'Sari',
+        bimbinganMode: 'sync_luring',
         token: 'tok123',
         ...slot,
       }),
@@ -339,6 +354,24 @@ const THESIS_ROWS: {
     headings: [
       'Permintaan revisi riwayat',
       'Supervision History revision request',
+    ],
+    lines: ['Halo,', 'Hello,'],
+  },
+  notifyAdminSeatModeChanged: {
+    call: (m) =>
+      m.notifyAdminSeatModeChanged({
+        studentName: 'Budi',
+        nim: '121450001',
+        date: slot.date,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+        fromMode: 'sync_luring',
+        toMode: 'async',
+        remaining: { luring: 1, async: 0 },
+      }),
+    headings: [
+      'Mahasiswa mengganti mode bimbingan',
+      'A student switched supervision mode',
     ],
     lines: ['Halo,', 'Hello,'],
   },
@@ -666,6 +699,50 @@ describe('every mailer sends the one bilingual template', () => {
       }
     });
 
+    it('seat mode switch: name, NIM, date, time, both modes and the seats left', async () => {
+      await new ThesisNotificationMailer().notifyAdminSeatModeChanged({
+        studentName: 'Budi <b>',
+        nim: '121450001',
+        date: '2026-09-16',
+        startTime: '09:00',
+        endTime: '10:00',
+        fromMode: 'async',
+        toMode: 'sync_luring',
+        remaining: { luring: 2, async: 0 },
+      });
+      const { text, html } = sent[0];
+      for (const piece of [
+        'Budi <b>',
+        '121450001',
+        '09:00-10:00',
+        'Dari / From: Asynchronous',
+        'Ke / To: Sync Luring (In-person Sync)',
+        'Sisa kursi Sync Luring / In-person Sync seats left: 2',
+        'Sisa kursi Async / Async seats left: 0',
+        'https://app.example.test/admin-ifa/schedule?category=Bimbingan',
+      ]) {
+        expect(text).toContain(piece);
+      }
+      expect(html).toContain('Budi &lt;b&gt;');
+      expect(html).not.toContain('Budi <b>');
+    });
+
+    it('seat mode switch: an unlimited quota shows as such, not as a number', async () => {
+      await new ThesisNotificationMailer().notifyAdminSeatModeChanged({
+        studentName: 'Budi',
+        nim: '1',
+        date: '2026-09-16',
+        startTime: '09:00',
+        endTime: '10:00',
+        fromMode: 'sync_luring',
+        toMode: 'async',
+        remaining: { luring: 0, async: null },
+      });
+      expect(sent[0].text).toContain(
+        'Sisa kursi Async / Async seats left: tidak dibatasi (no limit)',
+      );
+    });
+
     it('does nothing when ADMIN_EMAIL is not set', async () => {
       delete process.env.ADMIN_EMAIL;
       await new ThesisNotificationMailer().notifyAdminNewProgress({
@@ -694,6 +771,129 @@ describe('every mailer sends the one bilingual template', () => {
       expect(sent[0].text).toContain('Hello Budi,');
     });
 
+    it('a seat mode switch tells the student both modes and the room', async () => {
+      await new ThesisNotificationMailer().notifyStudentSeatModeChanged({
+        to: 'budi@student.itera.ac.id',
+        studentName: 'Budi',
+        locale: 'en',
+        date: '2026-09-16',
+        startTime: '09:00',
+        endTime: '10:00',
+        fromMode: 'async',
+        toMode: 'sync_luring',
+        location: 'Ruang 3',
+      });
+      expect(sendMail).toHaveBeenCalledTimes(1);
+      const { text } = sent[0];
+      expect(text).toContain('Asynchronous');
+      expect(text).toContain('Sync Luring');
+      expect(text).toContain('In-person Sync');
+      expect(text).toContain('Ruang 3');
+      expect(text).toContain(
+        'https://app.example.test/dashboard-mahasiswa/jadwal',
+      );
+    });
+
+    it('an extra booking in a hybrid Async seat shows the mode and the async note, no room', async () => {
+      await new ThesisNotificationMailer().notifyStudentExtraBooking({
+        to: 'budi@student.itera.ac.id',
+        studentName: 'Budi',
+        date: '2026-09-16',
+        startTime: '09:00',
+        endTime: '10:00',
+        location: 'Ruang 3',
+        bimbinganMode: 'async',
+        until: new Date('2026-09-17T09:00:00Z'),
+      });
+      const { text } = sent[0];
+      expect(text).toContain('Asynchronous');
+      expect(text).toContain('Pastikan sudah melalui bimbingan luring');
+      expect(text).not.toContain('Ruang 3');
+    });
+
+    it('an extra booking in a hybrid Sync Luring seat shows the mode and the room', async () => {
+      await new ThesisNotificationMailer().notifyStudentExtraBooking({
+        to: 'budi@student.itera.ac.id',
+        studentName: 'Budi',
+        date: '2026-09-16',
+        startTime: '09:00',
+        endTime: '10:00',
+        location: 'Ruang 3',
+        bimbinganMode: 'sync_luring',
+        until: new Date('2026-09-17T09:00:00Z'),
+      });
+      const { text } = sent[0];
+      expect(text).toContain('In-person Sync');
+      expect(text).toContain('Ruang 3');
+      expect(text).not.toContain('Pastikan sudah melalui bimbingan luring');
+    });
+
+    it('a group invite to an Async host seat names the mode, adds the async note and leaves the room out', async () => {
+      await new ThesisNotificationMailer().notifyStudentGroupInvite({
+        to: 'budi@student.itera.ac.id',
+        inviterName: 'Sari',
+        date: '2026-09-16',
+        startTime: '09:00',
+        endTime: '10:00',
+        location: 'Ruang 3',
+        bimbinganMode: 'async',
+        token: 'tok123',
+      });
+      const { text } = sent[0];
+      expect(text).toContain('Asynchronous');
+      expect(text).toContain('Pastikan sudah melalui bimbingan luring');
+      expect(text).not.toContain('Ruang 3');
+    });
+
+    it('a group invite to a Sync Luring host seat names the mode and keeps the room', async () => {
+      await new ThesisNotificationMailer().notifyStudentGroupInvite({
+        to: 'budi@student.itera.ac.id',
+        inviterName: 'Sari',
+        date: '2026-09-16',
+        startTime: '09:00',
+        endTime: '10:00',
+        location: 'Ruang 3',
+        bimbinganMode: 'sync_luring',
+        token: 'tok123',
+      });
+      const { text } = sent[0];
+      expect(text).toContain('In-person Sync');
+      expect(text).toContain('Ruang 3');
+      expect(text).not.toContain('Pastikan sudah melalui bimbingan luring');
+    });
+
+    it('a hybrid slot shows both quotas in each language, a plain slot just one', async () => {
+      await new ThesisNotificationMailer().notifyStudentsScheduleAvailable({
+        recipients: [{ email: 'a@student.itera.ac.id', locale: 'id' }],
+        activities: [
+          {
+            title: 'Bimbingan Hybrid',
+            date: '2026-09-16',
+            startTime: '09:00',
+            endTime: '10:00',
+            location: null,
+            quota: 6,
+            asyncQuota: 4,
+          },
+          {
+            title: 'Bimbingan Biasa',
+            date: '2026-09-17',
+            startTime: '09:00',
+            endTime: '10:00',
+            location: null,
+            quota: 3,
+            asyncQuota: null,
+          },
+        ],
+      });
+      const { text } = sent[0];
+      expect(text).toContain('kuota Luring 6 · Async 4');
+      expect(text).toContain('quota 6 in person · 4 async');
+      expect(text).toContain('kuota 3');
+      expect(text).toContain('quota 3');
+      expect(text).not.toContain('Luring 3');
+    });
+
     it('batches schedule announcements for all recipients together, whatever their locale', async () => {
       await new ThesisNotificationMailer().notifyStudentsScheduleAvailable({
         recipients: [
@@ -708,6 +908,7 @@ describe('every mailer sends the one bilingual template', () => {
             endTime: '10:00',
             location: null,
             quota: 3,
+            asyncQuota: null,
           },
         ],
       });
