@@ -1,5 +1,5 @@
 "use client";
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useLayoutEffect } from "react";
 
 type SidebarContextType = {
   isExpanded: boolean;
@@ -8,6 +8,7 @@ type SidebarContextType = {
   activeItem: string | null;
   openSubmenu: string | null;
   toggleSidebar: () => void;
+  setIsExpanded: (isExpanded: boolean) => void;
   toggleMobileSidebar: () => void;
   setIsHovered: (isHovered: boolean) => void;
   setActiveItem: (item: string | null) => void;
@@ -24,15 +25,30 @@ export const useSidebar = () => {
   return context;
 };
 
-export const SidebarProvider: React.FC<{ children: React.ReactNode }> = ({
-  children,
-}) => {
+export const SidebarProvider: React.FC<{
+  children: React.ReactNode;
+  /** localStorage key that, when '1', starts the sidebar collapsed. Opt-in per mount. */
+  focusModeKey?: string;
+}> = ({ children, focusModeKey }) => {
   const [isExpanded, setIsExpanded] = useState(true);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [activeItem, setActiveItem] = useState<string | null>(null);
   const [openSubmenu, setOpenSubmenu] = useState<string | null>(null);
+
+  // Focus mode (Settings > App preferences) starts the sidebar collapsed to
+  // icons. Only providers that pass `focusModeKey` (the admin panel) opt in.
+  // Read once on mount, before paint, so there is no expanded-then-collapsed
+  // flash; the toggle in the header still works afterwards.
+  useLayoutEffect(() => {
+    if (!focusModeKey) return;
+    try {
+      if (window.localStorage.getItem(focusModeKey) === "1") setIsExpanded(false);
+    } catch {
+      // Storage blocked (private mode): keep the default expanded sidebar.
+    }
+  }, [focusModeKey]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -72,6 +88,7 @@ export const SidebarProvider: React.FC<{ children: React.ReactNode }> = ({
         activeItem,
         openSubmenu,
         toggleSidebar,
+        setIsExpanded,
         toggleMobileSidebar,
         setIsHovered,
         setActiveItem,

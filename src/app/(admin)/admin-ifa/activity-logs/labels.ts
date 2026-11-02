@@ -56,6 +56,10 @@ export const ACTION_LABELS: Record<string, string> = {
   "security.passkey_removed": msg("Hapus passkey"),
   "security.session_revoked": msg("Akhiri sesi"),
   "security.sessions_revoked": msg("Akhiri semua sesi lain"),
+  "security.step_up_failed": msg("Verifikasi ulang gagal"),
+  "security.recovery_code_used": msg("Pakai kode pemulihan"),
+  "security.recovery_codes_generated": msg("Buat kode pemulihan"),
+  "security.security_alerts_disabled": msg("Matikan email peringatan keamanan"),
   "activityLog.exported": msg("Export log"),
 };
 
