@@ -79,7 +79,14 @@ export function RichTextEditor({
       Image,
       TableKit.configure({ table: { resizable: false } }),
       CharacterCount,
-      Markdown.configure({ html: false, tightLists: true, linkify: true }),
+      // Pasting Markdown (an article drafted elsewhere) becomes formatted
+      // content instead of literal "##" and "**" text.
+      Markdown.configure({
+        html: false,
+        tightLists: true,
+        linkify: true,
+        transformPastedText: true,
+      }),
     ],
     content: value,
     editorProps: {
