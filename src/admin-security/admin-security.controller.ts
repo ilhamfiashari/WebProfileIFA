@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  Patch,
   Post,
   Put,
   Query,
@@ -19,9 +20,16 @@ import { SetMfaMethodDto } from '../user-account/dto/set-mfa-method.dto';
 import { VerifyOtpDto } from '../user-account/dto/verify-otp.dto';
 import { WebAuthnResponseDto } from '../user-account/dto/webauthn-response.dto';
 import { ActivityLogService } from '../activity-log/activity-log.service';
+import {
+  SecurityAlertService,
+  turnedOffToggles,
+} from '../security-alerts/security-alert.service';
 import { AdminActivityService } from './admin-activity.service';
 import { AdminMfaService } from './admin-mfa.service';
 import { AdminSessionsService } from './admin-sessions.service';
+import { RecoveryCodeDto } from './dto/recovery-code.dto';
+import { UpdateNotificationsDto } from './dto/update-notifications.dto';
+import { StepUpPassphraseDto } from './dto/step-up-passphrase.dto';
 import { JwtMfaGuard } from './jwt-mfa.guard';
 import { requestMeta } from './request-meta';
 
@@ -34,6 +42,7 @@ export class AdminSecurityController {
     private readonly mfa: AdminMfaService,
     private readonly activity: AdminActivityService,
     private readonly activityLog: ActivityLogService,
+    private readonly alerts: SecurityAlertService,
   ) {}
 
   // ---- overview, sessions, activity (fully signed-in admin only) ----------
@@ -44,7 +53,7 @@ export class AdminSecurityController {
   async overview(@CurrentUser() admin: AdminPrincipal) {
     const { session } = await this.sessions.findSession(admin.sid, admin.id);
     const [mfa, list, previousLogin] = await Promise.all([
-      this.mfa.getState(admin.id),
+      this.mfa.getState(admin.id, admin.sid),
       this.sessions.list(admin.id, admin.sid),
       this.activity.previousLogin(admin.id, session?.createdAt),
     ]);
@@ -123,6 +132,38 @@ export class AdminSecurityController {
     return this.activity.listRecentSuspicious(admin.id);
   }
 
+  // ---- security-alert email preferences ---------------------------------
+
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('notifications')
+  getNotifications(@CurrentUser() admin: AdminPrincipal) {
+    return this.alerts.getAdminPreferences(admin.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Patch('notifications')
+  async updateNotifications(
+    @CurrentUser() admin: AdminPrincipal,
+    @Body() dto: UpdateNotificationsDto,
+    @Req() request: Request,
+  ) {
+    const before = await this.alerts.getAdminPreferences(admin.id);
+    const after = await this.alerts.updateAdminPreferences(admin.id, dto);
+    // Switching alerts off is never silent: it is logged and mailed.
+    const off = turnedOffToggles(before, after);
+    if (off.length > 0) {
+      await this.activity.record(
+        admin.id,
+        'security_alerts_disabled',
+        requestMeta(request),
+        off.join(', '),
+      );
+    }
+    return after;
+  }
+
   // ---- MFA prompt endpoints: also usable while the login is still pending --
 
   @UseGuards(JwtMfaGuard)
@@ -194,6 +235,22 @@ export class AdminSecurityController {
     );
   }
 
+  @UseGuards(JwtMfaGuard)
+  @Throttle({ default: { limit: 20, ttl: 5 * 60_000 } })
+  @Post('mfa/recovery/verify')
+  verifyRecoveryCode(
+    @CurrentUser() admin: AdminPrincipal,
+    @Body() dto: RecoveryCodeDto,
+    @Req() request: Request,
+  ) {
+    return this.mfa.verifyRecoveryCode(
+      admin.sid,
+      admin.id,
+      dto.code,
+      requestMeta(request),
+    );
+  }
+
   /** Logout works for a pending login too, so an abandoned prompt can be ended. */
   @UseGuards(JwtMfaGuard)
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
@@ -212,6 +269,23 @@ export class AdminSecurityController {
   }
 
   // ---- MFA management (fully signed-in admin only) ------------------------
+
+  /** The password half of the step-up that MFA changes require. */
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 5 * 60_000 } })
+  @Post('step-up/passphrase')
+  stepUpPassphrase(
+    @CurrentUser() admin: AdminPrincipal,
+    @Body() dto: StepUpPassphraseDto,
+    @Req() request: Request,
+  ) {
+    return this.mfa.verifyPassphraseStepUp(
+      admin.sid,
+      admin.id,
+      dto.passphrase,
+      requestMeta(request),
+    );
+  }
 
   @UseGuards(JwtAuthGuard)
   @Throttle({ default: { limit: 10, ttl: 5 * 60_000 } })
@@ -282,6 +356,20 @@ export class AdminSecurityController {
   @Delete('mfa/totp')
   totpReset(@CurrentUser() admin: AdminPrincipal, @Req() request: Request) {
     return this.mfa.totpReset(admin.sid, admin.id, requestMeta(request));
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('mfa/recovery-codes/regenerate')
+  regenerateRecoveryCodes(
+    @CurrentUser() admin: AdminPrincipal,
+    @Req() request: Request,
+  ) {
+    return this.mfa.regenerateRecoveryCodes(
+      admin.sid,
+      admin.id,
+      requestMeta(request),
+    );
   }
 
   @UseGuards(JwtAuthGuard)

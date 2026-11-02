@@ -8,6 +8,8 @@ import {
 } from '../common/geo-lookup';
 import { flagLoginAnomalies } from '../common/login-anomaly';
 import { computeLoginRiskLevel } from '../common/login-risk';
+import { SecurityAlertService } from '../security-alerts/security-alert.service';
+import { settleWithin } from '../security-alerts/settle-within';
 import { describeUserAgent } from './user-agent';
 import {
   USER_EVENT_RETENTION_MS,
@@ -17,6 +19,9 @@ import {
 
 /** How far back a login is still worth surfacing as a "suspicious login" notification. */
 const SUSPICIOUS_LOGIN_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+
+/** How long a new-login alert waits for the geo lookup before going out without a location. */
+const LOCATION_WAIT_MS = 5000;
 
 /**
  * "Riwayat Keamanan" on the student dashboard — mirrors AdminActivityService,
@@ -29,7 +34,10 @@ const SUSPICIOUS_LOGIN_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 export class UserActivityService {
   private readonly logger = new Logger(UserActivityService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private alerts: SecurityAlertService,
+  ) {}
 
   /** Best-effort: an audit write must never break the action it describes. */
   async record(
@@ -48,7 +56,14 @@ export class UserActivityService {
           detail: detail?.slice(0, 200) || null,
         },
       });
-      if (type === 'login_success') this.enrichWithLocation(event.id, meta.ipAddress);
+      const owner = { kind: 'user' as const, email };
+      // Alerts are fire-and-forget: they never delay or fail the action
+      // (both alert entry points swallow their own errors).
+      if (type === 'login_success') {
+        this.alertAfterLocation(owner, event.id, meta.ipAddress);
+      } else {
+        void this.alerts.onEvent(owner, event).catch(() => undefined);
+      }
     } catch (error) {
       this.logger.warn(
         `Could not record user security event "${type}" for an account: ${(error as Error).message}`,
@@ -61,10 +76,13 @@ export class UserActivityService {
    * the already-written row. Never awaited by `record()` — a slow or flaky
    * geo-IP lookup must never delay the login it's describing.
    */
-  private enrichWithLocation(eventId: string, rawIp?: string): void {
+  private enrichWithLocation(
+    eventId: string,
+    rawIp?: string,
+  ): Promise<unknown> | null {
     const ip = normalizeIp(rawIp);
-    if (!ip || !isPublicIp(ip)) return;
-    void fetchGeoLocation(ip, this.logger)
+    if (!ip || !isPublicIp(ip)) return null;
+    return fetchGeoLocation(ip, this.logger)
       .then((location) => {
         if (!location.city && !location.country) return;
         return this.prisma.userSecurityEvent.update({
@@ -80,6 +98,22 @@ export class UserActivityService {
       .catch(() => {
         // Best-effort enrichment — the event row already exists without it.
       });
+  }
+
+  /**
+   * Once the location has settled (found, not found, or a 5 s timeout) the
+   * new-login rule can judge the login. Private addresses have no lookup, so
+   * those go straight through. Never awaited by `record()`.
+   */
+  private alertAfterLocation(
+    owner: { kind: 'user'; email: string },
+    eventId: string,
+    rawIp?: string,
+  ): void {
+    const located = this.enrichWithLocation(eventId, rawIp);
+    void (located ? settleWithin(located, LOCATION_WAIT_MS) : Promise.resolve())
+      .then(() => this.alerts.onLoginLocated(owner, eventId))
+      .catch(() => undefined);
   }
 
   /**

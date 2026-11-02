@@ -1,0 +1,97 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { buildCalendar, type IcsEvent } from '../common/ics';
+import { PrismaService } from '../prisma/prisma.service';
+import { BIMBINGAN_MODE_LABEL } from '../thesis-students/student-email-copy';
+import { dateKey, expandOccurrences } from './schedule-activities.service';
+
+const CALENDAR_NAME = 'Jadwal Ilham Firman Ashari';
+const ALARM_MINUTES = 30;
+// Defence against a misconfigured recurrenceWeeks (the DTO caps it at 52, so
+// real data never gets near this).
+const MAX_OCCURRENCES = 5000;
+// expandOccurrences() filters to a [from, to) window; the export wants all of it.
+const ALL_FROM = new Date(0);
+const ALL_TO = new Date('9999-12-31T00:00:00.000Z');
+
+@Injectable()
+export class ScheduleCalendarService {
+  private readonly logger = new Logger(ScheduleCalendarService.name);
+  // An instance field only so a spec can lower it.
+  private maxOccurrences = MAX_OCCURRENCES;
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** The admin's published schedule as an iCalendar document, for importing
+   * into Google Calendar / Outlook / Apple Calendar. */
+  async exportAdminCalendar(): Promise<string> {
+    const activities = await this.prisma.scheduleActivity.findMany({
+      where: { published: true },
+      orderBy: [{ order: 'asc' }, { startTime: 'asc' }],
+      include: {
+        exceptions: true,
+        bookings: { include: { thesisStudent: true } },
+      },
+    });
+
+    const events: IcsEvent[] = [];
+    let truncated = false;
+
+    for (const activity of activities) {
+      // Never let a bad recurrenceWeeks spin the expansion loop either.
+      const budget = this.maxOccurrences - events.length;
+      const occurrences = expandOccurrences(
+        {
+          ...activity,
+          recurrenceWeeks: Math.min(activity.recurrenceWeeks, budget + 1),
+        },
+        ALL_FROM,
+        ALL_TO,
+      );
+
+      const studentsByDate = new Map<string, string[]>();
+      for (const booking of activity.bookings) {
+        // noShowAt also covers cancelledAt (set together by the dosen).
+        if (booking.noShowAt || booking.cancelledAt) continue;
+        const key = dateKey(booking.date);
+        const label = `${booking.thesisStudent.nim} – ${booking.thesisStudent.name ?? '-'}`;
+        studentsByDate.set(key, [...(studentsByDate.get(key) ?? []), label]);
+      }
+
+      for (const occurrence of occurrences) {
+        if (events.length >= this.maxOccurrences) {
+          truncated = true;
+          break;
+        }
+        const day = occurrence.start.slice(0, 10);
+        const descriptionLines = [occurrence.category];
+        const modeLabel = occurrence.bimbinganMode
+          ? BIMBINGAN_MODE_LABEL[occurrence.bimbinganMode]?.id
+          : undefined;
+        if (modeLabel) descriptionLines.push(`Mode: ${modeLabel}`);
+        if (occurrence.category === 'Bimbingan') {
+          descriptionLines.push(...(studentsByDate.get(day) ?? []));
+        }
+
+        events.push({
+          uid: `${activity.id}-${day.replace(/-/g, '')}@ilhamfirmanashari.my.id`,
+          start: new Date(occurrence.start),
+          end: new Date(occurrence.end),
+          summary: occurrence.className
+            ? `${occurrence.title} — ${occurrence.className}`
+            : occurrence.title,
+          location: occurrence.location ?? undefined,
+          description: descriptionLines.join('\n'),
+          alarmMinutes: ALARM_MINUTES,
+        });
+      }
+      if (truncated) break;
+    }
+
+    if (truncated) {
+      this.logger.warn(
+        `Calendar export stopped at ${this.maxOccurrences} occurrences; check for a misconfigured recurrenceWeeks.`,
+      );
+    }
+    return buildCalendar(events, CALENDAR_NAME);
+  }
+}

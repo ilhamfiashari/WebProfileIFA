@@ -1,24 +1,17 @@
 import { Injectable, Logger } from '@nestjs/common';
 import nodemailer from 'nodemailer';
-import { emailHtml } from '../common/email-layout';
-import { LOCALES, normalizeLocale } from '../common/i18n';
+import type { EmailCategory } from '../common/email-layout';
+import type { Locale } from '../common/i18n';
+import { adminEmailCopy } from './admin-email-copy';
 import { studentEmailCopy } from './student-email-copy';
-import { type EmailSpec, renderEmail } from './student-email';
+import { type EmailSpec, renderBilingualEmail } from './student-email';
 
-// Names, progress notes, and dosen notes are all free text a student or
-// admin controls (see CreateThesisStudentDto / UpdateMyThesisProfileDto /
-// CreateThesisProgressDto), interpolated straight into these HTML emails —
-// without this, an HTML/script payload in one of those fields would render
-// in the recipient's mail client (most commonly the admin's own inbox, via
-// notifyAdminNewProgress). The plain-text `text:` bodies need no escaping;
-// only ever call this for values that land inside `html:`.
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+/** The same email built in both languages: one email carries the Indonesian text with its English twin beneath it. */
+function bilingual(build: (locale: Locale) => EmailSpec): {
+  id: EmailSpec;
+  en: EmailSpec;
+} {
+  return { id: build('id'), en: build('en') };
 }
 
 function requiredEnvironment(name: string): string {
@@ -71,17 +64,21 @@ export class ThesisNotificationMailer {
   }
 
   /**
-   * Renders and sends one student-facing email. Like every notification here it
-   * never throws: a flaky SMTP server must not block a review or a booking.
+   * Renders and sends one email: Indonesian first, its English twin beneath, in the shared template. Like every notification
+   * here it never throws: a flaky SMTP server must not block a review or a booking. `ThesisStudent.locale` no longer picks
+   * the language of an email, so the `locale` parameters of the `notify*` methods are accepted but unused.
    */
   private async sendStudentEmail(
     recipients: { to: string } | { bcc: string[] },
-    spec: EmailSpec,
+    email: { category: EmailCategory; pair: { id: EmailSpec; en: EmailSpec } },
     failureLabel: string,
   ): Promise<boolean> {
     try {
       const from = requiredEnvironment('SMTP_FROM');
-      const { subject, text, html } = renderEmail(spec);
+      const { subject, text, html } = renderBilingualEmail({
+        category: email.category,
+        ...email.pair,
+      });
       await this.transporter().sendMail({
         from,
         // BCC batches keep students from seeing each other's addresses; the
@@ -102,6 +99,20 @@ export class ThesisNotificationMailer {
     }
   }
 
+  /** The same for the notifications to the admin: nothing is sent when ADMIN_EMAIL is not set. */
+  private async sendAdminEmail(
+    pair: { id: EmailSpec; en: EmailSpec },
+    failureLabel: string,
+  ): Promise<void> {
+    const to = process.env.ADMIN_EMAIL?.trim();
+    if (!to) return;
+    await this.sendStudentEmail(
+      { to },
+      { category: 'admin', pair },
+      failureLabel,
+    );
+  }
+
   async notifyStudentPerwalianDecision(params: {
     to: string;
     nim: string;
@@ -111,12 +122,17 @@ export class ThesisNotificationMailer {
   }): Promise<void> {
     await this.sendStudentEmail(
       { to: params.to },
-      studentEmailCopy.perwalianDecision(normalizeLocale(params.locale), {
-        nim: params.nim,
-        approved: params.approved,
-        reason: params.reason,
-        url: dashboardUrl('/perwalian-mhs-ifa'),
-      }),
+      {
+        category: 'perwalian',
+        pair: bilingual((locale) =>
+          studentEmailCopy.perwalianDecision(locale, {
+            nim: params.nim,
+            approved: params.approved,
+            reason: params.reason,
+            url: dashboardUrl('/perwalian-mhs-ifa'),
+          }),
+        ),
+      },
       'perwalian decision',
     );
   }
@@ -127,37 +143,10 @@ export class ThesisNotificationMailer {
     angkatan: number;
     sks: number | null;
   }): Promise<void> {
-    const to = process.env.ADMIN_EMAIL?.trim();
-    if (!to) return;
-    try {
-      const from = requiredEnvironment('SMTP_FROM');
-      await this.transporter().sendMail({
-        from,
-        to,
-        subject: `Pengajuan mahasiswa wali baru: ${params.nim}`,
-        text: [
-          `${params.email} (NIM ${params.nim}) mengajukan diri sebagai mahasiswa wali.`,
-          '',
-          `Angkatan: ${params.angkatan}`,
-          `SKS: ${params.sks ?? 'belum diisi'}`,
-          '',
-          'Buka panel admin (menu Perwalian) untuk menyetujui atau menolak.',
-        ].join('\n'),
-        html: emailHtml({
-          heading: `Pengajuan mahasiswa wali baru`,
-          body: `            <p><strong>${escapeHtml(params.email)}</strong> (NIM ${escapeHtml(params.nim)}) mengajukan diri sebagai mahasiswa wali.</p>
-            <p style="margin:4px 0"><strong>Angkatan:</strong> ${params.angkatan}</p>
-            <p style="margin:4px 0"><strong>SKS:</strong> ${params.sks ?? 'belum diisi'}</p>
-            <p>Buka panel admin (menu Perwalian) untuk menyetujui atau menolak.</p>
-          
-          `,
-        }),
-      });
-    } catch (error) {
-      this.logger.warn(
-        `Failed to send perwalian request notification: ${(error as Error).message}`,
-      );
-    }
+    await this.sendAdminEmail(
+      bilingual((locale) => adminEmailCopy.perwalianRequest(locale, params)),
+      'perwalian request notification',
+    );
   }
 
   async notifyStudentRevisionDecided(params: {
@@ -170,13 +159,18 @@ export class ThesisNotificationMailer {
   }): Promise<void> {
     await this.sendStudentEmail(
       { to: params.to },
-      studentEmailCopy.revisionDecided(normalizeLocale(params.locale), {
-        name: params.studentName,
-        date: params.date,
-        approved: params.approved,
-        dosenNotes: params.dosenNotes,
-        url: dashboardUrl(),
-      }),
+      {
+        category: 'bimbingan',
+        pair: bilingual((locale) =>
+          studentEmailCopy.revisionDecided(locale, {
+            name: params.studentName,
+            date: params.date,
+            approved: params.approved,
+            dosenNotes: params.dosenNotes,
+            url: dashboardUrl(),
+          }),
+        ),
+      },
       'revision decision',
     );
   }
@@ -192,19 +186,22 @@ export class ThesisNotificationMailer {
   }): Promise<boolean> {
     return this.sendStudentEmail(
       { to: params.to },
-      studentEmailCopy.announcement(normalizeLocale(params.locale), {
-        name: params.studentName,
-        title: params.title,
-        body: params.body,
-        urgent: params.urgent,
-        url: dashboardUrl(),
-      }),
+      {
+        category: 'announcement',
+        pair: bilingual((locale) =>
+          studentEmailCopy.announcement(locale, {
+            name: params.studentName,
+            title: params.title,
+            body: params.body,
+            urgent: params.urgent,
+            url: dashboardUrl(),
+          }),
+        ),
+      },
       'announcement',
     );
   }
 
-  /** Recipients may prefer different languages, so each language gets its own
-   * BCC batches (small, to stay under common SMTP recipient limits). */
   async notifyStudentsScheduleAvailable(params: {
     recipients: { email: string; locale?: string | null }[];
     activities: {
@@ -219,21 +216,23 @@ export class ThesisNotificationMailer {
     if (params.recipients.length === 0 || params.activities.length === 0)
       return;
     const url = dashboardUrl('/dashboard-mahasiswa/jadwal');
-    for (const locale of LOCALES) {
-      const emails = params.recipients
-        .filter((recipient) => normalizeLocale(recipient.locale) === locale)
-        .map((recipient) => recipient.email);
-      const spec = studentEmailCopy.scheduleAvailable(locale, {
-        activities: params.activities,
-        url,
-      });
-      for (let index = 0; index < emails.length; index += 25) {
-        await this.sendStudentEmail(
-          { bcc: emails.slice(index, index + 25) },
-          spec,
-          'schedule-availability notification',
-        );
-      }
+    const email = {
+      category: 'bimbingan' as const,
+      pair: bilingual((locale) =>
+        studentEmailCopy.scheduleAvailable(locale, {
+          activities: params.activities,
+          url,
+        }),
+      ),
+    };
+    // One email for everyone (each language is in it); small BCC batches stay under common SMTP recipient limits.
+    const emails = params.recipients.map((recipient) => recipient.email);
+    for (let index = 0; index < emails.length; index += 25) {
+      await this.sendStudentEmail(
+        { bcc: emails.slice(index, index + 25) },
+        email,
+        'schedule-availability notification',
+      );
     }
   }
 
@@ -247,13 +246,18 @@ export class ThesisNotificationMailer {
   }): Promise<void> {
     await this.sendStudentEmail(
       { to: params.to },
-      studentEmailCopy.reviewed(normalizeLocale(params.locale), {
-        name: params.studentName,
-        date: params.date,
-        status: params.status,
-        dosenNotes: params.dosenNotes,
-        url: dashboardUrl(),
-      }),
+      {
+        category: 'bimbingan',
+        pair: bilingual((locale) =>
+          studentEmailCopy.reviewed(locale, {
+            name: params.studentName,
+            date: params.date,
+            status: params.status,
+            dosenNotes: params.dosenNotes,
+            url: dashboardUrl(),
+          }),
+        ),
+      },
       'review notification',
     );
   }
@@ -266,11 +270,16 @@ export class ThesisNotificationMailer {
   }): Promise<void> {
     await this.sendStudentEmail(
       { to: params.to },
-      studentEmailCopy.noActivity(normalizeLocale(params.locale), {
-        name: params.studentName,
-        weeks: params.weeksSinceImport,
-        url: dashboardUrl('/dashboard-mahasiswa/jadwal'),
-      }),
+      {
+        category: 'bimbingan',
+        pair: bilingual((locale) =>
+          studentEmailCopy.noActivity(locale, {
+            name: params.studentName,
+            weeks: params.weeksSinceImport,
+            url: dashboardUrl('/dashboard-mahasiswa/jadwal'),
+          }),
+        ),
+      },
       'no-activity reminder',
     );
   }
@@ -288,15 +297,20 @@ export class ThesisNotificationMailer {
   }): Promise<void> {
     await this.sendStudentEmail(
       { to: params.to },
-      studentEmailCopy.fillReminder(normalizeLocale(params.locale), {
-        name: params.studentName,
-        date: params.date,
-        start: params.startTime,
-        end: params.endTime,
-        location: params.location,
-        bimbinganMode: params.bimbinganMode,
-        url: dashboardUrl('/dashboard-mahasiswa/riwayat'),
-      }),
+      {
+        category: 'bimbingan',
+        pair: bilingual((locale) =>
+          studentEmailCopy.fillReminder(locale, {
+            name: params.studentName,
+            date: params.date,
+            start: params.startTime,
+            end: params.endTime,
+            location: params.location,
+            bimbinganMode: params.bimbinganMode,
+            url: dashboardUrl('/dashboard-mahasiswa/riwayat'),
+          }),
+        ),
+      },
       'fill-riwayat reminder',
     );
   }
@@ -317,16 +331,21 @@ export class ThesisNotificationMailer {
   }): Promise<void> {
     await this.sendStudentEmail(
       { to: params.to },
-      studentEmailCopy.sessionReminder(normalizeLocale(params.locale), {
-        name: params.studentName,
-        date: params.date,
-        start: params.startTime,
-        end: params.endTime,
-        location: params.location,
-        bimbinganMode: params.bimbinganMode,
-        nextChapter: params.nextChapter,
-        url: dashboardUrl('/dashboard-mahasiswa/jadwal'),
-      }),
+      {
+        category: 'bimbingan',
+        pair: bilingual((locale) =>
+          studentEmailCopy.sessionReminder(locale, {
+            name: params.studentName,
+            date: params.date,
+            start: params.startTime,
+            end: params.endTime,
+            location: params.location,
+            bimbinganMode: params.bimbinganMode,
+            nextChapter: params.nextChapter,
+            url: dashboardUrl('/dashboard-mahasiswa/jadwal'),
+          }),
+        ),
+      },
       'session reminder',
     );
   }
@@ -346,14 +365,19 @@ export class ThesisNotificationMailer {
   }): Promise<void> {
     await this.sendStudentEmail(
       { to: params.to },
-      studentEmailCopy.bookingCancelled(normalizeLocale(params.locale), {
-        name: params.studentName,
-        date: params.date,
-        start: params.startTime,
-        end: params.endTime,
-        location: params.location,
-        url: dashboardUrl('/dashboard-mahasiswa/jadwal'),
-      }),
+      {
+        category: 'bimbingan',
+        pair: bilingual((locale) =>
+          studentEmailCopy.bookingCancelled(locale, {
+            name: params.studentName,
+            date: params.date,
+            start: params.startTime,
+            end: params.endTime,
+            location: params.location,
+            url: dashboardUrl('/dashboard-mahasiswa/jadwal'),
+          }),
+        ),
+      },
       'booking-cancelled notification',
     );
   }
@@ -372,15 +396,20 @@ export class ThesisNotificationMailer {
   }): Promise<void> {
     await this.sendStudentEmail(
       { to: params.to },
-      studentEmailCopy.extraBooking(normalizeLocale(params.locale), {
-        name: params.studentName,
-        date: params.date,
-        start: params.startTime,
-        end: params.endTime,
-        location: params.location,
-        until: params.until,
-        url: dashboardUrl('/dashboard-mahasiswa/riwayat'),
-      }),
+      {
+        category: 'bimbingan',
+        pair: bilingual((locale) =>
+          studentEmailCopy.extraBooking(locale, {
+            name: params.studentName,
+            date: params.date,
+            start: params.startTime,
+            end: params.endTime,
+            location: params.location,
+            until: params.until,
+            url: dashboardUrl('/dashboard-mahasiswa/riwayat'),
+          }),
+        ),
+      },
       'extra-booking notification',
     );
   }
@@ -397,15 +426,20 @@ export class ThesisNotificationMailer {
   }): Promise<void> {
     await this.sendStudentEmail(
       { to: params.to },
-      studentEmailCopy.lateFillGranted(normalizeLocale(params.locale), {
-        name: params.studentName,
-        date: params.date,
-        start: params.startTime,
-        end: params.endTime,
-        until: params.until,
-        note: params.note,
-        url: dashboardUrl('/dashboard-mahasiswa/riwayat'),
-      }),
+      {
+        category: 'bimbingan',
+        pair: bilingual((locale) =>
+          studentEmailCopy.lateFillGranted(locale, {
+            name: params.studentName,
+            date: params.date,
+            start: params.startTime,
+            end: params.endTime,
+            until: params.until,
+            note: params.note,
+            url: dashboardUrl('/dashboard-mahasiswa/riwayat'),
+          }),
+        ),
+      },
       'late-fill notification',
     );
   }
@@ -417,10 +451,15 @@ export class ThesisNotificationMailer {
   }): Promise<void> {
     await this.sendStudentEmail(
       { to: params.to },
-      studentEmailCopy.requestApproved(normalizeLocale(params.locale), {
-        name: params.studentName,
-        url: dashboardUrl(),
-      }),
+      {
+        category: 'bimbingan',
+        pair: bilingual((locale) =>
+          studentEmailCopy.requestApproved(locale, {
+            name: params.studentName,
+            url: dashboardUrl(),
+          }),
+        ),
+      },
       'request-approved notification',
     );
   }
@@ -443,19 +482,24 @@ export class ThesisNotificationMailer {
   }): Promise<void> {
     await this.sendStudentEmail(
       { to: params.to },
-      studentEmailCopy.groupInviteReceived(normalizeLocale(params.locale), {
-        inviterName: params.inviterName,
-        date: params.date,
-        startTime: params.startTime,
-        endTime: params.endTime,
-        location: params.location,
-        acceptUrl: dashboardUrl(
-          `/undangan-bimbingan/${params.token}?action=accept`,
+      {
+        category: 'bimbingan',
+        pair: bilingual((locale) =>
+          studentEmailCopy.groupInviteReceived(locale, {
+            inviterName: params.inviterName,
+            date: params.date,
+            startTime: params.startTime,
+            endTime: params.endTime,
+            location: params.location,
+            acceptUrl: dashboardUrl(
+              `/undangan-bimbingan/${params.token}?action=accept`,
+            ),
+            declineUrl: dashboardUrl(
+              `/undangan-bimbingan/${params.token}?action=decline`,
+            ),
+          }),
         ),
-        declineUrl: dashboardUrl(
-          `/undangan-bimbingan/${params.token}?action=decline`,
-        ),
-      }),
+      },
       'group invite',
     );
   }
@@ -470,12 +514,17 @@ export class ThesisNotificationMailer {
   }): Promise<void> {
     await this.sendStudentEmail(
       { to: params.to },
-      studentEmailCopy.groupInviteResponded(normalizeLocale(params.locale), {
-        teammateName: params.teammateName,
-        accepted: params.accepted,
-        date: params.date,
-        url: dashboardUrl('/dashboard-mahasiswa/jadwal'),
-      }),
+      {
+        category: 'bimbingan',
+        pair: bilingual((locale) =>
+          studentEmailCopy.groupInviteResponded(locale, {
+            teammateName: params.teammateName,
+            accepted: params.accepted,
+            date: params.date,
+            url: dashboardUrl('/dashboard-mahasiswa/jadwal'),
+          }),
+        ),
+      },
       'group invite response',
     );
   }
@@ -488,10 +537,15 @@ export class ThesisNotificationMailer {
   }): Promise<void> {
     await this.sendStudentEmail(
       { to: params.to },
-      studentEmailCopy.requestRejected(normalizeLocale(params.locale), {
-        name: params.studentName,
-        reason: params.reason,
-      }),
+      {
+        category: 'bimbingan',
+        pair: bilingual((locale) =>
+          studentEmailCopy.requestRejected(locale, {
+            name: params.studentName,
+            reason: params.reason,
+          }),
+        ),
+      },
       'request-rejected notification',
     );
   }
@@ -505,12 +559,17 @@ export class ThesisNotificationMailer {
   }): Promise<void> {
     await this.sendStudentEmail(
       { to: params.to },
-      studentEmailCopy.plagiarismReviewed(normalizeLocale(params.locale), {
-        name: params.studentName,
-        status: params.status,
-        dosenNotes: params.dosenNotes,
-        url: dashboardUrl('/dashboard-mahasiswa/plagiarisme'),
-      }),
+      {
+        category: 'bimbingan',
+        pair: bilingual((locale) =>
+          studentEmailCopy.plagiarismReviewed(locale, {
+            name: params.studentName,
+            status: params.status,
+            dosenNotes: params.dosenNotes,
+            url: dashboardUrl('/dashboard-mahasiswa/plagiarisme'),
+          }),
+        ),
+      },
       'plagiarism-reviewed notification',
     );
   }
@@ -525,15 +584,20 @@ export class ThesisNotificationMailer {
   }): Promise<void> {
     await this.sendStudentEmail(
       { to: params.to },
-      studentEmailCopy.approvalLetterReviewed(normalizeLocale(params.locale), {
-        name: params.studentName,
-        type: params.type,
-        status: params.status,
-        reviewNote: params.reviewNote,
-        url: dashboardUrl(
-          `/dashboard-mahasiswa/logbook/persetujuan/${params.type}`,
+      {
+        category: 'bimbingan',
+        pair: bilingual((locale) =>
+          studentEmailCopy.approvalLetterReviewed(locale, {
+            name: params.studentName,
+            type: params.type,
+            status: params.status,
+            reviewNote: params.reviewNote,
+            url: dashboardUrl(
+              `/dashboard-mahasiswa/logbook/persetujuan/${params.type}`,
+            ),
+          }),
         ),
-      }),
+      },
       'approval-letter-reviewed notification',
     );
   }
@@ -544,48 +608,15 @@ export class ThesisNotificationMailer {
     type: 'proposal' | 'sidang';
     submissionNote: string | null;
   }): Promise<void> {
-    const to = process.env.ADMIN_EMAIL?.trim();
-    if (!to) return;
-    const letterName =
-      params.type === 'proposal'
-        ? 'surat persetujuan seminar proposal'
-        : 'surat persetujuan sidang akhir';
-    try {
-      const from = requiredEnvironment('SMTP_FROM');
-      const url = dashboardUrl('/admin-ifa/bimbingan/persetujuan');
-      await this.transporter().sendMail({
-        from,
-        to,
-        subject: `Pengajuan ${letterName} baru: ${params.name}`,
-        text: [
-          `${params.name} (${params.nim}) mengajukan ${letterName}.`,
-          '',
-          params.submissionNote
-            ? `Catatan mahasiswa: ${params.submissionNote}`
-            : '',
-          'Buka panel admin untuk meninjau dan memvalidasi.',
-          url ? url : '',
-        ]
-          .filter(Boolean)
-          .join('\n'),
-        html: emailHtml({
-          heading: `Pengajuan ${letterName} baru`,
-          body: `            <p><strong>${escapeHtml(params.name)}</strong> (${escapeHtml(params.nim)}) mengajukan ${letterName}.</p>
-            ${params.submissionNote ? `<p style="margin:4px 0"><strong>Catatan mahasiswa:</strong> ${escapeHtml(params.submissionNote)}</p>` : ''}
-            ${
-              url
-                ? `<p style="margin:24px 0"><a href="${url}" style="display:inline-block;background:#101828;color:#ffffff;padding:12px 22px;border-radius:10px;font-weight:600;text-decoration:none">Tinjau Pengajuan</a></p>`
-                : ''
-            }
-          
-          `,
+    await this.sendAdminEmail(
+      bilingual((locale) =>
+        adminEmailCopy.newApprovalLetter(locale, {
+          ...params,
+          url: dashboardUrl('/admin-ifa/bimbingan/persetujuan'),
         }),
-      });
-    } catch (error) {
-      this.logger.warn(
-        `Failed to send new-approval-letter notification: ${(error as Error).message}`,
-      );
-    }
+      ),
+      'new-approval-letter notification',
+    );
   }
 
   async notifyAdminNewProgress(params: {
@@ -594,39 +625,10 @@ export class ThesisNotificationMailer {
     date: string;
     notes: string | null;
   }): Promise<void> {
-    const to = process.env.ADMIN_EMAIL?.trim();
-    if (!to) return;
-    try {
-      const from = requiredEnvironment('SMTP_FROM');
-      await this.transporter().sendMail({
-        from,
-        to,
-        subject: `Riwayat bimbingan baru dari ${params.studentName}`,
-        text: [
-          `${params.studentName} (${params.nim}) baru saja mencatat progress bimbingan.`,
-          '',
-          `Tanggal: ${params.date}`,
-          params.notes ? `Catatan mahasiswa: ${params.notes}` : '',
-          '',
-          'Buka panel admin untuk meninjau dan memberi catatan.',
-        ]
-          .filter(Boolean)
-          .join('\n'),
-        html: emailHtml({
-          heading: `Riwayat bimbingan baru`,
-          body: `            <p><strong>${escapeHtml(params.studentName)}</strong> (${params.nim}) baru saja mencatat progress bimbingan.</p>
-            <p style="margin:4px 0"><strong>Tanggal:</strong> ${params.date}</p>
-            ${params.notes ? `<p style="margin:4px 0"><strong>Catatan mahasiswa:</strong> ${escapeHtml(params.notes)}</p>` : ''}
-            <p>Buka panel admin untuk meninjau dan memberi catatan.</p>
-          
-          `,
-        }),
-      });
-    } catch (error) {
-      this.logger.warn(
-        `Failed to send new-progress notification: ${(error as Error).message}`,
-      );
-    }
+    await this.sendAdminEmail(
+      bilingual((locale) => adminEmailCopy.newProgress(locale, params)),
+      'new-progress notification',
+    );
   }
 
   /** Daily sweep reminder: riwayat entries the student filled in more than
@@ -642,61 +644,15 @@ export class ThesisNotificationMailer {
     }[];
   }): Promise<void> {
     if (params.entries.length === 0) return;
-    const to = process.env.ADMIN_EMAIL?.trim();
-    if (!to) return;
-    try {
-      const from = requiredEnvironment('SMTP_FROM');
-      const url = dashboardUrl('/admin-ifa/bimbingan/aktivitas');
-      const list = params.entries.map(
-        (entry) =>
-          `- ${entry.studentName} (${entry.nim}), tanggal ${entry.date}${
-            entry.notes ? ` — "${entry.notes}"` : ''
-          }`,
-      );
-      const listHtml = params.entries
-        .map(
-          (entry) =>
-            `<li><strong>${escapeHtml(entry.studentName)}</strong> (${escapeHtml(entry.nim)}), tanggal ${escapeHtml(entry.date)}${
-              entry.notes ? ` — &ldquo;${escapeHtml(entry.notes)}&rdquo;` : ''
-            }</li>`,
-        )
-        .join('');
-      await this.transporter().sendMail({
-        from,
-        to,
-        subject: `${params.entries.length} riwayat bimbingan menunggu catatan lebih dari 24 jam`,
-        text: [
-          'Riwayat bimbingan berikut sudah diisi mahasiswa lebih dari 24 jam lalu dan belum diberi catatan:',
-          '',
-          ...list,
-          '',
-          'Buka panel admin untuk meninjau dan memberi catatan.',
-          url ? url : '',
-        ]
-          .filter(Boolean)
-          .join('\n'),
-        html: emailHtml({
-          heading: `Riwayat bimbingan menunggu catatan`,
-          body: `            <p>Riwayat bimbingan berikut sudah diisi mahasiswa lebih dari 24 jam lalu dan belum diberi catatan:</p>
-            <ul>${listHtml}</ul>
-            ${
-              url
-                ? `<p style="margin:24px 0">
-                    <a href="${url}" style="display:inline-block;background:#101828;color:#ffffff;padding:12px 22px;border-radius:10px;font-weight:600;text-decoration:none">
-                      Tinjau di Panel Admin
-                    </a>
-                  </p>`
-                : ''
-            }
-          
-          `,
+    await this.sendAdminEmail(
+      bilingual((locale) =>
+        adminEmailCopy.progressPendingReview(locale, {
+          entries: params.entries,
+          url: dashboardUrl('/admin-ifa/bimbingan/aktivitas'),
         }),
-      });
-    } catch (error) {
-      this.logger.warn(
-        `Failed to send progress-pending-review reminder: ${(error as Error).message}`,
-      );
-    }
+      ),
+      'progress-pending-review reminder',
+    );
   }
 
   async notifyAdminRevisionRequest(params: {
@@ -705,93 +661,25 @@ export class ThesisNotificationMailer {
     date: string;
     reason: string;
   }): Promise<void> {
-    const to = process.env.ADMIN_EMAIL?.trim();
-    if (!to) return;
-    try {
-      const from = requiredEnvironment('SMTP_FROM');
-      await this.transporter().sendMail({
-        from,
-        to,
-        subject: `Permintaan revisi riwayat dari ${params.studentName}`,
-        text: [
-          `${params.studentName} (${params.nim}) meminta revisi untuk riwayat bimbingan tanggal ${params.date}.`,
-          '',
-          `Alasan: ${params.reason}`,
-          '',
-          'Buka panel admin untuk menyetujui atau menolak.',
-        ].join('\n'),
-        html: emailHtml({
-          heading: `Permintaan revisi riwayat`,
-          body: `            <p><strong>${escapeHtml(params.studentName)}</strong> (${escapeHtml(params.nim)}) meminta revisi untuk riwayat bimbingan tanggal <strong>${escapeHtml(params.date)}</strong>.</p>
-            <p style="margin:4px 0"><strong>Alasan:</strong> ${escapeHtml(params.reason)}</p>
-            <p>Buka panel admin untuk menyetujui atau menolak.</p>
-          
-          `,
-        }),
-      });
-    } catch (error) {
-      this.logger.warn(
-        `Failed to send revision-request notification: ${(error as Error).message}`,
-      );
-    }
+    await this.sendAdminEmail(
+      bilingual((locale) => adminEmailCopy.revisionRequest(locale, params)),
+      'revision-request notification',
+    );
   }
 
   async notifyAdminMissingQuota(params: {
     date: string;
     activities: { title: string; startTime: string; endTime: string }[];
   }): Promise<void> {
-    const to = process.env.ADMIN_EMAIL?.trim();
-    if (!to) return;
-    try {
-      const from = requiredEnvironment('SMTP_FROM');
-      const url = dashboardUrl('/admin-ifa/schedule?category=Bimbingan');
-      const list = params.activities.map(
-        (activity) =>
-          `- ${activity.title} (${activity.startTime}-${activity.endTime})`,
-      );
-      const listHtml = params.activities
-        .map(
-          (activity) =>
-            `<li>${escapeHtml(activity.title)} (${activity.startTime}-${activity.endTime})</li>`,
-        )
-        .join('');
-      await this.transporter().sendMail({
-        from,
-        to,
-        subject: `Kuota bimbingan belum diatur untuk ${params.date} (H-2)`,
-        text: [
-          `Jadwal bimbingan tanggal ${params.date} (2 hari lagi) masih belum ada kuota:`,
-          '',
-          ...list,
-          '',
-          'Mahasiswa belum bisa mendaftar sampai kuota diatur. Segera atur kuotanya.',
-          url ? `Atur di sini: ${url}` : '',
-        ]
-          .filter(Boolean)
-          .join('\n'),
-        html: emailHtml({
-          heading: `Kuota bimbingan belum diatur`,
-          body: `            <p>Jadwal bimbingan tanggal <strong>${params.date}</strong> (2 hari lagi) masih belum ada kuota:</p>
-            <ul>${listHtml}</ul>
-            <p>Mahasiswa belum bisa mendaftar sampai kuota diatur. Segera atur kuotanya.</p>
-            ${
-              url
-                ? `<p style="margin:24px 0">
-                    <a href="${url}" style="display:inline-block;background:#101828;color:#ffffff;padding:12px 22px;border-radius:10px;font-weight:600;text-decoration:none">
-                      Atur Kuota Bimbingan
-                    </a>
-                  </p>`
-                : ''
-            }
-          
-          `,
+    await this.sendAdminEmail(
+      bilingual((locale) =>
+        adminEmailCopy.missingQuota(locale, {
+          ...params,
+          url: dashboardUrl('/admin-ifa/schedule?category=Bimbingan'),
         }),
-      });
-    } catch (error) {
-      this.logger.warn(
-        `Failed to send missing-quota reminder: ${(error as Error).message}`,
-      );
-    }
+      ),
+      'missing-quota reminder',
+    );
   }
 
   async notifyAdminNewRegistrationRequest(params: {
@@ -800,43 +688,15 @@ export class ThesisNotificationMailer {
     email: string;
     thesisTitle: string;
   }): Promise<void> {
-    const to = process.env.ADMIN_EMAIL?.trim();
-    if (!to) return;
-    try {
-      const from = requiredEnvironment('SMTP_FROM');
-      const url = dashboardUrl('/admin-ifa/bimbingan/permintaan');
-      await this.transporter().sendMail({
-        from,
-        to,
-        subject: `Permintaan pendaftaran bimbingan baru: ${params.name}`,
-        text: [
-          `${params.name} (${params.nim}, ${params.email}) mengajukan pendaftaran sebagai mahasiswa bimbingan.`,
-          '',
-          `Judul TA: ${params.thesisTitle}`,
-          '',
-          'Buka panel admin untuk menyetujui atau menolak permintaan ini.',
-          url ? url : '',
-        ]
-          .filter(Boolean)
-          .join('\n'),
-        html: emailHtml({
-          heading: `Permintaan pendaftaran bimbingan baru`,
-          body: `            <p><strong>${escapeHtml(params.name)}</strong> (${escapeHtml(params.nim)}, ${escapeHtml(params.email)}) mengajukan pendaftaran sebagai mahasiswa bimbingan.</p>
-            <p style="margin:4px 0"><strong>Judul TA:</strong> ${escapeHtml(params.thesisTitle)}</p>
-            ${
-              url
-                ? `<p style="margin:24px 0"><a href="${url}" style="display:inline-block;background:#101828;color:#ffffff;padding:12px 22px;border-radius:10px;font-weight:600;text-decoration:none">Tinjau Permintaan</a></p>`
-                : ''
-            }
-          
-          `,
+    await this.sendAdminEmail(
+      bilingual((locale) =>
+        adminEmailCopy.newRegistrationRequest(locale, {
+          ...params,
+          url: dashboardUrl('/admin-ifa/bimbingan/permintaan'),
         }),
-      });
-    } catch (error) {
-      this.logger.warn(
-        `Failed to send new-registration-request notification: ${(error as Error).message}`,
-      );
-    }
+      ),
+      'new-registration-request notification',
+    );
   }
 
   async notifyAdminNewPlagiarismCheck(params: {
@@ -846,44 +706,14 @@ export class ThesisNotificationMailer {
     driveFolderLink: string;
     examDate: string;
   }): Promise<void> {
-    const to = process.env.ADMIN_EMAIL?.trim();
-    if (!to) return;
-    try {
-      const from = requiredEnvironment('SMTP_FROM');
-      const url = dashboardUrl('/admin-ifa/bimbingan/plagiarisme');
-      await this.transporter().sendMail({
-        from,
-        to,
-        subject: `Pengajuan cek plagiarisme baru: ${params.name}`,
-        text: [
-          `${params.name} (${params.nim}, ${params.email}) mengajukan cek plagiarisme untuk sidang akhir.`,
-          '',
-          `Tanggal sidang akhir: ${params.examDate}`,
-          `Folder Drive: ${params.driveFolderLink}`,
-          '',
-          'Buka panel admin untuk meninjau dokumen BAP dan menandai hasil cek.',
-          url ? url : '',
-        ]
-          .filter(Boolean)
-          .join('\n'),
-        html: emailHtml({
-          heading: `Pengajuan cek plagiarisme baru`,
-          body: `            <p><strong>${escapeHtml(params.name)}</strong> (${escapeHtml(params.nim)}, ${escapeHtml(params.email)}) mengajukan cek plagiarisme untuk sidang akhir.</p>
-            <p style="margin:4px 0"><strong>Tanggal sidang akhir:</strong> ${escapeHtml(params.examDate)}</p>
-            <p style="margin:4px 0"><strong>Folder Drive:</strong> <a href="${escapeHtml(params.driveFolderLink)}">${escapeHtml(params.driveFolderLink)}</a></p>
-            ${
-              url
-                ? `<p style="margin:24px 0"><a href="${url}" style="display:inline-block;background:#101828;color:#ffffff;padding:12px 22px;border-radius:10px;font-weight:600;text-decoration:none">Tinjau Pengajuan</a></p>`
-                : ''
-            }
-          
-          `,
+    await this.sendAdminEmail(
+      bilingual((locale) =>
+        adminEmailCopy.newPlagiarismCheck(locale, {
+          ...params,
+          url: dashboardUrl('/admin-ifa/bimbingan/plagiarisme'),
         }),
-      });
-    } catch (error) {
-      this.logger.warn(
-        `Failed to send new-plagiarism-check notification: ${(error as Error).message}`,
-      );
-    }
+      ),
+      'new-plagiarism-check notification',
+    );
   }
 }

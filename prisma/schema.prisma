@@ -935,6 +935,14 @@ model AdminUser {
   // The last TOTP time-step accepted, so a leaked/shoulder-surfed code can't
   // be replayed within its own 30s window (or the ±1 step drift allowance).
   totpLastUsedStep       Int?
+  // Security-alert emails. notifySecurityEmail is the master switch; the other
+  // three pick which kinds of alert are sent. lastFailedAlertAt throttles the
+  // failed-attempts alert to one per hour.
+  notifySecurityEmail    Boolean   @default(true)
+  notifyNewLogin         Boolean   @default(true)
+  notifyFailedAttempts   Boolean   @default(true)
+  notifySecurityChanges  Boolean   @default(true)
+  lastFailedAlertAt      DateTime?
   // Nullable: a role is backfilled onto the seeded admin by the migration
   // that introduces Role, but new rows created before a role is assigned
   // (there is currently no self-serve admin signup) must not be blocked.
@@ -942,10 +950,11 @@ model AdminUser {
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
 
-  role     Role?                @relation(fields: [roleId], references: [id], onDelete: SetNull)
-  sessions AdminSession[]
-  passkeys AdminPasskey[]
-  events   AdminSecurityEvent[]
+  role          Role?                @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  sessions      AdminSession[]
+  passkeys      AdminPasskey[]
+  events        AdminSecurityEvent[]
+  recoveryCodes AdminRecoveryCode[]
 }
 
 // A named permission profile assignable to AdminUser accounts. Exactly one
@@ -1016,7 +1025,7 @@ model UploadRule {
 // is treated everywhere as implicitly included, so it doesn't need a row
 // re-seeded every time a new UploadRule is added.
 model UploadRuleRole {
-  id     String @id @default(cuid())
+  id     String     @id @default(cuid())
   ruleId String
   roleId String
   rule   UploadRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
@@ -1041,9 +1050,14 @@ model AdminSession {
   expiresAt   DateTime
   revokedAt   DateTime?
 
-  mfaRequired   Boolean   @default(false)
-  mfaVerifiedAt DateTime?
-  stepUpUntil   DateTime?
+  mfaRequired           Boolean   @default(false)
+  mfaVerifiedAt         DateTime?
+  stepUpUntil           DateTime?
+  // Separate step-up half: a fresh password check opens this window, the MFA
+  // check above opens stepUpUntil. stepUpAttempts counts wrong passphrase /
+  // code tries on this session; too many and the session is revoked.
+  passphraseStepUpUntil DateTime?
+  stepUpAttempts        Int       @default(0)
 
   otpHash       String?
   otpExpiresAt  DateTime?
@@ -1055,6 +1069,19 @@ model AdminSession {
   webauthnChallengeExpiresAt DateTime?
 
   @@index([adminId, revokedAt])
+}
+
+// One-time MFA recovery code. Only a keyed HMAC of the code is stored (see
+// recoveryCodeDigest); usedAt marks it spent.
+model AdminRecoveryCode {
+  id        String    @id @default(cuid())
+  adminId   String
+  admin     AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([adminId])
 }
 
 model AdminPasskey {
@@ -1109,11 +1136,15 @@ model UserSession {
 
   // MFA: a session created for an account with MFA enabled starts with
   // mfaRequired = true and is treated as logged-out until mfaVerifiedAt is set.
-  mfaRequired   Boolean   @default(false)
-  mfaVerifiedAt DateTime?
+  mfaRequired           Boolean   @default(false)
+  mfaVerifiedAt         DateTime?
   // Set by a fresh OTP/passkey check on an already-active session; sensitive
   // MFA changes (disable, switch method, remove a passkey) require it.
-  stepUpUntil   DateTime?
+  stepUpUntil           DateTime?
+  // Passphrase half of the step-up, plus the wrong-attempt counter — see
+  // AdminSession for how the two halves and the counter work.
+  passphraseStepUpUntil DateTime?
+  stepUpAttempts        Int       @default(0)
 
   // Email-OTP challenge state. Only a keyed hash of the code is stored.
   otpHash       String?
@@ -1131,13 +1162,34 @@ model UserSession {
 
 // "none" | "email_otp" | "passkey". No row means "none".
 model UserSecuritySetting {
-  email            String   @id
-  mfaMethod        String   @default("none")
+  email                 String    @id
+  mfaMethod             String    @default("none")
   // Encrypted (encryptSecret/decryptSecret) base32 TOTP secret and last
   // accepted time-step — see AdminUser's matching fields for why each exists.
-  totpSecret       String?
-  totpLastUsedStep Int?
-  updatedAt        DateTime @updatedAt
+  totpSecret            String?
+  totpLastUsedStep      Int?
+  // Argon2id hash of the optional account passphrase used for step-up.
+  passphraseHash        String?
+  passphraseUpdatedAt   DateTime?
+  // Security-alert emails — same switches as AdminUser.
+  notifySecurityEmail   Boolean   @default(true)
+  notifyNewLogin        Boolean   @default(true)
+  notifyFailedAttempts  Boolean   @default(true)
+  notifySecurityChanges Boolean   @default(true)
+  lastFailedAlertAt     DateTime?
+  updatedAt             DateTime  @updatedAt
+}
+
+// One-time MFA recovery code for a student/public account. Keyed by email, not
+// a relation, same as UserPasskey. Only a keyed HMAC of the code is stored.
+model UserRecoveryCode {
+  id        String    @id @default(cuid())
+  email     String
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([email])
 }
 
 model UserPasskey {

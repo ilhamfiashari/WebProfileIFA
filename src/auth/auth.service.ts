@@ -8,12 +8,17 @@ import { JwtService } from '@nestjs/jwt';
 import { createHash, randomBytes } from 'crypto';
 import { AdminActivityService } from '../admin-security/admin-activity.service';
 import { AdminSessionsService } from '../admin-security/admin-sessions.service';
-import type { RequestMeta } from '../admin-security/admin-security.constants';
+import {
+  STEP_UP_MAX_ATTEMPTS,
+  type RequestMeta,
+} from '../admin-security/admin-security.constants';
 import {
   hashPassword,
   isLegacyBcryptHash,
   verifyPassword,
 } from '../common/password-hash';
+import { getAdminMfaMethod } from '../admin-security/admin-mfa-state';
+import { stepUpRequired, stepUpStatus } from '../common/step-up';
 import { PrismaService } from '../prisma/prisma.service';
 import { PasswordResetMailer } from './password-reset-mailer';
 import { verifyGoogleIdToken } from './google-token-verifier';
@@ -231,13 +236,61 @@ export class AuthService {
       throw new UnauthorizedException();
     }
 
+    const sid = options.currentSid;
+    // With MFA on, the current password is only half of the proof: the other
+    // half is a fresh MFA check on this session. Asked for before a password
+    // attempt is counted or compared, so a session without it learns nothing
+    // about the password and burns none of its budget.
+    if ((await getAdminMfaMethod(this.prisma, userId)) !== 'none') {
+      const { session, state } = await this.adminSessions.findSession(
+        sid,
+        userId,
+      );
+      if (!session || state !== 'active') {
+        throw new UnauthorizedException(
+          'Session is no longer valid. Sign in again.',
+        );
+      }
+      if (!stepUpStatus(session, true).mfa) {
+        throw stepUpRequired(['mfa']);
+      }
+    }
+
+    // The current-password check draws on the session's step-up budget, so
+    // a hijacked session can't grind the password here instead of at step-up.
+    // Fail closed: the JWT strategy always supplies a live sid, so a missing
+    // or just-revoked session means the cap can't be applied.
+    const attempts = sid
+      ? await this.adminSessions.countStepUpAttempt(sid, userId)
+      : null;
+    if (!sid || attempts === null) {
+      throw new UnauthorizedException(
+        'Session is no longer valid. Sign in again.',
+      );
+    }
+    if (attempts > STEP_UP_MAX_ATTEMPTS) {
+      await this.adminSessions.end(userId, sid);
+      throw new UnauthorizedException('Too many attempts. Sign in again.');
+    }
+
     const currentValid = await verifyPassword(
       currentPassword,
       admin.passwordHash,
     );
     if (!currentValid) {
+      await this.adminActivity.record(
+        userId,
+        'step_up_failed',
+        options.meta,
+        'Current password',
+      );
+      if (attempts >= STEP_UP_MAX_ATTEMPTS) {
+        await this.adminSessions.end(userId, sid);
+        throw new UnauthorizedException('Too many attempts. Sign in again.');
+      }
       throw new BadRequestException('Current password is incorrect');
     }
+    await this.adminSessions.resetStepUpAttempts(sid);
 
     if (Buffer.byteLength(newPassword, 'utf8') > 72) {
       throw new BadRequestException('New password must not exceed 72 bytes');

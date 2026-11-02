@@ -8,12 +8,23 @@ import type { PrismaService } from '../prisma/prisma.service';
 import { UserAccountMailer } from '../user-account/user-account-mailer';
 import { UserActivityService } from '../user-account/user-activity.service';
 import { UserMfaService } from '../user-account/user-mfa.service';
+import { UserPassphraseService } from '../user-account/user-passphrase.service';
 import { UserSessionsService } from '../user-account/user-sessions.service';
 import { UserSettingsService } from '../user-account/user-settings.service';
-import { renderEmail } from './student-email';
+import { type EmailSpec, renderBilingualEmail } from './student-email';
 import { studentEmailCopy } from './student-email-copy';
 import type { ThesisNotificationMailer } from './thesis-notification-mailer';
 import { ThesisStudentsService } from './thesis-students.service';
+import type { SecurityAlertService } from '../security-alerts/security-alert.service';
+
+const noAlerts = {
+  onEvent: () => Promise.resolve(),
+  onLoginLocated: () => Promise.resolve(),
+} as unknown as SecurityAlertService;
+
+/** One language only (the twin is identical, so it is not repeated). */
+const renderEmail = (single: EmailSpec) =>
+  renderBilingualEmail({ category: 'bimbingan', id: single, en: single });
 
 // Words that only occur in the Indonesian copy: their presence in an English
 // email or notification means a string was missed.
@@ -63,19 +74,21 @@ describe('student language (id / en)', () => {
       notifyAdminNewRegistrationRequest: () => Promise.resolve(),
     } as unknown as ThesisNotificationMailer);
     const sessions = new UserSessionsService(db);
-    const activity = new UserActivityService(db);
+    const activity = new UserActivityService(db, noAlerts);
     const mailer = { sendVerificationCode: jest.fn() };
-    settings = new UserSettingsService(
+    const mfa = new UserMfaService(
       db,
-      new UserMfaService(
-        db,
-        sessions,
-        mailer as unknown as UserAccountMailer,
-        activity,
-      ),
       sessions,
       mailer as unknown as UserAccountMailer,
       activity,
+    );
+    settings = new UserSettingsService(
+      db,
+      mfa,
+      sessions,
+      mailer as unknown as UserAccountMailer,
+      activity,
+      new UserPassphraseService(db, sessions, mfa, activity),
     );
   });
 

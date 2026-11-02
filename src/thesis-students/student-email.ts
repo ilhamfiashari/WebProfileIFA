@@ -1,7 +1,11 @@
 import {
+  type EmailCategory,
+  EMAIL_DEFAULT_FOOTER,
   emailButton,
+  emailCallout,
   emailCodeBox,
   emailDetails,
+  emailFooterLine,
   emailHtml,
 } from '../common/email-layout';
 
@@ -30,97 +34,226 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+// The characters the mini-markdown reads; `escapeMarkdown` puts a backslash in front of each so data stays literal text.
+const MARKDOWN_CHARS = '\\*[]()';
+const ESCAPED = /\\([\\*[\]()])/g;
+// Private-use stand-ins, so an escaped character survives the markdown passes untouched and is put back at the end.
+const hideEscapes = (value: string) =>
+  value.replace(ESCAPED, (_, char: string) =>
+    String.fromCharCode(0xe000 + MARKDOWN_CHARS.indexOf(char)),
+  );
+const restoreEscapes = (value: string) =>
+  value.replace(
+    /[\ue000-\ue005]/g,
+    (char) => MARKDOWN_CHARS[char.charCodeAt(0) - 0xe000],
+  );
+
+/**
+ * Makes text typed by someone else (a name, a place) literal inside a paragraph, greeting, closing or callout: a name like
+ * `[x](https://evil)` or `**x**` would otherwise become a link or bold in the recipient's inbox. `emphasise` and
+ * `stripEmphasis` honour the backslashes and drop them again.
+ */
+export function escapeMarkdown(text: string): string {
+  return text.replace(/[\\*[\]()]/g, (char) => `\\${char}`);
+}
+
 /**
  * A tiny, safe subset of Markdown: **bold**, *italic* and [label](https://url).
  * The text is HTML-escaped first, so nothing the author types can become
- * markup other than these three constructs; links must be http(s).
+ * markup other than these three constructs; links must be http(s). Characters
+ * escaped with `escapeMarkdown` stay literal.
  */
 function emphasise(value: string): string {
-  return escapeHtml(value)
-    .replace(
-      /\[([^\]]+?)\]\((https?:\/\/[^\s)]+)\)/g,
-      '<a href="$2" style="color:#2563eb">$1</a>',
-    )
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\*(?!\s)(.+?)(?<!\s)\*/g, '<em>$1</em>');
+  return restoreEscapes(
+    escapeHtml(hideEscapes(value))
+      .replace(
+        /\[([^\]]+?)\]\((https?:\/\/[^\s)]+)\)/g,
+        '<a href="$2" style="color:#2563eb">$1</a>',
+      )
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(?!\s)(.+?)(?<!\s)\*/g, '<em>$1</em>'),
+  );
 }
 
 /** The plain-text twin: the markers go, links keep their address. */
 export function stripEmphasis(value: string): string {
-  return value
-    .replace(/\[([^\]]+?)\]\((https?:\/\/[^\s)]+)\)/g, '$1 ($2)')
-    .replace(/\*\*(.+?)\*\*/g, '$1')
-    .replace(/\*(?!\s)(.+?)(?<!\s)\*/g, '$1');
+  return restoreEscapes(
+    hideEscapes(value)
+      .replace(/\[([^\]]+?)\]\((https?:\/\/[^\s)]+)\)/g, '$1 ($2)')
+      .replace(/\*\*(.+?)\*\*/g, '$1')
+      .replace(/\*(?!\s)(.+?)(?<!\s)\*/g, '$1'),
+  );
 }
 
 const BULLET = /^-\s+/;
 const NUMBERED = /^\d+[.)]\s+/;
 
 /**
- * Consecutive "- item" (or "1. item") paragraphs become one list; the rest
- * stay paragraphs.
+ * Paragraph pairs: each Indonesian paragraph, then its English twin in italic slate. A twin identical to the original (a
+ * supervisor's own words, a name) is not repeated, and the original then takes the gap the pair would have had (`style.solo`).
+ * "- item" / "1. item" pairs become one list whose items carry their twin. English items beyond the Indonesian ones are
+ * appended in the English style rather than dropped.
  */
-function renderParagraphs(paragraphs: string[]): string {
+function renderPairedParagraphs(
+  ids: string[],
+  ens: string[],
+  style: { id: string; en: string; solo: string },
+): string {
   const html: string[] = [];
   let items: string[] = [];
   let tag: 'ul' | 'ol' = 'ul';
   const flush = () => {
     if (items.length === 0) return;
     html.push(
-      `<${tag} style="margin:8px 0 8px 20px;padding:0">${items.map((item) => `<li>${emphasise(item)}</li>`).join('')}</${tag}>`,
+      `<${tag} style="margin:8px 0 14px 20px;padding:0">${items.join('')}</${tag}>`,
     );
     items = [];
   };
-  for (const paragraph of paragraphs) {
-    const kind = BULLET.test(paragraph)
-      ? 'ul'
-      : NUMBERED.test(paragraph)
-        ? 'ol'
-        : null;
+  const twinDiv = (h: string) =>
+    `<div style="color:#64748b;font-style:italic;font-size:14px">${h}</div>`;
+  for (let index = 0; index < Math.max(ids.length, ens.length); index++) {
+    const id: string | undefined = ids[index];
+    const en: string = ens[index] ?? id;
+    const lead = id ?? en;
+    const kind = BULLET.test(lead) ? 'ul' : NUMBERED.test(lead) ? 'ol' : null;
     if (kind) {
       if (kind !== tag) flush();
       tag = kind;
-      items.push(paragraph.replace(kind === 'ul' ? BULLET : NUMBERED, ''));
+      const strip = kind === 'ul' ? BULLET : NUMBERED;
+      const enText = emphasise(en.replace(strip, ''));
+      items.push(
+        id === undefined
+          ? `<li>${twinDiv(enText)}</li>`
+          : `<li>${emphasise(id.replace(strip, ''))}${en === id ? '' : twinDiv(enText)}</li>`,
+      );
     } else {
       flush();
-      html.push(`<p style="margin:0 0 12px">${emphasise(paragraph)}</p>`);
+      if (id === undefined) {
+        html.push(`<p style="${style.en}">${emphasise(en)}</p>`);
+      } else if (en === id) {
+        html.push(`<p style="${style.solo}">${emphasise(id)}</p>`);
+      } else {
+        html.push(
+          `<p style="${style.id}">${emphasise(id)}</p>`,
+          `<p style="${style.en}">${emphasise(en)}</p>`,
+        );
+      }
     }
   }
   flush();
   return html.join('\n');
 }
 
-export function renderEmail(spec: EmailSpec): {
-  subject: string;
-  text: string;
-  html: string;
-} {
+const BODY_STYLE = {
+  id: 'margin:0',
+  en: 'margin:2px 0 14px;color:#64748b;font-style:italic;font-size:14px',
+  solo: 'margin:0 0 14px',
+};
+const CLOSING_STYLE = {
+  id: 'margin:12px 0 0;font-size:14px;color:#475569',
+  en: 'margin:2px 0 0;font-size:13px;color:#64748b;font-style:italic',
+  solo: 'margin:12px 0 0;font-size:14px;color:#475569',
+};
+
+/**
+ * The one email layout: Indonesian first, the English twin in italic directly beneath each piece. The subject is Indonesian
+ * only. `callout` is a tinted warning/tip box (same mini-markdown as the paragraphs); `footerReason` says why this email was
+ * sent and replaces nothing: it goes above the default "sent automatically" line.
+ */
+export function renderBilingualEmail(input: {
+  category: EmailCategory;
+  id: EmailSpec;
+  en: EmailSpec;
+  callout?: { id: string; en: string };
+  footerReason?: { id: string; en: string };
+}): { subject: string; text: string; html: string } {
+  const { id, en, callout, footerReason } = input;
+
+  const twinLines = (a: string, b: string | undefined): string[] =>
+    b === undefined || b === a ? [a] : [a, b];
+  // Pairs line by line; English lines beyond the Indonesian ones follow on their own instead of being dropped.
+  const pairs = (a: string[], b: string[] = []) =>
+    Array.from({ length: Math.max(a.length, b.length) }).flatMap((_, index) =>
+      a[index] === undefined
+        ? [stripEmphasis(b[index])]
+        : twinLines(
+            stripEmphasis(a[index]),
+            b[index] === undefined ? undefined : stripEmphasis(b[index]),
+          ),
+    );
+  const detailRows = (): [string, string, string, string?][] => {
+    const idRows = id.details ?? [];
+    const enRows = en.details ?? [];
+    return Array.from({
+      length: Math.max(idRows.length, enRows.length),
+    }).map((_, index) => {
+      const [label, value] = idRows[index] ?? enRows[index];
+      const [enLabel, enValue] = enRows[index] ?? [label, value];
+      return idRows[index]
+        ? [label, enLabel, value, enValue]
+        : [enLabel, '', enValue];
+    });
+  };
+
   const text = [
-    spec.greeting,
+    ...twinLines(stripEmphasis(id.greeting), stripEmphasis(en.greeting)),
     '',
-    ...spec.paragraphs.map(stripEmphasis),
-    ...(spec.code ? ['', spec.code, ''] : []),
-    ...(spec.details ?? []).map(([label, value]) => `${label}: ${value}`),
-    ...(spec.closing ?? []).map(stripEmphasis),
-    ...(spec.textLink ? ['', spec.textLink] : []),
+    ...pairs(id.paragraphs, en.paragraphs),
+    ...(id.code ? ['', id.code, ''] : []),
+    ...detailRows().map(([label, enLabel, value, enValue = value]) => {
+      const valueText = enValue === value ? value : `${value} (${enValue})`;
+      return `${label}${enLabel === label || !enLabel ? '' : ` / ${enLabel}`}: ${valueText}`;
+    }),
+    ...(callout
+      ? ['', ...twinLines(stripEmphasis(callout.id), stripEmphasis(callout.en))]
+      : []),
+    ...pairs(id.closing ?? [], en.closing),
+    ...(id.textLink ? ['', ...twinLines(id.textLink, en.textLink)] : []),
+    ...(footerReason
+      ? [
+          '',
+          ...twinLines(
+            stripEmphasis(footerReason.id),
+            stripEmphasis(footerReason.en),
+          ),
+        ]
+      : []),
   ].join('\n');
 
   const button =
-    spec.cta?.url && spec.cta.label
-      ? emailButton(escapeHtml(spec.cta.label), escapeHtml(spec.cta.url))
+    id.cta?.url && id.cta.label
+      ? emailButton(id.cta.label, id.cta.url, en.cta?.label)
       : '';
 
+  const details = emailDetails(detailRows());
+
+  const footer = [
+    ...(footerReason
+      ? [
+          emailFooterLine(
+            emphasise(footerReason.id),
+            emphasise(footerReason.en),
+          ),
+        ]
+      : []),
+    EMAIL_DEFAULT_FOOTER,
+  ].join('<br>');
+
   const html = emailHtml({
-    title: spec.subject,
-    heading: escapeHtml(spec.heading),
-    body: `
-      <p style="margin:0 0 12px">${escapeHtml(spec.greeting)}</p>
-      ${renderParagraphs(spec.paragraphs)}
-      ${spec.code ? emailCodeBox(escapeHtml(spec.code)) : ''}
-      ${emailDetails((spec.details ?? []).map(([label, value]) => [escapeHtml(label), escapeHtml(value)]))}
-      ${(spec.closing ?? []).map((paragraph) => `<p style="margin:0 0 12px;font-size:14px;color:#6b7280">${emphasise(paragraph)}</p>`).join('\n')}
-      ${button}
-    `,
+    title: id.subject,
+    category: input.category,
+    heading: escapeHtml(id.heading),
+    subheading: en.heading === id.heading ? '' : escapeHtml(en.heading),
+    body: [
+      renderPairedParagraphs([id.greeting], [en.greeting], BODY_STYLE),
+      renderPairedParagraphs(id.paragraphs, en.paragraphs, BODY_STYLE),
+      id.code ? emailCodeBox(id.code) : '',
+      details,
+      callout ? emailCallout(emphasise(callout.id), emphasise(callout.en)) : '',
+      renderPairedParagraphs(id.closing ?? [], en.closing ?? [], CLOSING_STYLE),
+      button,
+    ].join('\n'),
+    footer,
   });
-  return { subject: spec.subject, text, html };
+  return { subject: id.subject, text, html };
 }

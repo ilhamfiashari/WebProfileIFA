@@ -7,6 +7,7 @@ import {
   Logger,
   NotFoundException,
   ServiceUnavailableException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import type { AdminSession } from '@prisma/client';
 import {
@@ -21,7 +22,19 @@ import type {
 } from '@simplewebauthn/server';
 import { createHash, createHmac, randomInt, timingSafeEqual } from 'crypto';
 import QRCode from 'qrcode';
+import { verifyPassword } from '../common/password-hash';
+import {
+  generateRecoveryCodes,
+  normalizeRecoveryCode,
+  recoveryCodeDigest,
+} from '../common/recovery-codes';
 import { decryptSecret, encryptSecret } from '../common/secret-crypto';
+import {
+  stepUpRequired,
+  stepUpStatus,
+  type StepUpNeed,
+  type StepUpStatus,
+} from '../common/step-up';
 import { generateTotpSecret, totpUri, verifyTotp } from '../common/totp';
 import { PrismaService } from '../prisma/prisma.service';
 import { UserAccountMailer } from '../user-account/user-account-mailer';
@@ -45,7 +58,12 @@ import { getWebAuthnConfig } from '../user-account/webauthn.config';
 import { AdminActivityService } from './admin-activity.service';
 import { getAdminMfaMethod } from './admin-mfa-state';
 import { AdminSessionsService } from './admin-sessions.service';
-import type { RequestMeta } from './admin-security.constants';
+import {
+  STEP_UP_MAX_ATTEMPTS,
+  type RequestMeta,
+} from './admin-security.constants';
+
+export type { StepUpStatus };
 
 export type AdminMfaPurpose = 'login' | 'step_up';
 
@@ -121,26 +139,52 @@ export class AdminMfaService {
     }
   }
 
-  private requireStepUp(session: AdminSession) {
-    if (!session.stepUpUntil || session.stepUpUntil.getTime() <= Date.now()) {
-      throw new ForbiddenException({
-        message: 'Verify again to change this setting.',
-        code: 'STEP_UP_REQUIRED',
-      });
-    }
+  /**
+   * Changing MFA needs two halves, each with its own window: the password
+   * (passphraseStepUpUntil) and, when MFA is on, a fresh MFA check
+   * (stepUpUntil). With MFA off only the password half applies. Always
+   * enforced, so a hijacked session can't enrol its own second factor.
+   */
+  private requireStepUp(session: AdminSession, method: MfaMethod) {
+    const status = stepUpStatus(session, method !== 'none');
+    if (status.satisfied) return;
+    const need: StepUpNeed[] = [];
+    if (!status.passphrase) need.push('passphrase');
+    if (!status.mfa) need.push('mfa');
+    throw stepUpRequired(need);
   }
 
-  private async markVerified(session: AdminSession, purpose: AdminMfaPurpose) {
+  /** The step-up gate for the MFA-management calls: reads the current method. */
+  private async requireStepUpNow(session: AdminSession, adminId: string) {
+    this.requireStepUp(session, await getAdminMfaMethod(this.prisma, adminId));
+  }
+
+  /**
+   * `alsoOpenStepUp` gives a login the MFA half of step-up as well.
+   * `clearEmailCode` is for the email-code check only: any other factor must
+   * leave a pending emailed code alone (a passphrase reset keeps its code
+   * across the MFA challenge it asks for).
+   */
+  private async markVerified(
+    session: AdminSession,
+    purpose: AdminMfaPurpose,
+    alsoOpenStepUp = false,
+    clearEmailCode = false,
+  ) {
     const now = Date.now();
     await this.prisma.adminSession.update({
       where: { id: session.id },
       data: {
         ...(purpose === 'login'
           ? { mfaVerifiedAt: new Date(now), lastSeenAt: new Date(now) }
-          : { stepUpUntil: new Date(now + STEP_UP_MS) }),
-        otpHash: null,
-        otpExpiresAt: null,
-        otpAttempts: 0,
+          : {}),
+        ...(purpose === 'step_up' || alsoOpenStepUp
+          ? { stepUpUntil: new Date(now + STEP_UP_MS) }
+          : {}),
+        ...(clearEmailCode ? { otpHash: null, otpExpiresAt: null } : {}),
+        // The guess counter is shared with a pending emailed code: a factor
+        // check must not hand that code fresh guesses.
+        ...(clearEmailCode || !session.otpHash ? { otpAttempts: 0 } : {}),
         webauthnChallenge: null,
         webauthnChallengeExpiresAt: null,
       },
@@ -186,18 +230,28 @@ export class AdminMfaService {
 
   // ---- state ------------------------------------------------------------
 
-  async getState(adminId: string) {
-    const [method, passkeys, admin] = await Promise.all([
-      getAdminMfaMethod(this.prisma, adminId),
-      this.prisma.adminPasskey.findMany({
-        where: { adminId },
-        orderBy: { createdAt: 'asc' },
-      }),
-      this.prisma.adminUser.findUnique({
-        where: { id: adminId },
-        select: { totpSecret: true },
-      }),
-    ]);
+  /** `sid` lets the caller see how much of its own step-up already holds. */
+  async getState(adminId: string, sid?: string) {
+    const [method, passkeys, admin, session, recoveryCodesRemaining] =
+      await Promise.all([
+        getAdminMfaMethod(this.prisma, adminId),
+        this.prisma.adminPasskey.findMany({
+          where: { adminId },
+          orderBy: { createdAt: 'asc' },
+        }),
+        this.prisma.adminUser.findUnique({
+          where: { id: adminId },
+          select: { totpSecret: true },
+        }),
+        sid ? this.sessions.findSession(sid, adminId) : null,
+        this.prisma.adminRecoveryCode.count({
+          where: { adminId, usedAt: null },
+        }),
+      ]);
+    const stepUp: StepUpStatus =
+      session?.state === 'active' && session.session
+        ? stepUpStatus(session.session, method !== 'none')
+        : { passphrase: false, mfa: false, satisfied: false };
     const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
     return {
       method,
@@ -209,6 +263,8 @@ export class AdminMfaService {
         lastUsedAt: passkey.lastUsedAt,
       })),
       totpEnabled: admin?.totpSecret != null,
+      stepUp,
+      recoveryCodesRemaining,
     };
   }
 
@@ -286,6 +342,7 @@ export class AdminMfaService {
     return {
       sentTo: maskEmail(email),
       resendAfterSeconds: OTP_RESEND_COOLDOWN_MS / 1000,
+      expiresInSeconds: OTP_TTL_MS / 1000,
     };
   }
 
@@ -341,7 +398,7 @@ export class AdminMfaService {
       );
     }
 
-    await this.markVerified(session, purpose);
+    await this.markVerified(session, purpose, false, true);
     if (purpose === 'login') {
       await this.activity.record(adminId, 'login_success', meta, 'Email OTP');
     }
@@ -444,9 +501,7 @@ export class AdminMfaService {
 
   async passkeyRegistrationOptions(sid: string | undefined, adminId: string) {
     const session = await this.requireActiveSession(sid, adminId);
-    if ((await getAdminMfaMethod(this.prisma, adminId)) !== 'none') {
-      this.requireStepUp(session);
-    }
+    await this.requireStepUpNow(session, adminId);
 
     const [admin, existing] = await Promise.all([
       this.prisma.adminUser.findUniqueOrThrow({ where: { id: adminId } }),
@@ -488,9 +543,7 @@ export class AdminMfaService {
     meta: RequestMeta,
   ) {
     const session = await this.requireActiveSession(sid, adminId);
-    if ((await getAdminMfaMethod(this.prisma, adminId)) !== 'none') {
-      this.requireStepUp(session);
-    }
+    await this.requireStepUpNow(session, adminId);
     const challenge = await this.claimChallenge(session);
 
     const config = getWebAuthnConfig();
@@ -542,7 +595,7 @@ export class AdminMfaService {
       throw new BadRequestException('This passkey is already registered.');
     }
     await this.activity.record(adminId, 'passkey_added', meta);
-    return this.getState(adminId);
+    return this.getState(adminId, sid);
   }
 
   async deletePasskey(
@@ -553,7 +606,7 @@ export class AdminMfaService {
   ) {
     const session = await this.requireActiveSession(sid, adminId);
     const current = await getAdminMfaMethod(this.prisma, adminId);
-    if (current !== 'none') this.requireStepUp(session);
+    this.requireStepUp(session, current);
 
     const count = await this.prisma.adminPasskey.count({ where: { adminId } });
     if (current === 'passkey' && count <= 1) {
@@ -568,7 +621,7 @@ export class AdminMfaService {
       throw new NotFoundException('Passkey not found.');
     }
     await this.activity.record(adminId, 'passkey_removed', meta);
-    return this.getState(adminId);
+    return this.getState(adminId, sid);
   }
 
   // ---- TOTP: "Aplikasi Authenticator" ------------------------------------
@@ -577,9 +630,7 @@ export class AdminMfaService {
    * what proves the device actually scanned it (a valid code for it). */
   async totpSetup(sid: string | undefined, adminId: string) {
     const session = await this.requireActiveSession(sid, adminId);
-    if ((await getAdminMfaMethod(this.prisma, adminId)) !== 'none') {
-      this.requireStepUp(session);
-    }
+    await this.requireStepUpNow(session, adminId);
 
     const admin = await this.prisma.adminUser.findUniqueOrThrow({
       where: { id: adminId },
@@ -602,9 +653,7 @@ export class AdminMfaService {
     meta: RequestMeta,
   ) {
     const session = await this.requireActiveSession(sid, adminId);
-    if ((await getAdminMfaMethod(this.prisma, adminId)) !== 'none') {
-      this.requireStepUp(session);
-    }
+    await this.requireStepUpNow(session, adminId);
 
     const matchedStep = verifyTotp(secret, code, { window: TOTP_WINDOW_STEPS });
     if (matchedStep === null) {
@@ -619,7 +668,7 @@ export class AdminMfaService {
       },
     });
     await this.activity.record(adminId, 'totp_enabled', meta);
-    return this.getState(adminId);
+    return this.getState(adminId, sid);
   }
 
   /** Clears the stored secret so the account can be re-enrolled (lost
@@ -628,12 +677,12 @@ export class AdminMfaService {
   async totpReset(sid: string | undefined, adminId: string, meta: RequestMeta) {
     const session = await this.requireActiveSession(sid, adminId);
     const current = await getAdminMfaMethod(this.prisma, adminId);
+    this.requireStepUp(session, current);
     if (current === 'totp') {
       throw new BadRequestException(
         'Switch method or turn MFA off before resetting the authenticator app.',
       );
     }
-    if (current !== 'none') this.requireStepUp(session);
 
     const result = await this.prisma.adminUser.updateMany({
       where: { id: adminId, totpSecret: { not: null } },
@@ -643,7 +692,7 @@ export class AdminMfaService {
       throw new NotFoundException('Authenticator app is not set up.');
     }
     await this.activity.record(adminId, 'totp_reset', meta);
-    return this.getState(adminId);
+    return this.getState(adminId, sid);
   }
 
   /** The login/step-up check — parallel to verifyOtp, but there is nothing
@@ -729,6 +778,196 @@ export class AdminMfaService {
     return { purpose };
   }
 
+  // ---- recovery codes -----------------------------------------------------
+
+  /**
+   * Completes a pending login or the MFA half of a step-up with one of the
+   * account's single-use codes. Either way the code also opens the MFA half
+   * of step-up: someone who lost their device must be able to change method
+   * with only the passphrase left to give.
+   */
+  async verifyRecoveryCode(
+    sid: string | undefined,
+    adminId: string,
+    code: string,
+    meta: RequestMeta,
+  ) {
+    const { session, purpose } = await this.requireVerifiableSession(
+      sid,
+      adminId,
+    );
+    if ((await getAdminMfaMethod(this.prisma, adminId)) === 'none') {
+      throw new BadRequestException('This verification method is not enabled.');
+    }
+
+    // Count before comparing, atomically, so parallel guesses each get their
+    // own number and everything past the limit is refused uncompared. A
+    // malformed code costs an attempt too: guesses are never free.
+    const { otpAttempts } = await this.prisma.adminSession.update({
+      where: { id: session.id },
+      data: { otpAttempts: { increment: 1 } },
+      select: { otpAttempts: true },
+    });
+    if (otpAttempts > OTP_MAX_ATTEMPTS) {
+      throw tooManyRequests('Too many attempts. Sign in again.');
+    }
+
+    const normalized = normalizeRecoveryCode(code);
+    // The claim is the check: it matches only an unused code of this admin,
+    // and of two parallel requests with the same code only one can flip it.
+    const claimed = normalized
+      ? await this.prisma.adminRecoveryCode.updateMany({
+          where: {
+            adminId,
+            codeHash: recoveryCodeDigest('admin', adminId, normalized),
+            usedAt: null,
+          },
+          data: { usedAt: new Date() },
+        })
+      : null;
+
+    if (claimed?.count !== 1) {
+      await this.activity.record(adminId, 'mfa_failed', meta, 'Recovery code');
+      throw new BadRequestException(
+        `Incorrect code. Attempts left: ${Math.max(OTP_MAX_ATTEMPTS - otpAttempts, 0)}.`,
+      );
+    }
+
+    await this.markVerified(session, purpose, true);
+    const remaining = await this.prisma.adminRecoveryCode.count({
+      where: { adminId, usedAt: null },
+    });
+    await this.activity.record(
+      adminId,
+      'recovery_code_used',
+      meta,
+      `remaining: ${remaining}`,
+    );
+    if (purpose === 'login') {
+      await this.activity.record(
+        adminId,
+        'login_success',
+        meta,
+        'Recovery code',
+      );
+    }
+    return { purpose, remaining };
+  }
+
+  /** Swaps the account's codes for a fresh set; the old ones stop working. */
+  async regenerateRecoveryCodes(
+    sid: string | undefined,
+    adminId: string,
+    meta: RequestMeta,
+  ) {
+    const session = await this.requireActiveSession(sid, adminId);
+    const current = await getAdminMfaMethod(this.prisma, adminId);
+    this.requireStepUp(session, current);
+    if (current === 'none') {
+      throw new BadRequestException(
+        'Turn on a second step first. Recovery codes belong to it.',
+      );
+    }
+
+    const recoveryCodes = generateRecoveryCodes();
+    await this.prisma.$transaction(
+      this.replaceCodesOps(adminId, recoveryCodes),
+    );
+    await this.activity.record(adminId, 'recovery_codes_generated', meta);
+    return { recoveryCodes, state: await this.getState(adminId, sid) };
+  }
+
+  /** Delete-then-insert as one unit, so there is never a half-replaced set. */
+  private replaceCodesOps(adminId: string, codes: string[]) {
+    return [
+      this.prisma.adminRecoveryCode.deleteMany({ where: { adminId } }),
+      this.prisma.adminRecoveryCode.createMany({
+        data: codes.map((code) => ({
+          adminId,
+          codeHash: recoveryCodeDigest(
+            'admin',
+            adminId,
+            normalizeRecoveryCode(code)!,
+          ),
+        })),
+      }),
+    ];
+  }
+
+  // ---- step-up: the passphrase half ---------------------------------------
+
+  /**
+   * Opens the passphrase half of the step-up window. Wrong guesses are
+   * counted on the session; the fifth ends it, so a hijacked session can't
+   * be used to grind the password.
+   */
+  async verifyPassphraseStepUp(
+    sid: string | undefined,
+    adminId: string,
+    passphrase: string,
+    meta: RequestMeta,
+  ): Promise<{ stepUp: StepUpStatus }> {
+    const session = await this.requireActiveSession(sid, adminId);
+    const admin = await this.prisma.adminUser.findUnique({
+      where: { id: adminId },
+      select: { passwordHash: true },
+    });
+    if (!admin) {
+      throw new ForbiddenException(
+        'Session is no longer valid. Sign in again.',
+      );
+    }
+
+    // Count before comparing, atomically, so parallel guesses each get their
+    // own number and everything past the limit is refused uncompared.
+    const stepUpAttempts = await this.sessions.countStepUpAttempt(
+      session.id,
+      adminId,
+    );
+    if (stepUpAttempts === null) {
+      throw new ForbiddenException(
+        'Session is no longer valid. Sign in again.',
+      );
+    }
+    if (stepUpAttempts > STEP_UP_MAX_ATTEMPTS) {
+      await this.revokeSession(session.id);
+      throw new UnauthorizedException('Too many attempts. Sign in again.');
+    }
+
+    let matches = false;
+    try {
+      matches = await verifyPassword(passphrase, admin.passwordHash);
+    } catch {
+      // A hash the library can't read is never a match.
+    }
+
+    if (!matches) {
+      await this.activity.record(adminId, 'step_up_failed', meta, 'Passphrase');
+      if (stepUpAttempts >= STEP_UP_MAX_ATTEMPTS) {
+        await this.revokeSession(session.id);
+        throw new UnauthorizedException('Too many attempts. Sign in again.');
+      }
+      throw new BadRequestException(
+        `Incorrect password. Attempts left: ${STEP_UP_MAX_ATTEMPTS - stepUpAttempts}.`,
+      );
+    }
+
+    const until = new Date(Date.now() + STEP_UP_MS);
+    const updated = await this.prisma.adminSession.update({
+      where: { id: session.id },
+      data: { passphraseStepUpUntil: until, stepUpAttempts: 0 },
+    });
+    const method = await getAdminMfaMethod(this.prisma, adminId);
+    return { stepUp: stepUpStatus(updated, method !== 'none') };
+  }
+
+  private async revokeSession(sessionId: string) {
+    await this.prisma.adminSession.updateMany({
+      where: { id: sessionId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+
   // ---- method selection ---------------------------------------------------
 
   async setMethod(
@@ -736,14 +975,19 @@ export class AdminMfaService {
     adminId: string,
     method: MfaMethod,
     meta: RequestMeta,
-  ) {
+  ): Promise<
+    Awaited<ReturnType<AdminMfaService['getState']>> & {
+      recoveryCodes?: string[];
+    }
+  > {
     const session = await this.requireActiveSession(sid, adminId);
     const current = await getAdminMfaMethod(this.prisma, adminId);
-    if (method === current) return this.getState(adminId);
+    if (method === current) return this.getState(adminId, sid);
 
-    // Leaving an enabled method needs proof of the current one, or a
-    // hijacked session could simply switch the second factor off.
-    if (current !== 'none') this.requireStepUp(session);
+    // Any change needs the password again, plus proof of the current method
+    // when one is on — or a hijacked session could simply switch the second
+    // factor off, or swap in its own.
+    this.requireStepUp(session, current);
 
     if (method === 'email_otp') this.adminEmail();
     if (method === 'passkey') {
@@ -764,16 +1008,45 @@ export class AdminMfaService {
       }
     }
 
-    await this.prisma.adminUser.update({
+    // Turning MFA on from nothing issues the codes; turning it off retires
+    // them; switching between two methods leaves them alone. Each is one
+    // transaction with the method change, so MFA is never on without codes.
+    const setMethodOp = this.prisma.adminUser.update({
       where: { id: adminId },
       data: { mfaMethod: method },
     });
+    let recoveryCodes: string[] | undefined;
+    if (current === 'none') {
+      recoveryCodes = generateRecoveryCodes();
+      await this.prisma.$transaction([
+        setMethodOp,
+        ...this.replaceCodesOps(adminId, recoveryCodes),
+      ]);
+    } else if (method === 'none') {
+      await this.prisma.$transaction([
+        setMethodOp,
+        this.prisma.adminRecoveryCode.deleteMany({ where: { adminId } }),
+      ]);
+    } else {
+      await setMethodOp;
+    }
+    if (recoveryCodes) {
+      // 'initial': part of switching MFA on, announced by the method change
+      // below, so no separate "regenerated" alert goes out for it.
+      await this.activity.record(
+        adminId,
+        'recovery_codes_generated',
+        meta,
+        'initial',
+      );
+    }
     await this.activity.record(
       adminId,
       'mfa_method_changed',
       meta,
       `${current} → ${method}`,
     );
-    return this.getState(adminId);
+    const state = await this.getState(adminId, sid);
+    return recoveryCodes ? { ...state, recoveryCodes } : state;
   }
 }

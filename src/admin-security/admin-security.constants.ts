@@ -2,6 +2,9 @@ export const ADMIN_EVENT_TYPES = [
   'login_success',
   'login_failed',
   'mfa_failed',
+  'step_up_failed',
+  'recovery_code_used',
+  'recovery_codes_generated',
   'password_changed',
   'password_reset',
   'mfa_method_changed',
@@ -11,10 +14,13 @@ export const ADMIN_EVENT_TYPES = [
   'totp_reset',
   'session_revoked',
   'sessions_revoked',
+  'security_alerts_disabled',
 ] as const;
 export type AdminEventType = (typeof ADMIN_EVENT_TYPES)[number];
 
 export const MAX_ACTIVE_ADMIN_SESSIONS = 10;
+// Wrong passphrases a session may try at step-up before it is revoked.
+export const STEP_UP_MAX_ATTEMPTS = 5;
 export const ADMIN_SESSION_TOUCH_INTERVAL_MS = 5 * 60_000;
 export const ADMIN_EVENT_RETENTION_MS = 180 * 24 * 60 * 60_000;
 export const ADMIN_SESSION_RETENTION_MS = 30 * 24 * 60 * 60_000;

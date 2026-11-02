@@ -4,11 +4,11 @@ import {
   formatDayLabel,
   statusLabel,
 } from '../common/i18n';
-import type { EmailSpec } from './student-email';
+import { type EmailSpec, escapeMarkdown } from './student-email';
 
 type Url = string | null;
 
-const BIMBINGAN_MODE_LABEL: Record<string, Record<Locale, string>> = {
+export const BIMBINGAN_MODE_LABEL: Record<string, Record<Locale, string>> = {
   async: { id: 'Asynchronous', en: 'Asynchronous' },
   sync_luring: { id: 'Sync Luring', en: 'In-person Sync' },
   sync_daring: { id: 'Sync Daring', en: 'Live Online Sync' },
@@ -59,7 +59,7 @@ export const studentEmailCopy = {
             ? 'Your academic advising request was approved'
             : 'Your academic advising request was declined',
           heading: p.approved ? 'Request approved' : 'Request declined',
-          greeting: `Hello ${p.nim},`,
+          greeting: `Hello ${escapeMarkdown(p.nim)},`,
           paragraphs: p.approved
             ? [
                 'You are now registered as an advisee for the **Perwalian** assistant. Access opens as soon as the chatbot is released.',
@@ -74,7 +74,7 @@ export const studentEmailCopy = {
             ? 'Pengajuan mahasiswa wali kamu disetujui'
             : 'Pengajuan mahasiswa wali kamu ditolak',
           heading: p.approved ? 'Pengajuan disetujui' : 'Pengajuan ditolak',
-          greeting: `Halo ${p.nim},`,
+          greeting: `Halo ${escapeMarkdown(p.nim)},`,
           paragraphs: p.approved
             ? [
                 'Kamu sekarang terdaftar sebagai mahasiswa wali untuk asisten **Perwalian**. Akses dibuka begitu chatbot dirilis.',
@@ -102,7 +102,7 @@ export const studentEmailCopy = {
             ? `Your revision for ${p.date} was approved`
             : `Your revision for ${p.date} was declined`,
           heading: p.approved ? 'Revision approved' : 'Revision declined',
-          greeting: `Hello ${p.name},`,
+          greeting: `Hello ${escapeMarkdown(p.name)},`,
           paragraphs: p.approved
             ? [
                 `Your supervisor approved your revision request for the **${p.date}** session. Your changes are now in your Supervision History and the entry is waiting for review again.`,
@@ -123,7 +123,7 @@ export const studentEmailCopy = {
             ? `Revisi untuk bimbingan ${p.date} disetujui`
             : `Revisi untuk bimbingan ${p.date} ditolak`,
           heading: p.approved ? 'Revisi disetujui' : 'Revisi ditolak',
-          greeting: `Halo ${p.name},`,
+          greeting: `Halo ${escapeMarkdown(p.name)},`,
           paragraphs: p.approved
             ? [
                 `Dosen pembimbing menyetujui permintaan revisi untuk bimbingan tanggal **${p.date}**. Perubahanmu sudah masuk ke Riwayat Bimbingan dan menunggu ditinjau ulang.`,
@@ -159,7 +159,7 @@ export const studentEmailCopy = {
       ? {
           subject: `${p.urgent ? '[URGENT] ' : ''}Announcement: ${p.title}`,
           heading: p.title,
-          greeting: `Hello ${p.name},`,
+          greeting: `Hello ${escapeMarkdown(p.name)},`,
           paragraphs: [
             ...(p.urgent
               ? ['**Urgent announcement from your supervisor.**']
@@ -174,7 +174,7 @@ export const studentEmailCopy = {
       : {
           subject: `${p.urgent ? '[PENTING] ' : ''}Pengumuman: ${p.title}`,
           heading: p.title,
-          greeting: `Halo ${p.name},`,
+          greeting: `Halo ${escapeMarkdown(p.name)},`,
           paragraphs: [
             ...(p.urgent
               ? ['**Pengumuman penting dari dosen pembimbing.**']
@@ -203,7 +203,7 @@ export const studentEmailCopy = {
       ? {
           subject: `Supervisor's notes for your ${p.date} session`,
           heading: 'Your supervisor left notes on your session',
-          greeting: `Hello ${p.name},`,
+          greeting: `Hello ${escapeMarkdown(p.name)},`,
           paragraphs: [
             `Your supervisor has reviewed your progress for **${p.date}**.`,
           ],
@@ -223,7 +223,7 @@ export const studentEmailCopy = {
       : {
           subject: `Catatan dosen untuk bimbingan ${p.date}`,
           heading: 'Catatan dosen untuk bimbingan kamu',
-          greeting: `Halo ${p.name},`,
+          greeting: `Halo ${escapeMarkdown(p.name)},`,
           paragraphs: [
             `Dosen pembimbing telah meninjau progress bimbingan tanggal **${p.date}**.`,
           ],
@@ -250,7 +250,7 @@ export const studentEmailCopy = {
       ? {
           subject: 'Reminder: no supervision sessions recorded yet',
           heading: 'No supervision sessions recorded yet',
-          greeting: `Hello ${p.name},`,
+          greeting: `Hello ${escapeMarkdown(p.name)},`,
           paragraphs: [
             `It has been **${p.weeks} weeks** since you were registered as a supervised student, but no supervision history has been recorded.`,
             'Please book a supervision slot and meet your supervisor soon.',
@@ -265,7 +265,7 @@ export const studentEmailCopy = {
       : {
           subject: 'Pengingat: belum ada bimbingan tercatat',
           heading: 'Belum ada bimbingan tercatat',
-          greeting: `Halo ${p.name},`,
+          greeting: `Halo ${escapeMarkdown(p.name)},`,
           paragraphs: [
             `Sudah **${p.weeks} minggu** sejak kamu terdaftar sebagai mahasiswa bimbingan, tapi belum ada riwayat bimbingan yang tercatat.`,
             'Segera daftarkan jadwal bimbingan dan temui dosen pembimbing.',
@@ -300,7 +300,7 @@ export const studentEmailCopy = {
           subject:
             'Reminder: fill in your Supervision History before your session',
           heading: 'Supervision History not filled in yet',
-          greeting: `Hello ${p.name},`,
+          greeting: `Hello ${escapeMarkdown(p.name)},`,
           paragraphs: [
             `Your supervision session on **${day}** at **${p.start}-${p.end}** starts in 2 hours, but you haven't filled in the Supervision History for this date.`,
             'Please fill it in **at least 1 hour before the session starts** — otherwise this session is automatically treated as missed and cannot be booked again for the same date.',
@@ -317,7 +317,7 @@ export const studentEmailCopy = {
       : {
           subject: 'Pengingat: isi Riwayat Bimbingan sebelum jadwal kamu',
           heading: 'Belum mengisi Riwayat Bimbingan',
-          greeting: `Halo ${p.name},`,
+          greeting: `Halo ${escapeMarkdown(p.name)},`,
           paragraphs: [
             `Jadwal bimbinganmu tanggal **${p.date}** pukul **${p.start}-${p.end}** tinggal 2 jam lagi, tapi kamu belum mengisi Riwayat Bimbingan untuk tanggal ini.`,
             'Segera isi sebelum **1 jam sebelum jadwal dimulai** — kalau tidak, jadwal ini otomatis dianggap tidak diikuti dan tidak bisa didaftar ulang untuk tanggal yang sama.',
@@ -374,7 +374,7 @@ export const studentEmailCopy = {
       ? {
           subject: 'Reminder: your supervision session starts in 1 hour',
           heading: 'Your supervision session starts in 1 hour',
-          greeting: `Hello ${p.name},`,
+          greeting: `Hello ${escapeMarkdown(p.name)},`,
           paragraphs: [
             `Your supervision session on **${day}** at **${p.start}-${p.end}** starts in 1 hour.`,
           ],
@@ -389,7 +389,7 @@ export const studentEmailCopy = {
       : {
           subject: 'Pengingat: bimbingan kamu dimulai 1 jam lagi',
           heading: 'Bimbingan kamu dimulai 1 jam lagi',
-          greeting: `Halo ${p.name},`,
+          greeting: `Halo ${escapeMarkdown(p.name)},`,
           paragraphs: [
             `Jadwal bimbinganmu **${day}** pukul **${p.start}-${p.end}** akan dimulai dalam 1 jam.`,
           ],
@@ -419,7 +419,7 @@ export const studentEmailCopy = {
       ? {
           subject: 'Your supervision slot was cancelled automatically',
           heading: 'Supervision slot cancelled automatically',
-          greeting: `Hello ${p.name},`,
+          greeting: `Hello ${escapeMarkdown(p.name)},`,
           paragraphs: [
             "You didn't submit your Supervision History by the deadline (1 hour before the session starts), so you are **no longer registered** for this slot:",
           ],
@@ -441,7 +441,7 @@ export const studentEmailCopy = {
       : {
           subject: 'Jadwal bimbingan dibatalkan otomatis',
           heading: 'Jadwal bimbingan dibatalkan otomatis',
-          greeting: `Halo ${p.name},`,
+          greeting: `Halo ${escapeMarkdown(p.name)},`,
           paragraphs: [
             'Kamu tidak submit Riwayat Bimbingan sampai batas waktu yang ditentukan (1 jam sebelum jadwal dimulai), jadi kamu **tidak terdaftar lagi** untuk bimbingan di jadwal berikut:',
           ],
@@ -525,7 +525,7 @@ export const studentEmailCopy = {
       ? {
           subject: 'Your supervision registration was approved',
           heading: 'Your supervision registration was approved',
-          greeting: `Hello ${p.name},`,
+          greeting: `Hello ${escapeMarkdown(p.name)},`,
           paragraphs: [
             'Your request to register as a supervised student has been **approved** by your supervisor.',
             'You can now log in to the Student Dashboard with your ITERA Gmail account.',
@@ -536,7 +536,7 @@ export const studentEmailCopy = {
       : {
           subject: 'Pendaftaran bimbingan kamu disetujui',
           heading: 'Pendaftaran bimbingan kamu disetujui',
-          greeting: `Halo ${p.name},`,
+          greeting: `Halo ${escapeMarkdown(p.name)},`,
           paragraphs: [
             'Permintaan pendaftaranmu sebagai mahasiswa bimbingan telah **disetujui** dosen pembimbing.',
             'Kamu sekarang bisa login ke Dashboard Mahasiswa menggunakan akun Gmail ITERA kamu.',
@@ -564,14 +564,14 @@ export const studentEmailCopy = {
     },
   ): EmailSpec {
     const day = formatDayLabel(p.date, locale);
-    const when = `${day}, ${p.startTime}-${p.endTime}${p.location ? ` · ${p.location}` : ''}`;
+    const when = `${day}, ${p.startTime}-${p.endTime}${p.location ? ` · ${escapeMarkdown(p.location)}` : ''}`;
     return locale === 'en'
       ? {
           subject: `${p.inviterName} invited you to a supervision session`,
           heading: 'Supervision session invitation',
           greeting: 'Hello,',
           paragraphs: [
-            `**${p.inviterName}** invited you, as a fellow Capstone teammate, to join their supervision slot on **${when}**.`,
+            `**${escapeMarkdown(p.inviterName)}** invited you, as a fellow Capstone teammate, to join their supervision slot on **${when}**.`,
             "Accepting uses one of that slot's available seats, same as booking it directly — if it has since filled up, accepting may no longer be possible.",
           ],
           cta: p.acceptUrl
@@ -587,7 +587,7 @@ export const studentEmailCopy = {
           heading: 'Undangan sesi bimbingan',
           greeting: 'Halo,',
           paragraphs: [
-            `**${p.inviterName}** mengundangmu, sebagai teman satu tim Capstone, untuk bergabung ke jadwal bimbingannya pada **${when}**.`,
+            `**${escapeMarkdown(p.inviterName)}** mengundangmu, sebagai teman satu tim Capstone, untuk bergabung ke jadwal bimbingannya pada **${when}**.`,
             'Menyetujui akan memakai satu kuota jadwal ini, sama seperti mendaftar langsung — kalau kuotanya sudah penuh, persetujuan bisa jadi tidak berhasil.',
           ],
           cta: p.acceptUrl
@@ -615,10 +615,10 @@ export const studentEmailCopy = {
           greeting: 'Hello,',
           paragraphs: p.accepted
             ? [
-                `**${p.teammateName}** will join your supervision session on **${day}**.`,
+                `**${escapeMarkdown(p.teammateName)}** will join your supervision session on **${day}**.`,
               ]
             : [
-                `**${p.teammateName}** won't be joining your supervision session on **${day}**. Your session itself is unaffected.`,
+                `**${escapeMarkdown(p.teammateName)}** won't be joining your supervision session on **${day}**. Your session itself is unaffected.`,
               ],
           cta: p.url
             ? { label: 'Open Supervision Schedule', url: p.url }
@@ -633,10 +633,10 @@ export const studentEmailCopy = {
           greeting: 'Halo,',
           paragraphs: p.accepted
             ? [
-                `**${p.teammateName}** akan bergabung di sesi bimbinganmu pada **${day}**.`,
+                `**${escapeMarkdown(p.teammateName)}** akan bergabung di sesi bimbinganmu pada **${day}**.`,
               ]
             : [
-                `**${p.teammateName}** tidak jadi bergabung di sesi bimbinganmu pada **${day}**. Jadwal bimbinganmu sendiri tidak terpengaruh.`,
+                `**${escapeMarkdown(p.teammateName)}** tidak jadi bergabung di sesi bimbinganmu pada **${day}**. Jadwal bimbinganmu sendiri tidak terpengaruh.`,
               ],
           cta: p.url
             ? { label: 'Buka Jadwal Bimbingan', url: p.url }
@@ -653,7 +653,7 @@ export const studentEmailCopy = {
       ? {
           subject: "Your supervision registration couldn't be processed",
           heading: "Your supervision registration couldn't be processed",
-          greeting: `Hello ${p.name},`,
+          greeting: `Hello ${escapeMarkdown(p.name)},`,
           paragraphs: [
             "Your request to register as a supervised student couldn't be approved by your supervisor.",
           ],
@@ -665,7 +665,7 @@ export const studentEmailCopy = {
       : {
           subject: 'Pendaftaran bimbingan kamu belum dapat diproses',
           heading: 'Pendaftaran bimbingan belum dapat diproses',
-          greeting: `Halo ${p.name},`,
+          greeting: `Halo ${escapeMarkdown(p.name)},`,
           paragraphs: [
             'Permintaan pendaftaranmu sebagai mahasiswa bimbingan belum dapat disetujui oleh dosen pembimbing.',
           ],
@@ -697,7 +697,7 @@ export const studentEmailCopy = {
       ? {
           subject: `Your plagiarism check result: ${status}`,
           heading: `Your plagiarism check result: ${status}`,
-          greeting: `Hello ${p.name},`,
+          greeting: `Hello ${escapeMarkdown(p.name)},`,
           paragraphs: [message],
           details: p.dosenNotes ? [["Supervisor's notes", p.dosenNotes]] : [],
           cta: p.url
@@ -708,7 +708,7 @@ export const studentEmailCopy = {
       : {
           subject: `Hasil cek plagiarisme kamu: ${status}`,
           heading: `Hasil cek plagiarisme kamu: ${status}`,
-          greeting: `Halo ${p.name},`,
+          greeting: `Halo ${escapeMarkdown(p.name)},`,
           paragraphs: [message],
           details: p.dosenNotes ? [['Catatan dosen', p.dosenNotes]] : [],
           cta: p.url
@@ -753,7 +753,7 @@ export const studentEmailCopy = {
       ? {
           subject: `Your approval letter result: ${status}`,
           heading: `Your approval letter result: ${status}`,
-          greeting: `Hello ${p.name},`,
+          greeting: `Hello ${escapeMarkdown(p.name)},`,
           paragraphs: [message],
           details: p.reviewNote ? [["Supervisor's notes", p.reviewNote]] : [],
           cta: p.url
@@ -764,7 +764,7 @@ export const studentEmailCopy = {
       : {
           subject: `Hasil surat persetujuan kamu: ${status}`,
           heading: `Hasil surat persetujuan kamu: ${status}`,
-          greeting: `Halo ${p.name},`,
+          greeting: `Halo ${escapeMarkdown(p.name)},`,
           paragraphs: [message],
           details: p.reviewNote ? [['Catatan dosen', p.reviewNote]] : [],
           cta: p.url
@@ -792,7 +792,7 @@ export const studentEmailCopy = {
       ? {
           subject: 'Your supervisor added you to a supervision session',
           heading: 'You were added to a supervision session',
-          greeting: `Hello ${p.name},`,
+          greeting: `Hello ${escapeMarkdown(p.name)},`,
           paragraphs: [
             'Your supervisor added you to the supervision session below, on top of the regular quota. Please fill in your **Supervision History** for it.',
           ],
@@ -815,7 +815,7 @@ export const studentEmailCopy = {
       : {
           subject: 'Dosen menambahkan kamu ke sesi bimbingan',
           heading: 'Kamu ditambahkan ke sesi bimbingan',
-          greeting: `Halo ${p.name},`,
+          greeting: `Halo ${escapeMarkdown(p.name)},`,
           paragraphs: [
             'Dosen pembimbing menambahkan kamu ke sesi bimbingan berikut, di luar kuota biasa. Silakan isi **Riwayat Bimbingan** untuk sesi ini.',
           ],
@@ -855,7 +855,7 @@ export const studentEmailCopy = {
       ? {
           subject: 'Your supervisor reopened your Supervision History',
           heading: 'Supervision History reopened',
-          greeting: `Hello ${p.name},`,
+          greeting: `Hello ${escapeMarkdown(p.name)},`,
           paragraphs: [
             `Your supervisor gave you a **one-time extension** to complete your Supervision History for **${day}** (${p.start}-${p.end}).`,
           ],
@@ -879,7 +879,7 @@ export const studentEmailCopy = {
       : {
           subject: 'Dosen membuka kembali pengisian riwayat bimbingan',
           heading: 'Pengisian riwayat dibuka kembali',
-          greeting: `Halo ${p.name},`,
+          greeting: `Halo ${escapeMarkdown(p.name)},`,
           paragraphs: [
             `Dosen pembimbing memberi **kelonggaran satu kali** untuk melengkapi riwayat bimbingan pada **${day}** (${p.start}-${p.end}).`,
           ],

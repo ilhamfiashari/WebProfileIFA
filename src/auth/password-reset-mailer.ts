@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import nodemailer from 'nodemailer';
-import { emailHtml } from '../common/email-layout';
+import { renderBilingualEmail } from '../thesis-students/student-email';
 
 function requiredEnvironment(name: string): string {
   const value = process.env[name]?.trim();
@@ -37,30 +37,36 @@ export class PasswordResetMailer {
       socketTimeout: 15_000,
     });
 
-    await transporter.sendMail({
-      from,
-      to: recipient,
-      subject: 'Reset password admin WebProfileIFA',
-      text: [
-        'Kami menerima permintaan reset password admin WebProfileIFA.',
-        '',
-        `Buka tautan berikut dalam 30 menit: ${resetUrl}`,
-        '',
-        'Jika Anda tidak meminta reset password, abaikan email ini.',
-      ].join('\n'),
-      html: emailHtml({
-        heading: `Reset password admin`,
-        body: `          <p>Kami menerima permintaan reset password admin WebProfileIFA.</p>
-          <p style="margin:24px 0">
-            <a href="${resetUrl}" style="display:inline-block;background:#101828;color:#ffffff;padding:12px 22px;border-radius:10px;font-weight:600;text-decoration:none">
-              Atur password baru
-            </a>
-          </p>
-          <p>Tautan ini hanya berlaku selama 30 menit dan hanya dapat digunakan satu kali.</p>
-          <p>Jika Anda tidak meminta reset password, abaikan email ini.</p>
-        
-          `,
-      }),
+    const { subject, text, html } = renderBilingualEmail({
+      category: 'security',
+      id: {
+        subject: 'Reset password admin WebProfileIFA',
+        heading: 'Atur ulang password',
+        greeting: 'Halo,',
+        paragraphs: [
+          'Kami menerima permintaan reset password admin WebProfileIFA.',
+          'Tautan ini hanya berlaku selama 30 menit dan hanya dapat digunakan satu kali.',
+        ],
+        cta: { label: 'Atur password baru', url: resetUrl },
+        textLink: `Buka tautan berikut dalam 30 menit: ${resetUrl}`,
+      },
+      en: {
+        subject: 'Reset the WebProfileIFA admin password',
+        heading: 'Reset your password',
+        greeting: 'Hello,',
+        paragraphs: [
+          'We received a request to reset the WebProfileIFA admin password.',
+          'This link is valid for 30 minutes and can only be used once.',
+        ],
+        cta: { label: 'Set a new password', url: resetUrl },
+        textLink: `Open this link within 30 minutes: ${resetUrl}`,
+      },
+      callout: {
+        id: 'Jika Anda tidak meminta ini, abaikan email ini; password Anda tidak berubah.',
+        en: "If you didn't ask for this, ignore this e-mail; your password stays the same.",
+      },
     });
+
+    await transporter.sendMail({ from, to: recipient, subject, text, html });
   }
 }

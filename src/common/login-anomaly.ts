@@ -17,7 +17,7 @@ type AnomalyFields = {
 /**
  * Scans login_success events oldest-first and flags, for each one, whether
  * its device (browser+OS) or location (city+country) never appeared earlier
- * in the account's retained history. Shared by UserActivityService and
+ * on a successful login in the account's retained history. Shared by UserActivityService and
  * AdminActivityService, which have identical event shapes.
  */
 export function flagLoginAnomalies<T extends AnomalyInput>(
@@ -36,14 +36,18 @@ export function flagLoginAnomalies<T extends AnomalyInput>(
         ? `${event.city ?? ''}|${event.countryCode ?? ''}`
         : null;
 
-    const newDevice = isLogin && deviceKey !== null && !seenDevices.has(deviceKey);
+    const newDevice =
+      isLogin && deviceKey !== null && !seenDevices.has(deviceKey);
     const newLocation =
       isLogin && locationKey !== null && !seenLocations.has(locationKey);
     const isFirstLogin = isLogin && !sawFirstLogin;
     if (isLogin) sawFirstLogin = true;
 
-    if (deviceKey) seenDevices.add(deviceKey);
-    if (locationKey) seenLocations.add(locationKey);
+    // Only a successful login makes a device or place "known": a failed
+    // attempt (or any other event) from a new device must not let the next
+    // successful login from it pass as familiar.
+    if (isLogin && deviceKey) seenDevices.add(deviceKey);
+    if (isLogin && locationKey) seenLocations.add(locationKey);
 
     return { ...event, newDevice, newLocation, isFirstLogin };
   });

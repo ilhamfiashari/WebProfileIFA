@@ -1,7 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import nodemailer from 'nodemailer';
-import { emailHtml } from '../common/email-layout';
-import { renderEmail } from '../thesis-students/student-email';
+import { adminEmailCopy } from '../thesis-students/admin-email-copy';
+import {
+  type EmailSpec,
+  renderBilingualEmail,
+} from '../thesis-students/student-email';
 import type { Locale } from '../common/i18n';
 import { OTP_TTL_MS } from './user-account.constants';
 
@@ -11,15 +14,6 @@ function requiredEnvironment(name: string): string {
     throw new Error(`${name} environment variable is not set`);
   }
   return value;
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }
 
 @Injectable()
@@ -48,61 +42,115 @@ export class UserAccountMailer {
   /**
    * Unlike the bimbingan notification mailer this one throws: a login code
    * that never arrived must surface as an error, not a silent success.
+   * One email carries both languages, so `locale` is accepted but unused.
    */
   async sendVerificationCode(
     recipient: string,
     code: string,
-    purpose: 'login' | 'step_up',
+    purpose: 'login' | 'step_up' | 'passphrase_reset',
     audience: 'student' | 'admin' = 'student',
     locale: Locale = 'id',
   ): Promise<void> {
+    void locale;
     const minutes = Math.round(OTP_TTL_MS / 60_000);
-    const en = locale === 'en';
-    const product =
-      audience === 'admin'
-        ? en
-          ? 'the admin panel'
-          : 'panel admin'
-        : 'Monitoring Bimbingan IFA';
-    const reason =
-      purpose === 'login'
-        ? en
-          ? `sign in to ${product}`
-          : `masuk ke ${product}`
-        : en
-          ? 'change your account security settings'
-          : 'mengubah pengaturan keamanan akun Anda';
-    const copy = en
-      ? {
-          subject: `Verification code ${code}`,
-          heading: 'Verification code',
-          greeting: 'Hello,',
-          intro: `Use this code to ${reason}:`,
-          validity: `The code is valid for ${minutes} minutes and can only be used once. Do not share it with anyone.`,
-          ignore:
-            "If you weren't trying to sign in or change settings, ignore this email and consider changing your Google account password.",
-        }
-      : {
+    const admin = audience === 'admin';
+    const product = {
+      id: admin ? 'panel admin' : 'Monitoring Bimbingan IFA',
+      en: admin ? 'the admin panel' : 'Monitoring Bimbingan IFA',
+    };
+    const pieces = {
+      login: {
+        id: {
+          subject: `Kode masuk ${code}`,
+          heading: 'Kode masuk Anda',
+          intro: `Gunakan kode berikut untuk masuk ke ${product.id}:`,
+        },
+        en: {
+          heading: 'Your sign-in code',
+          intro: `Use this code to sign in to ${product.en}:`,
+        },
+      },
+      step_up: {
+        id: {
           subject: `Kode verifikasi ${code}`,
           heading: 'Kode verifikasi',
-          greeting: 'Halo,',
-          intro: `Gunakan kode berikut untuk ${reason}:`,
-          validity: `Kode berlaku ${minutes} menit dan hanya bisa dipakai sekali. Jangan bagikan kode ini kepada siapa pun.`,
-          ignore:
-            'Jika Anda tidak sedang mencoba masuk atau mengubah pengaturan, abaikan email ini dan pertimbangkan mengganti password akun Google Anda.',
-        };
-    // The same template as every other email to students: greeting, paragraphs, closing.
-    const { subject, text, html } = renderEmail({
-      subject: copy.subject,
-      heading: copy.heading,
-      greeting: copy.greeting,
-      paragraphs: [copy.intro],
+          intro:
+            'Gunakan kode berikut untuk mengubah pengaturan keamanan akun Anda:',
+        },
+        en: {
+          heading: 'Your verification code',
+          intro: 'Use this code to change your account security settings:',
+        },
+      },
+      passphrase_reset: {
+        id: {
+          subject: `Kode reset passphrase ${code}`,
+          heading: 'Kode reset passphrase',
+          intro: `Kode berikut dipakai untuk mengatur ulang passphrase akun ${product.id} Anda. Siapa pun yang memegang kode ini dapat mengganti passphrase akun Anda:`,
+        },
+        en: {
+          heading: 'Your passphrase reset code',
+          intro: `This code resets the passphrase of your ${product.en} account. Anyone who holds it can change your account passphrase:`,
+        },
+      },
+    }[purpose];
+    const id: EmailSpec = {
+      subject: pieces.id.subject,
+      heading: pieces.id.heading,
+      greeting: 'Halo,',
+      paragraphs: [pieces.id.intro],
       code,
-      closing: [copy.validity, copy.ignore],
+      closing: [`Kode berlaku ${minutes} menit dan hanya bisa dipakai sekali.`],
+    };
+    const en: EmailSpec = {
+      subject: pieces.id.subject,
+      heading: pieces.en.heading,
+      greeting: 'Hello,',
+      paragraphs: [pieces.en.intro],
+      code,
+      closing: [
+        `The code is valid for ${minutes} minutes and can only be used once.`,
+      ],
+    };
+    const { subject, text, html } = renderBilingualEmail({
+      category: 'code',
+      id,
+      en,
+      callout: {
+        id: 'Jangan bagikan kode ini kepada siapa pun. Jika Anda tidak sedang melakukan ini, abaikan email ini.',
+        en: "Never share this code with anyone. If you aren't doing this, ignore this e-mail.",
+      },
     });
     await this.transporter().sendMail({
       from: requiredEnvironment('SMTP_FROM'),
       to: recipient,
+      subject,
+      text,
+      html,
+    });
+  }
+
+  /**
+   * A security alert (new login, repeated failures, a security change). Throws
+   * like `sendVerificationCode`; SecurityAlertService catches and logs, since
+   * an alert must never break the action that triggered it.
+   */
+  async sendSecurityAlert(
+    to: string,
+    email: {
+      id: EmailSpec;
+      en: EmailSpec;
+      callout?: { id: string; en: string };
+      footerReason?: { id: string; en: string };
+    },
+  ): Promise<void> {
+    const { subject, text, html } = renderBilingualEmail({
+      category: 'security',
+      ...email,
+    });
+    await this.transporter().sendMail({
+      from: requiredEnvironment('SMTP_FROM'),
+      to,
       subject,
       text,
       html,
@@ -119,24 +167,17 @@ export class UserAccountMailer {
     const to = process.env.ADMIN_EMAIL?.trim();
     if (!to) return;
     try {
+      const { subject, text, html } = renderBilingualEmail({
+        category: 'admin',
+        id: adminEmailCopy.accountDeletionRequest('id', params),
+        en: adminEmailCopy.accountDeletionRequest('en', params),
+      });
       await this.transporter().sendMail({
         from: requiredEnvironment('SMTP_FROM'),
         to,
-        subject: `Permintaan hapus akun: ${params.name}`,
-        text: [
-          `${params.name} (NIM ${params.nim}, ${params.email}) meminta penghapusan akun.`,
-          params.reason ? `Alasan: ${params.reason}` : 'Tanpa alasan tertulis.',
-          '',
-          'Data bimbingan tidak dihapus otomatis. Tinjau lalu proses permintaan ini.',
-        ].join('\n'),
-        html: emailHtml({
-          heading: `Permintaan hapus akun`,
-          body: `            <p><strong>${escapeHtml(params.name)}</strong> (NIM ${escapeHtml(params.nim)}, ${escapeHtml(params.email)}) meminta penghapusan akun.</p>
-            <p>${params.reason ? `Alasan: ${escapeHtml(params.reason)}` : 'Tanpa alasan tertulis.'}</p>
-            <p>Data bimbingan tidak dihapus otomatis. Tinjau lalu proses permintaan ini.</p>
-          
-          `,
-        }),
+        subject,
+        text,
+        html,
       });
     } catch (error) {
       this.logger.warn(

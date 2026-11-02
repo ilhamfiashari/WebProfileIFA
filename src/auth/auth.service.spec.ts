@@ -22,6 +22,10 @@ describe('AuthService security', () => {
     create: jest.fn(),
     revokeOthers: jest.fn(),
     revokeAll: jest.fn(),
+    end: jest.fn(),
+    countStepUpAttempt: jest.fn(),
+    findSession: jest.fn(),
+    resetStepUpAttempts: jest.fn(),
   };
   const adminActivity = { record: jest.fn() };
   const service = new AuthService(
@@ -43,6 +47,7 @@ describe('AuthService security', () => {
     });
     adminSessions.revokeOthers.mockResolvedValue({ revoked: 2 });
     adminSessions.revokeAll.mockResolvedValue({ revoked: 3 });
+    adminSessions.countStepUpAttempt.mockResolvedValue(1);
   });
 
   afterAll(() => {
@@ -52,9 +57,9 @@ describe('AuthService security', () => {
 
   it('uses a valid Argon2id hash for unknown-user timing equalization', async () => {
     expect(UNKNOWN_USER_HASH.startsWith('$argon2id$')).toBe(true);
-    await expect(
-      verifyPassword('anything', UNKNOWN_USER_HASH),
-    ).resolves.toBe(false);
+    await expect(verifyPassword('anything', UNKNOWN_USER_HASH)).resolves.toBe(
+      false,
+    );
     prisma.adminUser.findUnique.mockResolvedValue(null);
 
     await expect(
@@ -205,6 +210,72 @@ describe('AuthService security', () => {
     );
   });
 
+  it('with MFA on and no fresh MFA check, refuses before counting a password attempt', async () => {
+    prisma.adminUser.findUnique.mockResolvedValue({
+      id: 'admin-1',
+      username: 'admin',
+      passwordHash: await bcrypt.hash('current-password', 4),
+      mfaMethod: 'email_otp',
+    });
+    adminSessions.findSession.mockResolvedValue({
+      session: { id: 'sid-1', stepUpUntil: null, passphraseStepUpUntil: null },
+      state: 'active',
+    });
+
+    await expect(
+      service.changePassword('admin-1', 'current-password', 'new-password-1', {
+        currentSid: 'sid-1',
+      }),
+    ).rejects.toMatchObject({
+      status: 403,
+      response: { code: 'STEP_UP_REQUIRED', need: ['mfa'] },
+    });
+    expect(adminSessions.countStepUpAttempt).not.toHaveBeenCalled();
+    expect(prisma.adminUser.update).not.toHaveBeenCalled();
+  });
+
+  it('with MFA on and a fresh MFA check, proceeds to the current-password half', async () => {
+    prisma.adminUser.findUnique.mockResolvedValue({
+      id: 'admin-1',
+      username: 'admin',
+      passwordHash: await bcrypt.hash('current-password', 4),
+      mfaMethod: 'email_otp',
+    });
+    adminSessions.findSession.mockResolvedValue({
+      session: {
+        id: 'sid-1',
+        stepUpUntil: new Date(Date.now() + 60_000),
+        passphraseStepUpUntil: null,
+      },
+      state: 'active',
+    });
+    prisma.adminUser.update.mockResolvedValue({});
+
+    await expect(
+      service.changePassword('admin-1', 'current-password', 'new-password-1', {
+        currentSid: 'sid-1',
+      }),
+    ).resolves.toMatchObject({ success: true });
+    expect(adminSessions.countStepUpAttempt).toHaveBeenCalledTimes(1);
+  });
+
+  it('with MFA off, never looks at the MFA half', async () => {
+    prisma.adminUser.findUnique.mockResolvedValue({
+      id: 'admin-1',
+      username: 'admin',
+      passwordHash: await bcrypt.hash('current-password', 4),
+      mfaMethod: 'none',
+    });
+    prisma.adminUser.update.mockResolvedValue({});
+    await service.changePassword(
+      'admin-1',
+      'current-password',
+      'new-password-1',
+      { currentSid: 'sid-1' },
+    );
+    expect(adminSessions.findSession).not.toHaveBeenCalled();
+  });
+
   it('leaves other logins alone only when explicitly asked to', async () => {
     const passwordHash = await bcrypt.hash('current-password', 4);
     prisma.adminUser.findUnique.mockResolvedValue({
@@ -274,7 +345,7 @@ describe('AuthService security', () => {
     expect(updateArgs.data.passwordResetTokenHash).toBeNull();
     expect(updateArgs.data.passwordResetExpiresAt).toBeNull();
     expect(updateArgs.data.tokenVersion).toEqual({ increment: 1 });
-    expect(updateArgs.data.passwordHash.startsWith('$argon2id$')).toBe(true);
+    expect(String(updateArgs.data.passwordHash)).toMatch(/^\$argon2id\$/);
     expect(adminSessions.revokeAll).toHaveBeenCalledWith('admin-1');
     expect(adminActivity.record).toHaveBeenCalledWith(
       'admin-1',

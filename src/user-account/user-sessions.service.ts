@@ -214,6 +214,26 @@ export class UserSessionsService {
     return { revoked: result.count };
   }
 
+  /**
+   * Atomically counts one passphrase guess made on a live session and returns
+   * the new tally (null when the session is gone, revoked or not this
+   * email's). Shared by every place a signed-in student re-enters the
+   * passphrase, so they draw on one budget instead of one each.
+   */
+  async countStepUpAttempt(sid: string, email: string): Promise<number | null> {
+    try {
+      const { stepUpAttempts } = await this.prisma.userSession.update({
+        where: { id: sid, email, revokedAt: null },
+        data: { stepUpAttempts: { increment: 1 } },
+        select: { stepUpAttempts: true },
+      });
+      return stepUpAttempts;
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2025') return null;
+      throw error;
+    }
+  }
+
   @Cron(CronExpression.EVERY_DAY_AT_3AM)
   async purgeStaleSessions() {
     try {
