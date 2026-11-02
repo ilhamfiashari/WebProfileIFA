@@ -29,3 +29,6 @@ deploy/docker/dist-images/
 .claude/settings.local.json
 .agents/
 skills-lock.json
+
+# Working notes from the planning workflow (specs and implementation plans).
+docs/superpowers/
