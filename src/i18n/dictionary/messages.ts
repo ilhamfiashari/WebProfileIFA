@@ -60,6 +60,22 @@ export const MESSAGES: Record<string, string> = {
     "This document is already part of the supervision history and can't be deleted anymore.",
   "Tanggal ini sedang dibatalkan": "This date is being cancelled",
   "Kuota sudah penuh": "The quota is full",
+  // Hybrid Bimbingan (Sync Luring + Async seats).
+  "Kuota Sync Luring sudah penuh": "The In-person Sync quota is full",
+  "Kuota Async sudah penuh": "The Async quota is full",
+  "Mode bimbingan hanya bisa dipilih untuk sesi Hybrid.":
+    "A supervision mode can only be chosen for Hybrid sessions.",
+  "Pilih mode bimbingan: Sync Luring atau Async.":
+    "Choose a supervision mode: In-person Sync or Async.",
+  "Mode bimbingan hanya bisa diganti sebelum sesi dimulai.":
+    "The supervision mode can only be changed before the session starts.",
+  "Kamu sudah memakai mode ini.": "You're already using this mode.",
+  "Sesi yang sudah dibatalkan tidak bisa diganti modenya.":
+    "The mode of a cancelled session can't be changed.",
+  "Mode bimbingan baru saja berubah. Muat ulang halaman.":
+    "The supervision mode just changed. Reload the page.",
+  "Login dulu dengan Gmail untuk mengganti mode bimbingan.":
+    "Log in with Gmail first to change the supervision mode.",
   "Mahasiswa ini sudah terdaftar pada tanggal ini": "This student is already booked on this date",
   "Email kamu belum terdaftar sebagai mahasiswa bimbingan. Hubungi dosen pembimbing untuk didaftarkan terlebih dahulu.":
     "Your email isn't registered as a supervisee. Ask your supervisor to register you first.",

@@ -128,4 +128,23 @@ export const JADWAL: Record<string, string> = {
   "Undangan ini sudah direspons sebelumnya.": "This invitation has already been responded to.",
   "Sesi ini sudah lewat.": "This session has already passed.",
   "Aksi tidak valid.": "Invalid action.",
+  // Hybrid Bimbingan (Sync Luring + Async seats) on the student schedule page.
+  "Luring {booked}/{quota}": "In-person {booked}/{quota}",
+  "Async {booked}/{quota}": "Async {booked}/{quota}",
+  ". Sesi ini Hybrid: ikut secara Sync Luring (tatap muka di ruangan) atau Async. Mode masih bisa diganti sampai sesi dimulai.":
+    ". This is a Hybrid session: join as In-person Sync (face to face in the room) or Async. You can still change the mode until the session starts.",
+  "Rekan yang menyetujui ikut sebagai {mode}, sama sepertimu.":
+    "Teammates who accept join as {mode}, same as you.",
+  "Ganti ke Async": "Switch to Async",
+  "Ganti ke Luring": "Switch to In-person",
+  "Ganti mode bimbingan ke {mode}?": "Change the supervision mode to {mode}?",
+  "Pindah ke Async selalu bisa, dan dosen akan diberi tahu lewat email. Kursi Sync Luring-mu dilepas untuk mahasiswa lain.":
+    "Moving to Async is always allowed, and your lecturer is notified by email. Your In-person Sync seat is released for other students.",
+  "Pindah ke Sync Luring hanya bisa kalau masih ada kursi luring yang kosong. Dosen akan diberi tahu lewat email.":
+    "Moving to In-person Sync only works while an in-person seat is still free. Your lecturer is notified by email.",
+  "Mode bisa diganti sampai sesi dimulai ({time}).":
+    "You can change the mode until the session starts ({time}).",
+  "Mode bimbingan diganti ke {mode}.": "Supervision mode changed to {mode}.",
+  "Gagal mengganti mode bimbingan.": "Couldn't change the supervision mode.",
+  "Kamu akan ikut sebagai {mode} (sesi Hybrid).": "You'll join as {mode} (Hybrid session).",
 };

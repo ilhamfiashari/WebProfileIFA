@@ -4,9 +4,11 @@ import { useLocale, useT } from "@/i18n/client";
 import { type Locale, intlTag } from "@/i18n/config";
 import { msg } from "@/i18n/translate";
 import type { AdminBimbinganBooking } from "@/lib/adminApi";
+import { type ModeFilter, matchesModeFilter } from "@/lib/bimbingan-mode";
 import { CalendarDays, ChevronLeft, ChevronRight, Eye, RotateCcw, Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { MODE_FILTER_OPTIONS, SeatModeBadge, seatOrderLabel } from "../seat-mode-ui";
 
 type TimeFilter = "all" | "today" | "tomorrow" | "next7";
 type DateRange = { from: string; to: string };
@@ -63,6 +65,7 @@ export function BimbinganScheduleTable({
   // upcoming (or past) session on first load, not just the current week.
   const [month, setMonth] = useState("");
   const [week, setWeek] = useState("");
+  const [mode, setMode] = useState<ModeFilter>("all");
   const [customRange, setCustomRange] = useState<DateRange | null>(null);
   const [rangeOpen, setRangeOpen] = useState(false);
   const [draftFrom, setDraftFrom] = useState("");
@@ -108,6 +111,7 @@ export function BimbinganScheduleTable({
           .includes(search)
       )
         return false;
+      if (!matchesModeFilter(item, mode)) return false;
       return !activeRange || (item.date >= activeRange.from && item.date <= activeRange.to);
     });
     return matching.sort((a, b) =>
@@ -115,7 +119,7 @@ export function BimbinganScheduleTable({
         ? a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime)
         : b.date.localeCompare(a.date) || b.startTime.localeCompare(a.startTime),
     );
-  }, [bookings, scope, todayKey, query, activeRange]);
+  }, [bookings, scope, todayKey, query, activeRange, mode]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pageCount);
@@ -139,6 +143,7 @@ export function BimbinganScheduleTable({
 
   const resetFilters = () => {
     setQuery("");
+    setMode("all");
     setTimeFilter("all");
     setMonth("");
     setWeek("");
@@ -168,7 +173,7 @@ export function BimbinganScheduleTable({
         </button>
       </div>
 
-      <div className="grid gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-[minmax(220px,1.7fr)_minmax(125px,.8fr)_minmax(140px,.9fr)_minmax(125px,.8fr)_minmax(190px,1fr)_auto] 2xl:items-end">
+      <div className="grid gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-[minmax(220px,1.7fr)_minmax(125px,.8fr)_minmax(140px,.9fr)_minmax(125px,.8fr)_minmax(125px,.8fr)_minmax(190px,1fr)_auto] 2xl:items-end">
         <label className="relative block min-w-0">
           <span className="sr-only">{t("Cari mahasiswa, topik, atau bab...")}</span>
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-500" />
@@ -242,6 +247,23 @@ export function BimbinganScheduleTable({
             {Array.from({ length: weekCount }, (_, index) => index + 1).map((value) => (
               <option key={value} value={value}>
                 {t("Minggu ke-{week}", { week: value })}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block min-w-0 text-xs font-semibold text-gray-500 dark:text-gray-400">
+          {t("Mode")}
+          <select
+            value={mode}
+            onChange={(event) => {
+              setMode(event.target.value as ModeFilter);
+              setPage(1);
+            }}
+            className="mt-1 h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm font-normal text-gray-800 outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
+          >
+            {MODE_FILTER_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {t(option.label)}
               </option>
             ))}
           </select>
@@ -391,11 +413,20 @@ export function BimbinganScheduleTable({
                       >
                         {item.studentName}
                       </Link>
+                      <SeatModeBadge row={item} t={t} />
                     </td>
                     <td className="whitespace-nowrap px-4 py-4 text-gray-600 dark:text-gray-300">
-                      {item.quota != null
-                        ? t("Ke-{order} dari {quota}", { order: item.order, quota: item.quota })
-                        : t("Ke-{order}", { order: item.order })}
+                      {item.cancelled ? (
+                        "-"
+                      ) : item.extra ? (
+                        <span className="rounded-full bg-blue-light-50 px-2 py-0.5 text-xs font-semibold text-blue-light-600 dark:bg-blue-light-500/15 dark:text-blue-light-400">
+                          {t("Tambahan")}
+                        </span>
+                      ) : item.order === 0 ? (
+                        "-"
+                      ) : (
+                        seatOrderLabel(item, t)
+                      )}
                     </td>
                     <td className="max-w-48 px-4 py-4 text-gray-600 dark:text-gray-300">
                       <span className="block truncate" title={item.topic || undefined}>

@@ -2,6 +2,7 @@
 
 import { useLocale, useT } from "@/i18n/client";
 import { intlTag } from "@/i18n/config";
+import { type BimbinganMode, type SeatMode, isSeatMode } from "@/lib/bimbingan-mode";
 import { CheckCircle2, Loader2, Mail, MailX, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type WeekScheduleItem, formatScheduleDate } from "./WeekScheduleTable";
@@ -12,6 +13,7 @@ type Slot = {
   date: string;
   startTime: string;
   endTime: string;
+  bimbinganMode: BimbinganMode | null;
 };
 
 type Student = {
@@ -36,6 +38,7 @@ export function bookableSlots(items: WeekScheduleItem[]): Slot[] {
       date: item.date,
       startTime: item.startTime,
       endTime: item.endTime,
+      bimbinganMode: item.bimbinganMode,
     });
   }
   return slots;
@@ -61,6 +64,7 @@ export function AddExtraStudentDialog({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const slots = useMemo(() => bookableSlots(items), [items]);
   const [slotKey, setSlotKey] = useState("");
+  const [seatMode, setSeatMode] = useState<SeatMode>("sync_luring");
   const [students, setStudents] = useState<Student[] | null>(null);
   const [loadError, setLoadError] = useState("");
   const [query, setQuery] = useState("");
@@ -81,6 +85,7 @@ export function AddExtraStudentDialog({
     if (!open) return;
     const today = slots.find((slot) => slot.date === todayKey) ?? slots[0];
     setSlotKey(today?.key ?? "");
+    setSeatMode("sync_luring");
     setQuery("");
     setSelectedId("");
     setError("");
@@ -101,6 +106,7 @@ export function AddExtraStudentDialog({
   }, [open]);
 
   const slot = slots.find((item) => item.key === slotKey);
+  const isHybridSlot = slot?.bimbinganMode === "hybrid";
   // Students already holding a live seat in the chosen session.
   const bookedIds = useMemo(
     () =>
@@ -151,7 +157,12 @@ export function AddExtraStudentDialog({
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ date: slot.date, nim: selected.nim }),
+          // seatMode is only valid on a hybrid session; the backend rejects it elsewhere.
+          body: JSON.stringify({
+            date: slot.date,
+            nim: selected.nim,
+            ...(isHybridSlot ? { seatMode } : {}),
+          }),
         },
       );
       const data = await response.json().catch(() => null);
@@ -227,6 +238,29 @@ export function AddExtraStudentDialog({
               </option>
             ))}
           </select>
+
+          {isHybridSlot && (
+            <>
+              <label
+                htmlFor="extra-booking-seat-mode"
+                className="mt-4 block text-sm font-medium text-gray-700 dark:text-gray-300"
+              >
+                {t("Mode bimbingan")}
+              </label>
+              <select
+                id="extra-booking-seat-mode"
+                value={seatMode}
+                onChange={(event) => {
+                  if (isSeatMode(event.target.value)) setSeatMode(event.target.value);
+                  setError("");
+                }}
+                className="mt-1 h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+              >
+                <option value="sync_luring">{t("Sync Luring")}</option>
+                <option value="async">{t("Async")}</option>
+              </select>
+            </>
+          )}
 
           <div className="mt-4 flex items-baseline justify-between gap-2">
             <label

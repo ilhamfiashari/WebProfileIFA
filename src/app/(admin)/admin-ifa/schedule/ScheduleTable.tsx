@@ -73,6 +73,7 @@ const BIMBINGAN_MODE_LABELS = {
   async: msg("Asynchronous"),
   sync_luring: msg("Sync Luring"),
   sync_daring: msg("Sync Daring"),
+  hybrid: msg("Hybrid"),
 } as const;
 
 export function ScheduleTable({ items }: { items: AdminScheduleActivity[] }) {
@@ -141,20 +142,28 @@ export function ScheduleTable({ items }: { items: AdminScheduleActivity[] }) {
                     <Badge size="sm" color={categoryBadgeColor(item.category)}>
                       {t(item.category)}
                     </Badge>
-                    {item.category === "Bimbingan" && item.bimbinganMode && (
-                      <Badge
-                        size="sm"
-                        color={
-                          item.bimbinganMode === "async"
-                            ? "info"
-                            : item.bimbinganMode === "sync_daring"
-                              ? "success"
-                              : "primary"
-                        }
-                      >
-                        {t(BIMBINGAN_MODE_LABELS[item.bimbinganMode])}
-                      </Badge>
-                    )}
+                    {item.category === "Bimbingan" &&
+                      item.bimbinganMode &&
+                      (item.bimbinganMode === "hybrid" ? (
+                        // Badge has no teal tone, and hybrid needs one distinct from
+                        // the other three modes, so it borrows Badge's light styling.
+                        <span className="inline-flex items-center justify-center gap-1 rounded-full bg-teal-50 px-2.5 py-0.5 text-theme-xs font-medium text-teal-700 dark:bg-teal-500/15 dark:text-teal-400">
+                          {t(BIMBINGAN_MODE_LABELS.hybrid)}
+                        </span>
+                      ) : (
+                        <Badge
+                          size="sm"
+                          color={
+                            item.bimbinganMode === "async"
+                              ? "info"
+                              : item.bimbinganMode === "sync_daring"
+                                ? "success"
+                                : "primary"
+                          }
+                        >
+                          {t(BIMBINGAN_MODE_LABELS[item.bimbinganMode])}
+                        </Badge>
+                      ))}
                     {item.className && (
                       <span className="text-xs text-gray-500">
                         {t("Kelas {name}", { name: item.className })}
@@ -168,6 +177,14 @@ export function ScheduleTable({ items }: { items: AdminScheduleActivity[] }) {
                     {item.startTime}–{item.endTime}
                     {item.location ? ` · ${item.location}` : ""}
                   </p>
+                  {item.category === "Bimbingan" && item.bimbinganMode === "hybrid" && (
+                    <p className="text-xs text-gray-500">
+                      {t("Luring {luring} · Async {asyncSeats}", {
+                        luring: item.quota ?? "-",
+                        asyncSeats: item.asyncQuota ?? "-",
+                      })}
+                    </p>
+                  )}
                 </TableCell>
                 <TableCell className="px-5 py-4 text-sm text-gray-600 dark:text-gray-300">
                   <p>

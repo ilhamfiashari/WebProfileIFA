@@ -1,10 +1,12 @@
 "use client";
 
-import { AlertTriangle, UserPlus, X } from "lucide-react";
+import { AlertTriangle, Layers, UserPlus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { type Locale, intlTag } from "@/i18n/config";
 import { useLocale, useT } from "@/i18n/client";
+import { msg } from "@/i18n/translate";
+import type { SeatMode } from "@/lib/bimbingan-mode";
 
 type Teammate = { nim: string; name: string | null };
 
@@ -30,6 +32,14 @@ function parseNims(input: string): string[] {
     ),
   ).slice(0, MAX_INVITES);
 }
+
+const SEAT_MODE_LABELS: Record<SeatMode, string> = {
+  sync_luring: msg("Sync Luring"),
+  async: msg("Async"),
+};
+
+/** Which seat kinds of a hybrid session are already taken up. */
+export type HybridSeats = { luringFull: boolean; asyncFull: boolean };
 
 type InviteResult = { sent: string[]; skipped: { nim: string; reason: string }[] } | null;
 
@@ -116,14 +126,129 @@ function BookedNotice({
   );
 }
 
+function SeatModeDialog({
+  date,
+  seats,
+  busy,
+  error,
+  confirmLabel,
+  onCancel,
+  onConfirm,
+}: {
+  date: string;
+  seats: HybridSeats;
+  busy: boolean;
+  error: string;
+  confirmLabel: string;
+  onCancel: () => void;
+  onConfirm: (seatMode: SeatMode) => void;
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const [picked, setPicked] = useState<SeatMode | null>(null);
+  const titleId = useId();
+  const fullByMode: Record<SeatMode, boolean> = {
+    sync_luring: seats.luringFull,
+    async: seats.asyncFull,
+  };
+  const chosen = picked && !fullByMode[picked] ? picked : null;
+
+  return (
+    <div className="fixed inset-0 z-9999 flex items-center justify-center bg-black/40 p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="relative w-full max-w-sm rounded-2xl border border-border bg-background p-5 shadow-lg"
+      >
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={busy}
+          aria-label={t("Tutup")}
+          className="absolute right-3 top-3 rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <X className="h-4 w-4" />
+        </button>
+        <div className="flex items-start gap-3 pr-6">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cyan-100 text-cyan-700 dark:bg-cyan-950 dark:text-cyan-300">
+            <Layers className="h-4.5 w-4.5" />
+          </span>
+          <div>
+            <p id={titleId} className="font-heading text-base text-foreground">
+              {t("Pilih mode bimbingan")}
+            </p>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+              {t("Untuk jadwal")}{" "}
+              <strong className="text-foreground">{formatDate(locale, date)}</strong>
+              {t(
+                ". Sesi ini Hybrid: ikut secara Sync Luring (tatap muka di ruangan) atau Async. Mode masih bisa diganti sampai sesi dimulai.",
+              )}
+            </p>
+          </div>
+        </div>
+
+        <fieldset className="mt-4" disabled={busy}>
+          <legend className="mb-1 text-xs text-muted-foreground">{t("Mode bimbingan")}</legend>
+          <div className="flex flex-wrap gap-2">
+            {(["sync_luring", "async"] as const).map((seatMode) => {
+              const isChosen = chosen === seatMode;
+              return (
+                <button
+                  key={seatMode}
+                  type="button"
+                  onClick={() => setPicked(seatMode)}
+                  disabled={fullByMode[seatMode]}
+                  aria-pressed={isChosen}
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                    isChosen
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border text-foreground hover:bg-muted"
+                  }`}
+                >
+                  {t(SEAT_MODE_LABELS[seatMode])}
+                  {fullByMode[seatMode] ? ` · ${t("Penuh")}` : ""}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
+        <div className="mt-4 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={busy}
+            className="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50"
+          >
+            {t("Batal")}
+          </button>
+          <button
+            type="button"
+            onClick={() => chosen && onConfirm(chosen)}
+            disabled={!chosen || busy}
+            className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
+          >
+            {busy ? t("Memproses…") : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function InviteDialog({
   date,
+  seatMode,
   busy,
   error,
   onCancel,
   onConfirm,
 }: {
   date: string;
+  /** The host's chosen seat on a hybrid session; teammates take the same kind. */
+  seatMode?: SeatMode;
   busy: boolean;
   error: string;
   onCancel: () => void;
@@ -181,6 +306,13 @@ function InviteDialog({
                 ". Pilih rekan Capstone yang ikut bimbingan sesi ini bersamamu — mereka akan menerima email undangan untuk menyetujui. Menyetujui akan memakai kuota jadwal ini, sama seperti mendaftar langsung.",
               )}
             </p>
+            {seatMode && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t("Rekan yang menyetujui ikut sebagai {mode}, sama sepertimu.", {
+                  mode: t(SEAT_MODE_LABELS[seatMode]),
+                })}
+              </p>
+            )}
           </div>
         </div>
 
@@ -260,12 +392,16 @@ export function SelfBookButton({
   activityId,
   date,
   scheme,
+  hybridSeats,
 }: {
   activityId: string;
   date: string;
   /** Only a Capstone student gets the teammate-invite step; anyone else
    * books directly, same as before this feature existed. */
   scheme?: string | null;
+  /** Set only for a hybrid session: the student picks Sync Luring or Async
+   * first, and the booking request then carries that `seatMode`. */
+  hybridSeats?: HybridSeats | null;
 }) {
   const t = useT();
   const router = useRouter();
@@ -274,15 +410,22 @@ export function SelfBookButton({
   const [booked, setBooked] = useState(false);
   const [invites, setInvites] = useState<InviteResult>(null);
   const [showInvite, setShowInvite] = useState(false);
+  const [showSeatMode, setShowSeatMode] = useState(false);
+  const [seatMode, setSeatMode] = useState<SeatMode | undefined>(undefined);
+  const isCapstone = scheme === "Capstone";
 
-  const submitBooking = async (inviteNims: string[]) => {
+  const submitBooking = async (inviteNims: string[], chosenSeatMode?: SeatMode) => {
     setBusy(true);
     setError("");
     try {
       const response = await fetch(`/api/schedule/${activityId}/self-booking`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ date, ...(inviteNims.length ? { inviteNims } : {}) }),
+        body: JSON.stringify({
+          date,
+          ...(inviteNims.length ? { inviteNims } : {}),
+          ...(hybridSeats && chosenSeatMode ? { seatMode: chosenSeatMode } : {}),
+        }),
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) {
@@ -290,6 +433,7 @@ export function SelfBookButton({
       }
       setInvites(data?.invites ?? null);
       setShowInvite(false);
+      setShowSeatMode(false);
       setBooked(true);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : t("Gagal mendaftar jadwal."));
@@ -301,23 +445,50 @@ export function SelfBookButton({
     <div className="flex flex-col gap-1">
       <button
         type="button"
-        onClick={() => (scheme === "Capstone" ? setShowInvite(true) : submitBooking([]))}
+        onClick={() =>
+          hybridSeats ? setShowSeatMode(true) : isCapstone ? setShowInvite(true) : submitBooking([])
+        }
         disabled={busy}
         className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
       >
         {busy ? t("Memproses…") : t("Pilih")}
       </button>
-      {error && !showInvite && <p className="max-w-40 text-xs text-red-600">{error}</p>}
+      {error && !showInvite && !showSeatMode && (
+        <p className="max-w-40 text-xs text-red-600">{error}</p>
+      )}
+      {showSeatMode && hybridSeats && (
+        <SeatModeDialog
+          date={date}
+          seats={hybridSeats}
+          busy={busy}
+          error={error}
+          confirmLabel={isCapstone ? t("Lanjut") : t("Daftar")}
+          onCancel={() => {
+            setShowSeatMode(false);
+            setError("");
+          }}
+          onConfirm={(picked) => {
+            setSeatMode(picked);
+            if (isCapstone) {
+              setShowSeatMode(false);
+              setShowInvite(true);
+            } else {
+              void submitBooking([], picked);
+            }
+          }}
+        />
+      )}
       {showInvite && (
         <InviteDialog
           date={date}
+          seatMode={hybridSeats ? seatMode : undefined}
           busy={busy}
           error={error}
           onCancel={() => {
             setShowInvite(false);
             setError("");
           }}
-          onConfirm={submitBooking}
+          onConfirm={(inviteNims) => submitBooking(inviteNims, seatMode)}
         />
       )}
       {booked && (

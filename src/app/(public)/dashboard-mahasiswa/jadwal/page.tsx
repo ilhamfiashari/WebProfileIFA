@@ -1,12 +1,14 @@
 import { type Locale, intlTag } from "@/i18n/config";
 import { getT } from "@/i18n/server";
 import { msg } from "@/i18n/translate";
+import type { SeatMode } from "@/lib/bimbingan-mode";
 import { getCurrentUser } from "@/lib/userSession";
 import {
   getMyBookings,
   getMyThesisProfile,
   getMyThesisProgress,
   getScheduleEvents,
+  type MyBooking,
 } from "@/utils/api";
 import {
   AlertTriangle,
@@ -30,6 +32,7 @@ import { CancelBookingButton } from "../_components/CancelBookingButton";
 import { PageTour } from "../_components/PageTour";
 import { LocationFilter } from "./LocationFilter";
 import { SelfBookButton } from "./SelfBookButton";
+import { SwitchSeatModeButton } from "./SwitchSeatModeButton";
 
 type PageProps = {
   searchParams: Promise<{ month?: string; tab?: string; lokasi?: string }>;
@@ -161,7 +164,53 @@ const BIMBINGAN_MODE_STYLES: Record<string, { label: string; pill: string }> = {
     label: msg("Sync Daring"),
     pill: "bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-400",
   },
+  // Cyan, matching the monthly calendar's Hybrid colour (teal is Sync Daring).
+  hybrid: {
+    label: msg("Hybrid"),
+    pill: "bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300",
+  },
 };
+
+const SEAT_MODE_LABELS: Record<SeatMode, string> = {
+  sync_luring: msg("Sync Luring"),
+  async: msg("Async"),
+};
+
+/** A student's own seat on a hybrid session, tinted like the Hybrid badge. */
+function SeatModeBadge({ seatMode, t }: { seatMode: SeatMode; t: (s: string) => string }) {
+  return (
+    <span
+      className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${BIMBINGAN_MODE_STYLES.hybrid.pill}`}
+      title={t("Hybrid")}
+    >
+      {t(SEAT_MODE_LABELS[seatMode])}
+    </span>
+  );
+}
+
+/**
+ * The seat-mode switch, shown only while it can work: the activity is (still)
+ * hybrid, the booking is active and the session hasn't started. Dosen-added
+ * bookings qualify too (the backend keeps `switchableUntil` for them).
+ */
+function SeatModeSwitch({ booking, now }: { booking: MyBooking; now: number }) {
+  const { seatMode, switchableUntil } = booking;
+  if (booking.bimbinganMode !== "hybrid" || !seatMode || !switchableUntil) return null;
+  if (booking.noShowAt || booking.cancelledAt) return null;
+  if (new Date(switchableUntil).getTime() <= now) return null;
+  return (
+    <SwitchSeatModeButton
+      bookingId={booking.bookingId}
+      seatMode={seatMode}
+      switchableUntil={switchableUntil}
+    />
+  );
+}
+
+/** One booking per activity per date, so the pair identifies the slot. */
+function slotKey(activityId: string, date: string) {
+  return `${activityId}|${date}`;
+}
 
 function BimbinganModeBadge({
   mode,
@@ -232,8 +281,14 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
 
   // Only show occurrences that have an actual quota configured — a
   // recurring activity without a quota isn't meant to be self-booked here.
+  // A hybrid slot needs both its Sync Luring and its Async quota set.
   const bimbinganEvents = events
-    .filter((event) => event.category === "Bimbingan" && event.quota != null)
+    .filter(
+      (event) =>
+        event.category === "Bimbingan" &&
+        event.quota != null &&
+        (event.bimbinganMode !== "hybrid" || event.asyncQuota != null),
+    )
     .sort((a, b) => a.start.localeCompare(b.start));
 
   const distinctLocations = Array.from(
@@ -246,16 +301,20 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
     ? bimbinganEvents.filter((event) => event.location === lokasiParam)
     : bimbinganEvents;
 
-  const bookedDates = new Set(bookings.map((booking) => booking.date));
-  const bookingIdByDate = new Map(bookings.map((booking) => [booking.date, booking.bookingId]));
-  const bookingOrderByDate = new Map(bookings.map((booking) => [booking.date, booking.order]));
+  // Keyed by activity + date: two different Bimbingan series can share a date.
+  const bookingBySlot = new Map(
+    bookings.map((booking) => [slotKey(booking.activityId, booking.date), booking]),
+  );
   const prev = shiftMonth(selected.year, selected.month, -1);
   const next = shiftMonth(selected.year, selected.month, 1);
   const lokasiSuffix = lokasiParam ? `&lokasi=${encodeURIComponent(lokasiParam)}` : "";
   const tabHref = (value: string) =>
     `?tab=${value}&month=${monthKey(selected.year, selected.month)}`;
 
-  const todayKey = new Date().toISOString().slice(0, 10);
+  // One clock reading per request (React's purity rule forbids Date.now() in render).
+  const now = new Date();
+  const nowMs = now.getTime();
+  const todayKey = now.toISOString().slice(0, 10);
   const activeBookings = bookings.filter((booking) => !booking.noShowAt);
   const noShowBookings = bookings
     .filter((booking) => booking.noShowAt)
@@ -474,15 +533,35 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                         const dateKey = event.start.slice(0, 10);
                         const timeLabel = `${event.start.slice(11, 16)} - ${event.end.slice(11, 16)}`;
                         const bookedCount = event.bookedCount ?? 0;
-                        const full = event.quota != null && bookedCount >= event.quota;
-                        const almostFull =
-                          !full &&
-                          event.quota != null &&
-                          event.quota >= 2 &&
-                          bookedCount === event.quota - 1;
-                        const alreadyBooked = bookedDates.has(dateKey);
-                        const bookingId = bookingIdByDate.get(dateKey);
-                        const bookingOrder = bookingOrderByDate.get(dateKey);
+                        const isHybrid = event.bimbinganMode === "hybrid";
+                        // Hybrid: listed only when both quotas are set (see filter above).
+                        const luringQuota = event.quota ?? 0;
+                        const asyncQuota = event.asyncQuota ?? 0;
+                        const luringBooked = event.bookedCountLuring ?? 0;
+                        const asyncBooked = event.bookedCountAsync ?? 0;
+                        const luringFull = luringBooked >= luringQuota;
+                        const asyncFull = asyncBooked >= asyncQuota;
+                        const hybridRemaining =
+                          Math.max(luringQuota - luringBooked, 0) +
+                          Math.max(asyncQuota - asyncBooked, 0);
+                        const full = isHybrid
+                          ? luringFull && asyncFull
+                          : event.quota != null && bookedCount >= event.quota;
+                        const almostFull = isHybrid
+                          ? hybridRemaining === 1
+                          : !full &&
+                            event.quota != null &&
+                            event.quota >= 2 &&
+                            bookedCount === event.quota - 1;
+                        const myBooking = event.activityId
+                          ? bookingBySlot.get(slotKey(event.activityId, dateKey))
+                          : undefined;
+                        const alreadyBooked = !!myBooking;
+                        const bookingId = myBooking?.bookingId;
+                        const bookingOrder = myBooking?.order;
+                        // The booking's own quota is per mode on hybrid sessions.
+                        const bookingQuota = isHybrid ? myBooking?.quota : event.quota;
+                        const mySeatMode = isHybrid ? myBooking?.seatMode : null;
                         const isPast = dateKey < todayKey;
                         const daysAhead = Math.round(
                           (new Date(`${dateKey}T00:00:00Z`).getTime() -
@@ -513,17 +592,37 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                               <BimbinganModeBadge mode={event.bimbinganMode} t={t} />
                             </td>
                             <td className="px-4 py-3 text-muted-foreground">
-                              <div>
-                                {bookedCount}/{event.quota}
-                              </div>
+                              {isHybrid ? (
+                                <>
+                                  <div className="whitespace-nowrap">
+                                    {t("Luring {booked}/{quota}", {
+                                      booked: luringBooked,
+                                      quota: luringQuota,
+                                    })}
+                                  </div>
+                                  <div className="whitespace-nowrap">
+                                    {t("Async {booked}/{quota}", {
+                                      booked: asyncBooked,
+                                      quota: asyncQuota,
+                                    })}
+                                  </div>
+                                </>
+                              ) : (
+                                <div>
+                                  {bookedCount}/{event.quota}
+                                </div>
+                              )}
                               {alreadyBooked && bookingOrder != null ? (
                                 <div className="text-xs text-muted-foreground">
-                                  {t("Ke-{n} dari {quota}", {
-                                    n: bookingOrder,
-                                    quota: event.quota ?? "-",
-                                  })}
+                                  {bookingOrder === 0
+                                    ? "-"
+                                    : t("Ke-{n} dari {quota}", {
+                                        n: bookingOrder,
+                                        quota: bookingQuota ?? "-",
+                                      })}
+                                  {mySeatMode ? ` · ${t(SEAT_MODE_LABELS[mySeatMode])}` : ""}
                                 </div>
-                              ) : canPick ? (
+                              ) : canPick && !isHybrid ? (
                                 <div className="text-xs italic text-muted-foreground">
                                   {t("Ke-{n} kalau pilih sekarang", { n: bookedCount + 1 })}
                                 </div>
@@ -560,6 +659,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                                     activityId={event.activityId}
                                     date={dateKey}
                                     scheme={scheme}
+                                    hybridSeats={isHybrid ? { luringFull, asyncFull } : null}
                                   />
                                 )
                               )}
@@ -586,13 +686,14 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                         <th className="px-4 py-3">{t("Tanggal")}</th>
                         <th className="px-4 py-3">{t("Waktu")}</th>
                         <th className="px-4 py-3">{t("Lokasi")}</th>
+                        <th className="px-4 py-3">{t("Mode")}</th>
                         <th className="px-4 py-3">{t("Aksi")}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {upcomingBookings.length === 0 ? (
                         <tr>
-                          <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
+                          <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
                             {t("Belum ada jadwal terdaftar.")}
                           </td>
                         </tr>
@@ -626,13 +727,23 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                               {booking.location || "-"}
                             </td>
                             <td className="px-4 py-3">
-                              {progressDates.has(booking.date) ? (
-                                <span className="text-xs text-muted-foreground">
-                                  {t("Progress tercatat")}
-                                </span>
+                              {booking.bimbinganMode === "hybrid" && booking.seatMode ? (
+                                <SeatModeBadge seatMode={booking.seatMode} t={t} />
                               ) : (
-                                <CancelBookingButton bookingId={booking.bookingId} />
+                                <BimbinganModeBadge mode={booking.bimbinganMode} t={t} />
                               )}
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex flex-col items-start gap-2">
+                                <SeatModeSwitch booking={booking} now={nowMs} />
+                                {progressDates.has(booking.date) ? (
+                                  <span className="text-xs text-muted-foreground">
+                                    {t("Progress tercatat")}
+                                  </span>
+                                ) : (
+                                  <CancelBookingButton bookingId={booking.bookingId} />
+                                )}
+                              </div>
                             </td>
                           </tr>
                         ))
@@ -682,7 +793,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                                   {booking.cancelledReason ? `: ${booking.cancelledReason}` : ""}
                                 </span>
                               ) : booking.lateFillUntil ? (
-                                new Date(booking.lateFillUntil).getTime() > Date.now() ? (
+                                new Date(booking.lateFillUntil).getTime() > nowMs ? (
                                   <a
                                     href="/dashboard-mahasiswa/riwayat"
                                     className="font-semibold text-emerald-600 hover:underline"

@@ -35,7 +35,12 @@ export type PublicCalendarEvent = {
   allDay: boolean;
   quota?: number | null;
   bookedCount?: number;
-  // Only set for category "Bimbingan": "async" | "sync_luring" | "sync_daring".
+  /** Hybrid sessions only (quota = Sync Luring seats there): Async seats. */
+  asyncQuota?: number | null;
+  /** Active seats per mode; 0/0 for non-hybrid sessions. */
+  bookedCountLuring?: number;
+  bookedCountAsync?: number;
+  // Only set for category "Bimbingan": "async" | "sync_luring" | "sync_daring" | "hybrid".
   bimbinganMode?: string | null;
 };
 

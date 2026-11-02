@@ -36,6 +36,10 @@ export default async function EditScheduleActivityPage({
           order: String(item.order),
           published: item.published,
           quota: item.quota === null || item.quota === undefined ? "" : String(item.quota),
+          asyncQuota:
+            item.asyncQuota === null || item.asyncQuota === undefined
+              ? ""
+              : String(item.asyncQuota),
           bimbinganMode: item.bimbinganMode ?? "",
         }}
         exceptionDates={(item.exceptions ?? []).map((exception) => exception.date.slice(0, 10))}

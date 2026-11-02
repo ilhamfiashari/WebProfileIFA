@@ -1,5 +1,6 @@
 import { getLocale } from "@/i18n/server";
 import { type AboutOverrides, EMPTY_ABOUT_OVERRIDES } from "@/lib/about-content";
+import type { BimbinganMode, SeatMode } from "@/lib/bimbingan-mode";
 import { fetchTranslations, localizeRecords } from "@/lib/content-i18n";
 import type { PublicCalendarEvent } from "@/lib/google-calendar";
 import { serviceFetch } from "@/lib/serviceFetch";
@@ -164,6 +165,9 @@ type ApiScheduleEvent = {
   allDay: false;
   quota: number | null;
   bookedCount: number;
+  asyncQuota: number | null;
+  bookedCountLuring: number;
+  bookedCountAsync: number;
   bimbinganMode: string | null;
 };
 
@@ -492,6 +496,9 @@ export async function getScheduleEvents(
       location: event.location || undefined,
       quota: event.quota,
       bookedCount: event.bookedCount,
+      asyncQuota: event.asyncQuota ?? null,
+      bookedCountLuring: event.bookedCountLuring ?? 0,
+      bookedCountAsync: event.bookedCountAsync ?? 0,
       bimbinganMode: event.bimbinganMode,
       start: event.start,
       end: event.end,
@@ -583,8 +590,17 @@ export type MyBooking = {
   cancelledReason?: string | null;
   /** End of the dosen's one-time 24h late-fill for this auto-cancelled booking, if granted. */
   lateFillUntil?: string | null;
+  /** 0 when the booking holds no seat (cancelled, no-show, dosen-added): show "-". */
   order: number;
+  /** Quota of this booking's own mode (Sync Luring quota for hybrid luring seats). */
   quota: number | null;
+  bimbinganMode: BimbinganMode | null;
+  /** Non-null only for bookings on hybrid sessions. */
+  seatMode: SeatMode | null;
+  /** Async quota of a hybrid session. */
+  asyncQuota: number | null;
+  /** ISO instant until which the student may switch seat mode; null when not switchable. */
+  switchableUntil: string | null;
   /** Capstone-only: teammates who accepted this student's own invite onto this sitting. */
   teammates: { name: string; nim: string }[];
   /** Capstone-only: set when this booking itself came from accepting someone else's invite. */
@@ -911,6 +927,9 @@ export type BookingInviteDetails = {
   startTime: string;
   endTime: string;
   location: string | null;
+  bimbinganMode: BimbinganMode | null;
+  /** The mode the invited teammate will get (hybrid sessions only). */
+  seatMode: SeatMode | null;
 };
 
 /** Public, token-authenticated — no site-user session involved (the token

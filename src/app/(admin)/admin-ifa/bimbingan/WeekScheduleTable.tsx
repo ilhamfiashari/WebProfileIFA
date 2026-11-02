@@ -2,9 +2,16 @@
 
 import { useLocale, useT } from "@/i18n/client";
 import { type Locale, intlTag } from "@/i18n/config";
+import {
+  type BimbinganMode,
+  type ModeFilter,
+  type SeatMode,
+  matchesModeFilter,
+} from "@/lib/bimbingan-mode";
 import { ChevronLeft, ChevronRight, Eye, RotateCcw, Search, UserPlus, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { MODE_FILTER_OPTIONS, SeatModeBadge, seatOrderLabel } from "./seat-mode-ui";
 
 export type WeekScheduleItem = {
   bookingId: string;
@@ -24,6 +31,9 @@ export type WeekScheduleItem = {
   progressSubmitted: boolean;
   order: number;
   quota: number | null;
+  bimbinganMode: BimbinganMode | null;
+  /** Non-null only for bookings on hybrid sessions. */
+  seatMode: SeatMode | null;
 };
 
 type HistoryFilter = "all" | "filled" | "empty";
@@ -77,6 +87,7 @@ export function WeekScheduleTable({
   const [history, setHistory] = useState<HistoryFilter>("all");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [scheme, setScheme] = useState("");
+  const [mode, setMode] = useState<ModeFilter>("all");
   const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(1);
 
@@ -94,6 +105,7 @@ export function WeekScheduleTable({
       if (status === "extra" && (!item.extra || isVoided(item))) return false;
       if (status === "cancelled" && !isVoided(item)) return false;
       if (scheme && item.studentScheme !== scheme) return false;
+      if (!matchesModeFilter(item, mode)) return false;
       return (
         !search ||
         [item.studentName, item.topic, item.chapter, item.studentScheme]
@@ -103,9 +115,10 @@ export function WeekScheduleTable({
           .includes(search)
       );
     });
-  }, [items, query, history, status, scheme]);
+  }, [items, query, history, status, scheme, mode]);
 
-  const filtersActive = Boolean(query.trim()) || history !== "all" || status !== "all" || !!scheme;
+  const filtersActive =
+    Boolean(query.trim()) || history !== "all" || status !== "all" || !!scheme || mode !== "all";
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   const start = (currentPage - 1) * pageSize;
@@ -116,6 +129,7 @@ export function WeekScheduleTable({
     setHistory("all");
     setStatus("all");
     setScheme("");
+    setMode("all");
     setPage(1);
   };
 
@@ -164,7 +178,7 @@ export function WeekScheduleTable({
         </output>
       )}
 
-      <div className="grid gap-3 rounded-xl border border-gray-200 bg-gray-50/60 p-3 dark:border-gray-800 dark:bg-white/2 sm:grid-cols-2 lg:grid-cols-[minmax(220px,2fr)_repeat(3,minmax(130px,1fr))_auto] lg:items-end">
+      <div className="grid gap-3 rounded-xl border border-gray-200 bg-gray-50/60 p-3 dark:border-gray-800 dark:bg-white/2 sm:grid-cols-2 lg:grid-cols-[minmax(220px,2fr)_repeat(4,minmax(130px,1fr))_auto] lg:items-end">
         <label className="relative block min-w-0 self-end">
           <span className="sr-only">{t("Cari mahasiswa, topik, atau bab...")}</span>
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-500" />
@@ -224,6 +238,23 @@ export function WeekScheduleTable({
             {schemes.map((value) => (
               <option key={value} value={value}>
                 {t(value)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block min-w-0 text-xs font-semibold text-gray-500 dark:text-gray-400">
+          {t("Mode")}
+          <select
+            value={mode}
+            onChange={(event) => {
+              setMode(event.target.value as ModeFilter);
+              setPage(1);
+            }}
+            className={SELECT_CLASS}
+          >
+            {MODE_FILTER_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {t(option.label)}
               </option>
             ))}
           </select>
@@ -332,6 +363,7 @@ export function WeekScheduleTable({
                           {t(item.studentScheme)}
                         </span>
                       )}
+                      <SeatModeBadge row={item} t={t} />
                     </td>
                     <td
                       className={`whitespace-nowrap px-4 py-3.5 text-gray-600 dark:text-gray-300 ${voided ? "opacity-60" : ""}`}
@@ -342,13 +374,10 @@ export function WeekScheduleTable({
                         <span className="rounded-full bg-blue-light-50 px-2 py-0.5 text-xs font-semibold text-blue-light-600 dark:bg-blue-light-500/15 dark:text-blue-light-400">
                           {t("Tambahan")}
                         </span>
-                      ) : item.quota != null ? (
-                        t("Ke-{order} dari {quota}", {
-                          order: item.order,
-                          quota: item.quota,
-                        })
+                      ) : item.order === 0 ? (
+                        "-"
                       ) : (
-                        t("Ke-{order}", { order: item.order })
+                        seatOrderLabel(item, t)
                       )}
                     </td>
                     <td

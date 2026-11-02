@@ -1,4 +1,5 @@
 import { type AboutOverrides, EMPTY_ABOUT_OVERRIDES } from "@/lib/about-content";
+import type { BimbinganMode, SeatMode } from "@/lib/bimbingan-mode";
 import "server-only";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
@@ -174,7 +175,9 @@ export type AdminScheduleActivity = {
   order: number;
   published: boolean;
   quota: number | null;
-  bimbinganMode: "async" | "sync_luring" | "sync_daring" | null;
+  bimbinganMode: BimbinganMode | null;
+  /** Async seats; only meaningful for hybrid sessions (quota = Sync Luring seats there). */
+  asyncQuota: number | null;
   createdAt: string;
   updatedAt: string;
   exceptions?: { id: string; date: string }[];
@@ -606,6 +609,9 @@ export type AdminBimbinganBooking = {
   progressSubmitted: boolean;
   order: number;
   quota: number | null;
+  bimbinganMode: BimbinganMode | null;
+  /** Non-null only for bookings on hybrid sessions. */
+  seatMode: SeatMode | null;
 };
 
 export type AdminActivityItem = {
@@ -684,6 +690,13 @@ export type AdminScheduleBookingEntry = {
   id: string;
   date: string;
   thesisStudent: { id: string; nim: string; name: string | null; email: string | null };
+  /** Non-null only for bookings on hybrid sessions. */
+  seatMode: SeatMode | null;
+  /** Set when the booking no longer holds a seat: auto-cancelled (missing riwayat) or cancelled by the dosen. */
+  noShowAt?: string | null;
+  cancelledAt?: string | null;
+  /** Set when the dosen added the student outside the quota. */
+  addedByDosenAt?: string | null;
 };
 
 export function listActivityBookings(token: string, activityId: string) {
@@ -857,6 +870,9 @@ export type AdminStudentBooking = {
   lateFillGrantedAt: string | null;
   lateFillUntil: string | null;
   lateFillNote: string | null;
+  bimbinganMode: BimbinganMode | null;
+  /** Non-null only for bookings on hybrid sessions. */
+  seatMode: SeatMode | null;
 };
 
 export type AdminPerwalianDocument = {
