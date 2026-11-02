@@ -507,8 +507,8 @@ export function ActivityLogsView() {
               {t("Menampilkan riwayat aktivitas admin dan sistem dalam periode yang dipilih.")}
             </p>
 
-            <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
-              <div className="relative">
+            <div className="mt-4 flex flex-wrap gap-3">
+              <div className="relative min-w-60 flex-[2_1_16rem]">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                 <input
                   type="search"
@@ -523,7 +523,7 @@ export function ActivityLogsView() {
                 aria-label={t("Semua Jenis")}
                 value={action}
                 onChange={(e) => changeFilter(setAction)(e.target.value)}
-                className={selectClass}
+                className={`${selectClass} min-w-40 flex-[1_1_10rem]`}
               >
                 <option value="">{t("Semua Jenis")}</option>
                 {(data?.actions ?? []).map((value) => (
@@ -536,7 +536,7 @@ export function ActivityLogsView() {
                 aria-label={t("Semua Pengguna")}
                 value={actor}
                 onChange={(e) => changeFilter(setActor)(e.target.value)}
-                className={selectClass}
+                className={`${selectClass} min-w-40 flex-[1_1_10rem]`}
               >
                 <option value="">{t("Semua Pengguna")}</option>
                 {(data?.actors ?? []).map((value) => (
@@ -552,7 +552,7 @@ export function ActivityLogsView() {
                   setSort(e.target.value as "newest" | "oldest");
                   setPage(1);
                 }}
-                className={selectClass}
+                className={`${selectClass} min-w-40 flex-[1_1_10rem]`}
               >
                 <option value="newest">{t("Terbaru dulu")}</option>
                 <option value="oldest">{t("Terlama dulu")}</option>
