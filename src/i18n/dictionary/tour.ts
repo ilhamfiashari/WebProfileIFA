@@ -201,8 +201,14 @@ export const TOUR: Record<string, string> = {
   "Username, role, email, login terakhir, dan status keamanan akun admin kamu ada di sini.":
     "Your admin account's username, role, email, last login, and security status are all here.",
   "Keamanan akun": "Account security",
-  "Ganti password, aktifkan MFA, lihat perangkat yang sedang login, dan cek riwayat aktivitas keamanan — semuanya di empat kartu ini.":
-    "Change your password, turn on MFA, see which devices are logged in, and check your security activity history — all in these four cards.",
+  "Ganti password dan aktifkan MFA untuk melindungi akun admin kamu.":
+    "Change your password and turn on MFA to protect your admin account.",
+  "Notifikasi dan preferensi": "Notifications and preferences",
+  "Atur email peringatan keamanan, tema, mode fokus, dan unduh jadwal sebagai kalender (.ics). Perangkat yang sedang login juga ada di sini.":
+    "Set up security alert emails, theme and focus mode, and download your schedule as a calendar (.ics). Devices that are currently signed in are listed here too.",
+  "Riwayat keamanan": "Security history",
+  "Cek aktivitas keamanan terbaru di akun kamu.":
+    "Check the latest security activity on your account.",
 
   // --- admin: activity logs ---
   "Periode dan export": "Date range and export",
