@@ -13,7 +13,7 @@ NestJS API backing [Ilham Firman Ashari's portfolio site](../WebProfileIFA-Front
 - **PDF generation:** `pdf-lib` draws student logbooks, Turnitin certificates and approval letters onto the PDF templates committed in `assets/pdf-templates` (no LibreOffice needed at runtime)
 - **Chatbots:** LlamaIndex RAG over uploaded PDF / Word / Markdown / spreadsheet files and shared Google Docs/Sheets/Slides links; Gemini embeddings, answers from Gemini or Groq
 - **Security:** `helmet`, CORS restricted to the configured frontend origin, global `ValidationPipe` (whitelist + transform), per-route rate limiting (`@nestjs/throttler`) on login, password-reset, contact and other sensitive endpoints, login risk scoring with suspicious-login detection
-- **Email:** `nodemailer`, for admin password reset, progress alerts and reviews, reminders, announcements and security notices
+- **Email:** `nodemailer`, for admin password reset, progress alerts and reviews, reminders, announcements and security notices. Every message is wrapped in one shared card (`src/common/email-layout.ts`: logo, title, body, code box, details panel, button, footer; tables and inline styles only, so it renders the same in Gmail, Outlook and Apple Mail). Change the look there, never inside a single mailer; verification codes go through `renderEmail` (`code` field), like every other student email
 
 ## Modules
 
