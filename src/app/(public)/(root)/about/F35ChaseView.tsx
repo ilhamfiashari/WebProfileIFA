@@ -2,21 +2,90 @@
 
 import { useEffect, useRef, type RefObject } from "react";
 import * as THREE from "three";
-import { dampFlight, flightControlSurfaces, flightExhaust, FLIGHT_DEFAULTS, type CockpitPhase, type PilotState } from "./cockpit-flight";
+import type { WeatherScene } from "@/lib/local-weather";
+import {
+  dampFlight, flightControlSurfaces, flightExhaust, stepSpring,
+  FLIGHT_CAMERA_FOLLOW, FLIGHT_DEFAULTS, FLIGHT_LIMITS,
+  type CockpitPhase, type FlightCameraRig, type FlightSpring, type PilotState,
+} from "./cockpit-flight";
 import styles from "./AboutCockpit.module.css";
+import { tierPixelRatio, type FrameClock, type FrameInfo } from "../render-clock";
+import { FLIGHT_STAGE } from "./use-pilot-flight";
+import { createAtmosphereUniforms, createSkyMaterial, syncAtmosphereUniforms } from "./atmosphere-shaders";
+import { FLASH_LIGHT } from "./flight-atmosphere";
+import type { FlightAtmosphere } from "./use-flight-atmosphere";
 
-/** Local procedural F-35-inspired mesh: no remote model/CDN, no tracking data. */
+/**
+ * Self-hosted glTF model (public/models/f35, CC BY 4.0, credited in the cockpit
+ * caption). Plain .gltf + .bin + .webp: no wasm decoders and no blob: images, so
+ * the site CSP is unchanged. Baked to this view's units: nose toward -z, nozzle
+ * exit at z = +4.1, wingtips at x = ±3.8.
+ */
+const MODEL_URL = "/models/f35/f35.gltf";
+const NOZZLE_Z = 4.1;
+const TIP = { x: 3.78, y: 0.23, z: 1.27 };
+const DEG = Math.PI / 180;
+/** Chase framing. The canvas covers the whole stage (so wings and plume are never
+ * cut by a box edge); the aim point is projected onto the centre of the layout's
+ * `.chaseFallback` box and the jet keeps the size that box used to give it.
+ * SIZE = tan(19 deg) x 14.78, the old in-box field of view times the old range. */
+const CHASE = { distance: 18, elevation: 14 * DEG, side: 0.15, size: 5.089 };
+const AIM = new THREE.Vector3(0, 0, -0.4);
+/** Pilot eye point inside the canopy, where the FPS <-> TPS move starts and ends. */
+const EYE = new THREE.Vector3(0, 0.74, -3.5);
+/** Tangent of half the vertical field of view that matches the cockpit framing. */
+const FPS_TAN = 0.36;
+const AIR = 26;
+const NOISE = `float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+  float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+    return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}`;
+/** Light added on top of whatever is behind it, leaving the canvas alpha alone:
+ * over the transparent canvas the page composites it as pure glow, never as a
+ * dark fringe (AdditiveBlending would also write alpha). Shaders output premultiplied rgb. */
+const GLOW = {
+  blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+  blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+  blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+} as const;
+const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+const smooth = (x: number) => x * x * (3 - 2 * x);
+const spring = (value = 0): FlightSpring => ({ value, rate: 0 });
+
 export default function F35ChaseView({
-  running,
-  phase,
+  throttle,
   flightRef,
-}: { running: boolean; phase: CockpitPhase; flightRef: RefObject<PilotState> }) {
+  cameraRef,
+  clock,
+  atmosphere,
+}: {
+  phase: CockpitPhase;
+  scene: WeatherScene;
+  /** Throttle lever: the selected airspeed in knots. */
+  throttle: number;
+  flightRef: RefObject<PilotState>;
+  cameraRef: RefObject<FlightCameraRig>;
+  clock: FrameClock;
+  /** Shared sky, sun and weather: lighting, reflections and gusts follow it. */
+  atmosphere: FlightAtmosphere;
+}) {
   const mountRef = useRef<HTMLDivElement>(null);
-  const chaseRef = useRef({ heading: FLIGHT_DEFAULTS.heading as number, x: 0, y: 0, time: 0,
-    surfaces: flightControlSurfaces(0, 0) });
+  const boxRef = useRef<HTMLDivElement>(null);
+  // Throttle, light and weather are read per frame, so none of them ever
+  // rebuilds the WebGL context.
+  const throttleRef = useRef(throttle);
+  useEffect(() => {
+    throttleRef.current = throttle;
+    clock.invalidate();
+  }, [throttle, clock]);
+  const chaseRef = useRef({
+    heading: spring(FLIGHT_DEFAULTS.heading), swayX: spring(), swayY: spring(), surge: spring(),
+    throttle: spring(0.3), turbulence: 0.08, speed: -1, air: 0, time: 0,
+    surfaces: flightControlSurfaces(0, 0),
+  });
   useEffect(() => {
     const mount = mountRef.current;
-    if (!mount) return;
+    const box = boxRef.current;
+    if (!mount || !box) return;
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
@@ -26,225 +95,52 @@ export default function F35ChaseView({
       });
     } catch {
       mount.dataset.fallback = "true";
+      mount.dataset.model = "error";
       return;
     }
     mount.dataset.fallback = "false";
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    mount.dataset.model = "loading";
+    renderer.setPixelRatio(tierPixelRatio(clock.tier));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = phase === "night" ? 0.65 : 1.15;
     mount.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
-    camera.position.set(0.15, 4.1, 13.8);
-    camera.lookAt(0, 0, -0.4);
-    const night = phase === "night";
-    scene.add(new THREE.HemisphereLight(night ? 0x779ace : 0xcbdff9, 0x29313b, night ? 1.5 : 3));
-    const sun = new THREE.DirectionalLight(
-      phase === "dawn" || phase === "dusk" ? 0xffc78e : 0xffffff,
-      night ? 0.8 : 3.5,
-    );
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
+    const hemi = new THREE.HemisphereLight(0xcbdff9, 0x29313b, 0.5);
+    scene.add(hemi);
+    const sun = new THREE.DirectionalLight(0xffffff, 2.4);
     sun.position.set(-4, 6, -3);
     scene.add(sun);
-    const rim = new THREE.DirectionalLight(0x9fcfff, 2);
+    const rim = new THREE.DirectionalLight(0x9fcfff, 0.7);
     rim.position.set(3, 2, 8);
     scene.add(rim);
     const plane = new THREE.Group();
     plane.rotation.order = "YXZ";
     scene.add(plane);
-    const surface = document.createElement("canvas");
-    surface.width = surface.height = 512;
-    const paint = surface.getContext("2d")!;
-    paint.fillStyle = "#78838d";
-    paint.fillRect(0, 0, 512, 512);
-    // Restrained RAM-panel seams and material variation, not toy-flat plastic.
-    for (let i = 0; i < 1100; i++) {
-      const x = (i * 137) % 512,
-        y = (i * 239) % 512;
-      paint.fillStyle = i % 2 ? "#6e7a8522" : "#a0aab222";
-      paint.fillRect(x, y, 3, 2);
-    }
-    paint.strokeStyle = "#38475388";
-    paint.lineWidth = 1.1;
-    for (let row = 0; row < 5; row++) {
-      const y = 65 + row * 86;
-      paint.beginPath();
-      paint.moveTo(0, y);
-      for (let x = 0; x <= 512; x += 32) paint.lineTo(x, y + (x % 64 ? 7 : 0));
-      paint.stroke();
-    }
-    for (let i = 0; i < 6; i++) {
-      paint.strokeRect(28 + i * 79, 100 + (i % 3) * 80, 53, 127);
-    }
-    const skinTexture = new THREE.CanvasTexture(surface);
-    skinTexture.colorSpace = THREE.SRGBColorSpace;
-    skinTexture.anisotropy = 4;
-    const metal = new THREE.MeshStandardMaterial({
-      color: 0xc2cbd2,
-      map: skinTexture,
-      metalness: 0.32,
-      roughness: 0.64,
-    });
-    const dark = new THREE.MeshStandardMaterial({
-      color: 0x202832,
-      metalness: 0.7,
-      roughness: 0.38,
-    });
-    const edgeMaterial = new THREE.LineBasicMaterial({
-      color: 0x9da7b3,
-      transparent: true,
-      opacity: 0.22,
-    });
-    const add = (
-      geometry: THREE.BufferGeometry,
-      material: THREE.Material = metal,
-      edges = false,
-    ) => {
-      if (material === metal) {
-        const positions = geometry.getAttribute("position"),
-          uvs: number[] = [];
-        for (let i = 0; i < positions.count; i++)
-          uvs.push((positions.getX(i) + 4.5) / 9, (positions.getZ(i) + 5) / 10);
-        geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-      }
-      const mesh = new THREE.Mesh(geometry, material);
-      plane.add(mesh);
-      if (edges)
-        mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 24), edgeMaterial));
-      return mesh;
+
+    // Environment: the city's own sky shader (same uniforms, no sun disc),
+    // prefiltered only when the atmosphere asks for a re-bake (phase change,
+    // settled weather), so the skin reflects the sky and city glow behind it.
+    const envUniforms = createAtmosphereUniforms();
+    const envScene = new THREE.Scene();
+    const envDome = new THREE.Mesh(new THREE.SphereGeometry(40, 32, 16), createSkyMaterial(envUniforms, true));
+    envScene.add(envDome);
+    let pmrem: THREE.PMREMGenerator | null = null;
+    let environment: THREE.WebGLRenderTarget | null = null;
+    let baked = -1;
+    const bake = () => {
+      baked = atmosphere.state.envVersion;
+      pmrem ??= new THREE.PMREMGenerator(renderer);
+      const previous = environment;
+      environment = pmrem.fromScene(envScene, 0, 0.1, 100, { size: 128 });
+      scene.environment = environment.texture;
+      previous?.dispose();
     };
-    // Eight-sided cross sections form a faceted, blended stealth fuselage.
-    const rings = [
-      [-5, 0.025, 0.025, 0],
-      [-3.8, 0.3, 0.2, 0.05],
-      [-2.7, 0.55, 0.38, 0.08],
-      [-1.2, 1.0, 0.36, 0],
-      [0.6, 1.13, 0.36, 0],
-      [2.5, 0.85, 0.36, -0.04],
-      [3.75, 0.48, 0.43, -0.02],
-    ];
-    const vertices: number[] = [],
-      indices: number[] = [];
-    for (const [z, w, h, cy] of rings)
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        vertices.push(Math.cos(a) * w, Math.sin(a) * h + cy, z);
-      }
-    for (let j = 0; j < rings.length - 1; j++)
-      for (let i = 0; i < 8; i++) {
-        const a = j * 8 + i,
-          b = j * 8 + ((i + 1) % 8),
-          c = (j + 1) * 8 + i,
-          d = (j + 1) * 8 + ((i + 1) % 8);
-        indices.push(a, b, c, b, d, c);
-      }
-    const fuselage = new THREE.BufferGeometry();
-    fuselage.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
-    fuselage.setIndex(indices);
-    fuselage.computeVertexNormals();
-    add(fuselage);
-    const plate = (points: number[][], material = metal) => {
-      const shape = new THREE.Shape();
-      points.forEach(([x, z], i) => (i ? shape.lineTo(x, z) : shape.moveTo(x, z)));
-      shape.closePath();
-      const geometry = new THREE.ExtrudeGeometry(shape, {
-        depth: 0.065,
-        bevelEnabled: true,
-        bevelSegments: 1,
-        steps: 1,
-        bevelSize: 0.035,
-        bevelThickness: 0.035,
-      });
-      geometry.rotateX(Math.PI / 2);
-      return add(geometry, material, true);
-    };
-    const hinges: { pivot: THREE.Group; key: keyof ReturnType<typeof flightControlSurfaces>; axis: THREE.Vector3 }[] = [];
-    const hinge = (mesh: THREE.Mesh, point: THREE.Vector3, key: typeof hinges[number]["key"], axis = new THREE.Vector3(1, 0, 0)) => {
-      const pivot = new THREE.Group();
-      pivot.name = key;
-      pivot.position.copy(point);
-      mesh.position.sub(point);
-      pivot.add(mesh);
-      plane.add(pivot);
-      hinges.push({ pivot, key, axis });
-    };
-    for (const side of [-1, 1]) {
-      // Fixed wing ends at a real hinge; the trailing flaperon is a separate mesh.
-      plate([
-        [side * 0.65, -1.65],
-        [side * 4.05, 1.65],
-        [side * 3.95, 2.04],
-        [side * 0.65, 1.95],
-      ]);
-      plate([[side * 0.65, 1.95], [side * 1.4, 1.97], [side * 1.4, 2.43], [side * 0.65, 2.4]]);
-      const flaperon = plate([
-        [side * 1.4, 1.99],
-        [side * 3.95, 2.06],
-        [side * 3.8, 2.55],
-        [side * 1.4, 2.43],
-      ]);
-      hinge(flaperon, new THREE.Vector3(side * 2.65, 0, 2.025), side < 0 ? "leftFlaperon" : "rightFlaperon");
-      const stabilator = plate([
-        [side * 0.55, 2.15],
-        [side * 2.25, 3.35],
-        [side * 2.05, 4.1],
-        [side * 0.45, 3.6],
-      ]);
-      hinge(stabilator, new THREE.Vector3(side * 1.15, 0, 3.08), side < 0 ? "leftStabilator" : "rightStabilator");
-      // Twin canted vertical stabilizers, each with thickness and panel edges.
-      const fin = new THREE.BufferGeometry();
-      const p = [
-        [side * 0.6, 0.25, 1.55],
-        [side * 1.25, 1.85, 2.7],
-        [side * 1.3, 1.8, 3.6],
-        [side * 0.72, 0.2, 3.45],
-      ];
-      const frontBottom = new THREE.Vector3(...p[0] as [number, number, number]);
-      const frontTop = new THREE.Vector3(...p[1] as [number, number, number]);
-      const rearTop = new THREE.Vector3(...p[2] as [number, number, number]);
-      const rearBottom = new THREE.Vector3(...p[3] as [number, number, number]);
-      const hingeBottom = frontBottom.clone().lerp(rearBottom, 0.62);
-      const hingeTop = frontTop.clone().lerp(rearTop, 0.62);
-      fin.setAttribute("position", new THREE.Float32BufferAttribute(
-        [frontBottom, frontTop, hingeTop, hingeBottom].flatMap(v => v.toArray()), 3));
-      fin.setIndex([0, 1, 2, 0, 2, 3]);
-      fin.computeVertexNormals();
-      const finMaterial = metal.clone();
-      finMaterial.side = THREE.DoubleSide;
-      add(fin, finMaterial, true);
-      const rudderGeometry = new THREE.BufferGeometry();
-      rudderGeometry.setAttribute("position", new THREE.Float32BufferAttribute(
-        [hingeBottom, hingeTop, rearTop, rearBottom].flatMap(v => v.toArray()), 3));
-      rudderGeometry.setIndex([0, 1, 2, 0, 2, 3]);
-      rudderGeometry.computeVertexNormals();
-      const rudder = add(rudderGeometry, finMaterial, true);
-      hinge(rudder, hingeBottom, "rudder", hingeTop.clone().sub(hingeBottom).normalize());
-      const intake = add(new THREE.BoxGeometry(0.48, 0.42, 1.3), dark);
-      intake.position.set(side * 0.67, -0.17, -1.7);
-      intake.rotation.y = side * 0.12;
-      const nav = add(
-        new THREE.SphereGeometry(0.035, 8, 6),
-        new THREE.MeshBasicMaterial({ color: side < 0 ? 0xff4d3d : 0x76ffb3 }),
-      );
-      nav.position.set(side * 3.9, 0.03, 1.9);
-    }
-    const canopy = add(
-      new THREE.SphereGeometry(1, 32, 20),
-      new THREE.MeshPhysicalMaterial({
-        color: 0x403b28,
-        metalness: 0.55,
-        roughness: 0.16,
-        transparent: true,
-        opacity: 0.88,
-        clearcoat: 1,
-      }),
-    );
-    canopy.position.set(0, 0.42, -2.1);
-    canopy.scale.set(0.42, 0.43, 1.1);
+
     // Blinking exterior lights: wingtip nav (red left, green right) with a white
-    // double-flash strobe on each tip, and one red beacon on top of the canopy.
+    // double-flash strobe on each tip, and one red beacon on the spine.
     // They glow at full strength only at night; in daylight they are subdued.
-    const lightLevel = phase === "night" ? 1 : phase === "dawn" || phase === "dusk" ? 0.55 : 0.22;
+    let lightLevel = 0.22;
     const glowCanvas = document.createElement("canvas");
     glowCanvas.width = glowCanvas.height = 64;
     const glowContext = glowCanvas.getContext("2d")!;
@@ -255,7 +151,6 @@ export default function F35ChaseView({
     glowContext.fillStyle = glowGradient;
     glowContext.fillRect(0, 0, 64, 64);
     const glowTexture = new THREE.CanvasTexture(glowCanvas);
-    const smooth = (x: number) => x * x * (3 - 2 * x);
     const blink = (period: number, phase: number, duty: number) => (time: number) => {
       const cycle = (((time + phase) % period) + period) % period / period;
       return cycle < duty ? smooth(Math.min(1, cycle / (duty * 0.18))) : Math.max(0, 1 - (cycle - duty) / 0.08);
@@ -283,14 +178,20 @@ export default function F35ChaseView({
       lights.push({ sprite, pattern });
     };
     for (const side of [-1, 1]) {
-      const tipX = side * 3.9;
-      light(side < 0 ? 0xff2a1f : 0x35ff8c, tipX, 0.03, 1.9, 0.75, blink(1.2, side < 0 ? 0 : 0.6, 0.55));
-      light(0xffffff, tipX, 0.03, 1.9, 1.05, strobe(side < 0 ? 0 : 0.35));
+      const tipX = side * TIP.x;
+      light(side < 0 ? 0xff2a1f : 0x35ff8c, tipX, TIP.y, TIP.z, 0.75, blink(1.2, side < 0 ? 0 : 0.6, 0.55));
+      light(0xffffff, tipX, TIP.y, TIP.z, 1.05, strobe(side < 0 ? 0 : 0.35));
     }
-    light(0xff2a1f, 0, 0.9, -2.05, 0.6, blink(1.1, 0.3, 0.3));
-    const collar = add(new THREE.CylinderGeometry(0.47, 0.43, 0.56, 32, 1, true), dark);
-    collar.rotation.x = Math.PI / 2;
-    collar.position.set(0, -0.02, 3.85);
+    light(0xff2a1f, 0, 0.88, -2.3, 0.6, blink(1.1, 0.3, 0.3));
+    const add = (geometry: THREE.BufferGeometry, material: THREE.Material) => {
+      const mesh = new THREE.Mesh(geometry, material);
+      plane.add(mesh);
+      return mesh;
+    };
+
+    // Engine. Everything below follows the throttle lever through a spool-up
+    // spring (not the airspeed alone), so pushing the lever lights the burner
+    // before the aircraft has accelerated.
     const emissionCanvas = document.createElement("canvas");
     emissionCanvas.width = emissionCanvas.height = 64;
     const emission = emissionCanvas.getContext("2d")!;
@@ -303,49 +204,89 @@ export default function F35ChaseView({
     emission.fillRect(0, 0, 64, 64);
     const emissionTexture = new THREE.CanvasTexture(emissionCanvas);
     emissionTexture.colorSpace = THREE.SRGBColorSpace;
-    const core = add(
-      new THREE.CircleGeometry(0.41, 32),
-      new THREE.MeshBasicMaterial({
-        map: emissionTexture,
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      }),
-    );
-    core.position.set(0, -0.02, 4.15);
-    for (let i = 0; i < 3; i++) {
-      const ring = add(new THREE.TorusGeometry(0.44 - i * 0.02, 0.025, 6, 32), dark);
-      ring.position.set(0, -0.02, 3.65 + i * 0.18);
-    }
-    for (let i = 0; i < 16; i++) {
-      const angle = (i / 16) * Math.PI * 2;
-      const petal = add(new THREE.BoxGeometry(0.07, 0.13, 0.45), dark);
-      petal.position.set(Math.cos(angle) * 0.435, -0.02 + Math.sin(angle) * 0.435, 3.89);
-      petal.rotation.z = angle;
-    }
-    const plumeMaterial = new THREE.MeshBasicMaterial({
-      color: 0x6b9cff,
+    // The hot core sits just inside the nozzle, so the model's petals frame it.
+    const coreMaterial = new THREE.MeshBasicMaterial({
+      map: emissionTexture,
       transparent: true,
-      opacity: 0.24,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      side: THREE.DoubleSide,
     });
-    const plume = add(new THREE.ConeGeometry(0.36, 1.7, 24, 1, true), plumeMaterial);
-    plume.rotation.x = Math.PI / 2;
-    plume.position.set(0, -0.02, 4.9);
-    const innerMaterial = new THREE.MeshBasicMaterial({
-      color: 0xffc277,
+    const core = add(new THREE.CircleGeometry(0.36, 32), coreMaterial);
+    core.position.set(0, 0, NOZZLE_Z - 0.12);
+    // Plume: an open tube from the nozzle exit (z = 0) to its tip (z = 1) whose
+    // radius, colour and soft edge are shaped in the shader. Faint blue-white
+    // when dry; with the burner, a hot core with faint shock diamonds.
+    const plumeUniforms = {
+      time: { value: 0 }, plumeLength: { value: 1 }, heat: { value: 0.3 },
+      burner: { value: 0 }, strength: { value: 1 },
+    };
+    const plumeGeometry = new THREE.CylinderGeometry(1, 1, 1, 24, 16, true);
+    plumeGeometry.translate(0, 0.5, 0);
+    plumeGeometry.rotateX(Math.PI / 2);
+    const plumeMaterial = new THREE.ShaderMaterial({
+      uniforms: plumeUniforms,
       transparent: true,
-      opacity: 0.55,
-      blending: THREE.AdditiveBlending,
       depthWrite: false,
+      side: THREE.DoubleSide,
+      ...GLOW,
+      vertexShader: `uniform float plumeLength,burner;varying float along;varying vec3 viewNormal,viewPosition;varying float angle;
+        void main(){along=position.z;angle=atan(position.y,position.x);
+          float radius=mix(.32,.2+burner*.1,pow(along,.8))*(1.+burner*.25*sin(along*3.1416));
+          vec3 p=vec3(position.xy*radius,position.z*plumeLength);
+          vec4 view=modelViewMatrix*vec4(p,1.);viewPosition=view.xyz;
+          viewNormal=normalize(normalMatrix*vec3(position.xy,0.));gl_Position=projectionMatrix*view;}`,
+      fragmentShader: `uniform float time,heat,burner,strength;varying float along;varying vec3 viewNormal,viewPosition;varying float angle;
+        ${NOISE}
+        void main(){float facing=abs(dot(normalize(viewNormal),normalize(-viewPosition)));
+          float body=pow(facing,1.8);
+          float fade=smoothstep(0.,.06,along)*pow(1.-along,1.3+(1.-burner)*.8);
+          float flicker=.82+.18*noise(vec2(along*7.-time*16.,angle*2.));
+          float diamonds=burner*pow(.5+.5*cos(along*40.-1.2),8.)*(1.-along)*.55;
+          vec3 hot=vec3(1.,.9,.72),flame=vec3(1.,.52,.2),cool=vec3(.42,.58,1.);
+          vec3 color=mix(hot,flame,smoothstep(.0,.5,along)*burner+(1.-burner)*.35);
+          color=mix(color,cool,smoothstep(.35,1.,along)*(1.-burner*.6));
+          float glow=(.07+.28*heat+.5*burner)*body*fade*flicker+diamonds*body;
+          gl_FragColor=vec4(color*glow*strength,0.);}`,
     });
-    const inner = add(new THREE.ConeGeometry(0.26, 0.9, 24, 1, true), innerMaterial);
-    inner.rotation.x = Math.PI / 2;
-    inner.position.set(0, -0.02, 4.5);
+    const plumeMesh = add(plumeGeometry, plumeMaterial);
+    plumeMesh.position.set(0, 0, NOZZLE_Z - 0.02);
+    plumeMesh.frustumCulled = false;
+    // Afterburner halo around the nozzle, scaled with the throttle.
+    const haloMaterial = new THREE.SpriteMaterial({
+      map: glowTexture, color: 0xffa860, transparent: true, opacity: 0,
+      depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    const halo = new THREE.Sprite(haloMaterial);
+    halo.position.set(0, 0, NOZZLE_Z + 0.25);
+    plane.add(halo);
+    // Heat shimmer: a camera-facing sprite of slowly rising, wavering bands
+    // behind the nozzle. Additive and very faint; it never hides the scene.
+    const shimmerUniforms = { time: { value: 0 }, strength: { value: 0 } };
+    const shimmerMaterial = new THREE.ShaderMaterial({
+      uniforms: shimmerUniforms,
+      transparent: true,
+      depthWrite: false,
+      ...GLOW,
+      vertexShader: `varying vec2 vUv;
+        void main(){vUv=uv;vec4 center=modelViewMatrix*vec4(0.,0.,0.,1.);
+          vec2 scale=vec2(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz));
+          gl_Position=projectionMatrix*(center+vec4(position.xy*scale,0.,0.));}`,
+      fragmentShader: `uniform float time,strength;varying vec2 vUv;
+        ${NOISE}
+        void main(){vec2 p=vUv-.5;float mask=smoothstep(.5,.12,length(p*vec2(1.,1.25)));
+          vec2 q=vec2(vUv.x*11.+sin(vUv.y*9.-time*3.)*.35,vUv.y*7.-time*3.4);
+          float n=noise(q)*.6+noise(q*2.3+3.)*.4;
+          float bands=smoothstep(.55,.65,n)*(1.-smoothstep(.65,.78,n));
+          gl_FragColor=vec4(vec3(1.,.82,.64)*bands*mask*strength,0.);}`,
+    });
+    const shimmer = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), shimmerMaterial);
+    shimmer.position.set(0, 0, NOZZLE_Z + 1.1);
+    shimmer.scale.set(1.9, 1.5, 1);
+    shimmer.frustumCulled = false;
+    plane.add(shimmer);
     const glow = new THREE.PointLight(0xffa45c, 4, 5);
-    glow.position.set(0, 0, 4.3);
+    glow.position.set(0, 0, NOZZLE_Z + 0.2);
     plane.add(glow);
     const vaporMaterial = new THREE.LineBasicMaterial({
       color: 0xffffff,
@@ -355,10 +296,10 @@ export default function F35ChaseView({
     });
     const vaporLines = [-1, 1].map((side) => {
       const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 3.9, 0.03, 1.9),
-        new THREE.Vector3(side * 4, 0.01, 3),
-        new THREE.Vector3(side * 4.1, -0.1, 5.2),
-        new THREE.Vector3(side * 4.2, -0.3, 7.2),
+        new THREE.Vector3(side * TIP.x, TIP.y, TIP.z),
+        new THREE.Vector3(side * (TIP.x + 0.1), TIP.y - 0.02, TIP.z + 1.1),
+        new THREE.Vector3(side * (TIP.x + 0.2), TIP.y - 0.13, TIP.z + 3.3),
+        new THREE.Vector3(side * (TIP.x + 0.3), TIP.y - 0.33, TIP.z + 5.3),
       ]);
       const line = new THREE.Line(
         new THREE.BufferGeometry().setFromPoints(curve.getPoints(20)),
@@ -370,25 +311,25 @@ export default function F35ChaseView({
     // Airflow: short streaks that rush past the wings and fuselage from nose to
     // tail, longer and faster with airspeed. Positions are recomputed every frame.
     const STREAKS = 7;
+    const hashOf = (i: number, n: number) => {
+      const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453;
+      return x - Math.floor(x);
+    };
     const streakSeed = Array.from({ length: STREAKS }, (_, i) => {
-      const hash = (n: number) => {
-        const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453;
-        return x - Math.floor(x);
-      };
       // Few and faint, hugging the wing/fuselage surface: air sliding over the skin.
-      const wing = hash(1) < 0.75;
+      const wing = hashOf(i, 1) < 0.75;
       return {
-        x: wing ? (hash(2) * 2 - 1) * 3.4 : (hash(2) * 2 - 1) * 0.5,
-        y: wing ? 0.12 + hash(3) * 0.14 : 0.45 + hash(3) * 0.2,
-        z0: hash(4) * 8.5,
-        rate: 0.75 + hash(5) * 0.6,
+        x: wing ? (hashOf(i, 2) * 2 - 1) * 3.4 : (hashOf(i, 2) * 2 - 1) * 0.5,
+        y: wing ? 0.22 + hashOf(i, 3) * 0.12 : 0.8 + hashOf(i, 3) * 0.15,
+        z0: hashOf(i, 4) * 8.5,
+        rate: 0.75 + hashOf(i, 5) * 0.6,
       };
     });
     const streakPositions = new Float32Array(STREAKS * 6);
     const streakGeometry = new THREE.BufferGeometry();
     streakGeometry.setAttribute("position", new THREE.BufferAttribute(streakPositions, 3));
     const streakMaterial = new THREE.LineBasicMaterial({
-      color: night ? 0x9fc4ff : 0xffffff,
+      color: 0xffffff,
       transparent: true,
       opacity: 0.5,
       depthWrite: false,
@@ -396,10 +337,98 @@ export default function F35ChaseView({
     const streaks = new THREE.LineSegments(streakGeometry, streakMaterial);
     streaks.frustumCulled = false;
     plane.add(streaks);
-    let frame = 0,
-      previous = 0;
-    const draw = () => {
+    // Speed cue: a few faint motes of air rushing past the camera, well clear of
+    // the airframe. They exist only in the chase view and fade in with airspeed.
+    const airSeed = Array.from({ length: AIR }, (_, i) => {
+      const angle = hashOf(i + 40, 1) * Math.PI * 2;
+      const radius = 5 + hashOf(i + 40, 2) * 9;
+      return { x: Math.cos(angle) * radius, y: 0.8 + Math.sin(angle) * radius * 0.7,
+        z0: hashOf(i + 40, 3) * 125, rate: 0.8 + hashOf(i + 40, 4) * 0.4 };
+    });
+    const airPositions = new Float32Array(AIR * 6);
+    const airColors = new Float32Array(AIR * 6);
+    const airGeometry = new THREE.BufferGeometry();
+    airGeometry.setAttribute("position", new THREE.BufferAttribute(airPositions, 3));
+    airGeometry.setAttribute("color", new THREE.BufferAttribute(airColors, 3));
+    const airMaterial = new THREE.LineBasicMaterial({
+      vertexColors: true, transparent: true, depthWrite: false, ...GLOW,
+    });
+    const air = new THREE.LineSegments(airGeometry, airMaterial);
+    air.frustumCulled = false;
+    scene.add(air);
+    const airTint = new THREE.Color(0xffffff);
+
+    let model: THREE.Object3D | null = null;
+    let ready = false;
+    let formation: THREE.MeshStandardMaterial | null = null;
+    let disposed = false;
+    let lit = -1, hemiBase = 0.5;
+    let night = false;
+    const moon = new THREE.Vector3(-0.1, 0.45, -0.88).normalize();
+    const dayRim = new THREE.Color(0x9fcfff), cityRim = new THREE.Color(0xff9e7a);
+    /** Lights follow the atmosphere: the sun by day, moon and city glow by night. */
+    const applyAtmosphere = () => {
+      const state = atmosphere.state, lights = atmosphere.lights;
+      lit = lights.version;
+      const n = state.night, golden = state.golden;
+      night = n > 0.5;
+      syncAtmosphereUniforms(envUniforms, state, lights);
+      envUniforms.atmoEyeHeight.value = 450;
+      renderer.toneMappingExposure = 0.92 * Math.min(1.9, 0.6 + lights.exposure * 0.4);
+      hemi.color.setRGB(lights.skyColor[0], lights.skyColor[1], lights.skyColor[2]);
+      hemi.groundColor.setRGB(lights.groundColor[0], lights.groundColor[1], lights.groundColor[2]);
+      hemiBase = 0.3 + Math.min(1.2, lights.hemiIntensity * 0.22) + n * 0.35;
+      hemi.intensity = hemiBase + state.flash * FLASH_LIGHT.jetHemi;
+      // Key light: the sun while it is up, then a cool moon from ahead.
+      sun.color.setRGB(lights.sunColor[0], lights.sunColor[1], lights.sunColor[2]).lerp(cityRim.setRGB(0.72, 0.8, 0.95), n);
+      const key = Math.max(0, state.sun[1]) > 0 ? lights.sunIntensity * 0.85 : 0;
+      sun.intensity = key * (1 - n) + 0.75 * n;
+      if (n < 0.5) sun.position.set(state.sun[0], Math.max(0.04, state.sun[1]), state.sun[2]).multiplyScalar(8);
+      else sun.position.copy(moon).multiplyScalar(8);
+      // Fill from below: sky bounce by day, warm neon/sodium city light by night.
+      rim.color.copy(dayRim).lerp(cityRim.set(0xffa07c), n);
+      rim.intensity = 0.55 + n * 0.85 + golden * 0.2;
+      rim.position.set(3, 2 - n * 5, 8 - n * 2);
+      lightLevel = 0.22 + n * 0.78 + golden * 0.3;
+      streakMaterial.color.set(night ? 0x9fc4ff : 0xffffff);
+      airTint.set(night ? 0x9fc4ff : 0xffffff);
+      if (formation) formation.emissiveIntensity = 0.25 + n * 1.35 + golden * 0.4;
+      if (model) scene.environmentIntensity = 0.6 + n * 0.45;
+    };
+
+    // Layout: the composition anchor (centre and height of the fallback box) as
+    // fractions of the full-stage canvas, plus the cockpit vanishing point.
+    const anchor = { x: 0.71, y: 0.475, height: 0.59, vanish: 0.68, aspect: 2.5 };
+    const aim = new THREE.Vector3();
+    const chasePosition = new THREE.Vector3();
+    const eye = new THREE.Vector3();
+    const chaseQuaternion = new THREE.Quaternion();
+    const eyeQuaternion = new THREE.Quaternion();
+    const rollQuaternion = new THREE.Quaternion();
+    const lookMatrix = new THREE.Matrix4();
+    const zAxis = new THREE.Vector3(0, 0, 1);
+    const up = new THREE.Vector3(0, 1, 0);
+    const euler = new THREE.Euler(0, 0, 0, "YXZ");
+    let shown = -1;
+    /** The airframe (or its photo fallback) appears once the camera has left
+     * the canopy. Also run while the context is lost, so the fallback still
+     * follows the FPS/TPS switch. */
+    const fade = (blend: number) => {
+      const visible = smooth(clamp01((blend - 0.12) / 0.2));
+      if (visible !== shown) {
+        shown = visible;
+        mount.style.opacity = visible.toFixed(3);
+      }
+      return visible;
+    };
+    const draw = ({ report }: FrameInfo) => {
+      const weather = atmosphere.state;
+      if (lit !== atmosphere.lights.version) applyAtmosphere();
+      if (model && baked !== weather.envVersion) bake();
+      // Lightning lights the airframe briefly (cool, soft; never a white-out).
+      hemi.intensity = hemiBase + weather.flash * FLASH_LIGHT.jetHemi;
       const state = flightRef.current;
+      const rig = cameraRef.current;
       const chase = chaseRef.current;
       const dt = Math.max(0, Math.min(0.1, state.elapsed - chase.time));
       chase.time = state.elapsed;
@@ -410,111 +439,288 @@ export default function F35ChaseView({
         state.pitchRate,
         state.verticalSpeed,
       );
+      // The model's control surfaces are not separate meshes; the damped
+      // deflections are still computed and exposed as diagnostics.
       for (const key of Object.keys(targets) as (keyof typeof targets)[]) {
         chase.surfaces[key] = dampFlight(chase.surfaces[key], targets[key], dt * 3);
-      }
-      for (const { pivot, key, axis } of hinges) {
-        pivot.quaternion.setFromAxisAngle(axis, THREE.MathUtils.degToRad(chase.surfaces[key]));
       }
       for (const { sprite, pattern } of lights) {
         sprite.material.opacity = pattern(state.elapsed) * lightLevel;
       }
-      const deltaHeading = ((state.heading - chase.heading + 540) % 360) - 180;
-      chase.heading = (chase.heading + deltaHeading * (1 - Math.exp(-dt * 1.4)) + 360) % 360;
-      chase.x = dampFlight(chase.x, (state.bank / 28) * 0.55, dt * 0.5);
-      chase.y = dampFlight(chase.y, (state.pitch / 11) * 0.6, dt * 0.5);
-      plane.rotation.set(
-        (state.pitch * Math.PI) / 180,
-        (-deltaHeading * Math.PI) / 180,
-        (-state.bank * Math.PI) / 180,
-      );
-      plane.position.set(chase.x, chase.y, 0);
-      camera.lookAt(chase.x * 0.25, chase.y * 0.2, -0.4);
+
+      // Mass and inertia: critically damped second-order followers. The camera's
+      // heading trails the aircraft's, so in a turn the jet yaws into it and
+      // drifts toward the inside of the turn; climbs lift it in the frame.
+      const heading = chase.heading;
+      stepSpring(heading, heading.value + (((state.heading - heading.value + 540) % 360) - 180), 1.3, dt);
+      heading.value = (heading.value + 360) % 360;
+      const yaw = ((state.heading - heading.value + 540) % 360) - 180;
+      stepSpring(chase.swayX, (state.bank / 28) * 0.55, 1.8, dt);
+      stepSpring(chase.swayY, (state.pitch / 11) * 0.45, 1.8, dt);
+      const accel = chase.speed >= 0 && dt > 0 ? (state.speed - chase.speed) / dt : 0;
+      chase.speed = state.speed;
+      // Accelerating, the jet pulls slightly ahead of the camera; braking, it drops back.
+      stepSpring(chase.surge, Math.max(-1, Math.min(1, accel * 0.012)), 1.4, dt);
       const exhaust = flightExhaust(state.speed);
       const power = exhaust.power;
-      const plumeLength = exhaust.length * (0.98 + Math.sin(state.elapsed * 4.2) * 0.02);
-      const innerLength = plumeLength * 0.6;
-      plume.scale.set(exhaust.width, plumeLength / 1.7, exhaust.width);
-      inner.scale.set(exhaust.width, innerLength / 0.9, exhaust.width);
-      // Cone bases stay attached to the nozzle as the jet length changes.
-      plume.position.z = 4.08 + plumeLength / 2;
-      inner.position.z = 4.08 + innerLength / 2;
-      plumeMaterial.opacity = exhaust.opacity;
-      innerMaterial.opacity = 0.2 + power * 0.4;
-      glow.intensity = exhaust.glow;
+      const lever = clamp01((throttleRef.current - FLIGHT_LIMITS.minSpeed) / (FLIGHT_LIMITS.maxSpeed - FLIGHT_LIMITS.minSpeed));
+      // Demand leads the lever while the aircraft is still slower than selected.
+      stepSpring(chase.throttle, clamp01(lever + (lever - power) * 1.5), 2.4, dt);
+      const engine = clamp01(chase.throttle.value);
+      const burner = smooth(clamp01((engine - 0.72) / 0.24));
+      chase.turbulence = dampFlight(chase.turbulence, weather.look.turbulence, dt * 0.3);
+
+      // Airframe vibration: a faint high-frequency buzz with airspeed, plus slow
+      // gusts with the weather. Deterministic and centred: it never drifts.
+      const t = state.elapsed, turbulence = chase.turbulence;
+      const buzz = 0.002 + 0.005 * power * power + 0.004 * turbulence;
+      const shakeX = buzz * (Math.sin(t * 33.3) * 0.6 + Math.sin(t * 49.6 + 1.3) * 0.4);
+      const shakeY = buzz * (Math.sin(t * 42.1 + 0.4) * 0.6 + Math.sin(t * 54 + 2.1) * 0.4);
+      const gustRoll = turbulence * 0.9 * (Math.sin(t * 1.9) * 0.6 + Math.sin(t * 3.7 + 1.1) * 0.3 + Math.sin(t * 0.73 + 2) * 0.4);
+      const gustPitch = turbulence * 0.35 * (Math.sin(t * 2.3 + 0.7) * 0.6 + Math.sin(t * 4.1 + 2.4) * 0.4);
+      const heave = turbulence * 0.07 * (Math.sin(t * 1.6 + 0.3) * 0.7 + Math.sin(t * 3.3 + 1.7) * 0.3);
+
+      const blend = rig.blend;
+      plane.position.set(
+        chase.swayX.value * blend + shakeX,
+        chase.swayY.value * blend + shakeY + heave,
+        -chase.surge.value * blend,
+      );
+      plane.rotation.set((state.pitch + gustPitch) * DEG, -yaw * DEG, -(state.bank + gustRoll) * DEG);
+      plane.updateMatrixWorld();
+
+      // Camera. Chase: behind and above the aim point, rolled and pitched by the
+      // same share of the attitude as the world behind it, so jet and horizon
+      // agree. Cockpit: the pilot's eye. A view switch flies between the two,
+      // rising faster than it backs off. Once the jet is drawn (blend >= 0.12) the
+      // path stays at least 0.8 m from the airframe, far beyond the 0.1 m near plane.
+      const roll = FLIGHT_CAMERA_FOLLOW.roll * rig.bank * DEG;
+      const pitch = FLIGHT_CAMERA_FOLLOW.pitch * rig.pitch * DEG;
+      aim.set(AIM.x + chase.swayX.value * 0.25 * blend, AIM.y + chase.swayY.value * 0.2 * blend, AIM.z);
+      const elevation = CHASE.elevation - pitch;
+      chasePosition.set(
+        aim.x + CHASE.side,
+        aim.y + Math.sin(elevation) * CHASE.distance,
+        aim.z + Math.cos(elevation) * CHASE.distance,
+      );
+      lookMatrix.lookAt(chasePosition, aim, up);
+      chaseQuaternion.setFromRotationMatrix(lookMatrix).multiply(rollQuaternion.setFromAxisAngle(zAxis, -roll));
+      eye.copy(EYE).applyMatrix4(plane.matrixWorld);
+      eyeQuaternion.setFromEuler(euler.set(pitch, 0, -roll));
+      camera.position.set(
+        eye.x + (chasePosition.x - eye.x) * blend,
+        eye.y + (chasePosition.y - eye.y) * (1 - (1 - blend) * (1 - blend)),
+        eye.z + (chasePosition.z - eye.z) * blend,
+      );
+      camera.quaternion.slerpQuaternions(eyeQuaternion, chaseQuaternion, blend);
+      // Speed widens the lens a little (the city's lens does the same).
+      const chaseTan = (CHASE.size / (CHASE.distance * anchor.height)) * (1 + 0.07 * power);
+      camera.fov = (2 * Math.atan(FPS_TAN + (chaseTan - FPS_TAN) * blend)) / DEG;
+      camera.aspect = anchor.aspect;
+      camera.updateProjectionMatrix();
+      // Off-axis projection: the optical axis lands on the cockpit vanishing
+      // point (FPS) or on the composition anchor (TPS).
+      camera.projectionMatrix.elements[8] = 1 - 2 * (anchor.vanish + (anchor.x - anchor.vanish) * blend);
+      camera.projectionMatrix.elements[9] = 2 * (rig.horizon + (anchor.y - rig.horizon) * blend) - 1;
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+
+      const visible = fade(blend);
+
+      const plumeLength = exhaust.length * (0.6 + 0.6 * engine) * (1 + 0.5 * burner) * (0.98 + Math.sin(t * 4.2) * 0.02);
+      plumeUniforms.time.value = t;
+      plumeUniforms.plumeLength.value = plumeLength;
+      plumeUniforms.heat.value = engine;
+      plumeUniforms.burner.value = burner;
+      plumeUniforms.strength.value = night ? 1 : 0.85;
+      plumeMesh.scale.set(exhaust.width, exhaust.width, 1);
+      haloMaterial.opacity = (0.08 + 0.16 * engine + 0.2 * burner) * (night ? 0.75 : 0.5);
+      halo.scale.setScalar(0.9 + 0.5 * engine + 0.7 * burner);
+      shimmerUniforms.time.value = t;
+      shimmerUniforms.strength.value = (0.015 + 0.035 * engine + 0.03 * burner) * (night ? 0.6 : 1);
+      shimmer.scale.set(1.6 + 0.8 * engine, 1.3 + 1.2 * engine + burner, 1);
+      shimmer.position.z = NOZZLE_Z + 0.9 + 0.5 * engine;
+      glow.intensity = exhaust.glow * (0.5 + 0.7 * engine) + 3 * burner;
+      coreMaterial.opacity = 0.75 + 0.25 * engine;
+      core.scale.setScalar(exhaust.coreScale * (0.85 + 0.3 * engine) * (0.98 + Math.sin(t * 5.3) * 0.02));
       vaporMaterial.opacity =
         0.06 + (Math.abs(state.bank) / 28) * 0.28 + (Math.abs(state.pitch) / 11) * 0.22;
-      vaporLines.forEach((line) => (line.scale.z = 0.75 + power * 0.25));
+      for (const line of vaporLines) line.scale.z = 0.75 + power * 0.25;
       const streakLength = 0.35 + power * 0.65;
       const streakSpeed = 3 + power * 5;
       for (let i = 0; i < STREAKS; i++) {
         const seed = streakSeed[i];
-        const head = ((seed.z0 + state.elapsed * streakSpeed * seed.rate) % 8.5) - 3.5;
-        streakPositions.set([seed.x, seed.y, head - streakLength, seed.x, seed.y, head], i * 6);
+        const head = ((seed.z0 + t * streakSpeed * seed.rate) % 8.5) - 3.5;
+        const at = i * 6;
+        streakPositions[at] = streakPositions[at + 3] = seed.x;
+        streakPositions[at + 1] = streakPositions[at + 4] = seed.y;
+        streakPositions[at + 2] = head - streakLength;
+        streakPositions[at + 5] = head;
       }
       streakGeometry.attributes.position.needsUpdate = true;
       streakMaterial.opacity = 0.1 + power * 0.12;
-      core.scale.setScalar(exhaust.coreScale * (0.98 + Math.sin(state.elapsed * 5.3) * 0.02));
+      // Air motes: integrated distance, so a throttle change never jumps them.
+      const airSpeed = 30 + 150 * power;
+      chase.air = (chase.air + airSpeed * dt) % 100000;
+      const airLength = 1.2 + 5 * power;
+      const airStrength = blend * power ** 1.5 * (night ? 0.5 : 0.35);
+      for (let i = 0; i < AIR; i++) {
+        const seed = airSeed[i];
+        const z = -110 + ((seed.z0 + chase.air * seed.rate) % 125);
+        const fade = airStrength * smooth(clamp01((z + 110) / 30)) * (1 - smooth(clamp01(z / 15)));
+        const at = i * 6;
+        airPositions[at] = airPositions[at + 3] = seed.x;
+        airPositions[at + 1] = airPositions[at + 4] = seed.y;
+        airPositions[at + 2] = z;
+        airPositions[at + 5] = z - airLength;
+        airColors[at] = airTint.r * fade; airColors[at + 1] = airTint.g * fade; airColors[at + 2] = airTint.b * fade;
+        airColors[at + 3] = airColors[at + 4] = airColors[at + 5] = 0;
+      }
+      airGeometry.attributes.position.needsUpdate = true;
+      airGeometry.attributes.color.needsUpdate = true;
+      // Until the model is in, the photo fallback is shown and the canvas is
+      // hidden; in the cockpit view nothing is drawn at all.
+      if (ready && visible > 0) renderer.render(scene, camera);
+      if (!report) return;
+      // Diagnostics only, at most four times per second.
       mount.dataset.jetLength = plumeLength.toFixed(4);
       mount.dataset.jetWidth = exhaust.width.toFixed(4);
       mount.dataset.jetPower = power.toFixed(4);
-      mount.dataset.jetBase = (plume.position.z - 1.7 * plume.scale.y / 2).toFixed(4);
+      mount.dataset.jetBase = (plumeMesh.position.z - NOZZLE_Z).toFixed(4);
+      mount.dataset.throttle = engine.toFixed(3);
+      mount.dataset.afterburner = burner.toFixed(3);
       mount.dataset.bank = state.bank.toFixed(2);
       mount.dataset.pitch = state.pitch.toFixed(2);
-      mount.dataset.yaw = (-deltaHeading).toFixed(2);
-      mount.dataset.offsetX = chase.x.toFixed(3);
-      mount.dataset.offsetY = chase.y.toFixed(3);
-      // Values come from the actual hinged group rotations used by this render.
-      hinges.forEach(({ pivot, key, axis }) => {
-        const signed = THREE.MathUtils.radToDeg(2 * Math.atan2(
-          new THREE.Vector3(pivot.quaternion.x, pivot.quaternion.y, pivot.quaternion.z).dot(axis), pivot.quaternion.w));
-        mount.dataset[key] = signed.toFixed(2);
-      });
-      renderer.render(scene, camera);
-    };
-    const resize = () => {
-      const r = mount.getBoundingClientRect();
-      renderer.setSize(r.width, r.height);
-      camera.aspect = r.width / Math.max(1, r.height);
-      camera.updateProjectionMatrix();
-      draw();
-    };
-    const observer = new ResizeObserver(resize);
-    observer.observe(mount);
-    resize();
-    const update = (now: number) => {
-      if (!previous || now - previous >= 30) {
-        draw();
-        previous = now;
+      mount.dataset.yaw = (-yaw).toFixed(2);
+      mount.dataset.offsetX = chase.swayX.value.toFixed(3);
+      mount.dataset.offsetY = chase.swayY.value.toFixed(3);
+      mount.dataset.cameraBlend = blend.toFixed(3);
+      mount.dataset.cameraRoll = (roll / DEG).toFixed(2);
+      mount.dataset.turbulence = turbulence.toFixed(3);
+      for (const key of Object.keys(chase.surfaces) as (keyof typeof chase.surfaces)[]) {
+        mount.dataset[key] = chase.surfaces[key].toFixed(2);
       }
-      frame = requestAnimationFrame(update);
     };
-    if (running) frame = requestAnimationFrame(update);
-    const onLost = (event: Event) => {
-      event.preventDefault();
-      mount.dataset.fallback = "true";
-      cancelAnimationFrame(frame);
-    };
-    renderer.domElement.addEventListener("webglcontextlost", onLost);
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      renderer.domElement.removeEventListener("webglcontextlost", onLost);
-      scene.traverse((object) => {
+
+    const disposeObject = (root: THREE.Object3D) => {
+      root.traverse((object) => {
         if (object instanceof THREE.Sprite) object.material.dispose();
         if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
           object.geometry.dispose();
           const materials = Array.isArray(object.material) ? object.material : [object.material];
-          materials.forEach((m) => m.dispose());
+          for (const material of materials) {
+            for (const value of Object.values(material)) if (value instanceof THREE.Texture) value.dispose();
+            material.dispose();
+          }
         }
       });
+    };
+    // Load lazily once the stage is (nearly) on screen. Parsing is light
+    // (quantized buffers are used as-is) and the shaders compile through
+    // compileAsync, so the model never blocks a frame.
+    const load = async () => {
+      try {
+        const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
+        const gltf = await new GLTFLoader().loadAsync(MODEL_URL);
+        if (disposed) { disposeObject(gltf.scene); return; }
+        gltf.scene.traverse((object) => {
+          if (!(object instanceof THREE.Mesh)) return;
+          const material = object.material as THREE.MeshStandardMaterial;
+          if (material.name === "formation") formation = material;
+          if (material.name === "ifa-mark") {
+            material.polygonOffset = true;
+            material.polygonOffsetFactor = -2;
+            material.polygonOffsetUnits = -2;
+            material.depthWrite = false;
+            object.renderOrder = 1;
+          }
+        });
+        gltf.scene.updateMatrixWorld(true);
+        gltf.scene.traverse((object) => { object.matrixAutoUpdate = false; });
+        model = gltf.scene;
+        applyAtmosphere();
+        bake();
+        // Nothing has been drawn yet: compile every program of the scene (model,
+        // plume, sprites, lines) off the main thread before the first frame.
+        plane.add(gltf.scene);
+        await renderer.compileAsync(scene, camera);
+        if (disposed) return;
+        ready = true;
+        mount.dataset.model = "ready";
+        clock.invalidate();
+      } catch {
+        ready = false;
+        if (!disposed) mount.dataset.model = "error";
+      }
+    };
+    const visibility = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      visibility.disconnect();
+      void load();
+    }, { rootMargin: "200px" });
+    visibility.observe(mount);
+
+    let lost = false;
+    const render = (frame: FrameInfo) => {
+      if (lost) fade(cameraRef.current.blend);
+      else draw(frame);
+    };
+    const resize = () => {
+      const r = mount.getBoundingClientRect();
+      const b = box.getBoundingClientRect();
+      const width = Math.max(1, r.width), height = Math.max(1, r.height);
+      renderer.setSize(width, height);
+      anchor.aspect = width / height;
+      if (b.height > 0) {
+        anchor.x = (b.left - r.left + b.width / 2) / width;
+        anchor.y = (b.top - r.top + b.height / 2) / height;
+        anchor.height = b.height / height;
+      }
+      anchor.vanish = parseFloat(getComputedStyle(mount).getPropertyValue("--flight-vanish-x")) || 0.68;
+      clock.invalidate();
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(mount);
+    resize();
+    const removeTier = clock.onTier(tier => { renderer.setPixelRatio(tierPixelRatio(tier)); resize(); });
+    const removeStage = clock.add(FLIGHT_STAGE.jet, render);
+    const onLost = (event: Event) => {
+      event.preventDefault();
+      mount.dataset.fallback = "true";
+      lost = true;
+    };
+    // three.js re-creates its GL state and re-uploads buffers and textures on
+    // next use; the PMREM environment (a render target) must be re-baked.
+    const onRestored = () => {
+      lost = false;
+      baked = -1; // draw() re-bakes the environment
+      lit = -1;
+      if (!disposed && mount.dataset.model !== "error") mount.dataset.fallback = "false";
+      clock.invalidate();
+    };
+    renderer.domElement.addEventListener("webglcontextlost", onLost);
+    renderer.domElement.addEventListener("webglcontextrestored", onRestored);
+    return () => {
+      disposed = true;
+      removeStage();
+      removeTier();
+      observer.disconnect();
+      visibility.disconnect();
+      renderer.domElement.removeEventListener("webglcontextlost", onLost);
+      renderer.domElement.removeEventListener("webglcontextrestored", onRestored);
+      scene.environment = null;
+      disposeObject(scene);
+      disposeObject(envScene);
+      environment?.dispose();
+      pmrem?.dispose();
+      // Give the context back now rather than at GC (Chrome caps live contexts).
+      renderer.forceContextLoss();
       renderer.dispose();
-      skinTexture.dispose();
       emissionTexture.dispose();
       glowTexture.dispose();
       renderer.domElement.remove();
+      mount.style.opacity = "";
     };
-  }, [running, phase, flightRef]);
+  }, [flightRef, cameraRef, clock, atmosphere]);
   return (
     <div
       ref={mountRef}
@@ -522,7 +728,7 @@ export default function F35ChaseView({
       data-ownship="F-35 Lightning II"
       aria-hidden="true"
     >
-      <div className={styles.chaseFallback} />
+      <div ref={boxRef} className={styles.chaseFallback} />
     </div>
   );
 }

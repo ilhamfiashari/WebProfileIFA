@@ -1,9 +1,13 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { ATMOSPHERE_GLSL } from "./atmosphere-shaders";
 
 // Canal traffic for the cyberpunk city: ten vessels with lofted hulls, and a
 // water shader that draws each vessel's Kelvin wake, propeller wash and bow
 // wave directly on the reflective canal. World units are metres.
+//
+// The whole fleet is merged per material (7 draw calls): every vertex carries
+// its ship index, and the vertex shader places it from a per-ship pose uniform.
 
 export const SHIP_COUNT = 10;
 // Ships cycle through a stretch of canal shorter than the city loop, so most of
@@ -175,19 +179,15 @@ class ShipBuilder {
   beamAt(z: number) {
     return halfBeam(this.spec, (this.spec.length / 2 - z) / this.spec.length);
   }
-  build(materials: Record<MaterialKey, THREE.Material>) {
-    const group = new THREE.Group();
+  /** Merged geometry per material key, in ship-local metres (bow toward -z). */
+  build() {
+    const out = new Map<MaterialKey, THREE.BufferGeometry>();
     this.parts.forEach((geometries, key) => {
       const merged = mergeGeometries(geometries, false);
       geometries.forEach(geometry => geometry.dispose());
-      if (!merged) return;
-      const mesh = new THREE.Mesh(merged, materials[key]);
-      const lit = !key.startsWith("nav") && !key.startsWith("flash") && !key.startsWith("neon");
-      mesh.castShadow = lit;
-      mesh.receiveShadow = lit;
-      group.add(mesh);
+      if (merged) out.set(key, merged);
     });
-    return group;
+    return out;
   }
 }
 
@@ -410,16 +410,72 @@ function windowTexture(warm: boolean) {
   return texture;
 }
 
-/** Object-space paint wear survives geometry batching without stretching hull UVs. */
-function marinePaint(color: number, roughness = 0.55, metalness = 0.35, hull = false) {
-  const material = new THREE.MeshStandardMaterial({ color, roughness, metalness });
+/** Fleet-wide uniforms: per-ship pose (x, heave, z, heading ±1 / 0 hidden) and tilt (pitch, roll). */
+type FleetUniforms = {
+  shipPose: { value: THREE.Vector4[] };
+  shipTilt: { value: THREE.Vector4[] };
+  shipStrobe: { value: THREE.Vector2 };
+};
+
+const FLEET_VERTEX_PARS = /* glsl */`
+#define SHIPS ${SHIP_COUNT}
+uniform vec4 shipPose[SHIPS];
+uniform vec4 shipTilt[SHIPS];
+attribute float aShip;
+`;
+// Roll, heading, then pitch (three's Euler XYZ), then the fleet scale and position.
+const FLEET_PLACE = /* glsl */`
+{
+  int sid = int(aShip + 0.5);
+  vec4 pose = shipPose[sid];
+  vec4 tilt = shipTilt[sid];
+  vec3 p = transformed;
+  float cr = cos(tilt.y), sr = sin(tilt.y);
+  p = vec3(p.x * cr - p.y * sr, p.x * sr + p.y * cr, p.z);
+  p.xz *= pose.w < 0.0 ? -1.0 : 1.0;
+  float cp = cos(tilt.x), sp = sin(tilt.x);
+  p = vec3(p.x, p.y * cp - p.z * sp, p.y * sp + p.z * cp);
+  transformed = p * ${SHIP_SCALE.toFixed(2)} + pose.xyz;
+  if (abs(pose.w) < 0.5) transformed = vec3(0.0, -1.0e5, 0.0);
+}
+#include <project_vertex>
+`;
+
+/** Place every vertex of the merged fleet from its ship's pose uniform. */
+function fleetPatch(material: THREE.Material, uniforms: FleetUniforms, extra?: (shader: THREE.WebGLProgramParametersWithUniforms) => void) {
+  const previous = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    previous.call(material, shader, renderer);
+    shader.uniforms.shipPose = uniforms.shipPose;
+    shader.uniforms.shipTilt = uniforms.shipTilt;
+    shader.uniforms.shipStrobe = uniforms.shipStrobe;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", `#include <common>\n${FLEET_VERTEX_PARS}`)
+      .replace("#include <project_vertex>", FLEET_PLACE)
+      .replace("#include <defaultnormal_vertex>", `{ int nid = int(aShip + 0.5); objectNormal.xz *= shipPose[nid].w < 0.0 ? -1.0 : 1.0; }\n#include <defaultnormal_vertex>`);
+    extra?.(shader);
+  };
+  const key = material.customProgramCacheKey.bind(material);
+  material.customProgramCacheKey = () => `${key()}|fleet1`;
+  material.needsUpdate = true;
+  return material;
+}
+
+/**
+ * Object-space paint wear survives geometry batching without stretching hull
+ * UVs. Colour, roughness and metalness come per vertex, so all hulls share
+ * one material and all superstructure paint another.
+ */
+function marinePaint(hull: boolean) {
+  const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1, vertexColors: true });
   material.onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader.replace("#include <common>",
-      "#include <common>\nvarying vec3 vMarinePosition;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMarinePosition = position;");
+      "#include <common>\nvarying vec3 vMarinePosition;\nattribute vec2 aPbr;\nvarying vec2 vPbr;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMarinePosition = position;\nvPbr = aPbr;");
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", /* glsl */`
       #include <common>
       varying vec3 vMarinePosition;
+      varying vec2 vPbr;
       float marineGrain(vec2 p) {
         return fract(sin(dot(floor(p), vec2(127.1, 311.7))) * 43758.5453);
       }
@@ -444,82 +500,250 @@ function marinePaint(color: number, roughness = 0.55, metalness = 0.35, hull = f
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.065, 0.075, 0.072), boot * 0.8);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.19, 0.035, 0.025), 1.0 - smoothstep(-0.7, -0.25, mp.y));
       ` : ""}
-    `);
+    `).replace("#include <roughnessmap_fragment>", "float roughnessFactor = vPbr.x;")
+      .replace("#include <metalnessmap_fragment>", "float metalnessFactor = vPbr.y;");
   };
   material.customProgramCacheKey = () => `marine-paint-${hull ? "hull" : "deck"}`;
   return material;
 }
 
+type Group = "hull" | "paint" | "container" | "windows" | "windowsCool" | "neon" | "lamp";
+type Look = { group: Group; color: number | [number, number, number]; rough?: number; metal?: number; flash?: number };
+
+const LOOKS: Record<MaterialKey, Look> = {
+  hullNavy: { group: "hull", color: 0x1c3045, rough: 0.55, metal: 0.35 },
+  hullWhite: { group: "hull", color: 0xd6dde0, rough: 0.4, metal: 0.15 },
+  hullBlack: { group: "hull", color: 0x15191c, rough: 0.6, metal: 0.35 },
+  hullGrey: { group: "hull", color: 0x4f5b63, rough: 0.45, metal: 0.5 },
+  hullRed: { group: "hull", color: 0x6e2621, rough: 0.55, metal: 0.35 },
+  hullGreen: { group: "hull", color: 0x24463a, rough: 0.55, metal: 0.35 },
+  deck: { group: "paint", color: 0x3d4341, rough: 0.9, metal: 0.2 },
+  deckGreen: { group: "paint", color: 0x2f5a43, rough: 0.85, metal: 0.2 },
+  deckRed: { group: "paint", color: 0x7a2f26, rough: 0.8, metal: 0.25 },
+  superWhite: { group: "paint", color: 0xc9d2d6, rough: 0.5, metal: 0.15 },
+  superGrey: { group: "paint", color: 0x5d676d, rough: 0.5, metal: 0.45 },
+  steel: { group: "paint", color: 0x6b747a, rough: 0.4, metal: 0.75 },
+  funnel: { group: "paint", color: 0x8f2c24, rough: 0.5, metal: 0.3 },
+  glass: { group: "paint", color: 0x0a1d27, rough: 0.08, metal: 0.9 },
+  rubber: { group: "paint", color: 0x111111, rough: 0.95, metal: 0 },
+  sand: { group: "paint", color: 0x8a7556, rough: 1, metal: 0 },
+  lifeboat: { group: "paint", color: 0xd9611f, rough: 0.5, metal: 0.1 },
+  crane: { group: "paint", color: 0xb69a2a, rough: 0.5, metal: 0.4 },
+  teak: { group: "paint", color: 0x8c7453, rough: 0.88, metal: 0.02 },
+  windows: { group: "windows", color: 0xffffff },
+  windowsCool: { group: "windowsCool", color: 0xffffff },
+  containerRed: { group: "container", color: 0x7d3329 },
+  containerBlue: { group: "container", color: 0x2b4e74 },
+  containerGreen: { group: "container", color: 0x3a6448 },
+  containerOrange: { group: "container", color: 0xb3622c },
+  containerGrey: { group: "container", color: 0x7d8489 },
+  neonCyan: { group: "neon", color: 0x30dce9 },
+  neonMagenta: { group: "neon", color: 0xf6558f },
+  neonAmber: { group: "neon", color: 0xffb971 },
+  navRed: { group: "lamp", color: [6, 0.25, 0.2] },
+  navGreen: { group: "lamp", color: [0.2, 6, 0.9] },
+  navWhite: { group: "lamp", color: [5, 5, 4.6] },
+  flashRed: { group: "lamp", color: [6, 0.2, 0.2], flash: 1 },
+  flashBlue: { group: "lamp", color: [0.2, 0.6, 7], flash: 2 },
+};
+
+const scratchColor = new THREE.Color();
+
+/** Bake the per-vertex look (colour, roughness/metalness, ship index, strobe channel). */
+function tagged(geometry: THREE.BufferGeometry, look: Look, ship: number) {
+  const g = geometry.index ? geometry : geometry;
+  const count = g.getAttribute("position").count;
+  const color = new Float32Array(count * 3), pbr = new Float32Array(count * 2);
+  const index = new Float32Array(count).fill(ship), flash = new Float32Array(count).fill(look.flash ?? 0);
+  if (Array.isArray(look.color)) scratchColor.setRGB(look.color[0], look.color[1], look.color[2]);
+  else scratchColor.setHex(look.color);
+  for (let i = 0; i < count; i++) {
+    color[i * 3] = scratchColor.r; color[i * 3 + 1] = scratchColor.g; color[i * 3 + 2] = scratchColor.b;
+    pbr[i * 2] = look.rough ?? 0.5; pbr[i * 2 + 1] = look.metal ?? 0.3;
+  }
+  g.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
+  g.setAttribute("aPbr", new THREE.Float32BufferAttribute(pbr, 2));
+  g.setAttribute("aShip", new THREE.Float32BufferAttribute(index, 1));
+  g.setAttribute("aFlash", new THREE.Float32BufferAttribute(flash, 1));
+  return g;
+}
+
 export function createCanalShips() {
   const textures = [stripedTexture(40, "#ffffff", "#9a9a9a"), windowTexture(true), windowTexture(false)];
   const [corrugated, warmWindows, coolWindows] = textures;
-  const paint = marinePaint;
-  const container = (color: number) =>
-    new THREE.MeshStandardMaterial({ color, map: corrugated, bumpMap: corrugated, bumpScale: 0.035, roughness: 0.7, metalness: 0.3 });
+  const fleet: FleetUniforms = {
+    shipPose: { value: FLEET.map(() => new THREE.Vector4()) },
+    shipTilt: { value: FLEET.map(() => new THREE.Vector4()) },
+    shipStrobe: { value: new THREE.Vector2(1, 0) },
+  };
   const windowsMat = (map: THREE.Texture) => new THREE.MeshStandardMaterial({
     color: 0xffffff, map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 1, roughness: 0.25, metalness: 0.2 });
-  const glow = (color: number) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 2.4, roughness: 0.3 });
-  const lamp = (r: number, g: number, b: number) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), toneMapped: false });
-  const materials: Record<MaterialKey, THREE.Material> = {
-    hullNavy: paint(0x1c3045, 0.55, 0.35, true), hullWhite: paint(0xd6dde0, 0.4, 0.15, true), hullBlack: paint(0x15191c, 0.6, 0.35, true),
-    hullGrey: paint(0x4f5b63, 0.45, 0.5, true), hullRed: paint(0x6e2621, 0.55, 0.35, true), hullGreen: paint(0x24463a, 0.55, 0.35, true),
-    deck: paint(0x3d4341, 0.9, 0.2), deckGreen: paint(0x2f5a43, 0.85, 0.2), deckRed: paint(0x7a2f26, 0.8, 0.25),
-    superWhite: paint(0xc9d2d6, 0.5, 0.15), superGrey: paint(0x5d676d, 0.5, 0.45), steel: paint(0x6b747a, 0.4, 0.75),
-    funnel: paint(0x8f2c24, 0.5, 0.3), glass: paint(0x0a1d27, 0.08, 0.9), rubber: paint(0x111111, 0.95, 0),
-    sand: paint(0x8a7556, 1, 0), lifeboat: paint(0xd9611f, 0.5, 0.1), crane: paint(0xb69a2a, 0.5, 0.4),
-    teak: paint(0x8c7453, 0.88, 0.02),
-    windows: windowsMat(warmWindows), windowsCool: windowsMat(coolWindows),
-    containerRed: container(0x7d3329), containerBlue: container(0x2b4e74), containerGreen: container(0x3a6448),
-    containerOrange: container(0xb3622c), containerGrey: container(0x7d8489),
-    neonCyan: glow(0x30dce9), neonMagenta: glow(0xf6558f), neonAmber: glow(0xffb971),
-    navRed: lamp(6, 0.25, 0.2), navGreen: lamp(0.2, 6, 0.9), navWhite: lamp(5, 5, 4.6),
-    flashRed: lamp(6, 0.2, 0.2), flashBlue: lamp(0.2, 0.6, 7),
+  const neon = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, emissive: 0xffffff, emissiveIntensity: 2.4, roughness: 0.3 });
+  const lamp = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, toneMapped: false });
+  const materials: Record<Group, THREE.Material> = {
+    hull: marinePaint(true),
+    paint: marinePaint(false),
+    container: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: corrugated, bumpMap: corrugated, bumpScale: 0.035, roughness: 0.7, metalness: 0.3 }),
+    windows: windowsMat(warmWindows),
+    windowsCool: windowsMat(coolWindows),
+    neon,
+    lamp,
   };
+  for (const [group, material] of Object.entries(materials) as [Group, THREE.Material][]) {
+    fleetPatch(material, fleet, shader => {
+      if (group === "neon") {
+        shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;");
+      }
+      if (group === "lamp") {
+        // Patrol strobes alternate red/blue; the channel rides in aFlash.
+        shader.vertexShader = shader.vertexShader
+          .replace("#include <common>", "#include <common>\nattribute float aFlash;\nuniform vec2 shipStrobe;")
+          .replace("#include <color_vertex>", "#include <color_vertex>\nvColor.rgb *= aFlash < 0.5 ? 1.0 : aFlash < 1.5 ? mix(0.03, 1.0, shipStrobe.x) : mix(0.03, 1.0, shipStrobe.y);");
+      }
+    });
+  }
 
-  const group = new THREE.Group();
+  // Merge every ship's parts per material group.
+  const parts = new Map<Group, THREE.BufferGeometry[]>();
+  const hullUniform = FLEET.map(vessel => new THREE.Vector4(
+    vessel.hull.length * SHIP_SCALE, vessel.hull.beam * SHIP_SCALE, vessel.hull.bowClose, vessel.hull.bowPower));
   const vessels = FLEET.map((vessel, i) => {
     const builder = new ShipBuilder(vessel.hull);
     shipTypes[vessel.type](builder);
     builder.outfitting(vessel.type === "tug" || vessel.type === "barge");
-    const ship = builder.build(materials);
-    ship.name = `canal-${vessel.type}-${i}`;
-    ship.scale.setScalar(SHIP_SCALE);
-    group.add(ship);
-    return { ...vessel, ship, offset: rand(i * 17 + 3) };
+    builder.build().forEach((geometry, key) => {
+      const look = LOOKS[key];
+      const list = parts.get(look.group) ?? [];
+      list.push(tagged(geometry, look, i));
+      parts.set(look.group, list);
+    });
+    return { ...vessel, offset: rand(i * 17 + 3), index: i };
+  });
+  const group = new THREE.Group();
+  group.name = "canal-fleet";
+  parts.forEach((geometries, key) => {
+    const merged = mergeGeometries(geometries, false);
+    geometries.forEach(geometry => geometry.dispose());
+    if (!merged) return;
+    const mesh = new THREE.Mesh(merged, materials[key]);
+    mesh.frustumCulled = false;
+    mesh.receiveShadow = key !== "lamp" && key !== "neon";
+    mesh.name = `fleet-${key}`;
+    group.add(mesh);
   });
 
-  const shipUniform = vessels.map(() => new THREE.Vector4());
-  const hullUniform = vessels.map(vessel => new THREE.Vector4(
-    vessel.hull.length * SHIP_SCALE, vessel.hull.beam * SHIP_SCALE, vessel.hull.bowClose, vessel.hull.bowPower));
+  // Wakes: the water shader loops only over ships near the camera, packed first.
+  const shipUniform = FLEET.map(() => new THREE.Vector4());
+  const wakeHulls = FLEET.map(() => new THREE.Vector4());
+  const active = { value: 0 };
   const windowMaterials = [materials.windows, materials.windowsCool] as THREE.MeshStandardMaterial[];
 
   /** `travel` scrolls the district past the camera; `elapsed` advances each ship through the water. */
   const update = (elapsed: number, travel: number, night: boolean) => {
-    vessels.forEach((vessel, i) => {
-      const { ship, hull, direction } = vessel;
+    let count = 0;
+    for (let i = 0; i < vessels.length; i++) {
+      const vessel = vessels[i];
+      const { hull, direction } = vessel;
       const speed = vessel.speed * FROUDE;
       const run = ((i + vessel.offset * 0.6) / SHIP_COUNT) * SHIP_LOOP - travel + elapsed * speed * direction;
       const z = -(((run % SHIP_LOOP) + SHIP_LOOP) % SHIP_LOOP) + WRAP_OFFSET;
       // Gentle heave, roll and pitch; small hulls move more than large ones.
       const scale = Math.min(1.6, 30 / hull.length);
-      ship.position.set(vessel.lane, Math.sin(elapsed * 0.9 + i * 1.7) * 0.12 * scale, z);
-      ship.rotation.set(
-        Math.sin(elapsed * 0.55 + i) * 0.006 * scale,
-        direction > 0 ? 0 : Math.PI,
-        Math.sin(elapsed * 0.7 + i * 1.3) * 0.014 * scale,
-      );
-      shipUniform[i].set(vessel.lane, z, direction, speed);
-    });
-    windowMaterials.forEach(material => { material.emissiveIntensity = night ? 0.85 : 0.12; });
+      fleet.shipPose.value[i].set(vessel.lane, Math.sin(elapsed * 0.9 + i * 1.7) * 0.12 * scale, z, direction > 0 ? 1 : -1);
+      fleet.shipTilt.value[i].set(Math.sin(elapsed * 0.55 + i) * 0.006 * scale, Math.sin(elapsed * 0.7 + i * 1.3) * 0.014 * scale, 0, 0);
+      // CPU cull for the wake loop: ships within ~3 km (their wakes trail ~1.5 km).
+      if (z < 2200 && z > -3200) {
+        shipUniform[count].set(vessel.lane, z, direction, speed);
+        wakeHulls[count].copy(hullUniform[i]);
+        count++;
+      }
+    }
+    active.value = count;
+    for (const material of windowMaterials) material.emissiveIntensity = night ? 0.85 : 0.12;
     const strobe = Math.floor(elapsed * 3.2) % 2 === 0;
-    (materials.flashRed as THREE.MeshBasicMaterial).color.setRGB(strobe ? 6 : 0.15, 0.1, 0.1);
-    (materials.flashBlue as THREE.MeshBasicMaterial).color.setRGB(0.1, 0.25, strobe ? 0.3 : 7);
+    fleet.shipStrobe.value.set(strobe ? 1 : 0, strobe ? 0 : 1);
   };
 
-  return { group, materials: Object.values(materials), textures, update, shipUniform, hullUniform };
+  return { group, materials: Object.values(materials), textures, update, shipUniform, hullUniform: wakeHulls, activeShips: active };
 }
 
-/** Reflector shader with ship wakes: Kelvin waves distort the reflection, foam lightens the surface. */
+/**
+ * Tiling water normal map (256², 40 m tile in the shader): a sum of wave
+ * trains with integer wave numbers, so it repeats exactly. rg = slope,
+ * b = foam/aeration noise. Built once at init (~5 ms), nothing downloaded.
+ */
+export function createWaterNormalTexture() {
+  const size = 256;
+  const data = new Uint8Array(size * size * 4);
+  const waves: [number, number, number, number][] = [];
+  for (let i = 0; i < 16; i++) {
+    // Wind from roughly ahead-left: directions spread ±70° around it.
+    const angle = -1.1 + (rand(i * 3.1) - 0.5) * 2.4;
+    const k = 2 + Math.floor(Math.pow(rand(i * 5.7), 1.4) * 22);
+    const nx = Math.round(Math.cos(angle) * k), nz = Math.round(Math.sin(angle) * k);
+    if (!nx && !nz) continue;
+    const amp = Math.pow(Math.hypot(nx, nz), -1.5);
+    waves.push([nx, nz, amp, rand(i * 9.3) * Math.PI * 2]);
+  }
+  // Separable evaluation: cos(a + b) = cos a cos b - sin a sin b, per wave.
+  const slopes = new Float32Array(size * size * 2);
+  const cx = new Float32Array(size), sx_ = new Float32Array(size), cy = new Float32Array(size), sy_ = new Float32Array(size);
+  for (const [nx, nz, amp, phase] of waves) {
+    for (let i = 0; i < size; i++) {
+      const ax = (2 * Math.PI * nx * i) / size + phase, ay = (2 * Math.PI * nz * i) / size;
+      cx[i] = Math.cos(ax); sx_[i] = Math.sin(ax); cy[i] = Math.cos(ay); sy_[i] = Math.sin(ay);
+    }
+    for (let y = 0; y < size; y++) {
+      const c1 = cy[y], s1 = sy_[y], row = y * size * 2;
+      for (let x = 0; x < size; x++) {
+        const c = (cx[x] * c1 - sx_[x] * s1) * amp;
+        slopes[row + x * 2] += c * nx;
+        slopes[row + x * 2 + 1] += c * nz;
+      }
+    }
+  }
+  let rms = 0;
+  for (let i = 0; i < slopes.length; i++) rms += slopes[i] * slopes[i];
+  rms = Math.sqrt(rms / (size * size * 2));
+  const lattices = new Map<number, Float32Array>();
+  const foam = (x: number, y: number, cell: number) => {
+    const p = size / cell;
+    let lattice = lattices.get(cell);
+    if (!lattice) {
+      lattice = new Float32Array(p * p);
+      for (let i = 0; i < lattice.length; i++) lattice[i] = rand((i % p) * 31.7 + Math.floor(i / p) * 97.3 + cell);
+      lattices.set(cell, lattice);
+    }
+    const gx = x / cell, gy = y / cell, ix = Math.floor(gx), iy = Math.floor(gy);
+    const fx = gx - ix, fy = gy - iy, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const x0 = ix % p, x1 = (ix + 1) % p, y0 = (iy % p) * p, y1 = ((iy + 1) % p) * p;
+    const a = lattice[y0 + x0], b = lattice[y0 + x1], c = lattice[y1 + x0], d = lattice[y1 + x1];
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  };
+  for (let i = 0; i < size * size; i++) {
+    const x = i % size, y = Math.floor(i / size);
+    data[i * 4] = Math.round(Math.max(0, Math.min(255, (slopes[i * 2] / (rms * 3)) * 127.5 + 127.5)));
+    data[i * 4 + 1] = Math.round(Math.max(0, Math.min(255, (slopes[i * 2 + 1] / (rms * 3)) * 127.5 + 127.5)));
+    data[i * 4 + 2] = Math.round((foam(x, y, 16) * 0.6 + foam(x, y, 4) * 0.4) * 255);
+    data[i * 4 + 3] = 255;
+  }
+  const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat, THREE.UnsignedByteType);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/**
+ * Canal water: wakes from nearby ships, wind ripples from one tiling normal
+ * map scrolled in two directions, Fresnel between the water body and the
+ * reflection (the planar Reflector on High/Medium, the analytic sky plus a
+ * stand-in for the reflected skyline on Low), a sun glint, foam and the
+ * shared aerial perspective.
+ */
 export function canalWaterShader(shipUniform: THREE.Vector4[], hullUniform: THREE.Vector4[]) {
   return {
     name: "CanalWaterShader",
@@ -531,9 +755,19 @@ export function canalWaterShader(shipUniform: THREE.Vector4[], hullUniform: THRE
       waterTravel: { value: 0 },
       ships: { value: shipUniform },
       hulls: { value: hullUniform },
+      activeShips: { value: 0 },
       foamColor: { value: new THREE.Color(0.85, 0.9, 0.92) },
-      skyColor: { value: new THREE.Color(0.22, 0.35, 0.42) },
-      fogDensity: { value: 0.0002 },
+      waterNormal: { value: null as THREE.Texture | null },
+      /** 1 = planar reflection, 0 = analytic sky (Low tier). */
+      reflectMix: { value: 1 },
+      /** Ripple slope scale (calm .. rain). */
+      waterRipple: { value: 0.06 },
+      /** 0 dry .. 1 heavy rain: rougher, duller reflection. */
+      waterRain: { value: 0 },
+      waterDeep: { value: new THREE.Color(0.012, 0.03, 0.034) },
+      /** Average reflected skyline colour (Low tier stand-in) and its window light. */
+      waterSkyline: { value: new THREE.Color(0.05, 0.06, 0.07) },
+      waterNight: { value: 0 },
     },
     vertexShader: /* glsl */`
       uniform mat4 textureMatrix;
@@ -552,34 +786,18 @@ export function canalWaterShader(shipUniform: THREE.Vector4[], hullUniform: THRE
       #define SHIPS ${SHIP_COUNT}
       uniform vec3 color;
       uniform sampler2D tDiffuse;
+      uniform sampler2D waterNormal;
       uniform float time;
       uniform float waterTravel;
       uniform vec4 ships[SHIPS]; // x, z, direction (+1 heads to -z), speed m/s
       uniform vec4 hulls[SHIPS]; // length, beam, bow fullness, bow exponent
-      uniform vec3 foamColor;
-      uniform vec3 skyColor;
-      uniform float fogDensity;
+      uniform int activeShips;
+      uniform vec3 foamColor, waterDeep, waterSkyline;
+      uniform float reflectMix, waterRipple, waterRain, waterNight;
       varying vec4 vUv;
       varying vec3 vWorld;
       #include <logdepthbuf_pars_fragment>
-
-      float blendOverlay(float base, float blend) {
-        return base < 0.5 ? (2.0 * base * blend) : (1.0 - 2.0 * (1.0 - base) * (1.0 - blend));
-      }
-      vec3 blendOverlay(vec3 base, vec3 blend) {
-        return vec3(blendOverlay(base.r, blend.r), blendOverlay(base.g, blend.g), blendOverlay(base.b, blend.b));
-      }
-      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float noise(vec2 p) {
-        vec2 i = floor(p), f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y);
-      }
-      float fbm(vec2 p) {
-        float v = 0.0, a = 0.5;
-        for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.03 + 17.1; a *= 0.5; }
-        return v;
-      }
+      ${ATMOSPHERE_GLSL}
 
       // q.x = metres behind the bow, q.y = lateral offset. The Kelvin pattern is
       // steady in the ship's frame: transverse crests plus divergent crests that
@@ -641,6 +859,7 @@ export function canalWaterShader(shipUniform: THREE.Vector4[], hullUniform: THRE
         float e = max(1.2, footprint * 0.65);
         float h0 = 0.0, hx = 0.0, hz = 0.0, foam = 0.0, turbulence = 0.0;
         for (int i = 0; i < SHIPS; i++) {
+          if (i >= activeShips) break;
           vec4 s = ships[i], h = hulls[i];
           vec2 r = p - s.xy;
           vec2 q = vec2(h.x * 0.5 + r.y * s.z, r.x);
@@ -651,36 +870,58 @@ export function canalWaterShader(shipUniform: THREE.Vector4[], hullUniform: THRE
           foam += f.x; turbulence += f.y;
         }
         vec2 slope = vec2(hx - h0, hz - h0) / e;
-        // Small wind waves are anchored in the water, independent of camera travel.
-        // Suppress wavelengths smaller than a pixel to avoid sparkling in the distance.
-        float smallWaves = 1.0 - smoothstep(2.0, 12.0, footprint);
-        float waveDrift = noise(waterPoint * 0.025) * 3.0;
-        slope += vec2(0.032, 0.021) * cos(dot(waterPoint, vec2(0.29, 0.19)) - time * 1.1 + waveDrift) * smallWaves;
-        slope += vec2(-0.016, 0.035) * cos(dot(waterPoint, vec2(-0.12, 0.27)) - time * 0.85 + waveDrift * 1.7) * smallWaves;
-        slope += vec2(0.014, 0.008) * cos(dot(waterPoint, vec2(0.92, 0.51)) - time * 1.9)
-          * (1.0 - smoothstep(0.5, 3.0, footprint));
+        // Wind ripples, anchored in the water: one tiling normal map, two scales
+        // drifting in different directions (mips calm the far water).
+        vec4 nA = texture2D(waterNormal, waterPoint / 40.0 + vec2(0.0045, 0.0105) * time);
+        vec4 nB = texture2D(waterNormal, waterPoint.yx / 24.0 + vec2(-0.0085, 0.0035) * time);
+        vec2 ripple = (nA.xy * 2.0 - 1.0) + (nB.yx * 2.0 - 1.0) * vec2(-0.75, 0.75);
+        slope += ripple * waterRipple;
         float viewDistance = length(vWorld - cameraPosition);
-        float visibility = exp(-pow(fogDensity * viewDistance, 2.0));
-        // Foam is fixed to the water, so its texture uses world coordinates and drifts slowly.
-        float grain = fbm(waterPoint * 0.09 + vec2(time * 0.04, time * 0.11));
-        float fine = mix(0.5, noise(waterPoint * 0.45 - time * 0.3), smallWaves);
-        // Broken foam islands have a soft aerated fringe, rather than solid white decals.
-        float aeration = smoothstep(0.22, 0.78, grain * 0.85 + fine * 0.3);
-        foam = (1.0 - exp(-foam * 1.5)) * (0.2 + aeration * 0.8) * visibility;
-        vec2 churn = (vec2(noise(waterPoint * 0.2 + time * 0.7), noise(waterPoint * 0.2 - time * 0.6 + 31.0)) - 0.5)
-          * turbulence * 0.006;
-        vec2 offset = clamp((slope * 0.016 + churn) * (1000.0 / max(viewDistance, 350.0)), vec2(-0.012), vec2(0.012)) * visibility;
-        vec4 base = texture2DProj(tDiffuse, vUv + vec4(offset, 0.0, 0.0) * vUv.w);
-        vec3 water = blendOverlay(base.rgb, color);
+        float visibility = exp(-atmoOptical(atmoEyeHeight, vWorld.y - cameraPosition.y, viewDistance) * 0.6);
         vec3 normal = normalize(vec3(-slope.x, 1.0, -slope.y));
         vec3 viewDirection = normalize(cameraPosition - vWorld);
-        float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(normal, viewDirection), 0.0), 5.0);
-        water = mix(water * 0.82 + skyColor * 0.045, water + skyColor * 0.12, fresnel);
-        water += skyColor * pow(max(dot(normal, normalize(viewDirection + vec3(-0.4, 0.75, -0.3))), 0.0), 90.0)
-          * smallWaves * 0.12 * visibility;
-        water *= 1.0 + clamp(slope.y * 1.2, -0.15, 0.15) * visibility;
-        // Foam scatters the light around it, so neon tints it at night.
-        water = mix(water, foamColor + base.rgb * 0.45, clamp(foam, 0.0, 1.0) * 0.85);
+        vec3 r = reflect(-viewDirection, normal);
+        r.y = max(r.y, 0.01);
+        r = normalize(r);
+        // Planar reflection, displaced by the wave slope.
+        vec2 churn = (vec2(nB.z, nA.z) - 0.5) * turbulence * 0.006;
+        vec2 offset = clamp((slope * 0.016 + churn) * (1000.0 / max(viewDistance, 350.0)), vec2(-0.012), vec2(0.012)) * visibility;
+        // Ripples smear reflected lights into short vertical streaks (most
+        // visible at night): three extra taps along the screen vertical.
+        vec2 proj = vUv.xy / vUv.w + offset;
+        float streak = (0.0025 + waterRipple * 0.03) * (1.0 + waterRain);
+        vec3 planar = texture2D(tDiffuse, proj).rgb * 0.4
+          + texture2D(tDiffuse, proj + vec2(0.0, streak)).rgb * 0.25
+          + texture2D(tDiffuse, proj - vec2(0.0, streak)).rgb * 0.2
+          + texture2D(tDiffuse, proj + vec2(0.0, streak * 2.2)).rgb * 0.15;
+        // Low tier: the sky in the reflected direction, with the bank towers
+        // standing in where the reflected ray meets the skyline.
+        vec3 sky = mix(atmoSkyBase(r), atmoFogColor(r), 0.4);
+        float towards = abs(r.x) / max(length(r.xz), 1e-3);
+        float bank = (300.0 - p.x * sign(r.x)) / max(towards, 0.05);
+        float along = p.y - waterTravel + r.z / max(length(r.xz), 1e-3) * bank;
+        float skylineH = 140.0 + 260.0 * atmoNoise(vec2(along * 0.004, sign(r.x) * 5.0));
+        float rayHeight = r.y / max(length(r.xz), 1e-3) * bank;
+        float hit = smoothstep(-30.0, 30.0, skylineH - rayHeight);
+        // Reflected window lights: whole floors of offices, softened by the ripples.
+        float windows = smoothstep(0.82, 0.95, atmoNoise(vec2(along / 9.0, rayHeight / 4.0))) * hit * waterNight;
+        vec3 skyline = mix(waterSkyline, atmoFogColor(r), clamp(bank / 9000.0, 0.0, 1.0)) + vec3(1.0, 0.75, 0.45) * windows * 0.25;
+        vec3 analytic = mix(sky, skyline, hit);
+        vec3 reflected = mix(analytic, planar, reflectMix);
+        // Rain roughens the surface: the reflection loses contrast.
+        reflected = mix(reflected, mix(sky, waterSkyline, 0.5), waterRain * 0.35);
+        float cosV = max(dot(normal, viewDirection), 0.0);
+        float fresnel = (0.02 + 0.98 * pow(1.0 - cosV, 5.0)) * (1.0 + waterNight * 0.6);
+        vec3 water = mix(waterDeep * (0.6 + 0.4 * atmoPhase.x), reflected, clamp(fresnel, 0.0, 1.0));
+        // Sun glint toward the real sun (sharp core, softer sheen).
+        vec3 h = normalize(viewDirection + atmoSunDir);
+        float nh = max(dot(normal, h), 0.0);
+        water += atmoSunColor * (pow(nh, 900.0) * 0.9 + pow(nh, 90.0) * 0.03) * visibility * (1.0 - waterRain * 0.7) * step(0.0, atmoSunDir.y);
+        // Foam is fixed to the water and drifts slowly.
+        float aeration = smoothstep(0.3, 0.78, nA.z * 0.7 + nB.z * 0.45);
+        foam = (1.0 - exp(-foam * 1.5)) * (0.2 + aeration * 0.8) * visibility;
+        water = mix(water, foamColor + planar * 0.3 * reflectMix, clamp(foam, 0.0, 1.0) * 0.85);
+        water = atmoApplyFog(water, vWorld - cameraPosition);
         gl_FragColor = vec4(water, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

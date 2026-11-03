@@ -5,6 +5,9 @@
 .world, .dayLandscape, .duskLandscape, .nightLandscape, .weatherTint, .stars, .canopy, .fog, .atmosphere, .cloudWisps { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .world { overflow: hidden; background: #5b8cba; transform: scale(1.22); transform-origin: 68% 43%; }
 .distantLandscape { position: absolute; inset: -9%; transform-origin: 68% 43%; }
+/* 2D layers that roll with the horizon. In city mode only this overlay is
+   transformed; the city canvas is rolled by its own camera (no upscale). */
+.worldOverlay { position: absolute; inset: 0; pointer-events: none; transform-origin: 68% 43%; }
 .readingScrim { position: absolute; z-index: 2; inset: 0; pointer-events: none; background: linear-gradient(90deg, hsl(var(--background)) 0 26%, hsl(var(--background) / 99%) 29%, hsl(var(--background) / 96%) 32%, hsl(var(--background) / 89%) 35%, hsl(var(--background) / 76%) 38%, hsl(var(--background) / 57%) 41%, hsl(var(--background) / 35%) 44%, hsl(var(--background) / 15%) 47%, hsl(var(--background) / 4%) 50%, hsl(var(--background) / 0%) 54%); }
 .dither { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; opacity: .028; mix-blend-mode: soft-light; pointer-events: none; }
 .terrainMotion { position: absolute; inset: 0; pointer-events: none; }
@@ -58,6 +61,9 @@
 .cockpit[data-night="true"] .fog { background: linear-gradient(transparent 35%, #44587840 75%, transparent); }
 .lightning { position: absolute; z-index: 1; inset: 0; opacity: 0; background: #dbebff7a; animation: thunderFlash 11s ease-out infinite; }
 .lightning svg { position: absolute; top: 2%; right: 18%; width: 18%; height: 50%; overflow: visible; }.lightning path { fill: none; stroke: #eff6ff; stroke-width: .75; filter: drop-shadow(0 0 5px #afdaff); }
+/* City mode: the 3D sky draws its own stars, height fog and storm light (no full-screen flash); the chase camera only shows a hint of lens rain. */
+.cockpit[data-environment="city"] :is(.fog, .lightning, .stars) { display: none; }
+.cockpit[data-environment="city"][data-view="tps"] .rainGlass { opacity: .2; }
 /* Distant wingman is independent of mouse commands. */
 .leadAircraft { position: absolute; left: 72%; top: 32%; width: clamp(44px, 7cqw, 98px); aspect-ratio: 3 / 2; transform: translate(-50%, -50%); pointer-events: none; }
 .airframe { position: absolute; inset: 0; }
@@ -91,39 +97,53 @@
 /* HUD stays attached to the eye line. Pitch ladder and roll pointer use ownship. */
 .hud { position: absolute; z-index: 3; left: 54%; top: 14%; width: 30%; height: 42%; color: #b4ffa3; text-shadow: 0 0 3px #37623f99; font: 500 clamp(7px, .8cqw, 12px)/1.5 ui-monospace, monospace; pointer-events: none; }
 .hud[hidden] { display: none; }
-.hudToggle { position: absolute; z-index: 6; right: 3%; top: 20%; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 58px; min-height: 32px; padding: 6px 9px; border: 1px solid #657772; border-radius: 5px; color: #d8f6e6; background: #101d24e8; font-family: inherit; font-size: 10px; line-height: 1.2; font-weight: 600; cursor: pointer; }
-.hudToggle[aria-pressed="false"] { color: #d8e3ed; border-color: #576a77; background: #101d24cc; }.hudToggle:hover { background: #243b43; }.hudToggle:active { transform: translateY(1px); }.hudToggle:focus-visible { outline: 2px solid #bdebd5; outline-offset: 3px; }
+/* Shown again (HUD/NAV toggles): a short fade/settle from the starting style. Transitions, not animations, so a paused cockpit still shows them. */
+@starting-style { .hud:not([hidden]) { opacity: 0; transform: scale(.985); } .bottomNavigation:not([hidden]) > :is(.flightControls, .controls) { opacity: 0; transform: translateY(6px); } }
+.hudToggle { position: absolute; z-index: 6; right: 3%; top: 20%; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 58px; min-height: 32px; padding: 6px 9px; border: 1px solid #657772; border-radius: 5px; color: #d8f6e6; background: #101d24e8; font-family: inherit; font-size: 10px; line-height: 1.2; font-weight: 600; cursor: pointer; transition: background-color .18s ease, border-color .18s ease, color .18s ease, box-shadow .18s ease, transform .12s ease; }
+.hudToggle[aria-pressed="false"] { color: #d8e3ed; border-color: #576a77; background: #101d24cc; }.hudToggle:hover { background: #243b43; border-color: #8fb3a4; box-shadow: 0 0 10px #7fffc61f; }.hudToggle[aria-pressed="true"], .navigationToggle[aria-expanded="true"] { box-shadow: inset 0 0 6px #7fffc626; }.hudToggle > svg { transition: transform .2s ease; }.hudToggle:active > svg { transform: scale(.9); }.hudToggle:active { transform: translateY(1px); }.hudToggle:focus-visible { outline: 2px solid #bdebd5; outline-offset: 3px; }
 .navigationToggle { top: calc(20% + 40px); }
 .bottomNavigation { display: contents; }
 .bottomNavigation[hidden] { display: none; }
-.flightLadder { position: absolute; inset: 0; width: 100%; height: 100%; stroke: currentColor; stroke-width: .7; }.flightLadder text { fill: currentColor; stroke: none; font: 9px ui-monospace, monospace; font-variant-numeric: tabular-nums; }
-.flightLadder .hudSelected { font-size: 13px; }.flightLadder .hudUnit { font-size: 7px; }.flightLadder .hudTick { font-size: 6px; }.flightLadder .hudCoordinates text { font-size: 7px; }
-.chaseAircraft { position: absolute; z-index: 1; left: 48%; top: 18%; width: 46%; height: 59%; pointer-events: none; }.chaseAircraft > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }.chaseFallback { position: absolute; inset: 0; background: url('/images/about/formation-fighter.webp') center / contain no-repeat; }.chaseAircraft[data-fallback="false"] .chaseFallback { display: none; }
-.cockpit[data-view="tps"] .deck { visibility: hidden; }.cockpit[data-view="tps"] .hud { top: 9%; height: 47%; }.cockpit[data-view="tps"] .rainGlass { opacity: .35; }
+/* A soft, static phosphor glow (no animation, so it cannot flicker). */
+.flightLadder { position: absolute; inset: 0; width: 100%; height: 100%; stroke: currentColor; stroke-width: .7; filter: drop-shadow(0 0 1.2px #63ff8a59) drop-shadow(0 0 .8px #010a05f2); }.flightLadder text { fill: currentColor; stroke: #021209d9; stroke-width: 2px; stroke-linejoin: round; paint-order: stroke fill; font: 9px ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+/* Legibility on bright skies: the dark outline (text stroke + drop-shadow) is what separates the HUD green from a pale haze; at night it disappears into the dark sky, so the night look is unchanged. */
+.flightLadder .hudSelected, .flightLadder .hudSelected text { font-size: 13px; }.flightLadder .hudUnit { font-size: 7px; }.flightLadder .hudTick { font-size: 6px; }.flightLadder .hudCoordinates text { font-size: 7px; }
+/* The chase canvas covers the whole stage so wings and plume are never cut by a box edge; the fallback box is the composition anchor the jet is framed on. */
+.chaseAircraft { position: absolute; z-index: 1; inset: 0; pointer-events: none; }.chaseAircraft > canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .3s ease-out; }.chaseFallback { position: absolute; left: 48%; top: 18%; width: 46%; height: 59%; background: url('/images/about/formation-fighter.webp') center / contain no-repeat; transition: opacity .3s ease-out; }
+.chaseAircraft[data-model="ready"] > canvas { opacity: 1; }.chaseAircraft[data-model="ready"] .chaseFallback { opacity: 0; }.chaseAircraft[data-fallback="true"] > canvas { opacity: 0; }.chaseAircraft[data-fallback="true"] .chaseFallback { opacity: 1; }
+.cockpit[data-view="fps"] .chaseFallback { visibility: hidden; }
+/* FPS <-> TPS (0.6 s, matching FLIGHT_VIEW_TRANSITION): leaving the cockpit, the frame fades out while the camera rises out of the canopy; returning, it fades in as the camera settles into the seat. */
+.deck { transition: opacity .25s ease-in .35s, visibility 0s linear 0s; }.hud { transition: top .6s cubic-bezier(.45, 0, .55, 1), height .6s cubic-bezier(.45, 0, .55, 1), left .6s cubic-bezier(.45, 0, .55, 1), width .6s cubic-bezier(.45, 0, .55, 1), opacity .35s ease-out, transform .35s ease-out; }.rainGlass { transition: opacity .6s ease; }
+.cockpit[data-view="tps"] .deck { opacity: 0; visibility: hidden; transition: opacity .2s ease-out, visibility 0s linear .2s; }.cockpit[data-view="tps"] .hud { top: 9%; height: 47%; }.cockpit[data-view="tps"] .rainGlass { opacity: .35; }
 .location { position: absolute; z-index: 4; right: 3%; top: 5%; display: flex; align-items: center; gap: 7px; color: #e2fff0; text-shadow: 0 1px 4px #0a2636; }.location > div { min-width: 0; }.location strong { display: block; font-size: 11px; font-weight: 600; }.location small { display: block; font-size: 10px; color: #e0f5ed; }.location button { display: grid; place-items: center; width: 27px; height: 30px; border: 0; background: transparent; color: inherit; cursor: pointer; }.location button:disabled { opacity: .5; cursor: wait; }.liveDot { width: 4px; height: 4px; border-radius: 50%; background: #91f4b0; box-shadow: 0 0 5px #91f4b0; flex: none; }
+/* Top-right text block (credit, location, caption): a compact dark backing keeps it >= 4.5:1 over any sky. */
+.location, .caption, .modelCredit { background: #06141db8; border-radius: 4px; box-shadow: 0 0 0 1px #ffffff0d; }.location { padding: 1px 2px 1px 8px; }.caption { padding: 3px 8px; }.modelCredit { padding: 2px 8px; }
 .location { pointer-events: none; }.location button { pointer-events: auto; }
-.flightControls { position: absolute; z-index: 5; right: 2.6%; bottom: 47px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(390px, 43%); padding: 4px 8px; background: #11191edb; border: 1px solid #53615f; border-radius: 3px; color: #c5dfd3; font: 8px/1.2 ui-monospace, monospace; }
+.flightControls { transition: opacity .3s ease-out, transform .3s ease-out; position: absolute; z-index: 5; right: 2.6%; bottom: 47px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(390px, 43%); padding: 4px 8px; background: #11191edb; border: 1px solid #53615f; border-radius: 3px; color: #c5dfd3; font: 8px/1.2 ui-monospace, monospace; }
 .flightControl { margin: 0; padding: 3px 5px 2px; min-width: 0; border: 0; }.flightControl legend { padding: 0; font-size: 7px; color: #aac4ba; }
 .cloudControl { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; min-height: 24px; padding: 0 5px; }
 .cloudControl label { flex: none; color: #c5dfd3; font-size: 9px; line-height: 1.3; }
 .cloudControl output { flex: none; min-width: 34px; text-align: right; color: #d3ffdc; font-variant-numeric: tabular-nums; }
 .controlReadout { display: flex; align-items: baseline; gap: 5px; min-height: 18px; }.controlReadout > output { color: #d3ffdc; font-size: 12px; font-variant-numeric: tabular-nums; }.controlReadout > span { font-size: 7px; }.controlReadout > small { margin-left: auto; font-size: 6px; color: #91b5a8; }
 .leverRow { display: flex; align-items: center; gap: 4px; height: 20px; }
-.flightControls button { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border: 1px solid #566861; border-radius: 2px; color: #cff8e0; background: linear-gradient(#3c4a4c, #1a2527); cursor: pointer; }
+.flightControls button { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border: 1px solid #566861; border-radius: 2px; color: #cff8e0; background: linear-gradient(#3c4a4c, #1a2527); cursor: pointer; transition: border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .1s ease; }.flightControls button:hover { border-color: #8db3a0; color: #effff6; box-shadow: 0 0 6px #7fffc61f; }.flightControls button:active { transform: translateY(1px); box-shadow: inset 0 1px 3px #000c; }
 .controlReadout .altHold { width: auto; height: 17px; padding: 1px 4px; margin-left: auto; font-size: 6px; white-space: nowrap; color: #8ea79a; }.controlReadout .altHold[aria-pressed="true"] { color: #bfffcc; border-color: #87b293; box-shadow: inset 0 0 5px #75fca433; }
 .flightControls input[type="range"] { appearance: none; -webkit-appearance: none; min-width: 0; width: 100%; height: 16px; margin: 0; background: transparent; cursor: ew-resize; }
 .flightControls input[type="range"]::-webkit-slider-runnable-track { height: 4px; background: #070d10; border: 1px solid #596967; border-radius: 2px; }
 .flightControls input[type="range"]::-moz-range-track { height: 4px; background: #070d10; border: 1px solid #596967; border-radius: 2px; }
-.flightControls input[type="range"]::-webkit-slider-thumb { appearance: none; width: 12px; height: 17px; margin-top: -7px; background: linear-gradient(90deg, #6b7c7b, #d2dcd6 45%, #465b56); border: 1px solid #263d34; border-radius: 2px; box-shadow: 0 1px 2px #0008; }
+.flightControls input[type="range"]::-webkit-slider-thumb { appearance: none; width: 12px; height: 17px; margin-top: -7px; background: linear-gradient(90deg, #6b7c7b, #d2dcd6 45%, #465b56); border: 1px solid #263d34; border-radius: 2px; box-shadow: 0 1px 2px #0008; transition: box-shadow .16s ease, transform .12s ease; }.flightControls input[type="range"]:hover::-webkit-slider-thumb { box-shadow: 0 1px 2px #0008, 0 0 6px #9dffc84d; }.flightControls input[type="range"]:active::-webkit-slider-thumb { transform: scaleY(.92); }
 .flightControls input[type="range"]::-moz-range-thumb { width: 12px; height: 17px; background: #aebfb6; border: 1px solid #263d34; border-radius: 2px; }
 .flightControls :is(input, button):focus-visible { outline: 2px solid #c5ffd3; outline-offset: 3px; }
-.controls { position: absolute; z-index: 5; right: 2.6%; bottom: 6px; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; max-width: 65%; padding: 4px 14px; background: linear-gradient(#1d2326, #0a0e10); border: 2px solid #373b3b; border-radius: 3px; box-shadow: 0 2px 4px #0008, inset 0 1px #7775; color: #afc4be; }
+.controls { transition: opacity .3s ease-out .04s, transform .3s ease-out .04s; position: absolute; z-index: 5; right: 2.6%; bottom: 6px; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; max-width: 65%; padding: 4px 14px; background: linear-gradient(#1d2326, #0a0e10); border: 2px solid #373b3b; border-radius: 3px; box-shadow: 0 2px 4px #0008, inset 0 1px #7775; color: #afc4be; }
 .switches { display: flex; gap: 4px; flex: none; }.phaseIcon { display: grid; place-items: center; width: 17px; }
-.controls button { display: flex; gap: 2px; width: 35px; min-height: 30px; align-items: center; justify-content: center; border: 1px solid #4b5355; border-radius: 2px; color: #b8c7c2; background: linear-gradient(#303a3d, #151c20); box-shadow: 0 2px 0 #020608, inset 0 1px #657174; font: 8px ui-monospace, monospace; cursor: pointer; transition: transform 140ms, color 180ms; }
+.controls button { display: flex; gap: 2px; width: 35px; min-height: 30px; align-items: center; justify-content: center; border: 1px solid #4b5355; border-radius: 2px; color: #b8c7c2; background: linear-gradient(#303a3d, #151c20); box-shadow: 0 2px 0 #020608, inset 0 1px #657174; font: 8px ui-monospace, monospace; cursor: pointer; transition: transform 120ms ease, color 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }
 .controls button[aria-pressed="true"] { color: #b7ffdc; border-color: #708f7e; box-shadow: inset 0 0 6px #7fffc633, 0 1px #000; }.controls button:hover { color: #effff8; border-color: #a2b5ac; }.controls button:active { transform: translateY(1px); box-shadow: inset 0 2px 3px #000; }.controls .pause { width: 28px; }
-.controls select { min-width: 0; width: 100px; min-height: 30px; padding: 4px; border: 2px inset #3c4645; border-radius: 2px; font: 9px ui-monospace, monospace; color: #b6ffd8; background: #071713; cursor: pointer; }.controls :is(button, select):focus-visible, .location button:focus-visible { outline: 2px solid #d8fff4; outline-offset: 3px; }
-.caption { position: absolute; z-index: 4; top: 11%; right: 3%; max-width: 26%; margin: 0; color: #d9f5e9; text-shadow: 0 1px 3px #123344; font-size: 8px; line-height: 1.4; text-align: right; }.caption a { text-decoration: underline; }.solarCaption { display: block; font-size: .9em; }
+.controls select { min-width: 0; width: 100px; min-height: 30px; padding: 4px; border: 2px inset #3c4645; border-radius: 2px; font: 9px ui-monospace, monospace; color: #b6ffd8; background: #071713; cursor: pointer; transition: border-color .18s ease, box-shadow .18s ease, color .18s ease, background-color .18s ease; }.controls select:hover { border-color: #56786b; color: #d6ffe9; box-shadow: 0 0 8px #7fffc61a; }.controls select:focus { border-color: #7fa894; background-color: #0b211b; box-shadow: 0 0 10px #7fffc626; }.controls :is(button, select):focus-visible, .location button:focus-visible { outline: 2px solid #d8fff4; outline-offset: 3px; }
+.caption { position: absolute; z-index: 4; top: max(11%, calc(5% + 40px)); right: 3%; max-width: 26%; margin: 0; color: #d9f5e9; text-shadow: 0 0 3px #0b2231, 0 1px 3px #123344; font-size: 8px; line-height: 1.4; text-align: right; }.caption a { text-decoration: underline; }.solarCaption { display: block; font-size: .9em; }
 .caption { pointer-events: none; }.caption a { pointer-events: auto; }
+/* Model credit: one compact line above the location, clear of the HUD and the weather text. */
+.modelCredit { position: absolute; z-index: 4; top: 1.2%; right: 3%; max-width: 44%; margin: 0; overflow: hidden; color: #e4fbf1; text-shadow: 0 0 3px #0b2231, 0 1px 3px #0b2231e6; font-size: 8px; line-height: 1.4; text-align: right; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+.modelCredit a { text-decoration: underline; text-underline-offset: 1.5px; pointer-events: auto; transition: color .18s ease; }.modelCredit a:hover, .caption a:hover { color: #ffffff; }.modelCredit a:focus-visible, .caption a:focus-visible { outline: 1px solid #d8fff4; outline-offset: 2px; }
 .cockpit[data-paused="true"] *, .cockpit[data-paused="true"] *::after { animation-play-state: paused !important; }
 @keyframes sunlightShift { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
 @keyframes cloudReveal { from { opacity: 0; } to { opacity: 1; } }
@@ -142,7 +162,7 @@
   .navigationToggle { top: 96px; }
   .cockpit { --flight-vanish-x: .543; position: relative; inset: auto; display: flex; flex-direction: column; width: 100%; background: #0e151a; }
   .viewport { position: relative; inset: auto; width: 100%; aspect-ratio: 13881 / 7930; }
-  .world, .cloudWisps { transform-origin: 54.3% 43%; }.distantLandscape { transform-origin: 54.3% 43%; }.readingScrim { display: none; }
+  .world, .cloudWisps, .worldOverlay { transform-origin: 54.3% 43%; }.distantLandscape { transform-origin: 54.3% 43%; }.readingScrim { display: none; }
   /* The wide-screen crop puts the mountain below the 0.36 surface horizon on this shorter viewport, so the cloud/sea layer hides it; zoom and shift the photo to lift it above the horizon. */
   .dayLandscape, .duskLandscape, .nightLandscape { background-size: auto 125%; background-position: 0% 97%; }
   .sun, .moon { left: 68%; }
@@ -155,20 +175,24 @@
   .deck { left: -42.857143%; width: 142.857143%; }
   .hud { left: 30%; width: 43%; top: 17%; height: 39%; }
   .location { right: 4%; top: 4%; }.location strong { font-size: 11px; }.location small { font-size: 10px; }
-  .chaseAircraft { left: 16%; width: 77%; top: 22%; height: 70%; }
+  .chaseFallback { left: 16%; width: 77%; top: 22%; height: 70%; }
   .cockpit[data-view="tps"] .hud { left: 28%; width: 46%; top: 15%; height: 46%; }
   .flightControls { position: relative; inset: auto; width: 100%; padding: 8px 12px; border-width: 1px 0; border-radius: 0; background: #172126; gap: 12px; }.flightControl { padding: 3px 5px; }.flightControl legend { font-size: 9px; }.controlReadout { min-height: 23px; }.controlReadout > output { font-size: 15px; }.controlReadout > span { font-size: 8px; }.controlReadout > small { font-size: 7px; }.leverRow { height: 29px; }.flightControls button { width: 28px; height: 28px; }.controlReadout .altHold { height: 22px; font-size: 7px; }
   .cloudControl { min-height: 36px; }.cloudControl label, .cloudControl output { font-size: 11px; }
   .controls { position: relative; inset: auto; margin: 0; max-width: none; justify-content: center; padding: 8px 10px; gap: 6px; border-width: 2px 0; }
   .controls button { width: 36px; min-height: 42px; font-size: 9px; }.controls .pause { width: 32px; }.controls select { min-height: 42px; width: 115px; font-size: 11px; }
   .caption { position: relative; inset: auto; max-width: none; padding: 5px 10px; font-size: 10px; text-align: left; }
+  .caption, .modelCredit { background: none; border-radius: 0; box-shadow: none; }
+  .modelCredit { position: relative; inset: auto; max-width: none; padding: 0 10px 6px; font-size: 10px; text-align: left; white-space: normal; opacity: 1; }
 }
 @media (max-width: 760px) {
   .hud { font-size: 6px; }.hudCoordinates { font-size: 5px; }.sun, .moon { width: 5%; }
   .location strong { font-size: 9px; }.location small { font-size: 8px; }
   .controls { padding: 8px 7px; gap: 5px; }.controls button { width: 31px; min-height: 42px; font-size: 8px; }.controls .pause { width: 28px; }.controls select { width: 88px; font-size: 9px; }.phaseIcon { display: none; }
-  .caption { font-size: 9px; }.screens { font-size: 4px; }.systems { padding-top: 2cqw; }
+  .caption, .modelCredit { font-size: 9px; }.screens { font-size: 4px; }.systems { padding-top: 2cqw; }
   .flightControls { gap: 6px; padding: 8px 7px; }.flightControl { padding: 3px; }.flightControl legend { font-size: 8px; }.controlReadout > small { display: none; }.controlReadout .altHold { padding: 1px 3px; font-size: 6px; }
 }
-@media (prefers-reduced-motion: reduce) { .cockpit *, .cockpit *::after { animation: none !important; transition: none; }.lightning { display: none; } }
+@media (prefers-reduced-motion: reduce) { .cockpit *, .cockpit *::after { animation: none !important; transition: none !important; }.flightControls input[type="range"]::-webkit-slider-thumb { transition: none !important; }.lightning { display: none; }.cockpit :is(.deck, .hud, .rainGlass, .chaseFallback), .chaseAircraft > canvas { transition: none !important; } }
 @media print { .cockpit { display: none; } }
+/* City mode: the moon hides behind a cloud deck (after the generic dimming rules). */
+.cockpit[data-environment="city"]:is([data-weather="overcast"], [data-weather="drizzle"], [data-weather="rain"], [data-weather="storm"], [data-weather="fog"], [data-weather="snow"]) .moon { opacity: 0; }

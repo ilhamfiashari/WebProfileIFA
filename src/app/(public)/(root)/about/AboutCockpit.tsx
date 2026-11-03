@@ -1,7 +1,7 @@
 "use client";
 
 import { LocateFixed, Moon, Pause, Play, Sun, Sunrise, Sunset, Minus, Plus, Eye, EyeOff, PanelBottom } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
+import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { useLocalWeather } from "@/lib/use-local-weather";
 import {
   weatherLabel,
@@ -15,6 +15,7 @@ import { CockpitAtmosphere } from "./CockpitAtmosphere";
 import { CockpitSurface } from "./CockpitSurface";
 import { cockpitPhase, FLIGHT_CLOUDS, FLIGHT_LIMITS, type CockpitMode } from "./cockpit-flight";
 import { usePilotFlight } from "./use-pilot-flight";
+import { useFlightAtmosphere } from "./use-flight-atmosphere";
 import { FlightHud, FlightValue } from "./FlightHud";
 import styles from "./AboutCockpit.module.css";
 
@@ -23,8 +24,119 @@ const CyberpunkCity = lazy(() => import("./CyberpunkCity"));
 const OCEAN_FLIGHT = { speed: 800, altitude: 38000 };
 const CITY_FLIGHT = { speed: 400, altitude: 1500 };
 const CITY_ALTITUDE_LIMITS = { min: FLIGHT_LIMITS.minAltitude, max: 3000 };
-type Preview = "live" | "clear" | "drizzle" | "rain" | "storm";
+type Preview = "live" | "clear" | "overcast" | "drizzle" | "rain" | "storm" | "fog" | "snow";
+const PREVIEWS = ["clear", "overcast", "drizzle", "rain", "storm", "fog", "snow"] as const;
 type View = "fps" | "tps";
+/** Attribution links for the CC BY 4.0 chase-view model (public/models/f35). */
+const F35_MODEL = {
+  source: "https://sketchfab.com/3d-models/lockheed-martin-f35-lightning-ii-db911de503c74285a8d506951df786d6",
+  author: "https://sketchfab.com/andertan",
+  license: "https://creativecommons.org/licenses/by/4.0/",
+};
+
+/*
+ * Static parts of the cockpit, memoised: a view switch (FPS/TPS) or any
+ * control change re-renders the cockpit, but these only re-render when their
+ * own props change. Their live values are written by the frame loop.
+ */
+const Precipitation = memo(WeatherPrecipitation);
+const CockpitStars = memo(function CockpitStars() {
+  return (
+    <div className={styles.stars}>
+      {Array.from({ length: 52 }, (_, i) => (
+        <i
+          key={i}
+          style={{
+            left: `${(i * 37.17 + 7) % 98}%`,
+            top: `${(i * 13.27 + 3) % 43}%`,
+            animationDelay: `${-i * 0.37}s`,
+            width: `${1 + (i % 4) * 0.35}px`,
+            height: `${1 + (i % 4) * 0.35}px`,
+          }}
+        />
+      ))}
+    </div>
+  );
+});
+const CockpitDeck = memo(function CockpitDeck({
+  scene,
+  sweepRef,
+  contactRef,
+  readoutRef,
+}: {
+  scene: WeatherScene;
+  sweepRef: RefObject<HTMLElement | null>;
+  contactRef: RefObject<HTMLElement | null>;
+  readoutRef: RefObject<HTMLElement | null>;
+}) {
+  return (
+    <div className={styles.deck} data-cockpit-frame="integrated">
+      <div className={styles.canopy} aria-hidden="true" />
+      <div className={styles.screens} data-ui aria-hidden="true">
+        <div className={styles.radar}>
+          <span>AIR / TRACK · SIM</span>
+          <div className={styles.radarFace}>
+            <i ref={sweepRef} className={styles.radarSweep} />
+            <svg viewBox="0 0 100 100" fill="none">
+              <circle cx="50" cy="50" r="45" />
+              <circle cx="50" cy="50" r="30" />
+              <circle cx="50" cy="50" r="15" />
+              <path d="M50 4v92M4 50h92m39 0 7-4 7 4-7 4z" />
+            </svg>
+            <b ref={contactRef} className={styles.radarContact} data-formation-contact="01">
+              <i />
+              <em>01</em>
+            </b>
+          </div>
+          <small ref={readoutRef} className={styles.trackReadout}>
+            01 · 2.4 KM
+          </small>
+        </div>
+        <div className={styles.navigation}>
+          <span>NAV / F-35A</span>
+          <div className={styles.movingMap} />
+          <svg viewBox="0 0 240 140" fill="none">
+            <path
+              className={styles.terrain}
+              d="M0 51q25-30 45-9t43-8 37 15 43-20 72-2M0 95q38-16 60-4t51-19 58 14 71-10M25 0v140M70 0v140M115 0v140M160 0v140M205 0v140M0 25h240M0 70h240M0 115h240"
+            />
+            <path className={styles.route} d="M122 145V-10" />
+            {[18, 48, 105, 132].map((y) => (
+              <circle cx="122" cy={y} r="2" key={y} />
+            ))}
+            <g className={styles.navAircraft}>
+              <path d="m119 73 3-20 3 20 12 8v4l-13-4-1 11-1-2-1 2-1-11-13 4v-4z" />
+            </g>
+          </svg>
+          <small>
+            <FlightValue name="latitude" /> / <FlightValue name="longitude" />
+          </small>
+        </div>
+        <div className={styles.systems}>
+          <span>F-35 LIGHTNING II</span>
+          <p>
+            SPD <FlightValue name="speed" /> KTS
+          </p>
+          <p>
+            ALT <FlightValue name="altitude" /> FT
+          </p>
+          <p>
+            HDG <FlightValue name="heading" />°
+          </p>
+          <p>
+            FUEL <FlightValue name="fuel" />%
+          </p>
+          <p>
+            G <FlightValue name="g" /> · α <FlightValue name="aoa" />
+          </p>
+          <p>WX {scene.toUpperCase()}</p>
+          <small>FLIGHT SIMULATION</small>
+        </div>
+      </div>
+      <span className={styles.panelLed} aria-hidden="true" />
+    </div>
+  );
+});
 
 export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
   const c = aboutCopy[locale];
@@ -92,11 +204,17 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
         ? "light"
         : preview === "rain" || preview === "storm"
           ? "heavy"
-          : "none";
+          : preview === "snow"
+            ? "moderate"
+            : "none";
   const running = visible && !paused && !reduced;
+  // Gusts from the weather reach the flight model one frame later (the
+  // atmosphere advances after the pilot on the shared clock).
+  const turbulenceRef = useRef(0);
   const {
     viewportRef,
     worldRef,
+    overlayRef,
     landscapeRef,
     terrainRef,
     leadRef,
@@ -106,6 +224,8 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
     ladderRef,
     bankRef,
     flightRef,
+    cameraRef,
+    clock,
     resetFlight,
     onPointerMove,
     resetInput,
@@ -118,7 +238,23 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
     holdAltitude ? targetAltitude : null,
     CITY_FLIGHT,
     environment === "city" ? CITY_ALTITUDE_LIMITS : undefined,
+    view,
+    turbulenceRef,
+    environment,
   );
+  const hourFormat = useMemo(() => new Intl.DateTimeFormat("en-GB", {
+    timeZone: local.timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }), [local.timeZone]);
+  const clockParts = local.now === null ? null : hourFormat.format(local.now).split(":");
+  const atmosphere = useFlightAtmosphere(clock, {
+    mode, phase, now: local.now,
+    hour: clockParts ? Number(clockParts[0]) + Number(clockParts[1]) / 60 : local.hour,
+    sunrise: local.weather?.sunrise, sunset: local.weather?.sunset,
+    latitude: local.location.latitude, scene, intensity,
+    // Observations only in live mode; previews never borrow live numbers.
+    windSpeed: preview === "live" ? local.weather?.windSpeed ?? null : null,
+    cloudCover: preview === "live" ? local.weather?.cloudCover ?? null : null,
+  }, turbulenceRef);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -150,7 +286,7 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
         ? `${Math.round(local.weather.temperature)}°C · ${weatherLabel(scene, locale, intensity)}`
         : local.loading
           ? c.loading
-          : c.weatherUnavailable;
+          : `${c.weatherUnavailable} · ${c.simulationMode}`;
   const solar =
     local.weather?.sunrise && local.weather?.sunset
       ? `${c.dawn} ${new Intl.DateTimeFormat(locale, { timeZone: local.timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(local.weather.sunrise)} · ${c.dusk} ${new Intl.DateTimeFormat(locale, { timeZone: local.timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(local.weather.sunset)}`
@@ -188,7 +324,7 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
             {environment === "city" && (
               <Suspense fallback={<div className={styles.cityFallback} />}>
                 <CyberpunkCity running={running} phase={phase} scene={scene}
-                  camera={view} flightRef={flightRef} />
+                  camera={view} flightRef={flightRef} cameraRef={cameraRef} clock={clock} atmosphere={atmosphere} />
               </Suspense>
             )}
             {environment === "ocean" && <>
@@ -199,24 +335,12 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
             </div>
             <div ref={terrainRef} className={styles.terrainMotion} data-moving-terrain>
               <div className={styles.oceanBase} />
-              <CockpitSurface running={running} night={night} dusk={warm} flightRef={flightRef} densityRef={densityRef} densityValue={cloudDensity} camera={view} scene={scene} />
+              <CockpitSurface running={running} night={night} dusk={warm} flightRef={flightRef} densityRef={densityRef} densityValue={cloudDensity} camera={view} scene={scene} clock={clock} cameraRef={cameraRef} />
             </div>
             </>}
             {environment === "ocean" && <div className={styles.weatherTint} />}
-            <div className={styles.stars}>
-              {Array.from({ length: 52 }, (_, i) => (
-                <i
-                  key={i}
-                  style={{
-                    left: `${(i * 37.17 + 7) % 98}%`,
-                    top: `${(i * 13.27 + 3) % 43}%`,
-                    animationDelay: `${-i * 0.37}s`,
-                    width: `${1 + (i % 4) * 0.35}px`,
-                    height: `${1 + (i % 4) * 0.35}px`,
-                  }}
-                />
-              ))}
-            </div>
+            <div ref={overlayRef} className={styles.worldOverlay}>
+            <CockpitStars />
             <span className={styles.sun} data-sun-up={sunUp} style={sunPosition} />
             <span className={styles.moon} />
             <div ref={leadRef} className={styles.leadAircraft} data-formation-aircraft="01">
@@ -234,6 +358,7 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
                 <span className={styles.wingVaporRight} />
               </div>
             </div>
+            </div>
             {environment === "ocean" && <CockpitAtmosphere
               camera={view}
               running={running}
@@ -243,6 +368,8 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
               flightRef={flightRef}
               densityRef={densityRef}
               densityValue={cloudDensity}
+              clock={clock}
+              cameraRef={cameraRef}
             />}
             <div className={styles.fog} />
             {scene === "storm" && (
@@ -253,21 +380,23 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
               </div>
             )}
           </div>
-          {view === "tps" && (
-            <Suspense
-              fallback={
-                <div className={styles.chaseAircraft}>
-                  <div className={styles.chaseFallback} />
-                </div>
-              }
-            >
-              <F35ChaseView running={running} phase={phase} flightRef={flightRef} />
-            </Suspense>
-          )}
+          {/* Stays mounted in both views: the camera flies between cockpit and
+              chase position instead of the jet popping in and out. */}
+          <Suspense
+            fallback={
+              <div className={styles.chaseAircraft}>
+                <div className={styles.chaseFallback} />
+              </div>
+            }
+          >
+            <F35ChaseView phase={phase} scene={scene} throttle={targetSpeed}
+              flightRef={flightRef} cameraRef={cameraRef} clock={clock} atmosphere={atmosphere} />
+          </Suspense>
           {environment === "ocean" && <CockpitAtmosphere foreground camera={view} running={running}
-            night={night} dusk={warm} scene={scene} flightRef={flightRef} densityRef={densityRef} densityValue={cloudDensity} />}
+            night={night} dusk={warm} scene={scene} flightRef={flightRef} densityRef={densityRef} densityValue={cloudDensity} clock={clock}
+            cameraRef={cameraRef} />}
           <div className={styles.rainGlass}>
-            <WeatherPrecipitation
+            <Precipitation
               scene={scene}
               intensity={intensity}
               windSpeed={local.weather?.windSpeed}
@@ -287,71 +416,7 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
             <rect width="100%" height="100%" filter="url(#ifa-scene-grain)" />
           </svg>
           <FlightHud ladderRef={ladderRef} bankRef={bankRef} visible={hudVisible} />
-          <div className={styles.deck} data-cockpit-frame="integrated">
-            <div className={styles.canopy} aria-hidden="true" />
-            <div className={styles.screens} data-ui aria-hidden="true">
-              <div className={styles.radar}>
-                <span>AIR / TRACK · SIM</span>
-                <div className={styles.radarFace}>
-                  <i ref={sweepRef} className={styles.radarSweep} />
-                  <svg viewBox="0 0 100 100" fill="none">
-                    <circle cx="50" cy="50" r="45" />
-                    <circle cx="50" cy="50" r="30" />
-                    <circle cx="50" cy="50" r="15" />
-                    <path d="M50 4v92M4 50h92m39 0 7-4 7 4-7 4z" />
-                  </svg>
-                  <b ref={contactRef} className={styles.radarContact} data-formation-contact="01">
-                    <i />
-                    <em>01</em>
-                  </b>
-                </div>
-                <small ref={readoutRef} className={styles.trackReadout}>
-                  01 · 2.4 KM
-                </small>
-              </div>
-              <div className={styles.navigation}>
-                <span>NAV / F-35A</span>
-                <div className={styles.movingMap} />
-                <svg viewBox="0 0 240 140" fill="none">
-                  <path
-                    className={styles.terrain}
-                    d="M0 51q25-30 45-9t43-8 37 15 43-20 72-2M0 95q38-16 60-4t51-19 58 14 71-10M25 0v140M70 0v140M115 0v140M160 0v140M205 0v140M0 25h240M0 70h240M0 115h240"
-                  />
-                  <path className={styles.route} d="M122 145V-10" />
-                  {[18, 48, 105, 132].map((y) => (
-                    <circle cx="122" cy={y} r="2" key={y} />
-                  ))}
-                  <g className={styles.navAircraft}>
-                    <path d="m119 73 3-20 3 20 12 8v4l-13-4-1 11-1-2-1 2-1-11-13 4v-4z" />
-                  </g>
-                </svg>
-                <small>
-                  <FlightValue name="latitude" /> / <FlightValue name="longitude" />
-                </small>
-              </div>
-              <div className={styles.systems}>
-                <span>F-35 LIGHTNING II</span>
-                <p>
-                  SPD <FlightValue name="speed" /> KTS
-                </p>
-                <p>
-                  ALT <FlightValue name="altitude" /> FT
-                </p>
-                <p>
-                  HDG <FlightValue name="heading" />°
-                </p>
-                <p>
-                  FUEL <FlightValue name="fuel" />%
-                </p>
-                <p>
-                  G <FlightValue name="g" /> · α <FlightValue name="aoa" />
-                </p>
-                <p>WX {scene.toUpperCase()}</p>
-                <small>FLIGHT SIMULATION</small>
-              </div>
-            </div>
-            <span className={styles.panelLed} aria-hidden="true" />
-          </div>
+          <CockpitDeck scene={scene} sweepRef={sweepRef} contactRef={contactRef} readoutRef={readoutRef} />
           <div className={styles.location}>
             <span className={styles.liveDot} aria-hidden="true" />
             <div>
@@ -537,10 +602,11 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
           onChange={(event) => setPreview(event.target.value as Preview)}
         >
           <option value="live">{c.actual}</option>
-          <option value="clear">{c.sunny}</option>
-          <option value="drizzle">{c.drizzle}</option>
-          <option value="rain">{c.rain}</option>
-          <option value="storm">{c.storm}</option>
+          {PREVIEWS.map((value) => (
+            <option key={value} value={value}>
+              {value === "clear" ? c.sunny : c[value]}
+            </option>
+          ))}
         </select>
         <button
           type="button"
@@ -574,6 +640,26 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
           {localTime} · {c[phase]} · {solar}
         </span>
       </p>
+      {/* CC BY 4.0 credit for the chase-view model: its own compact line, clear of the HUD and the weather text. */}
+      {view === "tps" && (
+        <p className={styles.modelCredit} data-model-credit>
+          {c.modelCredit.lead}{" "}
+          <a href={F35_MODEL.source} target="_blank" rel="noopener noreferrer"
+            title="Lockheed Martin F35 Lightning II">
+            &ldquo;F-35 Lightning II&rdquo;
+          </a>{" "}
+          {c.modelCredit.by}{" "}
+          <a href={F35_MODEL.author} target="_blank" rel="noopener noreferrer">
+            andertan
+          </a>
+          {" · "}
+          <a href={F35_MODEL.license} target="_blank" rel="noopener noreferrer">
+            CC BY 4.0
+          </a>
+          {" · "}
+          {c.modelCredit.modified}
+        </p>
+      )}
     </div>
   );
 }
