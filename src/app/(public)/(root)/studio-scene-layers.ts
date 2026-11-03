@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, type CSSProperties } from "react";
+import { createContext, useContext, useEffect, useRef, type CSSProperties } from "react";
 import type { SolarPhase } from "@/lib/solar-phase";
 import type { WeatherScene } from "@/lib/local-weather";
+import type { FrameClock, RenderTier } from "./render-clock";
 
-export type LayerProps = { phase: SolarPhase; scene: WeatherScene; running: boolean };
+export type LayerProps = { phase: SolarPhase; scene: WeatherScene };
 export type PlateName = "day" | "sunset" | "night";
 export type PlateSet = Record<PlateName, HTMLImageElement>;
 export type LayerView = { x: number; y: number; width: number; height: number };
@@ -38,55 +39,70 @@ export function layerStyle(view: LayerView): CSSProperties {
   return { left: `${view.x / 1672 * 100}%`, top: `${view.y / 941 * 100}%`, width: `${view.width / 1672 * 100}%`, height: `${view.height / 941 * 100}%` };
 }
 
-/** Each object owns its canvas and lifetime, with identical pause/visibility rules. */
-export function useStudioLayer(
-  view: LayerView,
-  running: boolean,
-  draw: (ctx: CanvasRenderingContext2D, elapsed: number, canvas: HTMLCanvasElement) => void,
-) {
+export const StudioClockContext = createContext<FrameClock | null>(null);
+/** 2D layers keep their established sharpness on High/Medium and drop to 1x on Low. */
+const studioPixelRatio = (tier: RenderTier) => Math.min(devicePixelRatio || 1, tier === "low" ? 1 : 1.5);
+type LayerOptions = { animated?: boolean; maxWidth?: number };
+type LayerDraw = (ctx: CanvasRenderingContext2D, elapsed: number, canvas: HTMLCanvasElement, report: boolean) => void;
+
+/**
+ * Each object owns its canvas; the studio's shared clock decides when animated
+ * layers paint, so every layer presents the same instant on the same vsync.
+ * `redrawKey` lists the inputs that require a fresh static frame while paused.
+ */
+export function useStudioLayer(view: LayerView, draw: LayerDraw, redrawKey: string, { animated = true, maxWidth }: LayerOptions = {}) {
+  const clock = useContext(StudioClockContext);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const current = useRef({ running, draw });
+  const drawRef = useRef(draw);
   const redraw = useRef<(() => void) | null>(null);
-  useEffect(() => { current.current = { running, draw }; redraw.current?.(); }, [running, draw]);
+  // A new draw closure is picked up by the next paint; it never restarts timing.
+  useEffect(() => { drawRef.current = draw; });
+  useEffect(() => { redraw.current?.(); }, [redrawKey]);
   const { x, y, width, height } = view;
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
-    let elapsed = 0, frame = 0, previous = 0, sampled = 0, visible = true;
-    const paint = () => {
+    let elapsed = clock?.elapsed ?? 0;
+    const paint = (report: boolean) => {
       const scale = canvas.width / width;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.setTransform(scale, 0, 0, scale, -x * scale, -y * scale);
-      ctx.save(); current.current.draw(ctx, elapsed, canvas); ctx.restore();
-      canvas.dataset.objectTime = elapsed.toFixed(2);
+      ctx.save(); drawRef.current(ctx, elapsed, canvas, report); ctx.restore();
+      if (report) canvas.dataset.objectTime = elapsed.toFixed(2);
     };
-    const tick = (now: number) => {
-      frame = 0;
-      if (previous) elapsed += Math.min(.1, (now - previous) / 1000);
-      previous = now;
-      if (now - sampled >= 1000 / 30) { paint(); sampled = now; }
-      if (current.current.running && visible && !document.hidden) frame = requestAnimationFrame(tick);
-    };
-    const update = () => {
-      cancelAnimationFrame(frame); previous = 0; paint();
-      if (current.current.running && visible && !document.hidden) frame = requestAnimationFrame(tick);
-    };
-    redraw.current = update;
+    redraw.current = () => { elapsed = clock?.elapsed ?? elapsed; paint(true); };
     const resize = () => {
-      canvas.width = Math.max(1, Math.round(canvas.clientWidth * Math.min(devicePixelRatio || 1, 1.5)));
-      canvas.height = Math.max(1, Math.round(canvas.width * height / width)); update();
+      const ratio = studioPixelRatio(clock?.tier ?? "medium");
+      canvas.width = Math.max(1, Math.min(maxWidth ?? Infinity, Math.round(canvas.clientWidth * ratio)));
+      canvas.height = Math.max(1, Math.round(canvas.width * height / width)); redraw.current?.();
     };
-    const sizeObserver = new ResizeObserver(resize); sizeObserver.observe(canvas);
-    const visibilityObserver = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; update(); }); visibilityObserver.observe(canvas);
-    document.addEventListener("visibilitychange", update); resize();
-    return () => { cancelAnimationFrame(frame); sizeObserver.disconnect(); visibilityObserver.disconnect(); document.removeEventListener("visibilitychange", update); redraw.current = null; };
-  }, [x, y, width, height]);
+    const sizeObserver = new ResizeObserver(resize); sizeObserver.observe(canvas); resize();
+    const removeTier = clock?.onTier(resize);
+    const removeStage = animated ? clock?.add(0, frame => { elapsed = frame.elapsed; paint(frame.report); }) : undefined;
+    return () => { sizeObserver.disconnect(); removeTier?.(); removeStage?.(); redraw.current = null; };
+  }, [x, y, width, height, clock, animated, maxWidth]);
   return { canvasRef, redraw };
 }
 
-/** River contour follows the banks; foreground buildings and the laptop are excluded. */
+/** Project a fixed-size element onto four plate corners (TL, TR, BR, BL) with one matrix3d. */
+export function quadProjection(corners: readonly (readonly [number, number])[], width: number, height: number, scale: number) {
+  const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = corners.map(([x, y]) => [x * scale, y * scale]);
+  const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3;
+  const dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
+  const divisor = dx1 * dy2 - dx2 * dy1;
+  const g = (dx3 * dy2 - dx2 * dy3) / divisor;
+  const h = (dx1 * dy3 - dx3 * dy1) / divisor;
+  return [
+    (x1 - x0 + g * x1) / width, (y1 - y0 + g * y1) / width, 0, g / width,
+    (x3 - x0 + h * x3) / height, (y3 - y0 + h * y3) / height, 0, h / height,
+    0, 0, 1, 0, x0, y0, 0, 1,
+  ];
+}
+
+let river: Path2D | null = null;
+/** River contour follows the banks; foreground buildings and the laptop are excluded. Built once. */
 export function riverContour() {
-  return new Path2D("M650 343 L728 340 L804 344 L880 355 L960 366 L1040 383 L1120 397 L1200 414 L1285 432 L1340 449 L1340 480 L1294 478 L1292 449 L995 442 L983 523 L957 516 L918 499 L871 480 L825 462 L793 445 L766 430 L758 400 L739 395 L715 392 L692 386 L650 369 Z");
+  return river ??= new Path2D("M650 343 L728 340 L804 344 L880 355 L960 366 L1040 383 L1120 397 L1200 414 L1285 432 L1340 449 L1340 480 L1294 478 L1292 449 L995 442 L983 523 L957 516 L918 499 L871 480 L825 462 L793 445 L766 430 L758 400 L739 395 L715 392 L692 386 L650 369 Z");
 }

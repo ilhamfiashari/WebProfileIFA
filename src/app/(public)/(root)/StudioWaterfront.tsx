@@ -26,10 +26,10 @@ const FLEET = [
   { source: 0, from: [820, 426], to: [981, 470], duration: 77, start: .13, size: 1.05 },
 ];
 
-export function StudioWater({ phase, scene, running }: LayerProps) {
+export function StudioWater({ phase, scene }: LayerProps) {
   const textures = useRef<Partial<Record<PlateName, HTMLCanvasElement>>>({});
   const plates = useRef<PlateSet | null>(null);
-  const { canvasRef, redraw } = useStudioLayer(WATER_VIEW, running, (ctx, time, canvas) => {
+  const { canvasRef, redraw } = useStudioLayer(WATER_VIEW, (ctx, time, canvas, report) => {
     const name = phasePlate(phase);
     const image = plates.current?.[name];
     if (!image) return;
@@ -59,7 +59,7 @@ export function StudioWater({ phase, scene, running }: LayerProps) {
       textures.current[name] = texture;
     }
     ctx.clip(riverContour());
-    const wind = ["rain", "storm"].includes(scene) ? 1.4 : 1;
+    const wind = scene === "rain" || scene === "storm" ? 1.4 : 1;
     // Refract the photographed reflections in thin, depth-scaled water strips.
     for (let y = 338; y < 530; y += 2) {
       const depth = (y - 338) / 192;
@@ -76,16 +76,16 @@ export function StudioWater({ phase, scene, running }: LayerProps) {
       ctx.fillStyle = i % 4 ? "#a6d3dd" : "#e4a5c4";
       ctx.fillRect(x + Math.sin(time * .6 + i) * 3, y, 2 + sceneSeed(i) * 11, .6);
     }
-    canvas.dataset.waterPhase = name;
-  });
+    if (report) canvas.dataset.waterPhase = name;
+  }, `${phase}|${scene}`);
   usePlates(value => { plates.current = value; redraw.current?.(); });
   return <canvas ref={canvasRef} className={styles.outdoorObject} style={layerStyle(WATER_VIEW)} data-scene-object="water" aria-hidden="true" />;
 }
 
-export function StudioBoats({ phase, running }: LayerProps) {
+export function StudioBoats({ phase }: LayerProps) {
   const plates = useRef<PlateSet | null>(null);
   const sprites = useRef<Partial<Record<PlateName, HTMLCanvasElement[]>>>({});
-  const { canvasRef, redraw } = useStudioLayer(WATER_VIEW, running, (ctx, time, canvas) => {
+  const { canvasRef, redraw } = useStudioLayer(WATER_VIEW, (ctx, time, canvas, report) => {
     const name = phasePlate(phase), image = plates.current?.[name];
     if (!image) return;
     let frames = sprites.current[name];
@@ -99,7 +99,7 @@ export function StudioBoats({ phase, running }: LayerProps) {
       sprites.current[name] = frames;
     }
     ctx.clip(riverContour());
-    const positions: string[] = [];
+    let positions = "";
     FLEET.forEach((vessel, index) => {
       const boat = BOATS[vessel.source];
       const progress = (time / vessel.duration + vessel.start) % 1;
@@ -119,11 +119,11 @@ export function StudioBoats({ phase, running }: LayerProps) {
       if (phase === "night" || phase === "dusk") {
         ctx.fillStyle = "#a0f1e3"; ctx.fillRect(x + length * .82, y + height * .74, 1, .8);
       }
-      positions.push(`${boat.id}-${index}:${x.toFixed(2)},${y.toFixed(2)}`);
+      if (report) positions += `${index ? ";" : ""}${boat.id}-${index}:${x.toFixed(2)},${y.toFixed(2)}`;
     });
-    canvas.dataset.shipPositions = positions.join(";");
-    canvas.dataset.shipCount = String(FLEET.length);
-  });
+    // Diagnostics are written at most four times per second, not every frame.
+    if (report) { canvas.dataset.shipPositions = positions; canvas.dataset.shipCount = String(FLEET.length); }
+  }, phase);
   usePlates(value => { plates.current = value; redraw.current?.(); });
   return <canvas ref={canvasRef} className={styles.outdoorObject} style={layerStyle(WATER_VIEW)} data-scene-object="boats" aria-hidden="true" />;
 }
@@ -139,6 +139,10 @@ const FACADES = [
 ];
 const EMISSIVE_REGIONS = [[880, 226, 34, 101], [1108, 123, 52, 230], [1209, 77, 50, 282], [1046, 194, 42, 163]];
 const LIGHT_COLORS = ["#ffdfb2", "#b5eaf1", "#ffdeb0", "#d8e6ed"];
+const LIGHT_STRENGTH: Record<LayerProps["phase"], number> = { day: .28, morning: .36, afternoon: .9, dawn: .95, dusk: 1.2, night: 1.4 };
+const MASK_OFFSETS = [-2, 0, 2];
+const BEACONS = [[0, 837, 107], [1, 899, 94], [2, 1231, 44]];
+const TRACE_REGIONS = [[880, 120, 36, 230], [1209, 77, 50, 282], [1209, 77, 50, 282], [1108, 123, 52, 230]];
 const RUNNING_TRACES = [
   { d: "M902 129 L891 167 Q887 177 898 194 L908 211 L897 249 Q893 262 903 289 L915 327", color: "#7eeeff", speed: 48 },
   { d: "M1217 94 L1217 292 Q1216 322 1233 338 L1251 339", color: "#ff9ad3", speed: 57 },
@@ -156,7 +160,7 @@ function officeOccupancy(time: number, group: number) {
   return from + (to - from) * blend * blend * (3 - 2 * blend);
 }
 
-export function StudioBuildingLights({ phase, running }: LayerProps) {
+export function StudioBuildingLights({ phase }: LayerProps) {
   const plates = useRef<PlateSet | null>(null);
   const emitters = useRef<Partial<Record<PlateName, HTMLCanvasElement[]>>>({});
   const glows = useRef<HTMLCanvasElement[] | null>(null);
@@ -164,10 +168,10 @@ export function StudioBuildingLights({ phase, running }: LayerProps) {
   const traceMask = useRef<HTMLCanvasElement | null>(null);
   const traceFrame = useRef<HTMLCanvasElement | null>(null);
   const runningTraces = useRef<{ path: Path2D; length: number; color: string; speed: number }[] | null>(null);
-  const { canvasRef, redraw } = useStudioLayer(LIGHTS_VIEW, running, (ctx, time, canvas) => {
+  const { canvasRef, redraw } = useStudioLayer(LIGHTS_VIEW, (ctx, time, canvas, report) => {
     // The afternoon plate already depicts sunset; office lights must be visible
     // there too, rather than inheriting the previous 6% daytime-only treatment.
-    const strength = { day: .28, morning: .36, afternoon: .9, dawn: .95, dusk: 1.2, night: 1.4 }[phase];
+    const strength = LIGHT_STRENGTH[phase];
     if (!glows.current) glows.current = LIGHT_COLORS.map(color => {
       const sprite = document.createElement("canvas"); sprite.width = sprite.height = 40;
       const glow = sprite.getContext("2d")!, gradient = glow.createRadialGradient(20, 20, 0, 20, 20, 20);
@@ -188,11 +192,14 @@ export function StudioBuildingLights({ phase, running }: LayerProps) {
         // Reject lights in sky gaps and outside sloping roofs. The registered
         // daylight plate supplies the same stable silhouette in every phase.
         const mask = facadePixels.current;
-        if (!mask || [-2, 0, 2].some(offset => {
+        if (!mask) continue;
+        let sky = false;
+        for (const offset of MASK_OFFSETS) {
           const pixel = (Math.round(y + offset) * mask.width + Math.round(x + offset)) * 4;
           const r = mask.data[pixel], g = mask.data[pixel + 1], b = mask.data[pixel + 2];
-          return r * .21 + g * .72 + b * .07 > 184 || b > 225;
-        })) continue;
+          if (r * .21 + g * .72 + b * .07 > 184 || b > 225) { sky = true; break; }
+        }
+        if (sky) continue;
         const intensity = occupancy * strength * (.64 + sceneSeed(index + 12) * .36);
         luminance += intensity; if (intensity > .28) activeWindows++;
         const color = building % LIGHT_COLORS.length;
@@ -244,8 +251,8 @@ export function StudioBuildingLights({ phase, running }: LayerProps) {
         light.save(); light.lineCap = "round";
         // Each trail belongs to one tower; the measured daylight silhouette
         // below also excludes the sky beside that tower and above its roof.
-        const region = index === 0 ? [880, 120, 36, 230] : index === 3 ? EMISSIVE_REGIONS[1] : EMISSIVE_REGIONS[2];
-        light.beginPath(); light.rect(...region as [number, number, number, number]); light.clip();
+        const [rx, ry, rw, rh] = TRACE_REGIONS[index];
+        light.beginPath(); light.rect(rx, ry, rw, rh); light.clip();
         light.setLineDash([24, trace.length + 25]);
         light.lineDashOffset = -((time * trace.speed + index * 49) % (trace.length + 49));
         light.strokeStyle = trace.color; light.lineWidth = 3;
@@ -256,20 +263,22 @@ export function StudioBuildingLights({ phase, running }: LayerProps) {
       light.restore(); light.globalCompositeOperation = "destination-in";
       light.drawImage(traceMask.current, 0, 0); light.globalCompositeOperation = "source-over";
       ctx.globalAlpha = 1; ctx.drawImage(frame, LIGHTS_VIEW.x, LIGHTS_VIEW.y);
-      canvas.dataset.tracesClipped = "true";
+      if (report) canvas.dataset.tracesClipped = "true";
     }
-    for (const [index, x, y] of [[0, 837, 107], [1, 899, 94], [2, 1231, 44]]) {
+    for (const [index, x, y] of BEACONS) {
       const blink = Math.max(0, Math.sin(time * 1.3 + index * 2)) ** 7;
       ctx.globalAlpha = Math.min(1, blink * strength);
       ctx.drawImage(glows.current![0], x - 5, y - 5, 10, 10);
       ctx.fillStyle = "#ffa188"; ctx.beginPath(); ctx.arc(x, y, 1.5, 0, Math.PI * 2); ctx.fill();
     }
-    canvas.dataset.lightEnergy = luminance.toFixed(3);
-    canvas.dataset.activeWindows = String(activeWindows);
-    canvas.dataset.lightStrength = strength.toFixed(2);
-    canvas.dataset.nightLights = strength >= .9 ? "active" : "dim";
-    canvas.dataset.runningLightOffset = (time * 48).toFixed(2);
-  });
+    if (report) {
+      canvas.dataset.lightEnergy = luminance.toFixed(3);
+      canvas.dataset.activeWindows = String(activeWindows);
+      canvas.dataset.lightStrength = strength.toFixed(2);
+      canvas.dataset.nightLights = strength >= .9 ? "active" : "dim";
+      canvas.dataset.runningLightOffset = (time * 48).toFixed(2);
+    }
+  }, phase);
   usePlates(value => {
     plates.current = value;
     const sample = document.createElement("canvas"); sample.width = 1672; sample.height = 408;
@@ -304,12 +313,13 @@ export function StudioBuildingLights({ phase, running }: LayerProps) {
 }
 
 const MUG_VIEW = { x: 774, y: 590, width: 157, height: 121 };
+let mugShape: Path2D | null = null;
 export function StudioMug({ phase }: Pick<LayerProps, "phase">) {
   const plates = useRef<PlateSet | null>(null);
-  const { canvasRef, redraw } = useStudioLayer(MUG_VIEW, false, ctx => {
+  const { canvasRef, redraw } = useStudioLayer(MUG_VIEW, ctx => {
     const image = plates.current?.[phasePlate(phase)]; if (!image) return;
     // Preserve both handle openings so the robot is occluded by ceramic only.
-    const mug = new Path2D("M814 606 C814 593 899 594 900 610 L900 617 C923 606 932 621 925 643 C919 659 909 665 898 665 L895 681 C893 710 820 709 819 681 L817 665 C791 665 775 650 780 627 C783 615 796 613 815 622 Z M815 631 C793 617 785 630 789 643 C794 654 805 659 817 658 Z M900 627 C919 615 923 629 917 643 C912 651 904 655 899 657 Z");
+    const mug = mugShape ??= new Path2D("M814 606 C814 593 899 594 900 610 L900 617 C923 606 932 621 925 643 C919 659 909 665 898 665 L895 681 C893 710 820 709 819 681 L817 665 C791 665 775 650 780 627 C783 615 796 613 815 622 Z M815 631 C793 617 785 630 789 643 C794 654 805 659 817 658 Z M900 627 C919 615 923 629 917 643 C912 651 904 655 899 657 Z");
     ctx.clip(mug, "evenodd"); ctx.drawImage(image, 0, 0, 1672, 941);
     const coffee = ctx.createRadialGradient(842, 607, 1, 855, 612, 40);
     coffee.addColorStop(0, "#81522b"); coffee.addColorStop(.4, "#4f2712"); coffee.addColorStop(1, "#180b06");
@@ -322,7 +332,7 @@ export function StudioMug({ phase }: Pick<LayerProps, "phase">) {
     ctx.fillStyle = "#f1d2a34d"; ctx.beginPath(); ctx.ellipse(835, 607, 8, 1.2, -.08, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#ecd2ac80"; ctx.fillRect(839, 605, 2.5, 3); ctx.fillRect(843, 605.5, 2, 2.5);
     ctx.restore();
-  });
+  }, phase, { animated: false });
   usePlates(value => { plates.current = value; redraw.current?.(); });
   return <canvas ref={canvasRef} className={styles.mugObject} style={layerStyle(MUG_VIEW)} data-scene-object="mug" aria-hidden="true" />;
 }
