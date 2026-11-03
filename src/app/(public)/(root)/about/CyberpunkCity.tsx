@@ -7,10 +7,21 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { FXAAPass } from "three/addons/postprocessing/FXAAPass.js";
 import type { WeatherScene } from "@/lib/local-weather";
-import { FLIGHT_VIEW_HORIZON, type CockpitPhase, type PilotState } from "./cockpit-flight";
+import { runIdleSteps, tierPixelRatio, type FrameClock, type FrameInfo, type RenderTier } from "../render-clock";
+import { FLIGHT_STAGE } from "./use-pilot-flight";
+import { FLIGHT_CAMERA_FOLLOW, FLIGHT_LIMITS, type CockpitPhase, type FlightCameraRig, type PilotState } from "./cockpit-flight";
 import styles from "./AboutCockpit.module.css";
-import { canalWaterShader, createCanalShips } from "./canal-ships";
+import { canalWaterShader, createCanalShips, createWaterNormalTexture } from "./canal-ships";
+import { createAtmosphereUniforms, createSkyMaterial, patchAtmosphereFog, syncAtmosphereUniforms } from "./atmosphere-shaders";
+import { FLASH_LIGHT } from "./flight-atmosphere";
+import { createCloudLayer } from "./flight-clouds";
+import { createLightningBolt, createPrecipitation, PRECIPITATION_LAYER } from "./flight-precipitation";
+import type { FlightAtmosphere } from "./use-flight-atmosphere";
+import { DISTRICT, createDistrictUniforms } from "./city-facades";
+import { createDistrict, DETAIL_LAYER, TRAFFIC_LAYER } from "./city-district";
+import { createAirTraffic } from "./flight-traffic";
 
 type Props = {
   running: boolean;
@@ -18,443 +29,406 @@ type Props = {
   scene: WeatherScene;
   camera: "fps" | "tps";
   flightRef: RefObject<PilotState>;
+  /** Shared camera rig: the horizon eases between the FPS and TPS framing. */
+  cameraRef: RefObject<FlightCameraRig>;
+  clock: FrameClock;
+  /** Continuous sky, sun and weather state (advanced on the same clock). */
+  atmosphere: FlightAtmosphere;
 };
-
-// One repeatable district. Geometry wraps behind the viewer and emerges through
-// distance fog; neither the camera nor the shared flight clock resets on a wrap.
-const BLOCKS = 22;
-const BLOCK_DEPTH = 760;
-const DISTRICT = BLOCKS * BLOCK_DEPTH;
-const mod = (n: number, size: number) => ((n % size) + size) % size;
-function random(seed: number) {
-  const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
-  return value - Math.floor(value);
-}
-
-function facadeTexture(style: number, emission: boolean) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 1024;
-  const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = emission ? "#000000" : ["#273942", "#34434a", "#2b3540"][style];
-  ctx.fillRect(0, 0, 256, 1024);
-  for (let y = 0; y < 1024; y += 16) {
-    for (let x = 0; x < 256; x += 16) {
-      const value = random(x * 7 + y * 3 + style * 918);
-      // Offices light up in clusters rather than a uniformly sparkling grid.
-      const occupied = value > 0.62 && random(Math.floor(x / 48) * 39 + Math.floor(y / 80) * 71 + style) > 0.28;
-      ctx.fillStyle = emission
-        ? occupied ? ["#638b9a", "#bca07b", "#537b89"][Math.floor(value * 23) % 3] : "#000000"
-        : occupied ? "#3f5964" : "#14272f";
-      ctx.globalAlpha = emission ? 0.25 + value * 0.75 : 0.55 + value * 0.45;
-      ctx.fillRect(x + 3, y + 3, style === 1 ? 10 : 8, 8);
-      if (!emission) {
-        ctx.globalAlpha = 0.32;
-        ctx.fillStyle = "#0a141b";
-        ctx.fillRect(x, y + 14, 16, 2);
-        ctx.fillRect(x + 14, y, 2, 16);
-      }
-    }
-  }
-  ctx.globalAlpha = 1;
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
-  return texture;
-}
+/** Rain/snow density by tier (count only; the field looks the same). */
+const PRECIPITATION_QUALITY: Record<RenderTier, number> = { high: 1, medium: 0.75, low: 0.5 };
+const SHADOW_MAP: Record<RenderTier, number> = { high: 2048, medium: 1024, low: 1024 };
+/** Planar canal reflection as a share of the viewport; Low uses the analytic sky. */
+const REFLECTION_SCALE: Record<RenderTier, number> = { high: 0.5, medium: 0.35, low: 0 };
+/** The CSS world used to zoom the city 22% about this point; the camera does it now. */
+const BASE_ZOOM = 1.22;
+const WATER_PERIOD = 1200;
 
 /** Live city geometry, perspective, reflected canal and animated aerial traffic. */
 export default function CyberpunkCity(props: Props) {
   const mountRef = useRef<HTMLDivElement>(null);
   const settings = useRef(props);
-  const refresh = useRef<(() => void) | null>(null);
+  const { flightRef, cameraRef, clock, atmosphere } = props;
   useEffect(() => {
     settings.current = props;
-    refresh.current?.();
-  }, [props]);
+    // Running frames pick the new props up; a paused scene gets one static frame.
+    clock.invalidate();
+  }, [props, clock]);
 
-  const { flightRef } = props;
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount) return;
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "low-power" });
-    } catch {
-      mount.dataset.renderer = "fallback";
-      return;
-    }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.4));
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    // Keep the city smooth: one sun shadow and instanced architecture give more
-    // useful detail than rendering the whole city twice for every shadow.
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    mount.appendChild(renderer.domElement);
-    mount.dataset.renderer = "webgl";
+    // The build runs in idle slices (runIdleSteps): every `yield` below is a
+    // point where it may pause, so no step blocks the main thread for long and
+    // the page stays responsive while the city is assembled. Until the first
+    // frame is ready, cleaning up only has to give the context back.
+    let teardown = () => {};
+    const build = function* (): Generator<unknown, void, unknown> {
+      let renderer: THREE.WebGLRenderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "low-power" });
+      } catch {
+        mount.dataset.renderer = "fallback";
+        return;
+      }
+      teardown = () => { renderer.forceContextLoss(); renderer.dispose(); };
+      renderer.setPixelRatio(tierPixelRatio(clock.tier));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      // Draw calls are counted over every pass of a frame (shadow, reflection, main, post).
+      renderer.info.autoReset = false;
+      // Sun shadows on High only, from a tight frustum around the corridor. The
+      // shadow stays compiled on every tier (a tier change never recompiles);
+      // Medium/Low just stop updating it and fade it out.
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
 
-    const scene = new THREE.Scene();
-    const fog = new THREE.FogExp2(0x162f43, 0.00016);
-    scene.fog = fog;
-    const camera = new THREE.PerspectiveCamera(48, 1, 3, 45000);
-    const hemi = new THREE.HemisphereLight(0x95cadc, 0x111721, 1.8);
-    const sun = new THREE.DirectionalLight(0xffd6a6, 2.6);
-    sun.position.set(-4000, 6500, -6000);
-    sun.target.position.set(0, 0, -1800);
-    sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(sun.shadow.camera, { left: -4000, right: 4000, top: 4000, bottom: -4000, near: 100, far: 18000 });
-    sun.shadow.normalBias = 2;
-    const rim = new THREE.DirectionalLight(0x21d9ef, 0.65);
-    rim.position.set(3000, 500, 1200);
-    scene.add(hemi, sun, sun.target, rim);
+      const scene = new THREE.Scene();
+      // Only enables USE_FOG; every material's fog is replaced by the shared
+      // height fog / aerial perspective (atmosphere-shaders.ts).
+      scene.fog = new THREE.FogExp2(0x000000, 0.0001);
+      const camera = new THREE.PerspectiveCamera(48, 1, 3, 45000);
+      camera.layers.enable(PRECIPITATION_LAYER);
+      camera.layers.enable(TRAFFIC_LAYER);
+      camera.layers.enable(DETAIL_LAYER);
+      const hemi = new THREE.HemisphereLight(0x95cadc, 0x111721, 1.8);
+      const sun = new THREE.DirectionalLight(0xffd6a6, 2.6);
+      sun.target.position.set(0, 0, -1500);
+      sun.castShadow = true;
+      Object.assign(sun.shadow.camera, { left: -1700, right: 1700, top: 1700, bottom: -1700, near: 200, far: 18000 });
+      sun.shadow.normalBias = 1.2;
+      sun.shadow.camera.layers.enable(DETAIL_LAYER);
+      const rim = new THREE.DirectionalLight(0x21d9ef, 0.65);
+      rim.position.set(3000, 500, 1200);
+      scene.add(hemi, sun, sun.target, rim);
 
-    const skyMaterial = new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { time: { value: 0 }, night: { value: 1 }, warm: { value: 0 },
-        wet: { value: 0 }, density: { value: 0.85 } },
-      vertexShader: `varying vec3 direction;
-        void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `precision highp float; varying vec3 direction;
-        uniform float time,night,warm,wet,density;
-        float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-        float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-          return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
-        void main(){vec3 d=normalize(direction);float h=max(0.,d.y);
-          vec3 horizon=mix(vec3(.53,.71,.77),vec3(.055,.115,.17),night);
-          vec3 zenith=mix(vec3(.12,.36,.57),vec3(.008,.017,.045),night);
-          horizon=mix(horizon,vec3(.68,.31,.21),warm*.7);
-          vec3 color=mix(horizon,zenith,pow(h,.45));
-          vec2 p=d.xz/max(.09,d.y)*1.7+vec2(time*.003,0.);
-          float cloud=noise(p)*.56+noise(p*2.1)*.28+noise(p*4.3)*.16;
-          cloud=smoothstep(.72-density*.28,.88-density*.25,cloud)*smoothstep(0.,.13,h)*density;
-          vec3 lit=mix(vec3(.76,.82,.84),vec3(.07,.105,.15),night);
-          color=mix(color,lit,cloud*(.5+wet*.4));color*=1.-wet*.32;
-          gl_FragColor=vec4(color,1.);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }`,
-    });
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(28000, 24, 14), skyMaterial);
-    scene.add(sky);
-    // Reflected sky gives metal/glazing something to reflect even on shaded faces.
-    skyMaterial.uniforms.night.value = 0;
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const environment = pmrem.fromScene(scene, 0.06, 3, 45000);
-    scene.environment = environment.texture;
-    pmrem.dispose();
+      // Physically based sky (Preetham scattering, blue hour, light-polluted
+      // night, cloud deck). Drawn after the opaque city so covered pixels are
+      // rejected by the depth test before the sky shader runs.
+      const uniforms = createAtmosphereUniforms();
+      const skyMaterial = createSkyMaterial(uniforms);
+      const sky = new THREE.Mesh(new THREE.SphereGeometry(28000, 32, 16), skyMaterial);
+      sky.renderOrder = 1000;
+      sky.frustumCulled = false;
+      scene.add(sky);
+      // Environment: the same sky (no disc, no stars), re-baked only when the
+      // atmosphere bumps envVersion (phase change, settled weather), never per
+      // frame. The glass facades reflect it.
+      const envScene = new THREE.Scene();
+      const envMaterial = createSkyMaterial(uniforms, true);
+      envScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), envMaterial));
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      let environment: THREE.WebGLRenderTarget | null = null;
+      let baked = -1;
+      const bake = () => {
+        baked = atmosphere.state.envVersion;
+        const previous = environment;
+        environment = pmrem.fromScene(envScene, 0, 1, 1000, { size: 128 });
+        scene.environment = environment.texture;
+        previous?.dispose();
+      };
 
-    const box = new THREE.BoxGeometry(1, 1, 1);
-    const textures: THREE.Texture[] = [];
-    const roof = new THREE.MeshStandardMaterial({ color: 0x263640, roughness: 0.8, metalness: 0.35 });
-    const facade = [0, 1, 2].map(style => {
-      const map = facadeTexture(style, false), emissiveMap = facadeTexture(style, true);
-      textures.push(map, emissiveMap);
-      return new THREE.MeshStandardMaterial({ color: 0xc0d2d8, map, emissiveMap,
-        emissive: 0xb0e7ed, emissiveIntensity: 0.7, roughness: 0.34, metalness: 0.5 });
-    });
-    const neon = [0x30dce9, 0xf6558f, 0xffb971].map(color =>
-      new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 2.4, roughness: 0.3 }));
-    const concrete = new THREE.MeshStandardMaterial({ color: 0x34444a, roughness: 0.92 });
-    const streets = new THREE.MeshStandardMaterial({ color: 0x17252d, metalness: 0.35, roughness: 0.5 });
-    const materials: THREE.Material[] = [roof, ...facade, ...neon, concrete, streets, skyMaterial];
-    const blocks: THREE.Group[] = [];
-    const matrix = new THREE.Object3D();
+      yield;
+      // The district: instanced prefab towers with atlas facades, rooftop kit,
+      // beacons, greenery, streets, quays, bridges, rail and a few vehicles.
+      const district = createDistrictUniforms();
+      const city = yield* createDistrict(district, uniforms);
+      scene.add(city.group);
+      const materials: THREE.Material[] = [...city.materials];
+      const textures: THREE.Texture[] = [];
 
-    // Per-block instancing keeps hundreds of facade/roof/trim details inexpensive.
-    const batch = (parent: THREE.Group, transforms: number[][], material: THREE.Material | THREE.Material[]) => {
-      const mesh = new THREE.InstancedMesh(box, material, transforms.length);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      transforms.forEach(([x, y, z, w, h, d], i) => {
-        matrix.position.set(x, y, z); matrix.scale.set(w, h, d); matrix.updateMatrix();
-        mesh.setMatrixAt(i, matrix.matrix);
-      });
-      mesh.computeBoundingSphere();
-      parent.add(mesh);
-    };
-    const signs: THREE.MeshBasicMaterial[] = [];
-    for (let row = 0; row < BLOCKS; row++) {
-      const block = new THREE.Group();
-      const buildings: number[][][] = [[], [], []], details: number[][] = [], trim: number[][][] = [[], [], []];
-      for (const side of [-1, 1]) {
-        // Towers flank a clear flight corridor, with denser districts behind.
-        // Continue the district well beyond the camera's side edges, including
-        // the wider view exposed when the aircraft banks at high speed.
-        for (let lane = 0; lane < 12; lane++) {
-          for (let lot = 0; lot < 2; lot++) {
-            const seed = row * 157 + lane * 19 + lot * 31 + (side + 1) * 997;
-            const r = random(seed);
-            const x = side * (490 + lane * 375 + random(seed + 4) * 125);
-            const z = lot * -350 - random(seed + 9) * 130;
-            const w = 100 + r * 130, d = 115 + random(seed + 5) * 120;
-            const h = 95 + Math.pow(random(seed + 2), 1.6) * 590;
-            const style = (row + lane + lot) % 3;
-            if (r > 0.65) {
-              buildings[style].push([x, h * 0.36 + 12, z, w, h * 0.72, d]);
-              buildings[style].push([x, h * 0.86 + 12, z, w * 0.7, h * 0.28, d * 0.7]);
-            } else buildings[style].push([x, h / 2 + 12, z, w, h, d]);
-            details.push([x, 12, z, w + 38, 24, d + 38]);
-            // Stepped crowns and roof machinery give the skyline varied silhouettes.
-            const crown = 14 + r * 38;
-            details.push([x, h + 12 + crown / 2, z, w * 0.63, crown, d * 0.65]);
-            details.push([x + w * 0.18, h + crown + 30, z, 6, 38, 6]);
-            details.push([x - w * 0.2, h + 17, z + d * 0.15, w * 0.22, 10, d * 0.2]);
-            // Structural fins, recessed podiums and mechanical floors give the
-            // facade depth beyond the illuminated window texture.
-            for (const offset of [-0.48, 0, 0.48]) {
-              details.push([x + w * offset, h * 0.36 + 12, z + d * 0.505, 2.5, h * 0.72, 3]);
-            }
-            details.push([x, h * 0.38, z, w + 3, 7, d + 3]);
-            if (r > 0.45) {
-              trim[style].push([x, h + 12, z, w + 2, 2.1, d + 2]);
-              trim[style].push([x - w * 0.49, h * 0.52, z + d * 0.51, 2.6, h * 0.88, 2]);
-            }
-            if (lane === 0 && row % 3 === 1 && lot === 0) {
-              const billboard = document.createElement("canvas");
-              billboard.width = 256; billboard.height = 512;
-              const ctx = billboard.getContext("2d")!;
-              ctx.fillStyle = "#06202c"; ctx.fillRect(0, 0, 256, 512);
-              ctx.fillStyle = style === 1 ? "#fa6b9e" : "#58eff1";
-              ctx.fillRect(14, 16, 6, 480);
-              ctx.font = "bold 78px sans-serif"; ctx.textAlign = "center";
-              ["I", "F", "A"].forEach((letter, i) => ctx.fillText(letter, 140, 137 + i * 116));
-              ctx.font = "18px sans-serif"; ctx.fillText("JAKARTA", 140, 474);
-              const texture = new THREE.CanvasTexture(billboard);
-              texture.colorSpace = THREE.SRGBColorSpace; textures.push(texture);
-              const material = new THREE.MeshBasicMaterial({ map: texture, color: 0xffffff });
-              signs.push(material); materials.push(material);
-              const sign = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.55, h * 0.65), material);
-              sign.position.set(x, h * 0.53, z + d * 0.5 + 2);
-              block.add(sign);
-            }
-          }
+      yield;
+      // Canal traffic: ten vessels merged per material; their wakes are drawn by the water shader.
+      const canal = createCanalShips();
+      scene.add(canal.group);
+      materials.push(...canal.materials);
+      textures.push(...canal.textures);
+      yield;
+      const waterNormal = createWaterNormalTexture();
+      textures.push(waterNormal);
+      // Planar reflection of the real district (High 0.5x / Medium 0.35x of the
+      // viewport); Low skips the pass and reflects the analytic sky instead.
+      const waterGeometry = new THREE.PlaneGeometry(510, 36000);
+      const water = new Reflector(waterGeometry, { textureWidth: 1, textureHeight: 1,
+        color: 0x526d7b, multisample: 0, clipBias: 0.003,
+        shader: canalWaterShader(canal.shipUniform, canal.hullUniform) });
+      water.rotation.x = -Math.PI / 2; water.position.set(0, 0, -14000);
+      const waterMaterial = water.material as THREE.ShaderMaterial;
+      // The material deep-clones uniforms; rebind the live ones.
+      waterMaterial.uniforms.ships.value = canal.shipUniform;
+      waterMaterial.uniforms.hulls.value = canal.hullUniform;
+      waterMaterial.uniforms.activeShips = canal.activeShips;
+      waterMaterial.uniforms.waterNormal.value = waterNormal;
+      // The canal joins the shared aerial perspective and glints toward the real sun.
+      Object.assign(waterMaterial.uniforms, uniforms);
+      scene.add(water);
+      const reflect = water.onBeforeRender;
+      const noReflect = () => {};
+      // Flying traffic stays out of the reflection (camera layer only).
+      water.getReflectionCamera(camera).layers.disable(TRAFFIC_LAYER);
+      water.getReflectionCamera(camera).layers.disable(DETAIL_LAYER);
+      for (const material of materials) patchAtmosphereFog(material, uniforms);
+      yield;
+      // Distant air traffic above the towers (main camera only).
+      const traffic = createAirTraffic(uniforms);
+      scene.add(traffic.group);
+
+      // Lit cumulus impostors, GPU rain/snow and the storm's lightning bolt.
+      const clouds = createCloudLayer(renderer, uniforms);
+      scene.add(clouds.mesh);
+      const precipitation = createPrecipitation();
+      scene.add(precipitation.mesh);
+      const bolt = createLightningBolt();
+      scene.add(bolt.mesh);
+
+      yield;
+      // Quality tiers: High = 4x MSAA HalfFloat targets, Medium = FXAA after the
+      // output transform, Low = no composer (the context's own MSAA). One
+      // composer and one set of passes serve every tier, so a tier change only
+      // reallocates targets and never recompiles shaders mid-flight. Bloom only
+      // runs at twilight and night, at half the composer resolution.
+      const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }));
+      const renderPass = new RenderPass(scene, camera);
+      const bloom = new UnrealBloomPass(new THREE.Vector2(512, 256), 0.35, 0.5, 1.05);
+      const output = new OutputPass();
+      const fxaa = new FXAAPass();
+      composer.addPass(renderPass); composer.addPass(bloom); composer.addPass(output); composer.addPass(fxaa);
+      let tier: RenderTier = clock.tier;
+      let disposed = false, lost = false;
+      let width = 1, height = 1, vanish = 0.68, originX = 0.68, originY = 0.43;
+      const sizeReflection = () => {
+        const scale = REFLECTION_SCALE[tier], ratio = renderer.getPixelRatio();
+        water.onBeforeRender = scale > 0 ? reflect : noReflect;
+        waterMaterial.uniforms.reflectMix.value = scale > 0 ? 1 : 0;
+        const target = water.getRenderTarget();
+        const w = Math.max(1, Math.round(width * ratio * Math.max(scale, 0.01)));
+        const h = Math.max(1, Math.round(height * ratio * Math.max(scale, 0.01)));
+        if (target.width !== w || target.height !== h) target.setSize(w, h);
+      };
+      const sizePipeline = () => {
+        composer.setPixelRatio(renderer.getPixelRatio());
+        composer.setSize(width, height);
+        const ratio = renderer.getPixelRatio();
+        bloom.setSize(Math.max(1, Math.round(width * ratio / 2)), Math.max(1, Math.round(height * ratio / 2)));
+        sizeReflection();
+      };
+      const applyTier = () => {
+        renderer.setPixelRatio(tierPixelRatio(tier));
+        renderer.setSize(width, height);
+        const samples = tier === "high" ? 4 : 0;
+        for (const target of [composer.renderTarget1, composer.renderTarget2]) {
+          if (target.samples !== samples) { target.samples = samples; target.dispose(); }
         }
-        // Canal promenades and raised transit decks catch the low sunlight.
-        details.push([side * 310, 9, -350, 100, 18, BLOCK_DEPTH]);
-        trim[0].push([side * 263, 19, -350, 2.4, 2.4, BLOCK_DEPTH]);
-        if (row % 4 === 2) {
-          details.push([side * 780, 125, -300, 850, 9, 36]);
-          trim[1].push([side * 780, 130, -280, 850, 2, 2]);
+        fxaa.enabled = tier === "medium";
+        const size = SHADOW_MAP[tier];
+        if (sun.shadow.mapSize.x !== size) {
+          sun.shadow.mapSize.set(size, size);
+          sun.shadow.map?.dispose();
+          sun.shadow.map = null;
         }
-      }
-      if (row % 7 === 3) {
-        // A tapered observation tower punctuates the stepped office skyline.
-        const side = row % 2 ? 1 : -1;
-        const tower = new THREE.Mesh(new THREE.CylinderGeometry(37, 85, 740, 8), facade[0]);
-        tower.castShadow = true; tower.receiveShadow = true;
-        tower.position.set(side * 840, 382, -240); block.add(tower);
-        const crown = new THREE.Mesh(new THREE.CylinderGeometry(68, 48, 26, 12), roof);
-        crown.position.set(side * 840, 733, -240); block.add(crown);
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(65, 1.8, 5, 32), neon[0]);
-        ring.rotation.x = Math.PI / 2; ring.position.set(side * 840, 743, -240); block.add(ring);
-        details.push([side * 840, 814, -240, 4, 140, 4]);
-        trim[0].push([side * 840 + 38, 460, -201, 2, 520, 2]);
-      }
-      buildings.forEach((transforms, i) => batch(block, transforms,
-        [facade[i], facade[i], roof, roof, facade[i], facade[i]]));
-      batch(block, details, concrete);
-      trim.forEach((transforms, i) => batch(block, transforms, neon[i]));
-      blocks.push(block); scene.add(block);
-    }
-
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(30000, 40000), streets);
-    ground.receiveShadow = true;
-    ground.rotation.x = -Math.PI / 2; ground.position.set(0, -4, -14000); scene.add(ground);
-    // Canal traffic: ten vessels whose wakes are drawn by the water shader below.
-    const canal = createCanalShips();
-    scene.add(canal.group);
-    materials.push(...canal.materials);
-    textures.push(...canal.textures);
-    // Planar reflection actually renders this district, rather than a second skyline image.
-    const waterGeometry = new THREE.PlaneGeometry(510, 36000);
-    const water = new Reflector(waterGeometry, { textureWidth: 1024, textureHeight: 1024,
-      color: 0x526d7b, multisample: 0, clipBias: 0.003,
-      shader: canalWaterShader(canal.shipUniform, canal.hullUniform) });
-    water.rotation.x = -Math.PI / 2; water.position.set(0, 0, -14000);
-    const waterMaterial = water.material as THREE.ShaderMaterial;
-    // The material deep-clones uniform arrays; rebind the live ones the fleet updates.
-    waterMaterial.uniforms.ships.value = canal.shipUniform;
-    waterMaterial.uniforms.hulls.value = canal.hullUniform;
-    scene.add(water);
-
-    const vehicles = new THREE.Group();
-    scene.add(vehicles);
-    const hull = new THREE.MeshStandardMaterial({ color: 0x4b6573, metalness: 0.65, roughness: 0.3 });
-    materials.push(hull);
-    const traffic = Array.from({ length: 22 }, (_, i) => {
-      const vehicle = new THREE.Group();
-      const body = new THREE.Mesh(box, hull); body.scale.set(9, 3, 23); vehicle.add(body);
-      const light = new THREE.Mesh(box, neon[i % 3]);
-      light.position.set(0, 0, 12); light.scale.set(7, 1.3, 1); vehicle.add(light);
-      vehicles.add(vehicle);
-      return vehicle;
-    });
-
-    // Elevated maglev line: rails stay fixed to the district, trains overtake
-    // the aircraft at their own pace so the scene has layered city movement.
-    const rail = new THREE.Group();
-    scene.add(rail);
-    const railMaterial = new THREE.MeshStandardMaterial({ color: 0x263e47, metalness: 0.78, roughness: 0.26 });
-    const railLight = new THREE.MeshStandardMaterial({ color: 0x38dce7, emissive: 0x38dce7, emissiveIntensity: 1.8 });
-    const trainBody = new THREE.MeshStandardMaterial({ color: 0x4a6872, metalness: 0.7, roughness: 0.24 });
-    const trainGlass = new THREE.MeshStandardMaterial({ color: 0x082937, emissive: 0x144b5b, emissiveIntensity: 0.8, metalness: 0.85, roughness: 0.12 });
-    materials.push(railMaterial, railLight, trainBody, trainGlass);
-    const railZ = -DISTRICT / 2;
-    for (const side of [-1, 1]) {
-      const x = side * 530;
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(70, 8, DISTRICT + 800), railMaterial);
-      deck.position.set(x, 108, railZ); rail.add(deck);
-      for (const offset of [-23, 23]) {
-        const guide = new THREE.Mesh(new THREE.BoxGeometry(3, 3, DISTRICT + 800), railLight);
-        guide.position.set(x + offset, 115, railZ); rail.add(guide);
-      }
-      for (let support = 0; support < BLOCKS; support++) {
-        const pier = new THREE.Mesh(new THREE.BoxGeometry(22, 108, 22), concrete);
-        pier.position.set(x, 52, -support * BLOCK_DEPTH - 340); rail.add(pier);
-      }
-    }
-    const trains = Array.from({ length: 7 }, () => {
-      const train = new THREE.Group();
-      for (let car = 0; car < 4; car++) {
-        const body = new THREE.Mesh(new THREE.BoxGeometry(48, 15, 112), trainBody);
-        body.position.z = car * 118; train.add(body);
-        const glass = new THREE.Mesh(new THREE.BoxGeometry(44, 7, 82), trainGlass);
-        glass.position.set(0, 4, car * 118); train.add(glass);
-        const cabinLight = new THREE.Mesh(new THREE.BoxGeometry(38, 1.8, 98), railLight);
-        cabinLight.position.set(0, -6, car * 118); train.add(cabinLight);
-      }
-      rail.add(train);
-      return train;
-    });
-
-    const composer = new EffectComposer(renderer);
-    const renderPass = new RenderPass(scene, camera);
-    const bloom = new UnrealBloomPass(new THREE.Vector2(512, 256), 0.35, 0.5, 1.05);
-    const output = new OutputPass();
-    composer.addPass(renderPass); composer.addPass(bloom); composer.addPass(output);
-    let frame = 0, previous = -1000, disposed = false, lost = false;
-    let width = 1, height = 1, vanish = 0.68;
-    const color = new THREE.Color();
-    const draw = () => {
-      if (disposed || lost) return;
-      const config = settings.current, pilot = flightRef.current;
-      const night = config.phase === "night";
-      const warm = config.phase === "dusk" || config.phase === "dawn";
-      const wet = ["drizzle", "rain", "storm", "overcast", "fog"].includes(config.scene);
-      const storm = config.scene === "storm";
-      // Optics respond faster than geographic position: the city clearly moves
-      // when the throttle changes, while true distance remains in the HUD.
-      const travel = pilot.distance + pilot.opticalDistance * 1.75;
-      const speedRatio = Math.max(0, Math.min(1, (pilot.speed - 180) / (1043 - 180)));
-      camera.position.set(Math.sin(pilot.elapsed * 0.07) * 8, pilot.altitude * 0.3048, 0);
-      // The parent world applies pilot bank/pitch. Keep a level forward camera here.
-      camera.rotation.set(0, 0, 0);
-      camera.fov = 47 + speedRatio * 5;
-      camera.updateProjectionMatrix();
-      camera.projectionMatrix.elements[8] = 1 - vanish * 2;
-      camera.projectionMatrix.elements[9] = FLIGHT_VIEW_HORIZON[config.camera] * 2 - 1;
-      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-      sky.position.copy(camera.position);
-      blocks.forEach((block, i) => {
-        block.position.z = -mod(i * BLOCK_DEPTH - travel + BLOCK_DEPTH * 2, DISTRICT) + BLOCK_DEPTH * 2;
-      });
-      traffic.forEach((vehicle, i) => {
-        const opposing = i % 2 === 0;
-        vehicle.position.set((opposing ? -1 : 1) * (110 + random(i + 8) * 180),
-          90 + random(i + 40) * 160 + Math.sin(pilot.elapsed * 0.5 + i) * 3,
-          -mod(i * 823 - travel + pilot.elapsed * (opposing ? 130 : -65), DISTRICT));
-        vehicle.rotation.y = opposing ? 0 : Math.PI;
-      });
-      trains.forEach((train, i) => {
-        const side = i % 2 ? 1 : -1;
-        const railSpeed = 180 + (i % 3) * 48;
-        train.position.set(side * 530, 126, -mod(i * 2190 - travel + pilot.elapsed * railSpeed, DISTRICT));
-        train.rotation.y = side < 0 ? Math.PI : 0;
-      });
-      fog.color.set(night ? 0x112734 : warm ? 0x827077 : 0x7699a9);
-      fog.density = storm ? 0.00039 : config.scene === "fog" ? 0.00065 : wet ? 0.00027 : 0.00022;
-      renderer.toneMappingExposure = night ? 0.92 : 1.16;
-      hemi.intensity = night ? 0.65 : wet ? 1.4 : 2.2;
-      sun.intensity = night ? 0.22 : storm ? 0.65 : wet ? 1.4 : 3.2;
-      sun.castShadow = !night && !storm;
-      scene.environmentIntensity = night ? 0.12 : wet ? 0.5 : 0.85;
-      sun.color.set(warm ? 0xffb17c : night ? 0x83bbdc : 0xffe9cf);
-      rim.intensity = night ? 1.1 : 0.4;
-      facade.forEach(material => { material.emissiveIntensity = night ? 0.65 : warm ? 0.35 : 0.08; });
-      neon.forEach(material => { material.emissiveIntensity = night ? 2.2 : 1.1; });
-      signs.forEach(material => { material.color.copy(color.setScalar(night ? 2.3 : 1)); });
-      bloom.strength = night ? 0.28 : 0.12;
-      streets.roughness = wet ? 0.22 : 0.68;
-      skyMaterial.uniforms.time.value = pilot.elapsed;
-      skyMaterial.uniforms.night.value = night ? 1 : 0;
-      skyMaterial.uniforms.warm.value = warm ? 1 : 0;
-      skyMaterial.uniforms.wet.value = wet ? 1 : 0;
-      // Cyberpunk owns its weather through rain, fog and neon reflections;
-      // it deliberately has no visible cloud layer or cloud-density control.
-      skyMaterial.uniforms.density.value = 0;
-      waterMaterial.uniforms.time.value = pilot.elapsed;
-      waterMaterial.uniforms.waterTravel.value = travel;
-      waterMaterial.uniforms.fogDensity.value = fog.density;
-      (waterMaterial.uniforms.skyColor.value as THREE.Color).setRGB(
-        ...(night ? [0.08, 0.14, 0.2] : warm ? [0.52, 0.34, 0.27] : [0.32, 0.48, 0.58]) as [number, number, number]);
-      (waterMaterial.uniforms.foamColor.value as THREE.Color).setRGB(
-        ...(night ? [0.16, 0.23, 0.27] : warm ? [0.78, 0.68, 0.64] : wet ? [0.6, 0.66, 0.7] : [0.86, 0.9, 0.92]) as [number, number, number]);
-      canal.update(pilot.elapsed, travel, night);
-      // A distant flash lights the whole district as well as the rain overlay.
-      if (storm && mod(pilot.elapsed, 11) > 5.05 && mod(pilot.elapsed, 11) < 5.2) sun.intensity = 7;
-      composer.render();
-      mount.dataset.cityTime = pilot.elapsed.toFixed(2);
-      mount.dataset.cityTravel = travel.toFixed(2);
-      mount.dataset.citySpeed = pilot.speed.toFixed(1);
-      mount.dataset.citySpeedRatio = speedRatio.toFixed(3);
-      mount.dataset.phase = config.phase;
-      mount.dataset.weather = config.scene;
-    };
-    const tick = (now: number) => {
-      frame = 0;
-      if (disposed || lost || !settings.current.running) return;
-      if (now - previous >= 1000 / 60) { draw(); previous = now; }
-      frame = requestAnimationFrame(tick);
-    };
-    const update = () => {
-      draw();
-      if (settings.current.running && !frame && !lost) frame = requestAnimationFrame(tick);
-      if (!settings.current.running) { cancelAnimationFrame(frame); frame = 0; }
-    };
-    refresh.current = update;
-    const resize = () => {
+        renderer.shadowMap.autoUpdate = tier === "high";
+        renderer.shadowMap.needsUpdate = true;
+        district.cityDetail.value = tier === "low" ? 0 : 1;
+        sizePipeline();
+        precipitation.resize(width, height, renderer.getPixelRatio());
+        lastLights = -1;
+        mount.dataset.renderTier = tier;
+      };
+      const foamColor = waterMaterial.uniforms.foamColor.value as THREE.Color;
+      const skyline = waterMaterial.uniforms.waterSkyline.value as THREE.Color;
+      const deep = waterMaterial.uniforms.waterDeep.value as THREE.Color;
+      const rainLight = new THREE.Color();
+      const neonTint = new THREE.Color(0.2, 0.55, 0.6);
+      let lastLights = -1, lastFlash = -1, travelled = -1, forward = 0, hemiBase = 1;
+      /** Lights, materials and uniforms follow the atmosphere only when it changed. */
+      const applyAtmosphere = () => {
+        const state = atmosphere.state, lights = atmosphere.lights, l = state.look;
+        lastLights = lights.version;
+        syncAtmosphereUniforms(uniforms, state, lights);
+        const night = state.night, day = state.day;
+        renderer.toneMappingExposure = lights.exposure;
+        sun.color.setRGB(lights.sunColor[0], lights.sunColor[1], lights.sunColor[2]);
+        sun.intensity = lights.sunIntensity;
+        sun.position.set(state.sun[0], Math.max(0.05, state.sun[1]), state.sun[2]).multiplyScalar(9000).add(sun.target.position);
+        sun.shadow.intensity = tier === "high" ? Math.min(1, day * (1 - l.dim * 0.85) * 1.15) : 0;
+        hemi.color.setRGB(lights.skyColor[0], lights.skyColor[1], lights.skyColor[2]);
+        hemi.groundColor.setRGB(lights.groundColor[0], lights.groundColor[1], lights.groundColor[2]);
+        // At night the towers are dark masses lit by their own windows.
+        hemiBase = lights.hemiIntensity * 0.75 * (1 - night * 0.72);
+        hemi.intensity = hemiBase + state.flash * FLASH_LIGHT.cityHemi;
+        // Glass reflects the phase's sky; a wet city reflects a little more.
+        scene.environmentIntensity = (0.62 * (1 - l.dim * 0.3) + night * 0.15) * (1 + l.wet * 0.25);
+        rim.intensity = 0.12 + night * 0.7;
+        // Offices light up progressively through dusk (per-window thresholds in
+        // the facade shader); overcast days keep a few more lit.
+        district.cityLit.value = Math.min(1, 0.04 + night * 0.2 + state.twilight * 0.16 + l.dim * 0.08);
+        district.cityEmit.value = 0.1 + night * 0.42 + state.twilight * 0.2 + l.dim * 0.08;
+        district.cityNight.value = Math.min(1, night + state.twilight * 0.5);
+        district.cityWet.value = l.wet;
+        city.applyLights(night, lights.skyColor, lights.hemiIntensity);
+        bloom.enabled = night > 0.25 || state.golden > 0.35 || l.storm > 0.5;
+        bloom.strength = 0.1 + night * 0.18 + state.golden * 0.06;
+        // Water: rougher and duller in rain, lit windows in the Low-tier skyline.
+        waterMaterial.uniforms.waterRipple.value = 0.055 + l.wet * 0.07 + l.storm * 0.04;
+        waterMaterial.uniforms.waterRain.value = Math.min(1, l.rain + l.storm * 0.5);
+        waterMaterial.uniforms.waterNight.value = night;
+        skyline.setRGB(lights.skyColor[0], lights.skyColor[1], lights.skyColor[2]).multiplyScalar(0.16 * Math.min(1.4, lights.hemiIntensity)).lerp(neonTint.setRGB(0.02, 0.03, 0.045), night * 0.8);
+        deep.setRGB(0.014, 0.05, 0.058).multiplyScalar(0.4 + day * 0.9);
+        foamColor.setRGB(0.86, 0.9, 0.92).multiplyScalar(Math.max(0.22, day * (1 - l.dim * 0.4)));
+        // Rain picks up the sky light by day and the neon city at night.
+        rainLight.setRGB(lights.skyColor[0], lights.skyColor[1], lights.skyColor[2])
+          .multiplyScalar(0.55 * Math.min(1.3, lights.hemiIntensity / 1.9) + 0.06).lerp(neonTint.setRGB(0.2, 0.55, 0.6), night * 0.55);
+      };
+      const draw = ({ report, dt }: FrameInfo) => {
+        if (disposed || lost) return;
+        const config = settings.current, pilot = flightRef.current, rig = cameraRef.current;
+        const state = atmosphere.state;
+        renderer.info.reset();
+        if (atmosphere.lights.version !== lastLights) applyAtmosphere();
+        if (state.envVersion !== baked) bake();
+        const night = state.night > 0.5;
+        // Optics respond faster than geographic position: the city clearly moves
+        // when the throttle changes, while true distance remains in the HUD.
+        const travel = pilot.distance + pilot.opticalDistance * 1.75;
+        const speedRatio = Math.max(0, Math.min(1, (pilot.speed - 180) / (1043 - 180)));
+        camera.position.set(Math.sin(pilot.elapsed * 0.07) * 8, pilot.altitude * 0.3048, 0);
+        camera.fov = 47 + speedRatio * 5;
+        camera.updateProjectionMatrix();
+        // Bank, pitch and lens zoom used to be a CSS transform on the world
+        // (a 22%+ upscale of this canvas). Now the camera rolls and the
+        // projection carries the same zoom and shift, so the canvas is 1:1.
+        const roll = (-rig.bank * FLIGHT_CAMERA_FOLLOW.roll * Math.PI) / 180;
+        const power = (Math.max(FLIGHT_LIMITS.minSpeed, Math.min(FLIGHT_LIMITS.maxSpeed, pilot.speed)) - FLIGHT_LIMITS.minSpeed) / (FLIGHT_LIMITS.maxSpeed - FLIGHT_LIMITS.minSpeed);
+        const zoom = BASE_ZOOM * (1.08 - power * 0.08);
+        const cos = Math.cos(roll), sin = Math.sin(roll);
+        // Principal point in pixels (y down), moved like the old CSS transform:
+        // p' = O + T + zoom * R(p - O).
+        const px = vanish * width - originX * width, py = cameraRef.current.horizon * height - originY * height;
+        const cx = originX * width + zoom * (px * cos - py * sin);
+        const cy = originY * height + (rig.pitch * 0.55 * height) / 100 + zoom * (px * sin + py * cos);
+        camera.rotation.set(0, 0, roll);
+        const e = camera.projectionMatrix.elements;
+        e[0] *= zoom; e[5] *= zoom;
+        e[8] = 1 - (2 * cx) / width;
+        e[9] = (2 * cy) / height - 1;
+        camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+        sky.position.copy(camera.position);
+        city.ring.position.set(camera.position.x, 0, camera.position.z);
+        district.cityTravel.value = ((travel % DISTRICT) + DISTRICT) % DISTRICT;
+        district.cityTime.value = pilot.elapsed;
+        city.update(pilot.elapsed, travel, (2 * Math.tan((camera.fov * Math.PI) / 360)) / (zoom * Math.max(1, height)));
+        // Measured speed of the scenery toward the camera, for rain streaks.
+        const flow = travelled >= 0 && Math.abs(travel - travelled) < 3000 ? travel - travelled : 0;
+        if (dt > 0 && travelled >= 0) forward += (flow / dt - forward) * Math.min(1, dt * 4);
+        travelled = travel;
+        traffic.update(dt, pilot.elapsed, flow, (2 * Math.tan((camera.fov * Math.PI) / 360)) / (zoom * Math.max(1, height)), state.night);
+        uniforms.atmoDeckOffset.value.set(state.drift, pilot.distance);
+        uniforms.atmoEyeHeight.value = camera.position.y;
+        uniforms.atmoSky.value.w = pilot.elapsed;
+        if (state.flash !== lastFlash) {
+          lastFlash = state.flash;
+          uniforms.atmoFlash.value.w = state.flash * FLASH_LIGHT.sky;
+          hemi.intensity = hemiBase + state.flash * FLASH_LIGHT.cityHemi;
+        }
+        clouds.update(pilot.distance, state.drift, state.look.cumulus, state.look.storm);
+        precipitation.update(dt, pilot.elapsed, Math.max(state.look.rain, state.look.snow * 0.6), state.look.snow,
+          forward, state.wind, PRECIPITATION_QUALITY[tier], rainLight);
+        bolt.update(state.strike, state.flash, state.bolt, state.flashDir);
+        waterMaterial.uniforms.time.value = pilot.elapsed;
+        waterMaterial.uniforms.waterTravel.value = ((travel % WATER_PERIOD) + WATER_PERIOD) % WATER_PERIOD;
+        canal.update(pilot.elapsed, travel, night);
+        if (tier === "low") renderer.render(scene, camera); else composer.render();
+        if (report) {
+          mount.dataset.cityTime = pilot.elapsed.toFixed(2);
+          mount.dataset.cityTravel = travel.toFixed(2);
+          mount.dataset.citySpeed = pilot.speed.toFixed(1);
+          mount.dataset.citySpeedRatio = speedRatio.toFixed(3);
+          mount.dataset.phase = config.phase;
+          mount.dataset.weather = config.scene;
+          mount.dataset.sunElevation = (state.elevation * 57.2958).toFixed(2);
+          mount.dataset.night = state.night.toFixed(3);
+          mount.dataset.envVersion = String(baked);
+          mount.dataset.flash = state.flash.toFixed(3);
+          mount.dataset.cameraRoll = ((roll * 180) / Math.PI).toFixed(2);
+          mount.dataset.drawCalls = String(renderer.info.render.calls);
+          mount.dataset.triangles = String(renderer.info.render.triangles);
+          mount.dataset.activeShips = String(canal.activeShips.value);
+          mount.dataset.trafficNearest = traffic.nearest().toFixed(0);
+        }
+      };
+      const resize = () => {
+        width = Math.max(1, mount.clientWidth); height = Math.max(1, mount.clientHeight);
+        renderer.setSize(width, height);
+        sizePipeline();
+        precipitation.resize(width, height, renderer.getPixelRatio());
+        camera.aspect = width / height;
+        vanish = parseFloat(getComputedStyle(mount).getPropertyValue("--flight-vanish-x")) || 0.68;
+        // Zoom origin of the old CSS world transform (68% 43%, 54.3% on narrow layouts).
+        const world = mount.parentElement;
+        const origin = world ? getComputedStyle(world).transformOrigin.split(" ").map(parseFloat) : [];
+        const box = world?.getBoundingClientRect();
+        if (box && box.width > 0 && origin.length >= 2 && Number.isFinite(origin[0])) {
+          originX = origin[0] / box.width; originY = origin[1] / box.height;
+        }
+        clock.invalidate();
+      };
       width = Math.max(1, mount.clientWidth); height = Math.max(1, mount.clientHeight);
-      renderer.setSize(width, height);
-      composer.setSize(width, height);
-      camera.aspect = width / height;
-      vanish = parseFloat(getComputedStyle(mount).getPropertyValue("--flight-vanish-x")) || 0.68;
-      update();
+      applyTier();
+      resize();
+      // Environment first (it is part of every lit program), then compile every
+      // program in parallel (KHR_parallel_shader_compile) for the target this
+      // tier draws into, so the first frame does not stall on shader linking.
+      applyAtmosphere();
+      bake();
+      yield;
+      renderer.setRenderTarget(tier === "low" ? null : composer.readBuffer);
+      const compiled = renderer.compileAsync(scene, camera);
+      renderer.setRenderTarget(null);
+      yield compiled;
+      mount.appendChild(renderer.domElement);
+      mount.dataset.renderer = "webgl";
+      const removeTier = clock.onTier(next => { tier = next; applyTier(); clock.invalidate(); });
+      const removeStage = clock.add(FLIGHT_STAGE.city, draw);
+      const onLost = (event: Event) => {
+        event.preventDefault(); lost = true;
+        mount.dataset.renderer = "fallback";
+      };
+      // three.js re-creates its GL state on restore and re-uploads buffers and
+      // textures on next use, but render-target contents are gone: re-bake the
+      // sky environment (glass/IBL) and the cloud atlas, re-draw the shadow map
+      // and re-apply the atmosphere before the loop resumes.
+      const onRestored = () => {
+        lost = false;
+        baked = -1; lastLights = -1; lastFlash = -1;
+        clouds.rebake();
+        renderer.shadowMap.needsUpdate = true;
+        mount.dataset.renderer = "webgl";
+        resize();
+      };
+      renderer.domElement.addEventListener("webglcontextlost", onLost);
+      renderer.domElement.addEventListener("webglcontextrestored", onRestored);
+      const observer = new ResizeObserver(resize); observer.observe(mount); resize();
+      teardown = () => {
+        disposed = true; observer.disconnect(); removeStage(); removeTier();
+        renderer.domElement.removeEventListener("webglcontextlost", onLost);
+        renderer.domElement.removeEventListener("webglcontextrestored", onRestored);
+        city.dispose(); traffic.dispose();
+        const geometries = new Set<THREE.BufferGeometry>();
+        scene.traverse(node => {
+          if (node instanceof THREE.Mesh) geometries.add(node.geometry);
+        });
+        geometries.forEach(geometry => geometry.dispose());
+        textures.forEach(texture => texture.dispose()); materials.forEach(material => material.dispose());
+        environment?.dispose(); pmrem.dispose(); envMaterial.dispose(); skyMaterial.dispose();
+        clouds.dispose(); precipitation.dispose(); bolt.dispose(); sun.shadow.dispose();
+        water.dispose(); bloom.dispose(); output.dispose(); fxaa.dispose(); renderPass.dispose(); composer.dispose();
+        // Give the context back now rather than at GC (Chrome caps live contexts).
+        renderer.forceContextLoss(); renderer.dispose(); renderer.domElement.remove();
+      };
     };
-    const onLost = (event: Event) => {
-      event.preventDefault(); lost = true; cancelAnimationFrame(frame); frame = 0;
-      mount.dataset.renderer = "fallback";
-    };
-    const onRestored = () => { lost = false; mount.dataset.renderer = "webgl"; resize(); };
-    renderer.domElement.addEventListener("webglcontextlost", onLost);
-    renderer.domElement.addEventListener("webglcontextrestored", onRestored);
-    const observer = new ResizeObserver(resize); observer.observe(mount); resize();
-    return () => {
-      disposed = true; cancelAnimationFrame(frame); observer.disconnect(); refresh.current = null;
-      renderer.domElement.removeEventListener("webglcontextlost", onLost);
-      renderer.domElement.removeEventListener("webglcontextrestored", onRestored);
-      const geometries = new Set<THREE.BufferGeometry>();
-      scene.traverse(node => {
-        if (node instanceof THREE.Mesh) geometries.add(node.geometry);
-        if (node instanceof THREE.InstancedMesh) node.dispose();
-      });
-      geometries.forEach(geometry => geometry.dispose());
-      textures.forEach(texture => texture.dispose()); materials.forEach(material => material.dispose());
-      environment.dispose(); sun.shadow.dispose();
-      water.dispose(); bloom.dispose(); output.dispose(); renderPass.dispose(); composer.dispose();
-      renderer.dispose(); renderer.domElement.remove();
-    };
-  }, [flightRef]);
+    const cancel = runIdleSteps(build());
+    return () => { cancel(); teardown(); };
+  }, [flightRef, cameraRef, clock, atmosphere]);
 
   return <div ref={mountRef} className={styles.cyberCity} aria-hidden="true" data-moving-city>
     <svg className={styles.cityFallback} viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice">

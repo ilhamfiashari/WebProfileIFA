@@ -11,9 +11,13 @@ import {
   FLIGHT_CLOUD_DEPTH,
   FLIGHT_VIEW_HORIZON,
   projectFlightCloud,
+  FLIGHT_CAMERA_FOLLOW,
+  type FlightCameraRig,
   type PilotState,
 } from "./cockpit-flight";
 import styles from "./AboutCockpit.module.css";
+import type { FrameClock, FrameInfo } from "../render-clock";
+import { FLIGHT_STAGE } from "./use-pilot-flight";
 
 /** A fixed forward camera through a depth-sorted cloud field; no lateral loop. */
 export function CockpitAtmosphere({
@@ -26,7 +30,12 @@ export function CockpitAtmosphere({
   camera = "tps",
   densityRef,
   densityValue,
+  clock,
+  cameraRef,
 }: {
+  clock: FrameClock;
+  /** Shared camera rig; when given, the horizon and attitude follow it smoothly. */
+  cameraRef?: RefObject<FlightCameraRig>;
   running: boolean;
   night: boolean;
   dusk: boolean;
@@ -50,8 +59,6 @@ export function CockpitAtmosphere({
     const context = element.getContext("2d", { alpha: true });
     if (!context) return;
     let disposed = false;
-    let frame = 0;
-    let previous = 0;
     let width = 1;
     let height = 1;
     let vanishingX = 0.73;
@@ -76,7 +83,7 @@ export function CockpitAtmosphere({
           };
         })
       : createFlightClouds(448);
-    const draw = () => {
+    const draw = (frame?: FrameInfo) => {
       context.clearRect(0, 0, width, height);
       if (!ready) return;
       const pilot = flightRef.current;
@@ -97,13 +104,14 @@ export function CockpitAtmosphere({
       if (foreground) {
         // In-cloud billows can cross the airframe/eye line. Above the deck their
         // opacity reaches zero, rather than clipping them against a hard line.
-        element.style.transform = `translateY(${pilot.pitch * 0.55}%) rotate(${-pilot.bank * 0.35}deg) scale(1.22)`;
+        const rig = cameraRef?.current;
+        element.style.transform = `translateY(${(rig?.pitch ?? pilot.pitch) * 0.55}%) rotate(${-(rig?.bank ?? pilot.bank) * FLIGHT_CAMERA_FOLLOW.roll}deg) scale(1.22)`;
       }
       for (const cloud of ordered) {
         if (cloud.visibility === 0) continue;
         const projected = projectFlightCloud(
           { ...cloud, y: cloud.y + scenery.cloudHeight }, width, height, vanishingX,
-          FLIGHT_VIEW_HORIZON[camera],
+          cameraRef?.current.horizon ?? FLIGHT_VIEW_HORIZON[camera],
         );
         const h = (projected.width * sprite.height) / sprite.width * (cloud.heightScale ?? 1);
         if (
@@ -129,17 +137,20 @@ export function CockpitAtmosphere({
       context.restore();
       context.filter = "none";
       context.globalAlpha = 1;
-      element.dataset.flightTime = elapsed.toFixed(2);
-      element.dataset.cloudDistance = travel.toFixed(2);
-      element.dataset.cloudCount = String(clouds.length);
-      element.dataset.cameraHeight = scenery.cloudHeight.toFixed(3);
-      element.dataset.airflow = scenery.airflow.toFixed(3);
-      element.dataset.cloudCover = scenery.cloudCover.toFixed(4);
-      element.dataset.cloudImmersion = scenery.cloudImmersion.toFixed(4);
-      element.dataset.cloudPresence = scenery.cloudPresence.toFixed(4);
-      element.dataset.density = density.toFixed(4);
-      element.dataset.camera = camera;
-      element.dataset.horizon = String(FLIGHT_VIEW_HORIZON[camera]);
+      // Diagnostics only, at most four times per second while flying.
+      if (!frame || frame.report) {
+        element.dataset.flightTime = elapsed.toFixed(2);
+        element.dataset.cloudDistance = travel.toFixed(2);
+        element.dataset.cloudCount = String(clouds.length);
+        element.dataset.cameraHeight = scenery.cloudHeight.toFixed(3);
+        element.dataset.airflow = scenery.airflow.toFixed(3);
+        element.dataset.cloudCover = scenery.cloudCover.toFixed(4);
+        element.dataset.cloudImmersion = scenery.cloudImmersion.toFixed(4);
+        element.dataset.cloudPresence = scenery.cloudPresence.toFixed(4);
+        element.dataset.density = density.toFixed(4);
+        element.dataset.camera = camera;
+        element.dataset.horizon = String(FLIGHT_VIEW_HORIZON[camera]);
+      }
       if (foreground) return;
 
       // Brief peripheral airflow/condensation, projected away from the same horizon.
@@ -178,16 +189,6 @@ export function CockpitAtmosphere({
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       draw();
     };
-    const update = (now: number) => {
-      if (disposed) return;
-      if (previous && now - previous < 30) {
-        frame = requestAnimationFrame(update);
-        return;
-      }
-      previous = now;
-      draw();
-      frame = requestAnimationFrame(update);
-    };
     const observer = new ResizeObserver(resize);
     observer.observe(element);
     image.onload = () => {
@@ -216,15 +217,16 @@ export function CockpitAtmosphere({
       draw();
     };
     resize();
-    if (running) frame = requestAnimationFrame(update);
+    // Presented by the shared flight clock, on the same vsync as the pilot state.
+    const removeStage = clock.add(FLIGHT_STAGE.ocean, draw);
     return () => {
       disposed = true;
       observer.disconnect();
-      cancelAnimationFrame(frame);
+      removeStage();
       image.onload = null;
       redraw.current = null;
     };
-  }, [running, night, dusk, scene, flightRef, foreground, camera, densityRef]);
+  }, [running, night, dusk, scene, flightRef, foreground, camera, densityRef, clock, cameraRef]);
 
   return (
     <canvas

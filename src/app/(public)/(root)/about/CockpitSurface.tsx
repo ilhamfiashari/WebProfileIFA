@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, type RefObject } from "react";
 import type { WeatherScene } from "@/lib/local-weather";
-import { dampFlight, flightScenery, FLIGHT_VIEW_HORIZON, projectAerialWater, type PilotState } from "./cockpit-flight";
+import { dampFlight, flightScenery, FLIGHT_VIEW_HORIZON, projectAerialWater, type FlightCameraRig, type PilotState } from "./cockpit-flight";
 import styles from "./AboutCockpit.module.css";
+import type { FrameClock, FrameInfo } from "../render-clock";
+import { FLIGHT_STAGE } from "./use-pilot-flight";
 
 const vertex = `attribute vec2 position; void main(){gl_Position=vec4(position,0.,1.);}`;
 const fragment = `
@@ -129,8 +131,9 @@ void main(){
 }`;
 
 /** Altitude-scaled aerial ocean and height-varying cloud banks. */
-export function CockpitSurface({ running, night, dusk, flightRef, densityRef, densityValue, camera, scene }: {
-  running: boolean; night: boolean; dusk: boolean; flightRef: RefObject<PilotState>;
+export function CockpitSurface({ running, night, dusk, flightRef, densityRef, densityValue, camera, scene, clock, cameraRef }: {
+  running: boolean; night: boolean; dusk: boolean; flightRef: RefObject<PilotState>; clock: FrameClock;
+  cameraRef?: RefObject<FlightCameraRig>;
   densityRef: RefObject<number>; camera: "fps" | "tps"; scene: WeatherScene;
   densityValue: number;
 }) {
@@ -171,10 +174,10 @@ export function CockpitSurface({ running, night, dusk, flightRef, densityRef, de
     gl.enableVertexAttribArray(position); gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
     const uniforms = Object.fromEntries(["resolution","time","travel","altitude","night","dusk","vanish","density","presence","immersion","horizon","storm"]
       .map(name => [name, gl.getUniformLocation(program, name)]));
-    let frame = 0, previous = 0, disposed = false, vanish = .68;
+    let vanish = .68;
     let density = densityRef.current, lastTime = flightRef.current.elapsed;
     element.dataset.oceanRenderer = "webgl";
-    const draw = () => {
+    const draw = (frame?: FrameInfo) => {
       if (gl.isContextLost()) return;
       const pilot = flightRef.current;
       const scenery = flightScenery(pilot);
@@ -188,15 +191,18 @@ export function CockpitSurface({ running, night, dusk, flightRef, densityRef, de
       gl.uniform1f(uniforms.density, density);
       gl.uniform1f(uniforms.presence, scenery.cloudPresence);
       gl.uniform1f(uniforms.immersion, scenery.cloudImmersion);
-      gl.uniform1f(uniforms.horizon, FLIGHT_VIEW_HORIZON[camera]);
+      const horizon = cameraRef?.current.horizon ?? FLIGHT_VIEW_HORIZON[camera];
+      gl.uniform1f(uniforms.horizon, horizon);
       gl.uniform1f(uniforms.storm, scene === "storm" ? 1 : 0);
       gl.uniform1f(uniforms.vanish, vanish); gl.drawArrays(gl.TRIANGLES, 0, 6);
+      // Diagnostics only, at most four times per second while flying.
+      if (frame && !frame.report) return;
       element.dataset.surfaceDistance = pilot.opticalDistance.toFixed(2);
       element.dataset.flightTime = pilot.elapsed.toFixed(2);
       element.dataset.density = density.toFixed(4);
       element.dataset.cloudPresence = scenery.cloudPresence.toFixed(4);
       element.dataset.cloudImmersion = scenery.cloudImmersion.toFixed(4);
-      const aerial = projectAerialWater(pilot.altitude, element.width, element.height, FLIGHT_VIEW_HORIZON[camera]);
+      const aerial = projectAerialWater(pilot.altitude, element.width, element.height, horizon);
       element.dataset.waterRange = aerial.range.toFixed(1);
       element.dataset.waterFootprint = aerial.footprint.toFixed(2);
     };
@@ -208,21 +214,17 @@ export function CockpitSurface({ running, night, dusk, flightRef, densityRef, de
       vanish = parseFloat(getComputedStyle(element).getPropertyValue("--flight-vanish-x")) || .68;
       gl.viewport(0, 0, element.width, element.height); draw();
     };
-    const update = (now: number) => {
-      if (disposed) return;
-      if (now - previous >= 33) { draw(); previous = now; }
-      frame = requestAnimationFrame(update);
-    };
     const lost = (event: Event) => { event.preventDefault(); element.dataset.oceanRenderer = "fallback"; };
     element.addEventListener("webglcontextlost", lost);
     const observer = new ResizeObserver(resize); observer.observe(element); resize();
-    if (running) frame = requestAnimationFrame(update);
+    // Presented by the shared flight clock, on the same vsync as the pilot state.
+    const removeStage = clock.add(FLIGHT_STAGE.ocean, draw);
     return () => {
-      disposed = true; cancelAnimationFrame(frame); observer.disconnect();
+      removeStage(); observer.disconnect();
       element.removeEventListener("webglcontextlost", lost);
       gl.deleteBuffer(buffer); gl.deleteProgram(program); gl.deleteShader(vs); gl.deleteShader(fs);
       redraw.current = null;
     };
-  }, [running, night, dusk, flightRef, densityRef, camera, scene]);
+  }, [running, night, dusk, flightRef, densityRef, camera, scene, clock, cameraRef]);
   return <canvas ref={canvas} className={styles.surfaceMotion} aria-hidden="true" data-moving-water />;
 }

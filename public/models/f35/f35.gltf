@@ -1,0 +1,631 @@
+{
+  "asset": {
+    "generator": "IFA pipeline (glTF-Transform)",
+    "version": "2.0"
+  },
+  "extras": {
+    "title": "Lockheed Martin F35 Lightning II",
+    "author": "andertan (https://sketchfab.com/andertan)",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "source": "https://sketchfab.com/3d-models/lockheed-martin-f35-lightning-ii-db911de503c74285a8d506951df786d6",
+    "modifications": "repainted (IFA low-vis livery, photographic textures removed), optimized (decimated, gear removed, quantized)"
+  },
+  "accessors": [
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 420,
+      "bufferView": 0,
+      "byteOffset": 0
+    },
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 4092,
+      "bufferView": 0,
+      "byteOffset": 840
+    },
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 11067,
+      "bufferView": 0,
+      "byteOffset": 9024
+    },
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 10617,
+      "bufferView": 0,
+      "byteOffset": 31160
+    },
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 588,
+      "bufferView": 0,
+      "byteOffset": 52396
+    },
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 672,
+      "bufferView": 0,
+      "byteOffset": 53572
+    },
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 38856,
+      "bufferView": 0,
+      "byteOffset": 54916
+    },
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 24,
+      "bufferView": 0,
+      "byteOffset": 132628
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5120,
+      "count": 144,
+      "normalized": true,
+      "bufferView": 1,
+      "byteOffset": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 144,
+      "max": [
+        1256,
+        -672,
+        -25027
+      ],
+      "min": [
+        -1256,
+        -3184,
+        -25803
+      ],
+      "normalized": true,
+      "bufferView": 1,
+      "byteOffset": 4
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 940,
+      "max": [
+        2380,
+        2920,
+        -12189
+      ],
+      "min": [
+        -2380,
+        -2288,
+        -25803
+      ],
+      "normalized": true,
+      "bufferView": 2,
+      "byteOffset": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5120,
+      "count": 940,
+      "normalized": true,
+      "bufferView": 2,
+      "byteOffset": 8
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5120,
+      "count": 3695,
+      "normalized": true,
+      "bufferView": 3,
+      "byteOffset": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 3695,
+      "max": [
+        22746,
+        7952,
+        32767
+      ],
+      "min": [
+        -22746,
+        -7552,
+        -32767
+      ],
+      "normalized": true,
+      "bufferView": 3,
+      "byteOffset": 4
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 2207,
+      "max": [
+        6380,
+        2320,
+        23458
+      ],
+      "min": [
+        -6380,
+        -7952,
+        -22706
+      ],
+      "normalized": true,
+      "bufferView": 4,
+      "byteOffset": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5120,
+      "count": 2207,
+      "normalized": true,
+      "bufferView": 4,
+      "byteOffset": 8
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5120,
+      "count": 392,
+      "normalized": true,
+      "bufferView": 5,
+      "byteOffset": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 392,
+      "max": [
+        8741,
+        5288,
+        22726
+      ],
+      "min": [
+        -8741,
+        -2392,
+        -18454
+      ],
+      "normalized": true,
+      "bufferView": 5,
+      "byteOffset": 4
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5120,
+      "count": 236,
+      "normalized": true,
+      "bufferView": 6,
+      "byteOffset": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 236,
+      "max": [
+        2380,
+        2540,
+        -19346
+      ],
+      "min": [
+        -2380,
+        -1580,
+        -20370
+      ],
+      "normalized": true,
+      "bufferView": 6,
+      "byteOffset": 4
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 7120,
+      "max": [
+        2672,
+        84,
+        26123
+      ],
+      "min": [
+        -2672,
+        -5240,
+        21258
+      ],
+      "normalized": true,
+      "bufferView": 7,
+      "byteOffset": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5120,
+      "count": 7120,
+      "normalized": true,
+      "bufferView": 7,
+      "byteOffset": 8
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 16,
+      "max": [
+        32767,
+        3160,
+        7664
+      ],
+      "min": [
+        -32767,
+        -3160,
+        -7664
+      ],
+      "normalized": true,
+      "bufferView": 8,
+      "byteOffset": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5120,
+      "count": 16,
+      "normalized": true,
+      "bufferView": 8,
+      "byteOffset": 8
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5123,
+      "count": 16,
+      "normalized": true,
+      "bufferView": 8,
+      "byteOffset": 12
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 132676,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 132676,
+      "byteLength": 1728,
+      "byteStride": 12,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 134404,
+      "byteLength": 11280,
+      "byteStride": 12,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 145684,
+      "byteLength": 44340,
+      "byteStride": 12,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 190024,
+      "byteLength": 26484,
+      "byteStride": 12,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 216508,
+      "byteLength": 4704,
+      "byteStride": 12,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 221212,
+      "byteLength": 2832,
+      "byteStride": 12,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 224044,
+      "byteLength": 85440,
+      "byteStride": 12,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 309484,
+      "byteLength": 256,
+      "byteStride": 16,
+      "target": 34962
+    }
+  ],
+  "samplers": [
+    {
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "textures": [
+    {
+      "source": 0,
+      "sampler": 0
+    }
+  ],
+  "images": [
+    {
+      "name": "ifa-tail",
+      "mimeType": "image/webp",
+      "uri": "ifa-tail.webp"
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "f35.bin",
+      "byteLength": 309740
+    }
+  ],
+  "materials": [
+    {
+      "name": "skin",
+      "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.1714411007328226,
+          0.19806931955994886,
+          0.2232279573168085,
+          1
+        ],
+        "roughnessFactor": 0.55,
+        "metallicFactor": 0.35
+      }
+    },
+    {
+      "name": "edge",
+      "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.042311410620809675,
+          0.05126945837404324,
+          0.06124605423161761,
+          1
+        ],
+        "roughnessFactor": 0.5,
+        "metallicFactor": 0.4
+      }
+    },
+    {
+      "name": "nozzle",
+      "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.1022417330881013,
+          0.09305896284668747,
+          0.0822827071298148,
+          1
+        ],
+        "roughnessFactor": 0.38,
+        "metallicFactor": 0.75
+      }
+    },
+    {
+      "name": "canopy",
+      "alphaMode": "BLEND",
+      "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.0466650863368801,
+          0.03688945040110004,
+          0.01520851442291271,
+          0.82
+        ],
+        "roughnessFactor": 0.12,
+        "metallicFactor": 0.6
+      },
+      "extensions": {
+        "KHR_materials_clearcoat": {
+          "clearcoatFactor": 1,
+          "clearcoatRoughnessFactor": 0.04
+        }
+      }
+    },
+    {
+      "name": "sensor",
+      "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.02315336617811041,
+          0.02315336617811041,
+          0.011612245179743887,
+          1
+        ],
+        "roughnessFactor": 0.1,
+        "metallicFactor": 0.7
+      }
+    },
+    {
+      "name": "cockpit",
+      "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.010960094006488246,
+          0.012983032342173012,
+          0.01520851442291271,
+          1
+        ],
+        "roughnessFactor": 0.7,
+        "metallicFactor": 0.1
+      }
+    },
+    {
+      "name": "formation",
+      "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.025186859627361627,
+          0.042311410620809675,
+          0.0295568344378088,
+          1
+        ],
+        "roughnessFactor": 0.5,
+        "metallicFactor": 0.1
+      },
+      "emissiveFactor": [
+        0.05,
+        0.42,
+        0.12
+      ]
+    },
+    {
+      "name": "ifa-mark",
+      "alphaMode": "BLEND",
+      "pbrMetallicRoughness": {
+        "roughnessFactor": 0.6,
+        "metallicFactor": 0.35,
+        "baseColorTexture": {
+          "index": 0
+        }
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "F35",
+      "primitives": [
+        {
+          "attributes": {
+            "NORMAL": 8,
+            "POSITION": 9
+          },
+          "mode": 4,
+          "material": 4,
+          "indices": 0
+        },
+        {
+          "attributes": {
+            "POSITION": 10,
+            "NORMAL": 11
+          },
+          "mode": 4,
+          "material": 3,
+          "indices": 1
+        },
+        {
+          "attributes": {
+            "NORMAL": 12,
+            "POSITION": 13
+          },
+          "mode": 4,
+          "material": 0,
+          "indices": 2
+        },
+        {
+          "attributes": {
+            "POSITION": 14,
+            "NORMAL": 15
+          },
+          "mode": 4,
+          "material": 1,
+          "indices": 3
+        },
+        {
+          "attributes": {
+            "NORMAL": 16,
+            "POSITION": 17
+          },
+          "mode": 4,
+          "material": 6,
+          "indices": 4
+        },
+        {
+          "attributes": {
+            "NORMAL": 18,
+            "POSITION": 19
+          },
+          "mode": 4,
+          "material": 5,
+          "indices": 5
+        },
+        {
+          "attributes": {
+            "POSITION": 20,
+            "NORMAL": 21
+          },
+          "mode": 4,
+          "material": 2,
+          "indices": 6
+        }
+      ]
+    },
+    {
+      "name": "ifa-tail",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 22,
+            "NORMAL": 23,
+            "TEXCOORD_0": 24
+          },
+          "mode": 4,
+          "material": 7,
+          "indices": 7
+        }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "F35",
+      "translation": [
+        0,
+        0.43673381209373474,
+        -0.3308885097503662
+      ],
+      "scale": [
+        5.549865961074829,
+        5.549865961074829,
+        5.549865961074829
+      ],
+      "mesh": 0
+    },
+    {
+      "name": "ifa-tail",
+      "translation": [
+        0,
+        1.0452119708061218,
+        3.7850000858306885
+      ],
+      "scale": [
+        1.4221301078796387,
+        1.4221301078796387,
+        1.4221301078796387
+      ],
+      "mesh": 1
+    }
+  ],
+  "scenes": [
+    {
+      "name": "Sketchfab_Scene",
+      "nodes": [
+        0,
+        1
+      ]
+    }
+  ],
+  "scene": 0,
+  "extensionsUsed": [
+    "KHR_materials_clearcoat",
+    "KHR_mesh_quantization"
+  ],
+  "extensionsRequired": [
+    "KHR_mesh_quantization"
+  ]
+}

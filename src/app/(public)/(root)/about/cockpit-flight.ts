@@ -114,6 +114,92 @@ export function dampAttitude(angle: number, rate: number, target: number, second
   return { angle: target + (error + impulse) * decay, rate: (rate - response * impulse) * decay };
 }
 
+/** A critically damped second-order follower, stepped in place (no allocation).
+ * Same exact solution as `dampAttitude`, with its own natural frequency in rad/s:
+ * it never overshoots a held target and is frame-rate independent. */
+export type FlightSpring = { value: number; rate: number };
+export function stepSpring(spring: FlightSpring, target: number, omega: number, seconds: number) {
+  const dt = Math.max(0, seconds);
+  const error = spring.value - target;
+  const impulse = (spring.rate + omega * error) * dt;
+  const decay = Math.exp(-omega * dt);
+  spring.value = target + (error + impulse) * decay;
+  spring.rate = (spring.rate - omega * impulse) * decay;
+  return spring;
+}
+
+export type FlightView = "fps" | "tps";
+/** FPS <-> TPS camera move, in seconds. */
+export const FLIGHT_VIEW_TRANSITION = 0.6;
+/** Share of the aircraft's bank and pitch that the camera itself follows. The
+ * outside world tilts on screen by exactly this much, so the chase jet is drawn
+ * with the remainder and both always agree about the aircraft's attitude. */
+export const FLIGHT_CAMERA_FOLLOW = { roll: 0.35, pitch: 0.2 } as const;
+
+/** Shared camera state for every layer (world, city, ocean, chase jet). */
+export type FlightCameraRig = {
+  view: FlightView;
+  /** Linear transition progress: 0 = cockpit (FPS), 1 = chase (TPS). */
+  progress: number;
+  /** Eased progress; every blended quantity uses this. */
+  blend: number;
+  /** Screen fraction of the optical horizon, blended between the two views. */
+  horizon: number;
+  /** Attitude (degrees) the camera follows; scaled by FLIGHT_CAMERA_FOLLOW. */
+  bank: number;
+  pitch: number;
+  chaseBank: FlightSpring;
+  chasePitch: FlightSpring;
+};
+
+export function createCameraRig(view: FlightView): FlightCameraRig {
+  const progress = view === "tps" ? 1 : 0;
+  return {
+    view, progress, blend: progress,
+    horizon: FLIGHT_VIEW_HORIZON[view],
+    bank: 0, pitch: 0,
+    chaseBank: { value: 0, rate: 0 }, chasePitch: { value: 0, rate: 0 },
+  };
+}
+
+/** The cockpit camera is rigid. The chase camera follows bank and pitch on a
+ * soft spring, so a roll first shows on the jet and the horizon catches up a
+ * moment later. A view switch eases over FLIGHT_VIEW_TRANSITION; without
+ * animation (paused, reduced motion) it lands on the target at once. */
+export function advanceCameraRig(
+  rig: FlightCameraRig,
+  pilot: Pick<PilotState, "bank" | "pitch">,
+  view: FlightView,
+  seconds: number,
+  animate = true,
+) {
+  const target = view === "tps" ? 1 : 0;
+  if (!animate) {
+    // A pause mid-move freezes it where it is; a switch while paused or under
+    // reduced motion lands on the new view at once.
+    if (view !== rig.view) {
+      rig.progress = target;
+      rig.chaseBank.value = pilot.bank; rig.chaseBank.rate = 0;
+      rig.chasePitch.value = pilot.pitch; rig.chasePitch.rate = 0;
+    }
+  } else {
+    const step = Math.max(0, seconds) / FLIGHT_VIEW_TRANSITION;
+    rig.progress = target > rig.progress
+      ? Math.min(target, rig.progress + step) : Math.max(target, rig.progress - step);
+    stepSpring(rig.chaseBank, pilot.bank, 3.2, seconds);
+    stepSpring(rig.chasePitch, pilot.pitch, 2.6, seconds);
+  }
+  rig.view = view;
+  // Smootherstep: zero velocity and acceleration at both ends, so the move
+  // starts and lands without a jolt.
+  const p = rig.progress;
+  rig.blend = p * p * p * (p * (p * 6 - 15) + 10);
+  rig.horizon = FLIGHT_VIEW_HORIZON.fps + (FLIGHT_VIEW_HORIZON.tps - FLIGHT_VIEW_HORIZON.fps) * rig.blend;
+  rig.bank = pilot.bank + (rig.chaseBank.value - pilot.bank) * rig.blend;
+  rig.pitch = pilot.pitch + (rig.chasePitch.value - pilot.pitch) * rig.blend;
+  return rig;
+}
+
 /**
  * Illustrative control mixing, in degrees. Hinges use smooth, bounded motion.
  * Deliberately exaggerated so a ~7 degree attitude change is readable on a small
@@ -174,6 +260,8 @@ export type PilotInput = {
   targetSpeed?: number;
   targetAltitude?: number | null;
   altitudeLimits?: { min: number; max: number };
+  /** Weather turbulence, 0 (still air) .. 1 (storm). Deterministic gusts only. */
+  turbulence?: number;
 };
 export type PilotState = {
   elapsed: number;
@@ -226,7 +314,12 @@ export function advancePilot(state: PilotState, input: PilotInput, seconds: numb
   const maxAltitude = input.altitudeLimits?.max ?? FLIGHT_LIMITS.maxAltitude;
   if (dt === 0) return state.opticalDistance === undefined
     ? { ...state, opticalDistance: state.distance * 1.1 } : state;
-  const roll = dampAttitude(state.bank, state.bankRate, bounded(input.x, -1, 1) * 28, dt);
+  // Gusts: slow, smooth sums of sines on the commanded attitude (at most about
+  // ±1.4° bank and ±0.5° pitch in a storm), filtered by the attitude response.
+  const turbulence = bounded(input.turbulence ?? 0, 0, 1), t = state.elapsed;
+  const gustBank = turbulence * 1.4 * (Math.sin(t * 0.83) * 0.55 + Math.sin(t * 1.91 + 1.3) * 0.3 + Math.sin(t * 3.7 + 0.4) * 0.15);
+  const gustPitch = turbulence * 0.5 * (Math.sin(t * 1.17 + 0.6) * 0.6 + Math.sin(t * 2.6 + 2.2) * 0.4);
+  const roll = dampAttitude(state.bank, state.bankRate, bounded(input.x, -1, 1) * 28 + gustBank, dt);
   const bank = roll.angle;
   const rad = Math.PI / 180;
   const altitudeHold =
@@ -242,6 +335,7 @@ export function advancePilot(state: PilotState, input: PilotInput, seconds: numb
         Math.min(8, Math.atan2(altitudeError * 0.3048 * 0.12, state.speed * 0.514444) / rad),
       )
     : Math.max(-1, Math.min(1, -input.y)) * 11;
+  commandedPitch += gustPitch;
   if ((state.altitude >= maxAltitude && commandedPitch > 0) ||
       (state.altitude <= minAltitude && commandedPitch < 0)) commandedPitch = 0;
   const pitchMotion = dampAttitude(state.pitch, state.pitchRate, commandedPitch, dt);
