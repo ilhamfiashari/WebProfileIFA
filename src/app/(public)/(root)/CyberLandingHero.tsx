@@ -27,6 +27,7 @@ import { useWindowWeather, WeatherWindow, WeatherWindowStatus } from "./WeatherW
 import { useStudioAtmosphere } from "./studio-atmosphere";
 import { ClassicStudioControls } from "./StudioSceneControls";
 import { CrtScreen, CrtTerminalDialog } from "./StudioCrt";
+import { StudioWindow } from "./StudioWindow";
 import { FrameClock } from "./render-clock";
 import { StudioClockContext } from "./studio-scene-layers";
 import { emitStudioEvent, type StudioChannelId, type StudioEventMap } from "./studio-events";
@@ -118,6 +119,7 @@ function StudioPlates({ plate }: { plate: StudioPlate }) {
           sizes="(max-width: 999px) 100vw, 72vw"
           priority={index === 0}
           className={styles.studioPlate}
+          data-plate-name={name}
           data-active={name === shown}
           onLoad={() => setLoaded((list) => list.includes(name) ? list : [...list, name])}
           draggable={false}
@@ -753,6 +755,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
         >
           <StudioPlates plate={studioPlate} />
         </div>
+        <StudioWindow clock={clock} plates={artworkRef} plate={studioPlate} scene={atmosphere.scene} intensity={classicWeather.intensity} reducedMotion={reducedMotion} />
         <WeatherWindow locale={locale} data={classicWeather} variant="card" />
         {LEGACY_PLATE_PROPS && <>
         <span className={styles.artEdgeLeft} aria-hidden="true" />

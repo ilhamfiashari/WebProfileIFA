@@ -17,11 +17,15 @@ export function StudioToolbar({ locale, phase, scene, preview, paused, onPause, 
   </div>;
 }
 
-export function StudioAtmosphereFields({ locale, mode, weatherMode, onMode, onWeather }: { locale: "id" | "en"; mode: SolarMode; weatherMode: WeatherMode; onMode: (mode: SolarMode) => void; onWeather: (mode: WeatherMode) => void }) {
+/** The classic window's weather modes (brief E): Cerah, Berawan, Gerimis, Hujan, Badai, Berkabut. */
+const classicWeather = ["clear", "overcast", "drizzle", "rain", "storm", "fog"] as const satisfies readonly WeatherScene[];
+const classicWeatherLabels: Partial<Record<WeatherScene, [string, string]>> = { overcast: ["Berawan", "Cloudy"] };
+
+export function StudioAtmosphereFields({ locale, mode, weatherMode, onMode, onWeather, weatherOptions = previewWeather, weatherNames = {} }: { locale: "id" | "en"; mode: SolarMode; weatherMode: WeatherMode; onMode: (mode: SolarMode) => void; onWeather: (mode: WeatherMode) => void; weatherOptions?: readonly WeatherScene[]; weatherNames?: Partial<Record<WeatherScene, [string, string]>> }) {
   const en = locale === "en";
   return <>
     <label>{en ? "Time of day" : "Waktu pemandangan"}<select data-studio-time value={mode} onChange={event => onMode(event.target.value as SolarMode)}>{Object.entries(phaseLabels).map(([value, labels]) => <option key={value} value={value}>{labels[en ? 1 : 0]}</option>)}</select></label>
-    <label>{en ? "Weather" : "Cuaca"}<select data-studio-weather value={weatherMode} onChange={event => onWeather(event.target.value as WeatherMode)}><option value="auto">{en ? "Actual weather" : "Cuaca aktual"}</option>{previewWeather.map(value => <option key={value} value={value}>{weatherLabel(value, locale)}</option>)}</select></label>
+    <label>{en ? "Weather" : "Cuaca"}<select data-studio-weather value={weatherMode} onChange={event => onWeather(event.target.value as WeatherMode)}><option value="auto">{en ? "Actual weather" : "Cuaca aktual"}</option>{weatherOptions.map(value => <option key={value} value={value}>{weatherNames[value]?.[en ? 1 : 0] ?? weatherLabel(value, locale)}</option>)}</select></label>
   </>;
 }
 
@@ -36,7 +40,7 @@ export function ClassicStudioControls({ locale, atmosphere, paused, onPause, onT
     <dialog ref={dialog} className={styles.settings} data-classic-settings aria-labelledby="classic-studio-settings-title" onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
       <div className={styles.settingsHeader}><div><h2 id="classic-studio-settings-title">{en ? "Classic workspace" : "Studio klasik"}</h2><p>{en ? "Set the view and the objects on your desk." : "Atur pemandangan dan objek di meja Anda."}</p></div><button type="button" onClick={() => dialog.current?.close()} aria-label={en ? "Close settings" : "Tutup pengaturan"}><X size={20} /></button></div>
       <div className={styles.fields}>
-        <StudioAtmosphereFields locale={locale} mode={atmosphere.mode} weatherMode={atmosphere.weatherMode} onMode={atmosphere.setMode} onWeather={atmosphere.setWeatherMode} />
+        <StudioAtmosphereFields locale={locale} mode={atmosphere.mode} weatherMode={atmosphere.weatherMode} onMode={atmosphere.setMode} onWeather={atmosphere.setWeatherMode} weatherOptions={classicWeather} weatherNames={classicWeatherLabels} />
         <label>{en ? "Desk lamp" : "Lampu meja"}<select value={lampOn ? "on" : "off"} onChange={event => onLamp(event.target.value === "on")}><option value="on">{en ? "On" : "Nyala"}</option><option value="off">{en ? "Off" : "Mati"}</option></select></label>
         <label>{en ? "Computer power" : "Daya komputer"}<select value={powerOn ? "on" : "off"} onChange={event => onPower(event.target.value === "on")}><option value="on">{en ? "On" : "Nyala"}</option><option value="off">{en ? "Off" : "Mati"}</option></select></label>
         <label>{en ? "Screen color" : "Warna layar"}<select value={tone} onChange={event => onTone(event.target.value as "green" | "amber")}><option value="green">{en ? "Green" : "Hijau"}</option><option value="amber">Amber</option></select></label>
