@@ -6,8 +6,11 @@ import {
   WINDOW_LAMP,
   WINDOW_PANES,
   WINDOW_REGION,
+  WINDOW_SKY_BOX,
   WINDOW_SKYLINE,
+  WINDOW_SUN,
   type WindowPlate,
+  skylineAt,
 } from "./window-geometry";
 
 /**
@@ -52,8 +55,20 @@ export function windowModeFor(scene: WeatherScene): WindowMode {
 
 type Weather = {
   overcast: number;
-  clouds: number;
+  /** Cloud cover of the main (cumulus/stratocumulus) layer, 0..1. */
+  cover: number;
+  /** Thin high cirrus, and low ragged scud under rain clouds. */
+  cirrus: number;
+  scud: number;
   cloudDark: number;
+  /** How much direct sun (or moon) light reaches the clouds. */
+  sunVis: number;
+  /** Lowers the cloud base (rain clouds hang low and look large). */
+  low: number;
+  /** Drift speed of the clouds when there is no live wind reading. */
+  wind: number;
+  /** Depth of the cloud deck (towering storm clouds are deep). */
+  thick: number;
   fog: number;
   blur: number;
   haze: number;
@@ -64,8 +79,14 @@ type Weather = {
 const WEATHER: Record<WindowMode, Weather> = {
   clear: {
     overcast: 0,
-    clouds: 0,
+    cover: 0.24,
+    cirrus: 0.5,
+    scud: 0,
     cloudDark: 0,
+    sunVis: 1,
+    low: 0,
+    wind: 0.8,
+    thick: 0.9,
     fog: 0,
     blur: 0,
     haze: 0,
@@ -74,9 +95,15 @@ const WEATHER: Record<WindowMode, Weather> = {
     storm: 0,
   },
   partly: {
-    overcast: 0.08,
-    clouds: 0.42,
-    cloudDark: 0.1,
+    overcast: 0.04,
+    cover: 0.46,
+    cirrus: 0.4,
+    scud: 0,
+    cloudDark: 0.06,
+    sunVis: 0.95,
+    low: 0,
+    wind: 0.9,
+    thick: 0.9,
     fog: 0,
     blur: 0,
     haze: 0,
@@ -85,9 +112,15 @@ const WEATHER: Record<WindowMode, Weather> = {
     storm: 0,
   },
   cloudy: {
-    overcast: 0.36,
-    clouds: 0.64,
-    cloudDark: 0.3,
+    overcast: 0.3,
+    cover: 0.88,
+    cirrus: 0.12,
+    scud: 0.1,
+    cloudDark: 0.28,
+    sunVis: 0.5,
+    low: 0.25,
+    wind: 1,
+    thick: 0.65,
     fog: 0.06,
     blur: 0.08,
     haze: 0,
@@ -96,9 +129,15 @@ const WEATHER: Record<WindowMode, Weather> = {
     storm: 0,
   },
   humid: {
-    overcast: 0.12,
-    clouds: 0.2,
-    cloudDark: 0.1,
+    overcast: 0.1,
+    cover: 0.38,
+    cirrus: 0.3,
+    scud: 0,
+    cloudDark: 0.08,
+    sunVis: 0.8,
+    low: 0.1,
+    wind: 0.6,
+    thick: 0.6,
     fog: 0.14,
     blur: 0.1,
     haze: 0.05,
@@ -107,9 +146,15 @@ const WEATHER: Record<WindowMode, Weather> = {
     storm: 0,
   },
   drizzle: {
-    overcast: 0.5,
-    clouds: 0.66,
-    cloudDark: 0.38,
+    overcast: 0.45,
+    cover: 0.95,
+    cirrus: 0,
+    scud: 0.35,
+    cloudDark: 0.45,
+    sunVis: 0.28,
+    low: 0.6,
+    wind: 1.2,
+    thick: 0.8,
     fog: 0.12,
     blur: 0.18,
     haze: 0.03,
@@ -118,9 +163,15 @@ const WEATHER: Record<WindowMode, Weather> = {
     storm: 0,
   },
   rain: {
-    overcast: 0.66,
-    clouds: 0.8,
-    cloudDark: 0.52,
+    overcast: 0.6,
+    cover: 1,
+    cirrus: 0,
+    scud: 0.55,
+    cloudDark: 0.62,
+    sunVis: 0.14,
+    low: 0.8,
+    wind: 1.5,
+    thick: 1.1,
     fog: 0.26,
     blur: 0.5,
     haze: 0.05,
@@ -129,9 +180,15 @@ const WEATHER: Record<WindowMode, Weather> = {
     storm: 0,
   },
   storm: {
-    overcast: 0.82,
-    clouds: 0.9,
-    cloudDark: 0.8,
+    overcast: 0.78,
+    cover: 1,
+    cirrus: 0,
+    scud: 0.85,
+    cloudDark: 0.86,
+    sunVis: 0.05,
+    low: 1,
+    wind: 2.4,
+    thick: 1.8,
     fog: 0.26,
     blur: 0.6,
     haze: 0.06,
@@ -141,8 +198,14 @@ const WEATHER: Record<WindowMode, Weather> = {
   },
   fog: {
     overcast: 0.3,
-    clouds: 0,
-    cloudDark: 0.1,
+    cover: 0.6,
+    cirrus: 0,
+    scud: 0,
+    cloudDark: 0.12,
+    sunVis: 0.35,
+    low: 0.45,
+    wind: 0.5,
+    thick: 0.5,
     fog: 0.85,
     blur: 0.3,
     haze: 0.04,
@@ -153,11 +216,22 @@ const WEATHER: Record<WindowMode, Weather> = {
 };
 const WEATHER_KEYS = Object.keys(WEATHER.clear) as (keyof Weather)[];
 
+type Rgb = [number, number, number];
 type Phase = {
-  overcast: [number, number, number];
-  cloudLit: [number, number, number];
-  cloudShade: [number, number, number];
-  fog: [number, number, number];
+  overcast: Rgb;
+  fog: Rgb;
+  /** The clear sky above the photographed horizon glow: mid height and zenith. */
+  skyMid: Rgb;
+  skyTop: Rgb;
+  /** Sun (or moon) light on the clouds, sky light from above, and light from below. */
+  sunColor: Rgb;
+  ambientTop: Rgb;
+  ambientLow: Rgb;
+  /**
+   * Elevation of the light used for shading the clouds. At sunrise and dusk
+   * the sun is under the deck, so it lights the cloud bases from below.
+   */
+  lightElevation: number;
   /** Strength of the room's reflection on the glass (a dark outside mirrors more). */
   reflection: number;
   /** Daylight outside, 0..1, and how much of the room light comes from the lamp. */
@@ -170,9 +244,13 @@ type Phase = {
 const PHASES: Record<WindowPlate, Phase> = {
   sunrise: {
     overcast: [0.6, 0.56, 0.58],
-    cloudLit: [0.93, 0.74, 0.66],
-    cloudShade: [0.36, 0.31, 0.36],
     fog: [0.8, 0.74, 0.73],
+    skyMid: [0.78, 0.66, 0.68],
+    skyTop: [0.4, 0.5, 0.74],
+    sunColor: [1.05, 0.62, 0.38],
+    ambientTop: [0.5, 0.52, 0.66],
+    ambientLow: [0.74, 0.46, 0.4],
+    lightElevation: -0.04,
     reflection: 0.05,
     daylight: 0.8,
     lamp: 0.35,
@@ -181,9 +259,13 @@ const PHASES: Record<WindowPlate, Phase> = {
   },
   day: {
     overcast: [0.56, 0.58, 0.62],
-    cloudLit: [0.86, 0.84, 0.82],
-    cloudShade: [0.34, 0.36, 0.4],
     fog: [0.76, 0.77, 0.79],
+    skyMid: [0.62, 0.72, 0.86],
+    skyTop: [0.3, 0.5, 0.8],
+    sunColor: [1.08, 1.02, 0.94],
+    ambientTop: [0.68, 0.75, 0.88],
+    ambientLow: [0.54, 0.56, 0.6],
+    lightElevation: 0.45,
     reflection: 0.035,
     daylight: 1,
     lamp: 0.25,
@@ -192,9 +274,13 @@ const PHASES: Record<WindowPlate, Phase> = {
   },
   dusk: {
     overcast: [0.46, 0.38, 0.44],
-    cloudLit: [0.82, 0.55, 0.52],
-    cloudShade: [0.25, 0.2, 0.27],
     fog: [0.58, 0.5, 0.55],
+    skyMid: [0.7, 0.46, 0.52],
+    skyTop: [0.24, 0.24, 0.44],
+    sunColor: [1.05, 0.5, 0.3],
+    ambientTop: [0.42, 0.35, 0.52],
+    ambientLow: [0.78, 0.38, 0.32],
+    lightElevation: -0.04,
     reflection: 0.08,
     daylight: 0.5,
     lamp: 0.65,
@@ -203,9 +289,13 @@ const PHASES: Record<WindowPlate, Phase> = {
   },
   night: {
     overcast: [0.12, 0.14, 0.2],
-    cloudLit: [0.3, 0.33, 0.42],
-    cloudShade: [0.07, 0.08, 0.12],
     fog: [0.17, 0.19, 0.25],
+    skyMid: [0.045, 0.075, 0.16],
+    skyTop: [0.016, 0.032, 0.085],
+    sunColor: [0.36, 0.4, 0.5],
+    ambientTop: [0.05, 0.066, 0.11],
+    ambientLow: [0.22, 0.14, 0.09],
+    lightElevation: 0.3,
     reflection: 0.13,
     daylight: 0,
     lamp: 1,
@@ -229,12 +319,15 @@ precision highp float;
 precision mediump float;
 #endif
 varying vec2 vUv;
-uniform sampler2D uView, uPrev, uBlur, uMask, uSky, uDrops, uRoom;
+uniform sampler2D uView, uPrev, uBlur, uMask, uSky, uDrops, uRoom, uClouds;
 uniform float uMix, uTime, uFlash, uFlashX, uHorizon, uRefl, uDay, uLamp, uTwinkle, uSunX, uDropsOn;
-uniform vec4 uRegion;
-uniform vec4 uW1; // overcast, clouds, cloudDark, fog
+uniform float uCloudsOn, uSunVis;
+uniform vec4 uRegion, uSkyBox;
+uniform vec2 uCloudRes;
+uniform vec4 uW1; // overcast, cover, cloudDark, fog
 uniform vec4 uW2; // blur, haze, streaks, storm
-uniform vec3 uOvercast, uCloudLit, uCloudShade, uFogColor;
+uniform vec4 uSunA, uSunB; // current and previous plate: sun or moon x, y, radius, isMoon
+uniform vec3 uOvercast, uFogColor, uSkyMid, uSkyTop, uSunColor;
 
 float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float noise(vec2 p) {
@@ -253,32 +346,55 @@ vec4 paneEdges(vec2 p, float l, float r, float t, float ts, float b, float bs) {
 }
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 
-vec3 outside(sampler2D view, vec2 uv, vec2 p, float sky, float depth, float drop) {
+// The clear sky behind the clouds: the photographed horizon glow (rows 96-99
+// of the room texture, per column) fading up into the phase's sky colours.
+vec3 skyBase(vec2 p) {
+  float bx = clamp((p.x - uSkyBox.x) / uSkyBox.z, 0.0, 1.0);
+  vec3 hz = mix(texture2D(uRoom, vec2(bx, 0.99)).rgb, texture2D(uRoom, vec2(bx, 0.97)).rgb, uMix);
+  float h = clamp((uHorizon - p.y) / (uHorizon - 12.0), 0.0, 1.0);
+  vec3 c = mix(hz, uSkyMid, smoothstep(0.03, 0.5, h));
+  c = mix(c, uSkyTop, smoothstep(0.35, 1.05, h));
+  // A few faint stars on clear nights (light pollution hides the rest).
+  if (uTwinkle > 0.0) {
+    vec2 cell = floor(p / 3.0);
+    vec2 at = cell * 3.0 + 0.5 + 2.0 * vec2(hash(cell + 5.0), hash(cell + 9.0));
+    float star = step(0.993, hash(cell + 17.0)) * exp(-dot(p - at, p - at) * 1.6);
+    float tw = 0.75 + 0.25 * sin(uTime * (1.3 + 2.0 * hash(cell)) + hash(cell + 1.0) * 6.28);
+    c += vec3(0.78, 0.84, 1.0) * star * tw * 0.42 * uTwinkle * smoothstep(0.25, 0.7, h);
+  }
+  return c;
+}
+// The sun, or the moon at night, with its glow (s = x, y, radius, isMoon).
+vec3 orb(vec2 p, vec4 s, float vis) {
+  if (vis <= 0.0) return vec3(0.0);
+  float d = length(p - s.xy);
+  if (s.w > 0.5) {
+    vec2 m = (p - s.xy) / s.z;
+    float disc = smoothstep(1.0 + 1.1 / s.z, 1.0 - 1.1 / s.z, length(m));
+    float maria = noise(m * 2.6 + 3.7) * 0.65 + noise(m * 6.1 + 1.3) * 0.35;
+    vec3 moon = vec3(0.92, 0.94, 0.99) * (0.9 - 0.24 * smoothstep(0.42, 0.75, maria)) * (1.0 - 0.16 * dot(m, m));
+    vec3 halo = vec3(0.5, 0.6, 0.86) * (exp(-d / (s.z * 1.5)) * 0.2 + exp(-d / (s.z * 6.0)) * 0.07);
+    return (moon * disc + halo) * vis;
+  }
+  float disc = smoothstep(s.z + 1.0, s.z - 1.0, d);
+  vec3 glow = uSunColor * (exp(-d / (s.z * 2.2)) * 0.42 + exp(-d / (s.z * 10.0)) * 0.2);
+  return (vec3(1.0, 0.97, 0.9) * disc * 1.3 + glow) * vis;
+}
+
+vec3 outside(sampler2D view, vec2 uv, vec2 p, float sky, float depth, float drop, vec3 skyCol, float cloudA) {
   vec3 col = texture2D(view, uv).rgb;
   vec3 soft = texture2D(uBlur, uv).rgb;
   // Rain haze softens the distance (never inside a drop, which focuses sharply).
   col = mix(col, soft, uW2.x * pow(depth, 0.9) * (1.0 - drop));
   float l = lum(col);
-  // Overcast: the sky turns to a lit grey that still remembers where the sun is.
-  vec3 grey = uOvercast * (0.78 + 0.55 * l) * (1.0 - 0.38 * uW2.w);
-  col = mix(col, grey, uW1.x * sky * 0.92);
-  // Drifting clouds, sky only.
-  float cover = uW1.y;
-  float cloudA = 0.0;
-  if (cover > 0.0 && sky > 0.0) {
-    vec2 q = vec2(p.x * 0.0042 + uTime * 0.008, p.y * 0.0105 - uTime * 0.0006);
-    float n = fbm(q + vec2(0.0, fbm(q * 0.7 + 3.1) * 0.6));
-    float edge = 1.0 - cover;
-    cloudA = smoothstep(edge * 0.9, edge * 0.9 + 0.32, n) * sky;
-    // Lit tops and darker bellies: the shade follows the density below.
-    float body = fbm(q * 1.9 + 5.3);
-    float below = fbm(q + vec2(0.0, 0.05));
-    float shade = clamp(uW1.z + (0.52 - body) * 1.3 + (below - n) * 2.5, 0.0, 1.0);
-    vec3 cloud = mix(uCloudLit, uCloudShade, shade) * (1.0 - 0.4 * uW2.w);
-    cloud *= 0.82 + 0.36 * l;
-    col = mix(col, cloud, cloudA * 0.88);
+  if (uCloudsOn > 0.5) {
+    // The rendered sky and its drifting clouds replace the photographed sky.
+    col = mix(col, skyCol, sky);
+  } else {
+    vec3 grey = uOvercast * (0.78 + 0.55 * l) * (1.0 - 0.38 * uW2.w);
+    col = mix(col, grey, uW1.x * sky * 0.92);
   }
-  // Distant lightning: a short glow behind the clouds, sky only.
+  // Distant lightning: a short glow behind and inside the clouds, sky only.
   if (uFlash > 0.0) {
     float spread = exp(-pow((p.x - uFlashX) / 190.0, 2.0));
     col += uFlash * sky * (0.35 + 0.65 * cloudA) * (0.45 + 0.55 * spread) * vec3(0.12, 0.13, 0.16);
@@ -296,6 +412,8 @@ vec3 outside(sampler2D view, vec2 uv, vec2 p, float sky, float depth, float drop
   }
   // Fog grows with distance, so far hills go first.
   float fogK = 1.0 - exp(-3.2 * pow(depth, 1.5));
+  // Dark rain clouds still show through the wet haze; fog itself stays milky.
+  fogK *= 1.0 - 0.6 * sky * cloudA * smoothstep(0.2, 0.6, uW1.z);
   col = mix(col, uFogColor * (0.92 + 0.16 * l), uW1.w * fogK / 0.96);
   // Rain falling between the window and the city.
   if (uW2.z > 0.0) {
@@ -331,12 +449,29 @@ void main() {
   vec2 bend = -n * (16.0 + 18.0 * d.b) / uRegion.zw;
   vec2 uvR = clamp(vUv + bend, 0.0, 1.0);
 
+  // Sky and clouds (rendered at reduced resolution by the cloud pass).
+  vec3 skyCol = vec3(0.0);
+  float cloudA = 0.0;
+  if (uCloudsOn > 0.5) {
+    vec2 pR = uRegion.xy + uvR * uRegion.zw;
+    vec3 base = skyBase(pR);
+    base = mix(base, uOvercast * (0.84 + 0.4 * lum(base)) * (1.0 - 0.5 * uW2.w), uW1.x * 0.92);
+    base += (orb(pR, uSunA, uSunVis * uMix) + orb(pR, uSunB, uSunVis * (1.0 - uMix))) * (1.0 - 0.8 * uW1.x);
+    vec2 cu = (pR - uSkyBox.xy) / uSkyBox.zw;
+    // Four taps half a texel apart smooth the upscale of the reduced-size pass.
+    vec2 cuv = vec2(cu.x, 1.0 - cu.y);
+    vec2 ct = 0.5 / uCloudRes;
+    vec4 cl = (texture2D(uClouds, cuv + vec2(-ct.x, -ct.y)) + texture2D(uClouds, cuv + vec2(ct.x, -ct.y))
+      + texture2D(uClouds, cuv + vec2(-ct.x, ct.y)) + texture2D(uClouds, cuv + vec2(ct.x, ct.y))) * 0.25;
+    skyCol = base * (1.0 - cl.a) + cl.rgb;
+    cloudA = cl.a;
+  }
   float skyNow = texture2D(uSky, uvR).r;
   float depthNow = max(skyNow, pow(depthLand, 2.0));
-  vec3 col = outside(uView, uvR, p, skyNow, depthNow, drop);
+  vec3 col = outside(uView, uvR, p, skyNow, depthNow, drop, skyCol, cloudA);
   if (uMix < 1.0) {
     float skyPrev = texture2D(uSky, uvR).g;
-    col = mix(outside(uPrev, uvR, p, skyPrev, max(skyPrev, pow(depthLand, 2.0)), drop), col, uMix);
+    col = mix(outside(uPrev, uvR, p, skyPrev, max(skyPrev, pow(depthLand, 2.0)), drop, skyCol, cloudA), col, uMix);
   }
 
   // A film of condensation dulls the glass a little in wet weather.
@@ -355,7 +490,7 @@ void main() {
 
   // Reflection of the room: a blurred, mirrored room, and the lamp mirrored
   // just behind itself. Screen blend, stronger when it is dark outside.
-  vec3 room = texture2D(uRoom, vUv).rgb;
+  vec3 room = texture2D(uRoom, vec2(vUv.x, vUv.y * 0.955)).rgb;
   vec2 centre = vec2(887.0, 443.0);
   // The lamp stands a hand's width in front of the glass; its mirror image is
   // that much farther away, so it appears smaller, toward the view's centre.
@@ -407,12 +542,153 @@ void main() {
   gl_FragColor = vec4(col * glass + add * (1.0 - glass), glass + shadow * (1.0 - glass));
 }`;
 
+// The clouds, rendered premultiplied at reduced resolution into a texture the
+// window pass samples only over the photographed sky (behind hills, city,
+// frame and lamp). Three fbm layers on a bounded sky dome, so clouds shrink,
+// flatten and slow toward the horizon and the far layers drift slowest:
+// high cirrus, the main cumulus layer and low scud under rain clouds. The
+// main layer is self-shadowed by a short march toward the sun (or moon), gets
+// a silver lining where it is thin near the light, and is lit from below by
+// the horizon glow (warm at sunrise and dusk, city light at night).
+const CLOUD_FRAG = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 vUv;
+uniform sampler2D uRoom;
+uniform vec4 uBox, uSkyBox;
+uniform float uEye, uTime, uSteps;
+uniform vec2 uWind;
+uniform vec4 uC1; // cover, dark, sunVis, haze
+uniform vec4 uC2; // cirrus, scud, low, thickness
+uniform vec4 uSun; // plate x, y of the light
+uniform vec3 uLight; // direction to the light (y = its elevation)
+uniform vec3 uSunColor, uAmbTop, uAmbLow, uHazeColor;
+const float F = 520.0;
+const float CX = 1480.0;
+const mat2 ROT = mat2(1.6, 1.2, -1.2, 1.6);
+
+float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), u.x), u.y);
+}
+float fbm(vec2 p, int oct) {
+  float v = 0.0, a = 0.5, n = 0.0;
+  for (int i = 0; i < 5; i++) {
+    if (i >= oct) break;
+    v += a * noise(p);
+    n += a;
+    p = ROT * p + vec2(17.1, 9.2);
+    a *= 0.5;
+  }
+  return v / n;
+}
+// Sky-dome coordinates of plate point p for a layer at height h: lateral
+// position and distance, bounded so the horizon never pinches to a line.
+vec2 dome(vec2 p, float h) {
+  float e = max(uEye - p.y, 0.0) / F;
+  float z = h / (e + 0.11 * h);
+  return vec2((p.x - CX) / F * z, z);
+}
+// The main layer's density at p: a warped shape eroded by puffy detail.
+float cumulus(vec2 p, float h, bool detail) {
+  vec2 w = dome(p, h);
+  vec2 q = vec2(w.x * 1.5, w.y * 0.75) + uWind;
+  vec2 warp = vec2(noise(q * 0.6 + vec2(uTime * 0.004, 3.1)), noise(q * 0.6 + vec2(8.3, -uTime * 0.003)));
+  float n = fbm(q + (warp - 0.5) * 0.8, detail ? 5 : 3);
+  float d = (n - mix(0.6, 0.27, uC1.x)) / 0.17;
+  if (detail && d > -0.3 && d < 1.0) {
+    vec2 r = q * 3.3 + vec2(uTime * 0.006, 0.0);
+    float b = abs(noise(r) * 2.0 - 1.0) * 0.65 + abs(noise(ROT * r * 2.0) * 2.0 - 1.0) * 0.35;
+    d -= b * 0.55 * (1.0 - clamp(d, 0.0, 1.0));
+  }
+  return d;
+}
+
+void main() {
+  vec2 p = uBox.xy + vUv * uBox.zw;
+  float e = (uEye - p.y) / F;
+  if (e <= 0.0) { gl_FragColor = vec4(0.0); return; }
+  // Cloud bases fade softly into the haze just above the ridge.
+  float far = 1.0 - smoothstep(0.015, 0.16, e);
+  vec3 hz = texture2D(uRoom, vec2(clamp((p.x - uSkyBox.x) / uSkyBox.z, 0.0, 1.0), 0.97)).rgb;
+  vec3 haze = mix(hz, uHazeColor, 0.3 + 0.55 * uC1.w) * (1.0 - 0.45 * uC1.y);
+  vec2 toSun = uSun.xy - p;
+  float sd = length(toSun);
+  vec2 dir = toSun / max(sd, 1.0);
+  float near = exp(-sd / 55.0) + 0.5 * exp(-sd / 180.0);
+  vec3 sunLight = uSunColor * uC1.z * (1.0 - 0.8 * uC1.y);
+  float darkAmb = 1.0 - 0.55 * uC1.y;
+  vec4 acc = vec4(0.0);
+
+  // High cirrus, the farthest layer.
+  if (uC2.x > 0.0) {
+    vec2 w = dome(p, 2.4);
+    vec2 q = vec2(w.x * 0.35, w.y * 0.9) + uWind * vec2(0.3, 0.0) + vec2(31.0, 7.0);
+    float n = fbm(q + noise(q * 0.4) * 0.7, 4);
+    float a = smoothstep(0.54, 0.86, n) * uC2.x * 0.42 * (1.0 - far);
+    vec3 c = sunLight * (0.55 + 1.4 * near) + uAmbTop * 0.8 * darkAmb;
+    acc = vec4(mix(c, haze, far * 0.6) * a, a);
+  }
+
+  // The main layer, lower when it rains (bigger, closer clouds).
+  float h = mix(1.0, 0.62, uC2.z);
+  float d = cumulus(p, h, true);
+  if (d > 0.0) {
+    // Feature size shrinks toward the horizon; the light march scales with it.
+    float px = clamp(e * 55.0, 1.5, 22.0);
+    float shade = 0.0;
+    float s = px;
+    for (int k = 0; k < 4; k++) {
+      if (float(k) >= uSteps) break;
+      shade += max(cumulus(p + dir * s, h, false), 0.0);
+      s *= 1.9;
+    }
+    shade /= max(uSteps, 1.0);
+    // Light from above or below: compare with the cloud just under this point.
+    float under = max(cumulus(p + vec2(0.0, px * 1.3), h, false), 0.0);
+    float body = clamp(d, 0.0, 2.5);
+    float edge = 1.0 - smoothstep(0.0, 0.6, body);
+    float base = clamp(0.5 + (body - under) * 1.2, 0.0, 1.0);
+    float lit = exp(-shade * 2.2 * (0.6 + 0.4 * uC2.w));
+    // The sun under the deck (sunrise, dusk) lights the bases, high sun the tops.
+    float fromBelow = clamp(-uLight.y * 12.0, 0.0, 1.0);
+    float face = mix(1.0 - base * 0.55, 0.45 + base * 0.75, fromBelow);
+    vec3 c = sunLight * (lit * face * (0.55 + 0.45 * (1.0 - exp(-body * 3.0))) + near * edge * 2.4);
+    c += mix(uAmbTop, uAmbLow, base) * darkAmb * (1.0 - 0.38 * smoothstep(0.3, 1.6, body));
+    // Heavy weather: the thickest parts of the deck are darkest.
+    c *= 1.0 - uC1.y * (0.2 + 0.5 * smoothstep(0.4, 2.0, body));
+    c = mix(c, haze * (0.85 + 0.25 * uC1.z), clamp(far * 0.85 + uC1.w * 0.5, 0.0, 1.0));
+    float a = smoothstep(0.0, 0.5, d) * (1.0 - far * 0.75) * (1.0 - uC1.w * 0.3);
+    acc = vec4(c * a, a) + acc * (1.0 - a);
+  }
+
+  // Low scud under rain clouds: the nearest layer, so it moves fastest.
+  if (uC2.y > 0.0) {
+    vec2 w = dome(p, 0.42);
+    vec2 q = vec2(w.x * 1.3, w.y * 0.8) + uWind * 1.8 + vec2(3.0, 11.0);
+    float n = fbm(q + noise(q * 0.8 + uTime * 0.01) * 0.8, 4);
+    float a = smoothstep(0.52, 0.8, n) * uC2.y * 0.65 * (1.0 - far);
+    vec3 c = mix(uAmbTop, uAmbLow, 0.6) * (0.7 - 0.35 * uC1.y) + sunLight * 0.12;
+    acc = vec4(mix(c, haze, far * 0.7) * a, a) + acc * (1.0 - a);
+  }
+  gl_FragColor = acc;
+}`;
+
+type Program = { program: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
 type Gl = {
   gl: WebGLRenderingContext;
   u: Record<string, WebGLUniformLocation | null>;
+  main: WebGLProgram;
   tex: Record<"view" | "prev" | "blur" | "mask" | "sky" | "drops" | "room", WebGLTexture>;
+  /** Null when the cloud shader is unavailable: the photographed sky stays. */
+  clouds: (Program & { texture: WebGLTexture; fbo: WebGLFramebuffer }) | null;
 };
 const TEXTURE_UNITS = ["view", "prev", "blur", "mask", "sky", "drops", "room"] as const;
+const CLOUD_UNIT = 7;
 const UNIFORMS = [
   "uMix",
   "uTime",
@@ -425,13 +701,36 @@ const UNIFORMS = [
   "uTwinkle",
   "uSunX",
   "uDropsOn",
+  "uCloudsOn",
+  "uSunVis",
   "uRegion",
+  "uSkyBox",
+  "uCloudRes",
   "uW1",
   "uW2",
+  "uSunA",
+  "uSunB",
   "uOvercast",
-  "uCloudLit",
-  "uCloudShade",
   "uFogColor",
+  "uSkyMid",
+  "uSkyTop",
+  "uSunColor",
+];
+const CLOUD_UNIFORMS = [
+  "uBox",
+  "uSkyBox",
+  "uEye",
+  "uTime",
+  "uSteps",
+  "uLight",
+  "uWind",
+  "uC1",
+  "uC2",
+  "uSun",
+  "uSunColor",
+  "uAmbTop",
+  "uAmbLow",
+  "uHazeColor",
 ];
 
 const glCache = new WeakMap<HTMLCanvasElement, Gl>();
@@ -441,6 +740,28 @@ function createGl(canvas: HTMLCanvasElement): Gl | null {
   const made = buildGl(canvas);
   if (made) glCache.set(canvas, made);
   return made;
+}
+
+function linkProgram(gl: WebGLRenderingContext, fragment: string, what: string) {
+  const shader = (type: number, source: string) => {
+    const s = gl.createShader(type);
+    if (!s) return null;
+    gl.shaderSource(s, source);
+    gl.compileShader(s);
+    if (gl.getShaderParameter(s, gl.COMPILE_STATUS)) return s;
+    console.warn(what, gl.getShaderInfoLog(s));
+    return null;
+  };
+  const vs = shader(gl.VERTEX_SHADER, VERT);
+  const fs = shader(gl.FRAGMENT_SHADER, fragment);
+  const program = gl.createProgram();
+  if (!vs || !fs || !program) return null;
+  gl.attachShader(program, vs);
+  gl.attachShader(program, fs);
+  // Both programs draw the same quad from attribute 0.
+  gl.bindAttribLocation(program, 0, "aPos");
+  gl.linkProgram(program);
+  return gl.getProgramParameter(program, gl.LINK_STATUS) ? program : null;
 }
 
 function buildGl(canvas: HTMLCanvasElement): Gl | null {
@@ -454,33 +775,18 @@ function buildGl(canvas: HTMLCanvasElement): Gl | null {
     powerPreference: "low-power",
   });
   if (!gl) return null;
-  const shader = (type: number, source: string) => {
-    const s = gl.createShader(type);
-    if (!s) return null;
-    gl.shaderSource(s, source);
-    gl.compileShader(s);
-    if (gl.getShaderParameter(s, gl.COMPILE_STATUS)) return s;
-    console.warn(
-      "Window shader unavailable; showing the photographed view.",
-      gl.getShaderInfoLog(s),
-    );
-    return null;
-  };
-  const vs = shader(gl.VERTEX_SHADER, VERT);
-  const fs = shader(gl.FRAGMENT_SHADER, FRAG);
-  const program = gl.createProgram();
-  if (!vs || !fs || !program) return null;
-  gl.attachShader(program, vs);
-  gl.attachShader(program, fs);
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+  const program = linkProgram(
+    gl,
+    FRAG,
+    "Window shader unavailable; showing the photographed view.",
+  );
+  if (!program) return null;
   gl.useProgram(program);
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-  const position = gl.getAttribLocation(program, "aPos");
-  gl.enableVertexAttribArray(position);
-  gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
   const u = Object.fromEntries(
@@ -488,10 +794,9 @@ function buildGl(canvas: HTMLCanvasElement): Gl | null {
   );
   const tex = {} as Gl["tex"];
   const samplers = ["uView", "uPrev", "uBlur", "uMask", "uSky", "uDrops", "uRoom"];
-  for (let i = 0; i < TEXTURE_UNITS.length; i++) {
+  const blank = () => {
     const t = gl.createTexture();
     if (!t) return null;
-    gl.activeTexture(gl.TEXTURE0 + i);
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -508,12 +813,42 @@ function buildGl(canvas: HTMLCanvasElement): Gl | null {
       gl.UNSIGNED_BYTE,
       new Uint8Array([0, 0, 0, 0]),
     );
+    return t;
+  };
+  for (let i = 0; i < TEXTURE_UNITS.length; i++) {
+    gl.activeTexture(gl.TEXTURE0 + i);
+    const t = blank();
+    if (!t) return null;
     gl.uniform1i(gl.getUniformLocation(program, samplers[i]), i);
     tex[TEXTURE_UNITS[i]] = t;
   }
+  gl.uniform1i(gl.getUniformLocation(program, "uClouds"), CLOUD_UNIT);
+  // The cloud pass renders into a texture; without it the photographed sky stays.
+  let clouds: Gl["clouds"] = null;
+  const cloudProgram = linkProgram(
+    gl,
+    CLOUD_FRAG,
+    "Cloud shader unavailable; keeping the photographed sky.",
+  );
+  gl.activeTexture(gl.TEXTURE0 + CLOUD_UNIT);
+  const cloudTexture = cloudProgram && blank();
+  const fbo = cloudTexture && gl.createFramebuffer();
+  if (cloudProgram && cloudTexture && fbo) {
+    gl.useProgram(cloudProgram);
+    gl.uniform1i(gl.getUniformLocation(cloudProgram, "uRoom"), 6);
+    clouds = {
+      program: cloudProgram,
+      texture: cloudTexture,
+      fbo,
+      u: Object.fromEntries(
+        CLOUD_UNIFORMS.map((name) => [name, gl.getUniformLocation(cloudProgram, name)]),
+      ),
+    };
+    gl.useProgram(program);
+  }
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  return { gl, u, tex };
+  return { gl, u, main: program, tex, clouds };
 }
 
 // --- Plate captures -------------------------------------------------------
@@ -524,6 +859,8 @@ type Capture = {
   view: HTMLCanvasElement;
   blur: HTMLCanvasElement;
   room: HTMLCanvasElement;
+  /** The photographed glow just above the land, per column of the sky box (128 × 1). */
+  band: HTMLCanvasElement;
 };
 
 const canvas2d = (width: number, height: number) => {
@@ -569,7 +906,84 @@ function capturePlate(
     rctx.imageSmoothingQuality = "high";
     rctx.drawImage(tiny, 0, 0, room.width, room.height);
   }
-  return { plate, src, view, blur, room };
+  return { plate, src, view, blur, room, band: horizonBand(plate, view) };
+}
+
+/**
+ * The colour of the sky just above the land, column by column, measured from
+ * the photo (sun glow, haze, city light). The rendered sky starts from it, so
+ * the new sky meets the photographed hills without a seam.
+ */
+function horizonBand(plate: WindowPlate, view: HTMLCanvasElement) {
+  const columns = 128;
+  const band = canvas2d(columns, 1);
+  const vctx = view.getContext("2d");
+  const bctx = band.getContext("2d");
+  if (!vctx || !bctx) return band;
+  const k = view.width / WINDOW_REGION.width;
+  const top = Math.max(0, Math.floor((150 - WINDOW_REGION.y) * k));
+  const bottom = Math.ceil((262 - WINDOW_REGION.y) * k);
+  const pixels = vctx.getImageData(0, top, view.width, bottom - top);
+  const sums: (number[] | null)[] = [];
+  for (let i = 0; i < columns; i++) {
+    const x = WINDOW_SKY_BOX.x + ((i + 0.5) * WINDOW_SKY_BOX.width) / columns;
+    // Only glass: not the jamb, nor the mullion between the panes.
+    if (x < 1276 || (x > 1681 && x < 1746)) {
+      sums.push(null);
+      continue;
+    }
+    const ridge = skylineAt(plate, x);
+    const sum = [0, 0, 0, 0];
+    for (let py = ridge - 15; py <= ridge - 4; py += 1) {
+      for (let dx = -2; dx <= 2; dx++) {
+        const vx = Math.round((x + dx - WINDOW_REGION.x) * k);
+        const vy = Math.round((py - WINDOW_REGION.y) * k) - top;
+        if (vx < 0 || vx >= view.width || vy < 0 || vy >= pixels.height) continue;
+        const at = (vy * view.width + vx) * 4;
+        sum[0] += pixels.data[at];
+        sum[1] += pixels.data[at + 1];
+        sum[2] += pixels.data[at + 2];
+        sum[3]++;
+      }
+    }
+    sums.push(sum[3] ? sum : null);
+  }
+  // Fill the frame columns from their neighbours, then soften across columns.
+  const colour = (i: number) => {
+    for (let r = 0; r < columns; r++) {
+      for (const j of [i - r, i + r]) {
+        const sum = sums[j];
+        if (sum) return [sum[0] / sum[3], sum[1] / sum[3], sum[2] / sum[3]];
+      }
+    }
+    return [128, 128, 128];
+  };
+  const raw = Array.from({ length: columns }, (_, i) => colour(i));
+  const image = bctx.createImageData(columns, 1);
+  for (let i = 0; i < columns; i++) {
+    const mean = [0, 0, 0];
+    let n = 0;
+    for (let j = Math.max(0, i - 3); j <= Math.min(columns - 1, i + 3); j++) {
+      for (let c = 0; c < 3; c++) mean[c] += raw[j][c];
+      n++;
+    }
+    for (let c = 0; c < 3; c++) image.data[i * 4 + c] = Math.round(mean[c] / n);
+    image.data[i * 4 + 3] = 255;
+  }
+  bctx.putImageData(image, 0, 0);
+  return band;
+}
+
+/** The room reflection (rows 0-95) with the current and previous horizon bands below it. */
+function roomAndBands(current: Capture, previous: Capture | null) {
+  const c = canvas2d(112, 100);
+  const ctx = c.getContext("2d");
+  if (!ctx) return current.room;
+  ctx.drawImage(current.room, 0, 0, 112, 96);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(current.band, 0, 96, 112, 2);
+  ctx.drawImage((previous ?? current).band, 0, 98, 112, 2);
+  return c;
 }
 
 function pathFrom(points: readonly number[], scale: number) {
@@ -926,6 +1340,18 @@ export class WindowController {
   private height = 0;
   private texSize = 0;
   private lost = false;
+  /** Cloud pass: texture size, accumulated wind drift and its own slow clock. */
+  private cloudW = 0;
+  private cloudH = 0;
+  private cloudTime = 0;
+  private windX = 3.7;
+  private windZ = 1.9;
+  private cloudFrames = 0;
+  /** The cloud texture is stale and must be re-rendered with the next frame. */
+  private cloudPass = true;
+  /** Live readings (null = none, or a previewed weather): cloud cover 0..100, wind km/h. */
+  private liveCover: number | null = null;
+  private liveWind: number | null = null;
 
   constructor(opts: WindowControllerOptions) {
     this.opts = opts;
@@ -980,6 +1406,36 @@ export class WindowController {
       this.opts.canvas.width = width;
       this.opts.canvas.height = height;
     }
+    // Clouds are soft, so their pass renders at a fraction of the output.
+    const cloudScale = tier === "high" ? 0.62 : tier === "medium" ? 0.5 : 0.34;
+    const cloudW = Math.max(
+      48,
+      Math.round(((width * WINDOW_SKY_BOX.width) / WINDOW_REGION.width) * cloudScale),
+    );
+    const cloudH = Math.max(
+      24,
+      Math.round(((height * WINDOW_SKY_BOX.height) / WINDOW_REGION.height) * cloudScale),
+    );
+    const clouds = this.g?.clouds;
+    if (clouds && (cloudW !== this.cloudW || cloudH !== this.cloudH)) {
+      const { gl } = this.g as Gl;
+      this.cloudW = cloudW;
+      this.cloudH = cloudH;
+      gl.activeTexture(gl.TEXTURE0 + CLOUD_UNIT);
+      gl.bindTexture(gl.TEXTURE_2D, clouds.texture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, cloudW, cloudH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, clouds.fbo);
+      gl.framebufferTexture2D(
+        gl.FRAMEBUFFER,
+        gl.COLOR_ATTACHMENT0,
+        gl.TEXTURE_2D,
+        clouds.texture,
+        0,
+      );
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+        (this.g as Gl).clouds = null;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
     // The drop map runs at about 60% of the output, at most 360 px wide.
     const dropWidth = Math.min(360, Math.max(120, Math.round(width * 0.6)));
     if (!this.drops || this.drops.canvas.width !== dropWidth) {
@@ -992,6 +1448,7 @@ export class WindowController {
       this.dropsLive = false;
     }
     this.dirty = true;
+    this.cloudPass = true;
     this.opts.clock.invalidate();
   }
 
@@ -1067,7 +1524,8 @@ export class WindowController {
       tex.sky,
       buildSky(view.width, view.height, current.plate, previous ? previous.plate : null),
     );
-    put(6, tex.room, current.room);
+    put(6, tex.room, roomAndBands(current, previous ?? null));
+    this.cloudPass = true;
   }
 
   setPlate(plate: WindowPlate) {
@@ -1081,21 +1539,49 @@ export class WindowController {
     const wasWet = WEATHER[this.mode].drops > 0;
     this.mode = mode;
     this.intensity = intensity;
-    const base = WEATHER[mode];
-    const scale =
-      mode === "rain" ? (intensity === "heavy" ? 1.25 : intensity === "light" ? 0.7 : 1) : 1;
-    this.target = {
-      ...base,
-      drops: Math.min(1, base.drops * scale),
-      streaks: base.streaks * scale,
-    };
-    if (!wasWet || base.drops === 0) {
+    this.retarget();
+    if (!wasWet || WEATHER[mode].drops === 0) {
       this.drops?.clear();
       this.dropsLive = false;
     }
     this.staticDrops = false;
     this.dirty = true;
     this.opts.clock.invalidate();
+  }
+
+  /**
+   * Live cloud cover (%) and wind speed (km/h) from the weather API, or null
+   * when there is no fresh reading or a weather is being previewed. Without
+   * them the clouds follow the weather mode alone.
+   */
+  setLive(cover: number | null, wind: number | null) {
+    if (cover === this.liveCover && wind === this.liveWind) return;
+    this.liveCover = cover;
+    this.liveWind = wind;
+    this.retarget();
+    this.dirty = true;
+    this.opts.clock.invalidate();
+  }
+
+  private retarget() {
+    const { mode, intensity } = this;
+    const base = WEATHER[mode];
+    const scale =
+      mode === "rain" ? (intensity === "heavy" ? 1.25 : intensity === "light" ? 0.7 : 1) : 1;
+    let { cover, wind } = base;
+    // A measured cloud cover refines the fair-weather modes (rain is always overcast).
+    if (this.liveCover !== null && ["clear", "partly", "cloudy", "humid"].includes(mode))
+      cover = cover * 0.4 + (0.1 + 0.86 * Math.min(1, Math.max(0, this.liveCover / 100))) * 0.6;
+    // About 12 km/h is the base drift; calm air still moves the clouds a little.
+    if (this.liveWind !== null)
+      wind = Math.min(3.2, Math.max(mode === "storm" ? 1.6 : 0.3, 0.3 + this.liveWind / 12));
+    this.target = {
+      ...base,
+      cover,
+      wind,
+      drops: Math.min(1, base.drops * scale),
+      streaks: base.streaks * scale,
+    };
   }
 
   setMotion(motion: boolean) {
@@ -1143,12 +1629,7 @@ export class WindowController {
     }
     const phase = PHASES[this.shownPlate];
     const twinkle = phase.twinkle * (1 - weather.fog * 0.8);
-    const moving =
-      weather.clouds > 0 ||
-      weather.drops > 0 ||
-      weather.streaks > 0 ||
-      weather.storm > 0 ||
-      twinkle > 0;
+    const moving = weather.drops > 0 || weather.streaks > 0 || weather.storm > 0 || twinkle > 0;
     if (animated && moving) {
       this.frameCount++;
       // Clouds and the city shimmer are slow; without water they render at half rate.
@@ -1164,6 +1645,22 @@ export class WindowController {
       }
       this.lightning(info.dt, weather.storm);
     } else if (this.flash) this.flash = 0;
+    // The clouds drift with the wind on every tier while motion is allowed; the
+    // pass re-renders at 30 Hz (10 Hz on Low), which is smooth at their speed.
+    let cloudPass = changing || !animated;
+    const cloudy = weather.cover > 0 || weather.cirrus > 0 || weather.scud > 0;
+    if (this.g?.clouds && cloudy && info.dt > 0 && this.motion) {
+      this.cloudTime = (this.cloudTime + info.dt) % 100000;
+      const drift = weather.wind * 0.012 * info.dt;
+      this.windX = (this.windX - drift) % 4096;
+      this.windZ = (this.windZ + drift * 0.3) % 4096;
+      this.cloudFrames++;
+      if (this.cloudFrames % (info.tier === "low" ? 3 : 2) === 0) {
+        this.dirty = true;
+        cloudPass = true;
+      }
+    }
+    this.cloudPass = cloudPass || this.cloudPass;
     if (changing) this.dirty = true;
     // Low tier and reduced motion get a settled field; a pause keeps the live drops.
     const settle = !this.motion || info.tier === "low" || !this.dropsLive;
@@ -1206,6 +1703,58 @@ export class WindowController {
     }
     const { gl, u, tex } = g;
     const w = this.weather;
+    const plate = this.shownPlate ?? "day";
+    const mixT = this.prevPlate ? easeCss(this.mix) : 1;
+    // During a phase cross-fade the sky and cloud light blend between plates.
+    const before = PHASES[this.prevPlate ?? plate];
+    const blend = (key: "skyMid" | "skyTop" | "sunColor" | "ambientTop" | "ambientLow" | "fog") =>
+      phase[key].map((v, i) => before[key][i] + (v - before[key][i]) * mixT);
+    const sunA = WINDOW_SUN[plate];
+    const sunB = WINDOW_SUN[this.prevPlate ?? plate];
+    const horizon =
+      WINDOW_HORIZON[this.prevPlate ?? plate] +
+      (WINDOW_HORIZON[plate] - WINDOW_HORIZON[this.prevPlate ?? plate]) * mixT;
+    const clouds = g.clouds;
+    if (clouds && this.cloudPass && this.cloudW) {
+      this.cloudPass = false;
+      const c = clouds.u;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, clouds.fbo);
+      gl.viewport(0, 0, this.cloudW, this.cloudH);
+      gl.useProgram(clouds.program);
+      gl.disable(gl.BLEND);
+      const { x, y, width, height } = WINDOW_SKY_BOX;
+      gl.uniform4f(c.uBox, x, y, width, height);
+      gl.uniform4f(c.uSkyBox, x, y, width, height);
+      // Eye level sits a little under the ridge, so the deck never pinches to a line.
+      gl.uniform1f(c.uEye, horizon + 16);
+      gl.uniform1f(c.uTime, this.cloudTime);
+      const low = this.opts.clock.tier === "low";
+      gl.uniform1f(c.uSteps, low ? 2 : this.opts.clock.tier === "high" ? 4 : 3);
+      gl.uniform2f(c.uWind, this.windX, this.windZ);
+      gl.uniform4f(c.uC1, w.cover, w.cloudDark, w.sunVis, Math.min(1, w.fog + w.haze * 2));
+      gl.uniform4f(c.uC2, w.cirrus, w.scud, w.low, w.thick);
+      const lx = (sunB.x + (sunA.x - sunB.x) * mixT - 1480) / 520;
+      const ly = before.lightElevation + (phase.lightElevation - before.lightElevation) * mixT;
+      const ll = Math.hypot(lx, ly, 1);
+      gl.uniform3f(c.uLight, lx / ll, ly / ll, 1 / ll);
+      gl.uniform4f(
+        c.uSun,
+        sunB.x + (sunA.x - sunB.x) * mixT,
+        sunB.y + (sunA.y - sunB.y) * mixT,
+        0,
+        0,
+      );
+      gl.uniform3fv(c.uSunColor, blend("sunColor"));
+      gl.uniform3fv(c.uAmbTop, blend("ambientTop"));
+      gl.uniform3fv(c.uAmbLow, blend("ambientLow"));
+      gl.uniform3fv(c.uHazeColor, blend("fog"));
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.useProgram(g.main);
+      gl.enable(gl.BLEND);
+    }
+    gl.activeTexture(gl.TEXTURE0 + CLOUD_UNIT);
+    gl.bindTexture(gl.TEXTURE_2D, clouds ? clouds.texture : null);
     gl.viewport(0, 0, this.width, this.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -1215,8 +1764,7 @@ export class WindowController {
       gl.bindTexture(gl.TEXTURE_2D, tex.drops);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.drops.canvas);
     }
-    const plate = this.shownPlate ?? "day";
-    gl.uniform1f(u.uMix, this.prevPlate ? easeCss(this.mix) : 1);
+    gl.uniform1f(u.uMix, mixT);
     gl.uniform1f(u.uTime, this.time);
     gl.uniform1f(u.uFlash, this.flash);
     gl.uniform1f(u.uFlashX, this.flashX);
@@ -1227,6 +1775,21 @@ export class WindowController {
     gl.uniform1f(u.uTwinkle, twinkle);
     gl.uniform1f(u.uSunX, phase.sunX);
     gl.uniform1f(u.uDropsOn, wet ? 1 : 0);
+    gl.uniform1f(u.uCloudsOn, clouds && this.cloudW ? 1 : 0);
+    gl.uniform1f(u.uSunVis, w.sunVis);
+    gl.uniform2f(u.uCloudRes, Math.max(1, this.cloudW), Math.max(1, this.cloudH));
+    gl.uniform4f(
+      u.uSkyBox,
+      WINDOW_SKY_BOX.x,
+      WINDOW_SKY_BOX.y,
+      WINDOW_SKY_BOX.width,
+      WINDOW_SKY_BOX.height,
+    );
+    gl.uniform4f(u.uSunA, sunA.x, sunA.y, sunA.r, sunA.moon ? 1 : 0);
+    gl.uniform4f(u.uSunB, sunB.x, sunB.y, sunB.r, sunB.moon ? 1 : 0);
+    gl.uniform3fv(u.uSkyMid, blend("skyMid"));
+    gl.uniform3fv(u.uSkyTop, blend("skyTop"));
+    gl.uniform3fv(u.uSunColor, blend("sunColor"));
     gl.uniform4f(
       u.uRegion,
       WINDOW_REGION.x,
@@ -1234,11 +1797,9 @@ export class WindowController {
       WINDOW_REGION.width,
       WINDOW_REGION.height,
     );
-    gl.uniform4f(u.uW1, w.overcast, w.clouds, w.cloudDark, w.fog);
+    gl.uniform4f(u.uW1, w.overcast, w.cover, w.cloudDark, w.fog);
     gl.uniform4f(u.uW2, w.blur, w.haze, w.streaks, w.storm);
     gl.uniform3fv(u.uOvercast, phase.overcast);
-    gl.uniform3fv(u.uCloudLit, phase.cloudLit);
-    gl.uniform3fv(u.uCloudShade, phase.cloudShade);
     gl.uniform3fv(u.uFogColor, phase.fog);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     this.publish();

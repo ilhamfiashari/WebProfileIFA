@@ -47,7 +47,9 @@ import { onStudioEvent } from "./studio-events";
  * is placed on the curve's end, so it can never come off the arm; the sleeve
  * thins as it stretches, keeping roughly its volume.
  */
-export const PROFESSOR = { x: -0.665, z: -1.74, yaw: 0.34, height: 0.145, scale: 1.22 } as const;
+export const PROFESSOR = { x: -0.68, z: -1.7, yaw: 0.34, height: 0.145, scale: 1.83 } as const;
+/** The long stretch keeps about the reach it had at the earlier 1.22 scale, inside the desk canvas. */
+const REACH = 1.22 / PROFESSOR.scale;
 
 const M = {
   base: { albedo: [0.018, 0.018, 0.02], metal: 0.15, rough: 0.36, coat: 0.6 },
@@ -306,7 +308,7 @@ export class Professor {
     const g = this.group;
     g.position.set(PROFESSOR.x, 0, PROFESSOR.z);
     g.rotation.y = PROFESSOR.yaw;
-    // Modelled 14.5 cm tall; shown at about 17.7 cm, as tall as the book stack.
+    // Modelled 14.5 cm tall; shown at about 26.5 cm, taller than the book stack (as in the target).
     g.scale.setScalar(PROFESSOR.scale);
     g.add(new Mesh(buildBody(), this.material));
     this.torso.position.y = HIPS;
@@ -506,7 +508,11 @@ export class Professor {
       s.set(0.036 + 0.007 * Math.sin(t * 14), SHOULDER_Y + 0.016, 0.018);
     } else if (g.kind === "stretch" && side === -1) {
       // The long elastic reach up and out over the books, waving at the far end.
-      s.set(-0.105 + 0.018 * Math.sin(t * 11), SHOULDER_Y + 0.07 + 0.01 * Math.cos(t * 11), 0.03);
+      s.set(
+        (-0.105 + 0.018 * Math.sin(t * 11)) * REACH * 0.8,
+        SHOULDER_Y + (0.07 + 0.01 * Math.cos(t * 11)) * REACH,
+        0.03 * REACH,
+      );
       arc.set(0, 0.55, 0.25).multiplyScalar(e);
     } else if (g.kind === "point" && side === 1) {
       // Point at the CRT: the arm arcs up over the router.
@@ -603,7 +609,8 @@ export class Professor {
       .addScaledVector(out, -len * 0.3)
       .addScaledVector(arc, len * 0.2)
       .addScaledVector(arm.vel, -0.018);
-    const thin = clamp(Math.sqrt(REST_ARM / len), 0.74, 1.04);
+    // It thins as it stretches, but never below 90 % (at full stretch it must still read as an arm).
+    const thin = clamp(Math.sqrt(REST_ARM / len), 0.9, 1.04);
     const pos = arm.geo.getAttribute("position") as BufferAttribute;
     const nor = arm.geo.getAttribute("normal") as BufferAttribute;
     const P = pos.array as Float32Array;
@@ -624,7 +631,7 @@ export class Professor {
       } else normal.addScaledVector(T, -normal.dot(T)).normalize();
       binormal.crossVectors(T, normal);
       // A gentle elbow bulge at rest; thinner as the arm stretches.
-      const r = (0.0048 - 0.0009 * t) * thin * (1 + 0.06 * Math.sin(t * Math.PI));
+      const r = (0.0052 - 0.0009 * t) * thin * (1 + 0.06 * Math.sin(t * Math.PI));
       for (let j = 0; j <= RADIAL; j++) {
         const a = (j / RADIAL) * Math.PI * 2;
         const ca = Math.cos(a);

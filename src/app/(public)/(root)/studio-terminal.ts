@@ -412,7 +412,8 @@ function freshState(copy: StudioCopy, id: StudioChannelId): ChannelState {
     cmd: "",
     queue: [],
     timer: 420,
-    status: channel.statusIdle,
+    // Before the first reading (e.g. the network RTT), show a dash, not the template.
+    status: channel.statusIdle.replace(/\{\w+\}/g, "—"),
   };
 }
 

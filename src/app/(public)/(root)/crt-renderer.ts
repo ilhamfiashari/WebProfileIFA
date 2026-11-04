@@ -23,7 +23,17 @@ export type CrtTone = "green" | "amber";
 /** Logical drawing space of the glass (397 × 264 plate px, aspect 1.504). */
 const W = 420;
 const H = 280;
-const MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace";
+// System monospace faces only (no font download): SF Mono, Menlo, Cascadia or
+// Consolas, then the common Linux and Android faces.
+const MONO =
+  "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, 'Cascadia Mono', Consolas, 'Roboto Mono', 'DejaVu Sans Mono', 'Liberation Mono', 'Noto Sans Mono', monospace";
+/**
+ * The terminal is drawn at twice the tube's device resolution, so the barrel
+ * mapping samples it at a 2:1 reduction (a box filter) instead of bilinear at
+ * fractional offsets, which is what used to soften every stroke.
+ */
+const SUPERSAMPLE = 2;
+const MAX_TEXTURE = 2048;
 
 /** Studio plate size (all four phase plates share one geometry). */
 export const PLATE = { width: 1774, height: 887 };
@@ -198,7 +208,10 @@ class Compositor {
       const channel = (t: number) => Math.round(255 * Math.min(1, level * t + core * (1 - t)));
       return `rgb(${channel(tr)} ${channel(tg)} ${channel(tb)})`;
     };
-    ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+    const sy = canvas.height / H;
+    // Baselines on whole texture pixels keep horizontal strokes from straddling rows.
+    const snap = (y: number) => Math.round(y * sy) / sy;
+    ctx.setTransform(canvas.width / W, 0, 0, sy, 0, 0);
     ctx.fillStyle = options.mono ? "#000" : "#030806";
     ctx.fillRect(0, 0, W, H);
     ctx.textBaseline = "alphabetic";
@@ -215,9 +228,9 @@ class Compositor {
     ctx.letterSpacing = `${L.headerSize * 0.09}px`;
     ctx.fillStyle = paint(0.95);
     ctx.textAlign = "left";
-    ctx.fillText(meta.lab, 29 + L.headerSize * 0.7, L.header);
+    ctx.fillText(meta.lab, 29 + L.headerSize * 0.7, snap(L.header));
     ctx.textAlign = "right";
-    ctx.fillText(`CH / ${meta.number}`, 396, L.header);
+    ctx.fillText(`CH / ${meta.number}`, 396, snap(L.header));
 
     // Title row: icon, channel name, on-air tag.
     const iconSize = L.titleSize * 0.95;
@@ -239,13 +252,13 @@ class Compositor {
     while (title.length > 4 && ctx.measureText(title).width > 396 - 32 - iconSize - onAirWidth)
       title = title.slice(0, -2);
     if (title !== meta.title) title = `${title.trimEnd()}…`;
-    ctx.fillText(title, 30 + iconSize, L.titleY);
+    ctx.fillText(title, 30 + iconSize, snap(L.titleY));
     if (!options.compact) {
       ctx.font = `700 10px ${this.sans}`;
       ctx.letterSpacing = "0.8px";
       ctx.textAlign = "right";
       ctx.fillStyle = paint(0.66);
-      ctx.fillText(meta.onAir, 396, L.titleY - 1);
+      ctx.fillText(meta.onAir, 396, snap(L.titleY - 1));
     }
 
     // Terminal box.
@@ -286,7 +299,7 @@ class Compositor {
     rows.forEach((row, index) => {
       ctx.fillStyle = paint(intensity[row.kind]);
       ctx.font = `${row.kind === "cmd" || row.kind === "warn" ? 600 : 500} ${L.mono}px ${MONO}`;
-      ctx.fillText(row.text, textX, L.rowY + index * L.rowH);
+      ctx.fillText(row.text, textX, snap(L.rowY + index * L.rowH));
     });
     if (view.live !== null && options.cursor) {
       const last = rows[rows.length - 1];
@@ -295,7 +308,7 @@ class Compositor {
       ctx.fillStyle = paint(0.95);
       ctx.fillRect(
         Math.min(x, bx + bw - 10),
-        L.rowY + index * L.rowH - L.mono * 0.78,
+        snap(L.rowY + index * L.rowH) - L.mono * 0.78,
         charWidth * 0.62,
         L.mono * 0.92,
       );
@@ -307,14 +320,14 @@ class Compositor {
       ctx.fillRect(bx + 8, L.statusY - 17, bw - 16, 1);
       ctx.font = `600 ${L.statusSize}px ${MONO}`;
       ctx.fillStyle = paint(0.64);
-      ctx.fillText(view.status, textX, L.statusY);
+      ctx.fillText(view.status, textX, snap(L.statusY));
     }
 
     // Footer: caption and signal bars.
     ctx.font = `700 ${L.footerSize}px ${this.sans}`;
     ctx.letterSpacing = `${L.footerSize * 0.11}px`;
     ctx.fillStyle = paint(0.86);
-    ctx.fillText(meta.caption, 26, L.footerY);
+    ctx.fillText(meta.caption, 26, snap(L.footerY));
     ctx.letterSpacing = "0px";
     for (let i = 0; i < 4; i++) {
       const h = L.footerSize * (0.35 + i * 0.22);
@@ -328,10 +341,14 @@ const VERT = `attribute vec2 aPos;
 varying vec2 vUv;
 void main() { vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }`;
 
-const FRAG = `precision mediump float;
+const FRAG = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
 varying vec2 vUv;
 uniform sampler2D uTex;
-uniform vec2 uTexel;
+uniform sampler2D uGlowTex;
 uniform float uTime;
 uniform float uSwitch;
 uniform vec2 uScale;
@@ -342,14 +359,15 @@ uniform vec3 uTint;
 uniform float uMotion;
 uniform float uGlow;
 uniform float uAmbient;
-uniform float uScan;
+uniform vec2 uRes;
+uniform float uScanDepth;
+uniform float uRatio;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-float lum(vec2 uv) { return texture2D(uTex, uv).r; }
 void main() {
   vec2 p = vUv - 0.5;
   vec2 pa = p * vec2(1.0, 0.665);
   float r2 = dot(pa, pa);
-  // Slight barrel mapping of a convex tube; 1:1 at the centre keeps text sharp.
+  // Slight barrel mapping of a convex tube; 1:1 at the centre.
   vec2 q = p * (1.0 + 0.16 * r2);
   float sw = uSwitch > 0.0 ? sin(uSwitch * 3.14159) : 0.0;
   vec2 uv = q / uScale + 0.5;
@@ -361,19 +379,25 @@ void main() {
   float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
   vec3 col = vec3(0.0);
   if (uOn > 0.5) {
-    float l = lum(uv) * inside;
+    // The strokes: one tap of the supersampled terminal (a clean 2:1 reduction).
+    float l = texture2D(uTex, uv).r * inside;
+    // The halo: a separately blurred copy, so it glows behind the glyphs
+    // instead of smearing offset copies over them.
     float g = 0.0;
     if (uGlow > 0.0) {
-      vec2 a = uTexel * 1.6;
-      vec2 b = uTexel * 5.0;
-      g = lum(uv + vec2(a.x, 0.0)) + lum(uv - vec2(a.x, 0.0)) + lum(uv + vec2(0.0, a.y)) + lum(uv - vec2(0.0, a.y));
-      g += 0.7 * (lum(uv + b) + lum(uv - b) + lum(uv + vec2(b.x, -b.y)) + lum(uv + vec2(-b.x, b.y)));
-      g = g / 6.8 * inside;
+      vec2 o = vec2(1.4, 1.0) / vec2(140.0, 94.0);
+      g = texture2D(uGlowTex, uv).r * 0.55;
+      g += (texture2D(uGlowTex, uv + o).r + texture2D(uGlowTex, uv - o).r
+        + texture2D(uGlowTex, uv + vec2(o.x, -o.y)).r + texture2D(uGlowTex, uv + vec2(-o.x, o.y)).r) * 0.1125;
+      g *= inside;
     }
-    float scan = 1.0 - 0.17 * (0.5 + 0.5 * cos(uv.y * uScan * 6.28318));
-    float e = l * scan + g * uGlow * 1.05;
+    // Scanlines locked to whole device pixels (period 3), following the
+    // curvature; bright strokes widen the beam and fill the gaps, as on a tube.
+    float line = gl_FragCoord.y + (q.y - p.y) * uRes.y;
+    float scan = 1.0 - uScanDepth * (0.5 + 0.5 * cos(line * 2.0943951)) * (1.0 - 0.7 * smoothstep(0.35, 1.0, l));
+    float e = l * scan + g * uGlow * 0.8;
     e += 0.11 * inside * (1.0 - r2 * 2.6);
-    if (sw > 0.0) e = mix(e, hash(floor(vUv * vec2(240.0, 170.0)) + fract(uTime * 7.0)) * 0.5, sw * 0.62);
+    if (sw > 0.0) e = mix(e, hash(floor(gl_FragCoord.xy / max(uRatio, 1.0)) + fract(uTime * 7.0)) * 0.5, sw * 0.62);
     if (uMotion > 0.0) {
       e *= 1.0 + (hash(vec2(floor(uTime * 60.0), 3.0)) - 0.5) * 0.024;
       float roll = 1.0 - fract(uTime * 0.11);
@@ -403,6 +427,7 @@ void main() {
 type Gl = {
   gl: WebGLRenderingContext;
   texture: WebGLTexture;
+  glow: WebGLTexture;
   u: Record<string, WebGLUniformLocation | null>;
 };
 
@@ -449,17 +474,24 @@ function buildGl(canvas: HTMLCanvasElement): Gl | null {
   const position = gl.getAttribLocation(program, "aPos");
   gl.enableVertexAttribArray(position);
   gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-  const texture = gl.createTexture();
-  if (!texture) return null;
-  gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const makeTexture = (unit: number) => {
+    const t = gl.createTexture();
+    if (!t) return null;
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  };
+  const glow = makeTexture(1);
+  const texture = makeTexture(0);
+  if (!texture || !glow) return null;
   const names = [
     "uTex",
-    "uTexel",
+    "uGlowTex",
     "uTime",
     "uSwitch",
     "uScale",
@@ -470,11 +502,14 @@ function buildGl(canvas: HTMLCanvasElement): Gl | null {
     "uMotion",
     "uGlow",
     "uAmbient",
-    "uScan",
+    "uRes",
+    "uScanDepth",
+    "uRatio",
   ];
   const u = Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)]));
   gl.uniform1i(u.uTex, 0);
-  return { gl, texture, u };
+  gl.uniform1i(u.uGlowTex, 1);
+  return { gl, texture, glow, u };
 }
 
 const ease = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - (1 - t) ** 3);
@@ -520,11 +555,19 @@ export class CrtController {
   private powerT = 0;
   private width = 0;
   private height = 0;
+  private ratio = 1;
   private lost = false;
+  /** The phosphor halo: a small blurred copy of the terminal (140 × 94). */
+  private glowCanvas: HTMLCanvasElement;
+  private glowCtx: CanvasRenderingContext2D | null;
 
   constructor(opts: CrtControllerOptions) {
     this.opts = opts;
     this.compositor = new Compositor(opts.textCanvas);
+    this.glowCanvas = document.createElement("canvas");
+    this.glowCanvas.width = 140;
+    this.glowCanvas.height = 94;
+    this.glowCtx = this.glowCanvas.getContext("2d", { alpha: false });
     this.gl = createGl(opts.glCanvas);
     opts.container.dataset.renderer = this.gl ? "webgl" : "canvas";
     opts.glCanvas.addEventListener("webglcontextlost", this.onLost);
@@ -551,21 +594,26 @@ export class CrtController {
   private measure() {
     const rect = this.opts.container.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
+    // The tube is small (about 190 CSS px on desktop, 85 on phones) and the
+    // shader is one cheap pass, so every tier renders at the full device ratio:
+    // a CSS-upscaled canvas would blur the text. Low only loses supersampling.
     const tier: RenderTier = this.opts.clock.tier;
-    // On phones the tube is under 200 CSS px, so even Low affords the full
-    // device ratio there (a ~240 × 170 px texture) to keep the text legible.
-    const cap = rect.width < 200 ? 3 : tier === "low" ? 1.25 : 2;
-    const ratio = Math.min(window.devicePixelRatio || 1, cap);
+    const ratio = Math.min(window.devicePixelRatio || 1, 3);
     const width = Math.round(rect.width * ratio);
     const height = Math.round(rect.height * ratio);
     this.compact = rect.width < 170;
     if (width === this.width && height === this.height) return;
     this.width = width;
     this.height = height;
-    for (const canvas of [this.opts.glCanvas, this.opts.textCanvas]) {
-      canvas.width = width;
-      canvas.height = height;
-    }
+    this.ratio = ratio;
+    this.opts.glCanvas.width = width;
+    this.opts.glCanvas.height = height;
+    // Supersampled terminal texture (the 2D fallback shows it at device size).
+    const factor = this.gl
+      ? Math.min(tier === "low" ? 1.5 : SUPERSAMPLE, MAX_TEXTURE / Math.max(width, height))
+      : 1;
+    this.opts.textCanvas.width = Math.round(width * factor);
+    this.opts.textCanvas.height = Math.round(height * factor);
     this.dirty = true;
     this.opts.clock.invalidate();
   }
@@ -731,15 +779,22 @@ export class CrtController {
         compact: this.compact,
       });
       if (gl) {
-        gl.gl.bindTexture(gl.gl.TEXTURE_2D, gl.texture);
-        gl.gl.texImage2D(
-          gl.gl.TEXTURE_2D,
-          0,
-          gl.gl.RGBA,
-          gl.gl.RGBA,
-          gl.gl.UNSIGNED_BYTE,
-          this.opts.textCanvas,
-        );
+        const g = gl.gl;
+        g.activeTexture(g.TEXTURE0);
+        g.bindTexture(g.TEXTURE_2D, gl.texture);
+        g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, this.opts.textCanvas);
+        // The halo: downscale (and blur, where canvas filters exist) once per change.
+        const glow = this.glowCtx;
+        if (glow) {
+          glow.imageSmoothingQuality = "high";
+          glow.filter = "blur(1.6px)";
+          glow.drawImage(this.opts.textCanvas, 0, 0, this.glowCanvas.width, this.glowCanvas.height);
+          glow.filter = "none";
+          g.activeTexture(g.TEXTURE1);
+          g.bindTexture(g.TEXTURE_2D, gl.glow);
+          g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, this.glowCanvas);
+          g.activeTexture(g.TEXTURE0);
+        }
       }
     }
     if (!gl) {
@@ -749,8 +804,10 @@ export class CrtController {
     const { u } = gl;
     const g = gl.gl;
     g.viewport(0, 0, this.width, this.height);
-    // Glow taps scale with the glyphs (the layout is resolution independent).
-    g.uniform2f(u.uTexel, 1 / 430, 1 / 286);
+    g.uniform2f(u.uRes, this.width, this.height);
+    g.uniform1f(u.uRatio, this.ratio);
+    // Lighter scanlines where the tube has few device pixels per text row.
+    g.uniform1f(u.uScanDepth, this.ratio >= 1.5 ? 0.16 : 0.09);
     g.uniform1f(u.uTime, this.time);
     g.uniform1f(u.uSwitch, switchValue);
     g.uniform2f(u.uScale, scaleX, scaleY);
@@ -761,7 +818,6 @@ export class CrtController {
     g.uniform1f(u.uMotion, this.motion && dt > 0 ? 1 : 0);
     g.uniform1f(u.uGlow, this.compact ? 0.5 : frame.tier === "low" ? 0.75 : 1);
     g.uniform1f(u.uAmbient, this.ambient);
-    g.uniform1f(u.uScan, Math.min(200, Math.max(60, this.height / 3)));
     g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
   };
 

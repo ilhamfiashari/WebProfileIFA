@@ -17,6 +17,8 @@ export function StudioWindow({
   plate,
   scene,
   intensity,
+  cloudCover = null,
+  windSpeed = null,
   reducedMotion,
 }: {
   clock: FrameClock;
@@ -25,6 +27,9 @@ export function StudioWindow({
   plate: WindowPlate;
   scene: WeatherScene;
   intensity: RainIntensity;
+  /** Live readings only (null while loading, failed, stale or previewing): %, km/h. */
+  cloudCover?: number | null;
+  windSpeed?: number | null;
   reducedMotion: boolean;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -51,6 +56,7 @@ export function StudioWindow({
     [scene, intensity],
   );
   useEffect(() => controller.current?.setPlate(plate), [plate]);
+  useEffect(() => controller.current?.setLive(cloudCover, windSpeed), [cloudCover, windSpeed]);
 
   return <canvas ref={canvas} className={styles.window} aria-hidden="true" />;
 }

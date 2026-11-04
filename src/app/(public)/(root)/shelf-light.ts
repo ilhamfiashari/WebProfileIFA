@@ -1,3 +1,4 @@
+import type { ShelfMode } from "./desk-settings";
 import type { FrameClock, FrameInfo } from "./render-clock";
 import { onStudioEvent } from "./studio-events";
 
@@ -9,7 +10,10 @@ import { onStudioEvent } from "./studio-events";
  *  - a multiply layer removes that light (off, or below 100 %),
  *  - a screen layer adds more of it (above 100 %),
  *  - two static screen layers whose opacity alone animates: the cloud's slow
- *    breathing and the network symbol under it, which blinks with traffic.
+ *    breathing and the network symbol under it, which blinks with traffic,
+ *  - one static multiply layer per light that removes all of its light;
+ *    its opacity alone animates the Blink / Pulse / Flicker modes, so the
+ *    glow and its spill on the shelf and the pegboard follow the light.
  * All are small canvases (half plate resolution) over x 0–340, y 180–520.
  */
 export const SHELF_REGION = { x: 0, y: 180, w: 340, h: 340 } as const;
@@ -27,10 +31,47 @@ const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
+const hash = (k: number) => {
+  const x = Math.sin(k * 12.9898 + 4.1414) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+/**
+ * Light level 0..1 of a mode at time `t` (s) and `speed` (0.5..1.5).
+ * Photosensitivity (WCAG 2.3.1): at most 1 blink a second at full speed,
+ * flicker dips at most one per 1/3 s, and every change is eased over at
+ * least ~110 ms, never a hard cut; blink never drops below 28 %.
+ */
+export function shelfModulation(mode: ShelfMode, t: number, speed: number) {
+  if (mode === "blink") {
+    const period = 1.6 / speed;
+    const x = (t % period) / period;
+    const on = smooth(0, 0.16, x) * (1 - smooth(0.5, 0.66, x));
+    return 0.28 + 0.72 * on;
+  }
+  if (mode === "pulse") {
+    const period = 4 / speed;
+    return 0.4 + 0.6 * (0.5 + 0.5 * Math.cos((t * Math.PI * 2) / period));
+  }
+  if (mode === "flicker") {
+    // A neon tube that is mostly steady, with short soft dips at random moments.
+    const slot = 0.5 / speed;
+    const k = Math.floor(t / slot);
+    if (hash(k) > 0.38) return 1;
+    const width = 0.35 + 0.4 * hash(k + 101);
+    const d = Math.abs(t / slot - k - 0.5) / (width / 2);
+    if (d >= 1) return 1;
+    const depth = 0.22 + 0.3 * hash(k + 57);
+    return 1 - depth * (0.5 + 0.5 * Math.cos(Math.PI * d));
+  }
+  return 1;
+}
 
 type Canvases = {
   dim: HTMLCanvasElement;
   add: HTMLCanvasElement;
+  amberMod: HTMLCanvasElement;
+  cloudMod: HTMLCanvasElement;
   breath: HTMLCanvasElement;
   symbol: HTMLCanvasElement;
   hover: HTMLCanvasElement;
@@ -51,10 +92,21 @@ export class ShelfLight {
   private activity = 0;
   private breathT = 0;
   private skip = 0;
+  private modes = { amber: "steady" as ShelfMode, cloud: "steady" as ShelfMode, speed: 1 };
+  private modT = 0;
+  private mod = { amber: 1, cloud: 1 };
   private disposers: (() => void)[] = [];
 
   constructor(private opts: Canvases & { plates: HTMLElement; clock: FrameClock }) {
-    const names: (keyof Canvases)[] = ["dim", "add", "breath", "symbol", "hover"];
+    const names: (keyof Canvases)[] = [
+      "dim",
+      "add",
+      "amberMod",
+      "cloudMod",
+      "breath",
+      "symbol",
+      "hover",
+    ];
     this.ctx = {} as Record<keyof Canvases, CanvasRenderingContext2D | null>;
     for (const name of names) {
       opts[name].width = W;
@@ -79,6 +131,13 @@ export class ShelfLight {
   setMotion(motion: boolean) {
     this.motion = motion;
     this.applyOpacity();
+  }
+
+  /** Light modes from "Atur studio" (steady while reduced motion or paused). */
+  setModes(amber: ShelfMode, cloud: ShelfMode, speed: number) {
+    this.modes = { amber, cloud, speed };
+    this.opts.clock.invalidate();
+    this.modulate(0);
   }
 
   /** Target levels (0 = off, 1 = as photographed, up to 1.5); faded on the clock. */
@@ -120,13 +179,46 @@ export class ShelfLight {
       this.breathT += info.dt;
       this.activity *= Math.exp(-info.dt / 0.55);
     }
+    this.modulate(info.dt);
     // The breathing needs no more than ~15 updates a second.
     if (changed || this.activity > 0.01 || this.skip++ % 4 === 0) this.applyOpacity();
   };
 
+  /**
+   * Advance the light modes (dt = 0: a paused clock, which holds them steady)
+   * and set the per-light removal layers' opacity.
+   */
+  private modulate(dt: number) {
+    const { amber, cloud, speed } = this.modes;
+    const live = this.motion && dt > 0 && this.opts.clock.isRunning;
+    if (live) this.modT += dt;
+    // The cloud runs a little out of step with the globe.
+    const a = live ? shelfModulation(amber, this.modT, speed) : 1;
+    const c = live ? shelfModulation(cloud, this.modT + 0.37, speed) : 1;
+    if (Math.abs(a - this.mod.amber) < 0.004 && Math.abs(c - this.mod.cloud) < 0.004) return;
+    this.mod.amber = a;
+    this.mod.cloud = c;
+    const set = (el: HTMLCanvasElement, m: number, on: boolean) => {
+      el.dataset.idle = String(!this.loaded || !on || m > 0.996);
+      el.style.opacity = (1 - m).toFixed(3);
+    };
+    set(this.opts.amberMod, a, this.amber.level > 0.002);
+    set(this.opts.cloudMod, c, this.cloud.level > 0.002);
+    // The boost above 100 % follows the light too.
+    const extraA = this.amber.level > 1;
+    const extraC = this.cloud.level > 1;
+    this.opts.add.style.opacity = (
+      extraA && extraC ? Math.min(a, c) : extraA ? a : extraC ? c : 1
+    ).toFixed(3);
+    this.applyOpacity();
+  }
+
   private applyOpacity() {
-    const cloud = Math.min(1.5, this.cloud.level);
-    const breath = this.motion ? 0.5 - 0.5 * Math.cos((this.breathT * Math.PI * 2) / 5.2) : 0.5;
+    const cloud = Math.min(1.5, this.cloud.level) * this.mod.cloud;
+    // Steady keeps the neon's faint hum; the other modes carry their own rhythm.
+    const hum = this.modes.cloud === "steady";
+    const breath =
+      this.motion && hum ? 0.5 - 0.5 * Math.cos((this.breathT * Math.PI * 2) / 5.2) : 0.5;
     this.opts.breath.style.opacity = (cloud * (0.03 + 0.07 * breath)).toFixed(3);
     const symbol = this.motion ? this.activity : 0;
     this.opts.symbol.style.opacity = (Math.min(1, cloud) * Math.min(0.9, symbol * 0.9)).toFixed(3);
@@ -238,6 +330,22 @@ export class ShelfLight {
       x > SYMBOL.x0 && x < SYMBOL.x1 && y > SYMBOL.y0 && y < SYMBOL.y1 ? this.fracC[o] * 2.2 : 0,
     );
     make(this.ctx.hover, (o) => this.fracA[o] * 1.3);
+    // Removal layers for the light modes (multiply): all of each light's share.
+    const removal = (ctx: CanvasRenderingContext2D | null, frac: Float32Array) => {
+      if (!ctx) return;
+      const image = ctx.createImageData(W, H);
+      const d = image.data;
+      for (let o = 0; o < W * H; o++) {
+        const v = Math.round(Math.max(0, 1 - frac[o]) * 255);
+        d[o * 4] = v;
+        d[o * 4 + 1] = v;
+        d[o * 4 + 2] = v;
+        d[o * 4 + 3] = 255;
+      }
+      ctx.putImageData(image, 0, 0);
+    };
+    removal(this.ctx.amberMod, this.fracA);
+    removal(this.ctx.cloudMod, this.fracC);
   }
 
   private draw() {

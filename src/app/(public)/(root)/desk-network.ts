@@ -5,6 +5,7 @@ import {
   BufferGeometry,
   CatmullRomCurve3,
   CircleGeometry,
+  Curve,
   CylinderGeometry,
   ExtrudeGeometry,
   Group,
@@ -40,18 +41,56 @@ import { onStudioEvent, type StudioNode } from "./studio-events";
  * events (`packet`, `ping`, `transfer`), never by their own timers.
  */
 
-/** Router footprint centre on the desk (metres) and its turn toward the camera. */
-export const ROUTER = { x: -0.5, z: -2.17, yaw: 0.15, w: 0.19, d: 0.125, h: 0.034 } as const;
-export const IOT = { x: -0.552, z: -1.915, yaw: 0.28, w: 0.085, d: 0.056, scale: 1.25 } as const;
-/** The CRT casing as photographed (invisible depth occluder for the cables). */
-const CRT_BOX = { x0: -0.33, x1: 0.34, z0: -2.5, z1: -1.965, h: 0.6 } as const;
+/**
+ * Router footprint centre on the desk (metres) and its turn: the right side,
+ * which carries the USB, LAN and power ports, is turned toward the camera.
+ */
+export const ROUTER = { x: -0.535, z: -2.17, yaw: -0.22, w: 0.19, d: 0.125, h: 0.034 } as const;
+/** The IoT board, turned so its front edge (with the USB-C port) faces the camera. */
+export const IOT = { x: -0.552, z: -1.915, yaw: -0.2, w: 0.085, d: 0.056, scale: 1.25 } as const;
+/**
+ * The CRT as photographed (invisible depth occluders for the cables): the
+ * casing, whose silhouette matches the plate's left edge (x 655), its
+ * rounded lower-left corner (r ≈ 35 px) and its bottom (y 657), and the
+ * recessed stand under it.
+ */
+const CRT_CASE = {
+  x0: -0.3165,
+  x1: 0.34,
+  y0: 0.044,
+  y1: 0.6,
+  z0: -2.5,
+  z1: -1.965,
+  r: 0.042,
+} as const;
+const CRT_STAND = { x0: -0.264, x1: 0.2, y0: 0, y1: 0.044, z0: -2.5, z1: -1.943 } as const;
+/** Where the desk top meets the pegboard; cables past it drop behind the desk. */
+const DESK_BACK = -2.402;
+
+/**
+ * Ports, router-local (x, y, z): USB-A (to the IoT board), LAN (to the CRT)
+ * and the DC power jack on the right side, WAN on the back.
+ */
+const PORT = {
+  usb: [ROUTER.w / 2, 0.016, 0.02],
+  lan: [ROUTER.w / 2, 0.016, -0.004],
+  dc: [ROUTER.w / 2, 0.016, -0.03],
+  wan: [-0.045, 0.016, -ROUTER.d / 2],
+} as const;
+/** How far each plug (body and strain-relief boot) stands out of its port. */
+const PLUG_OUT = { usb: 0.0275, lan: 0.027, dc: 0.025, wan: 0.027 } as const;
+/** The IoT board's USB-C port on its front edge, board-local (unscaled). */
+const IOT_PORT = [0.012, 0.0062, IOT.d / 2] as const;
+const IOT_PLUG_OUT = 0.0213;
 
 export type CableId = "crt" | "iot" | "wan";
 export const CABLE_IDS: readonly CableId[] = ["crt", "iot", "wan"];
 const CABLE_INDEX: Record<CableId, number> = { crt: 0, iot: 1, wan: 2 };
 const CABLE_RADIUS: Record<CableId, number> = { crt: 0.0028, iot: 0.0021, wan: 0.0028 };
+/** The router's power lead (no pulses, not interactive). */
+const POWER = { radius: 0.0022, albedo: [0.62, 0.62, 0.6] as [number, number, number] };
 const CABLE_ALBEDO: Record<CableId, [number, number, number]> = {
-  crt: [0.56, 0.57, 0.58],
+  crt: [0.42, 0.44, 0.46],
   iot: [0.03, 0.03, 0.035],
   wan: [0.06, 0.2, 0.52],
 };
@@ -119,6 +158,19 @@ function merge(parts: Part[]) {
 
 const at = (geo: BufferGeometry, m: Matrix4) => geo.applyMatrix4(m);
 const T = (x: number, y: number, z: number) => new Matrix4().makeTranslation(x, y, z);
+
+/** A tapered cylinder along +x from `x0` (radius `r0`) to `x0 + len` (radius `r1`). */
+function alongX(r0: number, r1: number, len: number, x0: number, y: number, z: number) {
+  const geo = new CylinderGeometry(r1, r0, len, 12, 1);
+  geo.applyMatrix4(new Matrix4().makeRotationZ(-Math.PI / 2));
+  return at(geo, T(x0 + len / 2, y, z));
+}
+/** The same along -z (from `z0` backwards) or +z (`sign` = 1). */
+function alongZ(r0: number, r1: number, len: number, z0: number, x: number, y: number, sign = -1) {
+  const geo = new CylinderGeometry(r1, r0, len, 12, 1);
+  geo.applyMatrix4(new Matrix4().makeRotationX((sign * Math.PI) / 2));
+  return at(geo, T(x, y, z0 + (sign * len) / 2));
+}
 
 function roundedSlab(w: number, d: number, h: number, r: number, bevel: number) {
   const s = new Shape();
@@ -209,6 +261,44 @@ function buildRouter() {
     parts.push({ geo: at(rod, m), albedo: black, gloss: 0.35, led: -1 });
     parts.push({ geo: at(tip, m), albedo: black, gloss: 0.35, led: -1 });
   }
+  // The ports, each with its plug seated in it: a dark jack rim around the
+  // plug, the plug body and a strain-relief boot that the cable leaves from.
+  const add = (geo: BufferGeometry, albedo: [number, number, number], gloss: number) =>
+    parts.push({ geo, albedo, gloss, led: -1 });
+  const jack: [number, number, number] = [0.012, 0.012, 0.014];
+  const metal: [number, number, number] = [0.55, 0.56, 0.58];
+  const clear: [number, number, number] = [0.5, 0.52, 0.54];
+  const side = ROUTER.w / 2;
+  {
+    // LAN: an RJ45 jack and a clear plug with a latch and a grey boot.
+    const [, y, z] = PORT.lan;
+    add(at(new BoxGeometry(0.0016, 0.0128, 0.0158), T(side - 0.0005, y, z)), jack, 0.2);
+    add(at(new BoxGeometry(0.016, 0.0084, 0.0118), T(side + 0.005, y, z)), clear, 0.9);
+    add(at(new BoxGeometry(0.008, 0.0012, 0.0062), T(side + 0.008, y + 0.0047, z)), clear, 0.9);
+    add(alongX(0.0052, 0.0034, 0.014, side + 0.013, y, z), CABLE_ALBEDO.crt, 0.35);
+  }
+  {
+    // USB-A: the port surround, the plug's metal shell and its black overmould.
+    const [, y, z] = PORT.usb;
+    add(at(new BoxGeometry(0.0016, 0.0072, 0.0148), T(side - 0.0005, y, z)), jack, 0.2);
+    add(at(new BoxGeometry(0.0045, 0.0048, 0.0122), T(side + 0.00025, y, z)), metal, 0.85);
+    add(at(new BoxGeometry(0.016, 0.0078, 0.0155), T(side + 0.0105, y, z)), CABLE_ALBEDO.iot, 0.3);
+    add(alongX(0.0034, 0.0025, 0.009, side + 0.0185, y, z), CABLE_ALBEDO.iot, 0.3);
+  }
+  {
+    // DC power: a barrel jack ring and the power lead's plug.
+    const [, y, z] = PORT.dc;
+    add(alongX(0.0058, 0.0058, 0.0016, side - 0.0012, y, z), jack, 0.3);
+    add(alongX(0.0044, 0.0042, 0.016, side, y, z), POWER.albedo, 0.3);
+    add(alongX(0.0034, 0.0024, 0.009, side + 0.016, y, z), POWER.albedo, 0.3);
+  }
+  {
+    // WAN on the back.
+    const [x, y, z] = PORT.wan;
+    add(at(new BoxGeometry(0.0158, 0.0128, 0.0016), T(x, y, z + 0.0005)), jack, 0.2);
+    add(at(new BoxGeometry(0.0118, 0.0084, 0.016), T(x, y, z - 0.005)), clear, 0.9);
+    add(alongZ(0.0052, 0.0034, 0.014, z - 0.013, x, y), CABLE_ALBEDO.wan, 0.35);
+  }
   return merge(parts);
 }
 
@@ -276,10 +366,29 @@ function buildIot() {
       gloss: 0.8,
       led: -1,
     },
+    // USB-C receptacle on the front edge, with the cable's plug seated in it.
     {
-      geo: at(new BoxGeometry(0.009, 0.0032, 0.0075), T(-0.03, 0.0062, 0.026)),
+      geo: at(
+        new BoxGeometry(0.009, 0.0032, 0.0075),
+        T(IOT_PORT[0], IOT_PORT[1], IOT_PORT[2] - 0.0025),
+      ),
       albedo: metal,
       gloss: 0.8,
+      led: -1,
+    },
+    {
+      geo: at(
+        new BoxGeometry(0.0098, 0.0058, 0.013),
+        T(IOT_PORT[0], IOT_PORT[1], IOT_PORT[2] + 0.0078),
+      ),
+      albedo: CABLE_ALBEDO.iot,
+      gloss: 0.3,
+      led: -1,
+    },
+    {
+      geo: alongZ(0.0026, 0.0019, 0.007, IOT_PORT[2] + 0.0143, IOT_PORT[0], IOT_PORT[1], 1),
+      albedo: CABLE_ALBEDO.iot,
+      gloss: 0.3,
       led: -1,
     },
     // A white temperature/humidity sensor on a short header.
@@ -306,38 +415,123 @@ function buildIot() {
   return merge(parts);
 }
 
-/** Cable centrelines (world, on the desk), from the router end (t = 0) to the far end. */
-function cableCurves(): Record<CableId, CatmullRomCurve3> {
-  const lie = (r: number) => (v: Vector3) => {
-    v.y = Math.max(v.y, r);
-    return v;
-  };
+/**
+ * A cable centreline that never sinks into the desk: the Catmull-Rom through
+ * its control points, held at least one radius above the desk top (only past
+ * the back edge may it drop behind the desk).
+ */
+class DeskCable extends Curve<Vector3> {
+  constructor(
+    private base: CatmullRomCurve3,
+    private radius: number,
+  ) {
+    super();
+  }
+
+  override getPoint(t: number, out = new Vector3()) {
+    this.base.getPoint(t, out);
+    if (out.z > DESK_BACK) out.y = Math.max(out.y, this.radius);
+    return out;
+  }
+}
+
+type CableCurves = Record<CableId | "power", DeskCable>;
+
+/**
+ * Cable centrelines (world), from the router plug (t = 0) to the far end.
+ * Each leaves its plug's boot straight, sags under its own weight onto the
+ * desk and lies there; the CRT and power leads run back beside the CRT and
+ * then behind it, the WAN lead runs along the back edge and drops
+ * behind the desk, and the USB lead loops round into the IoT board's USB-C plug.
+ */
+function cableCurves(): CableCurves {
+  const side = new Vector3(Math.cos(ROUTER.yaw), 0, -Math.sin(ROUTER.yaw));
+  const back = new Vector3(-Math.sin(ROUTER.yaw), 0, -Math.cos(ROUTER.yaw));
+  const plug = (port: readonly [number, number, number], dir: Vector3, out: number) =>
+    onRouter(port[0], port[1], port[2]).addScaledVector(dir, out);
+  /** Out of the boot and down onto the desk over `reach` metres. */
+  const sag = (end: Vector3, dir: Vector3, r: number, reach: number) =>
+    [0, 0.18, 0.45, 0.78, 1].map((f) => {
+      // A hanging cable's profile: level at the plug, steepest midway, level on the desk.
+      const drop = f < 0.5 ? 2 * f * f : 1 - 2 * (1 - f) * (1 - f);
+      return end
+        .clone()
+        .addScaledVector(dir, reach * f)
+        .setY(end.y + (r - end.y) * drop);
+    });
+  const desk = (r: number, pts: [number, number][]) => pts.map(([x, z]) => new Vector3(x, r, z));
+  const overEdge = (x: number) => [
+    new Vector3(x, -0.008, DESK_BACK - 0.003),
+    new Vector3(x, -0.03, DESK_BACK - 0.006),
+    new Vector3(x, -0.07, DESK_BACK - 0.007),
+  ];
+  const r = CABLE_RADIUS;
+  // The LAN lead stays left of the CRT until it is behind the casing (the
+  // desk there is behind the CRT), then turns under it: it is never seen in
+  // front of the casing's corner or the stand.
   const crt = [
-    onRouter(ROUTER.w / 2 + 0.002, 0.011, 0.012),
-    onRouter(ROUTER.w / 2 + 0.018, 0.004, 0.02),
-    new Vector3(-0.368, 0, -2.118),
-    new Vector3(-0.338, 0, -2.06),
-    new Vector3(-0.31, 0, -2.03),
-    new Vector3(-0.27, 0, -2.03),
-  ].map(lie(CABLE_RADIUS.crt));
+    ...sag(plug(PORT.lan, side, PLUG_OUT.lan), side, r.crt, 0.036),
+    ...desk(r.crt, [
+      [-0.37, -2.168],
+      [-0.372, -2.22],
+      [-0.374, -2.28],
+      [-0.37, -2.338],
+      [-0.352, -2.368],
+      [-0.31, -2.382],
+      [-0.25, -2.391],
+    ]),
+  ];
+  const iotEnd = onIot(IOT_PORT[0], IOT_PORT[1], IOT_PORT[2] + IOT_PLUG_OUT);
+  const iotDir = new Vector3(Math.sin(IOT.yaw), 0, Math.cos(IOT.yaw));
   const iot = [
-    onRouter(-0.055, 0.009, ROUTER.d / 2 + 0.002),
-    onRouter(-0.06, 0.003, ROUTER.d / 2 + 0.03),
-    new Vector3(-0.585, 0, -2.03),
-    new Vector3(-0.588, 0, -1.975),
-    onIot(-0.03, 0.006, 0.05),
-    onIot(-0.03, 0.0062, 0.03),
-  ].map(lie(CABLE_RADIUS.iot));
+    ...sag(plug(PORT.usb, side, PLUG_OUT.usb), side, r.iot, 0.034),
+    ...desk(r.iot, [
+      [-0.371, -2.09],
+      [-0.373, -2.04],
+      [-0.388, -1.972],
+      [-0.418, -1.902],
+      [-0.458, -1.84],
+      [-0.5, -1.806],
+      [-0.533, -1.8],
+    ]),
+    ...sag(iotEnd, iotDir, r.iot, 0.03).reverse(),
+  ];
   const wan = [
-    onRouter(-0.045, 0.011, -ROUTER.d / 2 - 0.002),
-    onRouter(-0.05, 0.003, -ROUTER.d / 2 - 0.03),
-    new Vector3(-0.59, 0, -2.32),
-    new Vector3(-0.6, 0, -2.39),
-    new Vector3(-0.6, 0, -2.408),
-    new Vector3(-0.6, -0.03, -2.414),
-  ].map((v) => (v.y < 0 ? v : lie(CABLE_RADIUS.wan)(v)));
-  const make = (pts: Vector3[]) => new CatmullRomCurve3(pts, false, "catmullrom", 0.5);
-  return { crt: make(crt), iot: make(iot), wan: make(wan) };
+    ...sag(plug(PORT.wan, back, PLUG_OUT.wan), back, r.wan, 0.03),
+    ...desk(r.wan, [
+      [-0.566, -2.33],
+      [-0.592, -2.366],
+      [-0.632, -2.388],
+      [-0.676, DESK_BACK + 0.005],
+    ]),
+    ...overEdge(-0.7),
+  ];
+  // The power lead runs beside the LAN cable, behind the CRT in the same way.
+  const power = [
+    ...sag(plug(PORT.dc, side, PLUG_OUT.dc), side, POWER.radius, 0.024),
+    ...desk(POWER.radius, [
+      [-0.382, -2.2],
+      [-0.386, -2.25],
+      [-0.388, -2.3],
+      [-0.384, -2.348],
+      [-0.364, -2.377],
+      [-0.322, -2.391],
+      [-0.26, -2.398],
+    ]),
+  ];
+  const make = (pts: Vector3[], radius: number) =>
+    new DeskCable(new CatmullRomCurve3(pts, false, "centripetal"), radius);
+  return {
+    crt: make(crt, r.crt),
+    iot: make(iot, r.iot),
+    wan: make(wan, r.wan),
+    power: make(power, POWER.radius),
+  };
+}
+
+/** True where the photographed CRT hides a cable point (plate silhouette of the casing). */
+function behindCrt(u: number, v: number, z: number) {
+  return z < CRT_CASE.z1 && u > 655 && v < 657;
 }
 
 type Pulse = {
@@ -392,25 +586,40 @@ export class NetDevices {
     };
     uniforms.uFocalPx = { value: 1000 };
 
-    // The photographed CRT casing hides the cable ends that run under it.
-    const occluder = new Mesh(
-      new BoxGeometry(CRT_BOX.x1 - CRT_BOX.x0, CRT_BOX.h, CRT_BOX.z1 - CRT_BOX.z0),
-      new ShaderMaterial({
-        vertexShader:
-          "void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
-        fragmentShader: "void main(){gl_FragColor=vec4(0.0);}",
-      }),
-    );
-    occluder.material.colorWrite = false;
-    occluder.position.set(
-      (CRT_BOX.x0 + CRT_BOX.x1) / 2,
-      CRT_BOX.h / 2,
-      (CRT_BOX.z0 + CRT_BOX.z1) / 2,
-    );
-    occluder.renderOrder = -2;
-    this.group.add(occluder);
-    // The desk top itself hides the WAN cable where it drops behind the desk.
-    const top = new Mesh(new BoxGeometry(1.5, 0.001, 1.2), occluder.material);
+    // The photographed CRT casing and its stand hide the cables that run under
+    // and behind them.
+    const hidden = new ShaderMaterial({
+      vertexShader: "void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+      fragmentShader: "void main(){gl_FragColor=vec4(0.0);}",
+    });
+    hidden.colorWrite = false;
+    {
+      // The casing's front profile (rounded lower-left corner), extruded back.
+      const c = CRT_CASE;
+      const profile = new Shape();
+      profile.moveTo(c.x0 + c.r, c.y0);
+      profile.lineTo(c.x1, c.y0);
+      profile.lineTo(c.x1, c.y1);
+      profile.lineTo(c.x0, c.y1);
+      profile.lineTo(c.x0, c.y0 + c.r);
+      profile.quadraticCurveTo(c.x0, c.y0, c.x0 + c.r, c.y0);
+      const casing = new ExtrudeGeometry(profile, {
+        depth: c.z1 - c.z0,
+        bevelEnabled: false,
+        curveSegments: 8,
+      });
+      casing.translate(0, 0, c.z0);
+      const b = CRT_STAND;
+      const stand = new BoxGeometry(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0);
+      stand.translate((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2);
+      for (const geo of [casing, stand]) {
+        const occluder = new Mesh(geo, hidden);
+        occluder.renderOrder = -2;
+        this.group.add(occluder);
+      }
+    }
+    // The desk top itself hides the WAN lead where it drops behind the desk.
+    const top = new Mesh(new BoxGeometry(1.5, 0.001, 1.2), hidden);
     top.position.set(-0.1, -0.0012, -1.86);
     top.renderOrder = -2;
     this.group.add(top);
@@ -426,35 +635,40 @@ export class NetDevices {
     this.group.add(iot);
 
     const lengths = {} as Record<CableId, number>;
-    for (const id of CABLE_IDS) {
-      const curve = this.curves[id];
-      lengths[id] = curve.getLength();
-      const tube = new TubeGeometry(curve, 72, CABLE_RADIUS[id], 7, false);
+    const lay = (
+      curve: DeskCable,
+      radius: number,
+      albedo: [number, number, number],
+      index: number,
+    ) => {
+      const tube = new TubeGeometry(curve, 120, radius, 8, false);
       const count = tube.getAttribute("position").count;
       tube.setAttribute(
         "aAlbedo",
         new BufferAttribute(
-          new Float32Array(Array.from({ length: count }, () => CABLE_ALBEDO[id]).flat()),
+          new Float32Array(Array.from({ length: count }, () => albedo).flat()),
           3,
         ),
       );
-      tube.setAttribute(
-        "aCable",
-        new BufferAttribute(new Float32Array(count).fill(CABLE_INDEX[id]), 1),
-      );
+      tube.setAttribute("aCable", new BufferAttribute(new Float32Array(count).fill(index), 1));
       this.group.add(new Mesh(tube, material(cableVertex, cableFragment)));
-      // A soft contact shadow ribbon under the cable.
-      const shadow = this.ribbon(curve, CABLE_RADIUS[id] * 3.2);
+      // A soft contact shadow ribbon under the cable, wider and fainter where it hangs.
       const shadowMat = new ShaderMaterial({
         vertexShader: cableShadowVertex,
         fragmentShader: cableShadowFragment,
         transparent: true,
         depthWrite: false,
       });
-      const ribbon = new Mesh(shadow, shadowMat);
+      const ribbon = new Mesh(this.ribbon(curve, radius), shadowMat);
       ribbon.renderOrder = -0.5;
       this.group.add(ribbon);
+    };
+    for (const id of CABLE_IDS) {
+      lengths[id] = this.curves[id].getLength();
+      lay(this.curves[id], CABLE_RADIUS[id], CABLE_ALBEDO[id], CABLE_INDEX[id]);
     }
+    // The power lead carries no pulses (its index matches none).
+    lay(this.curves.power, POWER.radius, POWER.albedo, -5);
     this.lengths = lengths;
 
     // Glow sprites that ride on the cables with the pulses.
@@ -591,9 +805,11 @@ export class NetDevices {
     const cables = {} as Record<CableId, [number, number][]>;
     for (const id of CABLE_IDS)
       cables[id] = this.curves[id]
-        .getSpacedPoints(24)
-        .filter((v) => !(v.x > CRT_BOX.x0 && v.z > CRT_BOX.z0 && v.z < CRT_BOX.z1) && v.y < 0.03)
-        .map((v) => projectToPlate(v.x, v.y, v.z));
+        .getSpacedPoints(48)
+        .filter((v) => v.y >= 0 && v.z > DESK_BACK)
+        .map((v) => [v.z, projectToPlate(v.x, v.y, v.z)] as const)
+        .filter(([z, [u, v]]) => !behindCrt(u, v, z))
+        .map(([, p]) => p);
     // The antennas make the router's clickable area taller.
     const router = box(onRouter, ROUTER.w, ROUTER.d, ROUTER.h);
     router[1] -= 95;
@@ -706,24 +922,35 @@ export class NetDevices {
     return blinking;
   }
 
-  /** A flat strip under a curve on the desk (uv.y across, 0..1). */
-  private ribbon(curve: CatmullRomCurve3, half: number) {
-    const n = 72;
+  /**
+   * A flat strip under a cable on the desk (uv.x strength, uv.y across 0..1):
+   * tight and dark where the cable lies on the desk, wider, fainter and pushed
+   * toward the front left (away from the lamp and the window) where it hangs
+   * from a plug, and none past the back edge.
+   */
+  private ribbon(curve: DeskCable, radius: number) {
+    const n = 120;
     const pos = new Float32Array((n + 1) * 2 * 3);
     const uv = new Float32Array((n + 1) * 2 * 2);
     const index: number[] = [];
+    const p = new Vector3();
+    const tan = new Vector3();
+    const side = new Vector3();
     for (let i = 0; i <= n; i++) {
-      const p = curve.getPointAt(i / n);
-      const tan = curve.getTangentAt(i / n);
-      const side = new Vector3(-tan.z, 0, tan.x).normalize().multiplyScalar(half);
-      const lift = p.y > 0.008 ? 0 : 1;
+      curve.getPointAt(i / n, p);
+      curve.getTangentAt(i / n, tan);
+      side.set(-tan.z, 0, tan.x);
+      if (side.lengthSq() < 1e-8) side.set(1, 0, 0);
+      const h = Math.max(0, p.y - radius);
+      side.normalize().multiplyScalar(radius * 3.2 + h * 0.9);
+      const strength = p.z > DESK_BACK ? 1 - 0.8 * Math.min(1, h / 0.014) : 0;
       for (let k = 0; k < 2; k++) {
         const s = k ? 1 : -1;
         const o = (i * 2 + k) * 3;
-        pos[o] = p.x + side.x * s + 0.0006;
+        pos[o] = p.x + side.x * s + 0.0006 - h * 0.35;
         pos[o + 1] = 0.00025;
-        pos[o + 2] = p.z + side.z * s + 0.0004;
-        uv[(i * 2 + k) * 2] = lift;
+        pos[o + 2] = Math.max(p.z, DESK_BACK) + side.z * s + 0.0004 + h * 0.25;
+        uv[(i * 2 + k) * 2] = strength;
         uv[(i * 2 + k) * 2 + 1] = k;
       }
       if (i < n) {

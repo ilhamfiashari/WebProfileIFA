@@ -25,6 +25,7 @@ import {
 import { DESK_CAMERA, DESK_LANDMARKS, plateToWorld, projectToPlate } from "./desk-geometry";
 import type { DeskPlate } from "./desk-renderer";
 import type { LampTone } from "./desk-settings";
+import { Exhaust, FLAME_TINT } from "./mascot-exhaust";
 import {
   approach,
   capsule,
@@ -64,20 +65,43 @@ import type { FrameClock, FrameInfo, RenderTier } from "./render-clock";
  * the body leans into its thrust, aligns with the velocity at speed and
  * banks into turns. Its projected bounds are clamped to free plate regions,
  * so it can never cover the CRT, the weather card or the window view.
+ *
+ * A double-click in the scene sends it there (`follow`): it flies to the
+ * point with the same spring, hovers facing the viewer, follows the pointer
+ * for a few seconds and goes back to its patrol after ~6 s idle (or on Esc).
+ * While following it may use the whole wall above the CRT and the desk,
+ * still clear of the CRT, the window and the weather card.
  */
 const PLATE_W = 1774;
 const PLATE_H = 887;
-/** Plate region of the robot canvas: the pegboard right of the map, and above it. */
-export const ROBOT_REGION = { x: 620, y: 0, width: 640, height: 330 } as const;
+/**
+ * Plate region of the robot canvas: the wall above the CRT, from the poster
+ * to the window frame (the patrol uses its right part; following, all of it).
+ */
+export const ROBOT_REGION = { x: 230, y: 0, width: 1030, height: 330 } as const;
 /** The pegboard plane (metres). */
 const WALL_Z = -2.405;
 /** Where the robot's projected bounds may be: the free column and the strip above the map. */
 const FREE: [number, number, number, number][] = [
   [1026, 4, 1242, 306],
-  [640, 3, 1242, 100],
+  [640, 3, 1242, 104],
 ];
-/** The model is built 13 cm tall; shown at about 15.5 cm, a collectible beside the books. */
-const SCALE = 1.18;
+/**
+ * While following the pointer: the wall in front of the poster and the map,
+ * down to the CRT's top (y 318) and left of the window frame (x 1205).
+ */
+const FOLLOW_AREA: [number, number, number, number] = [250, 4, 1205, 318];
+const FOLLOW_FREE: [number, number, number, number][] = [...FREE, FOLLOW_AREA];
+/** Follow depth: just in front of the pegboard and the map, behind everything on the desk. */
+const FOLLOW_Z = -2.24;
+/** Seconds a double-click keeps steering by the pointer, and the idle time before patrol resumes. */
+const FOLLOW_POINTER = 4;
+const FOLLOW_IDLE = 6;
+/**
+ * The model is built 13 cm tall; shown at about 23 cm (1.5× the first cut),
+ * near the target's flyer size.
+ */
+const SCALE = 1.77;
 const HOME = plateToWorld(1132, 170, -2.2);
 
 const PHASES: Record<
@@ -256,6 +280,13 @@ export class RobotController {
   private height = 0;
   private lost = false;
   private lastRect = [0, 0, 0, 0];
+  private exhaust: Exhaust;
+  /** Double-click follow: the target, when it was set, and until when the pointer steers. */
+  private follow: { target: Vector3; active: number; pointerUntil: number } | null = null;
+  private followEnabled = true;
+  /** Uses the wide follow area until it is back in its patrol column. */
+  private wide = false;
+  private scratch = new Vector3();
 
   constructor(private opts: RobotControllerOptions) {
     const { canvas, clock } = opts;
@@ -432,6 +463,15 @@ export class RobotController {
     trail.renderOrder = 4;
     this.scene.add(trail);
 
+    // Thruster flames and smoke from the soles, the jet pack and the palms.
+    this.exhaust = new Exhaust(
+      this.uniforms,
+      [5, 6, 7, 8, 3, 4].map((i) => this.anchors[i]),
+      SCALE,
+      this.materials,
+    );
+    this.scene.add(this.exhaust.smoke, this.exhaust.flames);
+
     this.applyLights();
     this.place(1 / 60);
     this.disposers.push(
@@ -453,6 +493,7 @@ export class RobotController {
   setPlate(plate: DeskPlate) {
     if (plate === this.plate) return;
     this.plate = plate;
+    this.exhaust.setPlate(plate);
     this.applyLights();
   }
 
@@ -480,11 +521,59 @@ export class RobotController {
     this.acc.set(0, 0, 0);
     this.spin = 0;
     this.trail.length = 0;
+    this.follow = null;
+    this.wide = false;
     if (!motion) {
       this.pos.set(...HOME);
+      this.exhaust.off();
       this.place(0);
     }
     this.invalidate();
+  }
+
+  /** Whether a double-click may send the robot to a point ("Atur studio"). */
+  setFollowEnabled(enabled: boolean) {
+    this.followEnabled = enabled;
+    if (!enabled) this.stopFollow();
+  }
+
+  /**
+   * A double-click at a plate point: fly there and hover facing the viewer.
+   * Points over the CRT, the window or the weather card become the nearest
+   * free spot beside them. Returns false when the robot cannot follow now.
+   */
+  followTo(u: number, v: number) {
+    if (!this.followEnabled || !this.motion || !this.opts.clock.isRunning) return false;
+    this.route = null;
+    this.wide = true;
+    this.follow = {
+      target: new Vector3(),
+      active: this.time,
+      pointerUntil: this.time + FOLLOW_POINTER,
+    };
+    this.aim(u, v);
+    this.boost = Math.max(this.boost, 0.6);
+    this.invalidate();
+    return true;
+  }
+
+  /** The pointer moved: while a double-click is fresh, the robot follows it. */
+  followPointer(u: number, v: number) {
+    const f = this.follow;
+    if (!f || this.time > f.pointerUntil) return;
+    this.aim(u, v);
+    f.active = this.time;
+  }
+
+  /** Esc, or the setting turned off: back to the patrol. */
+  stopFollow() {
+    if (!this.follow) return;
+    this.follow = null;
+    this.goHome();
+  }
+
+  get following() {
+    return this.follow !== null;
   }
 
   setPatrol(patrol: boolean) {
@@ -511,10 +600,11 @@ export class RobotController {
   poke() {
     if (!this.motion || !this.opts.clock.isRunning) return;
     if (this.route && this.route.stiff > 20) return;
+    this.follow = null;
     const p = this.pos.clone();
     const dir = p.x > HOME[0] ? -1 : 1;
     if (this.clicks++ % 2 === 0) {
-      const r = 0.048;
+      const r = 0.06;
       const c = p.clone().add(new Vector3(0, r, 0.01));
       const pts = [p.clone()];
       for (let i = 1; i <= 12; i++) {
@@ -526,9 +616,9 @@ export class RobotController {
     } else {
       const pts = [
         p.clone(),
-        p.clone().add(new Vector3(dir * 0.06, 0.03, 0.02)),
-        p.clone().add(new Vector3(dir * 0.1, 0.06, 0.03)),
-        p.clone().add(new Vector3(dir * 0.04, 0.075, 0.01)),
+        p.clone().add(new Vector3(dir * 0.07, 0.035, 0.02)),
+        p.clone().add(new Vector3(dir * 0.12, 0.07, 0.03)),
+        p.clone().add(new Vector3(dir * 0.05, 0.09, 0.01)),
         new Vector3(...HOME),
       ];
       this.startRoute(pts, 2.1, 34, 1);
@@ -601,6 +691,41 @@ export class RobotController {
     this.invalidate();
   }
 
+  /** Set the follow target from a plate point, kept inside the follow area. */
+  private aim(u: number, v: number) {
+    const f = this.follow;
+    if (!f) return;
+    // The robot's projected box around its root, so the whole robot stays clear.
+    const [x0, y0, x1, y1] = this.bounds();
+    const [ru, rv] = projectToPlate(this.pos.x, this.pos.y, this.pos.z);
+    // At the follow depth it is a little smaller or larger than where it is now.
+    const k = this.pos.z / FOLLOW_Z;
+    const [ax0, ay0, ax1, ay1] = FOLLOW_AREA;
+    // Centre the box on the point, then keep the box inside the area.
+    const cu = clamp(u + (ru - (x0 + x1) / 2) * k, ax0 + (ru - x0) * k, ax1 - (x1 - ru) * k);
+    const cv = clamp(v + (rv - (y0 + y1) / 2) * k, ay0 + (rv - y0) * k, ay1 - (y1 - rv) * k);
+    f.target.set(...plateToWorld(cu, cv, FOLLOW_Z));
+  }
+
+  /** Back to the hover spot in the patrol column, along a gentle route. */
+  private goHome() {
+    const home = new Vector3(...HOME);
+    this.startRoute(
+      [
+        this.pos.clone(),
+        this.pos
+          .clone()
+          .lerp(home, 0.5)
+          .add(new Vector3(0, 0.02, 0)),
+        home,
+      ],
+      1.2 + this.pos.distanceTo(home) / 0.3,
+      11,
+      0,
+    );
+    this.nextPatrol = this.time + 8;
+  }
+
   private startRoute(points: Vector3[], dur: number, stiff: number, roll: number) {
     this.route = {
       curve: new CatmullRomCurve3(points, false, "centripetal"),
@@ -652,6 +777,15 @@ export class RobotController {
   }
 
   private target(out: Vector3) {
+    const f = this.follow;
+    if (f) {
+      // Hover at the target with a slight bob; a soft spring for a smooth arrival.
+      const t = this.time;
+      out.copy(f.target);
+      out.y += Math.sin(t * 1.3) * 0.006;
+      out.x += Math.sin(t * 0.9) * 0.004;
+      return 7;
+    }
     const r = this.route;
     if (r) {
       const u = clamp((this.time - r.start) / r.dur, 0, 1);
@@ -677,7 +811,7 @@ export class RobotController {
     const cy = (box[1] + box[3]) / 2;
     let best: [number, number] | null = null;
     let bestCost = Infinity;
-    for (const [x0, y0, x1, y1] of FREE) {
+    for (const [x0, y0, x1, y1] of this.wide ? FOLLOW_FREE : FREE) {
       const w = box[2] - box[0];
       const h = box[3] - box[1];
       let du = 0;
@@ -741,10 +875,21 @@ export class RobotController {
     const live = this.motion && dt > 0;
     if (live) {
       this.time += dt;
-      if (!this.route && this.patrol && this.time > this.nextPatrol) this.patrolRoute();
+      const f = this.follow;
+      if (f && this.time - f.active > FOLLOW_IDLE) {
+        this.follow = null;
+        this.goHome();
+      }
+      if (!this.follow && !this.route && this.wide) {
+        // Home again: back to the patrol's free regions.
+        const [u, v] = projectToPlate(this.pos.x, this.pos.y, this.pos.z);
+        if (u > 1060 && v < 300) this.wide = false;
+      }
+      if (!this.follow && !this.route && this.patrol && this.time > this.nextPatrol)
+        this.patrolRoute();
       const goal = new Vector3();
       const k = this.target(goal);
-      if (!this.route && this.nextPatrol < this.time)
+      if (!this.route && !this.follow && this.nextPatrol < this.time)
         this.nextPatrol = this.time + 7 + Math.random() * 6;
       const c = 2 * 0.78 * Math.sqrt(k);
       const steps = Math.ceil(dt / (1 / 120));
@@ -779,8 +924,10 @@ export class RobotController {
       .normalize();
     const toCam = new Vector3(0, DESK_CAMERA.height, 0).sub(this.pos).normalize();
     // At rest it turns a little toward the room (and toward a hovering pointer).
-    const hint = toCam.clone().applyAxisAngle(new Vector3(0, 1, 0), this.motion ? -0.42 : -0.5);
-    if (this.pointer && this.motion && !this.route) {
+    // Following, it hovers facing the viewer.
+    const turn = this.follow ? 0 : this.motion ? -0.42 : -0.5;
+    const hint = toCam.clone().applyAxisAngle(new Vector3(0, 1, 0), turn);
+    if (this.pointer && this.motion && !this.route && !this.follow) {
       const toPtr = this.pointer.clone().sub(this.pos).normalize();
       hint.lerp(toPtr, this.hovered ? 0.5 : 0.22);
     }
@@ -856,6 +1003,10 @@ export class RobotController {
     const glowBase = this.uniforms.uGlowLevel.value as number;
     const eye = glowBase * (this.hovered ? 1.3 : 1);
     const th = (this.uniforms.uThrust.value as number) * glowBase;
+    // Exhaust power 0..1: a small flame hovering, a long one accelerating.
+    const power = live
+      ? clamp(0.1 + 0.9 * (((this.uniforms.uThrust.value as number) - 0.55) / 0.45), 0, 1)
+      : 0;
     const p = new Vector3();
     const colors: Rgb[] = [
       [0.5 * eye, 0.82 * eye, 1 * eye],
@@ -874,8 +1025,15 @@ export class RobotController {
       const k = i === 0 ? 0.5 : i < 3 ? 0.55 : 0.42;
       this.glowColor.set(colors[i].map((c) => c * k) as Rgb, i * 3);
     });
+    // The sole and jet-pack glows warm toward the flame colour under thrust.
+    for (let i = 5; i < 9; i++)
+      for (let c = 0; c < 3; c++)
+        this.glowColor[i * 3 + c] +=
+          (FLAME_TINT[c] * th * 0.42 - this.glowColor[i * 3 + c]) * power * 0.7;
     this.glowGeo.attributes.position.needsUpdate = true;
     this.glowGeo.attributes.aColor.needsUpdate = true;
+    if (live) this.exhaust.update(dt, this.time, power, this.vel, this.tier === "low");
+    else if (!this.motion) this.exhaust.off();
 
     // Wall: an occlusion shadow that tightens near the board, and the spill.
     const gap = Math.max(0.02, this.pos.z - WALL_Z);
@@ -893,7 +1051,10 @@ export class RobotController {
     const room = this.plate === "night" ? 1.4 : this.plate === "day" ? 0.35 : 0.8;
     spillColor[0].set(0.4, 0.7, 1).multiplyScalar(0.5 * eye * room);
     spillColor[1].set(0.45, 0.72, 1).multiplyScalar(0.6 * th * room);
-    spillColor[2].set(0.5, 0.75, 1).multiplyScalar(0.8 * th * room);
+    spillColor[2]
+      .set(0.5, 0.75, 1)
+      .lerp(this.scratch.set(...FLAME_TINT), power)
+      .multiplyScalar((0.8 * th + 1.4 * power) * room);
 
     this.updateTrail(live, speed);
     this.reportRect();

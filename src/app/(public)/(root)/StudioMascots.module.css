@@ -1,13 +1,14 @@
-/* The flying robot's region of the 1774 × 887 plates: x 620–1260, y 0–330
-   (see mascot-robot.ts), over the pegboard right of and above the map.
+/* The flying robot's region of the 1774 × 887 plates: x 230–1260, y 0–330
+   (see mascot-robot.ts), over the wall above the CRT: the patrol column
+   right of the map, and the whole wall while it follows a double-click.
    Above the plates, the window and the map; below the CRT (z 5). */
 .robot {
   position: absolute;
   z-index: 4;
   top: 0;
-  left: 34.949%;
+  left: 12.965%;
   display: block;
-  width: 36.077%;
+  width: 58.061%;
   height: 37.204%;
   pointer-events: none;
 }

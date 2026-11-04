@@ -82,3 +82,30 @@ export const WINDOW_HORIZON: Record<WindowPlate, number> = {
   dusk: 232,
   night: 219,
 };
+
+/** The photographed sun (the moon at night): centre and disc radius in plate px. */
+export const WINDOW_SUN: Record<WindowPlate, { x: number; y: number; r: number; moon: boolean }> = {
+  sunrise: { x: 1610, y: 224, r: 7.5, moon: false },
+  day: { x: 1633, y: 184, r: 6, moon: false },
+  dusk: { x: 1610, y: 222, r: 7, moon: false },
+  night: { x: 1636, y: 89, r: 11, moon: true },
+};
+
+/** The sky above both panes, where the clouds are rendered (plate px). */
+export const WINDOW_SKY_BOX = { x: 1272, y: 6, width: 502, height: 254 } as const;
+
+/** Height of the land at plate x; across the mullion it is interpolated between panes. */
+export function skylineAt(plate: WindowPlate, x: number) {
+  const ridges = WINDOW_SKYLINE[plate];
+  const points: number[] = [];
+  for (const ridge of ridges) points.push(...ridge);
+  if (x <= points[0]) return points[1];
+  for (let i = 2; i < points.length; i += 2) {
+    if (x <= points[i]) {
+      const x0 = points[i - 2];
+      const t = points[i] > x0 ? (x - x0) / (points[i] - x0) : 0;
+      return points[i - 1] + (points[i + 1] - points[i - 1]) * t;
+    }
+  }
+  return points[points.length - 1];
+}

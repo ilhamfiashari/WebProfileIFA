@@ -37,6 +37,8 @@ uniform vec3 uGlowColor;
 uniform float uGlowLevel;
 uniform vec3 uThrustColor;
 uniform float uThrust;
+uniform vec4 uFlameLight[2];
+uniform vec3 uFlameTint;
 #endif
 #ifdef PROFESSOR
 uniform sampler2D uLabel;
@@ -117,6 +119,12 @@ void main() {
   if (tag == 8) col += albedo * vec3(0.5, 0.16, 0.1) * (uSky + uGround + uWinColor * 0.4) * (1.0 - max(dot(N, uWinDir), 0.0) * 0.5);
   col *= uMascotGain;
 #ifdef ROBOT
+  // The thruster flames light the legs and the underside close to them.
+  for (int i = 0; i < 2; i++) {
+    vec3 q = uFlameLight[i].xyz - vWorld;
+    float d2 = dot(q, q);
+    col += (albedo + 0.06) * uFlameTint * uFlameLight[i].w * (0.25 + 0.75 * max(dot(N, q * inversesqrt(d2 + 1e-8)), 0.0)) * 0.0005 / (d2 + 0.0005);
+  }
   // Emissive parts stay below the tone curve's shoulder so they keep their cyan.
   if (tag == 1) col = uGlowColor * uGlowLevel * (0.7 + 0.5 * smoothstep(0.9, 0.2, length(vUv - 0.5) * 2.0));
   if (tag == 2) {
@@ -204,7 +212,9 @@ void main() {
     float gap = max(abs(q.z), 0.02);
     add += uSpillColor[i] * exp(-dot(q.xy, q.xy) / (gap * gap * 2.2)) * 0.02 / gap;
   }
-  gl_FragColor = vec4(1.0 - exp(-add), shadow);
+  // Only the wall above the desk top is visible (y 0 is the desk, behind it).
+  float above = step(0.0, vWorld.y);
+  gl_FragColor = vec4((1.0 - exp(-add)) * above, shadow * above);
 }
 `;
 
@@ -222,5 +232,112 @@ void main() {
   float dc = length((p - vec2(-0.014, 0.016)) / vec2(1.25, 1.0)) - uFoot.z;
   a = max(a, uFootCast * (1.0 - smoothstep(-0.01, 0.03, dc)));
   gl_FragColor = vec4(0.0, 0.0, 0.0, a * step(0.0, d + 0.0005));
+}
+`;
+
+/**
+ * Thruster flames: one camera-facing quad per nozzle, stretched along the
+ * exhaust axis. `aCorner` is (across -1..1, along 0..1, flame index).
+ */
+export const flameVertex = /* glsl */ `
+uniform vec4 uFlameA[6];
+uniform vec4 uFlameB[6];
+attribute vec3 aCorner;
+varying vec2 vUv;
+varying float vSeed;
+varying float vPower;
+varying float vBase;
+void main() {
+  vec4 a = uFlameA[0];
+  vec4 b = uFlameB[0];
+  for (int k = 0; k < 6; k++) {
+    if (abs(float(k) - aCorner.z) < 0.5) {
+      a = uFlameA[k];
+      b = uFlameB[k];
+    }
+  }
+  vec3 axis = b.xyz;
+  vec3 view = normalize(cameraPosition - a.xyz);
+  vec3 side = cross(axis, view);
+  float s = length(side);
+  side = s > 1e-4 ? side / s : vec3(1.0, 0.0, 0.0);
+  // Seen down its axis the flame shortens and rounds out.
+  float len = a.w * mix(0.35, 1.0, s);
+  float w = b.w * (1.0 + (1.0 - s) * 0.8);
+  float back = w * 0.45;
+  vec3 p = a.xyz + axis * mix(-back, len, aCorner.y) + side * aCorner.x * w;
+  vUv = aCorner.xy;
+  vSeed = aCorner.z * 1.37;
+  vPower = len > 0.0 ? clamp(len / (w * 9.0), 0.0, 1.0) : 0.0;
+  vBase = back / max(back + len, 1e-5);
+  gl_Position = len > 1e-5 ? projectionMatrix * viewMatrix * vec4(p, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+}
+`;
+
+/** Hot white core, yellow and orange body, a soft blue base at the nozzle; additive. */
+export const flameFragment = /* glsl */ `
+uniform float uTime;
+uniform float uFlameGain;
+varying vec2 vUv;
+varying float vSeed;
+varying float vPower;
+varying float vBase;
+void main() {
+  float y = (vUv.y - vBase) / max(1.0 - vBase, 1e-3);
+  float r = abs(vUv.x);
+  // Turbulent flicker: the tip breathes and the body wavers.
+  float t = uTime + vSeed * 3.1;
+  float flick = 0.86 + 0.09 * sin(t * 41.0) * sin(t * 23.0 + 1.3) + 0.05 * sin(t * 67.0 + vSeed);
+  float wave = 0.06 * sin(y * 11.0 - t * 38.0) * y;
+  float yy = y / flick;
+  float width = mix(0.78, 0.06, pow(clamp(yy, 0.0, 1.0), 0.75));
+  float rr = abs(vUv.x + wave);
+  float body = smoothstep(width, width * 0.2, rr) * (1.0 - smoothstep(0.55, 1.0, yy)) * smoothstep(-0.1, 0.06, y);
+  float core = smoothstep(width * 0.5, 0.0, rr) * (1.0 - smoothstep(0.08, 0.5 + 0.2 * vPower, yy)) * smoothstep(-0.05, 0.04, y);
+  vec3 col = vec3(1.0, 0.3, 0.06) * body * 0.9;
+  col += vec3(1.0, 0.72, 0.24) * body * (1.0 - smoothstep(0.15, 0.75, yy));
+  col += vec3(1.0, 0.94, 0.8) * core * 1.1;
+  // The blue base just out of the nozzle, and a soft round glow around it.
+  float base = exp(-pow((y - 0.02) / 0.09, 2.0)) * smoothstep(0.95, 0.1, r);
+  col += vec3(0.28, 0.5, 1.0) * base * 0.75;
+  float halo = exp(-(r * r * 2.2 + max(y, 0.0) * 3.0)) * 0.22;
+  col += vec3(1.0, 0.55, 0.2) * halo;
+  gl_FragColor = vec4(col * uFlameGain, 0.0);
+}
+`;
+
+/** Exhaust smoke puffs: `aSmoke` is (size m, alpha, seed, heat). */
+export const smokeVertex = /* glsl */ `
+attribute vec4 aSmoke;
+uniform float uFocalPx;
+varying vec4 vSmoke;
+varying float vEdge;
+void main() {
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = aSmoke.x > 0.0 ? aSmoke.x * uFocalPx / -mv.z : 0.0;
+  // Fade out well before the canvas edges, so a puff never reaches the CRT
+  // below or the window and weather card to the right.
+  vec2 ndc = gl_Position.xy / gl_Position.w;
+  vEdge = smoothstep(1.0, 0.86, abs(ndc.x)) * smoothstep(1.0, 0.62, -ndc.y) * smoothstep(1.0, 0.9, ndc.y);
+  vSmoke = aSmoke;
+}
+`;
+
+/** Soft, lumpy grey puffs, lit by the room and warmed by the flame when young (premultiplied). */
+export const smokeFragment = /* glsl */ `
+uniform vec3 uSmokeColor;
+uniform vec3 uFlameTint;
+varying vec4 vSmoke;
+varying float vEdge;
+void main() {
+  vec2 d = gl_PointCoord * 2.0 - 1.0;
+  float r = length(d);
+  float ang = atan(d.y, d.x);
+  float lump = 0.8 + 0.11 * sin(ang * 3.0 + vSmoke.z * 6.28) + 0.07 * sin(ang * 5.0 - vSmoke.z * 11.0);
+  float a = 1.0 - smoothstep(lump * 0.1, lump, r);
+  a = a * sqrt(a) * vSmoke.y * vEdge;
+  vec3 c = uSmokeColor * (0.9 - d.y * 0.12) + uFlameTint * vSmoke.w * 0.6;
+  gl_FragColor = vec4(c * a, a);
 }
 `;

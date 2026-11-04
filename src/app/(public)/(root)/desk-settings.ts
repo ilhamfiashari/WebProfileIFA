@@ -13,6 +13,12 @@ export type LampTone = "warm" | "neutral" | "cool";
 export type NetActivity = "calm" | "balanced" | "busy";
 /** Animation quality: High / Balanced / Low map to render-clock tiers; Off stops the studio clock. */
 export type StudioQuality = "high" | "balanced" | "low" | "off";
+/**
+ * How a shelf light shines: steady, an eased blink, a slow breathing pulse
+ * or a subtle neon flicker (all at most ~3 changes a second; steady with
+ * reduced motion).
+ */
+export type ShelfMode = "steady" | "blink" | "pulse" | "flicker";
 export type DeskSettings = {
   rgbMode: RgbMode;
   /** `#rrggbb`. */
@@ -31,11 +37,17 @@ export type DeskSettings = {
   /** Blue neon cloud sign: on/off and intensity 0.2..1.5. */
   cloudOn: boolean;
   cloudLevel: number;
+  amberMode: ShelfMode;
+  cloudMode: ShelfMode;
+  /** Speed of the shelf lights' blink, pulse and flicker: 0.5..1.5 (1 = normal). */
+  shelfSpeed: number;
   netActivity: NetActivity;
   /** The flying robot: animated (flight, look, manoeuvres) or holding one hover pose. */
   robotMotion: boolean;
   /** Short automatic patrols between the map and the window. */
   robotPatrol: boolean;
+  /** A double-click in the scene sends the robot there (it follows the pointer briefly). */
+  robotFollow: boolean;
   /** The elastic professor on the desk: animated or holding one pose. */
   professorMotion: boolean;
   quality: StudioQuality;
@@ -45,6 +57,7 @@ export const RGB_MODES: readonly RgbMode[] = ["static", "wave", "breathing", "re
 export const LAMP_TONES: readonly LampTone[] = ["warm", "neutral", "cool"];
 export const NET_ACTIVITY: readonly NetActivity[] = ["calm", "balanced", "busy"];
 export const QUALITIES: readonly StudioQuality[] = ["high", "balanced", "low", "off"];
+export const SHELF_MODES: readonly ShelfMode[] = ["steady", "blink", "pulse", "flicker"];
 export const RGB_PRESETS = [
   "#7b5cff",
   "#00d0ff",
@@ -67,9 +80,13 @@ const DEFAULTS: DeskSettings = {
   amberLevel: 1,
   cloudOn: true,
   cloudLevel: 1,
+  amberMode: "steady",
+  cloudMode: "steady",
+  shelfSpeed: 1,
   netActivity: "balanced",
   robotMotion: true,
   robotPatrol: true,
+  robotFollow: true,
   professorMotion: true,
   quality: "balanced",
 };
@@ -100,11 +117,19 @@ function sanitize(raw: Partial<DeskSettings> | null): DeskSettings {
     amberLevel: clamp(raw.amberLevel, 0.2, 1.5, DEFAULTS.amberLevel),
     cloudOn: typeof raw.cloudOn === "boolean" ? raw.cloudOn : DEFAULTS.cloudOn,
     cloudLevel: clamp(raw.cloudLevel, 0.2, 1.5, DEFAULTS.cloudLevel),
+    amberMode: SHELF_MODES.includes(raw.amberMode as ShelfMode)
+      ? (raw.amberMode as ShelfMode)
+      : DEFAULTS.amberMode,
+    cloudMode: SHELF_MODES.includes(raw.cloudMode as ShelfMode)
+      ? (raw.cloudMode as ShelfMode)
+      : DEFAULTS.cloudMode,
+    shelfSpeed: clamp(raw.shelfSpeed, 0.5, 1.5, DEFAULTS.shelfSpeed),
     netActivity: NET_ACTIVITY.includes(raw.netActivity as NetActivity)
       ? (raw.netActivity as NetActivity)
       : DEFAULTS.netActivity,
     robotMotion: typeof raw.robotMotion === "boolean" ? raw.robotMotion : DEFAULTS.robotMotion,
     robotPatrol: typeof raw.robotPatrol === "boolean" ? raw.robotPatrol : DEFAULTS.robotPatrol,
+    robotFollow: typeof raw.robotFollow === "boolean" ? raw.robotFollow : DEFAULTS.robotFollow,
     professorMotion:
       typeof raw.professorMotion === "boolean" ? raw.professorMotion : DEFAULTS.professorMotion,
     quality: QUALITIES.includes(raw.quality as StudioQuality)

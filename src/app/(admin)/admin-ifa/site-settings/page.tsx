@@ -1,11 +1,13 @@
 import { getT } from "@/i18n/server";
 import {
+  DEFAULT_ADMIN_PAGE_THEMES,
   getAccessibilityEnabled,
   getCodeTheme,
   getCommentsEnabled,
   getGeneralSettings,
   getMaintenanceSettings,
   getMenuVisibility,
+  getPageThemes,
 } from "@/lib/adminApi";
 import { getAdminToken, requireAdminUser } from "@/lib/adminAuth";
 import { getCourses, getFeaturedCourseIds, getMenuOrder } from "@/utils/api";
@@ -17,6 +19,7 @@ import { GeneralSettingsCard } from "./GeneralSettingsCard";
 import { MaintenanceModeCard } from "./MaintenanceModeCard";
 import { MenuOrderCard } from "./MenuOrderCard";
 import { MenuVisibilityCard } from "./MenuVisibilityCard";
+import { PageThemesCard } from "./PageThemesCard";
 
 const DEFAULT_MENU_ORDER = [
   "about",
@@ -39,6 +42,7 @@ export default async function SiteSettingsPage() {
   const codeTheme = token ? await getCodeTheme(token) : "github-dark";
   const commentsEnabled = token ? await getCommentsEnabled(token) : true;
   const accessibilityEnabled = token ? await getAccessibilityEnabled(token) : true;
+  const pageThemes = token ? await getPageThemes(token) : DEFAULT_ADMIN_PAGE_THEMES;
   const generalSettings = token
     ? await getGeneralSettings(token)
     : { siteTitle: "", tagline: "", logoUrl: null };
@@ -65,6 +69,7 @@ export default async function SiteSettingsPage() {
         courses={courses.map((course) => ({ id: course.id, name: course.name }))}
         initial={featuredIds}
       />
+      <PageThemesCard initial={pageThemes} />
       <CodeThemeCard initial={codeTheme} />
       <CommentsSettingsCard initial={commentsEnabled} />
       <AccessibilitySettingsCard initial={accessibilityEnabled} />

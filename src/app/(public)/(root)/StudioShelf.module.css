@@ -2,6 +2,7 @@
    (see shelf-light.ts). Above the plates, below the map and the desk. */
 .dim,
 .add,
+.mod,
 .glow,
 .hover {
   position: absolute;
@@ -13,7 +14,8 @@
   height: 38.331%;
   pointer-events: none;
 }
-.dim {
+.dim,
+.mod {
   mix-blend-mode: multiply;
 }
 .add,
@@ -33,6 +35,7 @@
 }
 .dim[data-idle="true"],
 .add[data-idle="true"],
+.mod[data-idle="true"],
 .glow[data-idle="true"],
 .hover[data-idle="true"] {
   display: none;

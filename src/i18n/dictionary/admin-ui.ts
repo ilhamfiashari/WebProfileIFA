@@ -1400,6 +1400,19 @@ export const ADMIN_UI_EN: Record<string, string> = {
     "Turn off to hide the accessibility menu (the round button at the bottom right) from the whole main site. While it is off, settings a visitor chose earlier are not applied either.",
   "Tampilkan menu aksesibilitas di situs": "Show the accessibility menu on the site",
   "Gagal menyimpan pengaturan aksesibilitas.": "Failed to save the accessibility setting.",
+  "Tema Halaman": "Page themes",
+  "Pilih tema yang boleh dipakai pengunjung di tiap halaman, dan tema yang tampil lebih dulu. Minimal satu tema harus tetap aktif, dan tema bawaan harus salah satu tema yang aktif.":
+    "Choose which themes visitors may use on each page, and which one shows first. At least one theme must stay on, and the default must be one of the enabled themes.",
+  Beranda: "Home",
+  "Studio Klasik": "Classic Studio",
+  "Panorama Jendela": "Window Panorama",
+  "Tentang Saya": "About me",
+  Kota: "City",
+  Samudra: "Ocean",
+  Aktif: "Enabled",
+  "Minimal satu tema harus tetap aktif.": "At least one theme must stay enabled.",
+  "Simpan Tema": "Save themes",
+  "Gagal menyimpan tema halaman.": "Failed to save the page themes.",
 };
 
 // English source sentence -> Indonesian.

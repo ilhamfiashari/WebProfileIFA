@@ -3,6 +3,7 @@ import { type AboutOverrides, EMPTY_ABOUT_OVERRIDES } from "@/lib/about-content"
 import type { BimbinganMode, SeatMode } from "@/lib/bimbingan-mode";
 import { fetchTranslations, localizeRecords } from "@/lib/content-i18n";
 import type { PublicCalendarEvent } from "@/lib/google-calendar";
+import { type PageThemes, sanitizePageThemes } from "@/lib/page-themes";
 import { serviceFetch } from "@/lib/serviceFetch";
 import { unstable_rethrow } from "next/navigation";
 
@@ -411,6 +412,12 @@ export async function getMenuVisibility(): Promise<Record<string, boolean>> {
 export async function getMenuOrder(): Promise<string[]> {
   const data = await apiFetch<{ order: string[] }>("/site-settings/menu-order");
   return data?.order ?? [];
+}
+
+/** Which home / About themes are on, and which one opens first — set in Site Settings. */
+export async function getPageThemes(): Promise<PageThemes> {
+  const data = await apiFetch<Partial<PageThemes>>("/site-settings/page-themes");
+  return sanitizePageThemes(data);
 }
 
 /** Course ids the admin chose to feature on the home page, in order ([] = not chosen). */

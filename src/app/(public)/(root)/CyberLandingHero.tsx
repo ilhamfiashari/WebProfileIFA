@@ -17,7 +17,7 @@ import {
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { type CSSProperties, type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { studioCopy } from "@/i18n/dictionary/studio";
 
 import styles from "./CyberLandingHero.module.css";
@@ -41,12 +41,20 @@ import { publicMenuPaths, StudioTerminal } from "./studio-terminal";
 const WindowStudio = dynamic(() => import("./WindowStudio"));
 type DesktopTheme = "classic" | "window";
 const desktopThemeKey = "ifa-desktop-theme";
-function readDesktopTheme(): DesktopTheme {
+type HomeThemes = { enabled: DesktopTheme[]; default: DesktopTheme };
+const DEFAULT_HOME_THEMES: HomeThemes = { enabled: ["classic", "window"], default: "window" };
+// An explicit ?studio= link or a saved choice wins, but only while the admin still
+// has that theme switched on; otherwise the admin's default opens.
+function readDesktopTheme(themes: HomeThemes): DesktopTheme {
+  const allowed = (theme: string | null): theme is DesktopTheme => themes.enabled.includes(theme as DesktopTheme);
   const studio = new URLSearchParams(window.location.search).get("studio");
-  if (studio === "panorama") return "window";
-  if (studio === "classic") return "classic";
-  // Cyberpunk panorama is the default; only an explicit saved choice opts out.
-  try { return localStorage.getItem(desktopThemeKey) === "classic" ? "classic" : "window"; } catch { return "window"; }
+  const fromUrl = studio === "panorama" ? "window" : studio === "classic" ? "classic" : null;
+  if (allowed(fromUrl)) return fromUrl;
+  try {
+    const saved = localStorage.getItem(desktopThemeKey);
+    if (allowed(saved)) return saved;
+  } catch { /* Storage can be blocked; the default still opens. */ }
+  return themes.default;
 }
 function subscribeDesktopTheme(update: () => void) {
   window.addEventListener("storage", update);
@@ -244,6 +252,7 @@ const panelLabels: Record<ChannelId, string> = {
 
 type Props = {
   locale: "id" | "en";
+  themes?: HomeThemes;
   visible: {
     about?: boolean;
     education: boolean;
@@ -403,8 +412,11 @@ const content = {
   },
 };
 
-export function CyberLandingHero({ locale, visible }: Props) {
-  const desktopTheme = useSyncExternalStore(subscribeDesktopTheme, readDesktopTheme, () => "window" as const);
+export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES }: Props) {
+  const readTheme = useCallback(() => readDesktopTheme(themes), [themes]);
+  const desktopTheme = useSyncExternalStore(subscribeDesktopTheme, readTheme, () => themes.default);
+  // With a single theme left on there is nothing to switch to, so the button goes away.
+  const otherTheme = themes.enabled.find((theme) => theme !== desktopTheme);
   const outdoorWeather = useWindowWeather();
   const atmosphere = useStudioAtmosphere(outdoorWeather);
   const nightMode = atmosphere.phase === "night";
@@ -719,7 +731,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
 
   return (
     <>
-      {desktopTheme === "window" ? <WindowStudio locale={locale} weather={outdoorWeather} onSwitchTheme={() => saveDesktopTheme("classic")} /> : <>
+      {desktopTheme === "window" ? <WindowStudio locale={locale} weather={outdoorWeather} onSwitchTheme={otherTheme ? () => saveDesktopTheme(otherTheme) : undefined} /> : <>
     <StudioClockContext.Provider value={clock}>
     <section
       ref={sectionRef}
@@ -771,9 +783,9 @@ export function CyberLandingHero({ locale, visible }: Props) {
         <LiveDeskClock locale={locale} reducedMotion={reducedMotion} timeZone={outdoorWeather.timeZone} />
         <StudioDesk clock={clock} plates={artworkRef} plate={studioPlate} settings={deskSettings} powerOn={powerOn} amber={screenTone === "amber"} reducedMotion={reducedMotion} labels={studioCopyLocale.desk} net={studioCopyLocale.net} mascots={studioCopyLocale.mascots} locale={locale} />
         <StudioMascots clock={clock} plates={artworkRef} plate={studioPlate} settings={deskSettings} powerOn={powerOn} amber={screenTone === "amber"} reducedMotion={reducedMotion} copy={studioCopyLocale.mascots} />
-        <StudioShelf clock={clock} plates={artworkRef} plate={studioPlate} amber={{ on: deskSettings.amberOn, level: deskSettings.amberLevel }} cloud={{ on: deskSettings.cloudOn, level: deskSettings.cloudLevel }} reducedMotion={reducedMotion} copy={studioCopyLocale.net} />
+        <StudioShelf clock={clock} plates={artworkRef} plate={studioPlate} amber={{ on: deskSettings.amberOn, level: deskSettings.amberLevel, mode: deskSettings.amberMode }} cloud={{ on: deskSettings.cloudOn, level: deskSettings.cloudLevel, mode: deskSettings.cloudMode }} speed={deskSettings.shelfSpeed} reducedMotion={reducedMotion} copy={studioCopyLocale.net} />
         <StudioMap clock={clock} plates={artworkRef} plate={studioPlate} motion={deskSettings.mapMotion && !reducedMotion} locale={locale} copy={studioCopyLocale.net} />
-        <StudioWindow clock={clock} plates={artworkRef} plate={studioPlate} scene={atmosphere.scene} intensity={classicWeather.intensity} reducedMotion={reducedMotion} />
+        <StudioWindow clock={clock} plates={artworkRef} plate={studioPlate} scene={atmosphere.scene} intensity={classicWeather.intensity} cloudCover={atmosphere.weatherMode === "auto" ? outdoorWeather.weather?.cloudCover ?? null : null} windSpeed={atmosphere.weatherMode === "auto" ? outdoorWeather.weather?.windSpeed ?? null : null} reducedMotion={reducedMotion} />
         <WeatherWindow locale={locale} data={classicWeather} variant="card" />
         {LEGACY_PLATE_PROPS && <>
         <span className={styles.artEdgeLeft} aria-hidden="true" />
@@ -823,11 +835,11 @@ export function CyberLandingHero({ locale, visible }: Props) {
         />
         <button type="button" className={styles.powerButton} aria-pressed={powerOn} aria-label={powerOn ? studioCopyLocale.ui.powerOff : studioCopyLocale.ui.powerOn} title={studioCopyLocale.ui.powerTitle} onClick={() => { setPowerOn((on) => !on); setTerminalOpen(false); }} />
         <button type="button" className={styles.indicatorButton} aria-pressed={screenTone === "amber"} aria-label={studioCopyLocale.ui.tone} title={studioCopyLocale.ui.toneTitle} onClick={() => setScreenTone((tone) => tone === "green" ? "amber" : "green")} />
-        <div className={styles.dialAssembly} role="group" aria-label={copy.changeChannel}>
+        <div className={styles.dialAssembly} data-studio-channels role="group" aria-label={copy.changeChannel}>
           <button type="button" onClick={() => change(-1)} aria-label={copy.previous} title={copy.previous} disabled={availableChannels.length < 2 || !powerOn}><ChevronLeft aria-hidden="true" /></button>
           <button type="button" onClick={() => change(1)} aria-label={copy.next} title={copy.next} disabled={availableChannels.length < 2 || !powerOn}><ChevronRight aria-hidden="true" /></button>
         </div>
-        <div className={styles.panelMenu} role="group" aria-label={copy.channelPrompt}>
+        <div className={styles.panelMenu} data-studio-channels role="group" aria-label={copy.channelPrompt}>
           {availableChannels.map((channel, index) => (
             <button
               key={`panel-${channel.id}`}
@@ -845,7 +857,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
       </div>
 
       <WeatherWindowStatus locale={locale} data={outdoorWeather} />
-      <ClassicStudioControls locale={locale} atmosphere={atmosphere} paused={scenePaused} onPause={() => setScenePaused(value => !value)} onTheme={() => saveDesktopTheme("window")} desk={deskSettings} deskCopy={studioCopyLocale.desk} netCopy={studioCopyLocale.net} mascotCopy={studioCopyLocale.mascots} panelCopy={studioCopyLocale.panel} powerOn={powerOn} onPower={setPowerOn} tone={screenTone} onTone={setScreenTone} channels={availableChannels} active={active.id} onChannel={id => navigateChannel(id as ChannelId, "settings")} />
+      <ClassicStudioControls locale={locale} atmosphere={atmosphere} paused={scenePaused} onPause={() => setScenePaused(value => !value)} onTheme={otherTheme ? () => saveDesktopTheme(otherTheme) : undefined} desk={deskSettings} deskCopy={studioCopyLocale.desk} netCopy={studioCopyLocale.net} mascotCopy={studioCopyLocale.mascots} panelCopy={studioCopyLocale.panel} powerOn={powerOn} onPower={setPowerOn} tone={screenTone} onTone={setScreenTone} channels={availableChannels} active={active.id} onChannel={id => navigateChannel(id as ChannelId, "settings")} />
 
       {terminalChannel && powerOn && (
         <button type="button" className={styles.mobileTerminalLaunch} onClick={() => setTerminalOpen(true)}>

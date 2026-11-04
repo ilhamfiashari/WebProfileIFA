@@ -13,6 +13,7 @@ import {
   getFeaturedCourseIds,
   getMenuVisibility,
   getMyThesisProfile,
+  getPageThemes,
   getScheduleEvents,
   getSkills,
 } from "@/utils/api";
@@ -99,6 +100,7 @@ export default async function IndexPage() {
     adminToken,
     currentUser,
     visibility,
+    pageThemes,
   ] = await Promise.all([
     getFeaturedBlogs(),
     getEducation(),
@@ -111,6 +113,7 @@ export default async function IndexPage() {
     getAdminToken(),
     getCurrentUser(),
     getMenuVisibility(),
+    getPageThemes(),
   ]);
   const thesisStudents = adminUser && adminToken ? await listAllThesisStudents(adminToken) : [];
   const isThesisStudent =
@@ -152,6 +155,7 @@ export default async function IndexPage() {
     <div className="w-full">
       <CyberLandingHero
         locale={locale}
+        themes={pageThemes.home as { enabled: ("classic" | "window")[]; default: "classic" | "window" }}
         visible={{
           about: isMenuVisible(visibility, "about"),
           education: isMenuVisible(visibility, "education"),

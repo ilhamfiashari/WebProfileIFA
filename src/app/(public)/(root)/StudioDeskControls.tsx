@@ -10,6 +10,8 @@ import {
   RGB_MODES,
   RGB_PRESETS,
   type RgbMode,
+  SHELF_MODES,
+  type ShelfMode,
   setDeskSettings,
 } from "./desk-settings";
 import styles from "./StudioDeskControls.module.css";
@@ -88,6 +90,41 @@ function OnOff({
   );
 }
 
+/** Steady / Blink / Pulse / Flicker for one shelf light. */
+function ShelfModeField({
+  label,
+  value,
+  net,
+  data,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: ShelfMode;
+  net: StudioCopy["net"];
+  data: string;
+  disabled: boolean;
+  onChange: (value: ShelfMode) => void;
+}) {
+  return (
+    <label>
+      {label}
+      <select
+        {...{ [data]: true }}
+        disabled={disabled}
+        value={value}
+        onChange={(event) => onChange(event.target.value as ShelfMode)}
+      >
+        {SHELF_MODES.map((mode) => (
+          <option key={mode} value={mode}>
+            {net.shelfModes[mode]}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 /** Map, shelf-light and simulated-network fields of the classic "Atur studio" dialog. */
 export function StudioNetFields({
   copy,
@@ -102,19 +139,13 @@ export function StudioNetFields({
     <>
       <fieldset className={styles.group} data-desk-shelf>
         <legend>{net.shelf}</legend>
+        {/* Two columns: the amber globe on the left, the cloud neon on the right. */}
         <OnOff
           label={net.amberPower}
           value={settings.amberOn}
           copy={copy}
           data="data-amber-power"
           onChange={(amberOn) => setDeskSettings({ amberOn })}
-        />
-        <LevelField
-          label={net.amberLevel}
-          value={settings.amberLevel}
-          disabled={!settings.amberOn}
-          data="data-amber-level"
-          onChange={(amberLevel) => setDeskSettings({ amberLevel })}
         />
         <OnOff
           label={net.cloudPower}
@@ -124,12 +155,52 @@ export function StudioNetFields({
           onChange={(cloudOn) => setDeskSettings({ cloudOn })}
         />
         <LevelField
+          label={net.amberLevel}
+          value={settings.amberLevel}
+          disabled={!settings.amberOn}
+          data="data-amber-level"
+          onChange={(amberLevel) => setDeskSettings({ amberLevel })}
+        />
+        <LevelField
           label={net.cloudLevel}
           value={settings.cloudLevel}
           disabled={!settings.cloudOn}
           data="data-cloud-level"
           onChange={(cloudLevel) => setDeskSettings({ cloudLevel })}
         />
+        <ShelfModeField
+          label={net.amberMode}
+          value={settings.amberMode}
+          net={net}
+          data="data-amber-mode"
+          disabled={!settings.amberOn}
+          onChange={(amberMode) => setDeskSettings({ amberMode })}
+        />
+        <ShelfModeField
+          label={net.cloudMode}
+          value={settings.cloudMode}
+          net={net}
+          data="data-cloud-mode"
+          disabled={!settings.cloudOn}
+          onChange={(cloudMode) => setDeskSettings({ cloudMode })}
+        />
+        <label>
+          <span>
+            {net.shelfSpeed}
+            <output>{Math.round(settings.shelfSpeed * 100)}%</output>
+          </span>
+          <input
+            type="range"
+            data-shelf-speed
+            min={50}
+            max={150}
+            step={10}
+            disabled={settings.amberMode === "steady" && settings.cloudMode === "steady"}
+            value={Math.round(settings.shelfSpeed * 100)}
+            onChange={(event) => setDeskSettings({ shelfSpeed: Number(event.target.value) / 100 })}
+          />
+        </label>
+        <p className={styles.hint}>{net.shelfModeNote}</p>
       </fieldset>
       <fieldset className={styles.group} data-desk-net>
         <legend>{net.network}</legend>
@@ -332,6 +403,15 @@ export function StudioMascotFields({
           disabled={!settings.robotMotion}
           onChange={(robotPatrol) => setDeskSettings({ robotPatrol })}
         />
+        <OnOff
+          label={mascots.robotFollow}
+          value={settings.robotFollow}
+          copy={copy}
+          data="data-robot-follow"
+          disabled={!settings.robotMotion}
+          onChange={(robotFollow) => setDeskSettings({ robotFollow })}
+        />
+        <p className={styles.hint}>{mascots.robotFollowNote}</p>
         <OnOff
           label={mascots.professorMotion}
           value={settings.professorMotion}

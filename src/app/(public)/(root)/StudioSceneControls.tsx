@@ -11,11 +11,11 @@ import { type DeskSettings, resetDeskSettings } from "./desk-settings";
 import { StudioDeskFields, StudioMascotFields, StudioNetFields } from "./StudioDeskControls";
 import deskStyles from "./StudioDeskControls.module.css";
 
-export function StudioToolbar({ locale, phase, scene, preview, paused, onPause, onTheme, onSettings, inline = false }: { locale: "id" | "en"; phase: SolarPhase; scene: WeatherScene; preview: boolean; paused: boolean; onPause: () => void; onTheme: () => void; onSettings: () => void; inline?: boolean }) {
+export function StudioToolbar({ locale, phase, scene, preview, paused, onPause, onTheme, onSettings, inline = false }: { locale: "id" | "en"; phase: SolarPhase; scene: WeatherScene; preview: boolean; paused: boolean; onPause: () => void; onTheme?: () => void; onSettings: () => void; inline?: boolean }) {
   const en = locale === "en";
   return <div className={`${styles.sceneTools} ${inline ? styles.inlineTools : ""}`} data-ui data-studio-toolbar>
     <span title={preview ? en ? "Scenery preview" : "Pratinjau pemandangan" : en ? "Live local time and weather" : "Waktu dan cuaca setempat"}>{preview && <small>{en ? "Preview" : "Pratinjau"}:</small>}{phaseLabels[phase][en ? 1 : 0]}<i />{weatherLabel(scene, locale)}</span>
-    <button type="button" onClick={onTheme}><PanelsTopLeft size={17} />{en ? "Change theme" : "Ganti tema"}</button>
+    {onTheme && <button type="button" onClick={onTheme}><PanelsTopLeft size={17} />{en ? "Change theme" : "Ganti tema"}</button>}
     <button type="button" onClick={onPause} aria-label={paused ? en ? "Play animation" : "Putar animasi" : en ? "Pause animation" : "Jeda animasi"} aria-pressed={paused}>{paused ? <Play size={17} /> : <Pause size={17} />}</button>
     <button type="button" onClick={onSettings} aria-haspopup="dialog"><Settings2 size={17} />{en ? "Studio settings" : "Atur studio"}</button>
   </div>;
@@ -34,7 +34,7 @@ export function StudioAtmosphereFields({ locale, mode, weatherMode, onMode, onWe
 }
 
 export function ClassicStudioControls({ locale, atmosphere, paused, onPause, onTheme, desk, deskCopy, netCopy, mascotCopy, panelCopy, powerOn, onPower, tone, onTone, channels, active, onChannel }: {
-  locale: "id" | "en"; atmosphere: ReturnType<typeof useStudioAtmosphere>; paused: boolean; onPause: () => void; onTheme: () => void;
+  locale: "id" | "en"; atmosphere: ReturnType<typeof useStudioAtmosphere>; paused: boolean; onPause: () => void; onTheme?: () => void;
   desk: DeskSettings; deskCopy: StudioCopy["desk"]; netCopy: StudioCopy["net"]; mascotCopy: StudioCopy["mascots"]; panelCopy: StudioCopy["panel"]; powerOn: boolean; onPower: (value: boolean) => void; tone: string; onTone: (value: "green" | "amber") => void;
   channels: { id: string; title: string }[]; active: string; onChannel: (id: string) => void;
 }) {
