@@ -9,6 +9,7 @@ import { UpdateGeneralSettingsDto } from './dto/update-general-settings.dto';
 import { UpdateMaintenanceSettingsDto } from './dto/update-maintenance-settings.dto';
 import { UpdateMenuOrderDto } from './dto/update-menu-order.dto';
 import { UpdateMenuVisibilityDto } from './dto/update-menu-visibility.dto';
+import { UpdatePageThemesDto } from './dto/update-page-themes.dto';
 import { UpdateSeoDefaultsDto } from './dto/update-seo-defaults.dto';
 import { UpdateStaticPageSeoDto } from './dto/update-static-page-seo.dto';
 import { SiteSettingsService } from './site-settings.service';
@@ -134,6 +135,19 @@ export class SiteSettingsController {
   @Patch('accessibility-enabled')
   async updateAccessibilityEnabled(@Body() dto: UpdateAccessibilityEnabledDto) {
     return { enabled: await this.service.setAccessibilityEnabled(dto.enabled) };
+  }
+
+  // Public: which themes the home and About pages offer, and which one each
+  // opens on. Always a complete, valid value (defaults when nothing is saved).
+  @Get('page-themes')
+  getPageThemes() {
+    return this.service.getPageThemes();
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('page-themes')
+  updatePageThemes(@Body() dto: UpdatePageThemesDto) {
+    return this.service.setPageThemes(dto);
   }
 
   // Public: every static page's generateMetadata() reads this to know

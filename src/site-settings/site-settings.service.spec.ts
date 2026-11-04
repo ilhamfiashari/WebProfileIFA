@@ -215,3 +215,153 @@ describe('SiteSettingsService main menu order', () => {
     expect(order[0]).toBe('about');
   });
 });
+
+describe('SiteSettingsService page themes', () => {
+  const prisma = { siteSetting: { findUnique: jest.fn(), upsert: jest.fn() } };
+  const service = new SiteSettingsService(prisma as never);
+  const defaults = {
+    home: { enabled: ['classic', 'window'], default: 'window' },
+    about: { enabled: ['city', 'ocean'], default: 'city' },
+  };
+  const stored = (value: unknown) =>
+    prisma.siteSetting.findUnique.mockResolvedValue({
+      key: 'pageThemes',
+      value: typeof value === 'string' ? value : JSON.stringify(value),
+    });
+
+  beforeEach(() => jest.resetAllMocks());
+
+  it('offers every theme, home on "window" and About on "city", when nothing is saved', async () => {
+    prisma.siteSetting.findUnique.mockResolvedValue(null);
+    await expect(service.getPageThemes()).resolves.toEqual(defaults);
+  });
+
+  it('hands out a fresh copy of the defaults each time', async () => {
+    prisma.siteSetting.findUnique.mockResolvedValue(null);
+    const first = await service.getPageThemes();
+    first.home.enabled.length = 0;
+    await expect(service.getPageThemes()).resolves.toEqual(defaults);
+  });
+
+  it('reads back what was saved', async () => {
+    const saved = {
+      home: { enabled: ['classic'], default: 'classic' },
+      about: { enabled: ['ocean', 'city'], default: 'ocean' },
+    };
+    stored(saved);
+    await expect(service.getPageThemes()).resolves.toEqual(saved);
+  });
+
+  it('saves under the pageThemes key as JSON and returns the result', async () => {
+    prisma.siteSetting.findUnique.mockResolvedValue(null);
+    const next = {
+      home: { enabled: ['classic'], default: 'classic' },
+      about: { enabled: ['city', 'ocean'], default: 'ocean' },
+    };
+    await expect(service.setPageThemes(next)).resolves.toEqual(next);
+    const value = JSON.stringify(next);
+    expect(prisma.siteSetting.upsert).toHaveBeenCalledWith({
+      where: { key: 'pageThemes' },
+      create: { key: 'pageThemes', value },
+      update: { value },
+    });
+  });
+
+  it('merges a one-page update with the stored value', async () => {
+    stored({
+      home: { enabled: ['classic'], default: 'classic' },
+      about: defaults.about,
+    });
+    const result = await service.setPageThemes({
+      about: { enabled: ['ocean'], default: 'ocean' },
+    });
+    expect(result).toEqual({
+      home: { enabled: ['classic'], default: 'classic' },
+      about: { enabled: ['ocean'], default: 'ocean' },
+    });
+    expect(
+      JSON.parse(prisma.siteSetting.upsert.mock.calls[0][0].create.value),
+    ).toEqual(result);
+  });
+
+  it('merges a one-page update with the defaults when nothing is stored', async () => {
+    prisma.siteSetting.findUnique.mockResolvedValue(null);
+    const result = await service.setPageThemes({
+      home: { enabled: ['classic'], default: 'classic' },
+    });
+    expect(result).toEqual({
+      home: { enabled: ['classic'], default: 'classic' },
+      about: defaults.about,
+    });
+  });
+
+  it.each([
+    [
+      'an unknown theme id',
+      { home: { enabled: ['classic', 'neon'], default: 'classic' } },
+    ],
+    [
+      'a theme from the other page',
+      { home: { enabled: ['city'], default: 'city' } },
+    ],
+    ['an empty enabled list', { about: { enabled: [], default: 'city' } }],
+    [
+      'a repeated theme',
+      { about: { enabled: ['city', 'city'], default: 'city' } },
+    ],
+    [
+      'a default that is not enabled',
+      { home: { enabled: ['classic'], default: 'window' } },
+    ],
+    [
+      'a default that is not a known theme',
+      { about: { enabled: ['city'], default: 'x' } },
+    ],
+  ])('rejects %s and stores nothing', async (_name, body) => {
+    prisma.siteSetting.findUnique.mockResolvedValue(null);
+    await expect(service.setPageThemes(body)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(prisma.siteSetting.upsert).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the defaults when the stored value is not valid JSON', async () => {
+    stored('{nope');
+    await expect(service.getPageThemes()).resolves.toEqual(defaults);
+  });
+
+  it.each([
+    ['null', 'null'],
+    ['an array', '[]'],
+    ['a number', '5'],
+  ])(
+    'falls back to the defaults when the stored value is %s',
+    async (_n, raw) => {
+      stored(raw);
+      await expect(service.getPageThemes()).resolves.toEqual(defaults);
+    },
+  );
+
+  it('falls back per page, keeping a valid page and replacing an invalid one', async () => {
+    stored({
+      home: { enabled: ['classic'], default: 'classic' },
+      about: { enabled: ['city'], default: 'ocean' },
+    });
+    await expect(service.getPageThemes()).resolves.toEqual({
+      home: { enabled: ['classic'], default: 'classic' },
+      about: defaults.about,
+    });
+  });
+
+  it('ignores stored ids that are unknown, empty, repeated or of the wrong type', async () => {
+    stored({
+      home: { enabled: [], default: 'window' },
+      about: { enabled: ['city', 'city'], default: 'city' },
+    });
+    await expect(service.getPageThemes()).resolves.toEqual(defaults);
+    stored({ home: { enabled: 'classic', default: 'classic' }, about: 7 });
+    await expect(service.getPageThemes()).resolves.toEqual(defaults);
+    stored({ home: { enabled: ['neon'], default: 'neon' } });
+    await expect(service.getPageThemes()).resolves.toEqual(defaults);
+  });
+});

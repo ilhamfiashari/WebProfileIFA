@@ -6,6 +6,13 @@ import {
   UpdateAboutPageDto,
 } from './dto/update-about-page.dto';
 import { MAIN_MENU_KEYS, MENU_KEYS, MenuKey } from './menu-keys';
+import {
+  PageThemes,
+  THEMED_PAGES,
+  defaultPageThemes,
+  pageThemeProblem,
+} from './page-themes';
+import { UpdatePageThemesDto } from './dto/update-page-themes.dto';
 
 const CODE_THEME_KEY = 'codeTheme';
 const SEO_DEFAULTS_KEY = 'seoDefaults';
@@ -17,6 +24,7 @@ const ACCESSIBILITY_ENABLED_KEY = 'accessibilityEnabled';
 const MAINTENANCE_MODE_KEY = 'maintenanceMode';
 const ABOUT_PAGE_KEY = 'aboutPage';
 const MENU_ORDER_KEY = 'menuOrder';
+const PAGE_THEMES_KEY = 'pageThemes';
 
 export type SeoDefaults = {
   siteTitleFormat: string;
@@ -240,6 +248,67 @@ export class SiteSettingsService {
       update: { value },
     });
     return this.getMenuOrder();
+  }
+
+  /**
+   * Which themes each public page offers and which one it opens on. Anything
+   * missing, corrupt or invalid in the stored value falls back to the built-in
+   * defaults for that page, so a bad row can never break the public site.
+   */
+  async getPageThemes(): Promise<PageThemes> {
+    const result = defaultPageThemes();
+    const row = await this.prisma.siteSetting.findUnique({
+      where: { key: PAGE_THEMES_KEY },
+    });
+    if (!row) return result;
+    let stored: unknown;
+    try {
+      stored = JSON.parse(row.value);
+    } catch {
+      return result;
+    }
+    if (typeof stored !== 'object' || stored === null) return result;
+    for (const page of THEMED_PAGES) {
+      const choice = (stored as Record<string, unknown>)[page];
+      if (typeof choice !== 'object' || choice === null) continue;
+      const candidate = {
+        enabled: (choice as { enabled?: unknown }).enabled,
+        default: (choice as { default?: unknown }).default,
+      } as PageThemes[typeof page];
+      if (pageThemeProblem(page, candidate) === null) {
+        result[page] = {
+          enabled: [...candidate.enabled],
+          default: candidate.default,
+        };
+      }
+    }
+    return result;
+  }
+
+  // Merges the page(s) sent over what is stored, validates every page, then
+  // saves. A page left out keeps its current value.
+  async setPageThemes(dto: UpdatePageThemesDto): Promise<PageThemes> {
+    const merged = await this.getPageThemes();
+    for (const page of THEMED_PAGES) {
+      const incoming = dto[page];
+      if (incoming) {
+        merged[page] = {
+          enabled: [...incoming.enabled],
+          default: incoming.default,
+        };
+      }
+    }
+    for (const page of THEMED_PAGES) {
+      const problem = pageThemeProblem(page, merged[page]);
+      if (problem) throw new BadRequestException(problem);
+    }
+    const value = JSON.stringify(merged);
+    await this.prisma.siteSetting.upsert({
+      where: { key: PAGE_THEMES_KEY },
+      create: { key: PAGE_THEMES_KEY, value },
+      update: { value },
+    });
+    return merged;
   }
 
   async getSeoDefaults(): Promise<SeoDefaults> {

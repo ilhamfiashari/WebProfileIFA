@@ -55,6 +55,8 @@ const PUBLIC = new Set([
   'GET /site-settings/comments-enabled',
   // Only says whether the public accessibility menu is shown; flipping it (PATCH) is admin-only.
   'GET /site-settings/accessibility-enabled',
+  // Which themes the home/About pages offer; every visitor needs it to pick one. Saving (PATCH) is admin-only.
+  'GET /site-settings/page-themes',
   // The About page's admin-edited copy: public site content, read by every visitor.
   // Draft steganography projects are stripped server-side; the editor reads them
   // from the guarded GET /site-settings/about-page/admin instead.
