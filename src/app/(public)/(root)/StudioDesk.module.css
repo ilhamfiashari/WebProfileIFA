@@ -1,13 +1,13 @@
-/* Desk region of the 1774 × 887 studio plates: x 380–1500, y 500–887
+/* Desk region of the 1774 × 887 studio plates: x 150–1500, y 380–887
    (see desk-geometry.ts). Above the plates, the window and the lamp light. */
 .desk {
   position: absolute;
   z-index: 3;
-  top: 56.37%;
-  left: 21.42%;
+  top: 42.841%;
+  left: 8.455%;
   display: block;
-  width: 63.134%;
-  height: 43.63%;
+  width: 76.099%;
+  height: 57.159%;
   pointer-events: none;
 }
 .desk[data-ready="false"] {
@@ -118,4 +118,19 @@
   outline: none;
   stroke: rgb(160 210 255 / 45%);
   stroke-width: 6;
+}
+
+/* Click target over the professor figure (placed from its projected bounds). */
+.figureHit {
+  position: absolute;
+  z-index: 4;
+  padding: 0;
+  border: 0;
+  border-radius: 42% 42% 18% 18%;
+  background: transparent;
+  cursor: pointer;
+}
+.figureHit:focus-visible {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: 2px;
 }

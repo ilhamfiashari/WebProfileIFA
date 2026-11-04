@@ -22,13 +22,13 @@ import { studioCopy } from "@/i18n/dictionary/studio";
 
 import styles from "./CyberLandingHero.module.css";
 import { F35DeskModel } from "./F35DeskModel";
-import { ReedRichardsModel } from "./ReedRichardsModel";
 import { useWindowWeather, WeatherWindow, WeatherWindowStatus } from "./WeatherWindow";
 import { useStudioAtmosphere } from "./studio-atmosphere";
 import { ClassicStudioControls } from "./StudioSceneControls";
 import { CrtScreen, CrtTerminalDialog } from "./StudioCrt";
 import { StudioWindow } from "./StudioWindow";
 import { StudioDesk } from "./StudioDesk";
+import { StudioMascots } from "./StudioMascots";
 import { StudioMap } from "./StudioMap";
 import { StudioShelf } from "./StudioShelf";
 import { setNetActivity, startStudioNet } from "./studio-net";
@@ -462,7 +462,9 @@ export function CyberLandingHero({ locale, visible }: Props) {
   const terminalChannel = active.id === "terminal";
   const sectionRef = useRef<HTMLElement>(null);
   const classicActive = desktopTheme === "classic";
-  const clockRunning = classicActive && !scenePaused && !reducedMotion && inView;
+  // Quality "Off" stops the decorative animation like the Pause button does.
+  const animationStopped = scenePaused || deskSettings.quality === "off";
+  const clockRunning = classicActive && !animationStopped && !reducedMotion && inView;
   const crtMeta = useMemo(() => ({
     id: active.id,
     title: active.title,
@@ -500,6 +502,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
   }, [classicActive]);
 
   useEffect(() => { clock.setRunning(clockRunning); }, [clock, clockRunning]);
+  useEffect(() => { if (deskSettings.quality !== "off") clock.setQuality(deskSettings.quality); }, [clock, deskSettings.quality]);
   // The simulated network (ambient packets on the studio bus) runs on the same clock.
   useEffect(() => startStudioNet(clock), [clock]);
   useEffect(() => setNetActivity(deskSettings.netActivity), [deskSettings.netActivity]);
@@ -541,14 +544,14 @@ export function CyberLandingHero({ locale, visible }: Props) {
   }, [copy.lead, reducedMotion]);
 
   useEffect(() => {
-    if (paused || scenePaused || terminalOpen || reducedMotion || !powerOn || availableChannels.length < 2) return;
+    if (paused || animationStopped || terminalOpen || reducedMotion || !powerOn || availableChannels.length < 2) return;
     // Long enough for each channel's demo session to show a few commands.
     const timer = window.setInterval(() => {
       channelSourceRef.current = "auto";
       setActiveIndex((index) => (index + 1) % availableChannels.length);
     }, 12000);
     return () => window.clearInterval(timer);
-  }, [availableChannels.length, paused, scenePaused, reducedMotion, terminalOpen, powerOn]);
+  }, [availableChannels.length, paused, animationStopped, reducedMotion, terminalOpen, powerOn]);
 
   useEffect(() => {
     if (!paused || terminalOpen) return;
@@ -725,7 +728,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
       data-phase={atmosphere.phase}
       data-weather={atmosphere.scene}
       data-preview={atmosphere.preview}
-      data-running={!scenePaused && !reducedMotion}
+      data-running={!animationStopped && !reducedMotion}
       data-channel={active.id}
       data-night={nightMode}
       data-lamp={lampOn ? "on" : "off"}
@@ -766,7 +769,8 @@ export function CyberLandingHero({ locale, visible }: Props) {
         </div>
         <span className={styles.clockContact} aria-hidden="true" />
         <LiveDeskClock locale={locale} reducedMotion={reducedMotion} timeZone={outdoorWeather.timeZone} />
-        <StudioDesk clock={clock} plates={artworkRef} plate={studioPlate} settings={deskSettings} powerOn={powerOn} amber={screenTone === "amber"} reducedMotion={reducedMotion} labels={studioCopyLocale.desk} net={studioCopyLocale.net} locale={locale} />
+        <StudioDesk clock={clock} plates={artworkRef} plate={studioPlate} settings={deskSettings} powerOn={powerOn} amber={screenTone === "amber"} reducedMotion={reducedMotion} labels={studioCopyLocale.desk} net={studioCopyLocale.net} mascots={studioCopyLocale.mascots} locale={locale} />
+        <StudioMascots clock={clock} plates={artworkRef} plate={studioPlate} settings={deskSettings} powerOn={powerOn} amber={screenTone === "amber"} reducedMotion={reducedMotion} copy={studioCopyLocale.mascots} />
         <StudioShelf clock={clock} plates={artworkRef} plate={studioPlate} amber={{ on: deskSettings.amberOn, level: deskSettings.amberLevel }} cloud={{ on: deskSettings.cloudOn, level: deskSettings.cloudLevel }} reducedMotion={reducedMotion} copy={studioCopyLocale.net} />
         <StudioMap clock={clock} plates={artworkRef} plate={studioPlate} motion={deskSettings.mapMotion && !reducedMotion} locale={locale} copy={studioCopyLocale.net} />
         <StudioWindow clock={clock} plates={artworkRef} plate={studioPlate} scene={atmosphere.scene} intensity={classicWeather.intensity} reducedMotion={reducedMotion} />
@@ -840,9 +844,8 @@ export function CyberLandingHero({ locale, visible }: Props) {
         </div>
       </div>
 
-      {LEGACY_PLATE_PROPS && <ReedRichardsModel locale={locale} reducedMotion={reducedMotion || scenePaused} anchor={artworkRef} />}
       <WeatherWindowStatus locale={locale} data={outdoorWeather} />
-      <ClassicStudioControls locale={locale} atmosphere={atmosphere} paused={scenePaused} onPause={() => setScenePaused(value => !value)} onTheme={() => saveDesktopTheme("window")} desk={deskSettings} deskCopy={studioCopyLocale.desk} netCopy={studioCopyLocale.net} powerOn={powerOn} onPower={setPowerOn} tone={screenTone} onTone={setScreenTone} channels={availableChannels} active={active.id} onChannel={id => navigateChannel(id as ChannelId, "settings")} />
+      <ClassicStudioControls locale={locale} atmosphere={atmosphere} paused={scenePaused} onPause={() => setScenePaused(value => !value)} onTheme={() => saveDesktopTheme("window")} desk={deskSettings} deskCopy={studioCopyLocale.desk} netCopy={studioCopyLocale.net} mascotCopy={studioCopyLocale.mascots} panelCopy={studioCopyLocale.panel} powerOn={powerOn} onPower={setPowerOn} tone={screenTone} onTone={setScreenTone} channels={availableChannels} active={active.id} onChannel={id => navigateChannel(id as ChannelId, "settings")} />
 
       {terminalChannel && powerOn && (
         <button type="button" className={styles.mobileTerminalLaunch} onClick={() => setTerminalOpen(true)}>

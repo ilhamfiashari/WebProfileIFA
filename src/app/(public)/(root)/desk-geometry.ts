@@ -32,9 +32,10 @@ export const DESK_PAD = {
 
 /**
  * The plate region covered by the desk canvas (plate pixels): the mousepad,
- * and up to y 500 for the router's antennas left of the CRT.
+ * the router's antennas left of the CRT, and the desk in front of the book
+ * stack where the professor figure stands (its arms reach up to y 380).
  */
-export const DESK_REGION = { x: 380, y: 500, width: 1120, height: 387 } as const;
+export const DESK_REGION = { x: 150, y: 380, width: 1350, height: 507 } as const;
 
 /** Desk-plane positions of other plate landmarks, from the same camera. */
 export const DESK_LANDMARKS = {
@@ -69,4 +70,17 @@ export function plateToDesk(u: number, v: number, planeY = 0): [number, number] 
   if (wy >= -1e-6) return null;
   const t = (planeY - height) / wy;
   return [t * dx, t * wz];
+}
+
+/** The world point on the ray through a plate pixel at world depth `z`. */
+export function plateToWorld(u: number, v: number, z: number): [number, number, number] {
+  const { focal, cx, cy, pitch, height } = DESK_CAMERA;
+  const dx = (u - cx) / focal;
+  const dy = -(v - cy) / focal;
+  const c = Math.cos(pitch);
+  const s = Math.sin(pitch);
+  const wy = c * dy - s;
+  const wz = -s * dy - c;
+  const t = z / wz;
+  return [t * dx, height + t * wy, z];
 }

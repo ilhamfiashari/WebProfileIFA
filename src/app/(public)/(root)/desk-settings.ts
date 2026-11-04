@@ -2,7 +2,8 @@ import { useSyncExternalStore } from "react";
 
 /**
  * Per-viewer settings of the classic studio objects (keyboard RGB, desk lamp,
- * wall map, shelf lights and the simulated network),
+ * wall map, shelf lights, the simulated network, the two mascots and the
+ * animation quality),
  * kept in localStorage. Storage can be missing or throw (private windows,
  * blocked site data); the desk then simply starts from the defaults.
  */
@@ -10,6 +11,8 @@ export type RgbMode = "static" | "wave" | "breathing" | "reactive" | "off";
 export type LampTone = "warm" | "neutral" | "cool";
 /** Simulated network activity of the router, cables and map (Balanced by default). */
 export type NetActivity = "calm" | "balanced" | "busy";
+/** Animation quality: High / Balanced / Low map to render-clock tiers; Off stops the studio clock. */
+export type StudioQuality = "high" | "balanced" | "low" | "off";
 export type DeskSettings = {
   rgbMode: RgbMode;
   /** `#rrggbb`. */
@@ -29,11 +32,19 @@ export type DeskSettings = {
   cloudOn: boolean;
   cloudLevel: number;
   netActivity: NetActivity;
+  /** The flying robot: animated (flight, look, manoeuvres) or holding one hover pose. */
+  robotMotion: boolean;
+  /** Short automatic patrols between the map and the window. */
+  robotPatrol: boolean;
+  /** The elastic professor on the desk: animated or holding one pose. */
+  professorMotion: boolean;
+  quality: StudioQuality;
 };
 
 export const RGB_MODES: readonly RgbMode[] = ["static", "wave", "breathing", "reactive", "off"];
 export const LAMP_TONES: readonly LampTone[] = ["warm", "neutral", "cool"];
 export const NET_ACTIVITY: readonly NetActivity[] = ["calm", "balanced", "busy"];
+export const QUALITIES: readonly StudioQuality[] = ["high", "balanced", "low", "off"];
 export const RGB_PRESETS = [
   "#7b5cff",
   "#00d0ff",
@@ -57,6 +68,10 @@ const DEFAULTS: DeskSettings = {
   cloudOn: true,
   cloudLevel: 1,
   netActivity: "balanced",
+  robotMotion: true,
+  robotPatrol: true,
+  professorMotion: true,
+  quality: "balanced",
 };
 
 const clamp = (value: unknown, min: number, max: number, fallback: number) =>
@@ -88,6 +103,13 @@ function sanitize(raw: Partial<DeskSettings> | null): DeskSettings {
     netActivity: NET_ACTIVITY.includes(raw.netActivity as NetActivity)
       ? (raw.netActivity as NetActivity)
       : DEFAULTS.netActivity,
+    robotMotion: typeof raw.robotMotion === "boolean" ? raw.robotMotion : DEFAULTS.robotMotion,
+    robotPatrol: typeof raw.robotPatrol === "boolean" ? raw.robotPatrol : DEFAULTS.robotPatrol,
+    professorMotion:
+      typeof raw.professorMotion === "boolean" ? raw.professorMotion : DEFAULTS.professorMotion,
+    quality: QUALITIES.includes(raw.quality as StudioQuality)
+      ? (raw.quality as StudioQuality)
+      : DEFAULTS.quality,
   };
 }
 
@@ -115,6 +137,17 @@ export function setDeskSettings(patch: Partial<DeskSettings>) {
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
     // Without storage the choice still applies for this visit.
+  }
+  for (const listener of listeners) listener();
+}
+
+/** Back to the defaults for every studio object (and forget the stored choice). */
+export function resetDeskSettings() {
+  current = DEFAULTS;
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // Nothing stored, or storage is blocked: the defaults apply either way.
   }
   for (const listener of listeners) listener();
 }

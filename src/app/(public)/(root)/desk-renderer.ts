@@ -29,6 +29,7 @@ import {
   DESK_PAD,
   DESK_REGION,
   plateToDesk,
+  plateToWorld,
   projectToPlate,
 } from "./desk-geometry";
 import { IOT, NetDevices, type NetHitShapes, ROUTER } from "./desk-network";
@@ -59,6 +60,7 @@ import {
   MOUSE,
 } from "./keyboard-geometry";
 import { ENTER_KEY, KEY_FIELD, KEY_UNIT, KEYBOARD_KEYS, keysForChar } from "./keyboard-layout";
+import { Professor } from "./mascot-professor";
 import type { FrameClock, FrameInfo, RenderTier } from "./render-clock";
 import { onStudioEvent } from "./studio-events";
 
@@ -265,6 +267,7 @@ export class DeskController {
   private disposers: (() => void)[] = [];
   private mouse: Group;
   private net: NetDevices;
+  private professor: Professor;
   private mouseState = {
     x: KB_X + CASE.width / 2 + 0.082,
     z: KB_Z + 0.012,
@@ -435,6 +438,10 @@ export class DeskController {
     this.scene.add(this.net.group);
     this.opts.onNetShapes?.(this.net.hitShapes());
 
+    // The elastic professor figure on the desk in front of the book stack.
+    this.professor = new Professor(this.uniforms, () => this.invalidate());
+    this.scene.add(this.professor.group, this.professor.shadow);
+
     this.mouse = new Group();
     this.mouse.add(new Mesh(buildMouse(), material(plainVertex, mouseFragment, { SKIRT: "" })));
     this.scene.add(this.mouse);
@@ -470,6 +477,7 @@ export class DeskController {
   setPlate(plate: DeskPlate) {
     if (plate === this.plate) return;
     this.plate = plate;
+    this.professor.setPlate(plate);
     this.applyLights();
   }
 
@@ -500,6 +508,30 @@ export class DeskController {
     this.net.setMotion(motion);
     this.ledsDirty = true;
     this.invalidate();
+  }
+
+  /** Whether the professor figure animates (off: one held pose). */
+  setProfessorMotion(motion: boolean) {
+    this.professor.setMotion(motion);
+  }
+
+  /** The pointer over the studio (plate pixels), or null when it left. */
+  professorLook(u: number | null, v = 0) {
+    // A point on the pointer's ray well in front of the figure, toward the visitor.
+    this.professor.lookAt(u === null ? null : plateToWorld(u, v, -1.25));
+  }
+
+  professorHover() {
+    this.professor.hover();
+  }
+
+  professorPoke() {
+    this.professor.poke();
+  }
+
+  /** Plate-pixel box of the professor (x0, y0, x1, y1) for its click target. */
+  professorRect() {
+    return this.professor.hitRect();
   }
 
   /** Begin dragging the mouse from a plate pixel; false when the pixel misses it. */
@@ -546,6 +578,7 @@ export class DeskController {
   dispose() {
     for (const dispose of this.disposers) dispose();
     this.net.dispose();
+    this.professor.dispose();
     window.clearTimeout(this.settleTimer);
     this.opts.canvas.removeEventListener("webglcontextlost", this.onLost);
     this.scene.traverse((object) => {
@@ -852,13 +885,27 @@ export class DeskController {
     const turning = Math.abs(s.yaw - s.target) > 0.0005;
     // Router LEDs and cable pulses (pulses only move while the clock runs).
     const netChanged = this.net.frame(now, info.dt);
-    if (!this.dirty && !this.ledsDirty && !animated && !active && !turning && !netChanged) return;
-    // Low tier redraws ambient LED animation at half rate; interaction stays full rate.
+    // The professor: 1 = ambient idle (may run at half rate on Low), 2 = a gesture.
+    const figure = this.professor.frame(info.dt);
+    const ambient = animated || figure === 1;
+    const gesture = figure === 2;
     if (
-      animated &&
+      !this.dirty &&
+      !this.ledsDirty &&
+      !ambient &&
       !active &&
       !turning &&
       !netChanged &&
+      !gesture
+    )
+      return;
+    // Low tier redraws ambient LED animation at half rate; interaction stays full rate.
+    if (
+      ambient &&
+      !active &&
+      !turning &&
+      !netChanged &&
+      !gesture &&
       !this.dirty &&
       !this.dragging &&
       this.tier === "low" &&

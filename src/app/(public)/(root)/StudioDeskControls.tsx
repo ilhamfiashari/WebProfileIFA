@@ -6,6 +6,7 @@ import {
   LAMP_TONES,
   type LampTone,
   NET_ACTIVITY,
+  QUALITIES,
   RGB_MODES,
   RGB_PRESETS,
   type RgbMode,
@@ -61,12 +62,14 @@ function OnOff({
   value,
   copy,
   data,
+  disabled,
   onChange,
 }: {
   label: string;
   value: boolean;
   copy: StudioCopy["desk"];
   data: string;
+  disabled?: boolean;
   onChange: (value: boolean) => void;
 }) {
   return (
@@ -74,6 +77,7 @@ function OnOff({
       {label}
       <select
         {...{ [data]: true }}
+        disabled={disabled}
         value={value ? "on" : "off"}
         onChange={(event) => onChange(event.target.value === "on")}
       >
@@ -291,6 +295,69 @@ export function StudioDeskFields({
               </button>
             ))}
           </div>
+        </div>
+      </fieldset>
+    </>
+  );
+}
+
+/** Mascot animation and the studio-wide animation quality of the "Atur studio" dialog. */
+export function StudioMascotFields({
+  copy,
+  mascots,
+  panel,
+  settings,
+}: {
+  copy: StudioCopy["desk"];
+  mascots: StudioCopy["mascots"];
+  panel: StudioCopy["panel"];
+  settings: DeskSettings;
+}) {
+  return (
+    <>
+      <fieldset className={styles.group} data-desk-mascots>
+        <legend>{mascots.group}</legend>
+        <OnOff
+          label={mascots.robotMotion}
+          value={settings.robotMotion}
+          copy={copy}
+          data="data-robot-motion"
+          onChange={(robotMotion) => setDeskSettings({ robotMotion })}
+        />
+        <OnOff
+          label={mascots.robotPatrol}
+          value={settings.robotPatrol}
+          copy={copy}
+          data="data-robot-patrol"
+          disabled={!settings.robotMotion}
+          onChange={(robotPatrol) => setDeskSettings({ robotPatrol })}
+        />
+        <OnOff
+          label={mascots.professorMotion}
+          value={settings.professorMotion}
+          copy={copy}
+          data="data-professor-motion"
+          onChange={(professorMotion) => setDeskSettings({ professorMotion })}
+        />
+      </fieldset>
+      <fieldset className={styles.group} data-desk-quality>
+        <legend>{panel.quality}</legend>
+        <div className={styles.toneRow} role="radiogroup" aria-label={panel.quality}>
+          <div className={`${styles.segments} ${styles.four}`}>
+            {QUALITIES.map((quality) => (
+              <button
+                key={quality}
+                type="button"
+                role="radio"
+                aria-checked={settings.quality === quality}
+                data-quality={quality}
+                onClick={() => setDeskSettings({ quality })}
+              >
+                {panel.qualities[quality]}
+              </button>
+            ))}
+          </div>
+          <p className={styles.hint}>{panel.qualityNote}</p>
         </div>
       </fieldset>
     </>

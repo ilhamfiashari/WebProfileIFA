@@ -1595,7 +1595,7 @@
   transition: transform 280ms cubic-bezier(.22, 1, .36, 1);
 }
 
-/* Keep the physical camera clear of the Reed Richards display pedestal. */
+/* Keep the physical camera clear of the figure's display pedestal. */
 .camera { left: 28%; top: 84.8%; }
 
 /* The canvas projects the map across a fixed sphere. The stand and books stay

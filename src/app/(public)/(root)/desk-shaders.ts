@@ -5,7 +5,7 @@
  * and the keyboard's own LEDs (sampled from a blurred light map laid on the
  * desk). Output is tone-mapped and sRGB-encoded by hand.
  */
-const lighting = /* glsl */ `
+export const lighting = /* glsl */ `
 uniform vec3 uSky;
 uniform vec3 uGround;
 uniform vec3 uLampPos;

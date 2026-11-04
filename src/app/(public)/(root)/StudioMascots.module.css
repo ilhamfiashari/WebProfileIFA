@@ -1,0 +1,35 @@
+/* The flying robot's region of the 1774 × 887 plates: x 620–1260, y 0–330
+   (see mascot-robot.ts), over the pegboard right of and above the map.
+   Above the plates, the window and the map; below the CRT (z 5). */
+.robot {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 34.949%;
+  display: block;
+  width: 36.077%;
+  height: 37.204%;
+  pointer-events: none;
+}
+.robot[data-ready="false"] {
+  visibility: hidden;
+}
+
+/* Click target that follows the robot (moved by the renderer in plate pixels). */
+.robotHit {
+  position: absolute;
+  z-index: 5;
+  display: none;
+  padding: 0;
+  border: 0;
+  border-radius: 40%;
+  background: transparent;
+  cursor: pointer;
+}
+.robotHit[data-ready="true"] {
+  display: block;
+}
+.robotHit:focus-visible {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: 2px;
+}

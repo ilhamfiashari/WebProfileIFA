@@ -103,6 +103,26 @@ const id = {
     activity: "Aktivitas router",
     activities: { calm: "Tenang", balanced: "Seimbang", busy: "Sibuk" },
   },
+  mascots: {
+    group: "Maskot",
+    robotMotion: "Animasi robot terbang",
+    robotPatrol: "Patroli otomatis",
+    professorMotion: "Animasi profesor",
+    robotLabel: "Robot IFA terbang. Klik untuk manuver.",
+    robotTitle: "Klik untuk manuver",
+    professorLabel: "Figur profesor IFA. Klik untuk menyapa atau meregangkan lengan.",
+    professorTitle: "Klik untuk menyapa",
+  },
+  panel: {
+    scene: "Pemandangan",
+    computer: "Komputer CRT",
+    quality: "Kualitas animasi",
+    qualities: { high: "Tinggi", balanced: "Seimbang", low: "Rendah", off: "Mati" },
+    qualityNote:
+      "Seimbang menyesuaikan diri dengan perangkat Anda. Mati menghentikan animasi dekoratif; jam meja tetap berjalan.",
+    reset: "Kembalikan pengaturan bawaan",
+    resetDone: "Pengaturan studio dikembalikan ke bawaan.",
+  },
   ui: {
     lab: "IFA / LAB · DEMO",
     onAir: "SEDANG TAYANG",
@@ -362,6 +382,26 @@ const en: typeof id = {
     network: "Simulated network",
     activity: "Router activity",
     activities: { calm: "Calm", balanced: "Balanced", busy: "Busy" },
+  },
+  mascots: {
+    group: "Mascots",
+    robotMotion: "Flying robot animation",
+    robotPatrol: "Automatic patrol",
+    professorMotion: "Professor animation",
+    robotLabel: "IFA flying robot. Click for a manoeuvre.",
+    robotTitle: "Click for a manoeuvre",
+    professorLabel: "IFA professor figure. Click to wave or stretch an arm.",
+    professorTitle: "Click to wave",
+  },
+  panel: {
+    scene: "Scenery",
+    computer: "CRT computer",
+    quality: "Animation quality",
+    qualities: { high: "High", balanced: "Balanced", low: "Low", off: "Off" },
+    qualityNote:
+      "Balanced adapts to your device. Off stops the decorative animation; the desk clock keeps running.",
+    reset: "Restore default settings",
+    resetDone: "Studio settings restored to the defaults.",
   },
   ui: {
     lab: "IFA / LAB · DEMO",

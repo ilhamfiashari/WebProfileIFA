@@ -26,7 +26,8 @@ const pct = (value: number, total: number) => `${((value / total) * 100).toFixed
 /**
  * Live desk objects of the classic studio: the 3D keyboard and mouse on the
  * photographed mousepad (three.js, loaded lazily once the page is idle) and
- * the brass lamp's light, which follows the desk settings.
+ * the brass lamp's light, which follows the desk settings, and the elastic
+ * professor figure standing in front of the book stack.
  */
 export function StudioDesk({
   clock,
@@ -38,6 +39,7 @@ export function StudioDesk({
   reducedMotion,
   labels,
   net,
+  mascots,
   locale,
 }: {
   clock: FrameClock;
@@ -49,6 +51,7 @@ export function StudioDesk({
   reducedMotion: boolean;
   labels: { lampOn: string; lampOff: string };
   net: StudioCopy["net"];
+  mascots: StudioCopy["mascots"];
   locale: "id" | "en";
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -61,6 +64,7 @@ export function StudioDesk({
   const [dragging, setDragging] = useState(false);
   const [shapes, setShapes] = useState<NetHitShapes | null>(null);
   const [open, setOpen] = useState<OpenNet | null>(null);
+  const [figure, setFigure] = useState<[number, number, number, number] | null>(null);
   const latest = useRef({ settings, plate, powerOn, amber, reducedMotion });
   useEffect(() => {
     latest.current = { settings, plate, powerOn, amber, reducedMotion };
@@ -115,6 +119,8 @@ export function StudioDesk({
           made.setCrt(on, a);
           made.setMotion(!r);
           made.setNetActivity(s.netActivity);
+          made.setProfessorMotion(s.professorMotion && !r);
+          setFigure(made.professorRect());
           made.setLamp(lamp.current?.level ?? (s.lampOn ? s.lampLevel : 0), s.lampTone);
           setReady(true);
         })
@@ -143,6 +149,30 @@ export function StudioDesk({
     () => desk.current?.setNetActivity(settings.netActivity),
     [settings.netActivity, ready],
   );
+  useEffect(
+    () => desk.current?.setProfessorMotion(settings.professorMotion && !reducedMotion),
+    [settings.professorMotion, reducedMotion, ready],
+  );
+  // The professor turns his head toward a mouse or pen pointer over the studio.
+  useEffect(() => {
+    const root = plates.current;
+    if (!root || !ready) return;
+    const move = (event: PointerEvent) => {
+      if (event.pointerType === "touch") return;
+      const rect = root.getBoundingClientRect();
+      desk.current?.professorLook(
+        ((event.clientX - rect.left) / rect.width) * PLATE_W,
+        ((event.clientY - rect.top) / rect.height) * PLATE_H,
+      );
+    };
+    const leave = () => desk.current?.professorLook(null);
+    root.addEventListener("pointermove", move, { passive: true });
+    root.addEventListener("pointerleave", leave);
+    return () => {
+      root.removeEventListener("pointermove", move);
+      root.removeEventListener("pointerleave", leave);
+    };
+  }, [plates, ready]);
   useEffect(() => lamp.current?.setPlate(plate), [plate]);
   useEffect(() => {
     lamp.current?.setTarget(
@@ -211,6 +241,25 @@ export function StudioDesk({
           setDragging(false);
         }}
       />
+      {figure && ready && (
+        <button
+          type="button"
+          className={styles.figureHit}
+          data-professor
+          aria-label={mascots.professorLabel}
+          title={mascots.professorTitle}
+          style={{
+            left: pct(figure[0], PLATE_W),
+            top: pct(figure[1], PLATE_H),
+            width: pct(figure[2] - figure[0], PLATE_W),
+            height: pct(figure[3] - figure[1], PLATE_H),
+          }}
+          onPointerEnter={(event) => {
+            if (event.pointerType !== "touch") desk.current?.professorHover();
+          }}
+          onClick={() => desk.current?.professorPoke()}
+        />
+      )}
       {shapes && ready && <NetHitLayer shapes={shapes} copy={net} open={open} onOpen={setOpen} />}
       {open && <NetPopover open={open} copy={net} locale={locale} onClose={() => setOpen(null)} />}
     </>

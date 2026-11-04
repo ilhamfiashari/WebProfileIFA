@@ -1,14 +1,15 @@
 "use client";
 
 import { PanelsTopLeft, Pause, Play, Settings2, X } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { SolarMode, SolarPhase } from "@/lib/solar-phase";
 import { weatherLabel, type WeatherScene } from "@/lib/local-weather";
 import { phaseLabels, previewWeather, type WeatherMode, type useStudioAtmosphere } from "./studio-atmosphere";
 import styles from "./WindowStudio.module.css";
 import type { StudioCopy } from "@/i18n/dictionary/studio";
-import type { DeskSettings } from "./desk-settings";
-import { StudioDeskFields, StudioNetFields } from "./StudioDeskControls";
+import { type DeskSettings, resetDeskSettings } from "./desk-settings";
+import { StudioDeskFields, StudioMascotFields, StudioNetFields } from "./StudioDeskControls";
+import deskStyles from "./StudioDeskControls.module.css";
 
 export function StudioToolbar({ locale, phase, scene, preview, paused, onPause, onTheme, onSettings, inline = false }: { locale: "id" | "en"; phase: SolarPhase; scene: WeatherScene; preview: boolean; paused: boolean; onPause: () => void; onTheme: () => void; onSettings: () => void; inline?: boolean }) {
   const en = locale === "en";
@@ -32,25 +33,35 @@ export function StudioAtmosphereFields({ locale, mode, weatherMode, onMode, onWe
   </>;
 }
 
-export function ClassicStudioControls({ locale, atmosphere, paused, onPause, onTheme, desk, deskCopy, netCopy, powerOn, onPower, tone, onTone, channels, active, onChannel }: {
+export function ClassicStudioControls({ locale, atmosphere, paused, onPause, onTheme, desk, deskCopy, netCopy, mascotCopy, panelCopy, powerOn, onPower, tone, onTone, channels, active, onChannel }: {
   locale: "id" | "en"; atmosphere: ReturnType<typeof useStudioAtmosphere>; paused: boolean; onPause: () => void; onTheme: () => void;
-  desk: DeskSettings; deskCopy: StudioCopy["desk"]; netCopy: StudioCopy["net"]; powerOn: boolean; onPower: (value: boolean) => void; tone: string; onTone: (value: "green" | "amber") => void;
+  desk: DeskSettings; deskCopy: StudioCopy["desk"]; netCopy: StudioCopy["net"]; mascotCopy: StudioCopy["mascots"]; panelCopy: StudioCopy["panel"]; powerOn: boolean; onPower: (value: boolean) => void; tone: string; onTone: (value: "green" | "amber") => void;
   channels: { id: string; title: string }[]; active: string; onChannel: (id: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null), en = locale === "en";
+  const [restored, setRestored] = useState(false);
+  // Every studio object back to its default, including the live scenery and the CRT.
+  const restore = () => { resetDeskSettings(); atmosphere.setMode("auto"); atmosphere.setWeatherMode("auto"); onPower(true); onTone("green"); setRestored(true); };
   return <>
-    <StudioToolbar locale={locale} phase={atmosphere.phase} scene={atmosphere.scene} preview={atmosphere.preview} paused={paused} onPause={onPause} onTheme={onTheme} onSettings={() => dialog.current?.showModal()} inline />
+    <StudioToolbar locale={locale} phase={atmosphere.phase} scene={atmosphere.scene} preview={atmosphere.preview} paused={paused} onPause={onPause} onTheme={onTheme} onSettings={() => { setRestored(false); dialog.current?.showModal(); }} inline />
     <dialog ref={dialog} className={styles.settings} data-classic-settings aria-labelledby="classic-studio-settings-title" onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
       <div className={styles.settingsHeader}><div><h2 id="classic-studio-settings-title">{en ? "Classic workspace" : "Studio klasik"}</h2><p>{en ? "Set the view and the objects on your desk." : "Atur pemandangan dan objek di meja Anda."}</p></div><button type="button" onClick={() => dialog.current?.close()} aria-label={en ? "Close settings" : "Tutup pengaturan"}><X size={20} /></button></div>
       <div className={styles.fields}>
-        <StudioAtmosphereFields locale={locale} mode={atmosphere.mode} weatherMode={atmosphere.weatherMode} onMode={atmosphere.setMode} onWeather={atmosphere.setWeatherMode} weatherOptions={classicWeather} weatherNames={classicWeatherLabels} />
-        <label>{en ? "Computer power" : "Daya komputer"}<select value={powerOn ? "on" : "off"} onChange={event => onPower(event.target.value === "on")}><option value="on">{en ? "On" : "Nyala"}</option><option value="off">{en ? "Off" : "Mati"}</option></select></label>
-        <label>{en ? "Screen color" : "Warna layar"}<select value={tone} onChange={event => onTone(event.target.value as "green" | "amber")}><option value="green">{en ? "Green" : "Hijau"}</option><option value="amber">Amber</option></select></label>
-        <label>{en ? "Monitor channel" : "Kanal monitor"}<select value={active} onChange={event => onChannel(event.target.value)}>{channels.map(channel => <option key={channel.id} value={channel.id}>{channel.title}</option>)}</select></label>
+        <fieldset className={deskStyles.group} data-studio-scene><legend>{panelCopy.scene}</legend>
+          <StudioAtmosphereFields locale={locale} mode={atmosphere.mode} weatherMode={atmosphere.weatherMode} onMode={atmosphere.setMode} onWeather={atmosphere.setWeatherMode} weatherOptions={classicWeather} weatherNames={classicWeatherLabels} />
+        </fieldset>
+        <fieldset className={deskStyles.group} data-studio-computer><legend>{panelCopy.computer}</legend>
+          <label>{en ? "Computer power" : "Daya komputer"}<select value={powerOn ? "on" : "off"} onChange={event => onPower(event.target.value === "on")}><option value="on">{en ? "On" : "Nyala"}</option><option value="off">{en ? "Off" : "Mati"}</option></select></label>
+          <label>{en ? "Screen color" : "Warna layar"}<select value={tone} onChange={event => onTone(event.target.value as "green" | "amber")}><option value="green">{en ? "Green" : "Hijau"}</option><option value="amber">Amber</option></select></label>
+          <label>{en ? "Monitor channel" : "Kanal monitor"}<select value={active} onChange={event => onChannel(event.target.value)}>{channels.map(channel => <option key={channel.id} value={channel.id}>{channel.title}</option>)}</select></label>
+        </fieldset>
         <StudioDeskFields locale={locale} copy={deskCopy} settings={desk} />
         <StudioNetFields copy={deskCopy} net={netCopy} settings={desk} />
+        <StudioMascotFields copy={deskCopy} mascots={mascotCopy} panel={panelCopy} settings={desk} />
       </div>
       <p className={styles.settingsNote}>{en ? "Automatic scenery follows local sunrise, sunset and current weather. Manual selections preview scenery; the desk clock stays live." : "Mode otomatis mengikuti matahari terbit, terbenam, dan cuaca setempat. Pilihan manual adalah pratinjau pemandangan; jam meja tetap berjalan."}</p>
+      <button type="button" className={deskStyles.reset} data-studio-reset onClick={restore}>{panelCopy.reset}</button>
+      <p className={deskStyles.resetStatus} role="status">{restored ? panelCopy.resetDone : ""}</p>
       <button type="button" className={styles.done} onClick={() => dialog.current?.close()}>{en ? "Enjoy the view" : "Nikmati pemandangan"}</button>
     </dialog>
   </>;
