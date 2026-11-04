@@ -1,0 +1,83 @@
+/* Desk region of the 1774 × 887 studio plates: x 380–1500, y 630–887
+   (see desk-geometry.ts). Above the plates, the window and the lamp light. */
+.desk {
+  position: absolute;
+  z-index: 3;
+  top: 71.026%;
+  left: 21.42%;
+  display: block;
+  width: 63.134%;
+  height: 28.974%;
+  pointer-events: none;
+}
+.desk[data-ready="false"] {
+  visibility: hidden;
+}
+
+/* Grab handle over the mouse; moved by the renderer in plate pixels. */
+.mouseHandle {
+  position: absolute;
+  z-index: 4;
+  display: none;
+  cursor: grab;
+  touch-action: none;
+  border-radius: 40%;
+}
+.mouseHandle[data-ready="true"] {
+  display: block;
+}
+.mouseHandle[data-dragging="true"] {
+  cursor: grabbing;
+}
+@media (pointer: coarse) {
+  .mouseHandle,
+  .mouseHandle[data-ready="true"] {
+    display: none;
+  }
+}
+
+/* Lamp light: a multiply layer (dimming and tinting what the lamp lights in the
+   photo) and a screen layer (extra light and the bulb glow), over x 940–1774,
+   y 230–887. Both stay hidden while the lamp is exactly as photographed. */
+.lampDim,
+.lampAdd {
+  position: absolute;
+  z-index: 3;
+  top: 25.93%;
+  left: 52.988%;
+  display: block;
+  width: 47.012%;
+  height: 74.07%;
+  pointer-events: none;
+}
+.lampDim {
+  mix-blend-mode: multiply;
+}
+.lampAdd {
+  mix-blend-mode: screen;
+}
+.lampDim[data-idle="true"],
+.lampAdd[data-idle="true"] {
+  display: none;
+}
+
+/* The lamp head is a switch. */
+.lampSwitch {
+  position: absolute;
+  z-index: 4;
+  top: 29.31%;
+  left: 80.27%;
+  width: 7.67%;
+  height: 18.6%;
+  padding: 0;
+  border: 0;
+  border-radius: 45% 45% 30% 30%;
+  background: transparent;
+  cursor: pointer;
+  clip-path: polygon(0 72%, 18% 40%, 45% 22%, 62% 2%, 75% 0, 82% 30%, 100% 60%, 100% 100%, 40% 100%);
+}
+.lampSwitch:focus-visible {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: 2px;
+  clip-path: none;
+}

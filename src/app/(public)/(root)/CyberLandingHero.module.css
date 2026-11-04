@@ -1700,3 +1700,29 @@
 @media (prefers-reduced-motion: reduce) {
   .studioPlate { transition: none; }
 }
+
+/* Stage 3: the wind-up alarm clock stands on the desk right of the mousepad,
+   feet at plate (1562, 796); it sits under the lamp-light layer (z 3), so the
+   lamp dims and tints it like the desk around it. */
+.artwork[data-plate] .deskClock {
+  z-index: 2;
+  top: 76.86%;
+  left: 84.81%;
+  width: 6.48%;
+  filter: drop-shadow(-.12cqw .1cqw .14cqw rgb(20 10 4 / 55%));
+}
+.artwork[data-plate="sunrise"] .deskClock { filter: drop-shadow(-.12cqw .1cqw .14cqw rgb(20 10 4 / 55%)) brightness(.94) saturate(.95); }
+.artwork[data-plate="dusk"] .deskClock { filter: drop-shadow(-.12cqw .1cqw .14cqw rgb(20 10 4 / 60%)) brightness(.9); }
+.artwork[data-plate="night"] .deskClock { filter: drop-shadow(-.12cqw .1cqw .16cqw rgb(5 4 8 / 65%)) brightness(.82) saturate(.92); }
+.artwork[data-plate] .clockContact,
+.hero[data-night="true"] .artwork[data-plate] .clockContact {
+  z-index: 2;
+  top: 88.7%;
+  left: 83.6%;
+  width: 7.2%;
+  height: 2.3%;
+  background:
+    radial-gradient(ellipse 34% 40% at 62% 52%, rgb(14 7 3 / 62%) 0 30%, rgb(14 7 3 / 22%) 62%, transparent 100%),
+    radial-gradient(ellipse 50% 46% at 44% 58%, rgb(14 7 3 / 30%), transparent 100%);
+  filter: blur(.12cqw);
+}

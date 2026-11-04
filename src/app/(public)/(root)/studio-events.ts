@@ -53,7 +53,13 @@ export type StudioEventMap = {
     channel: StudioChannelId;
   };
   /** Characters typed on the CRT (auto-typed demo or the visitor's own input). */
-  typing: { chars: number; source: "auto" | "user"; channel: StudioChannelId };
+  typing: {
+    chars: number;
+    source: "auto" | "user";
+    channel: StudioChannelId;
+    /** The character(s) typed, when known (the desk keyboard presses the matching keys). */
+    key?: string;
+  };
   /** A simulated longer transfer; `progress` runs 0..1, `done` marks the end. */
   transfer: {
     from: StudioNode;

@@ -6,6 +6,9 @@ import type { SolarMode, SolarPhase } from "@/lib/solar-phase";
 import { weatherLabel, type WeatherScene } from "@/lib/local-weather";
 import { phaseLabels, previewWeather, type WeatherMode, type useStudioAtmosphere } from "./studio-atmosphere";
 import styles from "./WindowStudio.module.css";
+import type { StudioCopy } from "@/i18n/dictionary/studio";
+import type { DeskSettings } from "./desk-settings";
+import { StudioDeskFields } from "./StudioDeskControls";
 
 export function StudioToolbar({ locale, phase, scene, preview, paused, onPause, onTheme, onSettings, inline = false }: { locale: "id" | "en"; phase: SolarPhase; scene: WeatherScene; preview: boolean; paused: boolean; onPause: () => void; onTheme: () => void; onSettings: () => void; inline?: boolean }) {
   const en = locale === "en";
@@ -29,9 +32,9 @@ export function StudioAtmosphereFields({ locale, mode, weatherMode, onMode, onWe
   </>;
 }
 
-export function ClassicStudioControls({ locale, atmosphere, paused, onPause, onTheme, lampOn, onLamp, powerOn, onPower, tone, onTone, channels, active, onChannel }: {
+export function ClassicStudioControls({ locale, atmosphere, paused, onPause, onTheme, desk, deskCopy, powerOn, onPower, tone, onTone, channels, active, onChannel }: {
   locale: "id" | "en"; atmosphere: ReturnType<typeof useStudioAtmosphere>; paused: boolean; onPause: () => void; onTheme: () => void;
-  lampOn: boolean; onLamp: (value: boolean) => void; powerOn: boolean; onPower: (value: boolean) => void; tone: string; onTone: (value: "green" | "amber") => void;
+  desk: DeskSettings; deskCopy: StudioCopy["desk"]; powerOn: boolean; onPower: (value: boolean) => void; tone: string; onTone: (value: "green" | "amber") => void;
   channels: { id: string; title: string }[]; active: string; onChannel: (id: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null), en = locale === "en";
@@ -41,10 +44,10 @@ export function ClassicStudioControls({ locale, atmosphere, paused, onPause, onT
       <div className={styles.settingsHeader}><div><h2 id="classic-studio-settings-title">{en ? "Classic workspace" : "Studio klasik"}</h2><p>{en ? "Set the view and the objects on your desk." : "Atur pemandangan dan objek di meja Anda."}</p></div><button type="button" onClick={() => dialog.current?.close()} aria-label={en ? "Close settings" : "Tutup pengaturan"}><X size={20} /></button></div>
       <div className={styles.fields}>
         <StudioAtmosphereFields locale={locale} mode={atmosphere.mode} weatherMode={atmosphere.weatherMode} onMode={atmosphere.setMode} onWeather={atmosphere.setWeatherMode} weatherOptions={classicWeather} weatherNames={classicWeatherLabels} />
-        <label>{en ? "Desk lamp" : "Lampu meja"}<select value={lampOn ? "on" : "off"} onChange={event => onLamp(event.target.value === "on")}><option value="on">{en ? "On" : "Nyala"}</option><option value="off">{en ? "Off" : "Mati"}</option></select></label>
         <label>{en ? "Computer power" : "Daya komputer"}<select value={powerOn ? "on" : "off"} onChange={event => onPower(event.target.value === "on")}><option value="on">{en ? "On" : "Nyala"}</option><option value="off">{en ? "Off" : "Mati"}</option></select></label>
         <label>{en ? "Screen color" : "Warna layar"}<select value={tone} onChange={event => onTone(event.target.value as "green" | "amber")}><option value="green">{en ? "Green" : "Hijau"}</option><option value="amber">Amber</option></select></label>
         <label>{en ? "Monitor channel" : "Kanal monitor"}<select value={active} onChange={event => onChannel(event.target.value)}>{channels.map(channel => <option key={channel.id} value={channel.id}>{channel.title}</option>)}</select></label>
+        <StudioDeskFields locale={locale} copy={deskCopy} settings={desk} />
       </div>
       <p className={styles.settingsNote}>{en ? "Automatic scenery follows local sunrise, sunset and current weather. Manual selections preview scenery; the desk clock stays live." : "Mode otomatis mengikuti matahari terbit, terbenam, dan cuaca setempat. Pilihan manual adalah pratinjau pemandangan; jam meja tetap berjalan."}</p>
       <button type="button" className={styles.done} onClick={() => dialog.current?.close()}>{en ? "Enjoy the view" : "Nikmati pemandangan"}</button>

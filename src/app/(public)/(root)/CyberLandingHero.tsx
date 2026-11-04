@@ -28,6 +28,8 @@ import { useStudioAtmosphere } from "./studio-atmosphere";
 import { ClassicStudioControls } from "./StudioSceneControls";
 import { CrtScreen, CrtTerminalDialog } from "./StudioCrt";
 import { StudioWindow } from "./StudioWindow";
+import { StudioDesk } from "./StudioDesk";
+import { setDeskSettings, useDeskSettings } from "./desk-settings";
 import { FrameClock } from "./render-clock";
 import { StudioClockContext } from "./studio-scene-layers";
 import { emitStudioEvent, type StudioChannelId, type StudioEventMap } from "./studio-events";
@@ -444,7 +446,8 @@ export function CyberLandingHero({ locale, visible }: Props) {
   const channelSourceRef = useRef<ChannelSource>("auto");
   const previousChannelRef = useRef<ChannelId | null>(null);
   const [powerOn, setPowerOn] = useState(true);
-  const [lampOn, setLampOn] = useState(true);
+  const deskSettings = useDeskSettings();
+  const lampOn = deskSettings.lampOn;
   const [screenTone, setScreenTone] = useState<"green" | "amber">("green");
   const artworkRef = useRef<HTMLDivElement>(null);
   const cameraHeadRef = useRef<HTMLSpanElement>(null);
@@ -755,6 +758,9 @@ export function CyberLandingHero({ locale, visible }: Props) {
         >
           <StudioPlates plate={studioPlate} />
         </div>
+        <span className={styles.clockContact} aria-hidden="true" />
+        <LiveDeskClock locale={locale} reducedMotion={reducedMotion} timeZone={outdoorWeather.timeZone} />
+        <StudioDesk clock={clock} plates={artworkRef} plate={studioPlate} settings={deskSettings} powerOn={powerOn} amber={screenTone === "amber"} reducedMotion={reducedMotion} labels={studioCopyLocale.desk} />
         <StudioWindow clock={clock} plates={artworkRef} plate={studioPlate} scene={atmosphere.scene} intensity={classicWeather.intensity} reducedMotion={reducedMotion} />
         <WeatherWindow locale={locale} data={classicWeather} variant="card" />
         {LEGACY_PLATE_PROPS && <>
@@ -783,14 +789,12 @@ export function CyberLandingHero({ locale, visible }: Props) {
         <span className={styles.globeGlow} aria-hidden="true" />
         <canvas ref={globeSpinRef} className={styles.globeSpin} width={160} height={160} aria-hidden="true" />
         <div className={styles.keyboardRgb} aria-hidden="true"><span className={styles.keyboardKeys} /><span className={styles.keyboardBody} /></div>
-        <span className={styles.clockContact} aria-hidden="true" />
         <svg className={styles.dataCable} viewBox="0 0 1672 941" preserveAspectRatio="none" aria-hidden="true">
           <path className={styles.cableTrack} d={dataCablePath} pathLength="100" />
           <path className={styles.cablePulse} d={dataCablePath} pathLength="100" />
           <path className={styles.cablePulse} d={dataCablePath} pathLength="100" />
           <path className={styles.cablePulse} d={dataCablePath} pathLength="100" />
         </svg>
-        <LiveDeskClock locale={locale} reducedMotion={reducedMotion} timeZone={outdoorWeather.timeZone} />
         <F35DeskModel locale={locale} reducedMotion={reducedMotion || scenePaused} />
         </>}
         <CrtScreen
@@ -830,7 +834,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
 
       {LEGACY_PLATE_PROPS && <ReedRichardsModel locale={locale} reducedMotion={reducedMotion || scenePaused} anchor={artworkRef} />}
       <WeatherWindowStatus locale={locale} data={outdoorWeather} />
-      <ClassicStudioControls locale={locale} atmosphere={atmosphere} paused={scenePaused} onPause={() => setScenePaused(value => !value)} onTheme={() => saveDesktopTheme("window")} lampOn={lampOn} onLamp={setLampOn} powerOn={powerOn} onPower={setPowerOn} tone={screenTone} onTone={setScreenTone} channels={availableChannels} active={active.id} onChannel={id => navigateChannel(id as ChannelId, "settings")} />
+      <ClassicStudioControls locale={locale} atmosphere={atmosphere} paused={scenePaused} onPause={() => setScenePaused(value => !value)} onTheme={() => saveDesktopTheme("window")} desk={deskSettings} deskCopy={studioCopyLocale.desk} powerOn={powerOn} onPower={setPowerOn} tone={screenTone} onTone={setScreenTone} channels={availableChannels} active={active.id} onChannel={id => navigateChannel(id as ChannelId, "settings")} />
 
       {terminalChannel && powerOn && (
         <button type="button" className={styles.mobileTerminalLaunch} onClick={() => setTerminalOpen(true)}>
@@ -854,7 +858,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
         <div className={styles.channelHeader}>
           <span><span className={styles.headerLine} />{copy.channelPrompt}</span>
           <div className={styles.channelTools}>
-            <button type="button" className={styles.lampSwitch} aria-label={locale === "id" ? "Lampu meja" : "Desk lamp"} aria-pressed={lampOn} title={locale === "id" ? lampOn ? "Matikan lampu meja" : "Nyalakan lampu meja" : lampOn ? "Turn desk lamp off" : "Turn desk lamp on"} onClick={() => setLampOn((on) => !on)}>
+            <button type="button" className={styles.lampSwitch} aria-label={locale === "id" ? "Lampu meja" : "Desk lamp"} aria-pressed={lampOn} title={locale === "id" ? lampOn ? "Matikan lampu meja" : "Nyalakan lampu meja" : lampOn ? "Turn desk lamp off" : "Turn desk lamp on"} onClick={() => setDeskSettings({ lampOn: !lampOn })}>
               <LampDesk size={20} aria-hidden="true" />
             </button>
             <div className={styles.pager}>

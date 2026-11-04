@@ -537,7 +537,7 @@ export class StudioTerminal {
       } else if (state.phase === "typing") {
         const char = state.cmd[state.typed];
         state.typed++;
-        emitStudioEvent("typing", { chars: 1, source: "auto", channel: this.channel });
+        emitStudioEvent("typing", { chars: 1, source: "auto", channel: this.channel, key: char });
         if (state.typed >= state.cmd.length) {
           this.push(state, `$ ${state.cmd}`, "cmd");
           emitStudioEvent("command", {
@@ -593,6 +593,7 @@ export class StudioTerminal {
         chars: next.length - this.draftText.length,
         source: "user",
         channel: this.channel,
+        key: next.slice(this.draftText.length).slice(-4),
       });
     this.draftText = next;
     if (next) this.userUntil = this.now + 20000;

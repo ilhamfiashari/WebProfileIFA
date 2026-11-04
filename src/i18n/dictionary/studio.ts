@@ -3,6 +3,31 @@
 // engine composes these strings into scripted demo sessions. Every command and
 // figure shown is a labelled simulation; nothing is executed.
 const id = {
+  desk: {
+    keyboard: "Lampu keyboard",
+    mode: "Efek",
+    modes: {
+      static: "Statis",
+      wave: "Gelombang pelangi",
+      breathing: "Bernapas",
+      reactive: "Reaktif saat mengetik",
+      off: "Mati",
+    },
+    color: "Warna",
+    customColor: "Pilih warna sendiri",
+    preset: "Warna {color}",
+    brightness: "Kecerahan",
+    lamp: "Lampu meja",
+    lampPower: "Daya lampu",
+    lampLevel: "Intensitas lampu",
+    lampTone: "Warna cahaya",
+    tones: { warm: "Hangat", neutral: "Netral", cool: "Sejuk" },
+    lampOn: "Nyalakan lampu meja",
+    lampOff: "Matikan lampu meja",
+    on: "Nyala",
+    off: "Mati",
+    mouseHint: "Seret mouse di atas mousepad.",
+  },
   ui: {
     lab: "IFA / LAB · DEMO",
     onAir: "SEDANG TAYANG",
@@ -163,6 +188,31 @@ const id = {
 };
 
 const en: typeof id = {
+  desk: {
+    keyboard: "Keyboard lighting",
+    mode: "Effect",
+    modes: {
+      static: "Static",
+      wave: "Rainbow wave",
+      breathing: "Breathing",
+      reactive: "Reacts to typing",
+      off: "Off",
+    },
+    color: "Colour",
+    customColor: "Pick your own colour",
+    preset: "{color} colour",
+    brightness: "Brightness",
+    lamp: "Desk lamp",
+    lampPower: "Lamp power",
+    lampLevel: "Lamp intensity",
+    lampTone: "Light colour",
+    tones: { warm: "Warm", neutral: "Neutral", cool: "Cool" },
+    lampOn: "Turn the desk lamp on",
+    lampOff: "Turn the desk lamp off",
+    on: "On",
+    off: "Off",
+    mouseHint: "Drag the mouse around the mousepad.",
+  },
   ui: {
     lab: "IFA / LAB · DEMO",
     onAir: "ON AIR",
