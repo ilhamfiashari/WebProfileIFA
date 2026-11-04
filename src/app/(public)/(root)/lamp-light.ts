@@ -1,21 +1,6 @@
 import type { LampTone } from "./desk-settings";
 import type { FrameClock, FrameInfo } from "./render-clock";
-import { WINDOW_LAMP, WINDOW_PANES } from "./window-geometry";
-
-function inside(poly: readonly number[], x: number, y: number) {
-  let hit = false;
-  for (let i = 0, j = poly.length - 2; i < poly.length; j = i, i += 2) {
-    const xi = poly[i];
-    const yi = poly[i + 1];
-    const xj = poly[j];
-    const yj = poly[j + 1];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
-  }
-  return hit;
-}
-/** Glass (the view outside) is never lit by the lamp; the lamp itself, in front of it, is. */
-const onGlass = (x: number, y: number) =>
-  WINDOW_PANES.some((pane) => inside(pane, x, y)) && !inside(WINDOW_LAMP, x, y);
+import { lampSilhouettePath, WINDOW_PANES } from "./window-geometry";
 
 /**
  * The brass desk lamp's light on the photographed room. Every plate was shot
@@ -24,16 +9,17 @@ const onGlass = (x: number, y: number) =>
  * the glowing opening of the shade) and then scaled:
  *  - a multiply layer removes or tints that light (lamp off, dimmer, cooler);
  *  - a screen layer adds more of it (above 100 %).
- * Both layers are small canvases (one third of plate resolution) stretched
+ * Both layers are small canvases (half of plate resolution) stretched
  * over x 940–1774, y 230–887 (above the window canvas, which repaints the
  * lamp) and redrawn only while the lamp changes.
  */
 const REGION = { x: 940, y: 230, w: 834, h: 657 };
-const SCALE = 1 / 3;
+const SCALE = 1 / 2;
 const W = Math.round(REGION.w * SCALE);
 const H = Math.round(REGION.h * SCALE);
 const PLATE_W = 1774;
-const BULB = { x: 1492, y: 404, rx: 70, ry: 20, angle: (14 * Math.PI) / 180 };
+const BULB = { x: 1492, y: 400, rx: 69, ry: 13.5, angle: (14 * Math.PI) / 180 };
+const SHADE = { x: 1418, y: 373, w: 148, h: 57, scale: 3 };
 
 /** Per-channel factor applied to the lamp's light for each colour temperature. */
 const TONE: Record<LampTone, { keep: [number, number, number]; add: [number, number, number] }> = {
@@ -56,12 +42,13 @@ export class LampLight {
   private animate = true;
   private onLevel: ((level: number) => void) | null = null;
   private frac = new Float32Array(W * H);
-  private glass = new Uint8Array(W * H);
+  private glass = new Float32Array(W * H);
   private color = new Float32Array(W * H * 3);
   private plate = "";
   private loaded = "";
   private dimCtx: CanvasRenderingContext2D | null;
   private addCtx: CanvasRenderingContext2D | null;
+  private shadeCtx: CanvasRenderingContext2D | null;
   private dimImage: ImageData | null = null;
   private addImage: ImageData | null = null;
   private remove: () => void;
@@ -73,6 +60,7 @@ export class LampLight {
     private opts: {
       dim: HTMLCanvasElement;
       add: HTMLCanvasElement;
+      shade: HTMLCanvasElement;
       plates: HTMLElement;
       clock: FrameClock;
     },
@@ -83,9 +71,41 @@ export class LampLight {
     }
     this.dimCtx = opts.dim.getContext("2d");
     this.addCtx = opts.add.getContext("2d");
+    opts.shade.width = SHADE.w * SHADE.scale;
+    opts.shade.height = SHADE.h * SHADE.scale;
+    this.shadeCtx = opts.shade.getContext("2d");
     if (this.dimCtx) this.dimImage = this.dimCtx.createImageData(W, H);
     if (this.addCtx) this.addImage = this.addCtx.createImageData(W, H);
+    this.captureGlassMask();
     this.remove = opts.clock.add(12, this.frame);
+  }
+
+  /** Antialiased coverage keeps the light on the metal, with no stepped halo on the glass. */
+  private captureGlassMask() {
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(SCALE, 0, 0, SCALE, -REGION.x * SCALE, -REGION.y * SCALE);
+    ctx.fillStyle = "white";
+    for (const pane of WINDOW_PANES) {
+      ctx.beginPath();
+      for (let i = 0; i < pane.length; i += 2) {
+        if (i === 0) ctx.moveTo(pane[i], pane[i + 1]);
+        else ctx.lineTo(pane[i], pane[i + 1]);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = "destination-out";
+    const lamp = lampSilhouettePath();
+    ctx.fill(lamp);
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 0.8;
+    ctx.stroke(lamp);
+    const data = ctx.getImageData(0, 0, W, H).data;
+    for (let i = 0; i < this.glass.length; i++) this.glass[i] = data[i * 4 + 3] / 255;
   }
 
   setPlate(plate: string) {
@@ -197,11 +217,9 @@ export class LampLight {
         const ey = y - BULB.y;
         const u = ex * cos + ey * sin;
         const v = -ex * sin + ey * cos;
-        const inside = Math.min(1, Math.max(0, 1.3 - Math.hypot(u / BULB.rx, v / BULB.ry)) * 3);
+        const inside = 1 - smooth(0.88, 1.04, Math.hypot(u / BULB.rx, v / BULB.ry));
         frac = Math.max(frac, inside * smooth(0.35, 0.75, lum) * 0.8);
-        const glass = y < 430 && onGlass(x, y);
-        this.glass[o] = glass ? 1 : 0;
-        this.frac[o] = glass ? 0 : frac;
+        this.frac[o] = frac * (1 - this.glass[o]);
       }
     }
     // Two 3 × 3 box passes keep the stretched low-resolution mask free of steps.
@@ -223,11 +241,69 @@ export class LampLight {
         }
       this.frac.set(tmp);
     }
-    for (let o = 0; o < W * H; o++) if (this.glass[o]) this.frac[o] = 0;
+    for (let o = 0; o < W * H; o++) this.frac[o] *= 1 - this.glass[o];
+  }
+
+  /** The unlit reflector has a recessed interior, a small frosted bulb and a rolled metal lip. */
+  private drawShade() {
+    const ctx = this.shadeCtx;
+    const opacity = this.loaded ? 1 - smooth(0.12, 0.94, this.level) : 0;
+    this.opts.shade.style.opacity = String(opacity);
+    if (!ctx || opacity < 0.001) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.opts.shade.width, this.opts.shade.height);
+    ctx.setTransform(SHADE.scale, 0, 0, SHADE.scale, -SHADE.x * SHADE.scale, -SHADE.y * SHADE.scale);
+    ctx.translate(BULB.x, BULB.y);
+    ctx.rotate(BULB.angle);
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, BULB.rx - 0.65, BULB.ry - 0.65, 0, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.save();
+    ctx.scale(1, BULB.ry / BULB.rx);
+    const reflector = ctx.createRadialGradient(-14, 16, 3, 0, -3, 75);
+    reflector.addColorStop(0, this.plate === "day" ? "#77796e" : "#56594f");
+    reflector.addColorStop(0.42, "#3f453e");
+    reflector.addColorStop(0.8, "#252c2b");
+    reflector.addColorStop(1, "#10191f");
+    ctx.fillStyle = reflector;
+    ctx.fillRect(-80, -80, 160, 160);
+    ctx.restore();
+    const recess = ctx.createLinearGradient(0, -BULB.ry, 0, BULB.ry);
+    recess.addColorStop(0, "rgba(4,10,17,0.75)");
+    recess.addColorStop(0.48, "rgba(8,13,17,0.08)");
+    recess.addColorStop(1, "rgba(191,161,107,0.08)");
+    ctx.fillStyle = recess;
+    ctx.fillRect(-75, -20, 150, 40);
+    // A soft socket contact shadow grounds the bulb inside the reflector.
+    ctx.beginPath();
+    ctx.ellipse(-9, -2.7, 12, 3.8, -0.03, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(4,9,12,0.36)";
+    ctx.fill();
+    const bulb = ctx.createLinearGradient(0, -5, 0, 3);
+    bulb.addColorStop(0, "#69716b");
+    bulb.addColorStop(0.6, "#a2a698");
+    bulb.addColorStop(1, "#747a6e");
+    ctx.beginPath();
+    ctx.ellipse(-9, -1.4, 9, 3.1, -0.03, 0, Math.PI * 2);
+    ctx.fillStyle = bulb;
+    ctx.fill();
+    ctx.restore();
+    // Subpixel highlights describe the thickness of the lip without a bright cutout border.
+    const rim = ctx.createLinearGradient(0, -BULB.ry, 0, BULB.ry);
+    rim.addColorStop(0, "rgba(156,175,181,0.62)");
+    rim.addColorStop(0.45, "rgba(63,66,55,0.9)");
+    rim.addColorStop(1, "rgba(169,133,78,0.7)");
+    ctx.beginPath();
+    ctx.ellipse(0, 0, BULB.rx - 0.35, BULB.ry - 0.35, 0, 0, Math.PI * 2);
+    ctx.lineWidth = 0.85;
+    ctx.strokeStyle = rim;
+    ctx.stroke();
   }
 
   private draw() {
     this.shownTone = this.tone;
+    this.drawShade();
     const idle = this.level === 1 && this.tone === "warm";
     this.opts.dim.dataset.idle = String(idle || !this.loaded);
     this.opts.add.dataset.idle = String(

@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { StudioCopy } from "@/i18n/dictionary/studio";
+import { CrtReflection } from "./CrtReflection";
 import { DESK_REGION } from "./desk-geometry";
 import type { CableId, NetHitShapes } from "./desk-network";
 import type { DeskController, DeskPlate } from "./desk-renderer";
@@ -58,6 +59,7 @@ export function StudioDesk({
   const handle = useRef<HTMLDivElement>(null);
   const dim = useRef<HTMLCanvasElement>(null);
   const add = useRef<HTMLCanvasElement>(null);
+  const shade = useRef<HTMLCanvasElement>(null);
   const desk = useRef<DeskController | null>(null);
   const lamp = useRef<LampLight | null>(null);
   const [ready, setReady] = useState(false);
@@ -72,10 +74,11 @@ export function StudioDesk({
 
   // The lamp light layer: cheap 2D canvases, created at once.
   useEffect(() => {
-    if (!dim.current || !add.current || !plates.current) return;
+    if (!dim.current || !add.current || !shade.current || !plates.current) return;
     const made = new LampLight({
       dim: dim.current,
       add: add.current,
+      shade: shade.current,
       plates: plates.current,
       clock,
     });
@@ -194,8 +197,10 @@ export function StudioDesk({
 
   return (
     <>
+      <CrtReflection plates={plates} plate={plate} powerOn={powerOn} amber={amber} />
       <canvas ref={dim} className={styles.lampDim} data-idle="true" aria-hidden="true" />
       <canvas ref={add} className={styles.lampAdd} data-idle="true" aria-hidden="true" />
+      <canvas ref={shade} className={styles.lampShade} aria-hidden="true" />
       <button
         type="button"
         className={styles.lampSwitch}
