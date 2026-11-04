@@ -67,6 +67,17 @@ describe('describeAdminRequest', () => {
     ).toMatchObject({ category: 'settings', action: 'settings.updated' });
   });
 
+  it('records a page themes change as a settings update of that setting', () => {
+    expect(
+      describeAdminRequest('PATCH', '/api/site-settings/page-themes'),
+    ).toMatchObject({
+      category: 'settings',
+      action: 'settings.updated',
+      targetType: 'settings',
+      targetId: 'page-themes',
+    });
+  });
+
   it('ignores reads and paths that are not tracked', () => {
     expect(describeAdminRequest('GET', '/api/posts')).toBeNull();
     expect(describeAdminRequest('POST', '/api/auth/login')).toBeNull();
