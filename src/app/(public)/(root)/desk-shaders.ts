@@ -276,7 +276,18 @@ uniform vec3 uMouseLed;
 uniform vec3 uLampShadow;
 uniform vec4 uPad;
 uniform float uSpill;
+uniform vec4 uRouter;
+uniform vec4 uIot;
+uniform vec4 uNetSize;
+uniform vec3 uLeds[6];
+uniform vec3 uLedPos[6];
 varying vec3 vWorld;
+float i_spill(float dr, float di) { return smoothstep(-0.001, 0.004, dr) * smoothstep(-0.001, 0.002, di); }
+vec2 local(vec2 p, vec4 o) {
+  vec2 q = p - o.xy;
+  float c = cos(o.z), s = sin(o.z);
+  return vec2(c * q.x - s * q.y, s * q.x + c * q.y);
+}
 float sdBox(vec2 p, vec2 b, float r) {
   vec2 q = abs(p) - b + r;
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
@@ -304,6 +315,24 @@ void main() {
   // The wooden desk reflects more than the black mat.
   float onPad = 1.0 - smoothstep(-0.002, 0.002, sdBox(p - uPad.xy, uPad.zw, 0.012));
   led *= mix(2.2, 1.0, onPad) * uSpill * (1.0 - shadow * 0.7);
+  // Router and IoT board: contact shadows, and a soft cast shadow toward the
+  // front left (the lamp and the window light come from the right and behind).
+  vec2 rp = local(p, uRouter);
+  float dr = sdBox(rp, uNetSize.xy, 0.018);
+  shadow = max(shadow, 0.78 * exp(-max(dr, 0.0) / 0.0022));
+  shadow = max(shadow, 0.42 * exp(-max(sdBox(rp - vec2(-0.012, 0.012), uNetSize.xy, 0.022), 0.0) / 0.014));
+  vec2 ip = local(p, uIot);
+  float di = sdBox(ip, uNetSize.zw, 0.003);
+  shadow = max(shadow, 0.6 * exp(-max(di, 0.0) / 0.0016));
+  shadow = max(shadow, 0.28 * exp(-max(sdBox(ip - vec2(-0.004, 0.005), uNetSize.zw, 0.006), 0.0) / 0.006));
+  // The router's and the board's LEDs reflect faintly in the varnished wood in front of them.
+  vec3 net = vec3(0.0);
+  for (int i = 0; i < 6; i++) {
+    vec2 q = p - uLedPos[i].xz;
+    float front = smoothstep(-0.004, 0.01, q.y);
+    net += uLeds[i] * front * exp(-length(q * vec2(1.6, 0.8)) / (i < 4 ? 0.022 : 0.008));
+  }
+  led += net * (i_spill(dr, di)) * 0.32 * uSpill;
   vec3 add = 1.0 - exp(-led);
   gl_FragColor = vec4(add, shadow);
 }
@@ -315,5 +344,164 @@ void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
   vWorld = w.xyz;
   gl_Position = projectionMatrix * viewMatrix * w;
+}
+`;
+
+const netLeds = /* glsl */ `
+uniform vec3 uLeds[6];
+uniform vec3 uLedPos[6];
+`;
+
+/** Router and IoT board: per-vertex albedo, gloss and LED index. */
+export const netVertex = /* glsl */ `
+attribute vec3 aAlbedo;
+attribute vec2 aMat;
+varying vec3 vWorld;
+varying vec3 vNormal;
+varying vec3 vAlbedo;
+varying vec2 vMat;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vWorld = w.xyz;
+  vNormal = normalize(mat3(modelMatrix) * normal);
+  vAlbedo = aAlbedo;
+  vMat = aMat;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}
+`;
+
+export const netFragment = /* glsl */ `
+${lighting}
+${netLeds}
+uniform float uNetGain;
+varying vec3 vWorld;
+varying vec3 vNormal;
+varying vec3 vAlbedo;
+varying vec2 vMat;
+void main() {
+  vec3 N = normalize(vNormal);
+  vec3 V = normalize(cameraPosition - vWorld);
+  float gloss = vMat.x;
+  // Lower faces sit in the desk's occlusion.
+  float ao = mix(0.55, 1.0, smoothstep(0.0, 0.012, vWorld.y));
+  vec3 col = shade(vWorld, N, V, vAlbedo, 0.3, 0.04 + gloss * 0.5, 18.0 + gloss * 70.0, ao) * uNetGain;
+  col += (uSky + uGround) * pow(1.0 - max(dot(N, V), 0.0), 4.0) * (0.15 + gloss * 0.3);
+  // Each LED lights the casing right around it (a faint reflection on the glossy band).
+  for (int i = 0; i < 6; i++) {
+    vec3 d = vWorld - uLedPos[i];
+    float r = length(d);
+    col += uLeds[i] * vAlbedo * 1.6 * exp(-r / 0.0045) + uLeds[i] * gloss * 0.25 * exp(-r / 0.008);
+  }
+  int led = int(vMat.y + 0.5);
+  for (int i = 0; i < 6; i++) {
+    if (i == led && vMat.y > -0.5) col = uLeds[i] * 2.2 + vec3(0.02);
+  }
+  gl_FragColor = vec4(toneMap(col), 1.0);
+}
+`;
+
+export const cableVertex = /* glsl */ `
+attribute vec3 aAlbedo;
+attribute float aCable;
+varying vec3 vWorld;
+varying vec3 vNormal;
+varying vec3 vAlbedo;
+varying float vCable;
+varying float vT;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vWorld = w.xyz;
+  vNormal = normalize(mat3(modelMatrix) * normal);
+  vAlbedo = aAlbedo;
+  vCable = aCable;
+  vT = uv.x;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}
+`;
+
+/** PVC cables with the travelling data pulses (cable index, position 0..1, strength). */
+export const cableFragment = /* glsl */ `
+${lighting}
+uniform vec3 uPulses[8];
+uniform vec3 uPulseColors[3];
+varying vec3 vWorld;
+varying vec3 vNormal;
+varying vec3 vAlbedo;
+varying float vCable;
+varying float vT;
+void main() {
+  vec3 N = normalize(vNormal);
+  vec3 V = normalize(cameraPosition - vWorld);
+  vec3 col = shade(vWorld, N, V, vAlbedo, 0.4, 0.22, 30.0, 1.0);
+  col += (uSky + uGround) * pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.25;
+  for (int i = 0; i < 8; i++) {
+    vec3 p = uPulses[i];
+    if (abs(p.x - vCable) < 0.5) {
+      float g = exp(-pow((vT - p.y) / 0.035, 2.0)) * p.z;
+      vec3 c = vCable < 0.5 ? uPulseColors[0] : vCable < 1.5 ? uPulseColors[1] : uPulseColors[2];
+      col += c * g * 1.6;
+    }
+  }
+  gl_FragColor = vec4(toneMap(col), 1.0);
+}
+`;
+
+export const cableShadowVertex = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+/** Contact shadow under a cable lying on the desk: premultiplied black. */
+export const cableShadowFragment = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  float across = 1.0 - abs(vUv.y * 2.0 - 1.0);
+  float a = 0.55 * smoothstep(0.0, 0.9, across) * vUv.x;
+  gl_FragColor = vec4(0.0, 0.0, 0.0, a);
+}
+`;
+
+export const pulseVertex = /* glsl */ `
+uniform vec3 uPulses[8];
+uniform vec3 uPulseColors[3];
+uniform float uFocalPx;
+attribute float aPulse;
+varying vec3 vColor;
+void main() {
+  vec3 p = vec3(-1.0);
+  for (int i = 0; i < 8; i++) if (abs(float(i) - aPulse) < 0.5) p = uPulses[i];
+  vColor = (p.x < 0.5 ? uPulseColors[0] : p.x < 1.5 ? uPulseColors[1] : uPulseColors[2]) * max(p.z, 0.0);
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = p.x < -0.5 ? 0.0 : 0.024 * uFocalPx / -mv.z;
+}
+`;
+
+/** Soft additive glow of a pulse: colour with zero alpha adds light over the photo. */
+export const pulseFragment = /* glsl */ `
+varying vec3 vColor;
+void main() {
+  vec2 d = gl_PointCoord * 2.0 - 1.0;
+  float g = exp(-dot(d, d) * 4.0);
+  gl_FragColor = vec4(vColor * g * 0.8, 0.0);
+}
+`;
+
+/** A small bloom around each LED (same additive sprite as the pulses). */
+export const ledGlowVertex = /* glsl */ `
+uniform vec3 uLeds[6];
+uniform float uFocalPx;
+attribute float aLed;
+varying vec3 vColor;
+void main() {
+  vec3 c = vec3(0.0);
+  for (int i = 0; i < 6; i++) if (abs(float(i) - aLed) < 0.5) c = uLeds[i];
+  vColor = c * (aLed < 3.5 ? 0.5 : 0.35);
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = (aLed < 3.5 ? 0.011 : 0.006) * uFocalPx / -mv.z;
 }
 `;

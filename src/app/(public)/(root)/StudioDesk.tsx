@@ -6,13 +6,18 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
+import type { StudioCopy } from "@/i18n/dictionary/studio";
 import { DESK_REGION } from "./desk-geometry";
+import type { CableId, NetHitShapes } from "./desk-network";
 import type { DeskController, DeskPlate } from "./desk-renderer";
 import { type DeskSettings, setDeskSettings } from "./desk-settings";
 import { LampLight } from "./lamp-light";
 import type { FrameClock } from "./render-clock";
 import styles from "./StudioDesk.module.css";
+import { StudioPopover } from "./StudioPopover";
+import { getNetStats, subscribeNetStats } from "./studio-net";
 
 const PLATE_W = 1774;
 const PLATE_H = 887;
@@ -32,6 +37,8 @@ export function StudioDesk({
   amber,
   reducedMotion,
   labels,
+  net,
+  locale,
 }: {
   clock: FrameClock;
   plates: RefObject<HTMLElement | null>;
@@ -41,6 +48,8 @@ export function StudioDesk({
   amber: boolean;
   reducedMotion: boolean;
   labels: { lampOn: string; lampOff: string };
+  net: StudioCopy["net"];
+  locale: "id" | "en";
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const handle = useRef<HTMLDivElement>(null);
@@ -50,6 +59,8 @@ export function StudioDesk({
   const lamp = useRef<LampLight | null>(null);
   const [ready, setReady] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [shapes, setShapes] = useState<NetHitShapes | null>(null);
+  const [open, setOpen] = useState<OpenNet | null>(null);
   const latest = useRef({ settings, plate, powerOn, amber, reducedMotion });
   useEffect(() => {
     latest.current = { settings, plate, powerOn, amber, reducedMotion };
@@ -91,6 +102,7 @@ export function StudioDesk({
                 el.style.width = pct(w, PLATE_W);
                 el.style.height = pct(h, PLATE_H);
               },
+              onNetShapes: setShapes,
               onContextLost: () => setReady(false),
             });
           } catch {
@@ -102,6 +114,7 @@ export function StudioDesk({
           made.setRgb(s.rgbMode, s.rgbColor, s.rgbBrightness);
           made.setCrt(on, a);
           made.setMotion(!r);
+          made.setNetActivity(s.netActivity);
           made.setLamp(lamp.current?.level ?? (s.lampOn ? s.lampLevel : 0), s.lampTone);
           setReady(true);
         })
@@ -126,6 +139,10 @@ export function StudioDesk({
   }, [settings.rgbMode, settings.rgbColor, settings.rgbBrightness, ready]);
   useEffect(() => desk.current?.setCrt(powerOn, amber), [powerOn, amber, ready]);
   useEffect(() => desk.current?.setMotion(!reducedMotion), [reducedMotion, ready]);
+  useEffect(
+    () => desk.current?.setNetActivity(settings.netActivity),
+    [settings.netActivity, ready],
+  );
   useEffect(() => lamp.current?.setPlate(plate), [plate]);
   useEffect(() => {
     lamp.current?.setTarget(
@@ -194,6 +211,178 @@ export function StudioDesk({
           setDragging(false);
         }}
       />
+      {shapes && ready && <NetHitLayer shapes={shapes} copy={net} open={open} onOpen={setOpen} />}
+      {open && <NetPopover open={open} copy={net} locale={locale} onClose={() => setOpen(null)} />}
     </>
+  );
+}
+
+type OpenNet =
+  | { kind: "router"; x: number; y: number }
+  | { kind: "iot"; x: number; y: number }
+  | { kind: "cable"; id: CableId; x: number; y: number };
+
+/** Transparent, focusable targets over the 3D router, IoT board and cables. */
+function NetHitLayer({
+  shapes,
+  copy,
+  open,
+  onOpen,
+}: {
+  shapes: NetHitShapes;
+  copy: StudioCopy["net"];
+  open: OpenNet | null;
+  onOpen: (value: OpenNet | null) => void;
+}) {
+  const box = (
+    kind: "router" | "iot",
+    [x0, y0, x1, y1]: [number, number, number, number],
+    label: string,
+  ) => (
+    <button
+      type="button"
+      className={styles.netHit}
+      data-net-hit={kind}
+      aria-label={label}
+      aria-expanded={open?.kind === kind}
+      style={{
+        left: pct(x0, PLATE_W),
+        top: pct(y0, PLATE_H),
+        width: pct(x1 - x0, PLATE_W),
+        height: pct(y1 - y0, PLATE_H),
+      }}
+      onClick={() =>
+        onOpen(
+          open?.kind === kind
+            ? null
+            : {
+                kind,
+                x: kind === "router" ? x1 - 18 : x1,
+                y: (y0 + y1) / 2 + (kind === "router" ? 30 : 0),
+              },
+        )
+      }
+    />
+  );
+  return (
+    <>
+      {box("router", shapes.router, copy.routerOpen)}
+      {box("iot", shapes.iot, copy.iotOpen)}
+      <svg
+        className={styles.cableHits}
+        viewBox={`0 0 ${PLATE_W} ${PLATE_H}`}
+        preserveAspectRatio="none"
+        aria-hidden="false"
+      >
+        {(Object.keys(shapes.cables) as CableId[]).map((id) => {
+          const pts = shapes.cables[id];
+          const mid = pts[Math.floor(pts.length / 2)];
+          const toggle = () =>
+            onOpen(
+              open?.kind === "cable" && open.id === id
+                ? null
+                : { kind: "cable", id, x: mid[0], y: mid[1] },
+            );
+          return (
+            // biome-ignore lint/a11y/useSemanticElements: an SVG stroke cannot be a <button>.
+            <path
+              key={id}
+              d={pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("")}
+              role="button"
+              tabIndex={0}
+              aria-label={copy.cableOpen.replace("{name}", copy.cables[id].name)}
+              data-net-cable={id}
+              onClick={toggle}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  toggle();
+                }
+              }}
+            />
+          );
+        })}
+      </svg>
+    </>
+  );
+}
+
+function formatUptime(seconds: number, locale: "id" | "en") {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  return locale === "id" ? `${h} j ${m} mnt` : `${h} h ${m} min`;
+}
+
+function NetPopover({
+  open,
+  copy,
+  locale,
+  onClose,
+}: {
+  open: OpenNet;
+  copy: StudioCopy["net"];
+  locale: "id" | "en";
+  onClose: () => void;
+}) {
+  const stats = useSyncExternalStore(subscribeNetStats, getNetStats, getNetStats);
+  const number = new Intl.NumberFormat(locale === "id" ? "id-ID" : "en-US", {
+    maximumFractionDigits: 1,
+  });
+  const common = {
+    x: open.x,
+    y: open.y,
+    badge: copy.simulated,
+    note: copy.note,
+    closeLabel: copy.close,
+    onClose,
+  };
+  if (open.kind === "router") {
+    const load =
+      stats.load < 0.25 ? copy.loads.low : stats.load < 0.6 ? copy.loads.mid : copy.loads.high;
+    return (
+      <StudioPopover
+        {...common}
+        title={copy.router}
+        tone="#3d9bff"
+        rows={[
+          { label: copy.lanIp, value: "192.168.1.1" },
+          { label: copy.wanIp, value: "203.0.113.2" },
+          { label: copy.wifi, value: copy.wifiValue },
+          { label: copy.ssid, value: "IFA-LAB-DEMO" },
+          { label: copy.devices, value: number.format(stats.clients) },
+          { label: copy.packets, value: number.format(stats.packets) },
+          { label: copy.traffic, value: `${number.format(stats.bytes / 1e6)} MB` },
+          { label: copy.load, value: load },
+          { label: copy.rtt, value: `${number.format(stats.rtt)} ms` },
+          { label: copy.uptime, value: formatUptime(stats.uptime, locale) },
+        ]}
+      />
+    );
+  }
+  if (open.kind === "iot")
+    return (
+      <StudioPopover
+        {...common}
+        title={copy.iot}
+        tone="#3dff6a"
+        rows={[
+          { label: copy.iotIp, value: "10.10.0.12" },
+          { label: copy.iotSensors, value: copy.iotSensorsValue },
+          { label: copy.iotLink, value: copy.iotLinkValue },
+        ]}
+      />
+    );
+  const cable = copy.cables[open.id];
+  return (
+    <StudioPopover
+      {...common}
+      title={`${copy.cable}: ${cable.name}`}
+      tone={open.id === "wan" ? "#6cb8ff" : open.id === "iot" ? "#ffb84d" : "#9dffc8"}
+      rows={[
+        { label: copy.source, value: cable.from },
+        { label: copy.destination, value: cable.to },
+        { label: copy.medium, value: cable.medium },
+      ]}
+    />
   );
 }

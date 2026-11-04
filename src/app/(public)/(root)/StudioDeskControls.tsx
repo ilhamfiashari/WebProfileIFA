@@ -5,6 +5,7 @@ import {
   type DeskSettings,
   LAMP_TONES,
   type LampTone,
+  NET_ACTIVITY,
   RGB_MODES,
   RGB_PRESETS,
   type RgbMode,
@@ -20,6 +21,142 @@ const presetNames: Record<string, [string, string]> = {
   "#ff3d6e": ["merah muda", "Pink"],
   "#ffffff": ["putih", "White"],
 };
+
+/** A 20–150 % level slider that is disabled while its light is off. */
+function LevelField({
+  label,
+  value,
+  disabled,
+  data,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  disabled: boolean;
+  data: string;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label>
+      <span>
+        {label}
+        <output>{Math.round(value * 100)}%</output>
+      </span>
+      <input
+        type="range"
+        {...{ [data]: true }}
+        min={20}
+        max={150}
+        step={5}
+        disabled={disabled}
+        value={Math.round(value * 100)}
+        onChange={(event) => onChange(Number(event.target.value) / 100)}
+      />
+    </label>
+  );
+}
+
+function OnOff({
+  label,
+  value,
+  copy,
+  data,
+  onChange,
+}: {
+  label: string;
+  value: boolean;
+  copy: StudioCopy["desk"];
+  data: string;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <label>
+      {label}
+      <select
+        {...{ [data]: true }}
+        value={value ? "on" : "off"}
+        onChange={(event) => onChange(event.target.value === "on")}
+      >
+        <option value="on">{copy.on}</option>
+        <option value="off">{copy.off}</option>
+      </select>
+    </label>
+  );
+}
+
+/** Map, shelf-light and simulated-network fields of the classic "Atur studio" dialog. */
+export function StudioNetFields({
+  copy,
+  net,
+  settings,
+}: {
+  copy: StudioCopy["desk"];
+  net: StudioCopy["net"];
+  settings: DeskSettings;
+}) {
+  return (
+    <>
+      <fieldset className={styles.group} data-desk-shelf>
+        <legend>{net.shelf}</legend>
+        <OnOff
+          label={net.amberPower}
+          value={settings.amberOn}
+          copy={copy}
+          data="data-amber-power"
+          onChange={(amberOn) => setDeskSettings({ amberOn })}
+        />
+        <LevelField
+          label={net.amberLevel}
+          value={settings.amberLevel}
+          disabled={!settings.amberOn}
+          data="data-amber-level"
+          onChange={(amberLevel) => setDeskSettings({ amberLevel })}
+        />
+        <OnOff
+          label={net.cloudPower}
+          value={settings.cloudOn}
+          copy={copy}
+          data="data-cloud-power"
+          onChange={(cloudOn) => setDeskSettings({ cloudOn })}
+        />
+        <LevelField
+          label={net.cloudLevel}
+          value={settings.cloudLevel}
+          disabled={!settings.cloudOn}
+          data="data-cloud-level"
+          onChange={(cloudLevel) => setDeskSettings({ cloudLevel })}
+        />
+      </fieldset>
+      <fieldset className={styles.group} data-desk-net>
+        <legend>{net.network}</legend>
+        <OnOff
+          label={net.mapMotion}
+          value={settings.mapMotion}
+          copy={copy}
+          data="data-map-motion"
+          onChange={(mapMotion) => setDeskSettings({ mapMotion })}
+        />
+        <div className={styles.toneRow} role="radiogroup" aria-label={net.activity}>
+          <span className={styles.rowLabel}>{net.activity}</span>
+          <div className={styles.segments}>
+            {NET_ACTIVITY.map((level) => (
+              <button
+                key={level}
+                type="button"
+                role="radio"
+                aria-checked={settings.netActivity === level}
+                data-net-activity={level}
+                onClick={() => setDeskSettings({ netActivity: level })}
+              >
+                {net.activities[level]}
+              </button>
+            ))}
+          </div>
+        </div>
+      </fieldset>
+    </>
+  );
+}
 
 /** Keyboard RGB and desk-lamp fields of the classic "Atur studio" dialog. */
 export function StudioDeskFields({

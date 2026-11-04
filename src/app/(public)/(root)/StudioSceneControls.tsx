@@ -8,7 +8,7 @@ import { phaseLabels, previewWeather, type WeatherMode, type useStudioAtmosphere
 import styles from "./WindowStudio.module.css";
 import type { StudioCopy } from "@/i18n/dictionary/studio";
 import type { DeskSettings } from "./desk-settings";
-import { StudioDeskFields } from "./StudioDeskControls";
+import { StudioDeskFields, StudioNetFields } from "./StudioDeskControls";
 
 export function StudioToolbar({ locale, phase, scene, preview, paused, onPause, onTheme, onSettings, inline = false }: { locale: "id" | "en"; phase: SolarPhase; scene: WeatherScene; preview: boolean; paused: boolean; onPause: () => void; onTheme: () => void; onSettings: () => void; inline?: boolean }) {
   const en = locale === "en";
@@ -32,9 +32,9 @@ export function StudioAtmosphereFields({ locale, mode, weatherMode, onMode, onWe
   </>;
 }
 
-export function ClassicStudioControls({ locale, atmosphere, paused, onPause, onTheme, desk, deskCopy, powerOn, onPower, tone, onTone, channels, active, onChannel }: {
+export function ClassicStudioControls({ locale, atmosphere, paused, onPause, onTheme, desk, deskCopy, netCopy, powerOn, onPower, tone, onTone, channels, active, onChannel }: {
   locale: "id" | "en"; atmosphere: ReturnType<typeof useStudioAtmosphere>; paused: boolean; onPause: () => void; onTheme: () => void;
-  desk: DeskSettings; deskCopy: StudioCopy["desk"]; powerOn: boolean; onPower: (value: boolean) => void; tone: string; onTone: (value: "green" | "amber") => void;
+  desk: DeskSettings; deskCopy: StudioCopy["desk"]; netCopy: StudioCopy["net"]; powerOn: boolean; onPower: (value: boolean) => void; tone: string; onTone: (value: "green" | "amber") => void;
   channels: { id: string; title: string }[]; active: string; onChannel: (id: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null), en = locale === "en";
@@ -48,6 +48,7 @@ export function ClassicStudioControls({ locale, atmosphere, paused, onPause, onT
         <label>{en ? "Screen color" : "Warna layar"}<select value={tone} onChange={event => onTone(event.target.value as "green" | "amber")}><option value="green">{en ? "Green" : "Hijau"}</option><option value="amber">Amber</option></select></label>
         <label>{en ? "Monitor channel" : "Kanal monitor"}<select value={active} onChange={event => onChannel(event.target.value)}>{channels.map(channel => <option key={channel.id} value={channel.id}>{channel.title}</option>)}</select></label>
         <StudioDeskFields locale={locale} copy={deskCopy} settings={desk} />
+        <StudioNetFields copy={deskCopy} net={netCopy} settings={desk} />
       </div>
       <p className={styles.settingsNote}>{en ? "Automatic scenery follows local sunrise, sunset and current weather. Manual selections preview scenery; the desk clock stays live." : "Mode otomatis mengikuti matahari terbit, terbenam, dan cuaca setempat. Pilihan manual adalah pratinjau pemandangan; jam meja tetap berjalan."}</p>
       <button type="button" className={styles.done} onClick={() => dialog.current?.close()}>{en ? "Enjoy the view" : "Nikmati pemandangan"}</button>

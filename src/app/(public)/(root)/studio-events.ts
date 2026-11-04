@@ -51,6 +51,8 @@ export type StudioEventMap = {
     bytes: number;
     protocol: "icmp" | "tcp" | "udp" | "mqtt" | "tls" | "http";
     channel: StudioChannelId;
+    /** Background traffic of the network simulation (not a terminal action). */
+    ambient?: boolean;
   };
   /** Characters typed on the CRT (auto-typed demo or the visitor's own input). */
   typing: {

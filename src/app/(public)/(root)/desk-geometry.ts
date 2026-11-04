@@ -30,8 +30,11 @@ export const DESK_PAD = {
   thickness: 0.003,
 } as const;
 
-/** The plate region covered by the desk canvas (plate pixels). */
-export const DESK_REGION = { x: 380, y: 630, width: 1120, height: 257 } as const;
+/**
+ * The plate region covered by the desk canvas (plate pixels): the mousepad,
+ * and up to y 500 for the router's antennas left of the CRT.
+ */
+export const DESK_REGION = { x: 380, y: 500, width: 1120, height: 387 } as const;
 
 /** Desk-plane positions of other plate landmarks, from the same camera. */
 export const DESK_LANDMARKS = {

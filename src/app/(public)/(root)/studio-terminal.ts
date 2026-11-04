@@ -303,9 +303,10 @@ function buildScripts(copy: StudioCopy): Record<StudioChannelId, Step[]> {
         cmd: "traceroute -n 203.0.113.5",
         out: () =>
           [
-            ["1", "192.168.1.1", jitter(2.1, 0.6), "terminal", "router"],
-            ["2", "10.0.0.1   ", jitter(8.4, 2), "router", "internet"],
-            ["3", "203.0.113.5", jitter(21.7, 4), "internet", "city:jakarta"],
+            ["1", "192.168.1.1 ", jitter(2.1, 0.6), "terminal", "router"],
+            ["2", "10.0.0.1    ", jitter(8.4, 2), "router", "internet"],
+            ["3", "198.51.100.7", jitter(14.2, 3), "internet", "city:jakarta"],
+            ["4", "203.0.113.5 ", jitter(21.7, 4), "city:jakarta", "city:singapore"],
           ].map(([hop, host, ms, from, to]) => ({
             text: fill(nw.trace, { hop, host, ms: (ms as number).toFixed(1) }),
             delay: 480,

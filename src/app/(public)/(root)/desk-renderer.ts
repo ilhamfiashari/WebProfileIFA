@@ -31,7 +31,8 @@ import {
   plateToDesk,
   projectToPlate,
 } from "./desk-geometry";
-import type { LampTone, RgbMode } from "./desk-settings";
+import { IOT, NetDevices, type NetHitShapes, ROUTER } from "./desk-network";
+import type { LampTone, NetActivity, RgbMode } from "./desk-settings";
 import {
   capFragment,
   capVertex,
@@ -231,6 +232,8 @@ export type DeskControllerOptions = {
   clock: FrameClock;
   /** The mouse moved: its bounding box in plate pixels. */
   onMouseRect?: (x: number, y: number, w: number, h: number) => void;
+  /** Plate-pixel shapes of the router, IoT board and cables (for the hit overlay). */
+  onNetShapes?: (shapes: NetHitShapes) => void;
   onContextLost?: () => void;
 };
 
@@ -261,6 +264,7 @@ export class DeskController {
   private textures: Texture[] = [];
   private disposers: (() => void)[] = [];
   private mouse: Group;
+  private net: NetDevices;
   private mouseState = {
     x: KB_X + CASE.width / 2 + 0.082,
     z: KB_Z + 0.012,
@@ -368,7 +372,20 @@ export class DeskController {
       uLampShadow: { value: new Vector3() },
       uPad: { value: new Vector4(DESK_PAD.x, DESK_PAD.z, DESK_PAD.width / 2, DESK_PAD.depth / 2) },
       uSpill: { value: 0.55 },
+      uNetGain: { value: 1 },
+      uRouter: { value: new Vector4(ROUTER.x, ROUTER.z, ROUTER.yaw, 0) },
+      uIot: { value: new Vector4(IOT.x, IOT.z, IOT.yaw, 0) },
+      uNetSize: {
+        value: new Vector4(
+          ROUTER.w / 2,
+          ROUTER.d / 2,
+          (IOT.w * IOT.scale) / 2,
+          (IOT.d * IOT.scale) / 2,
+        ),
+      },
     };
+    // The network corner registers its LED and pulse uniforms before any material compiles.
+    this.net = new NetDevices(this.uniforms, () => this.invalidate());
     const material = (
       vertexShader: string,
       fragmentShader: string,
@@ -380,8 +397,10 @@ export class DeskController {
     desk.material.blending = NoBlending;
     desk.material.depthWrite = false;
     desk.rotation.x = -Math.PI / 2;
-    desk.scale.set(DESK_PAD.width + 0.1, DESK_PAD.depth + 0.1, 1);
-    desk.position.set(DESK_PAD.x, 0.0002, DESK_PAD.z);
+    // From the router corner left of the CRT (x -0.72, back to the wall at z -2.41)
+    // to the front right of the mousepad.
+    desk.scale.set(1.24, 1.05, 1);
+    desk.position.set(-0.1, 0.0002, -1.89);
     desk.renderOrder = -1;
     this.scene.add(desk);
 
@@ -412,6 +431,9 @@ export class DeskController {
     housing.setAttribute("aKey", new InstancedBufferAttribute(keyIds, 1));
     deck.add(switches);
     deck.add(new Mesh(buildKeycaps(atlas.cells), material(capVertex, capFragment)));
+
+    this.scene.add(this.net.group);
+    this.opts.onNetShapes?.(this.net.hitShapes());
 
     this.mouse = new Group();
     this.mouse.add(new Mesh(buildMouse(), material(plainVertex, mouseFragment, { SKIRT: "" })));
@@ -469,8 +491,13 @@ export class DeskController {
     this.applyLights();
   }
 
+  setNetActivity(level: NetActivity) {
+    this.net.setActivity(level);
+  }
+
   setMotion(motion: boolean) {
     this.motion = motion;
+    this.net.setMotion(motion);
     this.ledsDirty = true;
     this.invalidate();
   }
@@ -518,6 +545,7 @@ export class DeskController {
 
   dispose() {
     for (const dispose of this.disposers) dispose();
+    this.net.dispose();
     window.clearTimeout(this.settleTimer);
     this.opts.canvas.removeEventListener("webglcontextlost", this.onLost);
     this.scene.traverse((object) => {
@@ -558,6 +586,7 @@ export class DeskController {
     const cap = forced > 0 ? Math.min(6, forced) : this.tier === "low" ? 1.25 : 2;
     this.renderer.setPixelRatio(Math.min(device, cap));
     this.renderer.setSize(w, h, false);
+    this.net.setFocal((DESK_CAMERA.focal * h * this.renderer.getPixelRatio()) / DESK_REGION.height);
     this.invalidate();
   }
 
@@ -629,6 +658,8 @@ export class DeskController {
     (u.uCrtColor.value as Vector3).set(tint[0] * crt, tint[1] * crt, tint[2] * crt);
     // LEDs read stronger in a dark room.
     u.uSpill.value = this.plate === "day" ? 0.55 : this.plate === "night" ? 1.1 : 0.85;
+    // The router corner sits close to the shelf neon and the CRT; keep it in the room's key.
+    u.uNetGain.value = { sunrise: 0.9, day: 1, dusk: 0.82, night: 0.66 }[this.plate];
     this.invalidate();
   }
 
@@ -819,12 +850,15 @@ export class DeskController {
     const active = this.activeUntil() > now;
     const s = this.mouseState;
     const turning = Math.abs(s.yaw - s.target) > 0.0005;
-    if (!this.dirty && !this.ledsDirty && !animated && !active && !turning) return;
+    // Router LEDs and cable pulses (pulses only move while the clock runs).
+    const netChanged = this.net.frame(now, info.dt);
+    if (!this.dirty && !this.ledsDirty && !animated && !active && !turning && !netChanged) return;
     // Low tier redraws ambient LED animation at half rate; interaction stays full rate.
     if (
       animated &&
       !active &&
       !turning &&
+      !netChanged &&
       !this.dirty &&
       !this.dragging &&
       this.tier === "low" &&

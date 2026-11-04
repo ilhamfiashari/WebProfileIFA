@@ -29,6 +29,9 @@ import { ClassicStudioControls } from "./StudioSceneControls";
 import { CrtScreen, CrtTerminalDialog } from "./StudioCrt";
 import { StudioWindow } from "./StudioWindow";
 import { StudioDesk } from "./StudioDesk";
+import { StudioMap } from "./StudioMap";
+import { StudioShelf } from "./StudioShelf";
+import { setNetActivity, startStudioNet } from "./studio-net";
 import { setDeskSettings, useDeskSettings } from "./desk-settings";
 import { FrameClock } from "./render-clock";
 import { StudioClockContext } from "./studio-scene-layers";
@@ -497,6 +500,9 @@ export function CyberLandingHero({ locale, visible }: Props) {
   }, [classicActive]);
 
   useEffect(() => { clock.setRunning(clockRunning); }, [clock, clockRunning]);
+  // The simulated network (ambient packets on the studio bus) runs on the same clock.
+  useEffect(() => startStudioNet(clock), [clock]);
+  useEffect(() => setNetActivity(deskSettings.netActivity), [deskSettings.netActivity]);
   useEffect(() => {
     const root = sectionRef.current;
     const show = () => { if (root) root.dataset.renderTier = clock.tier; };
@@ -760,7 +766,9 @@ export function CyberLandingHero({ locale, visible }: Props) {
         </div>
         <span className={styles.clockContact} aria-hidden="true" />
         <LiveDeskClock locale={locale} reducedMotion={reducedMotion} timeZone={outdoorWeather.timeZone} />
-        <StudioDesk clock={clock} plates={artworkRef} plate={studioPlate} settings={deskSettings} powerOn={powerOn} amber={screenTone === "amber"} reducedMotion={reducedMotion} labels={studioCopyLocale.desk} />
+        <StudioDesk clock={clock} plates={artworkRef} plate={studioPlate} settings={deskSettings} powerOn={powerOn} amber={screenTone === "amber"} reducedMotion={reducedMotion} labels={studioCopyLocale.desk} net={studioCopyLocale.net} locale={locale} />
+        <StudioShelf clock={clock} plates={artworkRef} plate={studioPlate} amber={{ on: deskSettings.amberOn, level: deskSettings.amberLevel }} cloud={{ on: deskSettings.cloudOn, level: deskSettings.cloudLevel }} reducedMotion={reducedMotion} copy={studioCopyLocale.net} />
+        <StudioMap clock={clock} plates={artworkRef} plate={studioPlate} motion={deskSettings.mapMotion && !reducedMotion} locale={locale} copy={studioCopyLocale.net} />
         <StudioWindow clock={clock} plates={artworkRef} plate={studioPlate} scene={atmosphere.scene} intensity={classicWeather.intensity} reducedMotion={reducedMotion} />
         <WeatherWindow locale={locale} data={classicWeather} variant="card" />
         {LEGACY_PLATE_PROPS && <>
@@ -834,7 +842,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
 
       {LEGACY_PLATE_PROPS && <ReedRichardsModel locale={locale} reducedMotion={reducedMotion || scenePaused} anchor={artworkRef} />}
       <WeatherWindowStatus locale={locale} data={outdoorWeather} />
-      <ClassicStudioControls locale={locale} atmosphere={atmosphere} paused={scenePaused} onPause={() => setScenePaused(value => !value)} onTheme={() => saveDesktopTheme("window")} desk={deskSettings} deskCopy={studioCopyLocale.desk} powerOn={powerOn} onPower={setPowerOn} tone={screenTone} onTone={setScreenTone} channels={availableChannels} active={active.id} onChannel={id => navigateChannel(id as ChannelId, "settings")} />
+      <ClassicStudioControls locale={locale} atmosphere={atmosphere} paused={scenePaused} onPause={() => setScenePaused(value => !value)} onTheme={() => saveDesktopTheme("window")} desk={deskSettings} deskCopy={studioCopyLocale.desk} netCopy={studioCopyLocale.net} powerOn={powerOn} onPower={setPowerOn} tone={screenTone} onTone={setScreenTone} channels={availableChannels} active={active.id} onChannel={id => navigateChannel(id as ChannelId, "settings")} />
 
       {terminalChannel && powerOn && (
         <button type="button" className={styles.mobileTerminalLaunch} onClick={() => setTerminalOpen(true)}>
