@@ -57,43 +57,29 @@ import type { FrameClock, FrameInfo, RenderTier } from "./render-clock";
  * The flying robot: an original IFA collectible (red paint and gold, round
  * helmet with a visor band and two round eyes, a crest fin, ear pods, a
  * hexagonal chest core, palm and sole repulsors, a small jet pack). It flies
- * in the free pegboard air between the wall map and the window, rendered by
- * its own small canvas with the desk's solved camera, on the studio clock.
+ * throughout the studio, rendered in front of the physical objects by its
+ * own canvas with the desk's solved camera, on the studio clock.
  *
  * Flight is a damped spring chasing a target that runs along authored
  * Catmull-Rom routes, so it accelerates, overshoots a little and settles;
  * the body leans into its thrust, aligns with the velocity at speed and
- * banks into turns. Its projected bounds are clamped to free plate regions,
- * so it can never cover the CRT, the weather card or the window view.
+ * banks into turns. Its projected bounds stay inside the studio edges.
  *
  * A double-click in the scene sends it there (`follow`): it flies to the
  * point with the same spring, hovers facing the viewer, follows the pointer
  * for a few seconds and goes back to its patrol after ~6 s idle (or on Esc).
- * While following it may use the whole wall above the CRT and the desk,
- * still clear of the CRT, the window and the weather card.
+ * It can follow across the monitor, window and desk in every direction.
  */
 const PLATE_W = 1774;
 const PLATE_H = 887;
-/**
- * Plate region of the robot canvas: the wall above the CRT, from the poster
- * to the window frame (the patrol uses its right part; following, all of it).
- */
-export const ROBOT_REGION = { x: 230, y: 0, width: 1030, height: 330 } as const;
+/** The full plate, so neither the model nor its exhaust is clipped by objects. */
+export const ROBOT_REGION = { x: 0, y: 0, width: PLATE_W, height: PLATE_H } as const;
 /** The pegboard plane (metres). */
 const WALL_Z = -2.405;
-/** Where the robot's projected bounds may be: the free column and the strip above the map. */
-const FREE: [number, number, number, number][] = [
-  [1026, 4, 1242, 306],
-  [640, 3, 1242, 104],
-];
-/**
- * While following the pointer: the wall in front of the poster and the map,
- * down to the CRT's top (y 318) and left of the window frame (x 1205).
- */
-const FOLLOW_AREA: [number, number, number, number] = [250, 4, 1205, 318];
-const FOLLOW_FREE: [number, number, number, number][] = [...FREE, FOLLOW_AREA];
-/** Follow depth: just in front of the pegboard and the map, behind everything on the desk. */
-const FOLLOW_Z = -2.24;
+/** Leave space for the thruster glow around the outer edge of the scene. */
+const FLIGHT_AREA: [number, number, number, number] = [24, 24, PLATE_W - 24, PLATE_H - 24];
+/** Following brings the robot a little closer to the viewer. */
+const FOLLOW_Z = -1.8;
 /** Seconds a double-click keeps steering by the pointer, and the idle time before patrol resumes. */
 const FOLLOW_POINTER = 4;
 const FOLLOW_IDLE = 6;
@@ -284,8 +270,6 @@ export class RobotController {
   /** Double-click follow: the target, when it was set, and until when the pointer steers. */
   private follow: { target: Vector3; active: number; pointerUntil: number } | null = null;
   private followEnabled = true;
-  /** Uses the wide follow area until it is back in its patrol column. */
-  private wide = false;
   private scratch = new Vector3();
 
   constructor(private opts: RobotControllerOptions) {
@@ -367,8 +351,8 @@ export class RobotController {
     };
 
     // The pegboard behind: shadow and repulsor spill, drawn first, unblended.
-    const [wx0, wy0] = plateToWorld(ROBOT_REGION.x, ROBOT_REGION.y + ROBOT_REGION.height, WALL_Z);
-    const [wx1, wy1] = plateToWorld(ROBOT_REGION.x + ROBOT_REGION.width, ROBOT_REGION.y, WALL_Z);
+    const [wx0, wy0] = plateToWorld(230, 318, WALL_Z);
+    const [wx1, wy1] = plateToWorld(1242, 0, WALL_Z);
     const wall = new Mesh(
       new PlaneGeometry(wx1 - wx0, wy1 - wy0),
       material(wallVertex, wallFragment, { blending: NoBlending, depthWrite: false }),
@@ -522,7 +506,6 @@ export class RobotController {
     this.spin = 0;
     this.trail.length = 0;
     this.follow = null;
-    this.wide = false;
     if (!motion) {
       this.pos.set(...HOME);
       this.exhaust.off();
@@ -539,13 +522,12 @@ export class RobotController {
 
   /**
    * A double-click at a plate point: fly there and hover facing the viewer.
-   * Points over the CRT, the window or the weather card become the nearest
-   * free spot beside them. Returns false when the robot cannot follow now.
+   * Any point in the studio is reachable, including in front of the CRT,
+   * window and desk. Returns false when the robot cannot follow now.
    */
   followTo(u: number, v: number) {
     if (!this.followEnabled || !this.motion || !this.opts.clock.isRunning) return false;
     this.route = null;
-    this.wide = true;
     this.follow = {
       target: new Vector3(),
       active: this.time,
@@ -700,7 +682,7 @@ export class RobotController {
     const [ru, rv] = projectToPlate(this.pos.x, this.pos.y, this.pos.z);
     // At the follow depth it is a little smaller or larger than where it is now.
     const k = this.pos.z / FOLLOW_Z;
-    const [ax0, ay0, ax1, ay1] = FOLLOW_AREA;
+    const [ax0, ay0, ax1, ay1] = FLIGHT_AREA;
     // Centre the box on the point, then keep the box inside the area.
     const cu = clamp(u + (ru - (x0 + x1) / 2) * k, ax0 + (ru - x0) * k, ax1 - (x1 - ru) * k);
     const cv = clamp(v + (rv - (y0 + y1) / 2) * k, ay0 + (rv - y0) * k, ay1 - (y1 - rv) * k);
@@ -740,27 +722,30 @@ export class RobotController {
   private patrolRoute() {
     const routes: [number, number, number][][] = [
       [
-        [1196, 82, -2.28],
-        [1066, 136, -2.14],
-        [1086, 244, -2.0],
-        [1190, 222, -2.14],
+        [1470, 180, -2.15],
+        [1620, 410, -1.95],
+        [1410, 690, -1.8],
+        [1080, 530, -2.05],
       ],
       [
-        [1160, 48, -2.3],
-        [930, 40, -2.32],
-        [720, 44, -2.3],
-        [780, 56, -2.26],
-        [1060, 46, -2.3],
+        [900, 130, -2.2],
+        [430, 200, -2.12],
+        [180, 430, -1.95],
+        [440, 670, -1.85],
+        [900, 560, -1.95],
       ],
       [
-        [1100, 206, -1.92],
-        [1170, 150, -1.98],
+        [1220, 420, -1.95],
+        [1120, 730, -1.8],
+        [660, 740, -1.85],
+        [720, 440, -2.05],
       ],
       [
-        [1070, 104, -2.22],
-        [1198, 196, -2.2],
-        [1198, 98, -2.26],
-        [1068, 232, -2.14],
+        [1450, 110, -2.2],
+        [1630, 290, -2.05],
+        [1300, 540, -1.85],
+        [820, 280, -2.15],
+        [520, 120, -2.25],
       ],
     ];
     let pick = Math.floor(Math.random() * routes.length);
@@ -773,7 +758,7 @@ export class RobotController {
     pts.push(new Vector3(...HOME));
     let length = 0;
     for (let i = 1; i < pts.length; i++) length += pts[i].distanceTo(pts[i - 1]);
-    this.startRoute(pts, 1.2 + length / 0.3, 11, 0);
+    this.startRoute(pts, 1.2 + length / 0.65, 11, 0);
   }
 
   private target(out: Vector3) {
@@ -804,14 +789,14 @@ export class RobotController {
     return 9;
   }
 
-  /** Keep the projected robot inside a free plate region (at its current depth). */
+  /** Keep the whole projected model inside the outer studio edges. */
   private keepFree() {
     const box = this.bounds();
     const cx = (box[0] + box[2]) / 2;
     const cy = (box[1] + box[3]) / 2;
     let best: [number, number] | null = null;
     let bestCost = Infinity;
-    for (const [x0, y0, x1, y1] of this.wide ? FOLLOW_FREE : FREE) {
+    for (const [x0, y0, x1, y1] of [FLIGHT_AREA]) {
       const w = box[2] - box[0];
       const h = box[3] - box[1];
       let du = 0;
@@ -879,11 +864,6 @@ export class RobotController {
       if (f && this.time - f.active > FOLLOW_IDLE) {
         this.follow = null;
         this.goHome();
-      }
-      if (!this.follow && !this.route && this.wide) {
-        // Home again: back to the patrol's free regions.
-        const [u, v] = projectToPlate(this.pos.x, this.pos.y, this.pos.z);
-        if (u > 1060 && v < 300) this.wide = false;
       }
       if (!this.follow && !this.route && this.patrol && this.time > this.nextPatrol)
         this.patrolRoute();

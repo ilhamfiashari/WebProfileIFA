@@ -1,15 +1,12 @@
-/* The flying robot's region of the 1774 × 887 plates: x 230–1260, y 0–330
-   (see mascot-robot.ts), over the wall above the CRT: the patrol column
-   right of the map, and the whole wall while it follows a double-click.
-   Above the plates, the window and the map; below the CRT (z 5). */
+/* Full studio flight layer, in front of the physical objects and the CRT.
+   Dialogs and popovers (z 12) remain above it. The canvas never takes clicks. */
 .robot {
   position: absolute;
-  z-index: 4;
-  top: 0;
-  left: 12.965%;
+  z-index: 10;
+  inset: 0;
   display: block;
-  width: 58.061%;
-  height: 37.204%;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
 }
 .robot[data-ready="false"] {
@@ -19,7 +16,7 @@
 /* Click target that follows the robot (moved by the renderer in plate pixels). */
 .robotHit {
   position: absolute;
-  z-index: 5;
+  z-index: 11;
   display: none;
   padding: 0;
   border: 0;

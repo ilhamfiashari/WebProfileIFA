@@ -34,6 +34,30 @@ export const WINDOW_LAMP = [
   1444, 348, 1439, 355, 1435, 358, 1433, 361, 1431, 368, 1429, 371, 1429, 377,
 ] as const;
 
+/** Round the one-pixel tracing steps without changing the metal silhouette. */
+export function lampSilhouettePath(originX = 0, originY = 0, scale = 1): Path2D {
+  const path = new Path2D();
+  const count = WINDOW_LAMP.length / 2;
+  const point = (index: number) => {
+    const at = ((index + count) % count) * 2;
+    return [WINDOW_LAMP[at] - originX, WINDOW_LAMP[at + 1] - originY];
+  };
+  for (let i = 0; i < count; i++) {
+    const [x, y] = point(i);
+    const [px, py] = point(i - 1);
+    const [nx, ny] = point(i + 1);
+    const before = Math.min(0.5, 1.2 / Math.hypot(px - x, py - y));
+    const after = Math.min(0.5, 1.2 / Math.hypot(nx - x, ny - y));
+    const ax = (x + (px - x) * before) * scale;
+    const ay = (y + (py - y) * before) * scale;
+    if (i === 0) path.moveTo(ax, ay);
+    else path.lineTo(ax, ay);
+    path.quadraticCurveTo(x * scale, y * scale, (x + (nx - x) * after) * scale, (y + (ny - y) * after) * scale);
+  }
+  path.closePath();
+  return path;
+}
+
 /**
  * Top of the land (mountain ridge, or the farthest buildings) per plate, for
  * each pane, as x, y pairs. Clouds and lightning stay above it.

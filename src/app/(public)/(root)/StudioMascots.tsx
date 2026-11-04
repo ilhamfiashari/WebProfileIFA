@@ -13,8 +13,8 @@ const PLATE_H = 887;
 const pct = (value: number, total: number) => `${((value / total) * 100).toFixed(3)}%`;
 
 /**
- * The flying IFA robot of the classic studio: its own small three.js canvas
- * over the wall above the CRT (loaded lazily once the page is idle), and a
+ * The flying IFA robot of the classic studio: its own three.js canvas
+ * over the entire studio (loaded lazily once the page is idle), and a
  * focusable click target that follows it.
  *
  * Double-clicking in the scene (mouse or pen; not touch, where a double tap

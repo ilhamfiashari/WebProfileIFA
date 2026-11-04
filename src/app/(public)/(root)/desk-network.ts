@@ -46,8 +46,8 @@ import { onStudioEvent, type StudioNode } from "./studio-events";
  * which carries the USB, LAN and power ports, is turned toward the camera.
  */
 export const ROUTER = { x: -0.535, z: -2.17, yaw: -0.22, w: 0.19, d: 0.125, h: 0.034 } as const;
-/** The IoT board, turned so its front edge (with the USB-C port) faces the camera. */
-export const IOT = { x: -0.552, z: -1.915, yaw: -0.2, w: 0.085, d: 0.056, scale: 1.25 } as const;
+/** Pi 4 sized board, enlarged as a display object with clear space around its cable. */
+export const IOT = { x: -0.58, z: -1.89, yaw: -0.2, w: 0.085, d: 0.056, scale: 1.6 } as const;
 /**
  * The CRT as photographed (invisible depth occluders for the cables): the
  * casing, whose silhouette matches the plate's left edge (x 655), its
@@ -305,6 +305,7 @@ function buildRouter() {
 function buildIot() {
   const pcb: [number, number, number] = [0.03, 0.17, 0.09];
   const metal: [number, number, number] = [0.55, 0.56, 0.58];
+  const dark: [number, number, number] = [0.025, 0.026, 0.03];
   const parts: Part[] = [
     {
       geo: at(new BoxGeometry(IOT.w, 0.0016, IOT.d), T(0, 0.0038, 0)),
@@ -321,10 +322,19 @@ function buildIot() {
         led: -1,
       })),
     ),
-    // SoC, RAM and a Wi-Fi module.
+    // Four dark mounting wells sit inside the PCB perimeter.
+    ...[-1, 1].flatMap((sx) =>
+      [-1, 1].map((sz) => ({
+        geo: at(new CylinderGeometry(0.002, 0.002, 0.0004, 12), T(sx * 0.037, 0.0048, sz * 0.022)),
+        albedo: dark,
+        gloss: 0.15,
+        led: -1,
+      })),
+    ),
+    // SoC, RAM and shielded wireless module, separated on the board.
     {
       geo: at(new BoxGeometry(0.014, 0.0014, 0.014), T(-0.004, 0.0053, 0.004)),
-      albedo: [0.025, 0.025, 0.028],
+      albedo: dark,
       gloss: 0.5,
       led: -1,
     },
@@ -340,33 +350,54 @@ function buildIot() {
       gloss: 0.8,
       led: -1,
     },
-    // 2 × 20 header along the back edge.
+    // Two rows of individually spaced GPIO pins on a black header.
     {
       geo: at(new BoxGeometry(0.051, 0.0026, 0.005), T(-0.004, 0.006, -0.023)),
       albedo: [0.02, 0.02, 0.02],
       gloss: 0.2,
       led: -1,
     },
+    ...Array.from({ length: 20 }, (_, i) =>
+      [-1, 1].map((row) => ({
+        geo: at(new BoxGeometry(0.0011, 0.0038, 0.0011), T(-0.028 + i * 0.0025, 0.0091, -0.023 + row * 0.0013)),
+        albedo: [0.75, 0.6, 0.25] as [number, number, number],
+        gloss: 0.85,
+        led: -1,
+      })),
+    ).flat(),
+    // The Ethernet and two USB-A shells leave visible gaps along the short edge.
     {
-      geo: at(new BoxGeometry(0.05, 0.0012, 0.0034), T(-0.004, 0.0078, -0.023)),
-      albedo: [0.75, 0.6, 0.25],
-      gloss: 0.9,
-      led: -1,
-    },
-    // Ethernet jack and USB ports on the short edge, USB-C on the long front edge.
-    {
-      geo: at(new BoxGeometry(0.016, 0.0135, 0.019), T(0.035, 0.0112, 0.012)),
+      geo: at(new BoxGeometry(0.016, 0.0135, 0.016), T(0.035, 0.0112, 0.014)),
       albedo: metal,
       gloss: 0.8,
       led: -1,
     },
     {
-      geo: at(new BoxGeometry(0.015, 0.0145, 0.014), T(0.036, 0.0117, -0.008)),
+      geo: at(new BoxGeometry(0.015, 0.0145, 0.011), T(0.036, 0.0117, -0.006)),
       albedo: metal,
       gloss: 0.8,
       led: -1,
     },
-    // USB-C receptacle on the front edge, with the cable's plug seated in it.
+    {
+      geo: at(new BoxGeometry(0.015, 0.0145, 0.011), T(0.036, 0.0117, -0.021)),
+      albedo: metal,
+      gloss: 0.8,
+      led: -1,
+    },
+    // Video and audio ports on the front edge have their own gaps beside USB-C.
+    ...[-0.032, -0.019].map((x) => ({
+      geo: at(new BoxGeometry(0.008, 0.0038, 0.005), T(x, 0.006, 0.0275)),
+      albedo: metal,
+      gloss: 0.75,
+      led: -1,
+    })),
+    {
+      geo: at(new BoxGeometry(0.005, 0.0048, 0.005), T(-0.003, 0.006, 0.0275)),
+      albedo: dark,
+      gloss: 0.4,
+      led: -1,
+    },
+    // USB-C receptacle and the cable's plug.
     {
       geo: at(
         new BoxGeometry(0.009, 0.0032, 0.0075),
@@ -389,13 +420,6 @@ function buildIot() {
       geo: alongZ(0.0026, 0.0019, 0.007, IOT_PORT[2] + 0.0143, IOT_PORT[0], IOT_PORT[1], 1),
       albedo: CABLE_ALBEDO.iot,
       gloss: 0.3,
-      led: -1,
-    },
-    // A white temperature/humidity sensor on a short header.
-    {
-      geo: at(new BoxGeometry(0.015, 0.0075, 0.02), T(0.018, 0.0085, -0.006)),
-      albedo: [0.78, 0.78, 0.76],
-      gloss: 0.15,
       led: -1,
     },
     // PWR (red) and ACT (green) LEDs.

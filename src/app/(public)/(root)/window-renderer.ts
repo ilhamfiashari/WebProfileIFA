@@ -3,13 +3,13 @@ import type { FrameClock, FrameInfo, RenderTier } from "./render-clock";
 import {
   PLATE_WIDTH,
   WINDOW_HORIZON,
-  WINDOW_LAMP,
   WINDOW_PANES,
   WINDOW_REGION,
   WINDOW_SKY_BOX,
   WINDOW_SKYLINE,
   WINDOW_SUN,
   type WindowPlate,
+  lampSilhouettePath,
   skylineAt,
 } from "./window-geometry";
 
@@ -558,7 +558,7 @@ precision mediump float;
 varying vec2 vUv;
 uniform sampler2D uRoom;
 uniform vec4 uBox, uSkyBox;
-uniform float uEye, uTime, uSteps;
+uniform float uEye, uTime, uSteps, uGust;
 uniform vec2 uWind;
 uniform vec4 uC1; // cover, dark, sunVis, haze
 uniform vec4 uC2; // cirrus, scud, low, thickness
@@ -597,13 +597,19 @@ vec2 dome(vec2 p, float h) {
 float cumulus(vec2 p, float h, bool detail) {
   vec2 w = dome(p, h);
   vec2 q = vec2(w.x * 1.5, w.y * 0.75) + uWind;
-  vec2 warp = vec2(noise(q * 0.6 + vec2(uTime * 0.004, 3.1)), noise(q * 0.6 + vec2(8.3, -uTime * 0.003)));
-  float n = fbm(q + (warp - 0.5) * 0.8, detail ? 5 : 3);
-  float d = (n - mix(0.6, 0.27, uC1.x)) / 0.17;
+  // One advected field for every scale: the billows travel together instead
+  // of changing shape independently as a scrolling texture.
+  vec2 warp = vec2(fbm(q * 0.48 + 3.1, 3), fbm(q * 0.48 + 8.3, 3)) - 0.5;
+  q += warp * (0.48 + 0.12 * uGust);
+  q.x += sin(q.y * 0.9 + uTime * 0.13) * 0.045 * uGust;
+  float mass = fbm(q * 0.72, detail ? 5 : 3);
+  float lobes = fbm(q * 2.1 + 11.4, detail ? 4 : 2);
+  float n = mix(mass, lobes, 0.27);
+  float d = (n - mix(0.59, 0.29, uC1.x)) / 0.14;
   if (detail && d > -0.3 && d < 1.0) {
-    vec2 r = q * 3.3 + vec2(uTime * 0.006, 0.0);
-    float b = abs(noise(r) * 2.0 - 1.0) * 0.65 + abs(noise(ROT * r * 2.0) * 2.0 - 1.0) * 0.35;
-    d -= b * 0.55 * (1.0 - clamp(d, 0.0, 1.0));
+    vec2 r = q * 3.6;
+    float b = abs(noise(r) * 2.0 - 1.0) * 0.6 + abs(noise(ROT * r * 1.8) * 2.0 - 1.0) * 0.4;
+    d -= b * 0.38 * (1.0 - clamp(d, 0.0, 1.0));
   }
   return d;
 }
@@ -659,6 +665,11 @@ void main() {
     float face = mix(1.0 - base * 0.55, 0.45 + base * 0.75, fromBelow);
     vec3 c = sunLight * (lit * face * (0.55 + 0.45 * (1.0 - exp(-body * 3.0))) + near * edge * 2.4);
     c += mix(uAmbTop, uAmbLow, base) * darkAmb * (1.0 - 0.38 * smoothstep(0.3, 1.6, body));
+    // Small lit and shaded lobes give the cloud body depth at both noon and night.
+    vec2 textureField = vec2(dome(p, h).x * 1.5, dome(p, h).y * 0.75) + uWind;
+    float relief = noise(textureField * 4.8 + 4.1) * 0.3
+      + noise(ROT * textureField * 8.6 + 13.7) * 0.14;
+    c *= 0.8 + relief;
     // Heavy weather: the thickest parts of the deck are darkest.
     c *= 1.0 - uC1.y * (0.2 + 0.5 * smoothstep(0.4, 2.0, body));
     c = mix(c, haze * (0.85 + 0.25 * uC1.z), clamp(far * 0.85 + uC1.w * 0.5, 0.0, 1.0));
@@ -722,6 +733,7 @@ const CLOUD_UNIFORMS = [
   "uEye",
   "uTime",
   "uSteps",
+  "uGust",
   "uLight",
   "uWind",
   "uC1",
@@ -1008,7 +1020,7 @@ function buildMask(width: number, height: number) {
   ctx.fillRect(0, 0, c.width, c.height);
   ctx.fillStyle = "#f00";
   for (const pane of WINDOW_PANES) ctx.fill(pathFrom(pane, scale));
-  const lamp = pathFrom(WINDOW_LAMP, scale);
+  const lamp = lampSilhouettePath(WINDOW_REGION.x, WINDOW_REGION.y, scale);
   ctx.fillStyle = "#0f0";
   ctx.strokeStyle = "#0f0";
   ctx.lineWidth = 1.4 * scale;
@@ -1344,6 +1356,7 @@ export class WindowController {
   private cloudW = 0;
   private cloudH = 0;
   private cloudTime = 0;
+  private gust = 0.5;
   private windX = 3.7;
   private windZ = 1.9;
   private cloudFrames = 0;
@@ -1651,9 +1664,13 @@ export class WindowController {
     const cloudy = weather.cover > 0 || weather.cirrus > 0 || weather.scud > 0;
     if (this.g?.clouds && cloudy && info.dt > 0 && this.motion) {
       this.cloudTime = (this.cloudTime + info.dt) % 100000;
-      const drift = weather.wind * 0.012 * info.dt;
+      // Two slow cycles give intermittent gusts without reversing the wind.
+      this.gust = Math.max(0, Math.min(1,
+        0.48 + 0.28 * Math.sin(this.cloudTime * 0.31)
+        + 0.16 * Math.sin(this.cloudTime * 0.87 + 1.8)));
+      const drift = weather.wind * (0.008 + 0.009 * this.gust) * info.dt;
       this.windX = (this.windX - drift) % 4096;
-      this.windZ = (this.windZ + drift * 0.3) % 4096;
+      this.windZ = (this.windZ + drift * 0.17) % 4096;
       this.cloudFrames++;
       if (this.cloudFrames % (info.tier === "low" ? 3 : 2) === 0) {
         this.dirty = true;
@@ -1728,6 +1745,7 @@ export class WindowController {
       // Eye level sits a little under the ridge, so the deck never pinches to a line.
       gl.uniform1f(c.uEye, horizon + 16);
       gl.uniform1f(c.uTime, this.cloudTime);
+      gl.uniform1f(c.uGust, this.gust);
       const low = this.opts.clock.tier === "low";
       gl.uniform1f(c.uSteps, low ? 2 : this.opts.clock.tier === "high" ? 4 : 3);
       gl.uniform2f(c.uWind, this.windX, this.windZ);
@@ -1853,7 +1871,7 @@ export class WindowController {
     ctx.restore();
     // The lamp stands in front of the glass: put it back.
     ctx.save();
-    ctx.clip(pathFrom(WINDOW_LAMP, scale));
+    ctx.clip(lampSilhouettePath(WINDOW_REGION.x, WINDOW_REGION.y, scale));
     ctx.drawImage(current.view, 0, 0, width, height);
     ctx.restore();
   }

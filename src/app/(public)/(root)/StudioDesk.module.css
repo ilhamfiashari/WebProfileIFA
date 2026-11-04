@@ -14,6 +14,19 @@
   visibility: hidden;
 }
 
+/* Photo-matched phosphor reflection: below the 3D desk objects and above the plate. */
+.crtReflection {
+  position: absolute;
+  z-index: 2;
+  top: 67.644%;
+  left: 33.258%;
+  display: block;
+  width: 31.567%;
+  height: 32.356%;
+  pointer-events: none;
+  opacity: 0;
+}
+
 /* Grab handle over the mouse; moved by the renderer in plate pixels. */
 .mouseHandle {
   position: absolute;
@@ -59,6 +72,18 @@
 .lampDim[data-idle="true"],
 .lampAdd[data-idle="true"] {
   display: none;
+}
+
+/* A small, high resolution reflector surface inside the photographed brass rim. */
+.lampShade {
+  position: absolute;
+  z-index: 3;
+  top: 42.052%;
+  left: 79.932%;
+  width: 8.343%;
+  height: 6.426%;
+  pointer-events: none;
+  opacity: 0;
 }
 
 /* The lamp head is a switch. */
