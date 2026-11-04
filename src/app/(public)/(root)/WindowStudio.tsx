@@ -18,7 +18,7 @@ import { StudioAtmosphereFields, StudioToolbar } from "./StudioSceneControls";
 import { phasePlate, StudioClockContext, useStudioLayer } from "./studio-scene-layers";
 import { FrameClock } from "./render-clock";
 
-type Props = { locale: "id" | "en"; weather: ReturnType<typeof useWindowWeather>; onSwitchTheme: () => void };
+type Props = { locale: "id" | "en"; weather: ReturnType<typeof useWindowWeather>; onSwitchTheme?: () => void };
 const seed = (i: number) => { const value = Math.sin(i * 127.1 + 311.7) * 43758.5453; return value - Math.floor(value); };
 
 const WINDOW_VIEW = { x: 0, y: 0, width: 1672, height: 941 };

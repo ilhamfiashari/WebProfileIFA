@@ -45,7 +45,6 @@
 /* Only meant for narrow viewports — the @media (max-width: 640px) block
    below switches it to display: block. Without this, it rendered on every
    viewport and overlapped the desktop .screen terminal panel. */
-.mobileTerminal { display: none; position: relative; z-index: 1; }
 
 .intro {
   z-index: 1;
@@ -346,25 +345,6 @@
 .boardLight { top: 74%; left: 14.6%; }
 .connectorLight { top: 65.9%; left: 27.3%; animation-delay: 1.35s; }
 
-.screen {
-  position: absolute;
-  z-index: 2;
-  top: 29.5%;
-  left: 29.5%;
-  width: 30.2%;
-  height: 30.8%;
-  overflow: hidden;
-  border-radius: 4% / 5%;
-  /* The in-artwork monitor always reads as a dark terminal screen (like the
-     lamp and dial knob, a physical prop rather than a themed UI surface) —
-     only the glowing text/icons drawn on top of it pick up the theme accent. */
-  color: hsl(var(--accent));
-  background:
-    radial-gradient(circle at 78% 21%, hsl(var(--primary) / 29%), transparent 42%),
-    linear-gradient(140deg, #06132c, #062455 72%, #041a3a);
-  box-shadow: inset 0 0 18px rgb(0 8 31 / 55%);
-}
-
 .srOnly {
   position: absolute;
   width: 1px;
@@ -372,14 +352,6 @@
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
-}
-
-.screen::after {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: repeating-linear-gradient(0deg, transparent 0 3px, hsl(var(--accent) / 6%) 4px);
-  content: "";
 }
 
 .screenFrame {
@@ -406,42 +378,6 @@
   transition: opacity 150ms ease;
 }
 
-.screen[data-phase="tuning"] .screenTuning {
-  opacity: .85;
-  animation: signalTune 220ms steps(3, end) infinite;
-}
-
-.screen[data-phase="tuning"] .screenFrame { visibility: hidden; }
-.screen[data-phase="tuning"] .screenLink { opacity: 0; }
-
-.bootPrompt {
-  position: absolute;
-  z-index: 5;
-  top: 18%;
-  right: 8%;
-  left: 8%;
-  display: flex;
-  flex-direction: column;
-  gap: 5%;
-  color: hsl(var(--accent));
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: clamp(4.4px, .55vw, 8px);
-  font-weight: 650;
-  letter-spacing: .025em;
-  line-height: 1.2;
-  opacity: 0;
-  text-shadow: 0 0 7px hsl(var(--accent) / 65%);
-  transition: opacity 120ms ease;
-}
-
-.bootPrompt span { width: 0; overflow: hidden; white-space: nowrap; }
-.bootPrompt span:first-child { color: hsl(var(--accent-foreground)); font-weight: 800; }
-.screen[data-phase="tuning"] .bootPrompt { opacity: 1; }
-.screen[data-phase="tuning"] .bootPrompt span { animation: bootType 310ms steps(22, end) both; }
-.screen[data-phase="tuning"] .bootPrompt span:nth-child(2) { animation-delay: 110ms; }
-.screen[data-phase="tuning"] .bootPrompt span:nth-child(3) { animation-delay: 220ms; }
-.screen[data-phase="tuning"] .bootPrompt span:nth-child(4) { animation-delay: 330ms; }
-
 .screenTop,
 .screenBottom {
   position: relative;
@@ -459,15 +395,6 @@
 }
 
 .screenTop > span:first-child { display: inline-flex; align-items: center; gap: 3px; }
-
-.liveDot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: hsl(var(--accent));
-  box-shadow: 0 0 8px hsl(var(--accent));
-  animation: pulse 2.5s infinite;
-}
 
 .screenBody {
   position: relative;
@@ -879,11 +806,6 @@
   100% { opacity: 1; transform: scaleY(1); filter: contrast(1); }
 }
 
-@keyframes signalTune {
-  0% { transform: translateY(-32%); }
-  100% { transform: translateY(32%); }
-}
-
 @keyframes cursorBlink { 50% { opacity: 0; } }
 
 @keyframes nodeGlow { 50% { box-shadow: 0 0 23px hsl(var(--accent) / 95%); transform: scale(1.08); } }
@@ -894,15 +816,9 @@
 
 @keyframes orbitFloat { to { transform: translate3d(14px, 18px, 0) rotate(8deg); } }
 
-@keyframes bootType { from { width: 0; } to { width: 100%; } }
-
 @keyframes introRise {
   from { opacity: 0; transform: translateY(17px); }
   to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes pulse {
-  50% { opacity: .45; box-shadow: 0 0 2px hsl(var(--accent)); }
 }
 
 @keyframes lampGlowFlicker {
@@ -1000,48 +916,6 @@
   .networkDiagram { display: none; }
   .screenBody { width: 100%; }
   .dialAssembly { width: 7.4%; left: 61.6%; }
-  .mobileTerminal {
-    display: block;
-    box-sizing: border-box;
-    width: calc(100% - 36px);
-    max-width: calc(100% - 36px);
-    margin: 0 18px 16px;
-    overflow: hidden;
-    border: 1px solid hsl(var(--accent) / 45%);
-    border-radius: 13px;
-    color: hsl(var(--accent-foreground));
-    background: linear-gradient(135deg, #061b3c, #0b2e55);
-    box-shadow: 0 10px 22px hsl(var(--primary) / 11%);
-  }
-  .mobileTerminalHead {
-    display: grid;
-    min-width: 0;
-    grid-template-columns: 18px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 8px;
-    border-bottom: 1px solid hsl(var(--accent) / 20%);
-    padding: 10px 12px;
-    color: hsl(var(--accent-foreground));
-    font-size: 12px;
-  }
-  .mobileTerminalHead svg { color: hsl(var(--accent)); }
-  .mobileTerminalHead strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mobileTerminalHead > span { color: hsl(var(--accent) / 85%); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 8px; white-space: nowrap; }
-  .mobileTerminalBody {
-    display: flex;
-    min-width: 0;
-    min-height: 116px;
-    flex-direction: column;
-    justify-content: center;
-    box-sizing: border-box;
-    padding: 12px 14px;
-    color: hsl(var(--accent-foreground) / 80%);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 11px;
-    line-height: 1.55;
-  }
-  .mobileTerminalBody > span { display: block; width: 100%; max-width: 100%; min-height: 1.55em; overflow-wrap: anywhere; word-break: break-word; }
-  .mobileTerminalBody .terminalCommand { color: hsl(var(--accent)); }
   .channelSection { padding: 8px 16px 24px; }
   .channelHeader > span { font-size: 8px; letter-spacing: .08em; }
   .headerLine { width: 17px; }
@@ -1066,10 +940,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .screenFrame, .liveDot, .typeCursor, .leadCursor, .diagramCore, .diagramNode, .diagramLinkOne, .diagramLinkTwo, .diagramLinkThree, .channelCardActive::after, .ambient::before, .ambient::after, .intro > *, .lampGlow, .lampBulb, .lampBeam, .lampPool, .lampShadow, .keyboardLight, .globeGlow, .globeSweep, .transmissionPulse, .boardLight, .connectorLight { animation: none; }
+  .screenFrame, .typeCursor, .leadCursor, .diagramCore, .diagramNode, .diagramLinkOne, .diagramLinkTwo, .diagramLinkThree, .channelCardActive::after, .ambient::before, .ambient::after, .intro > *, .lampGlow, .lampBulb, .lampBeam, .lampPool, .lampShadow, .keyboardLight, .globeGlow, .globeSweep, .transmissionPulse, .boardLight, .connectorLight { animation: none; }
   .hero[data-night="true"] .lampGlow, .hero[data-night="true"] .lampBulb, .hero[data-night="true"] .lampBeam, .hero[data-night="true"] .lampPool, .hero[data-night="true"] .lampShadow, .hero[data-night="true"] .keyboardLight { animation: none; }
   .leadCursor { display: none; }
-  .screenTuning, .bootPrompt { display: none; }
+  .screenTuning { display: none; }
   .dialRotor, .channelCard, .primaryAction, .secondaryAction { transition: none; }
   .channelCard:hover, .primaryAction:hover, .secondaryAction:hover { transform: none; }
 }
@@ -1190,130 +1064,7 @@
 .globeGlow { top: 49.3%; left: 74.2%; width: 10.5%; height: 18.5%; opacity: .55; }
 .deskClock { top: 62.8%; left: 84%; width: 12.5%; filter: none; }
 .hero[data-night="true"] .deskClock { filter: none; }
-.screen {
-  z-index: 5;
-  top: 41.2%;
-  left: 35%;
-  width: 25.8%;
-  height: 29.2%;
-  overflow: hidden;
-  border-radius: 3% / 5%;
-  color: #c3e5ff;
-  background: radial-gradient(circle at 50% 50%, #08254b, #04142d 90%);
-  box-shadow: inset 0 0 15px rgb(0 5 23 / 58%), 0 0 12px rgb(19 116 220 / 13%);
-}
-.screen::after { z-index: 6; opacity: .34; }
-.broadcastSurface {
-  position: relative;
-  z-index: 7;
-  display: flex;
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  flex-direction: column;
-  gap: 4%;
-  padding: 3% 4%;
-  color: #bfdef9;
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-}
-.broadcastTop, .broadcastFooter { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 4px; color: #89cdf6; font-size: clamp(5px, .55vw, 8px); font-weight: 750; letter-spacing: .065em; white-space: nowrap; }
-.broadcastTop > span:first-child { display: inline-flex; align-items: center; gap: 4px; }
-.broadcastStage { position: relative; display: flex; min-height: 0; flex: 1; align-items: center; overflow: hidden; border-radius: 5px; background: #071b3a; }
-.broadcastVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .42; mix-blend-mode: screen; pointer-events: none; }
-.broadcastGrid { position: absolute; inset: 0; opacity: .34; background-image: linear-gradient(rgb(72 172 239 / 13%) 1px, transparent 1px), linear-gradient(90deg, rgb(72 172 239 / 13%) 1px, transparent 1px); background-size: 14px 14px; }
-.broadcastOrbit { position: absolute; top: 7%; left: 46%; width: 43%; aspect-ratio: 1; border: 1px solid rgb(89 202 255 / 48%); border-radius: 50%; animation: broadcastSpin 10s linear infinite; }
-.broadcastOrbit::before, .broadcastOrbit::after { position: absolute; border: 1px solid rgb(89 202 255 / 40%); border-radius: 50%; content: ""; }
-.broadcastOrbit::before { inset: 22%; }
-.broadcastOrbit::after { inset: 40%; }
-.broadcastPacket { position: absolute; top: 44%; left: 10%; width: 8px; height: 8px; border-radius: 50%; background: #65e3ff; box-shadow: 0 0 8px #46cfff; animation: broadcastTravel 4.8s ease-in-out infinite; }
-.broadcastSignal { position: absolute; right: 9%; bottom: 13%; width: 36%; height: 2px; background: #4fd4ff; box-shadow: 0 0 7px rgb(79 212 255 / 58%); animation: broadcastPulse 2.6s ease-in-out infinite; }
-.broadcastTitle { position: relative; z-index: 2; max-width: 58%; margin-left: 8%; color: #effaff; }
-.broadcastTitle svg { width: clamp(12px, 1.15vw, 18px); height: clamp(12px, 1.15vw, 18px); color: #66dfff; }
-.broadcastTitle strong { display: block; margin-top: 4px; font-size: clamp(8px, .95vw, 14px); line-height: 1.05; }
-.broadcastTitle p { margin: 5px 0 0; color: #9fc8e8; font-size: clamp(5px, .52vw, 8px); line-height: 1.35; }
-.broadcastCode { position: absolute; right: 8%; bottom: 9%; color: #70dfff; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: clamp(4px, .45vw, 7px); letter-spacing: .04em; }
-.broadcastFooter button { display: inline-flex; align-items: center; gap: 3px; border: 1px solid rgb(93 213 255 / 58%); border-radius: 4px; padding: 3px 5px; color: #e6fbff; background: #145a8f; cursor: pointer; font: inherit; }
-.broadcastFooter button svg { width: 10px; height: 10px; }
-.broadcastBars { display: inline-flex; height: 8px; align-items: end; gap: 2px; }
-.broadcastBars i { width: 2px; background: #6ee2ff; }
-.broadcastBars i:nth-child(1) { height: 3px; }.broadcastBars i:nth-child(2) { height: 5px; }.broadcastBars i:nth-child(3) { height: 7px; }.broadcastBars i:nth-child(4) { height: 8px; }
 .mobileTerminalLaunch { display: none; }
-.consoleSurface {
-  position: relative;
-  z-index: 7;
-  display: flex;
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  flex-direction: column;
-  gap: 3%;
-  padding: 3% 4%;
-  color: #bfdef9;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: clamp(7px, .78vw, 11px);
-  line-height: 1.25;
-}
-.screen > .consoleSurface { position: absolute; inset: 0; background: #061a39; }
-.consoleTop, .consoleFooter { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 4px; white-space: nowrap; }
-.consoleTop { color: #80cfff; font-size: .95em; font-weight: 750; letter-spacing: .075em; }
-.consoleTop > span:first-child { display: inline-flex; align-items: center; gap: 5px; }
-.consoleToolbar { display: flex; flex: none; min-width: 0; align-items: center; justify-content: space-between; gap: 6px; }
-.consoleTitle { min-width: 0; overflow: hidden; color: #f2faff; font-size: 1.2em; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
-.consoleToolbar [role="tablist"] { display: flex; flex: none; gap: 3px; }
-.consoleToolbar button {
-  border: 1px solid rgb(90 176 232 / 38%);
-  border-radius: 4px;
-  padding: 3px 5px;
-  color: #9cd3f4;
-  background: rgb(8 46 85 / 68%);
-  cursor: pointer;
-  font: inherit;
-  white-space: nowrap;
-}
-.consoleToolbar button:hover { border-color: #56d4ff; color: white; background: #12558b; }
-.consoleToolbar .consoleMenuToggle { flex: none; color: #e4f7ff; }
-.consoleChannelMenu {
-  display: grid;
-  min-height: 0;
-  flex: 1;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  overflow: auto;
-}
-.consoleChannelMenu button {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 3px;
-  border: 1px solid rgb(79 158 216 / 32%);
-  border-radius: 4px;
-  padding: 2px 5px;
-  color: #ceeaff;
-  background: rgb(9 46 81 / 75%);
-  cursor: pointer;
-  font: inherit;
-}
-.consoleChannelMenu button:hover, .consoleChannelMenu button[aria-current="page"] { border-color: #54d7ff; background: #155a91; }
-.consoleChannelMenu button svg { width: 12px; height: 12px; flex: none; }
-.consoleTerminal, .codePractice { display: flex; min-height: 0; flex: 1; flex-direction: column; border: 1px solid rgb(79 158 216 / 42%); border-radius: 6px; background: rgb(0 8 25 / 45%); }
-.consoleLog { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 1px; overflow: auto; padding: 5px 6px 1px; scrollbar-width: thin; }
-.consoleLog > span { display: block; overflow-wrap: anywhere; }
-.consoleCommand { color: #60e3ff; }
-.consolePrompt { display: flex; flex: none; min-height: 22px; align-items: center; gap: 4px; border-top: 1px solid rgb(79 158 216 / 25%); padding: 1px 4px 1px 6px; }
-.consolePrompt > span { color: #5de8ff; }
-.consolePrompt input { width: 100%; min-width: 0; border: 0; outline: 0; color: #eaf8ff; background: transparent; font: inherit; }
-.consolePrompt input::placeholder { color: #87a9c1; }
-.consolePrompt button { display: grid; width: 18px; height: 18px; flex: none; place-items: center; border: 0; border-radius: 4px; color: #d8f6ff; background: #195b8d; cursor: pointer; }
-.consolePrompt button svg, .codePracticeFooter button svg { width: 12px; height: 12px; }
-.codePractice { gap: 4px; padding: 5px; }
-.codePractice textarea { width: 100%; min-height: 0; flex: 1; resize: none; border: 0; outline: 0; color: #99eaff; background: transparent; font: inherit; line-height: 1.45; }
-.codePracticeFooter { display: flex; align-items: center; gap: 5px; }
-.codePracticeFooter button { display: inline-flex; flex: none; align-items: center; gap: 3px; border: 1px solid rgb(90 176 232 / 45%); border-radius: 4px; padding: 3px 4px; color: #e4f7ff; background: #145a8f; cursor: pointer; font: inherit; }
-.codePracticeFooter span { overflow: hidden; color: #bcdbf1; font-size: .85em; text-overflow: ellipsis; white-space: nowrap; }
-.consoleFooter { color: #78b8e7; font-size: .85em; letter-spacing: .08em; }
-.consoleSurface button:focus-visible, .consoleSurface input:focus-visible, .consoleSurface textarea:focus-visible { outline: 2px solid #74deff; outline-offset: 1px; }
 .dialAssembly { z-index: 6; top: 45.25%; left: 62.7%; width: 4.45%; height: 8.15%; }
 .dialAssembly button svg { width: 60%; height: 54%; }
 .dialRotor, .channelNumber { display: none; }
@@ -1339,9 +1090,6 @@
 @keyframes mapNode { 0%, 100% { opacity: .42; } 45% { opacity: 1; r: 5; } }
 @keyframes accessBlink { 0%, 42%, 78%, 100% { opacity: .95; } 43%, 77% { opacity: .12; } }
 @keyframes cameraPanTilt { 0%, 100% { transform: translateX(0) rotate(0deg); } 24% { transform: translateX(-8%) rotate(-6deg); } 51% { transform: translateX(8%) rotate(6deg); } 74% { transform: translateX(3%) rotate(2deg); } }
-@keyframes broadcastSpin { to { transform: rotate(360deg); } }
-@keyframes broadcastTravel { 0%, 100% { transform: translateX(0); opacity: .55; } 50% { transform: translateX(700%); opacity: 1; } }
-@keyframes broadcastPulse { 0%, 100% { transform: scaleX(.5); transform-origin: right; opacity: .35; } 50% { transform: scaleX(1); transform-origin: right; opacity: 1; } }
 
 @media (max-width: 900px) {
   .intro { grid-template-columns: 130px minmax(0, 1fr); padding: 24px 28px 20px; }
@@ -1349,9 +1097,6 @@
   .lead, .description { grid-column: 2; }
   .actions { grid-column: 1 / -1; grid-row: 3; margin-top: 15px; }
   .artwork { width: 100%; margin: 0; }
-  .consoleSurface { font-size: clamp(5px, .9vw, 9px); }
-  .consolePrompt { min-height: 15px; }
-  .consolePrompt button { width: 14px; height: 14px; }
 }
 
 @media (max-width: 640px) {
@@ -1363,63 +1108,17 @@
   .actions { margin-top: 16px; }
   .artwork { width: 100%; margin: 0; }
   .wallNoteLeft, .wallNoteRight { display: none; }
-  .screen > .consoleSurface { display: none; }
-  .screen::before { content: none; }
   .mobileTerminalLaunch { display: flex; width: calc(100% - 32px); align-items: center; justify-content: space-between; margin: 14px 16px 0; border: 0; border-radius: 9px; padding: 12px 14px; color: #e6faff; background: #0b315f; font-size: 13px; font-weight: 700; cursor: pointer; }
   .mobileTerminalLaunch svg { width: 16px; height: 16px; }
   .dialAssembly, .panelMenu { display: none; }
-  .mobileTerminal { display: block; width: auto; max-width: none; margin: 15px 16px 0; border-radius: 12px; }
-  .mobileTerminal .consoleSurface { min-height: 258px; gap: 9px; padding: 12px; font-size: 11px; }
-  .mobileTerminal .consoleToolbar { display: flex; flex-wrap: wrap; row-gap: 7px; }
-  .mobileTerminal .consoleTitle { flex-basis: 100%; font-size: 14px; }
-  .mobileTerminal .consoleMenuToggle { margin-left: auto; }
-  .mobileTerminal .consoleToolbar button { padding: 4px 6px; }
-  .mobileTerminal .consolePrompt { min-height: 30px; }
-  .mobileTerminal .consolePrompt button { width: 25px; height: 25px; }
-  .mobileTerminal .consoleLog { padding: 9px; }
-  .mobileTerminal .codePractice { padding: 8px; }
-  .mobileTerminal .codePracticeFooter { flex-wrap: wrap; }
-  .mobileTerminal .codePracticeFooter span { flex-basis: 100%; overflow: visible; white-space: normal; line-height: 1.4; }
   .channelSection { padding: 15px 16px 24px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mapNetwork path, .mapNetwork circle, .cameraHead, .accessPointLeds i, .broadcastOrbit, .broadcastPacket, .broadcastSignal { animation: none; }
+  .mapNetwork path, .mapNetwork circle, .cameraHead, .accessPointLeds i { animation: none; }
 }
 
 /* Keep the command broadcast compact; the final channel adds an interactive terminal. */
-.broadcastSurface { gap: 2.5%; padding: 3% 4.5%; }
-.broadcastTop, .broadcastFooter { font-size: clamp(6px, .58vw, 9px); }
-.broadcastHeading {
-  display: flex;
-  min-width: 0;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  color: #e6f5ff;
-  line-height: 1.1;
-}
-.broadcastHeading svg { width: clamp(10px, .9vw, 15px); height: clamp(10px, .9vw, 15px); flex: none; color: #6adfff; }
-.broadcastHeading strong { min-width: 0; overflow: hidden; font-size: clamp(7px, .76vw, 12px); text-overflow: ellipsis; white-space: nowrap; }
-.broadcastHeading > span { flex: none; margin-left: auto; color: #74d4f9; font-size: clamp(5px, .5vw, 8px); white-space: nowrap; }
-.broadcastStage { align-items: stretch; border: 1px solid rgb(83 165 216 / 36%); background: #061b39; }
-.broadcastTerminal {
-  display: flex;
-  width: 100%;
-  min-height: 0;
-  flex-direction: column;
-  justify-content: center;
-  overflow: hidden;
-  padding: 3% 4%;
-  color: #a9cee9;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: clamp(6px, .68vw, 10px);
-  line-height: 1.28;
-}
-.broadcastTerminal > span { display: block; overflow: hidden; text-overflow: clip; white-space: nowrap; }
-.broadcastCommand { color: #6be5ff; }
-.broadcastCursor { width: .65em; height: 1px; margin-top: .35em; background: #8eeaff; animation: broadcastCursorBlink 1s steps(1, end) infinite; }
-@keyframes broadcastCursorBlink { 50% { opacity: 0; } }
 
 /* On desktop, place the complete 1672:941 scene beside the introduction. This
    keeps the monitor and all props legible while the channel selector stays in
@@ -1460,10 +1159,6 @@
 @media (max-width: 640px) {
   .channelList { display: grid; grid-template-columns: minmax(0, 1fr); overflow: visible; padding: 0; scroll-snap-type: none; }
   .channelCard { min-width: 0; min-height: 70px; scroll-snap-align: none; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .broadcastCursor { animation: none; }
 }
 
 /* All scene coordinates below are percentages of the uncropped 1672 × 941
@@ -1535,21 +1230,10 @@
 .indicatorButton::after { box-shadow: 0 0 7px 2px #ffc04f; }
 .powerButton:hover::after, .indicatorButton:hover::after { opacity: 1; }
 .powerButton[aria-pressed="false"]::after { box-shadow: 0 0 1px 2px #26313d; }
-.screen[data-tone="green"] { color: #bdffdc; background: radial-gradient(circle at 48% 47%, #0a3724, #03170e 90%); box-shadow: inset 0 0 15px rgb(0 4 4 / 78%), 0 0 12px rgb(22 226 113 / 15%); }
-.screen[data-tone="amber"] { color: #ffe4ac; background: radial-gradient(circle at 48% 47%, #442806, #1d1003 90%); box-shadow: inset 0 0 15px rgb(13 5 0 / 75%), 0 0 12px rgb(255 161 45 / 18%); }
-.screen[data-tone="green"] .broadcastSurface, .screen[data-tone="green"] .consoleSurface { filter: hue-rotate(-90deg) saturate(.82); }
-.screen[data-tone="amber"] .broadcastSurface, .screen[data-tone="amber"] .consoleSurface { filter: hue-rotate(-175deg) saturate(.78); }
-.screen[data-power="off"] { background: radial-gradient(circle at 50% 50%, #101b21, #061012 90%); box-shadow: inset 0 0 18px #000; }
-.screen[data-power="off"]::after { opacity: .08; }
 
 @media (max-width: 640px) {
   .wallNoteLeft, .wallNoteRight, .panelMenu, .dialAssembly { display: none; }
   .powerButton, .indicatorButton { min-width: 17px; min-height: 17px; }
-  .broadcastSurface { gap: 1%; padding: 2% 4%; }
-  .broadcastTop, .broadcastFooter { font-size: 3.5px; }
-  .broadcastHeading strong { font-size: 5px; }
-  .broadcastHeading > span { display: none; }
-  .broadcastTerminal { font-size: 4.5px; line-height: 1.12; }
 }
 @media (min-width: 1280px) {
   .hero { grid-template-columns: minmax(0, 29%) minmax(0, 71%); }
@@ -1579,7 +1263,6 @@
 }
 .hero[data-night="true"] .artwork::after { background: linear-gradient(90deg, #030711, rgb(3 7 17 / 50%) 42%, transparent 96%); }
 .wallNoteLeft { left: 8%; width: 10.5%; }
-.screen { top: 41%; left: 35.8%; width: 24.8%; height: 29.1%; }
 .dialAssembly { top: 45.25%; left: 62.2%; width: 4.25%; }
 .powerButton, .indicatorButton { left: 63.8%; }
 .keyboardRgb { left: 34.4%; width: 32.1%; }
@@ -1862,55 +1545,9 @@
   box-shadow: 0 0 .3cqw .15cqw #17baff, 0 0 .7cqw .25cqw rgb(27 176 255 / 46%);
   animation: panelLedOn 300ms ease-out both;
 }
-.broadcastSurface, .screen > .consoleSurface { animation: channelReveal 360ms cubic-bezier(.22, 1, .36, 1) both; }
 @keyframes panelLedOn { from { opacity: .3; } to { opacity: 1; } }
-@keyframes channelReveal { from { opacity: .32; transform: translateY(2%); } to { opacity: 1; transform: none; } }
-.bootOverlay {
-  position: absolute;
-  z-index: 12;
-  inset: 0;
-  display: flex;
-  box-sizing: border-box;
-  flex-direction: column;
-  justify-content: center;
-  gap: .34em;
-  overflow: hidden;
-  padding: 8% 9%;
-  color: #e7f6ff;
-  background: radial-gradient(ellipse at 50% 48%, #14345f, #071b39 76%);
-  font: 650 clamp(5px, .68vw, 10px)/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  letter-spacing: .015em;
-  pointer-events: none;
-  animation: bootOverlayFade 1800ms ease-in forwards;
-}
-.bootOverlay::before {
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(to bottom, transparent 0 3px, rgb(121 195 248 / 16%) 3px 4px);
-  content: "";
-  pointer-events: none;
-}
-.bootOverlay::after {
-  position: absolute;
-  inset: -28% 0 auto;
-  height: 28%;
-  background: linear-gradient(transparent, rgb(174 217 255 / 32%) 70%, transparent);
-  content: "";
-  pointer-events: none;
-  animation: bootSweep 1050ms cubic-bezier(.35, 0, .75, 1) both;
-}
-.bootOverlay > span { position: relative; z-index: 1; display: block; overflow: hidden; white-space: nowrap; }
-.bootIdentity { color: #85b3d4; font-size: .86em; letter-spacing: .11em; animation: bootLine 220ms steps(18, end) 40ms both; }
-.bootCommand { animation: bootLine 260ms steps(20, end) 160ms both; }
-.bootCheck { animation: bootLine 270ms steps(24, end) 380ms both; }
-.bootCheck + .bootCheck { animation-delay: 650ms; }
-.bootChannel { margin-top: .55em; color: #7bdaf7; font-size: .85em; text-overflow: ellipsis; animation: bootLine 260ms steps(22, end) 850ms both; }
-@keyframes bootLine { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0); } }
-@keyframes bootSweep { from { transform: translateY(0); } to { transform: translateY(620%); } }
-@keyframes bootOverlayFade { 0%, 78% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) {
-  .panelMenu .panelMenuActive > span, .broadcastSurface, .screen > .consoleSurface { animation: none; }
-  .bootOverlay { display: none; }
+  .panelMenu .panelMenuActive > span { animation: none; }
 }
 
 /* The scene keeps its full objects; only a narrow outer strip is softened. */
@@ -1958,7 +1595,7 @@
   transition: transform 280ms cubic-bezier(.22, 1, .36, 1);
 }
 
-/* Keep the physical camera clear of the Reed Richards display pedestal. */
+/* Keep the physical camera clear of the figure's display pedestal. */
 .camera { left: 28%; top: 84.8%; }
 
 /* The canvas projects the map across a fixed sphere. The stand and books stay
@@ -1985,4 +1622,109 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .cameraHead { transform: none; transition: none; }
+}
+
+/* CRT power: with the tube off, an unlit lens covers the photographed blue LED. */
+.powerButton[aria-pressed="false"]::after {
+  inset: 20%;
+  background: radial-gradient(circle at 42% 38%, #56606c 0 12%, #262d36 40%, #161b21 68%, rgb(22 27 33 / 0%) 74%);
+  box-shadow: none;
+  opacity: 1;
+}
+
+/* Stage 1b: warm studio phase plates (1774 × 887, 2:1). All coordinates below
+   are percentages of that plate; the four plates share one geometry. */
+.artwork[data-plate] .artImage {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1774 / 887;
+  background: #1a1410;
+  filter: none;
+}
+/* The incoming plate fades in on top; the outgoing one stays opaque beneath
+   until the fade has finished, so the room never dims mid-way. */
+.studioPlate {
+  z-index: 0;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0s linear 1.1s;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.studioPlate[data-active="true"] { z-index: 1; opacity: 1; transition: opacity 1.1s ease; }
+/* The warm plates already meet the introduction panel with a dark edge. */
+.artwork[data-plate]::after { display: none; }
+
+/* Casing controls on the new CRT: knob (1158, 431), blue power LED (1166, 489),
+   amber LED (1165, 519), label panel x 1121–1196, y 550–638. */
+.artwork[data-plate] .dialAssembly { top: 44.87%; left: 63.38%; width: 3.72%; height: 7.44%; }
+.artwork[data-plate] .powerButton,
+.artwork[data-plate] .indicatorButton { left: 64.77%; width: 1.92%; height: 3.38%; }
+.artwork[data-plate] .powerButton { top: 53.44%; }
+.artwork[data-plate] .indicatorButton { top: 56.77%; }
+.artwork[data-plate] .panelMenu,
+.hero[data-night="true"] .artwork[data-plate] .panelMenu {
+  top: 62.4%;
+  left: 63.35%;
+  width: 3.95%;
+  height: 9.3%;
+  padding: .15cqw .2cqw;
+  border: 0;
+  border-radius: .35cqw;
+  background: transparent;
+  box-shadow: none;
+}
+.artwork[data-plate] .panelMenu button {
+  gap: .28cqw;
+  padding: 0 .08cqw;
+  border-radius: .2cqw;
+  color: #2b2119;
+  font-size: clamp(3px, .5cqw, 8px);
+  font-weight: 800;
+  letter-spacing: .01em;
+}
+.artwork[data-plate] .panelMenu button > span {
+  width: clamp(3px, .36cqw, 6px);
+  height: clamp(3px, .36cqw, 6px);
+  background: #2e7fd6;
+  box-shadow: inset 0 -1px 1px rgb(0 0 0 / 35%), 0 0 .15cqw rgb(46 127 214 / 55%);
+}
+.artwork[data-plate] .panelMenu button:hover,
+.artwork[data-plate] .panelMenu button:focus-visible { color: #0f0b08; background: rgb(255 255 255 / 22%); }
+.artwork[data-plate] .panelMenu .panelMenuActive { color: #0d0a07; background: rgb(255 255 255 / 16%); }
+.artwork[data-plate] .panelMenu .panelMenuActive > span {
+  background: #4ff08f;
+  box-shadow: 0 0 .25cqw .12cqw #26d873, 0 0 .6cqw .22cqw rgb(38 216 115 / 45%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .studioPlate { transition: none; }
+}
+
+/* Stage 3: the wind-up alarm clock stands on the desk right of the mousepad,
+   feet at plate (1562, 796); it sits under the lamp-light layer (z 3), so the
+   lamp dims and tints it like the desk around it. Shown 1.5× the first cut
+   (172 plate px wide), feet kept on the same spot; the plates have no baked
+   clock, so nothing shows around it. */
+.artwork[data-plate] .deskClock {
+  z-index: 2;
+  top: 70.33%;
+  left: 83.19%;
+  width: 9.72%;
+  filter: drop-shadow(-.12cqw .1cqw .14cqw rgb(20 10 4 / 55%));
+}
+.artwork[data-plate="sunrise"] .deskClock { filter: drop-shadow(-.12cqw .1cqw .14cqw rgb(20 10 4 / 55%)) brightness(.94) saturate(.95); }
+.artwork[data-plate="dusk"] .deskClock { filter: drop-shadow(-.12cqw .1cqw .14cqw rgb(20 10 4 / 60%)) brightness(.9); }
+.artwork[data-plate="night"] .deskClock { filter: drop-shadow(-.12cqw .1cqw .16cqw rgb(5 4 8 / 65%)) brightness(.82) saturate(.92); }
+.artwork[data-plate] .clockContact,
+.hero[data-night="true"] .artwork[data-plate] .clockContact {
+  z-index: 2;
+  top: 88.35%;
+  left: 81.38%;
+  width: 10.8%;
+  height: 3%;
+  background:
+    radial-gradient(ellipse 34% 40% at 62% 52%, rgb(14 7 3 / 62%) 0 30%, rgb(14 7 3 / 22%) 62%, transparent 100%),
+    radial-gradient(ellipse 50% 46% at 44% 58%, rgb(14 7 3 / 30%), transparent 100%);
+  filter: blur(.12cqw);
 }

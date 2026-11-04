@@ -138,12 +138,20 @@ const CockpitDeck = memo(function CockpitDeck({
   );
 });
 
-export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
+type Environment = "ocean" | "city";
+
+export function AboutCockpit({ locale, environments = ["city", "ocean"], defaultEnvironment = "city" }: {
+  locale: "id" | "en";
+  /** Environments the admin left switched on; the select is hidden when only one remains. */
+  environments?: Environment[];
+  defaultEnvironment?: Environment;
+}) {
   const c = aboutCopy[locale];
+  const initialFlight = defaultEnvironment === "ocean" ? OCEAN_FLIGHT : CITY_FLIGHT;
   const local = useLocalWeather();
   const root = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<CockpitMode>("auto");
-  const [environment, setEnvironment] = useState<"ocean" | "city">("city");
+  const [environment, setEnvironment] = useState<Environment>(defaultEnvironment);
   const [view, setView] = useState<View>("tps");
   const [hudVisible, setHudVisible] = useState(true);
   const [navigationVisible, setNavigationVisible] = useState(true);
@@ -151,8 +159,8 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
   const [paused, setPaused] = useState(false);
   const [visible, setVisible] = useState(false);
   const [reduced, setReduced] = useState(false);
-  const [targetSpeed, setTargetSpeed] = useState<number>(CITY_FLIGHT.speed);
-  const [targetAltitude, setTargetAltitude] = useState<number>(CITY_FLIGHT.altitude);
+  const [targetSpeed, setTargetSpeed] = useState<number>(initialFlight.speed);
+  const [targetAltitude, setTargetAltitude] = useState<number>(initialFlight.altitude);
   const [holdAltitude, setHoldAltitude] = useState(false);
   const [cloudDensity, setCloudDensity] = useState<number>(FLIGHT_CLOUDS.density);
   const densityRef = useRef<number>(FLIGHT_CLOUDS.density / 100);
@@ -236,7 +244,7 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
     local.location.longitude,
     targetSpeed,
     holdAltitude ? targetAltitude : null,
-    CITY_FLIGHT,
+    initialFlight,
     environment === "city" ? CITY_ALTITUDE_LIMITS : undefined,
     view,
     turbulenceRef,
@@ -552,9 +560,9 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
         </fieldset>
       </div>
       <div className={styles.controls} data-ui>
-        <select aria-label={locale === "id" ? "Lingkungan penerbangan" : "Flight environment"}
+        {environments.length > 1 && <select aria-label={locale === "id" ? "Lingkungan penerbangan" : "Flight environment"}
           value={environment} onChange={event => {
-            const next = event.target.value as "ocean" | "city";
+            const next = event.target.value as Environment;
             const profile = next === "city" ? CITY_FLIGHT : OCEAN_FLIGHT;
             setEnvironment(next);
             setTargetSpeed(profile.speed);
@@ -562,9 +570,9 @@ export function AboutCockpit({ locale }: { locale: "id" | "en" }) {
             setHoldAltitude(false);
             resetFlight(profile);
           }}>
-          <option value="ocean">{locale === "id" ? "Laut terbuka" : "Open ocean"}</option>
-          <option value="city">{locale === "id" ? "Kota cyberpunk" : "Cyberpunk city"}</option>
-        </select>
+          {environments.includes("ocean") && <option value="ocean">{locale === "id" ? "Laut terbuka" : "Open ocean"}</option>}
+          {environments.includes("city") && <option value="city">{locale === "id" ? "Kota cyberpunk" : "Cyberpunk city"}</option>}
+        </select>}
         <div className={styles.switches} role="group" aria-label={c.cameraView}>
           {(["fps", "tps"] as const).map((value) => (
             <button

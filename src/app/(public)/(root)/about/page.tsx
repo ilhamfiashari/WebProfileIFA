@@ -2,7 +2,7 @@ import { aboutCopy } from "@/i18n/dictionary/about";
 import { getT } from "@/i18n/server";
 import { defaultAboutContent, mergeAboutContent } from "@/lib/about-content";
 import { assertMenuVisible } from "@/lib/menuGuard";
-import { getAboutPageOverrides, getMenuVisibility } from "@/utils/api";
+import { getAboutPageOverrides, getMenuVisibility, getPageThemes } from "@/utils/api";
 import {
   ArrowRight,
   Binary,
@@ -36,7 +36,12 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AboutPage() {
   await assertMenuVisible("about");
   const { locale } = await getT();
-  const [visibility, overrides] = await Promise.all([getMenuVisibility(), getAboutPageOverrides()]);
+  const [visibility, overrides, pageThemes] = await Promise.all([
+    getMenuVisibility(),
+    getAboutPageOverrides(),
+    getPageThemes(),
+  ]);
+  const aboutThemes = pageThemes.about;
   // Built-in copy, with whatever the admin edited in "Tentang Saya" applied on top.
   const c = {
     ...aboutCopy[locale],
@@ -50,7 +55,11 @@ export default async function AboutPage() {
   return (
     <div className={styles.page}>
       <section className={styles.hero} aria-labelledby="about-title">
-        <AboutCockpit locale={locale} />
+        <AboutCockpit
+          locale={locale}
+          environments={aboutThemes.enabled as ("city" | "ocean")[]}
+          defaultEnvironment={aboutThemes.default as "city" | "ocean"}
+        />
         <div className={styles.intro}>
           <ProfileCircuit />
           <h1 id="about-title" className={styles.profileLogo}>

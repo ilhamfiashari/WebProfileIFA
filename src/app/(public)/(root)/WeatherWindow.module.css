@@ -193,3 +193,45 @@
 .scene[data-intensity="heavy"] .mist { opacity: .24; }
 .scene[data-weather="drizzle"] .glassDrops i { opacity: .6; transform: scale(.65); }
 .scene[data-intensity="heavy"] .glassDrops i { animation-duration: 9s !important; }
+
+/* Classic studio: frosted card on the photographed window (1774 × 887 plate,
+   x 1284–1500, y 62–204), carrying the live reading. */
+.glassCard {
+  position: absolute;
+  z-index: 3;
+  top: 6.99%;
+  left: 72.38%;
+  width: 12.18%;
+  height: 16.01%;
+  border: 1px solid rgb(255 255 255 / 30%);
+  border-radius: .9cqw;
+  padding: 0;
+  color: #fff;
+  background: linear-gradient(150deg, rgb(255 255 255 / 20%), rgb(255 255 255 / 7%) 60%, rgb(255 255 255 / 12%));
+  box-shadow: 0 .5cqw 1.4cqw rgb(8 14 28 / 22%), inset 0 1px 0 rgb(255 255 255 / 35%);
+  -webkit-backdrop-filter: blur(.55cqw) saturate(1.35);
+  backdrop-filter: blur(.55cqw) saturate(1.35);
+  cursor: pointer;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+.glassCard:hover { background: linear-gradient(150deg, rgb(255 255 255 / 26%), rgb(255 255 255 / 10%) 60%, rgb(255 255 255 / 15%)); }
+.glassCard:focus-visible { outline: max(2px, .18cqw) solid #fff; outline-offset: 2px; }
+.glassCardBody {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  justify-content: center;
+  gap: .3cqw;
+  padding: 0 1cqw;
+  text-shadow: 0 1px .35cqw rgb(6 12 26 / 45%);
+}
+.glassCardMain { display: flex; align-items: center; gap: .7cqw; }
+.glassCardMain svg { width: 2.4cqw; height: 2.4cqw; flex: none; filter: drop-shadow(0 1px .3cqw rgb(6 12 26 / 40%)); }
+.glassCardMain strong { font-size: 2.55cqw; font-weight: 650; letter-spacing: -.02em; line-height: 1; }
+.glassCardLabel { overflow: hidden; font-size: 1.2cqw; font-weight: 500; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
+.glassCardPlace { display: flex; min-width: 0; align-items: center; gap: .3cqw; font-size: .78cqw; opacity: .92; }
+.glassCardPlace svg { width: .85cqw; height: .85cqw; flex: none; }
+.glassCardPlace span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.glassCardBody[data-state="unavailable"] .glassCardLabel,
+.glassCardBody[data-state="loading"] .glassCardLabel { font-size: 1.02cqw; }

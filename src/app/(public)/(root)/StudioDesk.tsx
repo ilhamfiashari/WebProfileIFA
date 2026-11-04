@@ -1,0 +1,437 @@
+"use client";
+
+import {
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import type { StudioCopy } from "@/i18n/dictionary/studio";
+import { DESK_REGION } from "./desk-geometry";
+import type { CableId, NetHitShapes } from "./desk-network";
+import type { DeskController, DeskPlate } from "./desk-renderer";
+import { type DeskSettings, setDeskSettings } from "./desk-settings";
+import { LampLight } from "./lamp-light";
+import type { FrameClock } from "./render-clock";
+import styles from "./StudioDesk.module.css";
+import { StudioPopover } from "./StudioPopover";
+import { getNetStats, subscribeNetStats } from "./studio-net";
+
+const PLATE_W = 1774;
+const PLATE_H = 887;
+const pct = (value: number, total: number) => `${((value / total) * 100).toFixed(3)}%`;
+
+/**
+ * Live desk objects of the classic studio: the 3D keyboard and mouse on the
+ * photographed mousepad (three.js, loaded lazily once the page is idle) and
+ * the brass lamp's light, which follows the desk settings, and the elastic
+ * professor figure standing in front of the book stack.
+ */
+export function StudioDesk({
+  clock,
+  plates,
+  plate,
+  settings,
+  powerOn,
+  amber,
+  reducedMotion,
+  labels,
+  net,
+  mascots,
+  locale,
+}: {
+  clock: FrameClock;
+  plates: RefObject<HTMLElement | null>;
+  plate: DeskPlate;
+  settings: DeskSettings;
+  powerOn: boolean;
+  amber: boolean;
+  reducedMotion: boolean;
+  labels: { lampOn: string; lampOff: string };
+  net: StudioCopy["net"];
+  mascots: StudioCopy["mascots"];
+  locale: "id" | "en";
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const handle = useRef<HTMLDivElement>(null);
+  const dim = useRef<HTMLCanvasElement>(null);
+  const add = useRef<HTMLCanvasElement>(null);
+  const desk = useRef<DeskController | null>(null);
+  const lamp = useRef<LampLight | null>(null);
+  const [ready, setReady] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [shapes, setShapes] = useState<NetHitShapes | null>(null);
+  const [open, setOpen] = useState<OpenNet | null>(null);
+  const [figure, setFigure] = useState<[number, number, number, number] | null>(null);
+  const latest = useRef({ settings, plate, powerOn, amber, reducedMotion });
+  useEffect(() => {
+    latest.current = { settings, plate, powerOn, amber, reducedMotion };
+  });
+
+  // The lamp light layer: cheap 2D canvases, created at once.
+  useEffect(() => {
+    if (!dim.current || !add.current || !plates.current) return;
+    const made = new LampLight({
+      dim: dim.current,
+      add: add.current,
+      plates: plates.current,
+      clock,
+    });
+    lamp.current = made;
+    return () => {
+      made.dispose();
+      lamp.current = null;
+    };
+  }, [clock, plates]);
+
+  // The 3D desk: lazily loaded after first paint, when the browser is idle.
+  useEffect(() => {
+    let cancelled = false;
+    let made: DeskController | null = null;
+    const start = () => {
+      import("./desk-renderer")
+        .then(({ DeskController: Controller }) => {
+          if (cancelled || !canvas.current) return;
+          try {
+            made = new Controller({
+              canvas: canvas.current,
+              clock,
+              onMouseRect: (x, y, w, h) => {
+                const el = handle.current;
+                if (!el) return;
+                el.style.left = pct(x, PLATE_W);
+                el.style.top = pct(y, PLATE_H);
+                el.style.width = pct(w, PLATE_W);
+                el.style.height = pct(h, PLATE_H);
+              },
+              onNetShapes: setShapes,
+              onContextLost: () => setReady(false),
+            });
+          } catch {
+            return;
+          }
+          desk.current = made;
+          const { settings: s, plate: p, powerOn: on, amber: a, reducedMotion: r } = latest.current;
+          made.setPlate(p);
+          made.setRgb(s.rgbMode, s.rgbColor, s.rgbBrightness);
+          made.setCrt(on, a);
+          made.setMotion(!r);
+          made.setNetActivity(s.netActivity);
+          made.setProfessorMotion(s.professorMotion && !r);
+          setFigure(made.professorRect());
+          made.setLamp(lamp.current?.level ?? (s.lampOn ? s.lampLevel : 0), s.lampTone);
+          setReady(true);
+        })
+        .catch(() => {});
+    };
+    const idle = "requestIdleCallback" in window;
+    const id = idle
+      ? window.requestIdleCallback(start, { timeout: 2500 })
+      : window.setTimeout(start, 900);
+    return () => {
+      cancelled = true;
+      if (idle) window.cancelIdleCallback(id);
+      else window.clearTimeout(id);
+      made?.dispose();
+      desk.current = null;
+    };
+  }, [clock]);
+
+  useEffect(() => desk.current?.setPlate(plate), [plate, ready]);
+  useEffect(() => {
+    desk.current?.setRgb(settings.rgbMode, settings.rgbColor, settings.rgbBrightness);
+  }, [settings.rgbMode, settings.rgbColor, settings.rgbBrightness, ready]);
+  useEffect(() => desk.current?.setCrt(powerOn, amber), [powerOn, amber, ready]);
+  useEffect(() => desk.current?.setMotion(!reducedMotion), [reducedMotion, ready]);
+  useEffect(
+    () => desk.current?.setNetActivity(settings.netActivity),
+    [settings.netActivity, ready],
+  );
+  useEffect(
+    () => desk.current?.setProfessorMotion(settings.professorMotion && !reducedMotion),
+    [settings.professorMotion, reducedMotion, ready],
+  );
+  // The professor turns his head toward a mouse or pen pointer over the studio.
+  useEffect(() => {
+    const root = plates.current;
+    if (!root || !ready) return;
+    const move = (event: PointerEvent) => {
+      if (event.pointerType === "touch") return;
+      const rect = root.getBoundingClientRect();
+      desk.current?.professorLook(
+        ((event.clientX - rect.left) / rect.width) * PLATE_W,
+        ((event.clientY - rect.top) / rect.height) * PLATE_H,
+      );
+    };
+    const leave = () => desk.current?.professorLook(null);
+    root.addEventListener("pointermove", move, { passive: true });
+    root.addEventListener("pointerleave", leave);
+    return () => {
+      root.removeEventListener("pointermove", move);
+      root.removeEventListener("pointerleave", leave);
+    };
+  }, [plates, ready]);
+  useEffect(() => lamp.current?.setPlate(plate), [plate]);
+  useEffect(() => {
+    lamp.current?.setTarget(
+      settings.lampOn ? settings.lampLevel : 0,
+      settings.lampTone,
+      !reducedMotion,
+      (level) => desk.current?.setLamp(level, settings.lampTone),
+    );
+  }, [settings.lampOn, settings.lampLevel, settings.lampTone, reducedMotion]);
+
+  const toPlate = (event: ReactPointerEvent) => {
+    const rect = canvas.current?.getBoundingClientRect();
+    if (!rect) return null;
+    return [
+      DESK_REGION.x + ((event.clientX - rect.left) / rect.width) * DESK_REGION.width,
+      DESK_REGION.y + ((event.clientY - rect.top) / rect.height) * DESK_REGION.height,
+    ] as const;
+  };
+
+  return (
+    <>
+      <canvas ref={dim} className={styles.lampDim} data-idle="true" aria-hidden="true" />
+      <canvas ref={add} className={styles.lampAdd} data-idle="true" aria-hidden="true" />
+      <button
+        type="button"
+        className={styles.lampSwitch}
+        aria-pressed={settings.lampOn}
+        aria-label={settings.lampOn ? labels.lampOff : labels.lampOn}
+        title={settings.lampOn ? labels.lampOff : labels.lampOn}
+        data-lamp-switch
+        onClick={() => setDeskSettings({ lampOn: !settings.lampOn })}
+      />
+      <canvas
+        ref={canvas}
+        className={styles.desk}
+        data-ready={ready}
+        data-desk-renderer
+        aria-hidden="true"
+      />
+      <div
+        ref={handle}
+        className={styles.mouseHandle}
+        data-ready={ready}
+        data-dragging={dragging}
+        data-desk-mouse
+        aria-hidden="true"
+        onPointerDown={(event) => {
+          if (event.pointerType !== "mouse" || event.button !== 0) return;
+          const point = toPlate(event);
+          if (!point || !desk.current?.beginDrag(point[0], point[1])) return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onPointerMove={(event) => {
+          if (!dragging) return;
+          const point = toPlate(event);
+          if (point) desk.current?.drag(point[0], point[1]);
+        }}
+        onPointerUp={() => {
+          desk.current?.endDrag();
+          setDragging(false);
+        }}
+        onPointerCancel={() => {
+          desk.current?.endDrag();
+          setDragging(false);
+        }}
+      />
+      {figure && ready && (
+        <button
+          type="button"
+          className={styles.figureHit}
+          data-professor
+          aria-label={mascots.professorLabel}
+          title={mascots.professorTitle}
+          style={{
+            left: pct(figure[0], PLATE_W),
+            top: pct(figure[1], PLATE_H),
+            width: pct(figure[2] - figure[0], PLATE_W),
+            height: pct(figure[3] - figure[1], PLATE_H),
+          }}
+          onPointerEnter={(event) => {
+            if (event.pointerType !== "touch") desk.current?.professorHover();
+          }}
+          onClick={() => desk.current?.professorPoke()}
+        />
+      )}
+      {shapes && ready && <NetHitLayer shapes={shapes} copy={net} open={open} onOpen={setOpen} />}
+      {open && <NetPopover open={open} copy={net} locale={locale} onClose={() => setOpen(null)} />}
+    </>
+  );
+}
+
+type OpenNet =
+  | { kind: "router"; x: number; y: number }
+  | { kind: "iot"; x: number; y: number }
+  | { kind: "cable"; id: CableId; x: number; y: number };
+
+/** Transparent, focusable targets over the 3D router, IoT board and cables. */
+function NetHitLayer({
+  shapes,
+  copy,
+  open,
+  onOpen,
+}: {
+  shapes: NetHitShapes;
+  copy: StudioCopy["net"];
+  open: OpenNet | null;
+  onOpen: (value: OpenNet | null) => void;
+}) {
+  const box = (
+    kind: "router" | "iot",
+    [x0, y0, x1, y1]: [number, number, number, number],
+    label: string,
+  ) => (
+    <button
+      type="button"
+      className={styles.netHit}
+      data-net-hit={kind}
+      aria-label={label}
+      aria-expanded={open?.kind === kind}
+      style={{
+        left: pct(x0, PLATE_W),
+        top: pct(y0, PLATE_H),
+        width: pct(x1 - x0, PLATE_W),
+        height: pct(y1 - y0, PLATE_H),
+      }}
+      onClick={() =>
+        onOpen(
+          open?.kind === kind
+            ? null
+            : {
+                kind,
+                x: kind === "router" ? x1 - 18 : x1,
+                y: (y0 + y1) / 2 + (kind === "router" ? 30 : 0),
+              },
+        )
+      }
+    />
+  );
+  return (
+    <>
+      {box("router", shapes.router, copy.routerOpen)}
+      {box("iot", shapes.iot, copy.iotOpen)}
+      <svg
+        className={styles.cableHits}
+        viewBox={`0 0 ${PLATE_W} ${PLATE_H}`}
+        preserveAspectRatio="none"
+        aria-hidden="false"
+      >
+        {(Object.keys(shapes.cables) as CableId[]).map((id) => {
+          const pts = shapes.cables[id];
+          const mid = pts[Math.floor(pts.length / 2)];
+          const toggle = () =>
+            onOpen(
+              open?.kind === "cable" && open.id === id
+                ? null
+                : { kind: "cable", id, x: mid[0], y: mid[1] },
+            );
+          return (
+            // biome-ignore lint/a11y/useSemanticElements: an SVG stroke cannot be a <button>.
+            <path
+              key={id}
+              d={pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("")}
+              role="button"
+              tabIndex={0}
+              aria-label={copy.cableOpen.replace("{name}", copy.cables[id].name)}
+              data-net-cable={id}
+              onClick={toggle}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  toggle();
+                }
+              }}
+            />
+          );
+        })}
+      </svg>
+    </>
+  );
+}
+
+function formatUptime(seconds: number, locale: "id" | "en") {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  return locale === "id" ? `${h} j ${m} mnt` : `${h} h ${m} min`;
+}
+
+function NetPopover({
+  open,
+  copy,
+  locale,
+  onClose,
+}: {
+  open: OpenNet;
+  copy: StudioCopy["net"];
+  locale: "id" | "en";
+  onClose: () => void;
+}) {
+  const stats = useSyncExternalStore(subscribeNetStats, getNetStats, getNetStats);
+  const number = new Intl.NumberFormat(locale === "id" ? "id-ID" : "en-US", {
+    maximumFractionDigits: 1,
+  });
+  const common = {
+    x: open.x,
+    y: open.y,
+    badge: copy.simulated,
+    note: copy.note,
+    closeLabel: copy.close,
+    onClose,
+  };
+  if (open.kind === "router") {
+    const load =
+      stats.load < 0.25 ? copy.loads.low : stats.load < 0.6 ? copy.loads.mid : copy.loads.high;
+    return (
+      <StudioPopover
+        {...common}
+        title={copy.router}
+        tone="#3d9bff"
+        rows={[
+          { label: copy.lanIp, value: "192.168.1.1" },
+          { label: copy.wanIp, value: "203.0.113.2" },
+          { label: copy.wifi, value: copy.wifiValue },
+          { label: copy.ssid, value: "IFA-LAB-DEMO" },
+          { label: copy.devices, value: number.format(stats.clients) },
+          { label: copy.packets, value: number.format(stats.packets) },
+          { label: copy.traffic, value: `${number.format(stats.bytes / 1e6)} MB` },
+          { label: copy.load, value: load },
+          { label: copy.rtt, value: `${number.format(stats.rtt)} ms` },
+          { label: copy.uptime, value: formatUptime(stats.uptime, locale) },
+        ]}
+      />
+    );
+  }
+  if (open.kind === "iot")
+    return (
+      <StudioPopover
+        {...common}
+        title={copy.iot}
+        tone="#3dff6a"
+        rows={[
+          { label: copy.iotIp, value: "10.10.0.12" },
+          { label: copy.iotSensors, value: copy.iotSensorsValue },
+          { label: copy.iotLink, value: copy.iotLinkValue },
+        ]}
+      />
+    );
+  const cable = copy.cables[open.id];
+  return (
+    <StudioPopover
+      {...common}
+      title={`${copy.cable}: ${cable.name}`}
+      tone={open.id === "wan" ? "#6cb8ff" : open.id === "iot" ? "#ffb84d" : "#9dffc8"}
+      rows={[
+        { label: copy.source, value: cable.from },
+        { label: copy.destination, value: cable.to },
+        { label: copy.medium, value: cable.medium },
+      ]}
+    />
+  );
+}

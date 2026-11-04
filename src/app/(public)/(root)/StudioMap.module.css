@@ -1,0 +1,57 @@
+/* The wall map region of the 1774 × 887 plates: x 470–1020, y 70–360
+   (see map-geometry.ts). Below the CRT (z 5); above the plates and window. */
+.fill,
+.map,
+.hit {
+  position: absolute;
+  top: 7.892%;
+  left: 26.494%;
+  width: 31.003%;
+  height: 32.694%;
+}
+.fill {
+  z-index: 2;
+  display: block;
+  pointer-events: none;
+  visibility: hidden;
+}
+.fill[data-ready="true"] {
+  visibility: visible;
+}
+.map {
+  z-index: 3;
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+/* Only the printed map area takes the pointer, not the CRT casing in front of it. */
+.hit {
+  z-index: 4;
+  clip-path: polygon(
+    1.45% 2.76%,
+    98.55% 2.76%,
+    98.55% 86.55%,
+    33.27% 86.55%,
+    33.27% 96.55%,
+    1.45% 96.55%
+  );
+}
+.hit[data-cursor="pointer"] {
+  cursor: pointer;
+}
+.node {
+  position: absolute;
+  width: 1.8%;
+  height: 3.4%;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+.node:focus-visible {
+  outline: 2px solid #cfe9ff;
+  outline-offset: 1px;
+}

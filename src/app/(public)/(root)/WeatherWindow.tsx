@@ -56,7 +56,34 @@ function WindowScene({ data, locale }: { data: WindowWeather; locale: "id" | "en
   );
 }
 
-export function WeatherWindow({ locale, data }: { locale: "id" | "en"; data: WindowWeather }) {
+/**
+ * Live readout on the photographed window glass of the classic studio: a
+ * frosted card over the plate's window, never a painted (fake) reading.
+ */
+function GlassCard({ data, locale }: { data: WindowWeather; locale: "id" | "en" }) {
+  const english = locale === "en";
+  const unavailable = !data.weather && (data.failed || data.stale);
+  const label = data.weather
+    ? weatherLabel(data.scene, locale, data.intensity)
+    : unavailable
+      ? english ? "Weather unavailable" : "Cuaca tidak tersedia"
+      : english ? "Loading weather…" : "Memuat cuaca…";
+  return (
+    <span className={styles.glassCardBody} data-state={data.weather ? "live" : unavailable ? "unavailable" : "loading"} aria-hidden="true">
+      <span className={styles.glassCardMain}>
+        <ConditionIcon scene={data.weather ? data.scene : "unknown"} night={data.isNight} />
+        <strong>{data.weather ? `${Math.round(data.weather.temperature)}°C` : "—°C"}</strong>
+      </span>
+      <span className={styles.glassCardLabel}>{label}</span>
+      <span className={styles.glassCardPlace}>
+        <LocateFixed aria-hidden="true" />
+        <span>{unavailable ? english ? "simulation mode" : "mode simulasi" : displayLocation(data, locale)}</span>
+      </span>
+    </span>
+  );
+}
+
+export function WeatherWindow({ locale, data, variant = "window" }: { locale: "id" | "en"; data: WindowWeather; variant?: "window" | "card" }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const english = locale === "en";
   const label = weatherLabel(data.scene, locale, data.intensity);
@@ -64,10 +91,12 @@ export function WeatherWindow({ locale, data }: { locale: "id" | "en"; data: Win
   const open = () => dialog.current?.showModal();
   return (
     <>
-      <button type="button" className={styles.window} data-room-night={data.isNight} onClick={open} aria-haspopup="dialog" aria-controls={WEATHER_DIALOG_ID} aria-label={`${english ? "Weather window" : "Jendela cuaca"}: ${location}, ${data.weather ? `${Math.round(data.weather.temperature)}°C, ` : ""}${label}. ${english ? "Open details" : "Buka detail"}`} title={english ? "View local weather" : "Lihat cuaca setempat"}>
-        <span className={styles.pane}><WindowScene data={data} locale={locale} /></span>
-        <span className={styles.handle} aria-hidden="true" />
-        <span className={styles.sill} aria-hidden="true" />
+      <button type="button" className={variant === "card" ? styles.glassCard : styles.window} data-room-night={data.isNight} onClick={open} aria-haspopup="dialog" aria-controls={WEATHER_DIALOG_ID} aria-label={`${english ? "Weather window" : "Jendela cuaca"}: ${location}, ${data.weather ? `${Math.round(data.weather.temperature)}°C, ` : ""}${label}. ${english ? "Open details" : "Buka detail"}`} title={english ? "View local weather" : "Lihat cuaca setempat"}>
+        {variant === "card" ? <GlassCard data={data} locale={locale} /> : <>
+          <span className={styles.pane}><WindowScene data={data} locale={locale} /></span>
+          <span className={styles.handle} aria-hidden="true" />
+          <span className={styles.sill} aria-hidden="true" />
+        </>}
       </button>
       <dialog id={WEATHER_DIALOG_ID} ref={dialog} className={styles.dialog} onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close(); }} aria-labelledby="weather-window-title">
         <div className={styles.dialogHeader}>

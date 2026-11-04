@@ -6,6 +6,12 @@
  * stage of the same clock.
  */
 export type RenderTier = "low" | "medium" | "high";
+/**
+ * The visitor's quality choice ("Atur studio"): High and Low pin a tier,
+ * Balanced adapts between Low and Medium. Off is handled by the scene (the
+ * clock simply stops).
+ */
+export type RenderQuality = "high" | "balanced" | "low";
 export type FrameInfo = {
   /** Seconds since the previous rendered frame, clamped; 0 for a static redraw. */
   dt: number;
@@ -61,6 +67,8 @@ export class FrameClock {
   private tierListeners = new Set<(tier: RenderTier) => void>();
   private cadence: Record<RenderTier, number>;
   private adaptive: boolean;
+  private canAdapt: boolean;
+  private ceiling: RenderTier = "high";
   private handle = 0;
   private staticHandle = 0;
   private running = false;
@@ -83,7 +91,8 @@ export class FrameClock {
   constructor(options: ClockOptions = {}) {
     this.tier = initialRenderTier();
     this.cadence = { low: 2, medium: 1, high: 1, ...options.cadence };
-    this.adaptive = (options.adaptive ?? true) && !pinnedRenderTier();
+    this.canAdapt = (options.adaptive ?? true) && !pinnedRenderTier();
+    this.adaptive = this.canAdapt;
     this.info = { dt: 0, elapsed: 0, tier: this.tier, report: true };
   }
 
@@ -102,6 +111,20 @@ export class FrameClock {
     return () => {
       this.tierListeners.delete(listener);
     };
+  }
+
+  /** Apply the visitor's quality choice; `?renderTier=` still wins. */
+  setQuality(quality: RenderQuality) {
+    if (pinnedRenderTier()) return;
+    if (quality === "balanced") {
+      this.adaptive = this.canAdapt;
+      this.ceiling = "medium";
+      this.setTier(initialRenderTier());
+    } else {
+      this.adaptive = false;
+      this.ceiling = quality === "high" ? "high" : "low";
+      this.setTier(quality === "high" ? "high" : "low");
+    }
   }
 
   get isRunning() {
@@ -194,7 +217,12 @@ export class FrameClock {
     if (p90 <= 18 && this.work < 11) {
       if (!this.goodSince) this.goodSince = now;
       const next = TIERS[index + 1];
-      if (next && now - this.goodSince >= 5000 && now >= this.blockedUntil[next])
+      if (
+        next &&
+        TIERS.indexOf(next) <= TIERS.indexOf(this.ceiling) &&
+        now - this.goodSince >= 5000 &&
+        now >= this.blockedUntil[next]
+      )
         this.setTier(next);
     } else this.goodSince = 0;
   }

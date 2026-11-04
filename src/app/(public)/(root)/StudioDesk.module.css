@@ -1,0 +1,136 @@
+/* Desk region of the 1774 × 887 studio plates: x 150–1500, y 380–887
+   (see desk-geometry.ts). Above the plates, the window and the lamp light. */
+.desk {
+  position: absolute;
+  z-index: 3;
+  top: 42.841%;
+  left: 8.455%;
+  display: block;
+  width: 76.099%;
+  height: 57.159%;
+  pointer-events: none;
+}
+.desk[data-ready="false"] {
+  visibility: hidden;
+}
+
+/* Grab handle over the mouse; moved by the renderer in plate pixels. */
+.mouseHandle {
+  position: absolute;
+  z-index: 4;
+  display: none;
+  cursor: grab;
+  touch-action: none;
+  border-radius: 40%;
+}
+.mouseHandle[data-ready="true"] {
+  display: block;
+}
+.mouseHandle[data-dragging="true"] {
+  cursor: grabbing;
+}
+@media (pointer: coarse) {
+  .mouseHandle,
+  .mouseHandle[data-ready="true"] {
+    display: none;
+  }
+}
+
+/* Lamp light: a multiply layer (dimming and tinting what the lamp lights in the
+   photo) and a screen layer (extra light and the bulb glow), over x 940–1774,
+   y 230–887. Both stay hidden while the lamp is exactly as photographed. */
+.lampDim,
+.lampAdd {
+  position: absolute;
+  z-index: 3;
+  top: 25.93%;
+  left: 52.988%;
+  display: block;
+  width: 47.012%;
+  height: 74.07%;
+  pointer-events: none;
+}
+.lampDim {
+  mix-blend-mode: multiply;
+}
+.lampAdd {
+  mix-blend-mode: screen;
+}
+.lampDim[data-idle="true"],
+.lampAdd[data-idle="true"] {
+  display: none;
+}
+
+/* The lamp head is a switch. */
+.lampSwitch {
+  position: absolute;
+  z-index: 4;
+  top: 29.31%;
+  left: 80.27%;
+  width: 7.67%;
+  height: 18.6%;
+  padding: 0;
+  border: 0;
+  border-radius: 45% 45% 30% 30%;
+  background: transparent;
+  cursor: pointer;
+  clip-path: polygon(0 72%, 18% 40%, 45% 22%, 62% 2%, 75% 0, 82% 30%, 100% 60%, 100% 100%, 40% 100%);
+}
+.lampSwitch:focus-visible {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: 2px;
+  clip-path: none;
+}
+
+/* Hit targets over the 3D router, IoT board and cables (see desk-network.ts). */
+.netHit {
+  position: absolute;
+  z-index: 4;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+.netHit:focus-visible {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: 2px;
+}
+.cableHits {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.cableHits path {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 11;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.cableHits path:focus-visible {
+  outline: none;
+  stroke: rgb(160 210 255 / 45%);
+  stroke-width: 6;
+}
+
+/* Click target over the professor figure (placed from its projected bounds). */
+.figureHit {
+  position: absolute;
+  z-index: 4;
+  padding: 0;
+  border: 0;
+  border-radius: 42% 42% 18% 18%;
+  background: transparent;
+  cursor: pointer;
+}
+.figureHit:focus-visible {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: 2px;
+}

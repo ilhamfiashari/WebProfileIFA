@@ -17,25 +17,44 @@ import {
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { studioCopy } from "@/i18n/dictionary/studio";
 
 import styles from "./CyberLandingHero.module.css";
 import { F35DeskModel } from "./F35DeskModel";
-import { ReedRichardsModel } from "./ReedRichardsModel";
 import { useWindowWeather, WeatherWindow, WeatherWindowStatus } from "./WeatherWindow";
 import { useStudioAtmosphere } from "./studio-atmosphere";
 import { ClassicStudioControls } from "./StudioSceneControls";
+import { CrtScreen, CrtTerminalDialog } from "./StudioCrt";
+import { StudioWindow } from "./StudioWindow";
+import { StudioDesk } from "./StudioDesk";
+import { StudioMascots } from "./StudioMascots";
+import { StudioMap } from "./StudioMap";
+import { StudioShelf } from "./StudioShelf";
+import { setNetActivity, startStudioNet } from "./studio-net";
+import { setDeskSettings, useDeskSettings } from "./desk-settings";
+import { FrameClock } from "./render-clock";
+import { StudioClockContext } from "./studio-scene-layers";
+import { emitStudioEvent, type StudioChannelId, type StudioEventMap } from "./studio-events";
+import { publicMenuPaths, StudioTerminal } from "./studio-terminal";
 
 const WindowStudio = dynamic(() => import("./WindowStudio"));
 type DesktopTheme = "classic" | "window";
 const desktopThemeKey = "ifa-desktop-theme";
-function readDesktopTheme(): DesktopTheme {
+type HomeThemes = { enabled: DesktopTheme[]; default: DesktopTheme };
+const DEFAULT_HOME_THEMES: HomeThemes = { enabled: ["classic", "window"], default: "window" };
+// An explicit ?studio= link or a saved choice wins, but only while the admin still
+// has that theme switched on; otherwise the admin's default opens.
+function readDesktopTheme(themes: HomeThemes): DesktopTheme {
+  const allowed = (theme: string | null): theme is DesktopTheme => themes.enabled.includes(theme as DesktopTheme);
   const studio = new URLSearchParams(window.location.search).get("studio");
-  if (studio === "panorama") return "window";
-  if (studio === "classic") return "classic";
-  // Cyberpunk panorama is the default; only an explicit saved choice opts out.
-  try { return localStorage.getItem(desktopThemeKey) === "classic" ? "classic" : "window"; } catch { return "window"; }
+  const fromUrl = studio === "panorama" ? "window" : studio === "classic" ? "classic" : null;
+  if (allowed(fromUrl)) return fromUrl;
+  try {
+    const saved = localStorage.getItem(desktopThemeKey);
+    if (allowed(saved)) return saved;
+  } catch { /* Storage can be blocked; the default still opens. */ }
+  return themes.default;
 }
 function subscribeDesktopTheme(update: () => void) {
   window.addEventListener("storage", update);
@@ -52,7 +71,8 @@ function saveDesktopTheme(theme: DesktopTheme) {
   window.dispatchEvent(new Event(desktopThemeKey));
 }
 
-type ChannelId = "cyber" | "software" | "network" | "crypto" | "research" | "insights" | "terminal";
+type ChannelId = StudioChannelId;
+type ChannelSource = StudioEventMap["channel-change"]["source"];
 type Channel = {
   id: ChannelId;
   title: string;
@@ -62,287 +82,63 @@ type Channel = {
   icon: typeof ShieldCheck;
 };
 
-const channelPaths: Record<ChannelId, string> = {
-  cyber: "siber", software: "kode", network: "jaringan",
-  crypto: "hash", research: "riset", insights: "artikel", terminal: "terminal",
-};
-
-// Deliberately curated from the public site's navigation, not from the route
-// tree. Adding a route here requires an explicit review: account dashboards,
-// verification links, token routes, API handlers, and dynamic IDs stay out.
-const publicMenuPaths = [
-  "/", "/about", "/education", "/courses", "/calendar", "/skills",
-  "/projects", "/blogs", "/contact", "/experience", "/certifications",
-] as const;
-
-// These are terminal "files", not arbitrary URLs. Only currently visible
-// public menu pages can be resolved and passed to the router.
-const publicLinkFile = (path: string) => path === "/" ? "home" : path.slice(1);
-
-function formatPublicLinks(paths: readonly string[], heading: string) {
-  const names = paths.map(publicLinkFile);
-  const rows: string[] = [];
-  let row = "";
-  for (const name of names) {
-    const next = row ? `${row}  ${name}` : name;
-    if (next.length > 29 && row) {
-      rows.push(row);
-      row = name;
-    } else {
-      row = next;
-    }
-  }
-  if (row) rows.push(row);
-  return [heading, ...rows];
-}
-
-const MAX_TERMINAL_INPUT = 96;
-const MAX_DEMO_CODE_LENGTH = 512;
-const terminalCommands = new Set(["help", "ls", "pwd", "cd", "clear", "video", "back", "code", "scan", "audit", "hash"]);
 const svgCoordinate = (value: number) => value.toFixed(3);
-
-// This is a presentation-only command prompt: no shell, file-system, or API
-// execution. Reject shell operators and URLs, then resolve only exact commands
-// and explicitly allowed public menu paths below.
-function normalizeTerminalInput(value: string) {
-  return value.replace(/[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, " ").slice(0, MAX_TERMINAL_INPUT);
-}
-
-function hasBlockedTerminalSyntax(value: string) {
-  return /[;&|`$<>\\]|https?:\/\//i.test(value);
-}
 
 // Registered to the blue cable in the complete-edge 1672 × 941 photo.
 const dataCablePath = "M 451 805 C 481 801 493 785 490 770 C 487 754 470 743 447 739 C 411 733 379 725 349 727 C 413 731 492 740 559 720";
 
-// The broadcast mirrors the command-led animation of the original monitor.
-// Addresses are reserved for documentation; these lines do not run a network scan.
-const terminalSessions: Record<ChannelId, string[]> = {
-  cyber: ["$ nmap -sV 192.0.2.10", "PORT    STATE  SERVICE", "443/tcp open   https", "tls: certificate verified", "status: review complete"],
-  software: ["$ npm audit --omit=dev", "checking dependency tree...", "0 known vulnerabilities", "$ git status --short", "working tree clean"],
-  network: ["$ ip route | head -1", "default via 192.168.1.1", "$ ping -c 2 192.168.1.1", "2 packets transmitted", "2 received · 0% loss"],
-  crypto: ["$ printf IFA | sha256sum", "bec413694542bb60", "f9a221b16cbf2d44", "b3800479241b2003", "6369a58435649755"],
-  research: ["$ git log --oneline -3", "a14f02c research prototype", "7bc91de peer review", "$ make test", "tests passed"],
-  insights: ["$ ls notes/", "security-by-design.md", "network-observability.md", "$ cat notes/README.md", "ideas · research · teaching"],
-  terminal: ["$ help", "ls /link", "cd /link courses", "scan · audit · hash · code", "ready for input_"],
-};
 
-const bootChecks: Record<ChannelId, [string, string]> = {
-  cyber: ["firewall online", "threat feed ready"],
-  software: ["source audit ready", "dependencies clean"],
-  network: ["route table ready", "link encrypted"],
-  crypto: ["SHA-256 ready", "keys verified"],
-  research: ["research lab ready", "tests passing"],
-  insights: ["archive indexed", "notes verified"],
-  terminal: ["secure shell ready", "local demo only"],
-};
+// The classic studio's photographed props were rebuilt on new phase plates;
+// overlays registered to the previous plate (figure, globe, clock, router,
+// camera, mini plane, lamp and shelf glows, wall note, cable) stay off until
+// later stages re-register them to the new plates.
+const LEGACY_PLATE_PROPS = false;
 
-function ChannelBoot({ active, index }: { active: Channel; index: number }) {
-  return (
-    <div className={styles.bootOverlay} data-boot-channel={active.id} key={active.id} aria-hidden="true">
-      <span className={styles.bootIdentity}>IFA / SECURE SHELL</span>
-      <span className={styles.bootCommand}>$ boot --defensive</span>
-      <span className={styles.bootCheck}>[ok] {bootChecks[active.id][0]}</span>
-      <span className={styles.bootCheck}>[ok] {bootChecks[active.id][1]}</span>
-      <span className={styles.bootChannel}>CH {String(index + 1).padStart(2, "0")} / {active.title}</span>
-    </div>
-  );
+type StudioPlate = "sunrise" | "day" | "dusk" | "night";
+const studioPlates: Record<StudioPlate, string> = {
+  sunrise: "/images/home/studio-plate-sunrise.webp",
+  day: "/images/home/studio-plate-day.webp",
+  dusk: "/images/home/studio-plate-dusk.webp",
+  night: "/images/home/studio-plate-night.webp",
+};
+/** Room light reflected on the CRT glass for each plate. */
+const plateAmbient: Record<StudioPlate, number> = { sunrise: 0.8, day: 1, dusk: 0.7, night: 0.5 };
+function plateForPhase(phase: string): StudioPlate {
+  if (phase === "night") return "night";
+  if (phase === "dusk") return "dusk";
+  if (phase === "dawn" || phase === "morning") return "sunrise";
+  return "day";
 }
 
-function ConsoleSurface({
-  active, available, index, locale, publicPaths, navigate, onExit, compact = false,
-}: {
-  active: Channel;
-  available: Channel[];
-  index: number;
-  locale: "id" | "en";
-  publicPaths: readonly string[];
-  navigate: (id: ChannelId) => void;
-  onExit: () => void;
-  compact?: boolean;
-}) {
-  const router = useRouter();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [mode, setMode] = useState<"terminal" | "code">("terminal");
-  const [input, setInput] = useState("");
-  const [lines, setLines] = useState<string[]>([
-    locale === "id" ? "IFA SECURE LAB  /  DEMO LOKAL" : "IFA SECURE LAB  /  LOCAL DEMO",
-    locale === "id" ? "Ketik ls, lalu cd /courses" : "Type ls, then cd /courses",
-  ]);
-  const [code, setCode] = useState("const minLength = 12;\nconst secure = password.length >= minLength && mfa;");
-  const [codeResult, setCodeResult] = useState("");
-  const logRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight }); }, [lines]);
-
-  const runCommand = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    // A copied shell prompt such as "$ ls" is notation, not a command.
-    const raw = normalizeTerminalInput(input).trim().replace(/^\$\s+/, "");
-    setInput("");
-    if (!raw) return;
-    if (hasBlockedTerminalSyntax(raw)) {
-      setLines((current) => [...current, `$ ${raw}`, locale === "id" ? "Ditolak: terminal demo hanya menjalankan simulasi lokal." : "Denied: this demo terminal only runs local simulations."].slice(-80));
-      return;
-    }
-    const [typedCommand, ...args] = raw.split(/\s+/);
-    const command = typedCommand.toLowerCase();
-    const target = args.join(" ");
-    if (!terminalCommands.has(command)) {
-      setLines((current) => [...current, `$ ${raw}`, locale === "id" ? "Perintah tidak diizinkan. Ketik help." : "Command is not allowed. Type help."].slice(-80));
-      return;
-    }
-    if (command === "clear") { setLines([]); return; }
-    if (command === "video" || command === "back") { onExit(); return; }
-    if (command === "code") { setMode("code"); return; }
-    if (command === "cd") {
-      if (!target) {
-        setLines((current) => [...current, `$ ${raw}`, locale === "id" ? "Pakai: cd /courses atau cd /link/courses" : "Usage: cd /courses or cd /link/courses"].slice(-80));
-        return;
-      }
-      const linkTarget = target.replace(/^\/?link(?:\/|\s+|$)/i, "").trim();
-      const isLinkCommand = /^\/?link(?:\/|\s+|$)/i.test(target);
-      const requestedPath = (isLinkCommand ? linkTarget : target).replace(/^\/+|\/+$/g, "").toLowerCase();
-      if (isLinkCommand && !requestedPath) {
-        setLines((current) => [...current, `$ ${raw}`, ...formatPublicLinks(publicPaths, locale === "id" ? "/link/ · menu publik" : "/link/ · public menu")].slice(-80));
-        return;
-      }
-      const page = publicPaths.find((path) => requestedPath === publicLinkFile(path) || requestedPath === path.slice(1) || (requestedPath === ".." && path === "/"));
-      if (page) {
-        setLines((current) => [...current, `$ ${raw}`, `${locale === "id" ? "Membuka halaman" : "Opening page"} ${page}...`].slice(-80));
-        router.push(page);
-        return;
-      }
-      setLines((current) => [...current, `$ ${raw}`, locale === "id" ? "Bukan menu publik. Ketik ls /link" : "Not a public menu link. Type ls /link"].slice(-80));
-      return;
-    }
-    let output: string[];
-    switch (command) {
-      case "help": output = ["ls · ls /link · cd /courses", "cd /link/courses · cd .. · pwd", "scan · audit · hash <teks> · code · video", locale === "id" ? "Hanya tautan menu publik yang bisa dibuka." : "Only public menu links can be opened."]; break;
-      case "ls": output = target === "/link" || target === "link" || target === "/link/"
-        ? formatPublicLinks(publicPaths, locale === "id" ? "/link/ · menu publik" : "/link/ · public menu")
-        : !target || target === "/" || target === "."
-          ? formatPublicLinks(publicPaths, locale === "id" ? "MENU PUBLIK" : "PUBLIC MENU")
-          : [locale === "id" ? "Pakai: ls atau ls /link" : "Usage: ls or ls /link"]; break;
-      case "pwd": output = ["/link/"]; break;
-      case "scan": output = ["DEMO 192.0.2.10", locale === "id" ? "443/tcp open · TLS aktif" : "443/tcp open · TLS active", locale === "id" ? "Tidak ada pemindaian jaringan nyata." : "No real network scan performed."]; break;
-      case "audit": output = [locale === "id" ? "SIMULASI: MFA aktif" : "DEMO: MFA enabled", locale === "id" ? "HTTPS aktif · 0 temuan kritis" : "HTTPS active · 0 critical findings"]; break;
-      case "hash": {
-        if (!target) { output = [locale === "id" ? "Pakai: hash <teks>" : "Usage: hash <text>"]; break; }
-        const pending = locale === "id" ? "Menghitung SHA-256..." : "Calculating SHA-256...";
-        setLines((current) => [...current, `$ ${raw}`, pending].slice(-80));
-        void crypto.subtle.digest("SHA-256", new TextEncoder().encode(target)).then((buffer) => {
-          const digest = Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, "0")).join("");
-          setLines((current) => [...current.filter((line) => line !== pending), `SHA-256 ${digest.slice(0, 32)}`, digest.slice(32)].slice(-80));
-        });
-        return;
-      }
-      default: output = [locale === "id" ? "Perintah tidak dikenal. Ketik help." : "Unknown command. Type help."];
-    }
-    setLines((current) => [...current, `$ ${raw}`, ...output].slice(-80));
-  };
-
-  const runCode = () => {
-    const match = code.match(/const\s+minLength\s*=\s*(\d+)\s*;/);
-    if (!match || !code.includes("password.length >= minLength && mfa")) {
-      setCodeResult(locale === "id" ? "Periksa aturan minLength dan MFA." : "Check the minLength and MFA rule.");
-      return;
-    }
-    const threshold = Number(match[1]);
-    if (threshold > 128) { setCodeResult(locale === "id" ? "Batas demo: 0–128 karakter." : "Demo limit: 0–128 characters."); return; }
-    const weakRejected = "Sandi123".length < threshold;
-    const strongAccepted = "SiberAman2026!".length >= threshold;
-    setCodeResult(locale === "id"
-      ? `Sandi pendek ${weakRejected ? "ditolak ✓" : "lolos ✕"} · sandi kuat + MFA ${strongAccepted ? "lolos ✓" : "ditolak ✕"}`
-      : `Short password ${weakRejected ? "rejected ✓" : "passed ✕"} · strong + MFA ${strongAccepted ? "passed ✓" : "rejected ✕"}`);
-  };
-
+/**
+ * Phase plates, cross-faded. Only the active plate is requested at first;
+ * another plate is mounted (and fetched) when its phase arrives, and the
+ * current one stays visible until the next has loaded.
+ */
+function StudioPlates({ plate }: { plate: StudioPlate }) {
+  const [mounted, setMounted] = useState<StudioPlate[]>([plate]);
+  const [loaded, setLoaded] = useState<StudioPlate[]>([]);
+  const [shown, setShown] = useState(plate);
+  if (!mounted.includes(plate)) setMounted([...mounted, plate]);
+  if (shown !== plate && loaded.includes(plate)) setShown(plate);
   return (
-    <div className={`${styles.consoleSurface} ${compact ? styles.consoleCompact : ""}`}>
-      <div className={styles.consoleTop}><span><i className={styles.liveDot} /> IFA / SECURE LAB</span><span>CH {String(index + 1).padStart(2, "0")}</span></div>
-      <div className={styles.consoleToolbar}>
-        <span className={styles.consoleTitle}>{compact ? active.title : active.id === "terminal" ? "CLI" : panelLabels[active.id]}</span>
-        {mode === "code" && <button type="button" className={styles.consoleBack} onClick={() => setMode("terminal")}>{locale === "id" ? "Prompt" : "Prompt"}</button>}
-        <button type="button" className={styles.consoleBack} onClick={onExit}>{compact ? locale === "id" ? "Siaran" : "Broadcast" : "TV"}</button>
-        <button type="button" className={styles.consoleMenuToggle} aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>{compact ? locale === "id" ? "Kanal" : "Channels" : "Menu"}</button>
-      </div>
-      {menuOpen ? (
-        <div className={styles.consoleChannelMenu} aria-label={locale === "id" ? "Pilih kanal" : "Choose a channel"}>
-          {available.map((channel) => <button key={channel.id} type="button" aria-current={channel.id === active.id ? "page" : undefined} onClick={() => { navigate(channel.id); setMenuOpen(false); }}><span>{channelPaths[channel.id]}</span><ArrowRight aria-hidden="true" /></button>)}
-        </div>
-      ) : mode === "terminal" ? (
-        <div className={styles.consoleTerminal} role="tabpanel">
-          <div className={styles.consoleLog} ref={logRef} aria-live="polite">{lines.map((line, lineIndex) => <span key={`${lineIndex}-${line}`} className={line.startsWith("$") ? styles.consoleCommand : undefined}>{line}</span>)}</div>
-          <form className={styles.consolePrompt} onSubmit={runCommand}>
-            <label htmlFor={`hero-command-${compact ? "mobile" : "desktop"}`} className={styles.srOnly}>{locale === "id" ? "Perintah terminal demo" : "Demo terminal command"}</label>
-            <span aria-hidden="true">$</span>
-            <input id={`hero-command-${compact ? "mobile" : "desktop"}`} autoComplete="off" autoCapitalize="none" maxLength={MAX_TERMINAL_INPUT} spellCheck={false} value={input} onChange={(event) => setInput(normalizeTerminalInput(event.target.value))} placeholder="ls  /  cd /courses" />
-            <button type="submit" aria-label={locale === "id" ? "Jalankan perintah" : "Run command"}><ArrowRight aria-hidden="true" /></button>
-          </form>
-        </div>
-      ) : (
-        <div className={styles.codePractice} role="tabpanel">
-          <label htmlFor={`hero-code-${compact ? "mobile" : "desktop"}`} className={styles.srOnly}>{locale === "id" ? "Ubah kode aturan keamanan" : "Edit security rule code"}</label>
-          <textarea id={`hero-code-${compact ? "mobile" : "desktop"}`} maxLength={MAX_DEMO_CODE_LENGTH} spellCheck={false} value={code} onChange={(event) => setCode(event.target.value.slice(0, MAX_DEMO_CODE_LENGTH))} />
-          <div className={styles.codePracticeFooter}><button type="button" onClick={runCode}>{locale === "id" ? "Jalankan uji" : "Run tests"} <ArrowRight aria-hidden="true" /></button><span aria-live="polite">{codeResult || (locale === "id" ? "Ubah angka 12 lalu uji." : "Change 12 and run.")}</span></div>
-        </div>
-      )}
-      <div className={styles.consoleFooter}><span>IDE · RISET · PENGAJARAN</span><span>● ● ● ▰</span></div>
-    </div>
-  );
-}
-
-function ChannelBroadcast({
-  active, index, locale, reducedMotion, onTerminal,
-}: {
-  active: Channel;
-  index: number;
-  locale: "id" | "en";
-  reducedMotion: boolean;
-  onTerminal?: () => void;
-}) {
-  const ActiveIcon = active.icon;
-  const session = terminalSessions[active.id];
-  const fullText = session.join("\n");
-  const [typed, setTyped] = useState({ key: "", count: 0 });
-  const sessionKey = `${locale}-${active.id}`;
-  const count = typed.key === sessionKey ? typed.count : 0;
-
-  useEffect(() => {
-    if (reducedMotion) return;
-    let position = 0;
-    let timer: number;
-    const typeNext = () => {
-      position = Math.min(position + 2, fullText.length);
-      setTyped({ key: sessionKey, count: position });
-      if (position < fullText.length) {
-        timer = window.setTimeout(typeNext, fullText[position - 1] === "\n" ? 165 : 35);
-      }
-    };
-    timer = window.setTimeout(typeNext, 450);
-    return () => window.clearTimeout(timer);
-  }, [fullText, reducedMotion, sessionKey]);
-
-  const visibleCount = reducedMotion ? fullText.length : count;
-  return (
-    <div className={styles.broadcastSurface} data-channel={active.id} key={sessionKey}>
-      <div className={styles.broadcastTop}><span><i className={styles.liveDot} /> IFA / LAB · DEMO</span><span>CH / {String(index + 1).padStart(2, "0")}</span></div>
-      <div className={styles.broadcastHeading}><ActiveIcon aria-hidden="true" /><strong>{active.title}</strong><span>{locale === "id" ? "SEDANG TAYANG" : "ON AIR"}</span></div>
-      <div className={styles.broadcastStage} aria-label={`${active.title}: ${active.screenDetail}`}>
-        <code className={styles.broadcastTerminal} aria-hidden="true">
-          {session.map((line, lineIndex) => {
-            const offset = session.slice(0, lineIndex).reduce((total, previous) => total + previous.length + 1, 0);
-            const visibleLine = line.slice(0, Math.max(0, visibleCount - offset));
-            return <span key={`${active.id}-${lineIndex}`} className={line.startsWith("$") ? styles.broadcastCommand : undefined}>{visibleLine || "\u00a0"}</span>;
-          })}
-          <span className={styles.broadcastCursor} />
-        </code>
-      </div>
-      <div className={styles.broadcastFooter}>
-        <span>IDE · RISET · PENGAJARAN</span>
-        {onTerminal ? <button type="button" onClick={onTerminal}>Terminal <ArrowRight aria-hidden="true" /></button> : <span className={styles.broadcastBars} aria-hidden="true"><i /><i /><i /><i /></span>}
-      </div>
-    </div>
+    <>
+      {mounted.map((name, index) => (
+        <Image
+          key={name}
+          src={studioPlates[name]}
+          alt=""
+          fill
+          sizes="(max-width: 999px) 100vw, 72vw"
+          priority={index === 0}
+          className={styles.studioPlate}
+          data-plate-name={name}
+          data-active={name === shown}
+          onLoad={() => setLoaded((list) => list.includes(name) ? list : [...list, name])}
+          draggable={false}
+        />
+      ))}
+    </>
   );
 }
 
@@ -447,15 +243,16 @@ function LiveDeskClock({ locale, reducedMotion, timeZone }: { locale: "id" | "en
 const panelLabels: Record<ChannelId, string> = {
   cyber: "SIBER",
   software: "KODE",
-  network: "NET",
-  crypto: "HASH",
+  network: "IOT",
+  crypto: "KRIPTO",
   research: "RISET",
-  insights: "ARTIKEL",
+  insights: "TULISAN",
   terminal: "TERMINAL",
 };
 
 type Props = {
   locale: "id" | "en";
+  themes?: HomeThemes;
   visible: {
     about?: boolean;
     education: boolean;
@@ -615,12 +412,16 @@ const content = {
   },
 };
 
-export function CyberLandingHero({ locale, visible }: Props) {
-  const desktopTheme = useSyncExternalStore(subscribeDesktopTheme, readDesktopTheme, () => "window" as const);
+export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES }: Props) {
+  const readTheme = useCallback(() => readDesktopTheme(themes), [themes]);
+  const desktopTheme = useSyncExternalStore(subscribeDesktopTheme, readTheme, () => themes.default);
+  // With a single theme left on there is nothing to switch to, so the button goes away.
+  const otherTheme = themes.enabled.find((theme) => theme !== desktopTheme);
   const outdoorWeather = useWindowWeather();
   const atmosphere = useStudioAtmosphere(outdoorWeather);
   const nightMode = atmosphere.phase === "night";
   const classicWeather = { ...outdoorWeather, scene: atmosphere.scene, isNight: nightMode, intensity: atmosphere.weatherMode === "auto" ? outdoorWeather.intensity : atmosphere.scene === "storm" ? "heavy" as const : atmosphere.scene === "rain" ? "moderate" as const : atmosphere.scene === "drizzle" ? "light" as const : "none" as const };
+  const studioPlate = plateForPhase(atmosphere.phase);
   const studioPhoto = nightMode ? "/images/home/cyber-lab-night-lit-inset.webp" : "/images/home/cyber-lab-day-lit-inset.webp";
   const copy = content[locale];
   const publicPaths = publicMenuPaths.filter((path) => {
@@ -651,8 +452,17 @@ export function CyberLandingHero({ locale, visible }: Props) {
   const [reducedMotion, setReducedMotion] = useState(false);
   const [leadChars, setLeadChars] = useState(0);
   const [terminalOpen, setTerminalOpen] = useState(false);
+  const [inView, setInView] = useState(true);
+  // One scheduler for every animated layer of the classic studio (CRT first;
+  // later stages register their own stages on the same clock).
+  const [clock] = useState(() => new FrameClock({ cadence: { high: 1, medium: 1, low: 2 } }));
+  const studioCopyLocale = studioCopy[locale];
+  const [terminal] = useState(() => new StudioTerminal(studioCopyLocale));
+  const channelSourceRef = useRef<ChannelSource>("auto");
+  const previousChannelRef = useRef<ChannelId | null>(null);
   const [powerOn, setPowerOn] = useState(true);
-  const [lampOn, setLampOn] = useState(true);
+  const deskSettings = useDeskSettings();
+  const lampOn = deskSettings.lampOn;
   const [screenTone, setScreenTone] = useState<"green" | "amber">("green");
   const artworkRef = useRef<HTMLDivElement>(null);
   const cameraHeadRef = useRef<HTMLSpanElement>(null);
@@ -662,6 +472,59 @@ export function CyberLandingHero({ locale, visible }: Props) {
   const cameraTargetRef = useRef({ pan: 0, tilt: 0, shiftX: 0, shiftY: 0 });
   const active = availableChannels[activeIndex % availableChannels.length];
   const terminalChannel = active.id === "terminal";
+  const sectionRef = useRef<HTMLElement>(null);
+  const classicActive = desktopTheme === "classic";
+  // Quality "Off" stops the decorative animation like the Pause button does.
+  const animationStopped = scenePaused || deskSettings.quality === "off";
+  const clockRunning = classicActive && !animationStopped && !reducedMotion && inView;
+  const crtMeta = useMemo(() => ({
+    id: active.id,
+    title: active.title,
+    number: String(activeIndex + 1).padStart(2, "0"),
+    lab: studioCopyLocale.ui.lab,
+    onAir: studioCopyLocale.ui.onAir,
+    caption: studioCopyLocale.ui.caption,
+  }), [active.id, active.title, activeIndex, studioCopyLocale]);
+  const terminalChannels = useMemo(() => availableChannels.map(({ id, title }) => ({ id, title })), [availableChannels]);
+  const publicPathKey = publicPaths.join(",");
+
+  useEffect(() => {
+    terminal.configure(studioCopyLocale, publicPathKey.split(","), terminalChannels);
+  }, [terminal, studioCopyLocale, publicPathKey, terminalChannels]);
+
+  // The CRT follows the selected card; every change is published once.
+  useEffect(() => {
+    terminal.setChannel(active.id, clock.isRunning);
+    const previous = previousChannelRef.current;
+    previousChannelRef.current = active.id;
+    if (previous === active.id) return;
+    emitStudioEvent("channel-change", { id: active.id, index: activeIndex, previous, source: previous === null ? "auto" : channelSourceRef.current });
+    channelSourceRef.current = "auto";
+  }, [terminal, clock, active.id, activeIndex]);
+
+  useEffect(() => {
+    const root = sectionRef.current;
+    if (!classicActive || !root) return;
+    let intersecting = true;
+    const sync = () => setInView(intersecting && !document.hidden);
+    const observer = new IntersectionObserver(([entry]) => { intersecting = entry.isIntersecting; sync(); }, { threshold: 0.01 });
+    observer.observe(root);
+    document.addEventListener("visibilitychange", sync);
+    return () => { observer.disconnect(); document.removeEventListener("visibilitychange", sync); };
+  }, [classicActive]);
+
+  useEffect(() => { clock.setRunning(clockRunning); }, [clock, clockRunning]);
+  useEffect(() => { if (deskSettings.quality !== "off") clock.setQuality(deskSettings.quality); }, [clock, deskSettings.quality]);
+  // The simulated network (ambient packets on the studio bus) runs on the same clock.
+  useEffect(() => startStudioNet(clock), [clock]);
+  useEffect(() => setNetActivity(deskSettings.netActivity), [deskSettings.netActivity]);
+  useEffect(() => {
+    const root = sectionRef.current;
+    const show = () => { if (root) root.dataset.renderTier = clock.tier; };
+    show();
+    return clock.onTier(show);
+  }, [clock, classicActive]);
+  useEffect(() => () => clock.dispose(), [clock]);
 
   useEffect(() => {
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -693,13 +556,14 @@ export function CyberLandingHero({ locale, visible }: Props) {
   }, [copy.lead, reducedMotion]);
 
   useEffect(() => {
-    if (paused || scenePaused || terminalOpen || reducedMotion || availableChannels.length < 2) return;
+    if (paused || animationStopped || terminalOpen || reducedMotion || !powerOn || availableChannels.length < 2) return;
+    // Long enough for each channel's demo session to show a few commands.
     const timer = window.setInterval(() => {
-      setTerminalOpen(false);
+      channelSourceRef.current = "auto";
       setActiveIndex((index) => (index + 1) % availableChannels.length);
-    }, 8500);
+    }, 12000);
     return () => window.clearInterval(timer);
-  }, [availableChannels.length, paused, scenePaused, reducedMotion, terminalOpen]);
+  }, [availableChannels.length, paused, animationStopped, reducedMotion, terminalOpen, powerOn]);
 
   useEffect(() => {
     if (!paused || terminalOpen) return;
@@ -708,7 +572,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
   }, [paused, terminalOpen]);
 
   useEffect(() => {
-    if (desktopTheme !== "classic") return;
+    if (!LEGACY_PLATE_PROPS || desktopTheme !== "classic") return;
     const globe = globeSpinRef.current;
     if (!globe) return;
     const context = globe.getContext("2d");
@@ -825,7 +689,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
   };
 
   const trackCamera = (event: ReactPointerEvent<HTMLElement>) => {
-    if (reducedMotion || scenePaused || event.pointerType !== "mouse") return;
+    if (!LEGACY_PLATE_PROPS || reducedMotion || scenePaused || event.pointerType !== "mouse") return;
     const rect = artworkRef.current?.getBoundingClientRect();
     if (!rect) return;
     const x = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
@@ -840,39 +704,43 @@ export function CyberLandingHero({ locale, visible }: Props) {
   };
 
   const resetCamera = () => {
+    if (!LEGACY_PLATE_PROPS) return;
     cameraTargetRef.current = { pan: 0, tilt: 0, shiftX: 0, shiftY: 0 };
     updateCamera();
   };
 
-  const change = (direction: number) => {
+  const change = (direction: number, source: ChannelSource = "casing") => {
     setPaused(true);
-    const nextIndex = (activeIndex + direction + availableChannels.length) % availableChannels.length;
-    setActiveIndex(nextIndex);
-    setTerminalOpen(availableChannels[nextIndex].id === "terminal");
+    channelSourceRef.current = source;
+    setActiveIndex((activeIndex + direction + availableChannels.length) % availableChannels.length);
   };
 
-  const selectChannel = (index: number) => {
+  const selectChannel = (index: number, source: ChannelSource = "card") => {
     setPaused(true);
-    setTerminalOpen(availableChannels[index].id === "terminal");
+    // Choosing the interactive channel from its card opens the large terminal.
+    if (source === "card" && availableChannels[index].id === "terminal") setTerminalOpen(true);
     if (index === activeIndex) return;
+    channelSourceRef.current = source;
     setActiveIndex(index);
   };
 
-  const navigateChannel = (id: ChannelId) => {
+  const navigateChannel = (id: ChannelId, source: ChannelSource = "settings") => {
     const index = availableChannels.findIndex((channel) => channel.id === id);
-    if (index >= 0) selectChannel(index);
+    if (index >= 0) selectChannel(index, source);
   };
 
   return (
     <>
-      {desktopTheme === "window" ? <WindowStudio locale={locale} weather={outdoorWeather} onSwitchTheme={() => saveDesktopTheme("classic")} /> : <>
+      {desktopTheme === "window" ? <WindowStudio locale={locale} weather={outdoorWeather} onSwitchTheme={otherTheme ? () => saveDesktopTheme(otherTheme) : undefined} /> : <>
+    <StudioClockContext.Provider value={clock}>
     <section
+      ref={sectionRef}
       className={styles.hero}
       data-studio-theme="classic"
       data-phase={atmosphere.phase}
       data-weather={atmosphere.scene}
       data-preview={atmosphere.preview}
-      data-running={!scenePaused && !reducedMotion}
+      data-running={!animationStopped && !reducedMotion}
       data-channel={active.id}
       data-night={nightMode}
       data-lamp={lampOn ? "on" : "off"}
@@ -903,13 +771,23 @@ export function CyberLandingHero({ locale, visible }: Props) {
         </div>
       </div>
 
-      <div ref={artworkRef} className={styles.artwork} style={{ "--studio-photo": `url("${studioPhoto}")` } as CSSProperties} onContextMenu={(event) => event.preventDefault()} onDragStart={(event) => event.preventDefault()}>
+      <div ref={artworkRef} className={styles.artwork} data-plate={studioPlate} style={{ "--studio-photo": `url("${studioPhoto}")` } as CSSProperties} onContextMenu={(event) => event.preventDefault()} onDragStart={(event) => event.preventDefault()}>
         <div
           role="img"
-          aria-label={locale === "id" ? "Studio keamanan siber dengan komputer retro, peta jaringan, router, kamera, lampu, dan jam" : "Cybersecurity studio with retro computer, network map, router, camera, lamp, and clock"}
+          aria-label={locale === "id" ? "Studio riset dengan komputer CRT, peta jaringan dunia, rak dengan lampu, jendela berpemandangan Bandar Lampung, buku, dan lampu meja" : "Research studio with a CRT computer, world network map, lit shelves, a window overlooking Bandar Lampung, books, and a desk lamp"}
           className={styles.artImage}
-          style={{ backgroundImage: `url(${studioPhoto})` }}
-        />
+        >
+          <StudioPlates plate={studioPlate} />
+        </div>
+        <span className={styles.clockContact} aria-hidden="true" />
+        <LiveDeskClock locale={locale} reducedMotion={reducedMotion} timeZone={outdoorWeather.timeZone} />
+        <StudioDesk clock={clock} plates={artworkRef} plate={studioPlate} settings={deskSettings} powerOn={powerOn} amber={screenTone === "amber"} reducedMotion={reducedMotion} labels={studioCopyLocale.desk} net={studioCopyLocale.net} mascots={studioCopyLocale.mascots} locale={locale} />
+        <StudioMascots clock={clock} plates={artworkRef} plate={studioPlate} settings={deskSettings} powerOn={powerOn} amber={screenTone === "amber"} reducedMotion={reducedMotion} copy={studioCopyLocale.mascots} />
+        <StudioShelf clock={clock} plates={artworkRef} plate={studioPlate} amber={{ on: deskSettings.amberOn, level: deskSettings.amberLevel, mode: deskSettings.amberMode }} cloud={{ on: deskSettings.cloudOn, level: deskSettings.cloudLevel, mode: deskSettings.cloudMode }} speed={deskSettings.shelfSpeed} reducedMotion={reducedMotion} copy={studioCopyLocale.net} />
+        <StudioMap clock={clock} plates={artworkRef} plate={studioPlate} motion={deskSettings.mapMotion && !reducedMotion} locale={locale} copy={studioCopyLocale.net} />
+        <StudioWindow clock={clock} plates={artworkRef} plate={studioPlate} scene={atmosphere.scene} intensity={classicWeather.intensity} cloudCover={atmosphere.weatherMode === "auto" ? outdoorWeather.weather?.cloudCover ?? null : null} windSpeed={atmosphere.weatherMode === "auto" ? outdoorWeather.weather?.windSpeed ?? null : null} reducedMotion={reducedMotion} />
+        <WeatherWindow locale={locale} data={classicWeather} variant="card" />
+        {LEGACY_PLATE_PROPS && <>
         <span className={styles.artEdgeLeft} aria-hidden="true" />
         <span className={styles.artEdgeRight} aria-hidden="true" />
         <span className={styles.shelfOrbLight} aria-hidden="true" />
@@ -935,33 +813,39 @@ export function CyberLandingHero({ locale, visible }: Props) {
         <span className={styles.globeGlow} aria-hidden="true" />
         <canvas ref={globeSpinRef} className={styles.globeSpin} width={160} height={160} aria-hidden="true" />
         <div className={styles.keyboardRgb} aria-hidden="true"><span className={styles.keyboardKeys} /><span className={styles.keyboardBody} /></div>
-        <span className={styles.clockContact} aria-hidden="true" />
         <svg className={styles.dataCable} viewBox="0 0 1672 941" preserveAspectRatio="none" aria-hidden="true">
           <path className={styles.cableTrack} d={dataCablePath} pathLength="100" />
           <path className={styles.cablePulse} d={dataCablePath} pathLength="100" />
           <path className={styles.cablePulse} d={dataCablePath} pathLength="100" />
           <path className={styles.cablePulse} d={dataCablePath} pathLength="100" />
         </svg>
-        <LiveDeskClock locale={locale} reducedMotion={reducedMotion} timeZone={outdoorWeather.timeZone} />
         <F35DeskModel locale={locale} reducedMotion={reducedMotion || scenePaused} />
-        <div className={styles.screen} data-ui data-tone={screenTone} data-power={powerOn ? "on" : "off"}>
-          {powerOn && <ChannelBroadcast active={active} index={activeIndex} locale={locale} reducedMotion={reducedMotion || scenePaused} onTerminal={terminalChannel ? () => setTerminalOpen(true) : undefined} />}
-          {powerOn && terminalChannel && terminalOpen && <ConsoleSurface key={`desktop-${active.id}`} active={active} available={availableChannels} index={activeIndex} locale={locale} publicPaths={publicPaths} navigate={navigateChannel} onExit={() => setTerminalOpen(false)} />}
-          {powerOn && !reducedMotion && <ChannelBoot key={active.id} active={active} index={activeIndex} />}
+        </>}
+        <CrtScreen
+          clock={clock}
+          terminal={terminal}
+          meta={crtMeta}
+          powerOn={powerOn}
+          tone={screenTone}
+          night={studioPlate === "night" || studioPlate === "dusk"}
+          ambient={plateAmbient[studioPlate]}
+          reducedMotion={reducedMotion}
+          label={powerOn ? studioCopyLocale.ui.openScreen.replace("{title}", active.title).replace("{number}", crtMeta.number) : studioCopyLocale.ui.screenOff}
+          onOpen={() => { if (powerOn) setTerminalOpen(true); }}
+        />
+        <button type="button" className={styles.powerButton} aria-pressed={powerOn} aria-label={powerOn ? studioCopyLocale.ui.powerOff : studioCopyLocale.ui.powerOn} title={studioCopyLocale.ui.powerTitle} onClick={() => { setPowerOn((on) => !on); setTerminalOpen(false); }} />
+        <button type="button" className={styles.indicatorButton} aria-pressed={screenTone === "amber"} aria-label={studioCopyLocale.ui.tone} title={studioCopyLocale.ui.toneTitle} onClick={() => setScreenTone((tone) => tone === "green" ? "amber" : "green")} />
+        <div className={styles.dialAssembly} data-studio-channels role="group" aria-label={copy.changeChannel}>
+          <button type="button" onClick={() => change(-1)} aria-label={copy.previous} title={copy.previous} disabled={availableChannels.length < 2 || !powerOn}><ChevronLeft aria-hidden="true" /></button>
+          <button type="button" onClick={() => change(1)} aria-label={copy.next} title={copy.next} disabled={availableChannels.length < 2 || !powerOn}><ChevronRight aria-hidden="true" /></button>
         </div>
-        <button type="button" className={styles.powerButton} aria-pressed={powerOn} aria-label={locale === "id" ? powerOn ? "Matikan komputer" : "Nyalakan komputer" : powerOn ? "Turn computer off" : "Turn computer on"} title={locale === "id" ? "Daya komputer" : "Computer power"} onClick={() => setPowerOn((on) => !on)} />
-        <button type="button" className={styles.indicatorButton} aria-pressed={screenTone === "amber"} aria-label={locale === "id" ? "Ganti warna layar hijau atau amber" : "Switch screen between green and amber"} title={locale === "id" ? "Warna layar: hijau / amber" : "Screen color: green / amber"} onClick={() => setScreenTone((tone) => tone === "green" ? "amber" : "green")} />
-        <div className={styles.dialAssembly} role="group" aria-label={copy.changeChannel}>
-          <button type="button" onClick={() => change(-1)} aria-label={copy.previous} title={copy.previous} disabled={availableChannels.length < 2}><ChevronLeft aria-hidden="true" /></button>
-          <button type="button" onClick={() => change(1)} aria-label={copy.next} title={copy.next} disabled={availableChannels.length < 2}><ChevronRight aria-hidden="true" /></button>
-        </div>
-        <div className={styles.panelMenu} role="group" aria-label={copy.channelPrompt}>
+        <div className={styles.panelMenu} data-studio-channels role="group" aria-label={copy.channelPrompt}>
           {availableChannels.map((channel, index) => (
             <button
               key={`panel-${channel.id}`}
               type="button"
               className={activeIndex === index ? styles.panelMenuActive : undefined}
-              onClick={() => selectChannel(index)}
+              onClick={() => selectChannel(index, "casing")}
               aria-label={`${channel.title} · ${String(index + 1).padStart(2, "0")}`}
               aria-pressed={activeIndex === index}
               title={channel.title}
@@ -972,34 +856,40 @@ export function CyberLandingHero({ locale, visible }: Props) {
         </div>
       </div>
 
-      <ReedRichardsModel locale={locale} reducedMotion={reducedMotion || scenePaused} anchor={artworkRef} />
       <WeatherWindowStatus locale={locale} data={outdoorWeather} />
-      <ClassicStudioControls locale={locale} atmosphere={atmosphere} paused={scenePaused} onPause={() => setScenePaused(value => !value)} onTheme={() => saveDesktopTheme("window")} lampOn={lampOn} onLamp={setLampOn} powerOn={powerOn} onPower={setPowerOn} tone={screenTone} onTone={setScreenTone} channels={availableChannels} active={active.id} onChannel={id => navigateChannel(id as ChannelId)} />
+      <ClassicStudioControls locale={locale} atmosphere={atmosphere} paused={scenePaused} onPause={() => setScenePaused(value => !value)} onTheme={otherTheme ? () => saveDesktopTheme(otherTheme) : undefined} desk={deskSettings} deskCopy={studioCopyLocale.desk} netCopy={studioCopyLocale.net} mascotCopy={studioCopyLocale.mascots} panelCopy={studioCopyLocale.panel} powerOn={powerOn} onPower={setPowerOn} tone={screenTone} onTone={setScreenTone} channels={availableChannels} active={active.id} onChannel={id => navigateChannel(id as ChannelId, "settings")} />
 
-      {terminalChannel && !terminalOpen && (
+      {terminalChannel && powerOn && (
         <button type="button" className={styles.mobileTerminalLaunch} onClick={() => setTerminalOpen(true)}>
-          {locale === "id" ? "Buka terminal interaktif" : "Open interactive terminal"} <ArrowRight aria-hidden="true" />
+          {studioCopyLocale.ui.openTerminal} <ArrowRight aria-hidden="true" />
         </button>
       )}
-      {terminalChannel && terminalOpen && (
-        <section className={styles.mobileTerminal} aria-label={`${active.title} · demo terminal`}>
-          <ConsoleSurface key={`mobile-${active.id}`} active={active} available={availableChannels} index={activeIndex} locale={locale} publicPaths={publicPaths} navigate={navigateChannel} onExit={() => setTerminalOpen(false)} compact />
-        </section>
-      )}
+      <CrtTerminalDialog
+        open={terminalOpen}
+        onClose={() => setTerminalOpen(false)}
+        terminal={terminal}
+        clock={clock}
+        ui={studioCopyLocale.ui}
+        meta={crtMeta}
+        index={activeIndex}
+        count={availableChannels.length}
+        tone={screenTone}
+        onChannel={(index) => selectChannel(index, "terminal")}
+      />
 
       <div className={styles.channelSection} id="cyber-channels">
         <div className={styles.channelHeader}>
           <span><span className={styles.headerLine} />{copy.channelPrompt}</span>
           <div className={styles.channelTools}>
-            <button type="button" className={styles.lampSwitch} aria-label={locale === "id" ? "Lampu meja" : "Desk lamp"} aria-pressed={lampOn} title={locale === "id" ? lampOn ? "Matikan lampu meja" : "Nyalakan lampu meja" : lampOn ? "Turn desk lamp off" : "Turn desk lamp on"} onClick={() => setLampOn((on) => !on)}>
+            <button type="button" className={styles.lampSwitch} aria-label={locale === "id" ? "Lampu meja" : "Desk lamp"} aria-pressed={lampOn} title={locale === "id" ? lampOn ? "Matikan lampu meja" : "Nyalakan lampu meja" : lampOn ? "Turn desk lamp off" : "Turn desk lamp on"} onClick={() => setDeskSettings({ lampOn: !lampOn })}>
               <LampDesk size={20} aria-hidden="true" />
             </button>
             <div className={styles.pager}>
-              <button type="button" onClick={() => change(-1)} aria-label={copy.previous} disabled={availableChannels.length < 2}>
+              <button type="button" onClick={() => change(-1, "card")} aria-label={copy.previous} disabled={availableChannels.length < 2}>
                 <ChevronLeft size={18} aria-hidden="true" />
               </button>
               <span>{String(activeIndex + 1).padStart(2, "0")} / {String(availableChannels.length).padStart(2, "0")}</span>
-              <button type="button" onClick={() => change(1)} aria-label={copy.next} disabled={availableChannels.length < 2}>
+              <button type="button" onClick={() => change(1, "card")} aria-label={copy.next} disabled={availableChannels.length < 2}>
                 <ChevronRight size={18} aria-hidden="true" />
               </button>
             </div>
@@ -1034,6 +924,7 @@ export function CyberLandingHero({ locale, visible }: Props) {
         )}
       </div>
     </section>
+    </StudioClockContext.Provider>
       </>}
     </>
   );

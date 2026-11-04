@@ -780,6 +780,24 @@ export function getAccessibilityEnabled(token: string) {
   );
 }
 
+export type AdminPageThemes = {
+  home: { enabled: string[]; default: string };
+  about: { enabled: string[]; default: string };
+};
+
+// What the site does when nothing is saved: every theme on, home opens on
+// "window", About on "city". Mirrors the backend's DEFAULT_PAGE_THEMES.
+export const DEFAULT_ADMIN_PAGE_THEMES: AdminPageThemes = {
+  home: { enabled: ["classic", "window"], default: "window" },
+  about: { enabled: ["city", "ocean"], default: "city" },
+};
+
+export function getPageThemes(token: string) {
+  return adminGet<AdminPageThemes>(token, "/site-settings/page-themes").then(
+    (r) => r ?? DEFAULT_ADMIN_PAGE_THEMES,
+  );
+}
+
 /**
  * The About page's saved copy overrides, per language (empty = built-in text).
  * Read from the admin-only endpoint: unlike the public one it keeps draft projects.
