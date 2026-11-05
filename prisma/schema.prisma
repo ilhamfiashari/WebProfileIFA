@@ -724,6 +724,14 @@ model ScheduleActivity {
   // Hybrid sessions only: seats for students who choose Async. `quota` is then
   // the Sync Luring seat count. Null (with quota) means "not set yet".
   asyncQuota      Int?
+  // A one-off session the dosen recorded by hand ("Catat bimbingan manual")
+  // for a date with no suitable session: never recurring, quota 0, every
+  // student on it an extra seat, and never published — it must never be
+  // offered to anyone as an open slot (self-booking, public/student calendar,
+  // availability emails). Shown only to the booked students and the admin.
+  isManual        Boolean  @default(false)
+  // Optional note the dosen typed when recording a manual session.
+  manualNote      String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 

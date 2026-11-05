@@ -1611,8 +1611,9 @@ describe('ScheduleActivitiesService', () => {
       expect(prisma.scheduleActivity.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            published: true,
             category: 'Bimbingan',
+            // Published series, plus manual sessions (admin only).
+            OR: [{ published: true }, { isManual: true }],
           }),
         }),
       );
