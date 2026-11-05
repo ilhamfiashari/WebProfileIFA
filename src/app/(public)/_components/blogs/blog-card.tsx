@@ -57,9 +57,13 @@ export default function BlogCard({ blog }: BlogCardProps) {
             {blog.title}
           </h3>
 
-          <p className="text-sm text-muted-foreground line-clamp-3 grow leading-relaxed">
-            {blog.description}
-          </p>
+          {/* grow sits on a wrapper: on the clamped <p> itself, a card stretched by a
+              taller neighbour revealed a 4th/5th line under the ellipsis. */}
+          <div className="grow">
+            <p className="text-sm text-muted-foreground line-clamp-3 leading-relaxed">
+              {blog.description}
+            </p>
+          </div>
 
           <div className="flex items-center justify-between pt-2 border-t border-border mt-auto">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
