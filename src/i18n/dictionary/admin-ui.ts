@@ -1468,6 +1468,40 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "+{count} tambahan": "+{count} extra",
   "Sesi ini sudah berlalu: mahasiswa diberi waktu 24 jam untuk mengisi riwayat, terhitung sejak ditambahkan.":
     "This session has already taken place: the student gets 24 hours from being added to fill in the history.",
+  "Bimbingan manual dicatat untuk {count} mahasiswa. Sesi ini sudah berlalu: batas mengisi riwayat {until}.":
+    "Manual supervision recorded for {count} students. The session is already over: the history deadline is {until}.",
+  "Bimbingan manual dicatat untuk {count} mahasiswa. Batas mengisi riwayat: {until}.":
+    "Manual supervision recorded for {count} students. History deadline: {until}.",
+  "{names} belum punya email, jadi pemberitahuan tidak terkirim.":
+    "{names} have no email on file, so no notification was sent.",
+  "Admin bisa menambahkan mahasiswa kapan saja: hari ini, tanggal yang sudah lewat, atau yang akan datang, bahkan tanpa sesi atau kuota. Pilih sesi yang ada, atau catat bimbingan manual. Mahasiswa mendapat kursi tambahan di luar kuota.":
+    "You can add students at any time: today, a past date or an upcoming one, even without a session or quota. Pick an existing session or record a manual supervision. Students get an extra seat outside the quota.",
+  "Tidak ada sesi pada tanggal ini. Kamu tetap bisa mencatat bimbingan manual.":
+    "No session on this date. You can still record a manual supervision.",
+  Manual: "Manual",
+  "Bimbingan manual": "Manual supervision",
+  "Catat bimbingan manual": "Record a manual supervision",
+  "Jam, mode, dan lokasi kamu tentukan sendiri. Tidak memakai kuota dan tidak muncul sebagai slot bagi mahasiswa lain.":
+    "You set the time, mode and location. It uses no quota and never appears as a slot for other students.",
+  "Bimbingan manual · {date}": "Manual supervision · {date}",
+  "Jam mulai": "Start time",
+  "Jam selesai": "End time",
+  "Jam selesai harus setelah jam mulai.": "The end time must be after the start time.",
+  "Lokasi (opsional)": "Location (optional)",
+  "Contoh: Ruang Dosen IF / Zoom": "E.g. IF lecturer room / Zoom",
+  "Contoh: konsultasi di luar jadwal": "E.g. consultation outside the schedule",
+  "Mode untuk mahasiswa yang dipilih": "Mode for the selected students",
+  "Pilih mahasiswa (bisa lebih dari satu)": "Choose students (more than one allowed)",
+  "Sudah ada sesi hari itu": "Already has a session that day",
+  "{count} mahasiswa dipilih: {names}": "{count} students selected: {names}",
+  "Sebagian mahasiswa belum punya email terdaftar, jadi pemberitahuan untuk mereka tidak bisa dikirim.":
+    "Some students have no email on file, so they can't be notified.",
+  "Gagal mencatat bimbingan manual.": "Couldn't record the manual supervision.",
+  "Mahasiswa akan menerima email pemberitahuan.": "The students will be notified by email.",
+  "Mahasiswa punya waktu 24 jam sejak ditambahkan untuk mengisi riwayat bimbingan. Jika belum diisi, sesi ini dibatalkan dan dianggap tidak ada bimbingan.":
+    "Students have 24 hours from being added to fill in the history. If it isn't filled in, the session is cancelled and counts as no supervision.",
+  "Mahasiswa mengisi riwayat bimbingan setelah sesi berlangsung, paling lambat 24 jam setelah sesi selesai. Jika belum diisi, sesi ini dibatalkan dan dianggap tidak ada bimbingan.":
+    "Students fill in the history after the session, at the latest 24 hours after it ends. If it isn't filled in, the session is cancelled and counts as no supervision.",
 };
 
 // English source sentence -> Indonesian.

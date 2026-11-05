@@ -122,13 +122,18 @@ export default async function RiwayatBimbinganPage() {
   // the form offers.)
   const lateWindowOpen = (booking: (typeof bookings)[number]) =>
     Boolean(booking.lateFillUntil && new Date(booking.lateFillUntil).getTime() > now);
+  // A seat the dosen added for a session still to come is filled after the
+  // session: it stays on offer until its deadline (24h after the session ends),
+  // also once its date has passed.
+  const dosenWindowOpen = (booking: (typeof bookings)[number]) =>
+    Boolean(booking.fillUntil && new Date(booking.fillUntil).getTime() > now);
   const availableBookings = bookings
     .filter(
       (booking) =>
         !usedDates.has(booking.date) &&
         (booking.lateFillUntil
           ? lateWindowOpen(booking)
-          : !booking.noShowAt && booking.date >= todayKey),
+          : !booking.noShowAt && (booking.date >= todayKey || dosenWindowOpen(booking))),
     )
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((booking) => ({

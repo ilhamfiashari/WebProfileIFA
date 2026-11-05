@@ -172,4 +172,17 @@ export const MESSAGES: Record<string, string> = {
     "Your supervisor has opened this entry for direct editing, so just edit it; no revision request is needed.",
   "Tanggal akhir harus setelah tanggal awal.": "The end date must be after the start date.",
   "Rentang tanggal maksimal {days} hari.": "The date range can be at most {days} days.",
+  "Sesi bimbingan manual tidak bisa dipesan; dosen menambahkan mahasiswanya langsung.":
+    "A manual supervision session can't be booked; the supervisor adds its students directly.",
+  "Sesi bimbingan manual tidak bisa diubah dari halaman Jadwal.":
+    "A manual supervision session can't be edited from the Schedule page.",
+  "Pilih minimal satu mahasiswa.": "Choose at least one student.",
+  "Mahasiswa dengan NIM {nim} tidak ditemukan.": "No student with ID {nim} was found.",
+  "Bimbingan {name} sudah selesai, jadi tidak bisa ditambahkan ke jadwal.":
+    "{name}'s supervision is finished, so they can't be added to the schedule.",
+  "{name} sudah terdaftar pada sesi bimbingan tanggal ini.":
+    "{name} is already on a supervision session on this date.",
+  "Jam mulai tidak valid (format HH:MM).": "Invalid start time (format HH:MM).",
+  "Jam selesai tidak valid (format HH:MM).": "Invalid end time (format HH:MM).",
+  "Maksimal {count} mahasiswa per sesi manual.": "At most {count} students per manual session.",
 };

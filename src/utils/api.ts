@@ -599,6 +599,10 @@ export type MyBooking = {
   cancelledReason?: string | null;
   /** End of the dosen's one-time 24h late-fill for this auto-cancelled booking, if granted. */
   lateFillUntil?: string | null;
+  /** True for a one-off session the dosen recorded by hand ("Bimbingan manual"). */
+  isManual?: boolean;
+  /** Seats the dosen added by hand: the riwayat can be filled until then (24h after the session ends, or after the add for a session that had already ended). */
+  fillUntil?: string | null;
   /** 0 when the booking holds no seat (cancelled, no-show, dosen-added): show "-". */
   order: number;
   /** Quota of this booking's own mode (Sync Luring quota for hybrid luring seats). */

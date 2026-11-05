@@ -101,6 +101,11 @@ export function LateFillCard({
                 {booking.title} · {booking.startTime}-{booking.endTime}
                 {booking.location ? ` · ${booking.location}` : ""}
               </p>
+              {booking.manual && (
+                <p className="mt-1 text-xs font-medium text-blue-light-600 dark:text-blue-light-400">
+                  {t("Bimbingan manual")}
+                </p>
+              )}
               {booking.addedByDosenAt && !booking.noShowAt && (
                 <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                   {t(
