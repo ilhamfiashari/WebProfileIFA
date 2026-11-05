@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { getCourses } from "@/utils/api";
+import { MaterialUnavailableDialog } from "../../_components/common/material-unavailable-dialog";
 import PageContainer from "../../_components/common/page-container";
 import CoursesList from "../../_components/courses/courses-list";
 import { pagesConfig } from "../../_config/pages";
@@ -24,6 +25,8 @@ export default async function CoursesPage() {
 
   return (
     <PageContainer title={pagesConfig.courses.title} description={pagesConfig.courses.description}>
+      {/* Where a material file route sends a visitor it can't send back to the page they came from. */}
+      <MaterialUnavailableDialog />
       <div className="teaching-history-page">
         <CoursesList courses={orderedCourses} />
       </div>

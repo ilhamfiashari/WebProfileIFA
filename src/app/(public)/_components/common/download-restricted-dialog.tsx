@@ -7,6 +7,7 @@ import { useT } from "@/i18n/client";
 import { cn } from "../../_lib/utils";
 import { buttonVariants } from "../ui/button";
 import { Icons } from "./icons";
+import { onMaterialUnavailable, useReturnFocus } from "./material-unavailable-event";
 
 const PARAM = "download";
 const VALUE = "restricted";
@@ -14,7 +15,8 @@ const VALUE = "restricted";
 /**
  * Opens when the page is loaded with ?download=restricted — the download
  * routes redirect here instead of answering with a bare text 403. The flag is
- * stripped from the URL on mount so a reload doesn't reopen the dialog.
+ * stripped from the URL on mount so a reload doesn't reopen the dialog. Also
+ * opened by a MaterialFileLink click on a restricted account.
  */
 export function DownloadRestrictedDialog({
   loginHref,
@@ -25,14 +27,21 @@ export function DownloadRestrictedDialog({
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const { remember, onCloseAutoFocus } = useReturnFocus();
 
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (url.searchParams.get(PARAM) !== VALUE) return;
-    url.searchParams.delete(PARAM);
-    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
-    setOpen(true);
-  }, []);
+    if (url.searchParams.get(PARAM) === VALUE) {
+      url.searchParams.delete(PARAM);
+      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+      setOpen(true);
+    }
+    return onMaterialUnavailable((reason) => {
+      if (reason !== VALUE) return;
+      remember();
+      setOpen(true);
+    });
+  }, [remember]);
 
   const domains = [
     { domain: "@if.itera.ac.id", label: t("Akun dosen/staf Program Studi Informatika ITERA") },
@@ -43,7 +52,10 @@ export function DownloadRestrictedDialog({
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto rounded-2xl border bg-background p-6 shadow-xl duration-200 data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:p-8">
+        <Dialog.Content
+          onCloseAutoFocus={onCloseAutoFocus}
+          className="fixed left-1/2 top-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto rounded-2xl border bg-background p-6 shadow-xl duration-200 data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:p-8"
+        >
           <div className="flex items-start gap-4 pr-8">
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
               <Icons.lock className="h-6 w-6" />

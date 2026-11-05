@@ -1,6 +1,11 @@
 import { getT } from "@/i18n/server";
-import { downloadRestrictedResponse } from "@/lib/download-restricted";
 import { getManagedSoftwareSecurityMeetings } from "@/lib/managed-software-security";
+import {
+  isMaterialCheck,
+  materialCheckOk,
+  materialRestrictedResponse,
+  materialUnavailableResponse,
+} from "@/lib/material-unavailable";
 import { getPublicOrigin } from "@/lib/sameOrigin";
 import { buildSoftwareSecurityMeetingHtml } from "@/lib/software-security-html";
 import { canDownloadMaterials, getCurrentUser } from "@/lib/userSession";
@@ -22,7 +27,7 @@ export async function GET(request: NextRequest, { params }: DownloadRouteContext
     return Response.redirect(loginUrl, 307);
   }
   if (!(await canDownloadMaterials(user))) {
-    return downloadRestrictedResponse(
+    return materialRestrictedResponse(
       request,
       t("Materi hanya dapat diunduh dengan akun @if.itera.ac.id atau @student.itera.ac.id."),
       `/courses/keamanan-dalam-perangkat-lunak/pertemuan/${(await params).meeting}`,
@@ -34,8 +39,15 @@ export async function GET(request: NextRequest, { params }: DownloadRouteContext
   const meeting = meetings.find((item) => item.number === Number(meetingParam));
 
   if (!meeting) {
-    return new Response(t("Materi tidak ditemukan."), { status: 404 });
+    return materialUnavailableResponse(
+      request,
+      "notfound",
+      404,
+      t("Materi tidak ditemukan."),
+      "/courses/keamanan-dalam-perangkat-lunak",
+    );
   }
+  if (isMaterialCheck(request)) return materialCheckOk(true);
 
   const meetingNumber = String(meeting.number).padStart(2, "0");
 

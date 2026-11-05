@@ -1,5 +1,10 @@
 import { getCourseMaterialReleaseInfo } from "@/lib/courseMaterialAccess";
-import { downloadRestrictedResponse } from "@/lib/download-restricted";
+import {
+  isMaterialCheck,
+  materialCheckOk,
+  materialRestrictedResponse,
+  materialUnavailableResponse,
+} from "@/lib/material-unavailable";
 import { getPublicOrigin } from "@/lib/sameOrigin";
 import { serviceFetch } from "@/lib/serviceFetch";
 import { canBypassReleaseGate, canDownloadMaterials, getCurrentUser } from "@/lib/userSession";
@@ -22,7 +27,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
     return Response.redirect(loginUrl, 307);
   }
   if (!(await canDownloadMaterials(user))) {
-    return downloadRestrictedResponse(
+    return materialRestrictedResponse(
       request,
       "Materi hanya dapat diunduh dengan akun @if.itera.ac.id atau @student.itera.ac.id.",
       undefined,
@@ -30,6 +35,8 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
   }
 
   const { materialId, fileId } = await params;
+  const notFound = () =>
+    materialUnavailableResponse(request, "notfound", 404, "Materi tidak ditemukan.");
 
   // This route is addressable with nothing but a material id, so the release
   // schedule (and, if set, the access-code grant) has to be checked here too
@@ -38,15 +45,17 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
   // material, the same for every file under it.
   if (!canBypassReleaseGate(user)) {
     const gate = await getCourseMaterialReleaseInfo(materialId, user.email);
-    if (!gate) return new Response("Materi tidak ditemukan.", { status: 404 });
-    if (!gate.published) return new Response("Materi tidak ditemukan.", { status: 404 });
+    if (!gate) return notFound();
+    if (!gate.published) return notFound();
     if (gate.releaseAt && new Date(gate.releaseAt) > new Date()) {
-      return new Response("Materi ini belum dirilis.", { status: 403 });
+      return materialUnavailableResponse(request, "unreleased", 403, "Materi ini belum dirilis.");
     }
     if (gate.requiresAccessCode && !gate.granted) {
-      return new Response(
+      return materialUnavailableResponse(
+        request,
+        "needs-code",
+        403,
         "Materi ini memerlukan kode akses. Masukkan kode akses terlebih dahulu.",
-        { status: 403 },
       );
     }
   }
@@ -63,28 +72,37 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
     );
   } catch (error) {
     console.error("Failed to reach backend for course material file:", error);
-    return new Response("Materi tidak dapat dimuat.", { status: 502 });
+    return materialUnavailableResponse(request, "unavailable", 502, "Materi tidak dapat dimuat.");
   }
 
-  if (!upstream.ok || !upstream.body) {
-    return new Response("Materi tidak ditemukan.", { status: 404 });
-  }
+  if (!upstream.ok || !upstream.body) return notFound();
 
   // Link entries: the backend answers with the target instead of a PDF stream.
   if ((upstream.headers.get("Content-Type") || "").includes("application/json")) {
     const data = (await upstream.json().catch(() => null)) as { externalUrl?: string } | null;
-    if (!data?.externalUrl) return new Response("Materi tidak ditemukan.", { status: 404 });
+    if (!data?.externalUrl) return notFound();
+    if (isMaterialCheck(request)) return materialCheckOk(false);
     return new Response(null, {
       status: 302,
       headers: { Location: data.externalUrl, "Cache-Control": "private, no-store" },
     });
   }
 
+  // The pre-flight check only needs to know the file is there: drop the
+  // stream rather than read a whole PDF just to throw it away. Not awaited —
+  // the cancel can stay pending (e.g. on a tee'd body) and needn't hold up
+  // the answer.
+  const disposition =
+    upstream.headers.get("Content-Disposition") || 'attachment; filename="materi.pdf"';
+  if (isMaterialCheck(request)) {
+    upstream.body.cancel().catch(() => {});
+    return materialCheckOk(/^\s*attachment/i.test(disposition));
+  }
+
   return new Response(upstream.body, {
     headers: {
       "Content-Type": upstream.headers.get("Content-Type") || "application/pdf",
-      "Content-Disposition":
-        upstream.headers.get("Content-Disposition") || 'attachment; filename="materi.pdf"',
+      "Content-Disposition": disposition,
       "Cache-Control": "private, no-store",
     },
   });

@@ -9,6 +9,8 @@ import { getCourseMaterials, getCourses } from "@/utils/api";
 import { ClientPageWrapper } from "../../../../../_components/common/client-page-wrapper";
 import { DownloadRestrictedDialog } from "../../../../../_components/common/download-restricted-dialog";
 import { Icons } from "../../../../../_components/common/icons";
+import { MaterialFileLink } from "../../../../../_components/common/material-file-link";
+import { MaterialUnavailableDialog } from "../../../../../_components/common/material-unavailable-dialog";
 import { buttonVariants } from "../../../../../_components/ui/button";
 import { cn } from "../../../../../_lib/utils";
 import { MaterialAccessGate } from "./MaterialAccessGate";
@@ -69,6 +71,7 @@ export default async function CourseMaterialPublicPage({
         loginHref={`/api/auth/google/login?redirect_to=${encodeURIComponent(currentPath)}`}
         email={user?.email}
       />
+      <MaterialUnavailableDialog backHref={`/courses/materials/${encodeURIComponent(courseId)}`} />
       <main className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
         <Link
           href={`/courses/materials/${encodeURIComponent(courseId)}`}
@@ -87,16 +90,13 @@ export default async function CourseMaterialPublicPage({
           {released && hasFiles && entitled && granted && (
             <div className="mt-6 flex flex-wrap gap-2">
               {downloadFiles.map((file) => (
-                <a
+                <MaterialFileLink
                   key={file.url}
                   href={file.url}
-                  target="_blank"
-                  rel="noreferrer"
                   className={cn(buttonVariants(), "gap-2 rounded-lg")}
                 >
-                  <Icons.externalLink className="h-4 w-4" />
                   {file.label}
-                </a>
+                </MaterialFileLink>
               ))}
             </div>
           )}

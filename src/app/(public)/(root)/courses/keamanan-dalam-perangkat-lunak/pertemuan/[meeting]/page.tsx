@@ -18,6 +18,8 @@ import { canBypassReleaseGate, canDownloadMaterials, getCurrentUser } from "@/li
 import { ClientPageWrapper } from "../../../../../_components/common/client-page-wrapper";
 import { DownloadRestrictedDialog } from "../../../../../_components/common/download-restricted-dialog";
 import { Icons } from "../../../../../_components/common/icons";
+import { MaterialFileLink } from "../../../../../_components/common/material-file-link";
+import { MaterialUnavailableDialog } from "../../../../../_components/common/material-unavailable-dialog";
 import { buttonVariants } from "../../../../../_components/ui/button";
 import { cn } from "../../../../../_lib/utils";
 
@@ -70,6 +72,7 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
   return (
     <ClientPageWrapper>
       <DownloadRestrictedDialog loginHref={loginHref} email={user?.email} />
+      <MaterialUnavailableDialog backHref="/courses/keamanan-dalam-perangkat-lunak" />
       <main className="teaching-history-page mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
         <nav aria-label={t("Breadcrumb")} className="mb-8">
           <ol className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
@@ -138,33 +141,27 @@ export default async function SoftwareSecurityMeetingPage({ params }: MeetingPag
                 </a>
               ) : released && meeting.files && meeting.files.length > 0 ? (
                 meeting.files.map((file, index, files) => (
-                  <a
+                  <MaterialFileLink
                     key={file.id}
                     href={`/courses/materials/file/${file.materialId}/${file.id}`}
-                    target="_blank"
-                    rel="noreferrer"
                     className={cn(
                       buttonVariants({ size: "lg", variant: "outline" }),
                       "gap-2 rounded-xl",
                     )}
                   >
-                    <Icons.externalLink className="h-4 w-4" />
                     {files.length > 1 ? t("Lihat Materi {n}", { n: index + 1 }) : t("Lihat Materi")}
-                  </a>
+                  </MaterialFileLink>
                 ))
               ) : slideAvailable ? (
-                <a
+                <MaterialFileLink
                   href={`/courses/keamanan-dalam-perangkat-lunak/pertemuan/${meeting.number}/slide`}
-                  target="_blank"
-                  rel="noreferrer"
                   className={cn(
                     buttonVariants({ size: "lg", variant: "outline" }),
                     "gap-2 rounded-xl",
                   )}
                 >
-                  <Icons.externalLink className="h-4 w-4" />
                   {t("Lihat Slide (PDF)")}
-                </a>
+                </MaterialFileLink>
               ) : (
                 <span
                   className={cn(

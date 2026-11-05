@@ -145,4 +145,40 @@ export const PUBLIC_EN: Record<string, string> = {
     "A professional Software Security course plan for 16 sessions.",
   "Pertemuan 1–13 mengikuti buku Khan, Kumar, & Khan (2023), Software Security: Concepts & Practices; Pertemuan 14–16 memperdalam praktik dengan OWASP Top 10:2025, OWASP ASVS 5.0.0, dan NIST SSDF 1.1.":
     "Sessions 1–13 follow the book by Khan, Kumar, & Khan (2023), Software Security: Concepts & Practices; Sessions 14–16 deepen the practice with OWASP Top 10:2025, OWASP ASVS 5.0.0, and NIST SSDF 1.1.",
+  // Material file popup (MaterialUnavailableDialog)
+  "Berkas materi ini mungkin sudah dipindahkan, ditarik, atau belum diterbitkan.":
+    "The file may have been moved, taken down, or not published yet.",
+  "Muat ulang halaman, lalu coba buka materinya sekali lagi.":
+    "Reload the page, then try opening the material once more.",
+  "Kembali ke daftar materi dan pilih pertemuan yang sama.":
+    "Go back to the list of materials and pick the same session.",
+  "Materi Belum Dibuka": "Material Not Open Yet",
+  "Materi ini sudah dijadwalkan, tetapi belum bisa diakses sekarang.":
+    "This material is scheduled, but it can't be opened yet.",
+  "Lihat tanggal rilisnya di halaman pertemuan.": "Check its release date on the session page.",
+  "Muat ulang halaman setelah jadwal rilis tiba, lalu coba lagi.":
+    "Reload the page once the release date has come, then try again.",
+  "Materi Perlu Kode Akses": "This Material Needs an Access Code",
+  "Materi ini dikunci dengan kode akses dari dosen atau asisten pengampu.":
+    "This material is locked with an access code from your lecturer or teaching assistant.",
+  "Muat ulang halaman, lalu tekan Masukkan Kode Akses.":
+    "Reload the page, then press Enter Access Code.",
+  "Belum punya kodenya? Tanyakan ke dosen atau asisten pengampu.":
+    "Don't have the code yet? Ask your lecturer or teaching assistant.",
+  "Materi Belum Bisa Dimuat": "The Material Couldn't Be Loaded",
+  "Server materi sedang tidak bisa dihubungi. Biasanya ini hanya berlangsung sebentar.":
+    "The materials server can't be reached right now. This usually doesn't last long.",
+  "Periksa koneksi internet kamu.": "Check your internet connection.",
+  "Tunggu sebentar, muat ulang halaman, lalu coba buka materinya lagi.":
+    "Wait a moment, reload the page, then try opening the material again.",
+  "Yang bisa kamu coba:": "What you can try:",
+  "Kalau masih belum bisa, kabari dosen lewat":
+    "If it still doesn't work, let the lecturer know through the",
+  "halaman Kontak": "Contact page",
+  "Kembali ke Daftar Materi": "Back to the Materials List",
+  Tutup: "Close",
+  "Materi ini belum dirilis.": "This material hasn't been released yet.",
+  "Materi ini memerlukan kode akses. Masukkan kode akses terlebih dahulu.":
+    "This material needs an access code. Enter the access code first.",
+  "Materi tidak dapat dimuat.": "The material couldn't be loaded.",
 };
