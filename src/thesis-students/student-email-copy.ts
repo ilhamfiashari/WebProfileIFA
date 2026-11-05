@@ -869,7 +869,11 @@ export const studentEmailCopy = {
             ...(p.bimbinganMode === null && p.location
               ? ([['Room', p.location]] as [string, string][])
               : []),
-            ['Deadline to fill in', `${until} WIB (24 hours from now)`],
+            [
+              'Deadline to fill in',
+              // A session still to come is filled in after it takes place.
+              `${until} WIB (${p.past ? '24 hours from now' : '24 hours after the session ends'})`,
+            ],
           ],
           closing: [
             "If the Supervision History isn't filled in by the deadline, this session is cancelled and counts as a session that didn't take place.",
@@ -895,7 +899,11 @@ export const studentEmailCopy = {
             ...(p.bimbinganMode === null && p.location
               ? ([['Ruangan', p.location]] as [string, string][])
               : []),
-            ['Batas pengisian', `${until} WIB (24 jam dari sekarang)`],
+            [
+              'Batas pengisian',
+              // Sesi yang belum berlangsung diisi riwayatnya setelah sesi.
+              `${until} WIB (${p.past ? '24 jam dari sekarang' : '24 jam setelah sesi selesai'})`,
+            ],
           ],
           closing: [
             'Jika riwayat bimbingan belum diisi sampai batas waktu itu, sesi ini dibatalkan dan dianggap tidak ada bimbingan.',

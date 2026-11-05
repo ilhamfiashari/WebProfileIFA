@@ -72,8 +72,39 @@ const MANUAL_SESSION_NOT_BOOKABLE =
   'Sesi bimbingan manual tidak bisa dipesan; dosen menambahkan mahasiswanya langsung.';
 const MANUAL_SESSION_TITLE = 'Bimbingan manual';
 
+/** How long a student the dosen added by hand has to fill the riwayat. */
+const DOSEN_ADDED_FILL_WINDOW_MS = 24 * HOUR_MS;
+
+/**
+ * Fill deadline of a seat the dosen added by hand. A session that had already
+ * ended when the student was added: 24h from the add (stored on the booking
+ * as its fill window, lateFillUntil). A session still to come: the student
+ * fills the riwayat after it, so the 24h count from the session's END —
+ * never from the add, or a booking added days ahead would be voided before
+ * the session even took place. Derived from the current session end, so a
+ * later change of the session time moves it too. Older rows that stored a
+ * longer extraFillUntil keep it: this never shortens a deadline.
+ */
+export function dosenAddedFillDeadline(
+  booking: {
+    lateFillGrantedAt: Date | null;
+    lateFillUntil: Date | null;
+    extraFillUntil: Date | null;
+  },
+  sessionEnd: Date,
+): Date {
+  if (booking.lateFillGrantedAt && booking.lateFillUntil) {
+    return booking.lateFillUntil;
+  }
+  const afterSession = sessionEnd.getTime() + DOSEN_ADDED_FILL_WINDOW_MS;
+  return new Date(
+    Math.max(afterSession, booking.extraFillUntil?.getTime() ?? 0),
+  );
+}
+
 /** The booking fields of a seat the dosen added by hand (outside the quota),
- * shared by addExtraBooking and createManualSession. */
+ * shared by addExtraBooking and createManualSession. `fillUntil` is only
+ * stored for an ended session; see dosenAddedFillDeadline. */
 function extraSeatFields(
   now: Date,
   fillUntil: Date,
@@ -82,7 +113,7 @@ function extraSeatFields(
 ) {
   return {
     addedByDosenAt: now,
-    extraFillUntil: fillUntil,
+    extraFillUntil: sessionEnded ? fillUntil : null,
     // The "fill your riwayat" nudge would only repeat the dosen's email.
     unfilledReminderSentAt: now,
     seatMode,
@@ -346,15 +377,23 @@ export class ScheduleActivitiesService {
       if (exception?.cancelled) continue; // admin already cancelled this occurrence
 
       const startTime = effectiveStartTime(activity, exception);
-      // A student the dosen added by hand gets a fixed window to fill the
-      // riwayat (24h from being added) instead of the usual cut-off before
-      // the session — otherwise a same-day add would be voided at once.
-      const deadline = booking.extraFillUntil
-        ? booking.extraFillUntil
-        : new Date(
-            occurrenceStartInstant(booking.date, startTime).getTime() -
-              NO_SHOW_DEADLINE_HOURS * HOUR_MS,
-          );
+      // A student the dosen added by hand is never voided before their
+      // session has ended: they fill the riwayat within 24h of the session
+      // end (or of the add, for a session that had already ended). Everyone
+      // else keeps the usual cut-off one hour before the session.
+      const deadline =
+        booking.addedByDosenAt || booking.extraFillUntil
+          ? dosenAddedFillDeadline(
+              booking,
+              sessionInstant(
+                booking.date,
+                exception?.endTime ?? activity.endTime,
+              ),
+            )
+          : new Date(
+              occurrenceStartInstant(booking.date, startTime).getTime() -
+                NO_SHOW_DEADLINE_HOURS * HOUR_MS,
+            );
       if (now < deadline) continue;
 
       const progress = await this.prisma.thesisProgress.findUnique({
@@ -1023,9 +1062,14 @@ export class ScheduleActivitiesService {
     }
 
     const now = new Date();
-    const fillUntil = new Date(now.getTime() + 24 * HOUR_MS);
     const endTime = exception?.endTime ?? activity.endTime;
-    const sessionEnded = now >= sessionInstant(day, endTime);
+    const sessionEnd = sessionInstant(day, endTime);
+    const sessionEnded = now >= sessionEnd;
+    // 24h from now for an ended session, otherwise 24h after it ends.
+    const fillUntil = new Date(
+      Math.max(now.getTime(), sessionEnd.getTime()) +
+        DOSEN_ADDED_FILL_WINDOW_MS,
+    );
     const existing = await this.prisma.scheduleBooking.findUnique({
       where: {
         scheduleActivityId_date_thesisStudentId: {
@@ -1171,8 +1215,13 @@ export class ScheduleActivitiesService {
     await this.assertNoLiveSessionOn(day, students);
 
     const now = new Date();
-    const fillUntil = new Date(now.getTime() + 24 * HOUR_MS);
-    const sessionEnded = now >= sessionInstant(day, dto.endTime);
+    const sessionEnd = sessionInstant(day, dto.endTime);
+    const sessionEnded = now >= sessionEnd;
+    // 24h from now for an ended session, otherwise 24h after it ends.
+    const fillUntil = new Date(
+      Math.max(now.getTime(), sessionEnd.getTime()) +
+        DOSEN_ADDED_FILL_WINDOW_MS,
+    );
     const hybrid = isHybrid(dto.bimbinganMode);
     const location = dto.location?.trim() || null;
     const activity = await this.prisma.scheduleActivity.create({
@@ -1921,6 +1970,19 @@ export class ScheduleActivitiesService {
           lateFillUntil: booking.lateFillUntil
             ? booking.lateFillUntil.toISOString()
             : null,
+          // A seat the dosen added by hand: the riwayat for this date can be
+          // filled until then (24h after the session ends, or after the add
+          // for a session that had already ended).
+          fillUntil:
+            booking.addedByDosenAt && !booking.noShowAt
+              ? dosenAddedFillDeadline(
+                  booking,
+                  sessionInstant(
+                    booking.date,
+                    exception?.endTime ?? activity.endTime,
+                  ),
+                ).toISOString()
+              : null,
           // Recorded by hand by the dosen: shown as "Manual".
           isManual: activity.isManual,
           bimbinganMode: activity.bimbinganMode,

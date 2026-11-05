@@ -28,6 +28,7 @@ describe('manual bimbingan sessions', () => {
     notifyAdminNewProgress: jest.fn().mockResolvedValue(undefined),
     notifyStudentBookingCancelled: jest.fn().mockResolvedValue(undefined),
     notifyStudentsScheduleAvailable: jest.fn().mockResolvedValue(undefined),
+    notifyStudentLateFillGranted: jest.fn().mockResolvedValue(undefined),
   };
 
   // "Now" is Thursday 5 Nov 2026 12:00 WIB. No session exists on any date.
@@ -176,22 +177,88 @@ describe('manual bimbingan sessions', () => {
     });
   });
 
-  it('on a future date is an ordinary extra seat (no fill-window grant)', async () => {
-    const result = await manual({
-      date: FUTURE,
-      startTime: '13:00',
-      endTime: '14:00',
+  describe('on a future date (session not yet taken place)', () => {
+    // Thursday 12 Nov 13:00-14:00 WIB: ends 07:00Z; deadline 24h later.
+    const END = new Date('2026-11-12T07:00:00.000Z');
+    const DEADLINE = new Date(END.getTime() + DAY_MS);
+    const addFuture = () =>
+      manual({ date: FUTURE, startTime: '13:00', endTime: '14:00' });
+    const at = (iso: Date | number) => jest.setSystemTime(new Date(iso));
+
+    it('stores no deadline from the add; it is 24h after the session ends', async () => {
+      const result = await addFuture();
+      expect(result.sessionEnded).toBe(false);
+      expect(result.fillUntil).toBe(DEADLINE.toISOString());
+      const booking = await prisma.scheduleBooking.findFirstOrThrow({
+        where: { scheduleActivityId: result.activityId },
+      });
+      expect(booking.lateFillGrantedAt).toBeNull();
+      expect(booking.lateFillUntil).toBeNull();
+      expect(booking.extraFillUntil).toBeNull();
+      expect(mailer.notifyStudentExtraBooking).toHaveBeenCalledWith(
+        expect.objectContaining({ past: false, until: DEADLINE }),
+      );
+      const [mine] = await schedule.listMyBookings(budi.email);
+      expect(mine.fillUntil).toBe(DEADLINE.toISOString());
     });
-    expect(result.sessionEnded).toBe(false);
-    const booking = await prisma.scheduleBooking.findFirstOrThrow({
-      where: { scheduleActivityId: result.activityId },
+
+    it('25h later it is not voided and the student can still fill it', async () => {
+      const { activityId } = await addFuture();
+      at(NOW.getTime() + 25 * 60 * 60 * 1000);
+      expect(await schedule.cancelOverdueNoShowBookings()).toBe(0);
+      const booking = await prisma.scheduleBooking.findFirstOrThrow({
+        where: { scheduleActivityId: activityId },
+      });
+      expect(booking.noShowAt).toBeNull();
+      // Even past the usual cut-off one hour before the session starts.
+      at(new Date('2026-11-12T05:30:00.000Z'));
+      expect(await schedule.cancelOverdueNoShowBookings()).toBe(0);
+      // The student fills it after the session, as in the normal flow.
+      at(END.getTime() + 2 * 60 * 60 * 1000);
+      const entry = await fill(budi, FUTURE);
+      expect(entry.lateFillUntil).toBeNull();
+      at(DEADLINE.getTime() + 60_000);
+      expect(await schedule.cancelOverdueNoShowBookings()).toBe(0);
     });
-    expect(booking.lateFillGrantedAt).toBeNull();
-    expect(booking.extraFillUntil?.getTime()).toBe(NOW.getTime() + DAY_MS);
-    expect((await fill(budi, FUTURE)).lateFillUntil).toBeNull();
-    expect(mailer.notifyStudentExtraBooking).toHaveBeenCalledWith(
-      expect.objectContaining({ past: false }),
-    );
+
+    it('once the session has ended, the normal no-show rule applies (24h after the end)', async () => {
+      const { activityId } = await addFuture();
+      at(DEADLINE.getTime() - 1);
+      expect(await schedule.cancelOverdueNoShowBookings()).toBe(0);
+      at(DEADLINE.getTime() + 1);
+      expect(await schedule.cancelOverdueNoShowBookings()).toBe(1);
+      const booking = await prisma.scheduleBooking.findFirstOrThrow({
+        where: { scheduleActivityId: activityId },
+      });
+      expect(booking.noShowAt).not.toBeNull();
+      await expect(fill(budi, FUTURE)).rejects.toThrow('otomatis dibatalkan');
+      // ...and the dosen's ordinary one-time late-fill can still reopen it.
+      await expect(students.grantLateFill(booking.id)).resolves.toBeTruthy();
+      await expect(fill(budi, FUTURE)).resolves.toBeTruthy();
+    });
+
+    it('follows a later change of the session time', async () => {
+      const { activityId } = await addFuture();
+      await prisma.scheduleException.create({
+        data: {
+          scheduleActivityId: activityId,
+          date: new Date(`${FUTURE}T00:00:00.000Z`),
+          endTime: '18:00',
+        },
+      });
+      at(DEADLINE.getTime() + 60_000); // past the old deadline
+      expect(await schedule.cancelOverdueNoShowBookings()).toBe(0);
+    });
+
+    it('an older row that stored a 24h-from-add deadline is not voided before its session', async () => {
+      const { activityId } = await addFuture();
+      await prisma.scheduleBooking.updateMany({
+        where: { scheduleActivityId: activityId },
+        data: { extraFillUntil: new Date(NOW.getTime() + DAY_MS) },
+      });
+      at(NOW.getTime() + 25 * 60 * 60 * 1000);
+      expect(await schedule.cancelOverdueNoShowBookings()).toBe(0);
+    });
   });
 
   it('adds several students at once, each emailed', async () => {

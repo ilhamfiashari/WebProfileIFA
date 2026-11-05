@@ -242,7 +242,7 @@ describe('adding a student to a session that has already ended', () => {
     });
   });
 
-  it('a session that is still to come keeps the ordinary extra-seat behaviour', async () => {
+  it('a session still to come (old "full quota" flow) is never voided before it happens', async () => {
     const result = await schedule.addExtraBooking(
       activityId,
       '2026-11-09',
@@ -253,6 +253,14 @@ describe('adding a student to a session that has already ended', () => {
       where: { id: result.bookingId },
     });
     expect(booking.lateFillGrantedAt).toBeNull();
+    // Monday 9 Nov 09:00-10:00 WIB ends 03:00Z: the deadline is 24h after
+    // that, never 24h after the add (which would void it before it happens).
+    expect(booking.extraFillUntil).toBeNull();
+    expect(result.fillUntil).toBe('2026-11-10T03:00:00.000Z');
+    jest.setSystemTime(new Date(NOW.getTime() + 25 * 60 * 60 * 1000));
+    expect(await schedule.cancelOverdueNoShowBookings()).toBe(0);
+    jest.setSystemTime(new Date('2026-11-09T01:30:00.000Z')); // < 1h before start
+    expect(await schedule.cancelOverdueNoShowBookings()).toBe(0);
     expect((await fill('2026-11-09')).lateFillUntil).toBeNull();
   });
 
