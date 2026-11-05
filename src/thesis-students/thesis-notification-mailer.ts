@@ -397,6 +397,8 @@ export class ThesisNotificationMailer {
     /** The booking's effective mode (see effectiveBookingMode). */
     bimbinganMode: string | null;
     until: Date;
+    /** The session had already ended: an attendance recorded afterwards. */
+    past?: boolean;
     locale?: string | null;
   }): Promise<void> {
     await this.sendStudentEmail(
@@ -405,6 +407,7 @@ export class ThesisNotificationMailer {
         category: 'bimbingan',
         pair: bilingual((locale) =>
           studentEmailCopy.extraBooking(locale, {
+            past: params.past,
             name: params.studentName,
             date: params.date,
             start: params.startTime,
@@ -481,6 +484,31 @@ export class ThesisNotificationMailer {
         ),
       },
       'late-fill notification',
+    );
+  }
+
+  /** The dosen reopened one riwayat entry for 24 hours ("Buka edit 24 jam"). */
+  async notifyStudentProgressReopened(params: {
+    to: string;
+    studentName: string;
+    date: string;
+    until: Date;
+    locale?: string | null;
+  }): Promise<void> {
+    await this.sendStudentEmail(
+      { to: params.to },
+      {
+        category: 'bimbingan',
+        pair: bilingual((locale) =>
+          studentEmailCopy.progressReopened(locale, {
+            name: params.studentName,
+            date: params.date,
+            until: params.until,
+            url: dashboardUrl('/dashboard-mahasiswa/riwayat'),
+          }),
+        ),
+      },
+      'progress-reopened notification',
     );
   }
 

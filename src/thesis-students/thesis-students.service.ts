@@ -62,6 +62,10 @@ import {
 } from './thesis-signature-storage';
 import { ThesisNotificationMailer } from './thesis-notification-mailer';
 import { stripEmphasis } from './student-email';
+import {
+  endOfWibDay,
+  sessionInstant,
+} from '../schedule-activities/session-time';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Notification-bell wording, per language (built server-side from the
@@ -135,6 +139,20 @@ const NOTIFICATION_COPY: Record<
 export const FINISHED_STATUS = 'Selesai';
 /** How long a dosen-granted late-fill lasts, counted from the grant. */
 export const LATE_FILL_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** How long a riwayat the dosen reopened ("Buka edit 24 jam") stays editable,
+ * counted from the moment the button is pressed. */
+export const REOPEN_EDIT_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** The dosen's "Buka edit 24 jam" window on a riwayat entry is running. */
+export function isReopenOpen(
+  progress: { reopenedUntil?: Date | null },
+  now = Date.now(),
+): boolean {
+  return (
+    progress.reopenedUntil instanceof Date &&
+    progress.reopenedUntil.getTime() > now
+  );
+}
 // "Perlu Follow-up" fires only when ALL three hold: no bimbingan recorded in
 // the last 2 months, fewer than 2 bimbingan sessions ever, and progress is
 // still at (or below) Bab I — matching what actually needs a lecturer's
@@ -592,9 +610,12 @@ export class ThesisStudentsService {
     const now = Date.now();
     return bookings.map((booking) => {
       const date = booking.date.toISOString().slice(0, 10);
+      // A student the dosen added to a session that had already ended carries
+      // a fill window on a booking that is still active (see
+      // ScheduleActivitiesService.addExtraBooking): it reads like a late-fill.
       const state = filledDates.has(date)
         ? 'filled'
-        : !booking.noShowAt
+        : !booking.noShowAt && !booking.lateFillGrantedAt
           ? 'scheduled'
           : !booking.lateFillGrantedAt
             ? 'no_show'
@@ -618,6 +639,130 @@ export class ThesisStudentsService {
         lateFillGrantedAt: booking.lateFillGrantedAt,
         lateFillUntil: booking.lateFillUntil,
         lateFillNote: booking.lateFillNote,
+        addedByDosenAt: booking.addedByDosenAt,
+      };
+    });
+  }
+
+  /**
+   * The dosen reopens one riwayat entry for editing ("Buka edit 24 jam"),
+   * typically because the student forgot the keterangan and the entry is
+   * already locked (reviewed, or its late-fill window lapsed). The window is
+   * press time + 24h, computed here and never taken from the request; every
+   * press sets a fresh one. Pending revision requests on the entry are
+   * withdrawn, since the student now edits it directly.
+   */
+  async reopenProgressEdit(progressId: string) {
+    const progress = await this.prisma.thesisProgress.findUnique({
+      where: { id: progressId },
+      include: { thesisStudent: true },
+    });
+    if (!progress) {
+      throw new NotFoundException('Riwayat bimbingan tidak ditemukan.');
+    }
+    const student = progress.thesisStudent;
+    if (student.status === FINISHED_STATUS) {
+      throw new BadRequestException(
+        'Bimbingan mahasiswa ini sudah selesai, jadi riwayatnya tidak bisa dibuka untuk diedit.',
+      );
+    }
+    if (progress.cancelledAt) {
+      throw new BadRequestException(
+        'Riwayat ini milik sesi yang dibatalkan dosen, jadi tidak bisa dibuka untuk diedit.',
+      );
+    }
+    const endsAt = await this.sessionEndFor(
+      progress.thesisStudentId,
+      progress.date,
+    );
+    if (Date.now() < endsAt.getTime()) {
+      throw new BadRequestException(
+        'Sesi bimbingan ini belum berakhir, jadi riwayatnya belum bisa dibuka ulang. Coba lagi setelah sesi selesai.',
+      );
+    }
+
+    const now = new Date();
+    const until = new Date(now.getTime() + REOPEN_EDIT_WINDOW_MS);
+    const [, withdrawn] = await this.prisma.$transaction([
+      this.prisma.thesisProgress.update({
+        where: { id: progressId },
+        data: { reopenedAt: now, reopenedUntil: until },
+      }),
+      this.prisma.progressRevisionRequest.updateMany({
+        where: { thesisProgressId: progressId, status: 'Menunggu' },
+        data: {
+          status: 'Dibatalkan',
+          reviewedAt: now,
+          dosenNotes:
+            'Dibatalkan otomatis: dosen membuka riwayat ini untuk diedit langsung.',
+        },
+      }),
+    ]);
+
+    let emailed = false;
+    if (student.email && student.notifyEmailEnabled) {
+      emailed = true;
+      void this.mailer
+        .notifyStudentProgressReopened({
+          to: student.email,
+          studentName: student.name || student.nim,
+          date: progress.date.toISOString().slice(0, 10),
+          until,
+          locale: student.locale,
+        })
+        .catch(() => {});
+    }
+    return {
+      progressId,
+      reopenedAt: now,
+      reopenedUntil: until,
+      emailed,
+      withdrawnRevisions: withdrawn.count,
+    };
+  }
+
+  /** When the session(s) a riwayat date belongs to ended: the latest end
+   * among the student's bookings on that date (with any per-date override of
+   * the time). Without a booking (e.g. removed afterwards), the end of that
+   * WIB day. */
+  private async sessionEndFor(thesisStudentId: string, date: Date) {
+    const ends = await this.sessionEndsByDate(thesisStudentId, date);
+    return ends.get(date.toISOString().slice(0, 10)) ?? endOfWibDay(date);
+  }
+
+  private async sessionEndsByDate(thesisStudentId: string, date?: Date) {
+    const bookings = await this.prisma.scheduleBooking.findMany({
+      where: { thesisStudentId, ...(date ? { date } : {}) },
+      include: { scheduleActivity: { include: { exceptions: true } } },
+    });
+    const ends = new Map<string, Date>();
+    for (const booking of bookings) {
+      const key = booking.date.toISOString().slice(0, 10);
+      const exception = booking.scheduleActivity.exceptions.find(
+        (item) => item.date.toISOString().slice(0, 10) === key,
+      );
+      const end = sessionInstant(
+        key,
+        exception?.endTime ?? booking.scheduleActivity.endTime,
+      );
+      const known = ends.get(key);
+      if (!known || end > known) ends.set(key, end);
+    }
+    return ends;
+  }
+
+  /** The admin riwayat list: every entry plus when its session ended, so the
+   * panel only offers "Buka edit 24 jam" where it applies. */
+  async listProgressForAdmin(thesisStudentId: string) {
+    const [entries, ends] = await Promise.all([
+      this.listProgress(thesisStudentId),
+      this.sessionEndsByDate(thesisStudentId),
+    ]);
+    return entries.map((entry) => {
+      const key = entry.date.toISOString().slice(0, 10);
+      return {
+        ...entry,
+        sessionEndsAt: ends.get(key) ?? endOfWibDay(key),
       };
     });
   }
@@ -1166,14 +1311,22 @@ export class ThesisStudentsService {
       where: { thesisStudentId, date: day },
     });
 
-    if (bookings.some((booking) => !booking.noShowAt)) {
+    // An ordinary active booking: open, no deadline. An active booking that
+    // carries a fill window is one the dosen added after its session had
+    // already ended (see ScheduleActivitiesService.addExtraBooking) — it is
+    // handled like a late-fill below, so the window really closes on time
+    // even before the no-show sweep gets round to voiding it.
+    if (
+      bookings.some(
+        (booking) => !booking.noShowAt && !booking.lateFillGrantedAt,
+      )
+    ) {
       return { lateFillUntil: null };
     }
 
     const now = Date.now();
     const open = bookings.find(
       (booking) =>
-        booking.noShowAt &&
         booking.lateFillGrantedAt &&
         booking.lateFillUntil &&
         booking.lateFillUntil.getTime() > now,
@@ -1201,7 +1354,18 @@ export class ThesisStudentsService {
    * notes, linked documents, deletion) until that window closes — otherwise
    * the 24 hours would be a formality the student could work around by
    * editing the entry afterwards. */
-  private assertProgressOpen(progress: { lateFillUntil: Date | null }) {
+  private assertProgressOpen(progress: {
+    lateFillUntil: Date | null;
+    reopenedUntil?: Date | null;
+  }) {
+    // The dosen's "Buka edit 24 jam" decides on its own: open while it runs
+    // (even past a lapsed late-fill), locked again for good once it lapses.
+    if (progress.reopenedUntil) {
+      if (isReopenOpen(progress)) return;
+      throw new BadRequestException(
+        'Waktu 24 jam untuk mengedit riwayat yang dibuka dosen sudah habis, jadi riwayat ini terkunci lagi.',
+      );
+    }
     if (
       progress.lateFillUntil &&
       progress.lateFillUntil.getTime() <= Date.now()
@@ -1290,7 +1454,12 @@ export class ThesisStudentsService {
     file?: Express.Multer.File,
   ) {
     const current = await this.requireOwnProgress(progressId, dto.email);
-    this.requireNotReviewed(current);
+    // A reviewed entry is a fixed record, unless the dosen reopened it.
+    const reopened = isReopenOpen(current);
+    // A lapsed reopen window says so first: that is what the student needs
+    // to hear, rather than the review that originally locked the entry.
+    if (current.reopenedUntil && !reopened) this.assertProgressOpen(current);
+    if (!reopened) this.requireNotReviewed(current);
     this.assertProgressOpen(current);
 
     const currentDateKey = current.date.toISOString().slice(0, 10);
@@ -1300,6 +1469,12 @@ export class ThesisStudentsService {
       if (current.lateFillUntil) {
         throw new BadRequestException(
           'Tanggal riwayat terlambat tidak bisa diubah.',
+        );
+      }
+      // So is an entry the dosen opened for editing.
+      if (current.reopenedUntil) {
+        throw new BadRequestException(
+          'Tanggal riwayat yang dibuka dosen untuk diedit tidak bisa diubah.',
         );
       }
       ({ lateFillUntil } = await this.requireBookedDate(
@@ -1324,6 +1499,10 @@ export class ThesisStudentsService {
         data: {
           date: dto.date ? new Date(`${dto.date}T00:00:00.000Z`) : undefined,
           lateFillUntil: lateFillUntil ?? undefined,
+          // A reviewed entry edited through the dosen's reopen window has new
+          // content, so it goes back to waiting for a fresh review — the
+          // same rule as an approved revision request.
+          status: reopened && current.dosenNotes ? 'Menunggu' : undefined,
           notes: dto.notes === undefined ? undefined : dto.notes.trim() || null,
           driveLink:
             dto.driveLink === undefined
@@ -1535,7 +1714,11 @@ export class ThesisStudentsService {
       // session and count toward the wrong person's approved chapters.
       const progress = await this.prisma.thesisProgress.findUnique({
         where: { id: dto.progressId },
-        select: { thesisStudentId: true, lateFillUntil: true },
+        select: {
+          thesisStudentId: true,
+          lateFillUntil: true,
+          reopenedUntil: true,
+        },
       });
       if (progress?.thesisStudentId === thesisStudentId) {
         // Linking a document is completing the entry, so a lapsed late-fill

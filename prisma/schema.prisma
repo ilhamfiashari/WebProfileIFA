@@ -602,6 +602,14 @@ model ThesisProgress {
   // entry (notes, file, documents) is kept, but it no longer counts as a
   // bimbingan session for the student.
   cancelledAt         DateTime?
+  // Set when the dosen reopened this entry for editing after its session had
+  // passed ("Buka edit 24 jam"): until reopenedUntil (always press time +
+  // 24h, computed server-side) the student may edit its notes, Drive link,
+  // file and documents even if it was already reviewed. Once it lapses the
+  // entry is locked again. Pressing again sets a fresh window. Separate from
+  // lateFillUntil, which means "created through a late-fill grant".
+  reopenedAt          DateTime?
+  reopenedUntil       DateTime?
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 

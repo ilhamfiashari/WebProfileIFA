@@ -337,6 +337,23 @@ describe('student language (id / en)', () => {
         note: null,
         url,
       }),
+      progressReopened: studentEmailCopy.progressReopened(locale, {
+        name: 'Budi',
+        date: '2026-09-16',
+        until: new Date('2026-09-17T10:00:00Z'),
+        url,
+      }),
+      extraBookingPast: studentEmailCopy.extraBooking(locale, {
+        name: 'Budi',
+        date: '2026-09-16',
+        start: '09:00',
+        end: '10:00',
+        location: 'Lab 1',
+        bimbinganMode: null,
+        until: new Date('2026-09-17T10:00:00Z'),
+        url,
+        past: true,
+      }),
     });
 
     it('every email exists in both languages with a subject, heading and body', () => {
