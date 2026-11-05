@@ -13,6 +13,7 @@ import { ClientPageWrapper } from "../../../_components/common/client-page-wrapp
 import { DownloadRestrictedDialog } from "../../../_components/common/download-restricted-dialog";
 import { EnrolKeyDialog } from "../../../_components/common/enrol-key-dialog";
 import { Icons } from "../../../_components/common/icons";
+import { MaterialUnavailableDialog } from "../../../_components/common/material-unavailable-dialog";
 import { buttonVariants } from "../../../_components/ui/button";
 import { cn } from "../../../_lib/utils";
 
@@ -45,6 +46,7 @@ export default async function SoftwareSecurityCoursePage() {
   return (
     <ClientPageWrapper>
       <DownloadRestrictedDialog loginHref={loginHref} email={user?.email} />
+      <MaterialUnavailableDialog backHref="/courses" />
       <main className="teaching-history-page mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
         <nav aria-label={t("Breadcrumb")} className="mb-8">
           <ol className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">

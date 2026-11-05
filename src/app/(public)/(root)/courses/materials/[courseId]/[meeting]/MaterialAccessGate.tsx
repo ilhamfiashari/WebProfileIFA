@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { useT } from "@/i18n/client";
 import { Icons } from "../../../../../_components/common/icons";
+import { MaterialFileLink } from "../../../../../_components/common/material-file-link";
 import { buttonVariants } from "../../../../../_components/ui/button";
 import { Input } from "../../../../../_components/ui/input";
 import { cn } from "../../../../../_lib/utils";
@@ -27,16 +28,13 @@ export function MaterialAccessGate({
     return (
       <div className="mt-6 flex flex-wrap gap-2">
         {files.map((file) => (
-          <a
+          <MaterialFileLink
             key={file.url}
             href={file.url}
-            target="_blank"
-            rel="noreferrer"
             className={cn(buttonVariants(), "gap-2 rounded-lg")}
           >
-            <Icons.externalLink className="h-4 w-4" />
             {file.label}
-          </a>
+          </MaterialFileLink>
         ))}
       </div>
     );
