@@ -147,4 +147,5 @@ export const JADWAL: Record<string, string> = {
   "Mode bimbingan diganti ke {mode}.": "Supervision mode changed to {mode}.",
   "Gagal mengganti mode bimbingan.": "Couldn't change the supervision mode.",
   "Kamu akan ikut sebagai {mode} (sesi Hybrid).": "You'll join as {mode} (Hybrid session).",
+  "Bimbingan manual, dicatat dosen": "Manual supervision, recorded by your supervisor",
 };

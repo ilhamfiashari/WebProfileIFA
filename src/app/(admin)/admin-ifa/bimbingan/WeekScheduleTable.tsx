@@ -21,6 +21,8 @@ export type WeekScheduleItem = {
   noShow?: boolean;
   cancelledReason: string | null;
   extra: boolean;
+  /** A one-off session the dosen recorded by hand ("Catat bimbingan manual"). */
+  manual?: boolean;
   date: string;
   startTime: string;
   endTime: string;
@@ -372,7 +374,7 @@ export function WeekScheduleTable({
                         "-"
                       ) : item.extra ? (
                         <span className="rounded-full bg-blue-light-50 px-2 py-0.5 text-xs font-semibold text-blue-light-600 dark:bg-blue-light-500/15 dark:text-blue-light-400">
-                          {t("Tambahan")}
+                          {item.manual ? t("Manual") : t("Tambahan")}
                         </span>
                       ) : item.order === 0 ? (
                         "-"

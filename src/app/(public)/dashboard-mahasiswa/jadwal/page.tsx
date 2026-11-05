@@ -705,6 +705,11 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                           >
                             <td className="whitespace-nowrap px-4 py-3 font-medium text-foreground">
                               {formatDate(locale, booking.date)}
+                              {booking.isManual && (
+                                <p className="mt-0.5 text-xs font-normal text-muted-foreground">
+                                  {t("Bimbingan manual, dicatat dosen")}
+                                </p>
+                              )}
                               {booking.invitedByName && (
                                 <p className="mt-0.5 flex items-center gap-1 text-xs font-normal text-muted-foreground">
                                   <Users className="h-3 w-3" />

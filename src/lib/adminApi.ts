@@ -605,6 +605,8 @@ export type AdminBimbinganBooking = {
   cancelledReason: string | null;
   /** True when the dosen added this student outside the slot's quota. */
   extra: boolean;
+  /** True for a one-off session the dosen recorded by hand ("Catat bimbingan manual"). */
+  manual?: boolean;
   studentId: string;
   date: string;
   startTime: string;
@@ -897,6 +899,8 @@ export type AdminStudentBooking = {
   lateFillNote: string | null;
   /** Set when the dosen added the student by hand (e.g. to a session that had already ended). */
   addedByDosenAt?: string | null;
+  /** True when the session is a one-off the dosen recorded by hand. */
+  manual?: boolean;
   bimbinganMode: BimbinganMode | null;
   /** Non-null only for bookings on hybrid sessions. */
   seatMode: SeatMode | null;
