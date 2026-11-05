@@ -1,16 +1,12 @@
-import {
-  IsIn,
-  IsOptional,
-  IsString,
-  Matches,
-  MaxLength,
-} from 'class-validator';
+import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { SEAT_MODES, type SeatMode } from '../hybrid';
+import { IsCalendarDate } from './is-calendar-date';
 
 export class AddExtraBookingDto {
-  // YYYY-MM-DD of the session the student is being added to.
+  // YYYY-MM-DD of the session the student is being added to: today, a past
+  // date (recording an attendance after the fact) or a future one.
   @IsString()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsCalendarDate()
   date: string;
 
   @IsString()

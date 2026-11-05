@@ -105,6 +105,8 @@ const VERB_WORDS: Record<string, string> = {
   retry: 'retried',
   import: 'imported',
   'late-fill': 'lateFillGranted',
+  // The dosen reopening a riwayat entry for 24 hours ("Buka edit 24 jam").
+  'reopen-edit': 'editReopened',
   'mfa-reset': 'mfaReset',
   // A student moving their own hybrid booking between Sync Luring and Async.
   'seat-mode': 'seatModeSwitched',

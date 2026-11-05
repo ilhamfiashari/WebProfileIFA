@@ -1354,7 +1354,9 @@ describe('ScheduleActivitiesService', () => {
         'Hanya|hanya',
       ],
       ['a date that is not an occurrence', {}, '2026-09-08', 'bukan jadwal'],
-      ['a date in the past', {}, '2026-08-24', 'sudah lewat'],
+      // Before the series started: not an occurrence either.
+      ['a date before the series', {}, '2026-08-24', 'bukan jadwal'],
+      ['an impossible calendar date', {}, '2026-02-31', 'tidak valid'],
       [
         'a cancelled occurrence',
         {
@@ -1371,6 +1373,145 @@ describe('ScheduleActivitiesService', () => {
         service.addExtraBooking('act-1', date, '121140999'),
       ).rejects.toThrow(new RegExp(message));
       expect(prisma.scheduleBooking.create).not.toHaveBeenCalled();
+    });
+
+    describe('a session that has already ended', () => {
+      // "Now" is pinned to 2026-09-01 10:00 WIB; the 31 Aug occurrence ran
+      // 11:00-13:00 WIB the day before.
+      it('adds the student and records a 24h fill window on the booking', async () => {
+        prisma.scheduleActivity.findUnique.mockResolvedValue(activity());
+        const result = await service.addExtraBooking(
+          'act-1',
+          '2026-08-31',
+          '121140999',
+        );
+        const [[{ data }]] = prisma.scheduleBooking.create.mock.calls as [
+          [
+            {
+              data: {
+                addedByDosenAt: Date;
+                extraFillUntil: Date;
+                lateFillGrantedAt: Date | null;
+                lateFillUntil: Date | null;
+                noShowAt?: Date | null;
+              };
+            },
+          ],
+        ];
+        // Not voided on the spot: the sweep waits for extraFillUntil.
+        expect(data.noShowAt).toBeUndefined();
+        expect(data.lateFillGrantedAt).toEqual(data.addedByDosenAt);
+        expect(data.lateFillUntil).toEqual(data.extraFillUntil);
+        expect(
+          data.lateFillUntil!.getTime() - data.addedByDosenAt.getTime(),
+        ).toBe(24 * 60 * 60 * 1000);
+        expect(result.sessionEnded).toBe(true);
+        expect(mailer.notifyStudentExtraBooking).toHaveBeenCalledWith(
+          expect.objectContaining({ date: '2026-08-31', past: true }),
+        );
+      });
+
+      it('counts a session as ended only once its end time has passed', async () => {
+        // 1 Sep 2026 is a Tuesday: a session 09:00-11:00 WIB is running at
+        // the pinned 10:00 WIB, so it is an ordinary extra seat.
+        prisma.scheduleActivity.findUnique.mockResolvedValue(
+          activity({ dayOfWeek: 2, startTime: '09:00', endTime: '11:00' }),
+        );
+        const result = await service.addExtraBooking(
+          'act-1',
+          '2026-09-01',
+          '121140999',
+        );
+        const [[{ data }]] = prisma.scheduleBooking.create.mock.calls as [
+          [{ data: { lateFillGrantedAt: Date | null } }],
+        ];
+        expect(data.lateFillGrantedAt).toBeNull();
+        expect(result.sessionEnded).toBe(false);
+      });
+
+      it('applies a per-date end-time override when deciding', async () => {
+        prisma.scheduleActivity.findUnique.mockResolvedValue(
+          activity({
+            dayOfWeek: 2,
+            startTime: '09:00',
+            endTime: '11:00',
+            exceptions: [
+              {
+                date: new Date('2026-09-01T00:00:00.000Z'),
+                cancelled: false,
+                endTime: '09:30',
+              },
+            ],
+          }),
+        );
+        const result = await service.addExtraBooking(
+          'act-1',
+          '2026-09-01',
+          '121140999',
+        );
+        expect(result.sessionEnded).toBe(true);
+      });
+
+      it('still refuses a cancelled date and keeps the hybrid seat mode', async () => {
+        prisma.scheduleActivity.findUnique.mockResolvedValue(
+          activity({
+            exceptions: [
+              { date: new Date('2026-08-31T00:00:00.000Z'), cancelled: true },
+            ],
+          }),
+        );
+        await expect(
+          service.addExtraBooking('act-1', '2026-08-31', '121140999'),
+        ).rejects.toThrow('dibatalkan');
+
+        prisma.scheduleActivity.findUnique.mockResolvedValue(
+          activity({ bimbinganMode: 'hybrid', quota: 2, asyncQuota: 2 }),
+        );
+        await service.addExtraBooking(
+          'act-1',
+          '2026-08-31',
+          '121140999',
+          'async',
+        );
+        const [[{ data }]] = prisma.scheduleBooking.create.mock.calls as [
+          [{ data: { seatMode: string | null } }],
+        ];
+        expect(data.seatMode).toBe('async');
+      });
+
+      it('clears a stale grant when a cancelled booking is brought back for a future date', async () => {
+        prisma.scheduleActivity.findUnique.mockResolvedValue(activity());
+        prisma.scheduleBooking.findUnique.mockResolvedValue({
+          id: 'old',
+          noShowAt: new Date(),
+          lateFillGrantedAt: new Date('2026-08-01T00:00:00.000Z'),
+        });
+        prisma.scheduleBooking.update.mockResolvedValue({ id: 'old' });
+        prisma.thesisProgress.updateMany.mockResolvedValue({ count: 0 });
+        await service.addExtraBooking('act-1', '2026-09-07', '121140999');
+        expect(prisma.scheduleBooking.update).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              lateFillGrantedAt: null,
+              lateFillUntil: null,
+            }),
+          }),
+        );
+      });
+    });
+
+    it('answers a racing duplicate add with a 400, not a raw 500 (regression)', async () => {
+      prisma.scheduleActivity.findUnique.mockResolvedValue(activity());
+      prisma.scheduleBooking.create.mockRejectedValueOnce(
+        Object.assign(new Error('Unique constraint failed'), { code: 'P2002' }),
+      );
+      await expect(
+        service.addExtraBooking('act-1', '2026-09-07', '121140999'),
+      ).rejects.toThrow(
+        new BadRequestException(
+          'Mahasiswa ini sudah terdaftar pada tanggal ini',
+        ),
+      );
     });
 
     it('refuses an unknown NIM and a finished student', async () => {
@@ -1402,6 +1543,120 @@ describe('ScheduleActivitiesService', () => {
       prisma.thesisStudent.findUnique.mockResolvedValueOnce(null);
       await expect(service.lookupStudentByNim('1')).rejects.toBeInstanceOf(
         NotFoundException,
+      );
+    });
+  });
+
+  describe('listAdminSessions (admin session picker)', () => {
+    const series = (overrides: Record<string, unknown> = {}) => ({
+      id: 'act-1',
+      title: 'Bimbingan Senin',
+      category: 'Bimbingan',
+      className: null,
+      location: 'Ruang 1',
+      dayOfWeek: 1,
+      startDate: new Date('2026-08-24T00:00:00.000Z'),
+      recurrenceWeeks: 16,
+      startTime: '11:00',
+      endTime: '13:00',
+      quota: 1,
+      asyncQuota: null,
+      bimbinganMode: 'sync_luring',
+      exceptions: [],
+      bookings: [],
+      ...overrides,
+    });
+    const booking = (id: string, date: string, extra = {}) => ({
+      id,
+      thesisStudentId: `s-${id}`,
+      date: new Date(`${date}T00:00:00.000Z`),
+      seatMode: null,
+      noShowAt: null,
+      cancelledAt: null,
+      addedByDosenAt: null,
+      ...extra,
+    });
+
+    it('lists past and future sessions, full or not, with occupancy and who holds a seat', async () => {
+      prisma.scheduleActivity.findMany.mockResolvedValue([
+        series({
+          bookings: [
+            booking('a', '2026-08-31'),
+            booking('b', '2026-08-31', { addedByDosenAt: new Date() }),
+            booking('c', '2026-08-31', { noShowAt: new Date() }),
+          ],
+        }),
+      ]);
+      const list = await service.listAdminSessions('2026-08-24', '2026-09-15');
+      expect(list.map((item) => item.date)).toEqual([
+        '2026-08-24',
+        '2026-08-31',
+        '2026-09-07',
+        '2026-09-14',
+      ]);
+      const past = list.find((item) => item.date === '2026-08-31')!;
+      expect(past).toMatchObject({
+        ended: true,
+        bookedCount: 1,
+        quota: 1,
+        extraCount: 1,
+        startTime: '11:00',
+        endTime: '13:00',
+      });
+      // Voided seats are not "already registered".
+      expect(past.bookedStudentIds.sort()).toEqual(['s-a', 's-b']);
+      expect(list.find((item) => item.date === '2026-09-07')!.ended).toBe(
+        false,
+      );
+      expect(prisma.scheduleActivity.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            published: true,
+            category: 'Bimbingan',
+          }),
+        }),
+      );
+    });
+
+    it('drops cancelled dates and applies per-date overrides', async () => {
+      prisma.scheduleActivity.findMany.mockResolvedValue([
+        series({
+          exceptions: [
+            {
+              date: new Date('2026-08-31T00:00:00.000Z'),
+              cancelled: true,
+            },
+            {
+              date: new Date('2026-09-07T00:00:00.000Z'),
+              cancelled: false,
+              startTime: '08:00',
+              endTime: '09:00',
+              title: null,
+              category: null,
+              className: null,
+              location: 'Lab',
+              quota: null,
+              asyncQuota: null,
+            },
+          ],
+        }),
+      ]);
+      const list = await service.listAdminSessions('2026-08-31', '2026-09-08');
+      expect(list).toHaveLength(1);
+      expect(list[0]).toMatchObject({
+        date: '2026-09-07',
+        startTime: '08:00',
+        location: 'Lab',
+      });
+    });
+
+    it.each([
+      ['2026-02-31', '2026-03-05', 'tidak valid'],
+      ['2026-09-10', '2026-09-01', 'setelah'],
+      ['2026-01-01', '2026-06-01', 'maksimal'],
+    ])('refuses %s..%s', async (from, to, message) => {
+      await expect(service.listAdminSessions(from, to)).rejects.toThrow(
+        message,
       );
     });
   });

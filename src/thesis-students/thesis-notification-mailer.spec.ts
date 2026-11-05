@@ -229,6 +229,17 @@ const THESIS_ROWS: {
     ],
     lines: ['Halo Budi,', 'Hello Budi,'],
   },
+  notifyStudentProgressReopened: {
+    call: (m) =>
+      m.notifyStudentProgressReopened({
+        to: student.to,
+        studentName: 'Budi',
+        date: '2026-09-16',
+        until: new Date('2026-09-17T09:00:00Z'),
+      }),
+    headings: ['Riwayat dibuka untuk diedit', 'History entry open for editing'],
+    lines: ['Halo Budi,', 'Hello Budi,'],
+  },
   notifyStudentRequestApproved: {
     call: (m) =>
       m.notifyStudentRequestApproved({

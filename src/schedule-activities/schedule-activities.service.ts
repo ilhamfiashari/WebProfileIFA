@@ -33,6 +33,7 @@ import {
   seatTakenAt,
   type SeatMode,
 } from './hybrid';
+import { isCalendarDate, sessionInstant } from './session-time';
 import { CreateScheduleActivityDto } from './dto/create-schedule-activity.dto';
 import { CreateScheduleBookingDto } from './dto/create-schedule-booking.dto';
 import { CreateScheduleExceptionDto } from './dto/create-schedule-exception.dto';
@@ -62,6 +63,18 @@ const NO_SHOW_DEADLINE_HOURS = 1;
 // goes out — strictly before NO_SHOW_DEADLINE_HOURS, so a student who reads
 // it still has a full hour of runway before the auto-cancel deadline hits.
 const FILL_REMINDER_HOURS = 2;
+// Widest window the admin session picker may ask for at once (a month view
+// plus its leading/trailing days).
+const ADMIN_SESSIONS_MAX_DAYS = 62;
+
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    !!error &&
+    typeof error === 'object' &&
+    'code' in error &&
+    error.code === 'P2002'
+  );
+}
 
 export type ScheduleOccurrence = {
   id: string;
@@ -629,6 +642,9 @@ export class ScheduleActivitiesService {
   }
 
   async listBookings(activityId: string, date: string) {
+    if (!isCalendarDate(date)) {
+      throw new BadRequestException('Tanggal tidak valid.');
+    }
     const rows = await this.prisma.scheduleBooking.findMany({
       where: { scheduleActivityId: activityId, date: dateAtUtcMidnight(date) },
       include: { thesisStudent: true },
@@ -890,10 +906,17 @@ export class ScheduleActivitiesService {
 
   /**
    * Adds one student to a Bimbingan session by hand — for someone left behind
-   * because the slot's quota was full. The seat is extra: it needs no free
-   * quota and takes none from anyone else. The student is emailed and has 24
-   * hours to fill the riwayat; if they don't, the regular no-show sweep voids
-   * the booking, so the date counts as no bimbingan.
+   * because the slot's quota was full, or (for a session that already took
+   * place, today or on any earlier date) to record an attendance after the
+   * fact. The seat is extra: it needs no free quota and takes none from
+   * anyone else. The student is emailed and has 24 hours from now to fill the
+   * riwayat; if they don't, the regular no-show sweep voids the booking, so
+   * the date counts as no bimbingan.
+   *
+   * For a session that has already ended, that 24 hours is also recorded as
+   * the booking's fill window (lateFillGrantedAt/lateFillUntil, the late-fill
+   * fields), so the riwayat flow closes the date on time and the entry can
+   * only be completed within it — exactly like a dosen-granted late-fill.
    */
   async addExtraBooking(
     activityId: string,
@@ -901,6 +924,9 @@ export class ScheduleActivitiesService {
     nim: string,
     requestedSeatMode?: SeatMode,
   ) {
+    if (!isCalendarDate(date)) {
+      throw new BadRequestException('Tanggal tidak valid.');
+    }
     const activity = await this.findOneAny(activityId);
     if (activity.category !== 'Bimbingan') {
       throw new BadRequestException(
@@ -915,11 +941,6 @@ export class ScheduleActivitiesService {
       'sync_luring',
     );
     const day = dateAtUtcMidnight(date);
-    if (day < dateAtUtcMidnight(new Date())) {
-      throw new BadRequestException(
-        'Tidak bisa menambahkan mahasiswa ke tanggal yang sudah lewat.',
-      );
-    }
     const dayKeyStr = dateKey(day);
     const anchor = dateAtUtcMidnight(activity.startDate);
     const weeksFromStart = Math.round(
@@ -961,6 +982,8 @@ export class ScheduleActivitiesService {
 
     const now = new Date();
     const fillUntil = new Date(now.getTime() + 24 * HOUR_MS);
+    const endTime = exception?.endTime ?? activity.endTime;
+    const sessionEnded = now >= sessionInstant(day, endTime);
     const existing = await this.prisma.scheduleBooking.findUnique({
       where: {
         scheduleActivityId_date_thesisStudentId: {
@@ -976,6 +999,14 @@ export class ScheduleActivitiesService {
       // The "fill your riwayat" nudge would only repeat the email below.
       unfilledReminderSentAt: now,
       seatMode,
+      // Ended session: the 24h is a fill window on the riwayat itself (see
+      // above). Otherwise any grant left over from an earlier booking on this
+      // row is cleared, or it would close the date again.
+      lateFillGrantedAt: sessionEnded ? now : null,
+      lateFillUntil: sessionEnded ? fillUntil : null,
+      // Free text is the dosen's own late-fill note; the admin panel labels
+      // these bookings itself (addedByDosenAt + lateFillGrantedAt).
+      lateFillNote: null,
     };
     let booking: { id: string };
     if (existing && !existing.noShowAt) {
@@ -1003,15 +1034,27 @@ export class ScheduleActivitiesService {
         data: { cancelledAt: null },
       });
     } else {
-      booking = await this.prisma.scheduleBooking.create({
-        data: {
-          scheduleActivityId: activityId,
-          date: day,
-          thesisStudentId: student.id,
-          ...extraFields,
-        },
-        include: { thesisStudent: true },
-      });
+      booking = await this.prisma.scheduleBooking
+        .create({
+          data: {
+            scheduleActivityId: activityId,
+            date: day,
+            thesisStudentId: student.id,
+            ...extraFields,
+          },
+          include: { thesisStudent: true },
+        })
+        .catch((error: unknown) => {
+          // Two adds of the same student racing past the lookup above (a
+          // double click, two tabs): the unique key lets exactly one through.
+          // Without this the loser surfaced as a raw 500.
+          if (isUniqueViolation(error)) {
+            throw new BadRequestException(
+              'Mahasiswa ini sudah terdaftar pada tanggal ini',
+            );
+          }
+          throw error;
+        });
     }
 
     let emailed = false;
@@ -1028,6 +1071,7 @@ export class ScheduleActivitiesService {
           location: exception?.location ?? activity.location,
           bimbinganMode: effectiveBookingMode(activity.bimbinganMode, seatMode),
           until: fillUntil,
+          past: sessionEnded,
         })
         .catch(() => {});
     }
@@ -1036,7 +1080,79 @@ export class ScheduleActivitiesService {
       studentName: student.name || student.nim,
       fillUntil: fillUntil.toISOString(),
       emailed,
+      sessionEnded,
     };
+  }
+
+  /**
+   * Bimbingan sessions in [from, to) for the admin "add a student to a
+   * session" picker: every published occurrence (full or not, past or
+   * future), cancelled dates left out, each with its occupancy and the
+   * students already holding a live seat (so the picker can grey them out).
+   * Built on expandOccurrences, the same expansion the calendar uses.
+   */
+  async listAdminSessions(fromValue: string, toValue: string) {
+    if (!isCalendarDate(fromValue) || !isCalendarDate(toValue)) {
+      throw new BadRequestException('Tanggal tidak valid.');
+    }
+    const from = dateAtUtcMidnight(fromValue);
+    const to = dateAtUtcMidnight(toValue);
+    if (from >= to) {
+      throw new BadRequestException(
+        'Tanggal akhir harus setelah tanggal awal.',
+      );
+    }
+    if (to.getTime() - from.getTime() > ADMIN_SESSIONS_MAX_DAYS * DAY_MS) {
+      throw new BadRequestException(
+        `Rentang tanggal maksimal ${ADMIN_SESSIONS_MAX_DAYS} hari.`,
+      );
+    }
+
+    const activities = await this.prisma.scheduleActivity.findMany({
+      where: { published: true, category: 'Bimbingan', startDate: { lt: to } },
+      orderBy: [{ order: 'asc' }, { startTime: 'asc' }],
+      include: { exceptions: true, bookings: true },
+    });
+    const now = Date.now();
+    return activities
+      .flatMap((activity) =>
+        expandOccurrences(activity, from, to)
+          // A per-date override can turn one date into something else.
+          .filter((occurrence) => occurrence.category === 'Bimbingan')
+          .map((occurrence) => {
+            const date = occurrence.start.slice(0, 10);
+            const live = activity.bookings.filter(
+              (booking) =>
+                dateKey(booking.date) === date &&
+                !booking.noShowAt &&
+                !booking.cancelledAt,
+            );
+            return {
+              activityId: activity.id,
+              date,
+              title: occurrence.title,
+              startTime: occurrence.start.slice(11, 16),
+              endTime: occurrence.end.slice(11, 16),
+              location: occurrence.location,
+              bimbinganMode: occurrence.bimbinganMode,
+              quota: occurrence.quota,
+              asyncQuota: occurrence.asyncQuota,
+              bookedCount: occurrence.bookedCount,
+              bookedCountLuring: occurrence.bookedCountLuring,
+              bookedCountAsync: occurrence.bookedCountAsync,
+              extraCount: live.filter((booking) => booking.addedByDosenAt)
+                .length,
+              started: now >= new Date(occurrence.start).getTime(),
+              ended: now >= new Date(occurrence.end).getTime(),
+              bookedStudentIds: live.map((booking) => booking.thesisStudentId),
+            };
+          }),
+      )
+      .sort(
+        (a, b) =>
+          a.date.localeCompare(b.date) ||
+          a.startTime.localeCompare(b.startTime),
+      );
   }
 
   /** A student whose bimbingan the dosen has closed ("Selesai") can no

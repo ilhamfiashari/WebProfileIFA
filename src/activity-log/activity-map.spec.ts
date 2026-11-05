@@ -33,6 +33,15 @@ describe('describeAdminRequest', () => {
       ),
     ).toMatchObject({ action: 'thesisStudent.lateFillGranted' });
     expect(
+      describeAdminRequest(
+        'POST',
+        '/api/thesis-students/progress/p1/reopen-edit',
+      ),
+    ).toMatchObject({
+      action: 'thesisStudent.editReopened',
+      targetId: 'p1',
+    });
+    expect(
       describeAdminRequest('POST', '/api/announcements/a1/retry'),
     ).toMatchObject({ action: 'announcement.retried', targetId: 'a1' });
   });

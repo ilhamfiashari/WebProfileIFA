@@ -683,7 +683,16 @@ export class ThesisStudentsController {
   @UseGuards(JwtAuthGuard)
   @Get(':id/progress')
   listProgressForAdmin(@Param('id') id: string) {
-    return this.service.listProgress(id);
+    return this.service.listProgressForAdmin(id);
+  }
+
+  // "Buka edit 24 jam": reopens one riwayat entry for the student to edit.
+  // No body: the 24-hour deadline is computed by the server.
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Post('progress/:progressId/reopen-edit')
+  reopenProgressEdit(@Param('progressId') progressId: string) {
+    return this.service.reopenProgressEdit(progressId);
   }
 
   @UseGuards(JwtAuthGuard)

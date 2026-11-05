@@ -297,6 +297,19 @@ const PARAMS: ParamsTable = {
       until: UNTIL,
       url: URL_A,
     },
+    // An attendance recorded after the session had ended.
+    {
+      ...slot,
+      location: 'Ruang 101',
+      bimbinganMode: 'sync_luring',
+      until: UNTIL,
+      url: URL_A,
+      past: true,
+    },
+  ],
+  progressReopened: [
+    { name: 'Budi', date: '2026-11-03', until: UNTIL, url: URL_A },
+    { name: 'Budi', date: '2026-11-03', until: UNTIL, url: null },
   ],
   seatModeChanged: [
     {

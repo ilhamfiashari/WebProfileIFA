@@ -7,7 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateRevisionRequestDto } from './dto/create-revision-request.dto';
 import { DecideRevisionRequestDto } from './dto/decide-revision-request.dto';
 import { ThesisNotificationMailer } from './thesis-notification-mailer';
-import { ThesisStudentsService } from './thesis-students.service';
+import { isReopenOpen, ThesisStudentsService } from './thesis-students.service';
 
 const PENDING = 'Menunggu';
 
@@ -43,6 +43,13 @@ export class ProgressRevisionsService {
     if (!progress.dosenNotes) {
       throw new BadRequestException(
         'Riwayat ini belum ditinjau dosen, jadi masih bisa kamu ubah langsung.',
+      );
+    }
+    // While the dosen has the entry open for direct editing there is nothing
+    // to ask for: the student changes it themselves.
+    if (isReopenOpen(progress)) {
+      throw new BadRequestException(
+        'Riwayat ini sedang dibuka dosen untuk diedit langsung, jadi ubah saja riwayatnya tanpa mengajukan revisi.',
       );
     }
     // A late entry is only ever open for its 24 hours; a revision must not

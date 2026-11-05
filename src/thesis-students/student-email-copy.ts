@@ -836,6 +836,9 @@ export const studentEmailCopy = {
       bimbinganMode: string | null;
       until: Date;
       url: Url;
+      /** The session had already ended when the dosen added the student:
+       * an attendance recorded after the fact. */
+      past?: boolean;
     },
   ): EmailSpec {
     const day = formatDayLabel(p.date, locale);
@@ -843,6 +846,13 @@ export const studentEmailCopy = {
     const modeRows = bimbinganModeDetails(locale, p.bimbinganMode, p.location);
     const asyncNote =
       p.bimbinganMode === 'async' ? [ASYNC_MODE_NOTE[locale]] : [];
+    const pastNote = p.past
+      ? [
+          locale === 'en'
+            ? 'This session has already taken place: your supervisor recorded your attendance afterwards, so you have 24 hours from now to fill in its history.'
+            : 'Sesi ini sudah berlangsung: dosen mencatat kehadiranmu setelahnya, jadi kamu punya waktu 24 jam dari sekarang untuk mengisi riwayatnya.',
+        ]
+      : [];
     return locale === 'en'
       ? {
           subject: 'Your supervisor added you to a supervision session',
@@ -850,6 +860,7 @@ export const studentEmailCopy = {
           greeting: `Hello ${escapeMarkdown(p.name)},`,
           paragraphs: [
             'Your supervisor added you to the supervision session below, on top of the regular quota. Please fill in your **Supervision History** for it.',
+            ...pastNote,
           ],
           details: [
             ['Date', day],
@@ -875,6 +886,7 @@ export const studentEmailCopy = {
           greeting: `Halo ${escapeMarkdown(p.name)},`,
           paragraphs: [
             'Dosen pembimbing menambahkan kamu ke sesi bimbingan berikut, di luar kuota biasa. Silakan isi **Riwayat Bimbingan** untuk sesi ini.',
+            ...pastNote,
           ],
           details: [
             ['Hari/Tanggal', day],
@@ -1019,6 +1031,45 @@ export const studentEmailCopy = {
           ],
           cta: p.url ? { label: 'Lengkapi Riwayat', url: p.url } : undefined,
           textLink: p.url ? `Lengkapi riwayat di sini: ${p.url}` : undefined,
+        };
+  },
+
+  /** The dosen reopened one existing riwayat entry for editing ("Buka edit
+   * 24 jam"), e.g. because its keterangan was left empty. */
+  progressReopened(
+    locale: Locale,
+    p: { name: string; date: string; until: Date; url: Url },
+  ): EmailSpec {
+    const day = formatDayLabel(p.date, locale);
+    const until = formatDateTimeWib(p.until, locale);
+    return locale === 'en'
+      ? {
+          subject: 'Your supervisor reopened a Supervision History entry',
+          heading: 'History entry open for editing',
+          greeting: `Hello ${escapeMarkdown(p.name)},`,
+          paragraphs: [
+            `Your supervisor reopened your Supervision History entry for **${day}** so you can complete it, for example its notes, Drive link, file or documents.`,
+          ],
+          details: [['Open until', `${until} WIB (24 hours from now)`]],
+          closing: [
+            'After that the entry is locked again and can no longer be changed.',
+          ],
+          cta: p.url
+            ? { label: 'Edit Supervision History', url: p.url }
+            : undefined,
+          textLink: p.url ? `Edit it here: ${p.url}` : undefined,
+        }
+      : {
+          subject: 'Dosen membuka kembali riwayat bimbingan kamu untuk diedit',
+          heading: 'Riwayat dibuka untuk diedit',
+          greeting: `Halo ${escapeMarkdown(p.name)},`,
+          paragraphs: [
+            `Dosen pembimbing membuka kembali riwayat bimbingan kamu pada **${day}** agar bisa kamu lengkapi, misalnya keterangan, link Drive, file, atau dokumennya.`,
+          ],
+          details: [['Dibuka sampai', `${until} WIB (24 jam dari sekarang)`]],
+          closing: ['Setelah itu riwayat terkunci lagi dan tidak bisa diubah.'],
+          cta: p.url ? { label: 'Edit Riwayat', url: p.url } : undefined,
+          textLink: p.url ? `Edit riwayat di sini: ${p.url}` : undefined,
         };
   },
 };

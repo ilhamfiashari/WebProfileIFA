@@ -228,6 +228,21 @@ describe('API access-control matrix', () => {
     expect(weak).toEqual([]);
   });
 
+  it('the dosen-only bimbingan tools are admin-only (JWT)', () => {
+    const keys = [
+      'POST /thesis-students/progress/:progressId/reopen-edit',
+      'POST /thesis-students/bookings/:bookingId/late-fill',
+      'GET /schedule-activities/admin/sessions',
+      'POST /schedule-activities/:id/bookings/extra',
+    ];
+    for (const key of keys) {
+      const route = routes.find((item) => item.key === key);
+      expect({ key, found: !!route }).toEqual({ key, found: true });
+      expect(route!.guards).toContain(JwtAuthGuard);
+      expect(PUBLIC.has(key) || STUDENT.has(key)).toBe(false);
+    }
+  });
+
   it('admin-looking paths are never left to a visitor-level guard', () => {
     const bad = routes
       .filter((route) => /\/admin(\/|$)/.test(route.key))

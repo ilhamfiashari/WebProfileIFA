@@ -19,6 +19,7 @@ import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { assertXlsxArchive } from '../common/upload-safety';
 import { AddExtraBookingDto } from './dto/add-extra-booking.dto';
+import { AdminSessionsRangeDto } from './dto/admin-sessions-range.dto';
 import { CancelScheduleBookingDto } from './dto/cancel-schedule-booking.dto';
 import { CreateScheduleActivityDto } from './dto/create-schedule-activity.dto';
 import { CreateScheduleBookingDto } from './dto/create-schedule-booking.dto';
@@ -79,6 +80,14 @@ export class ScheduleActivitiesController {
   @Get('admin/student-lookup')
   lookupStudentByNim(@Query('nim') nim: string) {
     return this.service.lookupStudentByNim(nim);
+  }
+
+  // Admin: Bimbingan sessions in a date window, past or future, for the
+  // "add a student to a session" picker. Declared before admin/:id.
+  @UseGuards(JwtAuthGuard)
+  @Get('admin/sessions')
+  listAdminSessions(@Query() range: AdminSessionsRangeDto) {
+    return this.service.listAdminSessions(range.from, range.to);
   }
 
   // Admin: the published schedule as an .ics file. Declared before
