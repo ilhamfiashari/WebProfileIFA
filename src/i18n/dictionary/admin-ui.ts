@@ -1413,6 +1413,61 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Minimal satu tema harus tetap aktif.": "At least one theme must stay enabled.",
   "Simpan Tema": "Save themes",
   "Gagal menyimpan tema halaman.": "Failed to save the page themes.",
+  "{hours} jam {minutes} menit": "{hours} h {minutes} min",
+  "{minutes} menit": "{minutes} min",
+  "Gagal membuka edit riwayat.": "Couldn't reopen the history entry.",
+  "Edit dibuka sampai {time} WIB. Mahasiswa sudah diberi tahu lewat email.":
+    "Editing is open until {time} WIB. The student was notified by email.",
+  "Edit dibuka sampai {time} WIB.": "Editing is open until {time} WIB.",
+  "Edit dibuka sampai {time} WIB": "Editing open until {time} WIB",
+  "(sisa {left})": "({left} left)",
+  "Edit terakhir dibuka sampai {time} WIB, sekarang terkunci lagi.":
+    "Editing was last open until {time} WIB; the entry is locked again.",
+  "Sesi sudah berlalu. Buka edit jika mahasiswa perlu melengkapi riwayat ini.":
+    "The session is over. Reopen editing if the student needs to complete this entry.",
+  "Buka ulang 24 jam": "Reopen for another 24 hours",
+  "Buka edit 24 jam": "Reopen editing for 24 hours",
+  "Buka edit riwayat {name}?": "Reopen {name}'s history entry for editing?",
+  "Mahasiswa bisa mengubah keterangan, link Drive, file, dan dokumen riwayat ini selama 24 jam sejak tombol ditekan.":
+    "The student can change this entry's notes, Drive link, file and documents for 24 hours from the moment you confirm.",
+  "Setelah 24 jam riwayat terkunci lagi dan tidak bisa diubah.":
+    "After 24 hours the entry locks again and can no longer be changed.",
+  "Riwayat ini sudah direview: begitu mahasiswa mengubahnya, statusnya kembali Menunggu agar bisa kamu review ulang. Permintaan revisi yang masih menunggu dibatalkan.":
+    "This entry was already reviewed: once the student changes it, its status goes back to Pending so you can review it again. Any pending revision request is withdrawn.",
+  "Edit sedang dibuka: menekan lagi memberi 24 jam baru mulai sekarang.":
+    "Editing is already open: confirming again starts a fresh 24 hours from now.",
+  "Ya, buka 24 jam": "Yes, open for 24 hours",
+  "Ditambahkan dosen setelah sesi berlangsung; jadwal tidak dibatalkan otomatis.":
+    "Added by the supervisor after the session took place; not an automatic cancellation.",
+  "Bulan sebelumnya": "Previous month",
+  "Bulan berikutnya": "Next month",
+  "Pilih tanggal sesi": "Pick the session date",
+  "{date}, {count} sesi bimbingan": "{date}, {count} supervision sessions",
+  "ada sesi bimbingan": "has supervision sessions",
+  "Daftar sesi gagal dimuat.": "Couldn't load the sessions.",
+  "Mahasiswa ditambahkan ke sesi yang sudah berlalu. Email terkirim; batas mengisi riwayat: {until}.":
+    "Student added to a session that has already taken place. Email sent; deadline to fill in the history: {until}.",
+  "Mahasiswa ditambahkan ke sesi yang sudah berlalu. Batas mengisi riwayat: {until}. Tidak ada email terdaftar, jadi pemberitahuan tidak terkirim.":
+    "Student added to a session that has already taken place. Deadline to fill in the history: {until}. No email on file, so no notification was sent.",
+  "Luring {luring}/{luringQuota} · Async {asyncCount}/{asyncQuota}":
+    "In person {luring}/{luringQuota} · Async {asyncCount}/{asyncQuota}",
+  "{booked}/{quota} kursi": "{booked}/{quota} seats",
+  "{booked} terdaftar": "{booked} booked",
+  "Pilih sesi pada tanggal mana pun: hari ini, yang sudah lewat, atau yang akan datang. Mahasiswa mendapat 1 kursi tambahan di luar kuota, tanpa mengurangi kuota mahasiswa lain.":
+    "Pick a session on any date: today, a past one or an upcoming one. The student gets 1 extra seat outside the quota, without taking a seat from anyone else.",
+  "Cara memilih sesi": "How to pick the session",
+  "Cepat: minggu ini": "Quick: this week",
+  "Pilih tanggal": "Pick a date",
+  "Tidak ada sesi bimbingan minggu ini. Pakai tab Pilih tanggal.":
+    "No supervision sessions this week. Use the Pick a date tab.",
+  "sudah berlalu": "already over",
+  "Sesi pada {date}": "Sessions on {date}",
+  "Memuat sesi…": "Loading sessions…",
+  "Tidak ada sesi bimbingan pada tanggal ini.": "No supervision sessions on this date.",
+  "sedang berlangsung": "in progress",
+  "+{count} tambahan": "+{count} extra",
+  "Sesi ini sudah berlalu: mahasiswa diberi waktu 24 jam untuk mengisi riwayat, terhitung sejak ditambahkan.":
+    "This session has already taken place: the student gets 24 hours from being added to fill in the history.",
 };
 
 // English source sentence -> Indonesian.

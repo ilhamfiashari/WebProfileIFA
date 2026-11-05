@@ -523,6 +523,13 @@ export type AdminThesisProgress = {
   status: string;
   category: string | null;
   lateFillUntil: string | null;
+  /** "Buka edit 24 jam": when the dosen last reopened the entry, and until when. */
+  reopenedAt?: string | null;
+  reopenedUntil?: string | null;
+  /** When the session this entry belongs to ended (WIB wall clock, as an instant). */
+  sessionEndsAt?: string | null;
+  /** Set when the dosen cancelled the session this entry belongs to. */
+  cancelledAt?: string | null;
 };
 
 export type AdminThesisLogbook = {
@@ -888,6 +895,8 @@ export type AdminStudentBooking = {
   lateFillGrantedAt: string | null;
   lateFillUntil: string | null;
   lateFillNote: string | null;
+  /** Set when the dosen added the student by hand (e.g. to a session that had already ended). */
+  addedByDosenAt?: string | null;
   bimbinganMode: BimbinganMode | null;
   /** Non-null only for bookings on hybrid sessions. */
   seatMode: SeatMode | null;

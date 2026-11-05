@@ -19,7 +19,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { AddExtraStudentDialog, bookableSlots } from "./AddExtraStudentDialog";
+import { AddExtraStudentDialog } from "./AddExtraStudentDialog";
 import { BimbinganActivityChart } from "./BimbinganActivityChart";
 import { ImportStudentsCard } from "./ImportStudentsCard";
 import { StudentProgressBar } from "./StudentProgressBar";
@@ -306,7 +306,7 @@ export function BimbinganTabs({
               items={weekSchedule}
               showTodayOnly={showTodayOnly}
               todayKey={todayKey}
-              canAddStudent={bookableSlots(weekSchedule).length > 0}
+              canAddStudent
               onAddStudent={() => {
                 setExtraNotice("");
                 setExtraOpen(true);

@@ -7,6 +7,7 @@ import type { AdminThesisProgress } from "@/lib/adminApi";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { RichNoteEditor } from "@/components/notes/RichNoteEditor";
+import { ReopenEditControl } from "./ReopenEditControl";
 
 const STATUSES = [msg("Menunggu"), msg("Disetujui"), msg("Perlu Revisi")] as const;
 
@@ -29,7 +30,14 @@ function formatDate(locale: Locale, value: string) {
 function SessionReport({
   entry,
   sessionNumber,
-}: { entry: AdminThesisProgress; sessionNumber: number }) {
+  studentName,
+  studentFinished,
+}: {
+  entry: AdminThesisProgress;
+  sessionNumber: number;
+  studentName: string;
+  studentFinished: boolean;
+}) {
   const t = useT();
   const locale = useLocale();
   const router = useRouter();
@@ -123,6 +131,13 @@ function SessionReport({
         </span>
       </div>
 
+      <ReopenEditControl
+        entry={entry}
+        studentName={studentName}
+        studentFinished={studentFinished}
+        dateLabel={formatDate(locale, entry.date)}
+      />
+
       <div className="mt-4 grid gap-3 border-t border-gray-100 pt-4 dark:border-gray-800 sm:grid-cols-[160px_1fr]">
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-500">
@@ -191,7 +206,15 @@ function SessionReport({
   );
 }
 
-export function ProgressReviewTable({ items }: { items: AdminThesisProgress[] }) {
+export function ProgressReviewTable({
+  items,
+  studentName,
+  studentFinished,
+}: {
+  items: AdminThesisProgress[];
+  studentName: string;
+  studentFinished: boolean;
+}) {
   const t = useT();
   const locale = useLocale();
   // Oldest first, so "Bimbingan 1" really is the first session and the tab
@@ -228,7 +251,13 @@ export function ProgressReviewTable({ items }: { items: AdminThesisProgress[] })
         ))}
       </div>
       <div className="mt-4">
-        <SessionReport entry={active} sessionNumber={activeIndex + 1} />
+        <SessionReport
+          key={active.id}
+          entry={active}
+          sessionNumber={activeIndex + 1}
+          studentName={studentName}
+          studentFinished={studentFinished}
+        />
       </div>
     </div>
   );

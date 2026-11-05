@@ -101,6 +101,13 @@ export function LateFillCard({
                 {booking.title} · {booking.startTime}-{booking.endTime}
                 {booking.location ? ` · ${booking.location}` : ""}
               </p>
+              {booking.addedByDosenAt && !booking.noShowAt && (
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  {t(
+                    "Ditambahkan dosen setelah sesi berlangsung; jadwal tidak dibatalkan otomatis.",
+                  )}
+                </p>
+              )}
               {booking.lateFillNote && (
                 <p className="mt-1 text-xs text-gray-400">
                   {t("Catatan: {note}", { note: booking.lateFillNote })}

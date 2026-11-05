@@ -2,9 +2,20 @@
 
 import { useLocale, useT } from "@/i18n/client";
 import { intlTag } from "@/i18n/config";
+import { msg } from "@/i18n/translate";
 import { type BimbinganMode, type SeatMode, isSeatMode } from "@/lib/bimbingan-mode";
-import { CheckCircle2, Loader2, Mail, MailX, Search } from "lucide-react";
+import {
+  CalendarDays,
+  CheckCircle2,
+  History,
+  Loader2,
+  Mail,
+  MailX,
+  Search,
+  Zap,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SessionDatePicker, monthGrid } from "./SessionDatePicker";
 import { type WeekScheduleItem, formatScheduleDate } from "./WeekScheduleTable";
 
 type Slot = {
@@ -16,6 +27,21 @@ type Slot = {
   bimbinganMode: BimbinganMode | null;
 };
 
+/** One Bimbingan session as GET /api/admin/schedule/sessions returns it. */
+type DaySession = Slot & {
+  title: string;
+  location: string | null;
+  quota: number | null;
+  asyncQuota: number | null;
+  bookedCount: number;
+  bookedCountLuring: number;
+  bookedCountAsync: number;
+  extraCount: number;
+  started: boolean;
+  ended: boolean;
+  bookedStudentIds: string[];
+};
+
 type Student = {
   id: string;
   nim: string;
@@ -23,6 +49,15 @@ type Student = {
   email: string | null;
   scheme: string | null;
   status: string;
+};
+
+type Tab = "week" | "date";
+
+const MODE_LABELS: Record<BimbinganMode, string> = {
+  async: msg("Asynchronous"),
+  sync_luring: msg("Sync Luring"),
+  sync_daring: msg("Sync Daring"),
+  hybrid: msg("Hybrid"),
 };
 
 /** Sessions the dosen can still add a student to — one entry per activity
@@ -44,6 +79,10 @@ export function bookableSlots(items: WeekScheduleItem[]): Slot[] {
   return slots;
 }
 
+/** The session's end as a real instant: dates are calendar days, times WIB. */
+const sessionEnd = (slot: Pick<Slot, "date" | "endTime">) =>
+  new Date(`${slot.date}T${slot.endTime}:00+07:00`).getTime();
+
 const FINISHED_STATUS = "Selesai";
 
 export function AddExtraStudentDialog({
@@ -63,7 +102,14 @@ export function AddExtraStudentDialog({
   const locale = useLocale();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const slots = useMemo(() => bookableSlots(items), [items]);
+  const [tab, setTab] = useState<Tab>("week");
   const [slotKey, setSlotKey] = useState("");
+  // Date tab: the visible month, the picked day, and the sessions per month.
+  const [month, setMonth] = useState(todayKey.slice(0, 7));
+  const [pickedDate, setPickedDate] = useState(todayKey);
+  const [sessionsByMonth, setSessionsByMonth] = useState<Record<string, DaySession[]>>({});
+  const [sessionsError, setSessionsError] = useState("");
+  const [sessionKey, setSessionKey] = useState("");
   const [seatMode, setSeatMode] = useState<SeatMode>("sync_luring");
   const [students, setStudents] = useState<Student[] | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -71,6 +117,8 @@ export function AddExtraStudentDialog({
   const [selectedId, setSelectedId] = useState("");
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
+  // "Now" as of opening the dialog, for the "sudah berlalu" labels.
+  const [openedAt, setOpenedAt] = useState(() => Date.now());
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -84,7 +132,14 @@ export function AddExtraStudentDialog({
   useEffect(() => {
     if (!open) return;
     const today = slots.find((slot) => slot.date === todayKey) ?? slots[0];
+    setOpenedAt(Date.now());
+    setTab(slots.length > 0 ? "week" : "date");
     setSlotKey(today?.key ?? "");
+    setMonth(todayKey.slice(0, 7));
+    setPickedDate(todayKey);
+    setSessionKey("");
+    setSessionsByMonth({});
+    setSessionsError("");
     setSeatMode("sync_luring");
     setQuery("");
     setSelectedId("");
@@ -105,25 +160,73 @@ export function AddExtraStudentDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const slot = slots.find((item) => item.key === slotKey);
-  const isHybridSlot = slot?.bimbinganMode === "hybrid";
-  // Students already holding a live seat in the chosen session.
-  const bookedIds = useMemo(
+  // Sessions of the visible month (the whole 6-week grid), once per month.
+  const monthSessions = sessionsByMonth[month];
+  useEffect(() => {
+    if (!open || tab !== "date" || monthSessions) return;
+    const { from, to } = monthGrid(month);
+    const controller = new AbortController();
+    setSessionsError("");
+    fetch(`/api/admin/schedule/sessions?from=${from}&to=${to}`, { signal: controller.signal })
+      .then(async (response) => {
+        const data = await response.json().catch(() => null);
+        if (!response.ok) {
+          const message = Array.isArray(data?.message) ? data.message[0] : data?.message;
+          throw new Error(t(message || "Daftar sesi gagal dimuat."));
+        }
+        setSessionsByMonth((current) => ({ ...current, [month]: data as DaySession[] }));
+      })
+      .catch((caught) => {
+        if (controller.signal.aborted) return;
+        setSessionsError(caught instanceof Error ? caught.message : t("Daftar sesi gagal dimuat."));
+      });
+    return () => controller.abort();
+    // t() is stable while the dialog is up.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, tab, month, monthSessions]);
+
+  const sessionCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const session of monthSessions ?? [])
+      counts[session.date] = (counts[session.date] ?? 0) + 1;
+    return counts;
+  }, [monthSessions]);
+  const daySessions = useMemo(
     () =>
-      new Set(
-        items
-          .filter(
-            (item) =>
-              slot &&
-              item.activityId === slot.activityId &&
-              item.date === slot.date &&
-              !item.cancelled &&
-              !item.noShow,
-          )
-          .map((item) => item.studentId),
-      ),
-    [items, slot],
+      (monthSessions ?? [])
+        .filter((session) => session.date === pickedDate)
+        .map((session) => ({ ...session, key: `${session.activityId}|${session.date}` })),
+    [monthSessions, pickedDate],
   );
+
+  // The session the student will be added to, whichever tab picked it.
+  const weekSlot = slots.find((item) => item.key === slotKey);
+  const daySession = daySessions.find((item) => item.key === sessionKey);
+  const slot: Slot | undefined = tab === "week" ? weekSlot : daySession;
+  const isHybridSlot = slot?.bimbinganMode === "hybrid";
+  const slotEnded =
+    tab === "date"
+      ? Boolean(daySession?.ended)
+      : weekSlot
+        ? sessionEnd(weekSlot) <= openedAt
+        : false;
+
+  // Students already holding a live seat in the chosen session.
+  const bookedIds = useMemo(() => {
+    if (tab === "date") return new Set(daySession?.bookedStudentIds ?? []);
+    return new Set(
+      items
+        .filter(
+          (item) =>
+            weekSlot &&
+            item.activityId === weekSlot.activityId &&
+            item.date === weekSlot.date &&
+            !item.cancelled &&
+            !item.noShow,
+        )
+        .map((item) => item.studentId),
+    );
+  }, [tab, daySession, items, weekSlot]);
 
   const activeStudents = useMemo(
     () =>
@@ -146,6 +249,13 @@ export function AddExtraStudentDialog({
     if (adding) return;
     onClose();
   };
+
+  const formatUntil = (value: string) =>
+    new Intl.DateTimeFormat(intlTag(locale), {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "Asia/Jakarta",
+    }).format(new Date(value));
 
   const add = async () => {
     if (!slot || !selected || selectedBooked) return;
@@ -170,21 +280,27 @@ export function AddExtraStudentDialog({
         const message = Array.isArray(data?.message) ? data.message[0] : data?.message;
         throw new Error(t(message || "Gagal menambahkan mahasiswa."));
       }
+      // The month's occupancy changed; fetch it again next time.
+      setSessionsByMonth({});
       onAdded(
-        data?.emailed
-          ? t(
-              "Mahasiswa berhasil ditambahkan. Pemberitahuan dikirim ke email, batas pengisian: {until}.",
-              {
-                until: new Intl.DateTimeFormat(intlTag(locale), {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                  timeZone: "Asia/Jakarta",
-                }).format(new Date(data.fillUntil)),
-              },
-            )
-          : t(
-              "Mahasiswa berhasil ditambahkan. Tidak ada email terdaftar, jadi pemberitahuan tidak terkirim.",
-            ),
+        data?.sessionEnded
+          ? data?.emailed
+            ? t(
+                "Mahasiswa ditambahkan ke sesi yang sudah berlalu. Email terkirim; batas mengisi riwayat: {until}.",
+                { until: formatUntil(data.fillUntil) },
+              )
+            : t(
+                "Mahasiswa ditambahkan ke sesi yang sudah berlalu. Batas mengisi riwayat: {until}. Tidak ada email terdaftar, jadi pemberitahuan tidak terkirim.",
+                { until: formatUntil(data.fillUntil) },
+              )
+          : data?.emailed
+            ? t(
+                "Mahasiswa berhasil ditambahkan. Pemberitahuan dikirim ke email, batas pengisian: {until}.",
+                { until: formatUntil(data.fillUntil) },
+              )
+            : t(
+                "Mahasiswa berhasil ditambahkan. Tidak ada email terdaftar, jadi pemberitahuan tidak terkirim.",
+              ),
       );
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : t("Gagal menambahkan mahasiswa."));
@@ -192,6 +308,34 @@ export function AddExtraStudentDialog({
       setAdding(false);
     }
   };
+
+  const tabClass = (active: boolean) =>
+    `inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors sm:flex-none ${
+      active
+        ? "bg-white text-gray-800 shadow-theme-xs dark:bg-gray-800 dark:text-white"
+        : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+    }`;
+
+  const occupancy = (session: DaySession) => {
+    if (session.bimbinganMode === "hybrid") {
+      return t("Luring {luring}/{luringQuota} · Async {asyncCount}/{asyncQuota}", {
+        luring: session.bookedCountLuring,
+        luringQuota: session.quota ?? "-",
+        asyncCount: session.bookedCountAsync,
+        asyncQuota: session.asyncQuota ?? "-",
+      });
+    }
+    return session.quota != null
+      ? t("{booked}/{quota} kursi", { booked: session.bookedCount, quota: session.quota })
+      : t("{booked} terdaftar", { booked: session.bookedCount });
+  };
+  const isFull = (session: DaySession) =>
+    session.bimbinganMode === "hybrid"
+      ? session.quota != null &&
+        session.asyncQuota != null &&
+        session.bookedCountLuring >= session.quota &&
+        session.bookedCountAsync >= session.asyncQuota
+      : session.quota != null && session.bookedCount >= session.quota;
 
   return (
     <dialog
@@ -201,10 +345,10 @@ export function AddExtraStudentDialog({
       onCancel={(event) => {
         if (adding) event.preventDefault();
       }}
-      className="m-auto w-full max-w-lg rounded-2xl border border-gray-200 bg-white p-0 text-left shadow-xl backdrop:bg-gray-900/50 backdrop:backdrop-blur-sm dark:border-gray-800 dark:bg-gray-900"
+      className="m-auto w-[calc(100%-2rem)] max-w-3xl rounded-2xl border border-gray-200 bg-white p-0 text-left shadow-xl backdrop:bg-gray-900/50 backdrop:backdrop-blur-sm dark:border-gray-800 dark:bg-gray-900"
     >
       {open && (
-        <div className="flex max-h-[min(44rem,90vh)] flex-col p-6">
+        <div className="flex max-h-[min(52rem,92vh)] flex-col overflow-y-auto p-4 sm:p-6">
           <h2
             id="extra-booking-title"
             className="text-base font-semibold text-gray-800 dark:text-white/90"
@@ -213,31 +357,196 @@ export function AddExtraStudentDialog({
           </h2>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
             {t(
-              "Untuk mahasiswa yang tertinggal saat kuota penuh. Mahasiswa mendapat 1 kursi tambahan di luar kuota, tanpa mengurangi kuota mahasiswa lain.",
+              "Pilih sesi pada tanggal mana pun: hari ini, yang sudah lewat, atau yang akan datang. Mahasiswa mendapat 1 kursi tambahan di luar kuota, tanpa mengurangi kuota mahasiswa lain.",
             )}
           </p>
 
-          <label
-            htmlFor="extra-booking-slot"
-            className="mt-4 block text-sm font-medium text-gray-700 dark:text-gray-300"
+          <div
+            role="tablist"
+            aria-label={t("Cara memilih sesi")}
+            className="mt-4 flex gap-1 rounded-xl bg-gray-100 p-1 sm:w-fit dark:bg-white/5"
           >
-            {t("Pilih sesi")}
-          </label>
-          <select
-            id="extra-booking-slot"
-            value={slotKey}
-            onChange={(event) => {
-              setSlotKey(event.target.value);
-              setError("");
-            }}
-            className="mt-1 h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
-          >
-            {slots.map((item) => (
-              <option key={item.key} value={item.key}>
-                {formatScheduleDate(locale, item.date)} · {item.startTime} - {item.endTime}
-              </option>
-            ))}
-          </select>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "week"}
+              onClick={() => {
+                setTab("week");
+                setError("");
+              }}
+              className={tabClass(tab === "week")}
+            >
+              <Zap className="size-3.5" />
+              {t("Cepat: minggu ini")}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "date"}
+              onClick={() => {
+                setTab("date");
+                setError("");
+              }}
+              className={tabClass(tab === "date")}
+            >
+              <CalendarDays className="size-3.5" />
+              {t("Pilih tanggal")}
+            </button>
+          </div>
+
+          {tab === "week" ? (
+            slots.length === 0 ? (
+              <p className="mt-4 rounded-xl border border-dashed border-gray-200 p-4 text-center text-sm text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                {t("Tidak ada sesi bimbingan minggu ini. Pakai tab Pilih tanggal.")}
+              </p>
+            ) : (
+              <>
+                <label
+                  htmlFor="extra-booking-slot"
+                  className="mt-4 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                >
+                  {t("Pilih sesi")}
+                </label>
+                <select
+                  id="extra-booking-slot"
+                  value={slotKey}
+                  onChange={(event) => {
+                    setSlotKey(event.target.value);
+                    setError("");
+                  }}
+                  className="mt-1 h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+                >
+                  {slots.map((item) => (
+                    <option key={item.key} value={item.key}>
+                      {formatScheduleDate(locale, item.date)} · {item.startTime} - {item.endTime}
+                      {sessionEnd(item) <= openedAt ? ` · ${t("sudah berlalu")}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )
+          ) : (
+            <div className="mt-4 grid min-w-0 gap-4 md:grid-cols-[17rem_minmax(0,1fr)]">
+              <SessionDatePicker
+                month={month}
+                selected={pickedDate}
+                todayKey={todayKey}
+                sessionCounts={sessionCounts}
+                loading={!monthSessions && !sessionsError}
+                onMonthChange={setMonth}
+                onSelect={(date) => {
+                  setPickedDate(date);
+                  setSessionKey("");
+                  setError("");
+                  if (!date.startsWith(month)) setMonth(date.slice(0, 7));
+                }}
+              />
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {t("Sesi pada {date}", { date: formatScheduleDate(locale, pickedDate) })}
+                </p>
+                {sessionsError ? (
+                  <p role="alert" className="mt-2 text-sm text-error-600 dark:text-error-400">
+                    {sessionsError}
+                  </p>
+                ) : !monthSessions ? (
+                  <p className="mt-3 flex items-center gap-2 text-sm text-gray-400">
+                    <Loader2 className="size-4 animate-spin" />
+                    {t("Memuat sesi…")}
+                  </p>
+                ) : daySessions.length === 0 ? (
+                  <p className="mt-2 rounded-xl border border-dashed border-gray-200 p-4 text-center text-sm text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                    {t("Tidak ada sesi bimbingan pada tanggal ini.")}
+                  </p>
+                ) : (
+                  <ul
+                    role="radiogroup"
+                    aria-label={t("Pilih sesi")}
+                    className="mt-2 flex flex-col gap-2"
+                  >
+                    {daySessions.map((session) => {
+                      const isPicked = session.key === sessionKey;
+                      return (
+                        <li key={session.key}>
+                          <button
+                            type="button"
+                            role="radio"
+                            aria-checked={isPicked}
+                            onClick={() => {
+                              setSessionKey(session.key);
+                              setError("");
+                            }}
+                            className={`flex w-full min-w-0 items-start gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                              isPicked
+                                ? "border-brand-500 bg-brand-50 dark:border-brand-500 dark:bg-brand-500/10"
+                                : "border-gray-200 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-white/5"
+                            }`}
+                          >
+                            <span
+                              className={`mt-1 flex size-4 shrink-0 items-center justify-center rounded-full border ${
+                                isPicked
+                                  ? "border-brand-500 bg-brand-500"
+                                  : "border-gray-300 dark:border-gray-600"
+                              }`}
+                            >
+                              {isPicked && <span className="size-1.5 rounded-full bg-white" />}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <span className="text-sm font-semibold text-gray-800 dark:text-white/90">
+                                  {session.startTime}–{session.endTime}
+                                </span>
+                                {session.bimbinganMode && (
+                                  <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-600 dark:bg-white/5 dark:text-gray-300">
+                                    {t(MODE_LABELS[session.bimbinganMode])}
+                                  </span>
+                                )}
+                                {session.ended ? (
+                                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+                                    {t("sudah berlalu")}
+                                  </span>
+                                ) : session.started ? (
+                                  <span className="rounded-full bg-success-50 px-2 py-0.5 text-[10px] font-semibold text-success-700 dark:bg-success-500/15 dark:text-success-400">
+                                    {t("sedang berlangsung")}
+                                  </span>
+                                ) : null}
+                                {isFull(session) && (
+                                  <span className="rounded-full bg-error-50 px-2 py-0.5 text-[10px] font-semibold text-error-600 dark:bg-error-500/15 dark:text-error-400">
+                                    {t("Penuh")}
+                                  </span>
+                                )}
+                              </span>
+                              <span className="mt-0.5 block truncate text-xs text-gray-500 dark:text-gray-400">
+                                {session.title}
+                                {session.location ? ` · ${session.location}` : ""}
+                              </span>
+                              <span className="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">
+                                {occupancy(session)}
+                                {session.extraCount > 0 && (
+                                  <span className="ml-1 font-medium text-brand-600 dark:text-brand-300">
+                                    {t("+{count} tambahan", { count: session.extraCount })}
+                                  </span>
+                                )}
+                              </span>
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            </div>
+          )}
+
+          {slot && slotEnded && (
+            <p className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+              <History className="mt-0.5 size-3.5 shrink-0" />
+              {t(
+                "Sesi ini sudah berlalu: mahasiswa diberi waktu 24 jam untuk mengisi riwayat, terhitung sejak ditambahkan.",
+              )}
+            </p>
+          )}
 
           {isHybridSlot && (
             <>
@@ -291,7 +600,7 @@ export function AddExtraStudentDialog({
           <div
             role="listbox"
             aria-label={t("Daftar mahasiswa bimbingan")}
-            className="mt-2 min-h-32 flex-1 overflow-y-auto rounded-xl border border-gray-200 dark:border-gray-800"
+            className="mt-2 max-h-64 min-h-32 overflow-y-auto rounded-xl border border-gray-200 dark:border-gray-800"
           >
             {loadError ? (
               <p className="p-4 text-center text-sm text-error-600 dark:text-error-400">
