@@ -109,6 +109,9 @@ export default async function RiwayatBimbinganPage() {
     ]);
   if (!profile) return null;
 
+  // This page renders on the server once per request, so reading the clock here
+  // is exactly what is wanted; the purity rule is aimed at client re-renders.
+  // eslint-disable-next-line react-hooks/purity
   const now = Date.now();
   const todayKey = new Date(now).toISOString().slice(0, 10);
   const usedDates = new Set(progress.map((entry) => entry.date.slice(0, 10)));

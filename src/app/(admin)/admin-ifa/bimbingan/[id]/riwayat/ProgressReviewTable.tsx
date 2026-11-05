@@ -216,7 +216,6 @@ export function ProgressReviewTable({
   studentFinished: boolean;
 }) {
   const t = useT();
-  const locale = useLocale();
   // Oldest first, so "Bimbingan 1" really is the first session and the tab
   // order reads chronologically left to right.
   const ordered = [...items].sort((a, b) => a.date.localeCompare(b.date));
