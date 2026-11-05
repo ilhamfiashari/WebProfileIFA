@@ -1497,6 +1497,11 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Sebagian mahasiswa belum punya email terdaftar, jadi pemberitahuan untuk mereka tidak bisa dikirim.":
     "Some students have no email on file, so they can't be notified.",
   "Gagal mencatat bimbingan manual.": "Couldn't record the manual supervision.",
+  "Mahasiswa akan menerima email pemberitahuan.": "The students will be notified by email.",
+  "Mahasiswa punya waktu 24 jam sejak ditambahkan untuk mengisi riwayat bimbingan. Jika belum diisi, sesi ini dibatalkan dan dianggap tidak ada bimbingan.":
+    "Students have 24 hours from being added to fill in the history. If it isn't filled in, the session is cancelled and counts as no supervision.",
+  "Mahasiswa mengisi riwayat bimbingan setelah sesi berlangsung, paling lambat 24 jam setelah sesi selesai. Jika belum diisi, sesi ini dibatalkan dan dianggap tidak ada bimbingan.":
+    "Students fill in the history after the session, at the latest 24 hours after it ends. If it isn't filled in, the session is cancelled and counts as no supervision.",
 };
 
 // English source sentence -> Indonesian.

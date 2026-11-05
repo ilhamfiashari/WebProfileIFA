@@ -932,11 +932,24 @@ export function AddExtraStudentDialog({
                   <MailX className="mt-0.5 size-3.5 shrink-0" />
                 )}
                 {chosen.every((student) => student.email)
-                  ? t(
-                      "Mahasiswa akan menerima email dan punya waktu 24 jam untuk mengisi riwayat bimbingan. Jika belum diisi, sesi ini dibatalkan dan dianggap tidak ada bimbingan.",
-                    )
+                  ? t("Mahasiswa akan menerima email pemberitahuan.")
                   : t(
                       "Sebagian mahasiswa belum punya email terdaftar, jadi pemberitahuan untuk mereka tidak bisa dikirim.",
+                    )}
+              </p>
+              {/* The fill window only counts from now for a session that is already over;
+                  a session still to come is filled in after it, as usual. */}
+              <p
+                data-fill-rule
+                className="mt-1.5 flex items-start gap-1.5 text-xs text-gray-600 dark:text-gray-300"
+              >
+                <History className="mt-0.5 size-3.5 shrink-0" />
+                {targetEnded
+                  ? t(
+                      "Mahasiswa punya waktu 24 jam sejak ditambahkan untuk mengisi riwayat bimbingan. Jika belum diisi, sesi ini dibatalkan dan dianggap tidak ada bimbingan.",
+                    )
+                  : t(
+                      "Mahasiswa mengisi riwayat bimbingan setelah sesi berlangsung, paling lambat 24 jam setelah sesi selesai. Jika belum diisi, sesi ini dibatalkan dan dianggap tidak ada bimbingan.",
                     )}
               </p>
             </div>
