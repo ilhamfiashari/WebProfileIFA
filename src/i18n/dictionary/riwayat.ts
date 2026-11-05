@@ -111,4 +111,8 @@ export const RIWAYAT: Record<string, string> = {
     "Log in with Gmail first to request a revision.",
   "Login dulu dengan Gmail untuk membatalkan permintaan revisi.":
     "Log in with Gmail first to cancel a revision request.",
+  "Dosen membuka riwayat ini untuk diedit sampai {time} WIB. Lengkapi keterangan, link Drive, file, atau dokumennya sebelum batas itu.":
+    "Your supervisor reopened this entry for editing until {time} WIB. Complete its notes, Drive link, file or documents before then.",
+  "Waktu edit dari dosen berakhir {time} WIB; riwayat ini terkunci lagi.":
+    "The editing time your supervisor gave ended at {time} WIB; this entry is locked again.",
 };

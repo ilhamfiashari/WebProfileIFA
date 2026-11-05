@@ -158,4 +158,18 @@ export const MESSAGES: Record<string, string> = {
   "Login dulu dengan Gmail untuk mengajukan pendaftaran.":
     "Log in with Gmail first to submit a registration.",
   "Tidak bisa terhubung ke server.": "Couldn't connect to the server.",
+  "Bimbingan mahasiswa ini sudah selesai, jadi riwayatnya tidak bisa dibuka untuk diedit.":
+    "This student's supervision is finished, so their history can't be reopened for editing.",
+  "Riwayat ini milik sesi yang dibatalkan dosen, jadi tidak bisa dibuka untuk diedit.":
+    "This entry belongs to a session the supervisor cancelled, so it can't be reopened for editing.",
+  "Sesi bimbingan ini belum berakhir, jadi riwayatnya belum bisa dibuka ulang. Coba lagi setelah sesi selesai.":
+    "This supervision session hasn't ended yet, so its history can't be reopened. Try again after the session.",
+  "Waktu 24 jam untuk mengedit riwayat yang dibuka dosen sudah habis, jadi riwayat ini terkunci lagi.":
+    "The 24 hours your supervisor gave you to edit this entry are over, so it is locked again.",
+  "Tanggal riwayat yang dibuka dosen untuk diedit tidak bisa diubah.":
+    "The date of an entry your supervisor reopened can't be changed.",
+  "Riwayat ini sedang dibuka dosen untuk diedit langsung, jadi ubah saja riwayatnya tanpa mengajukan revisi.":
+    "Your supervisor has opened this entry for direct editing, so just edit it; no revision request is needed.",
+  "Tanggal akhir harus setelah tanggal awal.": "The end date must be after the start date.",
+  "Rentang tanggal maksimal {days} hari.": "The date range can be at most {days} days.",
 };

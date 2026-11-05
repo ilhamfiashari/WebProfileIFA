@@ -121,4 +121,5 @@ export const ACTIVITY: Record<string, string> = {
   Google: "Google",
   "Email OTP": "Email OTP",
   Passkey: "Passkey",
+  "Buka edit riwayat": "Reopen history for editing",
 };

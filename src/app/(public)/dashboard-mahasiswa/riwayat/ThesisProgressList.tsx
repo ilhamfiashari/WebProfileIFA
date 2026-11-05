@@ -68,6 +68,21 @@ export function ThesisProgressList({
   const lateExpired = Boolean(
     entry.lateFillUntil && new Date(entry.lateFillUntil).getTime() <= Date.now(),
   );
+  // "Buka edit 24 jam": while the dosen's window runs the entry is editable even
+  // after review (and a revision request is pointless); once it lapses the
+  // entry is locked again.
+  const reopenOpen = Boolean(
+    entry.reopenedUntil && new Date(entry.reopenedUntil).getTime() > Date.now(),
+  );
+  const reopenExpired = Boolean(entry.reopenedUntil) && !reopenOpen;
+  const formatDeadline = (value: string) =>
+    new Intl.DateTimeFormat(intlTag(locale), {
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "Asia/Jakarta",
+    }).format(new Date(value));
 
   const startEdit = (target: MyThesisProgress) => {
     setEditingId(target.id);
@@ -246,7 +261,11 @@ export function ThesisProgressList({
                   onChange={(event) => setEditDate(event.target.value)}
                   className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
                 >
-                  {bookedDates
+                  {/* A late or dosen-reopened entry stays on its own date. */}
+                  {(entry.lateFillUntil || entry.reopenedUntil
+                    ? [entry.date.slice(0, 10)]
+                    : bookedDates
+                  )
                     .filter(
                       (bookedDate) =>
                         bookedDate === entry.date.slice(0, 10) ||
@@ -385,9 +404,46 @@ export function ThesisProgressList({
                     {t(entry.category)}
                   </p>
                 )}
+                {reopenOpen && entry.reopenedUntil && (
+                  <p className="mt-2 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                    {t(
+                      "Dosen membuka riwayat ini untuk diedit sampai {time} WIB. Lengkapi keterangan, link Drive, file, atau dokumennya sebelum batas itu.",
+                      { time: formatDeadline(entry.reopenedUntil) },
+                    )}
+                  </p>
+                )}
+                {reopenExpired && entry.reopenedUntil && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t("Waktu edit dari dosen berakhir {time} WIB; riwayat ini terkunci lagi.", {
+                      time: formatDeadline(entry.reopenedUntil),
+                    })}
+                  </p>
+                )}
               </div>
               <div className="flex shrink-0 gap-3">
-                {entry.dosenNotes ? (
+                {reopenOpen ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => startEdit(entry)}
+                      className="text-xs font-semibold text-foreground hover:underline"
+                    >
+                      {t("Edit")}
+                    </button>
+                    {!entry.dosenNotes && (
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(entry)}
+                        disabled={busyId === entry.id}
+                        className="text-xs font-semibold text-red-600 hover:underline disabled:opacity-50"
+                      >
+                        {busyId === entry.id ? t("Menghapus…") : t("Hapus")}
+                      </button>
+                    )}
+                  </>
+                ) : reopenExpired && !entry.dosenNotes ? (
+                  <span className="text-xs text-muted-foreground">{t("Terkunci")}</span>
+                ) : entry.dosenNotes ? (
                   <>
                     <span className="text-xs text-muted-foreground">{t("Sudah direview")}</span>
                     {!pendingRevision && !lateExpired && revisingId !== entry.id && (

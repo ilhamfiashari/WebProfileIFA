@@ -546,6 +546,8 @@ export type MyThesisProgress = {
   category: string | null;
   /** Set on an entry created in a dosen-granted late-fill window: the deadline to complete it. */
   lateFillUntil?: string | null;
+  /** Set when the dosen reopened the entry for editing ("Buka edit 24 jam"): editable until then. */
+  reopenedUntil?: string | null;
 };
 
 export type MyThesisLogbook = {

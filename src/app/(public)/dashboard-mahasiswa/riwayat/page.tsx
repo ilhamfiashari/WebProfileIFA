@@ -113,17 +113,19 @@ export default async function RiwayatBimbinganPage() {
   const todayKey = new Date(now).toISOString().slice(0, 10);
   const usedDates = new Set(progress.map((entry) => entry.date.slice(0, 10)));
   // An auto-cancelled booking is closed — unless the dosen granted its one-time
-  // 24h late-fill and that window is still open. (The backend enforces this;
-  // this only decides what the form offers.)
+  // 24h late-fill and that window is still open. A session the dosen added the
+  // student to after it had ended carries the same kind of window on a booking
+  // that is still active. (The backend enforces this; this only decides what
+  // the form offers.)
   const lateWindowOpen = (booking: (typeof bookings)[number]) =>
-    Boolean(
-      booking.noShowAt && booking.lateFillUntil && new Date(booking.lateFillUntil).getTime() > now,
-    );
+    Boolean(booking.lateFillUntil && new Date(booking.lateFillUntil).getTime() > now);
   const availableBookings = bookings
     .filter(
       (booking) =>
         !usedDates.has(booking.date) &&
-        (booking.noShowAt ? lateWindowOpen(booking) : booking.date >= todayKey),
+        (booking.lateFillUntil
+          ? lateWindowOpen(booking)
+          : !booking.noShowAt && booking.date >= todayKey),
     )
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((booking) => ({

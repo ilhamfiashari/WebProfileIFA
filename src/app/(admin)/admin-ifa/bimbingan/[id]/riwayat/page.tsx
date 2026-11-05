@@ -125,7 +125,11 @@ export default async function ThesisStudentRiwayatPage({
         <p className="mt-1 text-sm text-gray-500">
           {t("Beri status dan catatan untuk setiap entri progress yang dikirim mahasiswa.")}
         </p>
-        <ProgressReviewTable items={progress} />
+        <ProgressReviewTable
+          items={progress}
+          studentName={student.name || student.nim}
+          studentFinished={student.status === "Selesai"}
+        />
       </div>
 
       <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
