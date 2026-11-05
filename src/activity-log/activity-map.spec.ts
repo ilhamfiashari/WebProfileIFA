@@ -42,6 +42,12 @@ describe('describeAdminRequest', () => {
       targetId: 'p1',
     });
     expect(
+      describeAdminRequest('POST', '/api/schedule-activities/manual-sessions'),
+    ).toMatchObject({
+      action: 'schedule.manualSessionCreated',
+      targetId: null,
+    });
+    expect(
       describeAdminRequest('POST', '/api/announcements/a1/retry'),
     ).toMatchObject({ action: 'announcement.retried', targetId: 'a1' });
   });

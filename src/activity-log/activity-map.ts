@@ -107,6 +107,8 @@ const VERB_WORDS: Record<string, string> = {
   'late-fill': 'lateFillGranted',
   // The dosen reopening a riwayat entry for 24 hours ("Buka edit 24 jam").
   'reopen-edit': 'editReopened',
+  // The dosen recording a one-off bimbingan by hand.
+  'manual-sessions': 'manualSessionCreated',
   'mfa-reset': 'mfaReset',
   // A student moving their own hybrid booking between Sync Luring and Async.
   'seat-mode': 'seatModeSwitched',

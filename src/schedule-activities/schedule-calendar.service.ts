@@ -25,8 +25,10 @@ export class ScheduleCalendarService {
   /** The admin's published schedule as an iCalendar document, for importing
    * into Google Calendar / Outlook / Apple Calendar. */
   async exportAdminCalendar(): Promise<string> {
+    // The dosen's own calendar: published series plus the manual sessions
+    // they recorded (real meetings with a student, labelled "(Manual)").
     const activities = await this.prisma.scheduleActivity.findMany({
-      where: { published: true },
+      where: { OR: [{ published: true }, { isManual: true }] },
       orderBy: [{ order: 'asc' }, { startTime: 'asc' }],
       include: {
         exceptions: true,
@@ -103,7 +105,8 @@ export class ScheduleCalendarService {
             (occurrence.className
               ? `${occurrence.title} — ${occurrence.className}`
               : occurrence.title) +
-            (isHybrid(occurrence.bimbinganMode) ? ' (Hybrid)' : ''),
+            (isHybrid(occurrence.bimbinganMode) ? ' (Hybrid)' : '') +
+            (activity.isManual ? ' (Manual)' : ''),
           location: occurrence.location ?? undefined,
           description: descriptionLines.join('\n'),
           alarmMinutes: ALARM_MINUTES,

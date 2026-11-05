@@ -1250,7 +1250,7 @@ describe('ScheduleActivitiesService', () => {
       prisma.scheduleBooking.create.mockResolvedValue({ id: 'new-booking' });
     });
 
-    it('adds the student outside the quota, flags it, and emails them with a 24h deadline', async () => {
+    it('adds the student outside the quota, flags it, and emails them a deadline 24h after the session', async () => {
       prisma.scheduleActivity.findUnique.mockResolvedValue(
         activity({
           // Four active bookings already fill the quota of 4.
@@ -1270,28 +1270,34 @@ describe('ScheduleActivitiesService', () => {
       );
 
       const [[{ data }]] = prisma.scheduleBooking.create.mock.calls as [
-        [{ data: { extraFillUntil: Date; addedByDosenAt: Date } }],
+        [{ data: { extraFillUntil: Date | null; addedByDosenAt: Date } }],
       ];
       expect(data).toMatchObject({
         scheduleActivityId: 'act-1',
         thesisStudentId: 'student-9',
         addedByDosenAt: expect.any(Date),
-        extraFillUntil: expect.any(Date),
         unfilledReminderSentAt: expect.any(Date),
+        // The session (7 Sep 11:00-13:00 WIB) is still to come: no deadline
+        // is stored from the add; it is derived from the session end.
+        extraFillUntil: null,
+        lateFillUntil: null,
       });
-      expect(
-        data.extraFillUntil.getTime() - data.addedByDosenAt.getTime(),
-      ).toBe(24 * 60 * 60 * 1000);
+      // 24h after the session ends (13:00 WIB = 06:00Z), not after the add.
+      const fillUntil = '2026-09-08T06:00:00.000Z';
       expect(mailer.notifyStudentExtraBooking).toHaveBeenCalledWith(
         expect.objectContaining({
           to: 'budi@student.itera.ac.id',
           date: '2026-09-07',
           startTime: '11:00',
+          until: new Date(fillUntil),
+          past: false,
         }),
       );
       expect(result).toMatchObject({
         studentName: 'Budi',
         emailed: true,
+        fillUntil,
+        sessionEnded: false,
       });
     });
 
@@ -1611,8 +1617,9 @@ describe('ScheduleActivitiesService', () => {
       expect(prisma.scheduleActivity.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            published: true,
             category: 'Bimbingan',
+            // Published series, plus manual sessions (admin only).
+            OR: [{ published: true }, { isManual: true }],
           }),
         }),
       );

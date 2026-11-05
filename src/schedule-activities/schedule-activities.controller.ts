@@ -20,6 +20,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { assertXlsxArchive } from '../common/upload-safety';
 import { AddExtraBookingDto } from './dto/add-extra-booking.dto';
 import { AdminSessionsRangeDto } from './dto/admin-sessions-range.dto';
+import { CreateManualSessionDto } from './dto/create-manual-session.dto';
 import { CancelScheduleBookingDto } from './dto/cancel-schedule-booking.dto';
 import { CreateScheduleActivityDto } from './dto/create-schedule-activity.dto';
 import { CreateScheduleBookingDto } from './dto/create-schedule-booking.dto';
@@ -163,6 +164,15 @@ export class ScheduleActivitiesController {
 
   // Adds one student to a session outside its quota (a student left behind
   // by a full slot), and emails them to fill the riwayat within 24 hours.
+  // Admin: "Catat bimbingan manual" — a one-off session on any date with
+  // one or more students as extra seats, created in one step.
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Post('manual-sessions')
+  createManualSession(@Body() dto: CreateManualSessionDto) {
+    return this.service.createManualSession(dto);
+  }
+
   @UseGuards(JwtAuthGuard)
   @Post(':id/bookings/extra')
   addExtraBooking(@Param('id') id: string, @Body() dto: AddExtraBookingDto) {

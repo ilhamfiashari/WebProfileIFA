@@ -234,6 +234,7 @@ describe('API access-control matrix', () => {
       'POST /thesis-students/bookings/:bookingId/late-fill',
       'GET /schedule-activities/admin/sessions',
       'POST /schedule-activities/:id/bookings/extra',
+      'POST /schedule-activities/manual-sessions',
     ];
     for (const key of keys) {
       const route = routes.find((item) => item.key === key);

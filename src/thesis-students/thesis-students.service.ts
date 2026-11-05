@@ -640,6 +640,7 @@ export class ThesisStudentsService {
         lateFillUntil: booking.lateFillUntil,
         lateFillNote: booking.lateFillNote,
         addedByDosenAt: booking.addedByDosenAt,
+        manual: booking.scheduleActivity.isManual,
       };
     });
   }
@@ -2465,6 +2466,7 @@ export class ThesisStudentsService {
         endTime: string;
         quota: number | null;
         asyncQuota: number | null;
+        isManual?: boolean;
         exceptions: {
           date: Date;
           startTime: string | null;
@@ -2566,6 +2568,9 @@ export class ThesisStudentsService {
           cancelled: Boolean(booking.cancelledAt),
           noShow: Boolean(booking.noShowAt),
           extra: Boolean(booking.addedByDosenAt),
+          // A one-off session the dosen recorded by hand ("Catat bimbingan
+          // manual"); the panels label it "Manual".
+          manual: Boolean(activity.isManual),
           cancelledReason: booking.cancelledReason,
           quota: mode === 'async' ? quotas.async : quotas.luring,
         };
