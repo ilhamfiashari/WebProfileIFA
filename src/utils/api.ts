@@ -548,6 +548,8 @@ export type MyThesisProgress = {
   lateFillUntil?: string | null;
   /** Set when the dosen reopened the entry for editing ("Buka edit 24 jam"): editable until then. */
   reopenedUntil?: string | null;
+  /** Set when the dosen cancelled the session this entry belongs to: it no longer counts. */
+  cancelledAt?: string | null;
 };
 
 export type MyThesisLogbook = {
@@ -715,6 +717,11 @@ export async function getMyPerwalianIssues(email: string): Promise<MyPerwalianIs
   }
 }
 
+/**
+ * The student's counted bimbingan sessions. An entry whose session the dosen
+ * cancelled stays on file but is a no-show for progress purposes, so it is
+ * dropped here once for every page (counts, charts, logbook, calendar).
+ */
 export async function getMyThesisProgress(email: string): Promise<MyThesisProgress[]> {
   try {
     const res = await serviceFetch(
@@ -723,7 +730,8 @@ export async function getMyThesisProgress(email: string): Promise<MyThesisProgre
       { cache: "no-store" },
     );
     if (!res.ok) return [];
-    return (await res.json()) as MyThesisProgress[];
+    const entries = (await res.json()) as MyThesisProgress[];
+    return entries.filter((entry) => !entry.cancelledAt);
   } catch (error) {
     console.error("Failed to fetch thesis progress:", error);
     return [];
