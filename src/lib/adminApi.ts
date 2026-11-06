@@ -588,6 +588,8 @@ export type AdminThesisDocument = {
   dosenNotes: string | null;
   reviewedAt: string | null;
   createdAt: string;
+  /** The riwayat entry this document was submitted with; null if it stands alone. */
+  thesisProgressId?: string | null;
 };
 
 export function listThesisProgressForAdmin(token: string, studentId: string) {

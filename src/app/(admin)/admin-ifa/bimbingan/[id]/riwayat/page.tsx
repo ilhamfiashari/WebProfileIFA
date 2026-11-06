@@ -24,19 +24,34 @@ const CHAPTERS = [
   msg("Bab V - Penutup"),
 ];
 
-function computePhase(documents: { category: string }[]) {
+// Mirrors the backend rule (computeStudentInsight): a chapter only counts once
+// the riwayat session it was submitted with is approved and was not cancelled.
+// A student with no riwayat, or whose session the dosen cancelled, has no
+// progress, however many documents they uploaded. Each approved chapter is
+// worth 20% on its own.
+function computePhase(
+  documents: { category: string; thesisProgressId?: string | null }[],
+  progress: { id: string; status: string; cancelledAt?: string | null }[],
+) {
+  const countedIds = new Set(
+    progress
+      .filter((entry) => entry.status === "Disetujui" && !entry.cancelledAt)
+      .map((entry) => entry.id),
+  );
   let phase: string | null = null;
-  let percent = 0;
+  let highest = 0;
+  const approved = new Set<string>();
   documents.forEach((document) => {
+    if (!document.thesisProgressId || !countedIds.has(document.thesisProgressId)) return;
     const index = CHAPTERS.indexOf(document.category);
     if (index === -1) return;
-    const weight = (index + 1) * 20;
-    if (weight > percent) {
-      percent = weight;
+    approved.add(document.category);
+    if (index + 1 > highest) {
+      highest = index + 1;
       phase = document.category;
     }
   });
-  return { phase, percent };
+  return { phase, percent: Math.min(100, approved.size * 20) };
 }
 
 export default async function ThesisStudentRiwayatPage({
@@ -64,7 +79,7 @@ export default async function ThesisStudentRiwayatPage({
     ["no_show", "late_open", "late_expired"].includes(booking.state),
   );
 
-  const { phase, percent } = computePhase(documents);
+  const { phase, percent } = computePhase(documents, progress);
   const chapterIndex = phase ? CHAPTERS.indexOf(phase) + 1 : 0;
 
   return (
@@ -95,7 +110,9 @@ export default async function ThesisStudentRiwayatPage({
                 : t("Belum ada dokumen")}
             </p>
             <p className="mt-1 text-sm text-gray-500">
-              {t("{count}x bimbingan tercatat", { count: progress.length })}
+              {t("{count}x bimbingan tercatat", {
+                count: progress.filter((entry) => !entry.cancelledAt).length,
+              })}
             </p>
           </div>
           <div className="flex flex-col items-end gap-1">
