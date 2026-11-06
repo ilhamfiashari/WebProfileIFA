@@ -1866,7 +1866,8 @@ export class ThesisStudentsService {
   ): Promise<string | null> {
     const [approvedProgress, documents] = await Promise.all([
       this.prisma.thesisProgress.findMany({
-        where: { thesisStudentId, status: 'Disetujui' },
+        // A cancelled session never counted, so its approved chapter doesn't either.
+        where: { thesisStudentId, status: 'Disetujui', cancelledAt: null },
         select: { id: true },
       }),
       this.prisma.thesisDocument.findMany({
@@ -1990,7 +1991,8 @@ export class ThesisStudentsService {
       createdAt: { gte: windowStart },
       scheduleActivity: { category: 'Bimbingan' },
     };
-    const reviewWhere = { status: 'Menunggu' };
+    // A cancelled session needs no review, so it never joins the bell.
+    const reviewWhere = { status: 'Menunggu', cancelledAt: null };
     const displayName = (student: { name: string | null; nim: string }) =>
       student.name || student.nim;
 
@@ -2119,6 +2121,7 @@ export class ThesisStudentsService {
         where: {
           thesisStudentId: student.id,
           status: { not: 'Menunggu' },
+          cancelledAt: null,
           updatedAt: { gte: windowStart },
         },
         orderBy: { updatedAt: 'desc' },
@@ -2660,6 +2663,7 @@ export class ThesisStudentsService {
     const [students, allProgress, allDocuments, bookings] = await Promise.all([
       this.prisma.thesisStudent.findMany(),
       this.prisma.thesisProgress.findMany({
+        where: { cancelledAt: null },
         orderBy: { createdAt: 'desc' },
         take: limit,
       }),
@@ -2698,7 +2702,8 @@ export class ThesisStudentsService {
           scheduleActivity: { include: { exceptions: true } },
         },
       }),
-      this.prisma.thesisProgress.findMany(),
+      // A cancelled session's riwayat is not progress ('Sudah' in the table).
+      this.prisma.thesisProgress.findMany({ where: { cancelledAt: null } }),
       this.prisma.thesisDocument.findMany(),
     ]);
     return this.buildScheduleItems(bookings, allProgress, allDocuments);
