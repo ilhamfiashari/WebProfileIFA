@@ -1,0 +1,17 @@
+.globe {
+  position: absolute;
+  z-index: 4;
+  /* Plate pixels (1774 × 887): base centre (1665, 824) on the desk, in front of
+     and to the right of the clock; the scene is drawn at 50 px per unit. */
+  left: 89.57%;
+  top: 73.9%;
+  width: 9.7%;
+  height: 21.98%;
+  pointer-events: none;
+}
+
+.globe canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

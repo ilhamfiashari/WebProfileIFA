@@ -31,6 +31,7 @@ import { StudioDesk } from "./StudioDesk";
 import { StudioMascots } from "./StudioMascots";
 import { StudioMap } from "./StudioMap";
 import { StudioShelf } from "./StudioShelf";
+import { StudioGlobe } from "./StudioGlobe";
 import { setNetActivity, startStudioNet } from "./studio-net";
 import { setDeskSettings, useDeskSettings } from "./desk-settings";
 import { FrameClock } from "./render-clock";
@@ -779,7 +780,8 @@ export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES
         >
           <StudioPlates plate={studioPlate} />
         </div>
-        <span className={styles.clockContact} aria-hidden="true" />
+          <StudioGlobe clock={clock} />
+          <span className={styles.clockContact} aria-hidden="true" />
         <LiveDeskClock locale={locale} reducedMotion={reducedMotion} timeZone={outdoorWeather.timeZone} />
         <StudioDesk clock={clock} plates={artworkRef} plate={studioPlate} settings={deskSettings} powerOn={powerOn} amber={screenTone === "amber"} reducedMotion={reducedMotion} labels={studioCopyLocale.desk} net={studioCopyLocale.net} mascots={studioCopyLocale.mascots} locale={locale} />
         <StudioMascots clock={clock} plates={artworkRef} plate={studioPlate} settings={deskSettings} powerOn={powerOn} amber={screenTone === "amber"} reducedMotion={reducedMotion} copy={studioCopyLocale.mascots} />
