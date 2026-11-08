@@ -56,7 +56,7 @@ const SKIP_ROUTES = new Set<string>([
 
 const LEAK_PATTERNS: [string, RegExp][] = [
   ['stack trace', /\n\s+at [^\n]*\(?(?:\/|[A-Z]:\\)[^\n]*:\d+:\d+\)?/],
-  ['node_modules path', /node_modules[\\/]/],
+  ['node_modules path', /node_modules(?:\/|\\\\)/],
   ['source path', /(?:\/|\\)(?:src|dist)(?:\/|\\)[\w./\\-]+\.(?:ts|js)/],
   ['prisma internals', /PrismaClient|Invalid `prisma\.|prisma:error|P20\d\d/],
   ['sqlite internals', /SQLITE_|sqlite3?[ :]|near ".*": syntax error/i],
@@ -79,6 +79,66 @@ type Failure = {
   reason: string;
   seed: number;
 };
+
+function leakCheckText(route: Route, text: string): string {
+  if (
+    route.method !== 'get' ||
+    (route.path !== '/api/posts' && !route.path.startsWith('/api/posts/'))
+  ) {
+    return text;
+  }
+  try {
+    return (
+      JSON.stringify(JSON.parse(text), (key, value: unknown) =>
+        key === 'content' ? undefined : value,
+      ) ?? text
+    );
+  } catch {
+    return text;
+  }
+}
+
+describe('API fuzz leak checks', () => {
+  it('ignores path-like post content but still checks response metadata', () => {
+    const route: Route = {
+      method: 'get',
+      path: '/api/posts',
+      guarded: false,
+      key: 'GET /api/posts',
+    };
+    const hasLeak = (text: string) =>
+      LEAK_PATTERNS.some(([, pattern]) => pattern.test(text));
+    const postContent = JSON.stringify([
+      {
+        title: 'Docker tutorial',
+        content: 'node_modules\ndist\n/var/lib/postgresql/data',
+      },
+    ]);
+    const nodeModulesPath = LEAK_PATTERNS.find(
+      ([label]) => label === 'node_modules path',
+    )![1];
+
+    expect(nodeModulesPath.test(postContent)).toBe(false);
+    expect(hasLeak(postContent)).toBe(true);
+    expect(hasLeak(leakCheckText(route, postContent))).toBe(false);
+    expect(
+      nodeModulesPath.test(
+        leakCheckText(
+          route,
+          JSON.stringify([
+            {
+              title: '/home/runner/node_modules/@prisma/client',
+              content: 'safe',
+            },
+          ]),
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      nodeModulesPath.test(JSON.stringify('C:\\app\\node_modules\\client')),
+    ).toBe(true);
+  });
+});
 
 describe('API fuzzing (every route, 3 identities)', () => {
   let app: INestApplication;
@@ -328,12 +388,18 @@ describe('API fuzzing (every route, 3 identities)', () => {
     ms: number,
   ): string | null {
     const text = typeof res.text === 'string' ? res.text : '';
+    const leakText = leakCheckText(route, text);
     if (res.status >= 500 && ![501, 503].includes(res.status)) {
       return `HTTP ${res.status}: ${text.slice(0, 160)}`;
     }
     if (ms > PER_REQUEST_BUDGET_MS) return `took ${ms} ms`;
     for (const [label, pattern] of LEAK_PATTERNS) {
-      if (pattern.test(text)) return `leaks ${label}: ${text.slice(0, 160)}`;
+      const match = pattern.exec(leakText);
+      if (match) {
+        const start = Math.max(0, match.index - 80);
+        const end = match.index + match[0].length + 80;
+        return `leaks ${label}: ${leakText.slice(start, end)}`;
+      }
     }
     if (identity === 'anonymous' && route.guarded) {
       if (res.status !== 401 && res.status !== 403) {
