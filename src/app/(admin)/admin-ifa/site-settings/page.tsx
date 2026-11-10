@@ -29,6 +29,7 @@ const DEFAULT_MENU_ORDER = [
   "calendar",
   "supervision",
   "perwalian",
+  "research",
   "skills",
   "projects",
   "blogs",

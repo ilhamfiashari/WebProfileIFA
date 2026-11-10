@@ -7,6 +7,8 @@ import {
   CalendarDays,
   Clock,
   FileText,
+  ExternalLink,
+  FlaskConical,
   GraduationCap,
   Heart,
   Home,
@@ -29,6 +31,7 @@ interface NavItem {
   title: string;
   href: string;
   disabled?: boolean;
+  external?: boolean;
 }
 
 interface MobileNavProps {
@@ -47,6 +50,7 @@ const NAV_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   "/calendar": CalendarDays,
   "/dashboard-mahasiswa": LineChart,
   "/perwalian-mhs-ifa": GraduationCap,
+  "https://research.ilhamfirmanashari.my.id/": FlaskConical,
   "/skills": Heart,
   "/projects": Briefcase,
   "/blogs": FileText,
@@ -140,12 +144,13 @@ export function MobileNav({ items, onClose }: MobileNavProps) {
         {/* Nav list — the one part that scrolls ----------------------------- */}
         <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-3">
           {allItems.map((item) => {
-            const active = isItemActive(pathname, item.href);
+            const active = !item.external && isItemActive(pathname, item.href);
             const Icon = NAV_ICONS[item.href] ?? Icons.arrowRight;
             return (
               <Link
                 key={item.href}
                 href={item.disabled ? "#" : item.href}
+                {...(item.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                 onClick={item.disabled ? undefined : onClose}
                 aria-current={active ? "page" : undefined}
                 className={cn(
@@ -168,6 +173,9 @@ export function MobileNav({ items, onClose }: MobileNavProps) {
                   )}
                 />
                 {t(item.title)}
+                {item.external ? (
+                  <ExternalLink className="ml-auto h-4 w-4 text-foreground/40" />
+                ) : null}
               </Link>
             );
           })}

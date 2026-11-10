@@ -13,7 +13,9 @@ export default async function sitemap() {
 
   const staticRoutes = [
     { url: siteConfig.url, lastModified: new Date().toISOString().split("T")[0] },
-    ...[...routesConfig.mainNav, ...routesConfig.moreNav].map((route) => ({
+    ...[...routesConfig.mainNav, ...routesConfig.moreNav]
+      .filter((route) => !("external" in route && route.external))
+      .map((route) => ({
       url: `${siteConfig.url}${route.href}`,
       lastModified: new Date().toISOString().split("T")[0],
     })),
