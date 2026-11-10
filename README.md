@@ -1,3 +1,18 @@
+## Pengembangan lokal
+
+Gunakan Node.js 22, sama dengan CI dan deployment. Node 20.16 dapat gagal memuat modul native `argon2` pada macOS.
+
+```sh
+nvm use
+npm ci
+npx prisma generate
+npx prisma migrate deploy
+npm run start:dev
+```
+
+Backend lokal berjalan di `http://127.0.0.1:3000/api`; frontend menggunakan `http://localhost:3001`.
+Migrasi menerapkan perubahan schema yang sudah ada tanpa mereset database. Pastikan `.env` mengarah ke database lokal.
+
 # WebProfileIFA — Backend
 
 NestJS API backing [Ilham Firman Ashari's portfolio site](../WebProfileIFA-FrontEnd). Serves public content (posts, projects, courses & materials, education, skills, experience, certifications, class schedule), a thesis-supervision (bimbingan) system for the lecturer's own advisees, two document-grounded chatbots (perwalian and quality assurance), and exposes an authenticated admin API for managing all of it — backed by SQLite via Prisma. Production runs as two Docker containers (frontend + backend) behind the host's Nginx; see [Deploy](#deploy).
