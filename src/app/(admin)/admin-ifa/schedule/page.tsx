@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
 import { getT } from "@/i18n/server";
 import { PlusIcon } from "@/icons";
 import { listAllScheduleActivities, listAllThesisStudents } from "@/lib/adminApi";
@@ -55,6 +56,16 @@ export default async function AdminSchedulePage({ searchParams }: PageProps) {
 
   return (
     <div className="flex flex-col gap-6">
+      <AdminPageHeader
+        title={<>{category ? t("Jadwal {category}", { category }) : t("Jadwal kegiatan rutin")}</>}
+        description={
+          <>
+            {category
+              ? t("Kelola jadwal rutin untuk kategori {category}.", { category })
+              : t("Kelola jadwal perkuliahan, praktikum, rapat, dan kegiatan mingguan.")}
+          </>
+        }
+      />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           {category && (
@@ -65,14 +76,6 @@ export default async function AdminSchedulePage({ searchParams }: PageProps) {
               {t("← Semua kategori")}
             </Link>
           )}
-          <h1 className="mt-1 text-title-sm font-bold text-gray-800 dark:text-white/90">
-            {category ? t("Jadwal {category}", { category }) : t("Jadwal kegiatan rutin")}
-          </h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            {category
-              ? t("Kelola jadwal rutin untuk kategori {category}.", { category })
-              : t("Kelola jadwal perkuliahan, praktikum, rapat, dan kegiatan mingguan.")}
-          </p>
         </div>
         <Link
           href="/admin-ifa/schedule/new"

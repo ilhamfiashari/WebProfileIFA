@@ -1,3 +1,4 @@
+import { StudentPageHeader } from "@/app/(public)/dashboard-mahasiswa/_components/StudentPageHeader";
 import { getT } from "@/i18n/server";
 import type { TFunction } from "@/i18n/translate";
 import type { DriveStep } from "driver.js";
@@ -653,17 +654,17 @@ export default async function PanduanPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <StudentPageHeader
+        title={<>{t("Panduan Mekanisme Bimbingan")}</>}
+        description={
+          <>
+            {t(
+              "Alur singkat cara kerja bimbingan tugas akhir semester ini — dari memilih jadwal sampai progress TA kamu.",
+            )}
+          </>
+        }
+      />
       <PageTour pageKey="panduan" steps={tourSteps} />
-      <div>
-        <h1 className="font-heading text-2xl text-foreground">
-          {t("Panduan Mekanisme Bimbingan")}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {t(
-            "Alur singkat cara kerja bimbingan tugas akhir semester ini — dari memilih jadwal sampai progress TA kamu.",
-          )}
-        </p>
-      </div>
 
       {locale !== "id" && (
         <p className="rounded-xl border border-dashed border-border px-4 py-3 text-xs text-muted-foreground">

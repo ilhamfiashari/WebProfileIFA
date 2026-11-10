@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { FLIGHT_MOON } from "./flight-cloud-motion";
 import { FLASH_LIGHT, SKY, type Atmosphere, type AtmosphereLights } from "./flight-atmosphere";
 
 /**
@@ -16,6 +17,8 @@ export type AtmosphereUniforms = ReturnType<typeof createAtmosphereUniforms>;
 
 export function createAtmosphereUniforms() {
   return {
+    atmoMoonMap: { value: null as THREE.Texture | null },
+    atmoMoonReady: { value: 0 },
     atmoSunDir: { value: new THREE.Vector3(0, 1, 0) },
     atmoSunColor: { value: new THREE.Color(1, 1, 1) },
     atmoBetaR: { value: new THREE.Vector3() },
@@ -185,6 +188,7 @@ vec4 atmoDeck(vec3 dir, int octaves) {
   float cover = atmoCloud.x;
   if (dir.y <= 0.004 || cover < 0.01) return vec4(0.0);
   float rise = atmoCloud.w - atmoEyeHeight;
+  if (rise * dir.y <= 0.0) return vec4(0.0);
   float dist = rise / dir.y;
   vec2 p = dir.xz * dist + vec2(atmoDeckOffset.x, -atmoDeckOffset.y);
   vec2 q = p / 2600.0;
@@ -236,6 +240,8 @@ void main() {
 
 const skyFragment = (env: boolean) => /* glsl */ `
 varying vec3 vAtmoDir;
+uniform sampler2D atmoMoonMap;
+uniform float atmoMoonReady;
 ${ATMOSPHERE_GLSL}
 void main() {
   vec3 dir = normalize(vAtmoDir);
@@ -248,6 +254,17 @@ void main() {
   // Sun disc with limb darkening, and stars.
   float disc = smoothstep(0.99997, 0.999985, c);
   sky += atmoSunDisc * disc * (0.6 + 0.4 * smoothstep(0.99997, 0.999995, c));
+  // A direction on the sky sphere: no positional parallax or bank-dependent zoom.
+  vec3 moonDir = normalize(vec3(${FLIGHT_MOON.x}, ${FLIGHT_MOON.y}, ${FLIGHT_MOON.z}.));
+  vec3 moonRight = normalize(cross(moonDir, vec3(0.0, 1.0, 0.0)));
+  vec3 moonUp = cross(moonRight, moonDir);
+  float facing = dot(dir, moonDir);
+  vec2 moonUv = vec2(dot(dir, moonRight), dot(dir, moonUp)) / (2.0 * ${FLIGHT_MOON.radius} * max(facing, 0.001)) + 0.5;
+  if (facing > 0.0 && all(greaterThanEqual(moonUv, vec2(0.0))) && all(lessThanEqual(moonUv, vec2(1.0)))) {
+    vec4 lunar = texture2D(atmoMoonMap, (moonUv - 0.5) * 0.875 + 0.5);
+    float edge = 1.0 - smoothstep(0.96, 1.0, length(moonUv - 0.5) * 2.0);
+    sky = mix(sky, lunar.rgb * 0.65, lunar.a * edge * atmoPhase.y * atmoMoonReady);
+  }
   sky += vec3(0.85, 0.9, 1.0) * atmoStars(dir) * atmoPhase.y * (1.0 - atmoCloud.x);`
   }
   sky = mix(sky, atmoCloudLit * 1.1, atmoCirrus(dir));

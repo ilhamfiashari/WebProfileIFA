@@ -123,6 +123,7 @@ async function DashboardMahasiswaLayoutInner({ children }: { children: React.Rea
 
   return (
     <DashboardShell
+      scheme={profile.scheme || "Reguler"}
       user={{
         name: profile.name || profile.nim,
         email: user.email,

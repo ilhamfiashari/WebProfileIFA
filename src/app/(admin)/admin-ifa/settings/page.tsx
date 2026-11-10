@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
 import { getT } from "@/i18n/server";
 import { getAdminToken, requireAdminUser } from "@/lib/adminAuth";
 import type { DriveStep } from "driver.js";
@@ -112,9 +113,7 @@ export default async function AdminSettingsPage() {
   if (!overview) {
     return (
       <div className="flex flex-col gap-6">
-        <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-          {t("Settings")}
-        </h1>
+        <AdminPageHeader title={<>{t("Settings")}</>} />
         <p className="rounded-xl border border-error-500 bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15">
           {t("Settings couldn't be loaded. Reload the page to try again.")}
         </p>
@@ -162,8 +161,8 @@ export default async function AdminSettingsPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <AdminPageHeader title={<>{t("Settings")}</>} />
       <AdminPageTour pageKey="admin-settings" steps={tourSteps} />
-      <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">{t("Settings")}</h1>
 
       <div data-tour="settings-account-summary">
         <Card

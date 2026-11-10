@@ -1,3 +1,4 @@
+import { StudentPageHeader } from "@/app/(public)/dashboard-mahasiswa/_components/StudentPageHeader";
 import type { DriveStep } from "driver.js";
 import { getT } from "@/i18n/server";
 import { msg } from "@/i18n/translate";
@@ -64,13 +65,17 @@ export default async function DokumenBapPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <StudentPageHeader
+        title={<>{t("Dokumen BAP")}</>}
+        description={
+          <>
+            {t(
+              "Dokumen BAP Sidang Akhir yang kamu lampirkan pada setiap pengajuan cek plagiarisme.",
+            )}
+          </>
+        }
+      />
       <PageTour pageKey="dokumen-bap" steps={tourSteps} />
-      <div>
-        <h1 className="font-heading text-2xl text-foreground">{t("Dokumen BAP")}</h1>
-        <p className="text-sm text-muted-foreground">
-          {t("Dokumen BAP Sidang Akhir yang kamu lampirkan pada setiap pengajuan cek plagiarisme.")}
-        </p>
-      </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
         {items.length === 0 ? (

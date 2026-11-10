@@ -223,6 +223,7 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
     viewportRef,
     worldRef,
     overlayRef,
+    celestialRef,
     landscapeRef,
     terrainRef,
     leadRef,
@@ -348,9 +349,11 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
             </>}
             {environment === "ocean" && <div className={styles.weatherTint} />}
             <div ref={overlayRef} className={styles.worldOverlay}>
-            <CockpitStars />
-            <span className={styles.sun} data-sun-up={sunUp} style={sunPosition} />
-            <span className={styles.moon} />
+              <div ref={celestialRef} className={styles.celestial}>
+                <CockpitStars />
+                <span className={styles.sun} data-sun-up={sunUp} style={sunPosition} />
+                <span className={styles.moon} />
+              </div>
             <div ref={leadRef} className={styles.leadAircraft} data-formation-aircraft="01">
               <div className={styles.airframe}>
                 <div className={styles.fighterImage} />
@@ -400,6 +403,7 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
             <F35ChaseView phase={phase} scene={scene} throttle={targetSpeed}
               flightRef={flightRef} cameraRef={cameraRef} clock={clock} atmosphere={atmosphere} />
           </Suspense>
+          {environment === "city" && <div className={styles.cloudPassage} data-cloud-passage aria-hidden="true" />}
           {environment === "ocean" && <CockpitAtmosphere foreground camera={view} running={running}
             night={night} dusk={warm} scene={scene} flightRef={flightRef} densityRef={densityRef} densityValue={cloudDensity} clock={clock}
             cameraRef={cameraRef} />}

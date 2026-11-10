@@ -1,5 +1,7 @@
 "use client";
 
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
+
 import Alert from "@/components/ui/alert/Alert";
 import Badge from "@/components/ui/badge/Badge";
 import Button from "@/components/ui/button/Button";
@@ -264,10 +266,8 @@ export default function AdminCommentsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-          {t("Comments")}
-        </h1>
+      <AdminPageHeader title={<>{t("Comments")}</>} />
+      <div className="flex flex-wrap items-center justify-end gap-4">
         <div className="flex items-center gap-2">
           <Button
             size="sm"

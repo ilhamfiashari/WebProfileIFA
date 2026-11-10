@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
 import { getT } from "@/i18n/server";
 import { getProjectAny } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
@@ -19,9 +20,7 @@ export default async function EditProjectPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-        {t("Edit project")}
-      </h1>
+      <AdminPageHeader title={<>{t("Edit project")}</>} />
       <ContentForm
         kind="projects"
         originalSlug={project.slug}

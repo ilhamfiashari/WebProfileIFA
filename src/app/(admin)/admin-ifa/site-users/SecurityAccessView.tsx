@@ -1,5 +1,7 @@
 "use client";
 
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
+
 import { useLocale, useT } from "@/i18n/client";
 import { type Locale, intlTag } from "@/i18n/config";
 import { msg } from "@/i18n/translate";
@@ -80,7 +82,6 @@ function Avatar({
   user,
 }: { user: { name?: string | null; email: string; picture?: string | null } }) {
   if (user.picture) {
-     
     return (
       <img
         src={user.picture}
@@ -358,17 +359,17 @@ export function SecurityAccessView({
 
   return (
     <div className="flex flex-col gap-6">
+      <AdminPageHeader
+        title={<>{t("Security & Access")}</>}
+        description={
+          <>
+            {t(
+              "Kelola akses pengguna, peran, dan pengaturan keamanan untuk menjaga sistem tetap aman.",
+            )}
+          </>
+        }
+      />
       <AdminPageTour pageKey="admin-security-access" steps={tourSteps} />
-      <div>
-        <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-          {t("Security & Access")}
-        </h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          {t(
-            "Kelola akses pengguna, peran, dan pengaturan keamanan untuk menjaga sistem tetap aman.",
-          )}
-        </p>
-      </div>
 
       {error && <p className="text-sm text-error-600">{error}</p>}
 

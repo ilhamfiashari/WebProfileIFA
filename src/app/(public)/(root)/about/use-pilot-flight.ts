@@ -6,6 +6,7 @@ import {
   advanceCameraRig, advancePilot, createCameraRig, createPilotState, flightScenery, flightExhaust,
   leadFromPilot, FLIGHT_CAMERA_FOLLOW, FLIGHT_DEFAULTS, type FlightView,
 } from "./cockpit-flight";
+import { celestialOverscanScale } from "./flight-cloud-motion";
 import { bindHudInstruments } from "./hud-instruments";
 
 /** Stage order on the shared flight clock: pilot, then scenery, jet and HUD. */
@@ -37,6 +38,7 @@ export function usePilotFlight(
   const viewportRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
+  const celestialRef = useRef<HTMLDivElement>(null);
   const environmentRef = useRef(environment);
   const leadRef = useRef<HTMLDivElement>(null);
   const contactRef = useRef<HTMLElement>(null);
@@ -136,6 +138,8 @@ export function usePilotFlight(
         const city = environmentRef.current === "city";
         worldRef.current.style.transform = city ? "none" : transform;
         if (overlayRef.current) overlayRef.current.style.transform = city ? transform : "none";
+        // Overscan hides rotated frame corners; it is not an actual lens zoom.
+        if (celestialRef.current) celestialRef.current.style.transform = `scale(${celestialOverscanScale(cover).toFixed(6)})`;
       }
       if (landscapeRef.current) {
         landscapeRef.current.style.transform = `translateY(${scenery.groundDrop * 0.35}%) scale(${1.08 + (scenery.groundScale - 1) * 0.25})`;
@@ -275,6 +279,7 @@ export function usePilotFlight(
     viewportRef,
     worldRef,
     overlayRef,
+    celestialRef,
     landscapeRef,
     terrainRef,
     leadRef,

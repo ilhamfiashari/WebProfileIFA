@@ -1,3 +1,4 @@
+import { StudentPageHeader } from "@/app/(public)/dashboard-mahasiswa/_components/StudentPageHeader";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { callUserAccount } from "@/lib/userAccountApi";
@@ -22,26 +23,21 @@ export default async function RiwayatKeamananPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <StudentPageHeader
+        title={<>{t("Riwayat Keamanan")}</>}
+        description={<>{t("Berikut adalah aktivitas penting pada akun kamu.")}</>}
+      />
       <div>
         <nav
           aria-label={t("Breadcrumb")}
           className="mb-2 flex items-center gap-1 text-sm text-muted-foreground"
         >
-          <Link
-            href="/dashboard-mahasiswa/pengaturan"
-            className="hover:text-foreground"
-          >
+          <Link href="/dashboard-mahasiswa/pengaturan" className="hover:text-foreground">
             {t("Pengaturan")}
           </Link>
           <ChevronRight className="h-3.5 w-3.5" aria-hidden />
           <span>{t("Riwayat Keamanan")}</span>
         </nav>
-        <h1 className="font-heading text-2xl text-foreground">
-          {t("Riwayat Keamanan")}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {t("Berikut adalah aktivitas penting pada akun kamu.")}
-        </p>
       </div>
 
       {result.ok && Array.isArray(result.data) ? (

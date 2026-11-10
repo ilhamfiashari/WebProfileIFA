@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
 import { getT } from "@/i18n/server";
 import {
   DEFAULT_ADMIN_PAGE_THEMES,
@@ -57,9 +58,7 @@ export default async function SiteSettingsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-        {t("Site Settings")}
-      </h1>
+      <AdminPageHeader title={<>{t("Site Settings")}</>} />
 
       <GeneralSettingsCard initial={generalSettings} />
 

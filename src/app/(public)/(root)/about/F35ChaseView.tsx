@@ -11,6 +11,7 @@ import {
 import styles from "./AboutCockpit.module.css";
 import { tierPixelRatio, type FrameClock, type FrameInfo } from "../render-clock";
 import { FLIGHT_STAGE } from "./use-pilot-flight";
+import { FLIGHT_MOON } from "./flight-cloud-motion";
 import { createAtmosphereUniforms, createSkyMaterial, syncAtmosphereUniforms } from "./atmosphere-shaders";
 import { FLASH_LIGHT } from "./flight-atmosphere";
 import type { FlightAtmosphere } from "./use-flight-atmosphere";
@@ -364,7 +365,7 @@ export default function F35ChaseView({
     let disposed = false;
     let lit = -1, hemiBase = 0.5;
     let night = false;
-    const moon = new THREE.Vector3(-0.1, 0.45, -0.88).normalize();
+    const moon = new THREE.Vector3(FLIGHT_MOON.x, FLIGHT_MOON.y, FLIGHT_MOON.z).normalize();
     const dayRim = new THREE.Color(0x9fcfff), cityRim = new THREE.Color(0xff9e7a);
     /** Lights follow the atmosphere: the sun by day, moon and city glow by night. */
     const applyAtmosphere = () => {

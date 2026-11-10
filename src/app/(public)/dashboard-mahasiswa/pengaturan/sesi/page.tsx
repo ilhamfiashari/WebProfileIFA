@@ -1,3 +1,4 @@
+import { StudentPageHeader } from "@/app/(public)/dashboard-mahasiswa/_components/StudentPageHeader";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { callUserAccount } from "@/lib/userAccountApi";
@@ -5,7 +6,6 @@ import { getCurrentSession } from "@/lib/userSession";
 import { type ActiveSession, formatDateTime } from "../types";
 import { SessionsList } from "./SessionsList";
 import { getT } from "@/i18n/server";
-import { msg } from "@/i18n/translate";
 
 export async function generateMetadata() {
   const { t } = await getT();
@@ -23,6 +23,10 @@ export default async function SesiLoginAktifPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <StudentPageHeader
+        title={<>{t("Sesi Login Aktif")}</>}
+        description={<>{t("Lihat dan kelola perangkat yang sedang login ke akun kamu.")}</>}
+      />
       <div>
         <nav
           aria-label={t("Breadcrumb")}
@@ -34,10 +38,6 @@ export default async function SesiLoginAktifPage() {
           <ChevronRight className="h-3.5 w-3.5" aria-hidden />
           <span>{t("Sesi Login Aktif")}</span>
         </nav>
-        <h1 className="font-heading text-2xl text-foreground">{t("Sesi Login Aktif")}</h1>
-        <p className="text-sm text-muted-foreground">
-          {t("Lihat dan kelola perangkat yang sedang login ke akun kamu.")}
-        </p>
       </div>
 
       {result.ok && Array.isArray(result.data) ? (

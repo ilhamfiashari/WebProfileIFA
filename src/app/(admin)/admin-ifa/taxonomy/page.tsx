@@ -1,5 +1,7 @@
 "use client";
 
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
+
 import Label from "@/components/form/Label";
 import Input from "@/components/form/input/InputField";
 import TextArea from "@/components/form/input/TextArea";
@@ -387,13 +389,8 @@ export default function TaxonomyPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-sm text-gray-400">{t("Posts / Taxonomy")}</p>
-          <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-            {t("Kategori & Tag")}
-          </h1>
-        </div>
+      <AdminPageHeader title={<>{t("Kategori & Tag")}</>} />
+      <div className="flex flex-wrap items-center justify-end gap-4">
         <div className="flex items-center gap-2">
           <Button type="button" size="sm" variant="outline" onClick={() => setPreviewOpen(true)}>
             {t("Preview Struktur")}

@@ -1,5 +1,7 @@
 "use client";
 
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
+
 import { useLocale, useT } from "@/i18n/client";
 import { type Locale, intlTag } from "@/i18n/config";
 import { msg } from "@/i18n/translate";
@@ -342,15 +344,13 @@ export function MediaLibraryView() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-            {t("Media Library")}
-          </h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            {t("Kelola semua file di website: gambar, dokumen mahasiswa, dan link Drive.")}
-          </p>
-        </div>
+      <AdminPageHeader
+        title={<>{t("Media Library")}</>}
+        description={
+          <>{t("Kelola semua file di website: gambar, dokumen mahasiswa, dan link Drive.")}</>
+        }
+      />
+      <div className="flex flex-wrap items-start justify-end gap-4">
         <div className="flex flex-wrap items-center gap-4">
           {storage && (
             <div className="w-56" aria-label={t("Penyimpanan")}>

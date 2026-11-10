@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
 import { getT } from "@/i18n/server";
 import { listFeedbackReports } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
@@ -10,12 +11,10 @@ export default async function AdminLaporanPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">{t("Laporan")}</h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          {t("Saran fitur dan laporan bug dari mahasiswa.")}
-        </p>
-      </div>
+      <AdminPageHeader
+        title={<>{t("Laporan")}</>}
+        description={<>{t("Saran fitur dan laporan bug dari mahasiswa.")}</>}
+      />
       <ReportsList reports={reports} />
     </div>
   );

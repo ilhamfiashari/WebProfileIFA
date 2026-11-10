@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
 import { getT } from "@/i18n/server";
 import { getScheduleActivityAny } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
@@ -18,9 +19,7 @@ export default async function EditScheduleActivityPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-        {t("Edit kegiatan rutin")}
-      </h1>
+      <AdminPageHeader title={<>{t("Edit kegiatan rutin")}</>} />
       <ScheduleForm
         id={item.id}
         initial={{

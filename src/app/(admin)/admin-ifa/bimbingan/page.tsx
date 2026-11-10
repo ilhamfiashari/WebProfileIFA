@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
 import { getT } from "@/i18n/server";
 import {
   getThesisDashboardSummary,
@@ -154,16 +155,14 @@ export default async function AdminBimbinganPage({
 
   return (
     <div className="flex flex-col gap-6">
+      <AdminPageHeader
+        title={<>{t("Bimbingan Tugas Akhir")}</>}
+        description={
+          <>{t("Ringkasan progress mahasiswa, jadwal bimbingan, dan aktivitas terbaru.")}</>
+        }
+      />
       <AdminPageTour pageKey="admin-bimbingan" steps={tourSteps} />
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-            {t("Bimbingan Tugas Akhir")}
-          </h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            {t("Ringkasan progress mahasiswa, jadwal bimbingan, dan aktivitas terbaru.")}
-          </p>
-        </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
         <div className="flex flex-wrap items-center gap-2" data-tour="bimbingan-aksi">
           <Link
             href="/admin-ifa/schedule"

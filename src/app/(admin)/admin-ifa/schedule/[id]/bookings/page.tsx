@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
 import { type Locale, intlTag } from "@/i18n/config";
 import { getT } from "@/i18n/server";
 import { type TFunction, msg } from "@/i18n/translate";
@@ -104,24 +105,26 @@ export default async function ScheduleActivityBookingsPage({
 
   return (
     <div className="flex flex-col gap-6">
+      <AdminPageHeader
+        title={<>{t("Mahasiswa Terdaftar · {title}", { title: activity.title })}</>}
+        description={
+          <>
+            {t(DAYS[activity.dayOfWeek])}, {activity.startTime}–{activity.endTime}
+            {isHybrid
+              ? t(" · Kuota Luring {luring} · Async {asyncSeats}", {
+                  luring: activity.quota ?? "-",
+                  asyncSeats: activity.asyncQuota ?? "-",
+                })
+              : activity.quota != null
+                ? t(" · Kuota {quota}", { quota: activity.quota })
+                : ""}
+          </>
+        }
+      />
       <div>
         <Link href="/admin-ifa/schedule" className="text-sm text-brand-500 hover:text-brand-600">
           {t("← Kembali ke jadwal")}
         </Link>
-        <h1 className="mt-1 text-title-sm font-bold text-gray-800 dark:text-white/90">
-          {t("Mahasiswa Terdaftar · {title}", { title: activity.title })}
-        </h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          {t(DAYS[activity.dayOfWeek])}, {activity.startTime}–{activity.endTime}
-          {isHybrid
-            ? t(" · Kuota Luring {luring} · Async {asyncSeats}", {
-                luring: activity.quota ?? "-",
-                asyncSeats: activity.asyncQuota ?? "-",
-              })
-            : activity.quota != null
-              ? t(" · Kuota {quota}", { quota: activity.quota })
-              : ""}
-        </p>
       </div>
 
       <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">

@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
 import { getT } from "@/i18n/server";
 import {
   getRoleActivity,
@@ -37,7 +38,9 @@ function StatCard({
 
   return (
     <div className="flex items-start gap-4 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
-      <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${tones[tone]}`}>
+      <span
+        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${tones[tone]}`}
+      >
         <Icon className="h-6 w-6" strokeWidth={1.75} />
       </span>
       <div className="min-w-0">
@@ -100,21 +103,12 @@ export default async function AdminRolesPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <AdminPageHeader
+        title={<>{t("Daftar Role")}</>}
+        description={<>{t("Kelola peran pengguna dan hak akses pada sistem.")}</>}
+      />
       <AdminPageTour pageKey="admin-roles" steps={tourSteps} />
-      <div className="flex items-center justify-between">
-        <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
-            <ShieldCheck className="h-5 w-5" />
-          </span>
-          <div>
-            <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-              {t("Daftar Role")}
-            </h1>
-            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              {t("Kelola peran pengguna dan hak akses pada sistem.")}
-            </p>
-          </div>
-        </div>
+      <div className="flex items-center justify-end">
         <Link
           href="/admin-ifa/roles/new"
           className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-brand-600"

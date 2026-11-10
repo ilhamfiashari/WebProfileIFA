@@ -1,5 +1,7 @@
 "use client";
 
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
+
 import ImageUploadField from "@/components/form/ImageUploadField";
 import Label from "@/components/form/Label";
 import Input from "@/components/form/input/InputField";
@@ -324,9 +326,9 @@ export function PostForm({
 
   return (
     <div className="flex flex-col gap-6">
+      <AdminPageHeader title={<>{heading}</>} />
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">{heading}</h1>
           {isEdit && (
             <span className="text-xs font-medium text-gray-400">
               {autosaveState === "saving"

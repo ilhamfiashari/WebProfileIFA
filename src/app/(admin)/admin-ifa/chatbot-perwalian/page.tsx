@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
 import Badge from "@/components/ui/badge/Badge";
 import { getT } from "@/i18n/server";
 import {
@@ -74,17 +75,17 @@ export default async function ChatbotPerwalianPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-            {t("Chatbot Perwalian")}
-          </h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+      <AdminPageHeader
+        title={<>{t("Chatbot Perwalian")}</>}
+        description={
+          <>
             {t(
               "Kelola akses mahasiswa, dokumen acuan, pengaturan AI, dan pantau pertanyaan — semua di satu tempat.",
             )}
-          </p>
-        </div>
+          </>
+        }
+      />
+      <div className="flex flex-wrap items-start justify-end gap-4">
         <div className="flex items-center gap-3">
           <Badge size="sm" color={active ? "success" : "warning"}>
             {active ? t("Mode AI aktif") : t("Mode kutipan dokumen")}

@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
 import { getT } from "@/i18n/server";
 import { listAllThesisBookings, listAllThesisStudents, listAnnouncements } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
@@ -32,17 +33,21 @@ export default async function AdminAnnouncementsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-          {t("Pengumuman")}
-        </h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          {t(
-            "Kirim informasi ke mahasiswa bimbingan lewat email. Pengumuman juga muncul di lonceng notifikasi dan halaman utama Dashboard Mahasiswa mereka.",
-          )}
-        </p>
-      </div>
-      <AnnouncementWorkspace students={active} schedule={schedule} recent={announcements.slice(0, 4)} />
+      <AdminPageHeader
+        title={<>{t("Pengumuman")}</>}
+        description={
+          <>
+            {t(
+              "Kirim informasi ke mahasiswa bimbingan lewat email. Pengumuman juga muncul di lonceng notifikasi dan halaman utama Dashboard Mahasiswa mereka.",
+            )}
+          </>
+        }
+      />
+      <AnnouncementWorkspace
+        students={active}
+        schedule={schedule}
+        recent={announcements.slice(0, 4)}
+      />
       <AnnouncementHistory announcements={announcements} />
     </div>
   );

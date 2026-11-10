@@ -1,5 +1,7 @@
 "use client";
 
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
+
 import { useLocale, useT } from "@/i18n/client";
 import { type Locale, intlTag } from "@/i18n/config";
 import { msg } from "@/i18n/translate";
@@ -348,7 +350,9 @@ export function ActivityLogsView() {
       element: "[data-tour=activity-kategori]",
       popover: {
         title: t("Filter kategori"),
-        description: t("Persempit log ke kategori tertentu, misalnya autentikasi atau perubahan konten."),
+        description: t(
+          "Persempit log ke kategori tertentu, misalnya autentikasi atau perubahan konten.",
+        ),
       },
     },
     {
@@ -364,18 +368,18 @@ export function ActivityLogsView() {
 
   return (
     <div className="flex flex-col gap-6">
-      <AdminPageTour pageKey="admin-activity-logs" steps={tourSteps} />
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-            {t("Log Aktivitas")}
-          </h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+      <AdminPageHeader
+        title={<>{t("Log Aktivitas")}</>}
+        description={
+          <>
             {t(
               "Riwayat aktivitas admin dan sistem untuk memantau keamanan, perubahan data, dan akses pengguna.",
             )}
-          </p>
-        </div>
+          </>
+        }
+      />
+      <AdminPageTour pageKey="admin-activity-logs" steps={tourSteps} />
+      <div className="flex flex-wrap items-start justify-end gap-4">
         <div className="flex flex-wrap items-center gap-3" data-tour="activity-filter-periode">
           <div className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 dark:border-gray-700 dark:bg-gray-900">
             <Calendar className="h-4 w-4 text-gray-500" />

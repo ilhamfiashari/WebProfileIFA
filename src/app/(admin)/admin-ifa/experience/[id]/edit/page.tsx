@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
 import { getT } from "@/i18n/server";
 import { getExperienceAny } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
@@ -15,9 +16,7 @@ export default async function EditExperiencePage({ params }: { params: Promise<{
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-        {t("Edit experience")}
-      </h1>
+      <AdminPageHeader title={<>{t("Edit experience")}</>} />
       <ExperienceForm
         id={item.id}
         initial={{

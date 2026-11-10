@@ -1,3 +1,4 @@
+import { StudentPageHeader } from "@/app/(public)/dashboard-mahasiswa/_components/StudentPageHeader";
 import { type Locale, intlTag } from "@/i18n/config";
 import { getT } from "@/i18n/server";
 import { msg } from "@/i18n/translate";
@@ -344,7 +345,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
       popover: {
         title: t("Dua tampilan jadwal"),
         description: t(
-          "\"Jadwal Tersedia\" menampilkan slot yang bisa kamu booking, sementara \"Jadwal Saya\" menampilkan jadwal yang sudah kamu pilih.",
+          '"Jadwal Tersedia" menampilkan slot yang bisa kamu booking, sementara "Jadwal Saya" menampilkan jadwal yang sudah kamu pilih.',
         ),
       },
     },
@@ -386,34 +387,15 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
 
   return (
     <div className="flex flex-col gap-6">
+      <StudentPageHeader title={t("Jadwal Bimbingan")} scheme={scheme || "Reguler"} />
       <PageTour pageKey="jadwal-bimbingan" steps={tourSteps} />
-      <div>
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="font-heading text-2xl text-foreground">{t("Jadwal Bimbingan")}</h1>
-          {scheme && (
-            <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                scheme === "Capstone"
-                  ? "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300"
-                  : "bg-muted text-muted-foreground"
-              }`}
-            >
-              <Users className="h-3 w-3" />
-              {t("Skema {scheme}", { scheme: t(scheme) })}
-            </span>
+      {scheme === "Capstone" && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          {t(
+            "Sebagai mahasiswa Capstone, kamu bisa mengundang rekan satu tim (sesama Capstone) saat mendaftar jadwal — mereka menerima email undangan untuk menyetujui bimbingan bersama.",
           )}
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {t("Pilih jadwal yang tersedia dengan dosen dan waktu yang disediakan.")}
         </p>
-        {scheme === "Capstone" && (
-          <p className="mt-1 text-xs text-muted-foreground">
-            {t(
-              "Sebagai mahasiswa Capstone, kamu bisa mengundang rekan satu tim (sesama Capstone) saat mendaftar jadwal — mereka menerima email undangan untuk menyetujui bimbingan bersama.",
-            )}
-          </p>
-        )}
-      </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard

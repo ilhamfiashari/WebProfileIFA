@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
 import { getT } from "@/i18n/server";
 import { getThesisStudentAny } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
@@ -19,10 +20,8 @@ export default async function EditThesisStudentPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-          {t("Edit mahasiswa bimbingan")}
-        </h1>
+      <AdminPageHeader title={<>{t("Edit mahasiswa bimbingan")}</>} />
+      <div className="flex items-center justify-end">
         <Link
           href={`/admin-ifa/bimbingan/${item.id}/riwayat`}
           className="text-sm font-semibold text-brand-500 hover:underline"

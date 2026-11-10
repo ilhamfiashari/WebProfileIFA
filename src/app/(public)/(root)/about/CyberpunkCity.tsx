@@ -16,6 +16,7 @@ import styles from "./AboutCockpit.module.css";
 import { canalWaterShader, createCanalShips, createWaterNormalTexture } from "./canal-ships";
 import { createAtmosphereUniforms, createSkyMaterial, patchAtmosphereFog, syncAtmosphereUniforms } from "./atmosphere-shaders";
 import { FLASH_LIGHT } from "./flight-atmosphere";
+import { FLIGHT_MOON } from "./flight-cloud-motion";
 import { createCloudLayer } from "./flight-clouds";
 import { createLightningBolt, createPrecipitation, PRECIPITATION_LAYER } from "./flight-precipitation";
 import type { FlightAtmosphere } from "./use-flight-atmosphere";
@@ -136,6 +137,14 @@ export default function CyberpunkCity(props: Props) {
       scene.add(city.group);
       const materials: THREE.Material[] = [...city.materials];
       const textures: THREE.Texture[] = [];
+      const moonTexture = new THREE.TextureLoader().load("/images/maintenance/moon.webp", () => {
+        if (!mount.isConnected) return;
+        uniforms.atmoMoonReady.value = 1;
+        clock.invalidate();
+      });
+      moonTexture.colorSpace = THREE.SRGBColorSpace;
+      uniforms.atmoMoonMap.value = moonTexture;
+      textures.push(moonTexture);
 
       yield;
       // Canal traffic: ten vessels merged per material; their wakes are drawn by the water shader.
@@ -173,9 +182,15 @@ export default function CyberpunkCity(props: Props) {
       const traffic = createAirTraffic(uniforms);
       scene.add(traffic.group);
 
-      // Lit cumulus impostors, GPU rain/snow and the storm's lightning bolt.
-      const clouds = createCloudLayer(renderer, uniforms);
-      scene.add(clouds.mesh);
+      // Volumetric cumulus, GPU rain/snow and the storm's lightning bolt.
+      const clouds = createCloudLayer(uniforms, () => clock.invalidate());
+      scene.add(clouds.mesh, clouds.detailMesh);
+      const passage = mount.closest("[data-environment]")?.querySelector<HTMLElement>("[data-cloud-passage]");
+      const passageTint = new THREE.Color();
+      const moonDirection = new THREE.Vector3(FLIGHT_MOON.x, FLIGHT_MOON.y, FLIGHT_MOON.z).normalize();
+      const moonTangent = new THREE.Vector3().crossVectors(moonDirection, new THREE.Vector3(0, 1, 0)).normalize();
+      const moonEdge = moonDirection.clone().multiplyScalar(Math.cos(FLIGHT_MOON.radius)).addScaledVector(moonTangent, Math.sin(FLIGHT_MOON.radius));
+      const moonCenterScreen = new THREE.Vector3(), moonEdgeScreen = new THREE.Vector3();
       const precipitation = createPrecipitation();
       scene.add(precipitation.mesh);
       const bolt = createLightningBolt();
@@ -322,7 +337,7 @@ export default function CyberpunkCity(props: Props) {
         if (dt > 0 && travelled >= 0) forward += (flow / dt - forward) * Math.min(1, dt * 4);
         travelled = travel;
         traffic.update(dt, pilot.elapsed, flow, (2 * Math.tan((camera.fov * Math.PI) / 360)) / (zoom * Math.max(1, height)), state.night);
-        uniforms.atmoDeckOffset.value.set(state.drift, pilot.distance);
+        uniforms.atmoDeckOffset.value.set(state.drift, travel);
         uniforms.atmoEyeHeight.value = camera.position.y;
         uniforms.atmoSky.value.w = pilot.elapsed;
         if (state.flash !== lastFlash) {
@@ -330,7 +345,11 @@ export default function CyberpunkCity(props: Props) {
           uniforms.atmoFlash.value.w = state.flash * FLASH_LIGHT.sky;
           hemi.intensity = hemiBase + state.flash * FLASH_LIGHT.cityHemi;
         }
-        clouds.update(pilot.distance, state.drift, state.look.cumulus, state.look.storm);
+        clouds.update(travel, state.drift, state.look.cumulus, state.look.storm, camera.position, tier === "high" ? 32 : tier === "medium" ? 24 : 16);
+        if (passage) {
+          passage.style.opacity = (clouds.immersion * .86).toFixed(4);
+          passage.style.backgroundColor = passageTint.copy(uniforms.atmoCloudLit.value).getStyle();
+        }
         precipitation.update(dt, pilot.elapsed, Math.max(state.look.rain, state.look.snow * 0.6), state.look.snow,
           forward, state.wind, PRECIPITATION_QUALITY[tier], rainLight);
         bolt.update(state.strike, state.flash, state.bolt, state.flashDir);
@@ -339,6 +358,16 @@ export default function CyberpunkCity(props: Props) {
         canal.update(pilot.elapsed, travel, night);
         if (tier === "low") renderer.render(scene, camera); else composer.render();
         if (report) {
+          moonCenterScreen.copy(moonDirection).multiplyScalar(28000).add(camera.position).project(camera);
+          moonEdgeScreen.copy(moonEdge).multiplyScalar(28000).add(camera.position).project(camera);
+          mount.dataset.moonReady = String(uniforms.atmoMoonReady.value);
+          mount.dataset.moonRadius = Math.hypot((moonEdgeScreen.x - moonCenterScreen.x) * width / 2, (moonEdgeScreen.y - moonCenterScreen.y) * height / 2).toFixed(4);
+          mount.dataset.moonX = ((moonCenterScreen.x + 1) * width / 2).toFixed(2);
+          mount.dataset.moonY = ((1 - moonCenterScreen.y) * height / 2).toFixed(2);
+          mount.dataset.cloudFlow = "toward-camera";
+          mount.dataset.cloudRenderer = "volume";
+          mount.dataset.cloudTravel = travel.toFixed(2);
+          mount.dataset.cloudImmersion = clouds.immersion.toFixed(4);
           mount.dataset.cityTime = pilot.elapsed.toFixed(2);
           mount.dataset.cityTravel = travel.toFixed(2);
           mount.dataset.citySpeed = pilot.speed.toFixed(1);

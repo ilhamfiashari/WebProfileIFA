@@ -1,3 +1,4 @@
+import { StudentPageHeader } from "@/app/(public)/dashboard-mahasiswa/_components/StudentPageHeader";
 import {
   AlertCircle,
   CheckCircle2,
@@ -94,22 +95,26 @@ export default async function LaporPage() {
       element: "[data-tour=lapor-bantuan-cepat]",
       popover: {
         title: t("Butuh Bantuan Cepat?"),
-        description: t("Untuk kendala yang mendesak, kamu bisa langsung menghubungi admin lewat email."),
+        description: t(
+          "Untuk kendala yang mendesak, kamu bisa langsung menghubungi admin lewat email.",
+        ),
       },
     },
   ];
 
   return (
     <div className="flex flex-col gap-6">
+      <StudentPageHeader
+        title={<>{t("Lapor Saran dan Bug")}</>}
+        description={
+          <>
+            {t(
+              "Bantu kami meningkatkan sistem monitoring bimbingan dengan melaporkan saran, masukan, atau kendala yang kamu temui.",
+            )}
+          </>
+        }
+      />
       <PageTour pageKey="lapor" steps={tourSteps} />
-      <div>
-        <h1 className="font-heading text-2xl text-foreground">{t("Lapor Saran dan Bug")}</h1>
-        <p className="text-sm text-muted-foreground">
-          {t(
-            "Bantu kami meningkatkan sistem monitoring bimbingan dengan melaporkan saran, masukan, atau kendala yang kamu temui.",
-          )}
-        </p>
-      </div>
 
       <div className="grid gap-4 sm:grid-cols-4">
         <StatCard

@@ -1,3 +1,4 @@
+import { StudentPageHeader } from "@/app/(public)/dashboard-mahasiswa/_components/StudentPageHeader";
 import {
   Clock,
   Info,
@@ -15,18 +16,13 @@ import { DataAndDeletion } from "./_components/DataAndDeletion";
 import { MfaSettings } from "./_components/MfaSettings";
 import { NotificationPreferences } from "./_components/NotificationPreferences";
 import { PassphraseSettings } from "./_components/PassphraseSettings";
-import {
-  SettingsBadge,
-  SettingsCard,
-  SettingsRow,
-} from "./_components/SettingsRow";
+import { SettingsBadge, SettingsCard, SettingsRow } from "./_components/SettingsRow";
 import type { DriveStep } from "driver.js";
 import { PageTour } from "../_components/PageTour";
 import { LanguagePreference } from "./_components/LanguagePreference";
 import { ThemePreference } from "./_components/ThemePreference";
 import type { AccountSettings } from "./types";
 import { getT } from "@/i18n/server";
-import { msg } from "@/i18n/translate";
 
 export async function generateMetadata() {
   const { t } = await getT();
@@ -45,9 +41,7 @@ export default async function PengaturanPage() {
   if (!result.ok || !result.data) {
     return (
       <div className="flex flex-col gap-6">
-        <h1 className="font-heading text-2xl text-foreground">
-          {t("Pengaturan")}
-        </h1>
+        <StudentPageHeader title={<>{t("Pengaturan")}</>} />
         <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600 dark:border-red-900 dark:bg-red-950">
           {t("Pengaturan belum bisa dimuat. Coba muat ulang halaman.")}
         </p>
@@ -89,24 +83,18 @@ export default async function PengaturanPage() {
       element: "[data-tour=pengaturan-pengelolaan-akun]",
       popover: {
         title: t("Pengelolaan Akun"),
-        description: t(
-          "Kalau suatu saat kamu perlu menghapus akun atau data, mulai dari sini.",
-        ),
+        description: t("Kalau suatu saat kamu perlu menghapus akun atau data, mulai dari sini."),
       },
     },
   ];
 
   return (
     <div className="flex flex-col gap-6">
+      <StudentPageHeader
+        title={<>{t("Pengaturan")}</>}
+        description={<>{t("Atur preferensi akun dan notifikasi pribadimu.")}</>}
+      />
       <PageTour pageKey="pengaturan" steps={tourSteps} />
-      <div>
-        <h1 className="font-heading text-2xl text-foreground">
-          {t("Pengaturan")}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {t("Atur preferensi akun dan notifikasi pribadimu.")}
-        </p>
-      </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_340px]">
         <div className="flex flex-col gap-6">
@@ -121,12 +109,8 @@ export default async function PengaturanPage() {
                 title={t("Verifikasi Email")}
                 description={t("Email dari akun Google yang kamu pakai login.")}
                 trailing={
-                  <SettingsBadge
-                    tone={settings.emailVerified ? "success" : "muted"}
-                  >
-                    {settings.emailVerified
-                      ? t("Terverifikasi")
-                      : t("Belum terverifikasi")}
+                  <SettingsBadge tone={settings.emailVerified ? "success" : "muted"}>
+                    {settings.emailVerified ? t("Terverifikasi") : t("Belum terverifikasi")}
                   </SettingsBadge>
                 }
               />
@@ -146,9 +130,7 @@ export default async function PengaturanPage() {
               <SettingsRow
                 icon={Clock}
                 title={t("Riwayat Keamanan")}
-                description={t(
-                  "Lihat aktivitas login dan perubahan penting pada akun kamu.",
-                )}
+                description={t("Lihat aktivitas login dan perubahan penting pada akun kamu.")}
                 href="/dashboard-mahasiswa/pengaturan/riwayat-keamanan"
                 chevron
               />
@@ -190,10 +172,7 @@ export default async function PengaturanPage() {
         <aside className="flex flex-col gap-6 xl:col-start-3 xl:row-span-2 xl:row-start-1">
           <div className="rounded-2xl border border-blue-300/50 bg-blue-50 p-5 dark:border-blue-800 dark:bg-blue-950/20">
             <h2 className="mb-3 flex items-center gap-2 font-heading text-lg text-foreground">
-              <Info
-                className="h-5 w-5 text-blue-600 dark:text-blue-400"
-                aria-hidden
-              />
+              <Info className="h-5 w-5 text-blue-600 dark:text-blue-400" aria-hidden />
               {t("Informasi Pengaturan")}
             </h2>
             <p className="mb-3 text-sm text-muted-foreground">
@@ -213,10 +192,7 @@ export default async function PengaturanPage() {
             data-tour="pengaturan-tips-keamanan"
           >
             <h2 className="mb-3 flex items-center gap-2 font-heading text-lg text-foreground">
-              <ShieldCheck
-                className="h-5 w-5 text-emerald-600 dark:text-emerald-400"
-                aria-hidden
-              />
+              <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400" aria-hidden />
               {t("Tips Keamanan Akun")}
             </h2>
             <p className="text-sm text-muted-foreground">

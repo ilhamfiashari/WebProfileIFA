@@ -4,7 +4,7 @@ import Badge from "@/components/ui/badge/Badge";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/i18n/client";
 import { msg } from "@/i18n/translate";
-import { PencilIcon, TrashBinIcon } from "@/icons";
+import { PencilIcon, TrashBinIcon, PlusIcon } from "@/icons";
 import type { AdminCourse } from "@/lib/adminApi";
 import { BookOpen, Eye } from "lucide-react";
 import Link from "next/link";
@@ -82,7 +82,20 @@ export function CourseTable({ items }: { items: AdminCourse[] }) {
 
   return (
     <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
-      <AdminTableToolbar state={table} sortOptions={SORTS} placeholder={t("Cari mata kuliah...")} />
+      <AdminTableToolbar
+        state={table}
+        sortOptions={SORTS}
+        placeholder={t("Cari mata kuliah...")}
+        actions={
+          <Link
+            href="/admin-ifa/courses/new"
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 text-sm font-medium text-white transition-colors hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+          >
+            <PlusIcon className="size-4" />
+            {t("New")}
+          </Link>
+        }
+      />
       <div className="overflow-x-auto">
         <Table>
           <TableHeader className="border-b border-gray-100 dark:border-gray-800">

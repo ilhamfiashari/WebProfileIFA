@@ -1,8 +1,14 @@
 "use client";
 
+import { StudentPageHeader } from "@/app/(public)/dashboard-mahasiswa/_components/StudentPageHeader";
+
 import { useT } from "@/i18n/client";
 import { msg } from "@/i18n/translate";
-import type { MyThesisApprovalLetter, MyThesisProfile, ThesisApprovalLetterType } from "@/utils/api";
+import type {
+  MyThesisApprovalLetter,
+  MyThesisProfile,
+  ThesisApprovalLetterType,
+} from "@/utils/api";
 import {
   Building2,
   Check,
@@ -163,7 +169,6 @@ export function ApprovalLetterWizard({
     } catch {
       // Private browsing / blocked storage: the form still works without a draft.
     }
-
   }, [draftKey]);
 
   useEffect(() => {
@@ -198,7 +203,9 @@ export function ApprovalLetterWizard({
       }
       router.refresh();
     } catch (caught) {
-      setSubmitError(caught instanceof Error ? caught.message : t("Surat persetujuan gagal diajukan."));
+      setSubmitError(
+        caught instanceof Error ? caught.message : t("Surat persetujuan gagal diajukan."),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -253,25 +260,29 @@ export function ApprovalLetterWizard({
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 pb-6">
-      <section className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div>
-          <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground">
-            {t("Logbook dan Persetujuan Seminar")}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+      <StudentPageHeader
+        title={<>{t("Logbook dan Persetujuan Seminar")}</>}
+        description={
+          <>
             {t(
               "Periksa data, preview surat, dan terbitkan dokumen persetujuan {subject} berdasarkan data bimbingan Anda.",
               { subject: t(TYPE_SUBJECT[type]) },
             )}
-          </p>
-        </div>
+          </>
+        }
+      />
+      <section className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-end">
         <div
           className={`flex w-full min-w-0 items-center gap-3 rounded-xl border px-4 py-3 lg:w-auto ${minimumMet ? "border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/35" : "border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/35"}`}
         >
           <span
             className={`flex h-11 w-11 items-center justify-center rounded-full ${minimumMet ? "bg-emerald-500 text-white" : "bg-amber-400 text-amber-950"}`}
           >
-            {minimumMet ? <Check className="h-6 w-6" strokeWidth={3} /> : <Clock3 className="h-5 w-5" />}
+            {minimumMet ? (
+              <Check className="h-6 w-6" strokeWidth={3} />
+            ) : (
+              <Clock3 className="h-5 w-5" />
+            )}
           </span>
           <div>
             <p
@@ -311,7 +322,9 @@ export function ApprovalLetterWizard({
                 >
                   {done ? <Check className="h-4 w-4" strokeWidth={3} /> : number}
                 </span>
-                <p className={`mt-2 text-sm font-bold ${active ? "text-primary" : "text-foreground"}`}>
+                <p
+                  className={`mt-2 text-sm font-bold ${active ? "text-primary" : "text-foreground"}`}
+                >
                   {title}
                 </p>
                 <p className="mt-0.5 max-w-44 text-xs leading-4 text-muted-foreground">{detail}</p>
@@ -404,7 +417,11 @@ export function ApprovalLetterWizard({
               <Field icon={User} label={t("Nama")} value={profile.name || "—"} />
               <Field icon={FileText} label="NIM" value={profile.nim} />
               <Field icon={Building2} label={t("Program Studi")} value={PROGRAM_STUDI} />
-              <Field icon={FileText} label={t("Judul Tugas Akhir")} value={profile.thesisTitle || "—"} />
+              <Field
+                icon={FileText}
+                label={t("Judul Tugas Akhir")}
+                value={profile.thesisTitle || "—"}
+              />
               <Field icon={Users} label={t("Pembimbing Tugas Akhir I")} value={PEMBIMBING_I} />
               <Field icon={Users} label={t("Pembimbing Tugas Akhir II")} value="-" />
             </div>
@@ -432,10 +449,14 @@ export function ApprovalLetterWizard({
             <div className="mb-1 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <FileSignature className="h-4 w-4 text-primary" />
-                <h2 className="text-sm font-bold text-foreground">{t("Catatan Tambahan (Opsional)")}</h2>
+                <h2 className="text-sm font-bold text-foreground">
+                  {t("Catatan Tambahan (Opsional)")}
+                </h2>
               </div>
               {draftSaved && (
-                <span className="text-xs font-semibold text-emerald-600">{t("Draft tersimpan")}</span>
+                <span className="text-xs font-semibold text-emerald-600">
+                  {t("Draft tersimpan")}
+                </span>
               )}
             </div>
             <p className="mb-2 text-xs text-muted-foreground">
@@ -449,7 +470,9 @@ export function ApprovalLetterWizard({
               placeholder={t("Contoh: Mohon diproses. Terima kasih.")}
               className="w-full resize-none rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
             />
-            <p className="mt-1 text-right text-xs text-muted-foreground">{note.length}/500 {t("karakter")}</p>
+            <p className="mt-1 text-right text-xs text-muted-foreground">
+              {note.length}/500 {t("karakter")}
+            </p>
           </div>
 
           {submitError && <p className="text-sm text-red-600">{submitError}</p>}
@@ -502,14 +525,20 @@ export function ApprovalLetterWizard({
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ring-1 ${eligibility.canIssue ? "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:ring-emerald-800" : "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-800"}`}
                 >
-                  {eligibility.canIssue ? <Check className="h-3 w-3" strokeWidth={3} /> : <Clock3 className="h-3 w-3" />}
+                  {eligibility.canIssue ? (
+                    <Check className="h-3 w-3" strokeWidth={3} />
+                  ) : (
+                    <Clock3 className="h-3 w-3" />
+                  )}
                   {eligibility.canIssue ? t("Siap diterbitkan") : t("Belum siap")}
                 </span>
               )}
               <button
                 type="button"
                 title={t("Fullscreen")}
-                onClick={() => previewUrl && window.open(previewUrl, "_blank", "noopener,noreferrer")}
+                onClick={() =>
+                  previewUrl && window.open(previewUrl, "_blank", "noopener,noreferrer")
+                }
                 disabled={!previewUrl}
                 className="flex h-9 w-9 items-center justify-center rounded-lg border border-border text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
               >

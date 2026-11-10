@@ -1,8 +1,9 @@
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
 import { getT } from "@/i18n/server";
 import { getBackupSettings, listBackups } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
 import type { DriveStep } from "driver.js";
-import { Clock, Cloud, Database, Shield } from "lucide-react";
+import { Clock, Database, Shield } from "lucide-react";
 import { redirect } from "next/navigation";
 import { AdminPageTour } from "../_shared/AdminPageTour";
 import { BackupList } from "./BackupList";
@@ -28,7 +29,9 @@ function StatCard({
   } as const;
   return (
     <div className="flex items-start gap-4 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
-      <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${tones[tone]}`}>
+      <span
+        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${tones[tone]}`}
+      >
         <Icon className="h-6 w-6" strokeWidth={1.75} />
       </span>
       <div className="min-w-0">
@@ -59,7 +62,9 @@ export default async function BackupRestorePage() {
       element: "[data-tour=backup-buat]",
       popover: {
         title: t("Buat Backup"),
-        description: t("Buat cadangan database dan file aplikasi secara manual kapan saja dari sini."),
+        description: t(
+          "Buat cadangan database dan file aplikasi secara manual kapan saja dari sini.",
+        ),
       },
     },
     {
@@ -91,21 +96,18 @@ export default async function BackupRestorePage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <AdminPageHeader
+        title={<>{t("Backup & Restore")}</>}
+        description={
+          <>
+            {t(
+              "Kelola pencadangan data, snapshot sistem, dan pemulihan database maupun file aplikasi.",
+            )}
+          </>
+        }
+      />
       <AdminPageTour pageKey="admin-backup-restore" steps={tourSteps} />
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
-            <Cloud className="h-5 w-5" />
-          </span>
-          <div>
-            <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-              {t("Backup & Restore")}
-            </h1>
-            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              {t("Kelola pencadangan data, snapshot sistem, dan pemulihan database maupun file aplikasi.")}
-            </p>
-          </div>
-        </div>
+      <div className="flex items-start justify-end gap-3">
         <div data-tour="backup-buat">
           <CreateBackupButton />
         </div>

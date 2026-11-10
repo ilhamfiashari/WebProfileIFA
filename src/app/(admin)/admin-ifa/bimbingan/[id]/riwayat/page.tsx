@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
 import { getT } from "@/i18n/server";
 import { msg } from "@/i18n/translate";
 import {
@@ -84,6 +85,9 @@ export default async function ThesisStudentRiwayatPage({
 
   return (
     <div className="flex flex-col gap-6">
+      <AdminPageHeader
+        title={<>{t("Riwayat & Dokumen · {name}", { name: student.name || student.nim })}</>}
+      />
       <div>
         <Link
           href={`/admin-ifa/bimbingan/${id}/edit`}
@@ -91,9 +95,6 @@ export default async function ThesisStudentRiwayatPage({
         >
           {t("← Kembali ke profil mahasiswa")}
         </Link>
-        <h1 className="mt-1 text-title-sm font-bold text-gray-800 dark:text-white/90">
-          {t("Riwayat & Dokumen · {name}", { name: student.name || student.nim })}
-        </h1>
       </div>
 
       <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">

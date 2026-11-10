@@ -63,10 +63,13 @@ export function CockpitAtmosphere({
     let height = 1;
     let vanishingX = 0.73;
     const image = new window.Image();
-    image.src = "/images/maintenance/clouds.webp";
-    const sprite = document.createElement("canvas");
-    sprite.width = 840;
-    sprite.height = 276;
+    image.src = "/images/about/cumulus-atlas.webp";
+    const sprites = Array.from({ length: 4 }, () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 840;
+      canvas.height = 420;
+      return canvas;
+    });
     let ready = false;
     let density = densityRef.current;
     let lastFlightTime = flightRef.current.elapsed;
@@ -88,16 +91,26 @@ export function CockpitAtmosphere({
       if (!ready) return;
       const pilot = flightRef.current;
       const elapsed = pilot.elapsed;
-      density = running ? dampFlight(density, densityRef.current, Math.max(0, elapsed - lastFlightTime) * 0.5) : densityRef.current;
+      density = running
+        ? dampFlight(density, densityRef.current, Math.max(0, elapsed - lastFlightTime) * 0.5)
+        : densityRef.current;
       lastFlightTime = elapsed;
       const scenery = flightScenery(pilot);
       const travel = scenery.travel;
       const ordered = clouds
         .map((cloud, i) => ({
-          ...advanceFlightCloud(cloud, travel / 180, 180, foreground ? FLIGHT_CLOUD_DEPTH.mistFar : FLIGHT_CLOUD_DEPTH.far),
+          ...advanceFlightCloud(
+            cloud,
+            travel / 180,
+            180,
+            foreground ? FLIGHT_CLOUD_DEPTH.mistFar : FLIGHT_CLOUD_DEPTH.far,
+          ),
           // Fade each fixed member of the deck out as we descend. Scaling only
           // opacity leaves hundreds of overlapping sprites opaque at low altitude.
-          visibility: foreground ? 1 : Math.min(1, Math.max(0, scenery.cloudCover * density * clouds.length - i)),
+          variant: i % 4,
+          visibility: foreground
+            ? 1
+            : Math.min(1, Math.max(0, scenery.cloudCover * density * clouds.length - i)),
         }))
         .sort((a, b) => b.z - a.z);
       context.save();
@@ -110,10 +123,14 @@ export function CockpitAtmosphere({
       for (const cloud of ordered) {
         if (cloud.visibility === 0) continue;
         const projected = projectFlightCloud(
-          { ...cloud, y: cloud.y + scenery.cloudHeight }, width, height, vanishingX,
+          { ...cloud, y: cloud.y + scenery.cloudHeight },
+          width,
+          height,
+          vanishingX,
           cameraRef?.current.horizon ?? FLIGHT_VIEW_HORIZON[camera],
         );
-        const h = (projected.width * sprite.height) / sprite.width * (cloud.heightScale ?? 1);
+        const sprite = sprites[cloud.variant];
+        const h = ((projected.width * sprite.height) / sprite.width) * (cloud.heightScale ?? 1);
         if (
           projected.x + projected.width / 2 < 0 ||
           projected.x - projected.width / 2 > width ||
@@ -124,7 +141,7 @@ export function CockpitAtmosphere({
         const depthFade = flightCloudFade(cloud.z, foreground);
         const opacity = foreground
           ? scenery.cloudImmersion * density * (dense ? 0.54 : 0.44)
-          : (dense ? 0.3 : 0.25) * scenery.cloudPresence;
+          : (dense ? 0.65 : 0.56) * scenery.cloudPresence;
         context.globalAlpha = cloud.opacity * opacity * depthFade * cloud.visibility;
         context.drawImage(
           sprite,
@@ -162,8 +179,8 @@ export function CockpitAtmosphere({
         const side = i % 2 ? 1 : -1;
         const startX = width * vanishingX + side * width * (0.16 + phase * 0.48);
         const startY = height * (0.43 + phase * 0.46 + (i % 3) * 0.045);
-        context.globalAlpha = Math.sin(phase * Math.PI) *
-          ((wet ? 0.09 : 0.025) + scenery.airflow * 0.15);
+        context.globalAlpha =
+          Math.sin(phase * Math.PI) * ((wet ? 0.09 : 0.025) + scenery.airflow * 0.15);
         context.beginPath();
         context.moveTo(startX, startY);
         context.quadraticCurveTo(
@@ -193,26 +210,42 @@ export function CockpitAtmosphere({
     observer.observe(element);
     image.onload = () => {
       if (disposed) return;
-      const tint = sprite.getContext("2d");
-      if (!tint) return;
-      tint.filter = night
-        ? "brightness(.3) saturate(.45)"
-        : scene === "storm"
-          ? "brightness(.38) saturate(.4)"
-          : dusk
-            ? "sepia(.3) saturate(1.1) brightness(.98)"
-            : dense
-              ? "brightness(1.1) saturate(.35)"
-              : "brightness(1.12) saturate(.4)";
-      tint.drawImage(image, 0, 0, sprite.width, sprite.height);
-      // Feather the bitmap perimeter once, not by blurring detail every frame.
-      tint.filter = "none";
-      tint.globalCompositeOperation = "destination-in";
-      const edge = tint.createLinearGradient(0, 0, sprite.width, 0);
-      edge.addColorStop(0, "transparent"); edge.addColorStop(0.12, "#fff");
-      edge.addColorStop(0.88, "#fff"); edge.addColorStop(1, "transparent");
-      tint.fillStyle = edge;
-      tint.fillRect(0, 0, sprite.width, sprite.height);
+      for (let variant = 0; variant < sprites.length; variant++) {
+        const sprite = sprites[variant];
+        const tint = sprite.getContext("2d");
+        if (!tint) return;
+        tint.filter = night
+          ? "brightness(.3) saturate(.45)"
+          : scene === "storm"
+            ? "brightness(.38) saturate(.4)"
+            : dusk
+              ? "sepia(.3) saturate(1.1) brightness(.98)"
+              : dense
+                ? "brightness(1.1) saturate(.35)"
+                : "brightness(1.12) saturate(.4)";
+        const cell = image.naturalWidth / 2;
+        tint.drawImage(
+          image,
+          (variant % 2) * cell,
+          Math.floor(variant / 2) * cell,
+          cell,
+          cell,
+          0,
+          0,
+          sprite.width,
+          sprite.height,
+        );
+        // Feather the bitmap perimeter once, not by blurring detail every frame.
+        tint.filter = "none";
+        tint.globalCompositeOperation = "destination-in";
+        const edge = tint.createLinearGradient(0, 0, sprite.width, 0);
+        edge.addColorStop(0, "transparent");
+        edge.addColorStop(0.12, "#fff");
+        edge.addColorStop(0.88, "#fff");
+        edge.addColorStop(1, "transparent");
+        tint.fillStyle = edge;
+        tint.fillRect(0, 0, sprite.width, sprite.height);
+      }
       ready = true;
       draw();
     };

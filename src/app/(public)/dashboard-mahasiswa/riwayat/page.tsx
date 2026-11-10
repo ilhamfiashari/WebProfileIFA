@@ -1,3 +1,4 @@
+import { StudentPageHeader } from "@/app/(public)/dashboard-mahasiswa/_components/StudentPageHeader";
 import {
   AlertTriangle,
   Calendar,
@@ -199,13 +200,17 @@ export default async function RiwayatBimbinganPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <StudentPageHeader
+        title={<>{t("Riwayat Bimbingan")}</>}
+        description={
+          <>
+            {t(
+              "Catat progres setiap sesi bimbingan, simpan dokumen, dan lihat riwayat revisi kamu.",
+            )}
+          </>
+        }
+      />
       <PageTour pageKey="riwayat-bimbingan" steps={tourSteps} />
-      <div>
-        <h1 className="font-heading text-2xl text-foreground">{t("Riwayat Bimbingan")}</h1>
-        <p className="text-sm text-muted-foreground">
-          {t("Catat progres setiap sesi bimbingan, simpan dokumen, dan lihat riwayat revisi kamu.")}
-        </p>
-      </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard
@@ -295,7 +300,11 @@ export default async function RiwayatBimbinganPage() {
               </div>
             </div>
             <div data-tour="riwayat-daftar">
-              <ThesisProgressList items={progress} bookedDates={bookedDates} revisions={revisions} />
+              <ThesisProgressList
+                items={progress}
+                bookedDates={bookedDates}
+                revisions={revisions}
+              />
             </div>
           </div>
 

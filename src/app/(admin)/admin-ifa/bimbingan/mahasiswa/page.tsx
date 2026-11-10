@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
 import { getT } from "@/i18n/server";
 import { PlusIcon } from "@/icons";
 import { listThesisStudentsWithProgress } from "@/lib/adminApi";
@@ -75,17 +76,15 @@ export default async function AdminBimbinganMahasiswaPage({
 
   return (
     <div className="flex flex-col gap-6">
+      <AdminPageHeader
+        title={<>{t("Daftar Mahasiswa Bimbingan")}</>}
+        description={<>{t("Kelola data mahasiswa yang sedang dibimbing.")}</>}
+      />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <Link href="/admin-ifa/bimbingan" className="text-sm text-brand-500 hover:text-brand-600">
             {t("← Kembali ke ringkasan")}
           </Link>
-          <h1 className="mt-1 text-title-sm font-bold text-gray-800 dark:text-white/90">
-            {t("Daftar Mahasiswa Bimbingan")}
-          </h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            {t("Kelola data mahasiswa yang sedang dibimbing.")}
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link

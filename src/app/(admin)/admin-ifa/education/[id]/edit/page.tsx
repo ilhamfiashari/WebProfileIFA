@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
 import { getT } from "@/i18n/server";
 import { getEducationAny } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
@@ -15,9 +16,7 @@ export default async function EditEducationPage({ params }: { params: Promise<{ 
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-        {t("Edit education entry")}
-      </h1>
+      <AdminPageHeader title={<>{t("Edit education entry")}</>} />
       <EducationForm
         id={item.id}
         initial={{

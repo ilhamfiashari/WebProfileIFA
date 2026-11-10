@@ -1,3 +1,4 @@
+import { StudentPageHeader } from "@/app/(public)/dashboard-mahasiswa/_components/StudentPageHeader";
 import type { DriveStep } from "driver.js";
 import { CheckCircle2, FileSignature, Info, Landmark } from "lucide-react";
 import { getCurrentUser } from "@/lib/userSession";
@@ -76,13 +77,13 @@ export default async function ProfilPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <StudentPageHeader
+        title={<>{t("Profil")}</>}
+        description={
+          <>{t("Nama dan judul TA bisa diubah sendiri. Field lain dikelola dosen pembimbing.")}</>
+        }
+      />
       <PageTour pageKey="profil" steps={tourSteps} />
-      <div>
-        <h1 className="font-heading text-2xl text-foreground">{t("Profil")}</h1>
-        <p className="text-sm text-muted-foreground">
-          {t("Nama dan judul TA bisa diubah sendiri. Field lain dikelola dosen pembimbing.")}
-        </p>
-      </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
         <div className="flex flex-col gap-6">

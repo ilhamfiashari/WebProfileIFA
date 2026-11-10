@@ -1,5 +1,7 @@
 "use client";
 
+import { StudentPageHeader } from "@/app/(public)/dashboard-mahasiswa/_components/StudentPageHeader";
+
 import { useLocale, useT } from "@/i18n/client";
 import { type Locale, intlTag } from "@/i18n/config";
 import { msg } from "@/i18n/translate";
@@ -49,9 +51,12 @@ const APPROVAL_LETTER_META: Record<
 };
 
 const STATUS_STYLE: Record<string, string> = {
-  Menunggu: "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-800",
-  Disetujui: "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:ring-emerald-800",
-  "Perlu Revisi": "bg-red-50 text-red-700 ring-red-200 dark:bg-red-950/40 dark:text-red-200 dark:ring-red-800",
+  Menunggu:
+    "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-800",
+  Disetujui:
+    "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:ring-emerald-800",
+  "Perlu Revisi":
+    "bg-red-50 text-red-700 ring-red-200 dark:bg-red-950/40 dark:text-red-200 dark:ring-red-800",
 };
 
 function formatDate(locale: Locale, value: string) {
@@ -308,18 +313,18 @@ export function LogbookPanel({
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 pb-6">
-      <PageTour pageKey="logbook-bimbingan" steps={tourSteps} />
-      <section className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div>
-          <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground">
-            {t("Logbook Bimbingan")}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+      <StudentPageHeader
+        title={<>{t("Logbook Bimbingan")}</>}
+        description={
+          <>
             {t(
               "Kelola dan ajukan logbook bimbingan Anda. Logbook akan divalidasi oleh dosen dan diterbitkan dalam bentuk PDF setelah disetujui.",
             )}
-          </p>
-        </div>
+          </>
+        }
+      />
+      <PageTour pageKey="logbook-bimbingan" steps={tourSteps} />
+      <section className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-end">
         <div
           className={`flex w-full min-w-0 items-center gap-3 rounded-xl border px-4 py-3 lg:w-auto ${minimumMet ? "border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/35" : "border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/35"}`}
         >
@@ -400,17 +405,23 @@ export function LogbookPanel({
             <div className="grid grid-cols-[24px_minmax(0,1fr)] gap-2 sm:grid-cols-[24px_170px_minmax(0,1fr)]">
               <CalendarDays className="h-4 w-4 text-muted-foreground" />
               <dt className="text-muted-foreground">{t("Periode bimbingan")}</dt>
-              <dd className="col-start-2 min-w-0 font-semibold text-foreground sm:col-start-3 sm:row-start-1">{period}</dd>
+              <dd className="col-start-2 min-w-0 font-semibold text-foreground sm:col-start-3 sm:row-start-1">
+                {period}
+              </dd>
             </div>
             <div className="grid grid-cols-[24px_minmax(0,1fr)] gap-2 sm:grid-cols-[24px_170px_minmax(0,1fr)]">
               <Layers3 className="h-4 w-4 text-muted-foreground" />
               <dt className="text-muted-foreground">{t("Judul/Topik TA")}</dt>
-              <dd className="col-start-2 min-w-0 break-words font-semibold text-foreground sm:col-start-3 sm:row-start-1">{profile.thesisTitle || "—"}</dd>
+              <dd className="col-start-2 min-w-0 break-words font-semibold text-foreground sm:col-start-3 sm:row-start-1">
+                {profile.thesisTitle || "—"}
+              </dd>
             </div>
             <div className="grid grid-cols-[24px_minmax(0,1fr)] gap-2 sm:grid-cols-[24px_170px_minmax(0,1fr)]">
               <ShieldCheck className="h-4 w-4 text-muted-foreground" />
               <dt className="text-muted-foreground">{t("Status kelayakan")}</dt>
-              <dd className={`col-start-2 min-w-0 font-bold sm:col-start-3 sm:row-start-1 ${minimumMet ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}`}>
+              <dd
+                className={`col-start-2 min-w-0 font-bold sm:col-start-3 sm:row-start-1 ${minimumMet ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}`}
+              >
                 {minimumMet ? t("Memenuhi syarat") : t("Belum memenuhi syarat")}
               </dd>
             </div>
@@ -595,7 +606,8 @@ export function LogbookPanel({
                 </span>
                 <div className="min-w-[10.5rem]">
                   <p className="font-bold text-foreground">
-                    {t("LB-")}{new Date(item.submittedAt).getFullYear()}-
+                    {t("LB-")}
+                    {new Date(item.submittedAt).getFullYear()}-
                     {String(data.logbooks.length - index).padStart(3, "0")}
                   </p>
                   <p className="text-xs text-muted-foreground">

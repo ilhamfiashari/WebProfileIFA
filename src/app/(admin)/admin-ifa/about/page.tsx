@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
 import { getT } from "@/i18n/server";
 import {
   type AboutContent,
@@ -26,17 +27,17 @@ export default async function AdminAboutPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-            {t("About me")}
-          </h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+      <AdminPageHeader
+        title={<>{t("About me")}</>}
+        description={
+          <>
             {t(
               "Atur teks halaman Tentang Saya. Urutan bagian di sini sama dengan urutan di halaman publik.",
             )}
-          </p>
-        </div>
+          </>
+        }
+      />
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <Link
           href="/about"
           target="_blank"

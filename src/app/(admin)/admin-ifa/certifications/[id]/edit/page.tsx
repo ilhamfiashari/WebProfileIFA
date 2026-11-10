@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
 import { getT } from "@/i18n/server";
 import { getCertificationAny } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
@@ -17,9 +18,7 @@ export default async function EditCertificationPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">
-        {t("Edit certification")}
-      </h1>
+      <AdminPageHeader title={<>{t("Edit certification")}</>} />
       <CertificationForm
         id={item.id}
         initial={{

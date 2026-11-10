@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { canonicalLocalOAuthLogin } from "@/lib/localOAuthOrigin";
 import {
   OAUTH_STATE_COOKIE,
   OAUTH_STATE_MAX_AGE_SECONDS,
@@ -23,6 +24,18 @@ export async function GET(request: NextRequest) {
   let authorizationUrl: string;
   let state: string;
   try {
+    if (process.env.NODE_ENV !== "production" && process.env.GOOGLE_OAUTH_REDIRECT_URI) {
+      // Next's development request URL may normalize 127.0.0.1 to localhost;
+      // the actual Host is what the browser uses for its cookie jar.
+      const incoming = new URL(request.url);
+      const host = request.headers.get("host");
+      if (host) incoming.host = host;
+      const canonical = canonicalLocalOAuthLogin(
+        incoming.href,
+        process.env.GOOGLE_OAUTH_REDIRECT_URI,
+      );
+      if (canonical) return NextResponse.redirect(canonical);
+    }
     state = await signOAuthState({ nonce, redirectTo, intent });
     authorizationUrl = buildGoogleAuthorizationUrl(state);
   } catch (error) {

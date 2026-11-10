@@ -1,3 +1,4 @@
+import { StudentPageHeader } from "@/app/(public)/dashboard-mahasiswa/_components/StudentPageHeader";
 import { getT } from "@/i18n/server";
 import { msg } from "@/i18n/translate";
 import { getCurrentUser } from "@/lib/userSession";
@@ -147,16 +148,18 @@ export default async function PlagiarismeCheckPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageTour pageKey="plagiarisme" steps={tourSteps} />
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-2xl text-foreground">{t("Cek Plagiarisme")}</h1>
-          <p className="text-sm text-muted-foreground">
+      <StudentPageHeader
+        title={<>{t("Cek Plagiarisme")}</>}
+        description={
+          <>
             {t(
               "Ajukan pengecekan Turnitin untuk tugas akhir kamu. Lengkapi data di bawah, dosen pembimbing akan meninjau dan mengirimkan hasilnya.",
             )}
-          </p>
-        </div>
+          </>
+        }
+      />
+      <PageTour pageKey="plagiarisme" steps={tourSteps} />
+      <div className="flex flex-wrap items-start justify-end gap-3">
         <a
           href={PANDUAN_TA_URL}
           target="_blank"

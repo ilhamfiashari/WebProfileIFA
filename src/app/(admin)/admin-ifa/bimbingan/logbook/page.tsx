@@ -1,4 +1,4 @@
-import { ClipboardCheck } from "lucide-react";
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getT } from "@/i18n/server";
@@ -14,6 +14,17 @@ export default async function AdminLogbookPage() {
   const pending = logbooks.filter((item) => item.status === "Menunggu").length;
   return (
     <div className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-col gap-6">
+      <AdminPageHeader
+        title={<>{t("Rekap & Validasi Logbook")}</>}
+        description={
+          <>
+            {t(
+              "{count} pengajuan menunggu validasi. PDF hanya tersedia setelah disetujui dan membawa QR code verifikasi.",
+              { count: pending },
+            )}
+          </>
+        }
+      />
       <header>
         <Link
           href="/admin-ifa/bimbingan"
@@ -21,19 +32,6 @@ export default async function AdminLogbookPage() {
         >
           {t("← Kembali ke Bimbingan")}
         </Link>
-        <h1 className="mt-3 flex items-center gap-2.5 text-2xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-3xl">
-          <ClipboardCheck
-            className="h-7 w-7 shrink-0 text-brand-500"
-            strokeWidth={2}
-          />
-          {t("Rekap & Validasi Logbook")}
-        </h1>
-        <p className="mt-1.5 text-sm text-gray-500 dark:text-gray-400">
-          {t(
-            "{count} pengajuan menunggu validasi. PDF hanya tersedia setelah disetujui dan membawa QR code verifikasi.",
-            { count: pending },
-          )}
-        </p>
       </header>
       <LogbookReviewList items={logbooks} />
     </div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
+
 import Label from "@/components/form/Label";
 import Input from "@/components/form/input/InputField";
 import TextArea from "@/components/form/input/TextArea";
@@ -317,9 +319,9 @@ export default function SeoAdminPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <AdminPageHeader title={<>{t("SEO")}</>} />
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <h1 className="text-title-sm font-bold text-gray-800 dark:text-white/90">{t("SEO")}</h1>
           {savedFlash && (
             <span className="text-xs font-medium text-success-500">{t("Tersimpan ✓")}</span>
           )}

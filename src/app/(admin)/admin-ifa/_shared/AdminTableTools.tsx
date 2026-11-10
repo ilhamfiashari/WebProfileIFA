@@ -71,6 +71,7 @@ export function AdminTableToolbar<T>({
   sortOptions,
   placeholder,
   extraFilter,
+  actions,
 }: {
   state: TableState<T>;
   sortOptions: AdminSortOption<T>[];
@@ -79,6 +80,8 @@ export function AdminTableToolbar<T>({
    * between the search box and the sort select. Optional — most tables
    * don't need one, so the grid only grows a column when one is passed. */
   extraFilter?: ReactNode;
+  /** Page actions stay with the data controls, below the banner. */
+  actions?: ReactNode;
 }) {
   const t = useT();
   return (
@@ -134,6 +137,7 @@ export function AdminTableToolbar<T>({
         <option value="25">{t("25 / halaman")}</option>
         <option value="50">{t("50 / halaman")}</option>
       </select>
+      {actions}
     </div>
   );
 }
