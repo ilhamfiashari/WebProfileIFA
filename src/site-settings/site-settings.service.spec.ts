@@ -196,7 +196,7 @@ describe('SiteSettingsService main menu order', () => {
     prisma.siteSetting.findUnique.mockResolvedValue(null);
     const { order } = await service.getMenuOrder();
     expect(order[0]).toBe('about');
-    expect(order).toHaveLength(10);
+    expect(order).toHaveLength(11);
   });
 
   it('keeps the saved order, drops unknown or repeated keys, appends the missing ones', async () => {
@@ -205,7 +205,7 @@ describe('SiteSettingsService main menu order', () => {
     });
     const { order } = await service.getMenuOrder();
     expect(order.slice(0, 2)).toEqual(['blogs', 'about']);
-    expect(new Set(order).size).toBe(10);
+    expect(new Set(order).size).toBe(11);
     expect(order).not.toContain('evil');
   });
 
