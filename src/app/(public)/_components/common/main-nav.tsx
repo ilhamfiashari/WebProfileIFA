@@ -29,11 +29,37 @@ interface NavItem {
   title: string;
   href: string;
   disabled?: boolean;
+  external?: boolean;
 }
 
 interface MainNavProps {
   items?: NavItem[];
   moreItems?: NavItem[];
+}
+
+// External items (e.g. Portal Research) leave this site, so they get a plain
+// anchor in a new tab instead of a client-side <Link>.
+function NavLink({
+  item,
+  className,
+  children,
+}: {
+  item: NavItem;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  if (item.external) {
+    return (
+      <a href={item.href} target="_blank" rel="noopener noreferrer" className={className}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link href={item.disabled ? "#" : item.href} className={className}>
+      {children}
+    </Link>
+  );
 }
 
 const navItemVariants = {
@@ -66,7 +92,7 @@ export function MainNav({ items, moreItems }: MainNavProps) {
   const allItems = [...(items ?? []), ...(moreItems ?? [])];
   const barItems = allItems.slice(0, MAX_VISIBLE_ITEMS);
   const overflowItems = allItems.slice(MAX_VISIBLE_ITEMS);
-  const isMoreActive = overflowItems.some((item) => item.href.startsWith(`/${segment}`));
+  const isMoreActive = overflowItems.some((item) => !item.external && item.href.startsWith(`/${segment}`));
 
   return (
     <div className="flex gap-6 md:gap-10">
@@ -93,16 +119,16 @@ export function MainNav({ items, moreItems }: MainNavProps) {
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
             >
-              <Link
-                href={item.disabled ? "#" : item.href}
+              <NavLink
+                item={item}
                 className={cn(
                   "flex items-center whitespace-nowrap text-lg font-medium transition-colors hover:text-foreground/80 sm:text-sm",
-                  item.href.startsWith(`/${segment}`) ? "text-foreground" : "text-foreground/60",
+                  !item.external && item.href.startsWith(`/${segment}`) ? "text-foreground" : "text-foreground/60",
                   item.disabled && "cursor-not-allowed opacity-80",
                 )}
               >
                 {t(item.title)}
-              </Link>
+              </NavLink>
             </motion.div>
           ))}
           {overflowItems.length ? (
@@ -128,7 +154,7 @@ export function MainNav({ items, moreItems }: MainNavProps) {
                 <DropdownMenuContent align="end">
                   {overflowItems.map((item) => (
                     <DropdownMenuItem key={item.href} asChild>
-                      <Link href={item.href}>{t(item.title)}</Link>
+                      <NavLink item={item}>{t(item.title)}</NavLink>
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>

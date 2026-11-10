@@ -30,6 +30,12 @@ export const routesConfig = {
       key: "perwalian",
     },
     {
+      title: msg("Portal Research"),
+      href: "https://research.ilhamfirmanashari.my.id/",
+      key: "research",
+      external: true,
+    },
+    {
       title: msg("Interest"),
       href: "/skills",
       key: "skills",

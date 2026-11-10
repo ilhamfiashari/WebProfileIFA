@@ -14,6 +14,7 @@ const LABELS: Record<string, string> = {
   calendar: msg("Calendar"),
   supervision: msg("Supervision Monitoring"),
   perwalian: msg("Perwalian"),
+  research: msg("Portal Research"),
   skills: msg("Interest"),
   projects: msg("Projects"),
   blogs: msg("Blogs"),
