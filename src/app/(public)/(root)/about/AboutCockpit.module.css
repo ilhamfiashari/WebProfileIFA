@@ -4,45 +4,36 @@
 .stage { position: absolute; inset: 0; }
 .world, .dayLandscape, .duskLandscape, .nightLandscape, .weatherTint, .stars, .canopy, .fog, .atmosphere, .cloudWisps { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .world { overflow: hidden; background: #5b8cba; transform: scale(1.22); transform-origin: 68% 43%; }
-.distantLandscape { position: absolute; inset: -9%; transform-origin: 68% 43%; }
 /* 2D layers that roll with the horizon. In city mode only this overlay is
    transformed; the city canvas is rolled by its own camera (no upscale). */
 .celestial { position: absolute; inset: 0; pointer-events: none; transform-origin: 68% 43%; }
 .cloudPassage { position: absolute; z-index: 1; inset: 0; pointer-events: none; opacity: 0; }
-.cockpit[data-environment="city"] .moon { display: none; }
+.cockpit[data-world="3d"] .moon { display: none; }
 .worldOverlay { position: absolute; inset: 0; pointer-events: none; transform-origin: 68% 43%; }
 .readingScrim { position: absolute; z-index: 2; inset: 0; pointer-events: none; background: linear-gradient(90deg, hsl(var(--background)) 0 26%, hsl(var(--background) / 99%) 29%, hsl(var(--background) / 96%) 32%, hsl(var(--background) / 89%) 35%, hsl(var(--background) / 76%) 38%, hsl(var(--background) / 57%) 41%, hsl(var(--background) / 35%) 44%, hsl(var(--background) / 15%) 47%, hsl(var(--background) / 4%) 50%, hsl(var(--background) / 0%) 54%); }
 .dither { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; opacity: .028; mix-blend-mode: soft-light; pointer-events: none; }
-.terrainMotion { position: absolute; inset: 0; pointer-events: none; }
-.oceanBase { position: absolute; inset: 0; background: #0b4d75; mask-image: linear-gradient(transparent 48%, #000 59%); }
-.cockpit[data-night="true"] .oceanBase { background: #061a30; }
 .surfaceMotion { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .cyberCity { position: absolute; inset: 0; overflow: hidden; pointer-events: none; background: #0d2031; }
+/* The tropical coast shares the city's mount: one canvas filling the view. Its fallback is three still views, one per altitude band. */
+.coastWorld { position: absolute; inset: 0; overflow: hidden; pointer-events: none; background: #173347; }
+.coastWorld > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.coastWorld[data-renderer="fallback"] > canvas { visibility: hidden; }
+.coastFallback img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.4s ease; }
+.coastWorld[data-band="low"] .coastFallback img[data-band="low"], .coastWorld[data-band="mid"] .coastFallback img[data-band="mid"], .coastWorld[data-band="high"] .coastFallback img[data-band="high"] { opacity: 1; }
 .cyberCity > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .cityFallback { position: absolute; inset: 0; width: 100%; height: 100%; background: #102333; }
 .cyberCity[data-renderer="webgl"] .cityFallback { display: none; }
 .cyberCity[data-renderer="fallback"] > canvas { visibility: hidden; }
 .cockpit[data-night="true"] .world { background: #07172b; }
-.dayLandscape, .duskLandscape, .nightLandscape { inset: -2%; width: 104%; height: 104%; background: url('/images/about/aerial-day.webp') center 53% / cover; transition: opacity 1200ms ease, filter 1200ms ease; }
-.duskLandscape { background-image: url('/images/about/aerial-dusk.webp'); opacity: 0; }
-.nightLandscape { background-image: url('/images/about/aerial-night.webp'); opacity: 0; }
 .cockpit:is([data-phase="dawn"], [data-phase="dusk"]) .duskLandscape { opacity: 1; }
 .cockpit:is([data-phase="dawn"], [data-phase="dusk"], [data-night="true"]) .dayLandscape { opacity: 0; }
-.cockpit[data-phase="dawn"] .duskLandscape { filter: saturate(.78) brightness(1.12) hue-rotate(-8deg); }
-.cockpit[data-phase="morning"] .dayLandscape { filter: saturate(.94) brightness(1.05); }
-.cockpit[data-phase="afternoon"] .dayLandscape { filter: sepia(.16) saturate(1.1); }
-.cockpit[data-night="true"] .nightLandscape { opacity: 1; }
-.weatherTint { background: #8898a4; opacity: 0; transition: opacity 1200ms ease; }
 .cockpit:is([data-weather="drizzle"], [data-weather="rain"], [data-weather="overcast"]) .weatherTint { opacity: .4; }
-.cockpit[data-weather="storm"] .weatherTint { background: #182635; opacity: .75; }
 .cockpit:is([data-weather="rain"], [data-weather="drizzle"], [data-weather="storm"]) :is(.dayLandscape, .duskLandscape) { filter: saturate(.55) brightness(.65); }
-.cockpit[data-weather="fog"] .weatherTint { opacity: .65; background: #b6c4d1; }
-.cockpit[data-night="true"] .weatherTint { background: #091323; }
 .atmosphere { z-index: 1; animation: cloudReveal 1.6s ease-out both; }
 .cloudWisps { z-index: 2; transform-origin: 68% 43%; animation: cloudReveal 1.6s ease-out both; }
 .sun, .moon { position: absolute; top: 22%; left: 76%; width: 3.5%; aspect-ratio: 1; border-radius: 50%; opacity: 0; transition: opacity 1s ease, top 3s ease, left 3s ease; }
 .sun { background: radial-gradient(circle at 40% 40%, #fffde9, #fff2a0 48%, #ffc762); box-shadow: 0 0 25px 12px #ffd77266, 0 0 100px 42px #ffd27933; }
-.cockpit[data-environment="city"] .sun { display: none; }
+.cockpit[data-world="3d"] .sun { display: none; }
 .sun::after { content: ""; position: absolute; inset: -260%; border-radius: 50%; background: conic-gradient(transparent 0 18%, #ffefb82e 19%, transparent 22% 43%, #ffefb81f 45%, transparent 48% 76%, #ffefb81a 78%, transparent 82%); mask-image: radial-gradient(circle, transparent 4%, #000 25%, transparent 70%); animation: sunlightShift 26s ease-in-out infinite alternate; }
 .cockpit[data-phase="dawn"] .sun { left: 56%; top: 40%; background: #ffe5b2; box-shadow: 0 0 30px 12px #ffca8c80, 0 0 100px 50px #ffa86f33; }
 .cockpit[data-phase="morning"] .sun { left: 62%; top: 23%; }
@@ -65,8 +56,8 @@
 .lightning { position: absolute; z-index: 1; inset: 0; opacity: 0; background: #dbebff7a; animation: thunderFlash 11s ease-out infinite; }
 .lightning svg { position: absolute; top: 2%; right: 18%; width: 18%; height: 50%; overflow: visible; }.lightning path { fill: none; stroke: #eff6ff; stroke-width: .75; filter: drop-shadow(0 0 5px #afdaff); }
 /* City mode: the 3D sky draws its own stars, height fog and storm light (no full-screen flash); the chase camera only shows a hint of lens rain. */
-.cockpit[data-environment="city"] :is(.fog, .lightning, .stars) { display: none; }
-.cockpit[data-environment="city"][data-view="tps"] .rainGlass { opacity: .2; }
+.cockpit[data-world="3d"] :is(.fog, .lightning, .stars) { display: none; }
+.cockpit[data-world="3d"][data-view="tps"] .rainGlass { opacity: .2; }
 /* Distant wingman is independent of mouse commands. */
 .leadAircraft { position: absolute; left: 72%; top: 32%; width: clamp(44px, 7cqw, 98px); aspect-ratio: 3 / 2; transform: translate(-50%, -50%); pointer-events: none; }
 .airframe { position: absolute; inset: 0; }
@@ -198,4 +189,4 @@
 @media (prefers-reduced-motion: reduce) { .cockpit *, .cockpit *::after { animation: none !important; transition: none !important; }.flightControls input[type="range"]::-webkit-slider-thumb { transition: none !important; }.lightning { display: none; }.cockpit :is(.deck, .hud, .rainGlass, .chaseFallback), .chaseAircraft > canvas { transition: none !important; } }
 @media print { .cockpit { display: none; } }
 /* City mode: the moon hides behind a cloud deck (after the generic dimming rules). */
-.cockpit[data-environment="city"]:is([data-weather="overcast"], [data-weather="drizzle"], [data-weather="rain"], [data-weather="storm"], [data-weather="fog"], [data-weather="snow"]) .moon { opacity: 0; }
+.cockpit[data-world="3d"]:is([data-weather="overcast"], [data-weather="drizzle"], [data-weather="rain"], [data-weather="storm"], [data-weather="fog"], [data-weather="snow"]) .moon { opacity: 0; }
