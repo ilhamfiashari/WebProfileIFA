@@ -3,7 +3,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { layerStyle, loadStudioPlates, phasePlate, riverContour, StudioClockContext, useStudioLayer, type LayerProps, type PlateName, type PlateSet } from "./studio-scene-layers";
 import { panoramaEnv } from "./panorama-store";
-import { createFleet, fleetAt, paintWaterEffects, shipBeam, shipLength, shipSprite, SPRITE_SCALE, WATER_VIEW } from "./studio-fleet";
+import { createFleet, FLEET_VIEW, fleetAt, paintWaterEffects, shipBeam, shipLength, shipSprite, SPRITE_SCALE, UPRIVER, WATER_VIEW } from "./studio-fleet";
 import { cleanRiverPlate, StudioWaterFallback } from "./StudioWaterfront";
 import styles from "./WindowStudio.module.css";
 
@@ -148,7 +148,7 @@ export function StudioWater({ phase, scene }: LayerProps) {
   return <canvas ref={canvasRef} className={styles.outdoorObject} style={layerStyle(WATER_VIEW)} data-scene-object="water" data-water-renderer="webgl" aria-hidden="true" />;
 }
 
-let contact: HTMLCanvasElement | null = null;
+let contact: HTMLCanvasElement | null = null, navigable: Path2D | null = null;
 /** One soft dark disc, stretched under every hull; blurred once, never per frame. */
 function contactShadow() {
   if (contact) return contact;
@@ -162,10 +162,11 @@ function contactShadow() {
 export function StudioFleet({ phase }: Pick<LayerProps, "phase">) {
   const [fleet] = useState(createFleet);
   const [order] = useState(() => fleet.map((_, index) => index));
-  const { canvasRef } = useStudioLayer(WATER_VIEW, (ctx, time, canvas, report) => {
+  const { canvasRef } = useStudioLayer(FLEET_VIEW, (ctx, time, canvas, report) => {
     const plate = phasePlate(phase), ships = fleet;
     fleetAt(time, ships);
-    ctx.clip(riverContour());
+    // Open water: the animated river plus the reach beyond the bridge, where ships shrink into the distance.
+    ctx.clip(navigable ??= (() => { const water = new Path2D(riverContour()); water.rect(...UPRIVER); return water; })());
     // Far hulls first, so a nearer ship passes in front.
     order.sort((a, b) => ships[a].y - ships[b].y);
     let positions = "", visible = 0;
@@ -184,5 +185,5 @@ export function StudioFleet({ phase }: Pick<LayerProps, "phase">) {
     }
     if (report) { canvas.dataset.shipPositions = positions; canvas.dataset.shipCount = String(visible); }
   }, phase);
-  return <canvas ref={canvasRef} className={styles.outdoorObject} style={layerStyle(WATER_VIEW)} data-scene-object="boats" aria-hidden="true" />;
+  return <canvas ref={canvasRef} className={styles.outdoorObject} style={layerStyle(FLEET_VIEW)} data-scene-object="boats" aria-hidden="true" />;
 }

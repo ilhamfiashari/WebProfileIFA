@@ -1,11 +1,14 @@
 "use client";
 
-import { type PointerEvent as ReactPointerEvent, useRef, useState } from "react";
+import { type PointerEvent as ReactPointerEvent, useEffect, useRef } from "react";
+import { gsap } from "gsap";
+import { panoramaEnv } from "./panorama-store";
 import { layerStyle, phasePlate, useStudioLayer, useStudioPlates, type LayerProps, type PlateName, type PlateSet } from "./studio-scene-layers";
 import styles from "./WindowStudio.module.css";
 
 const MOUSE_VIEW = { x: 1380, y: 730, width: 292, height: 163 };
 const STEAM_VIEW = { x: 790, y: 450, width: 135, height: 164 };
+const STEAM: Record<LayerProps["phase"], number> = { dawn: .6, morning: .58, day: .36, afternoon: .4, dusk: .48, night: .6 };
 let mouseShape: Path2D | null = null, mouseShadow: HTMLCanvasElement | null = null;
 
 /** The soft contact shadow is blurred once into a sprite, never per frame. */
@@ -54,9 +57,10 @@ export function StudioCoffeeSteam({ phase }: Pick<LayerProps, "phase">) {
     for (let i = 0; i < 8; i++) {
       const age = (time * .12 + i / 8) % 1;
       const height = 45 + age * 100, x = 838 + i * 4.2;
-      const sway = Math.sin(time * .65 + i * 1.6) * (9 + age * 15);
+      // The room's draught leans the plume as it rises; cool hours show the vapour best.
+      const sway = Math.sin(time * .65 + i * 1.6) * (9 + age * 15) + age * age * Math.min(14, panoramaEnv.wind * .35);
       const rise = Math.sin(age * Math.PI);
-      ctx.globalAlpha = rise * (phase === "night" ? .57 : .48); ctx.lineWidth = 4 + age * 5;
+      ctx.globalAlpha = rise * STEAM[phase]; ctx.lineWidth = 4 + age * 5;
       ctx.beginPath(); ctx.moveTo(x, 607 - age * 12);
       ctx.bezierCurveTo(x + sway + 12, 591 - height * .15, x - sway - 13, 591 - height * .68, x + sway * .7, 605 - height); ctx.stroke();
       ctx.globalAlpha = rise * .13;
@@ -67,41 +71,58 @@ export function StudioCoffeeSteam({ phase }: Pick<LayerProps, "phase">) {
   return <canvas ref={canvasRef} className={styles.coffeeSteam} style={layerStyle(STEAM_VIEW)} data-scene-object="coffee-steam" aria-hidden="true" />;
 }
 
+const REACH = { left: -95, right: 35, up: -8, down: 24 };
 export function StudioMouse({ phase, locale }: Pick<LayerProps, "phase"> & { locale: "id" | "en" }) {
   const plates = useRef<PlateSet | null>(null);
   const cleaned = useRef<Partial<Record<PlateName, HTMLCanvasElement>>>({});
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const dragging = useRef<{ id: number; x: number; y: number; startX: number; startY: number; scale: number } | null>(null);
-  // Static until the mouse is dragged or the phase changes.
+  // Position and yaw live outside React: dragging repaints one small canvas and nothing else.
+  const pose = useRef({ x: 0, y: 0, yaw: 0 });
+  const hitbox = useRef<HTMLButtonElement>(null);
+  const dragging = useRef<{ id: number; x: number; y: number; startX: number; startY: number; scale: number; lastX: number } | null>(null);
   const { canvasRef, redraw } = useStudioLayer(MOUSE_VIEW, (ctx, _time, canvas) => {
     const name = phasePlate(phase), image = plates.current?.[name]; if (!image) return;
     let mat = cleaned.current[name];
     if (!mat) {
       mat = emptyMouseMat(image); cleaned.current[name] = mat;
     }
+    const { x, y, yaw } = pose.current;
     ctx.drawImage(mat, 1482, 740);
-    ctx.save(); ctx.translate(offset.x, offset.y);
+    ctx.save(); ctx.translate(x, y);
     ctx.drawImage(mouseShadowSprite(), 1558 - 75, 822 - 37.5, 150, 75);
+    // The body turns a few degrees about its own centre; its shadow stays flat on the mat.
+    ctx.translate(1557, 792); ctx.rotate(yaw); ctx.translate(-1557, -792);
     ctx.clip(mouseShape ??= new Path2D("M1503 762 C1519 748 1550 753 1568 760 C1591 767 1609 785 1613 801 C1613 818 1583 827 1554 824 L1534 819 C1510 815 1501 794 1500 776 Z"));
     ctx.drawImage(image, 0, 0, 1672, 941); ctx.restore();
-    canvas.dataset.mouseX = offset.x.toFixed(2); canvas.dataset.mouseY = offset.y.toFixed(2);
-  }, `${phase}|${offset.x}|${offset.y}`, { animated: false });
+    canvas.dataset.mouseX = x.toFixed(2); canvas.dataset.mouseY = y.toFixed(2); canvas.dataset.mouseYaw = yaw.toFixed(3);
+  }, phase, { animated: false });
   useStudioPlates(value => { plates.current = value; redraw.current?.(); });
+  useEffect(() => { const state = pose.current; return () => { gsap.killTweensOf(state); }; }, []);
+  const place = (x: number, y: number) => {
+    const state = pose.current;
+    state.x = Math.max(REACH.left, Math.min(REACH.right, x)); state.y = Math.max(REACH.up, Math.min(REACH.down, y));
+    if (hitbox.current) Object.assign(hitbox.current.style, layerStyle({ x: 1497 + state.x, y: 752 + state.y, width: 120, height: 82 }));
+    redraw.current?.();
+  };
+  const straighten = () => gsap.to(pose.current, { yaw: 0, duration: .35, ease: "power2.out", onUpdate: () => redraw.current?.() });
   const down = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) return;
     const scene = event.currentTarget.parentElement!;
-    dragging.current = { id: event.pointerId, x: event.clientX, y: event.clientY, startX: offset.x, startY: offset.y, scale: 1672 / scene.clientWidth };
+    gsap.killTweensOf(pose.current);
+    dragging.current = { id: event.pointerId, x: event.clientX, y: event.clientY, startX: pose.current.x, startY: pose.current.y, scale: 1672 / scene.clientWidth, lastX: event.clientX };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const move = (event: ReactPointerEvent<HTMLButtonElement>) => {
     const drag = dragging.current; if (!drag || event.pointerId !== drag.id) return;
-    setOffset({ x: Math.max(-95, Math.min(35, drag.startX + (event.clientX - drag.x) * drag.scale)), y: Math.max(-8, Math.min(24, drag.startY + (event.clientY - drag.y) * drag.scale)) });
+    // A hand pushing sideways swings the mouse slightly toward the direction of travel.
+    const push = (event.clientX - drag.lastX) * drag.scale; drag.lastX = event.clientX;
+    pose.current.yaw += (Math.max(-.13, Math.min(.13, push * .022)) - pose.current.yaw) * .35;
+    place(drag.startX + (event.clientX - drag.x) * drag.scale, drag.startY + (event.clientY - drag.y) * drag.scale);
   };
-  const release = () => { dragging.current = null; };
+  const release = () => { if (dragging.current) { dragging.current = null; straighten(); } };
   return <><canvas ref={canvasRef} className={styles.deskObject} style={layerStyle(MOUSE_VIEW)} data-scene-object="mouse" aria-hidden="true" />
-    <button type="button" className={styles.mouseHitbox} style={layerStyle({ x: 1497 + offset.x, y: 752 + offset.y, width: 120, height: 82 })} data-studio-mouse aria-label={locale === "en" ? "Drag the desk mouse. Arrow keys also move it." : "Geser mouse meja. Tombol panah juga bisa menggerakkannya."} onPointerDown={down} onPointerMove={move} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release} onKeyDown={event => {
+    <button ref={hitbox} type="button" className={styles.mouseHitbox} style={layerStyle({ x: 1497, y: 752, width: 120, height: 82 })} data-studio-mouse aria-label={locale === "en" ? "Drag the desk mouse. Arrow keys also move it." : "Geser mouse meja. Tombol panah juga bisa menggerakkannya."} onPointerDown={down} onPointerMove={move} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release} onKeyDown={event => {
       const delta = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -4], ArrowDown: [0, 4] }[event.key];
-      if (delta) { event.preventDefault(); setOffset(value => ({ x: Math.max(-95, Math.min(35, value.x + delta[0])), y: Math.max(-8, Math.min(24, value.y + delta[1])) })); }
+      if (delta) { event.preventDefault(); place(pose.current.x + delta[0], pose.current.y + delta[1]); }
     }} />
   </>;
 }

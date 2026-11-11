@@ -73,6 +73,3 @@ export function setPanoramaEnv(phase: SolarPhase, scene: WeatherScene, wind: num
   panoramaEnv.darkness = DARKNESS[phase]; panoramaEnv.wet = WETNESS[scene] ?? 0;
   panoramaEnv.wind = wind; panoramaEnv.lamp = lamp;
 }
-
-/** Pointer parallax of the view behind the glass, in plate pixels. Sky layers follow at half of it. */
-export const panoramaView = { x: 0, y: 0 };

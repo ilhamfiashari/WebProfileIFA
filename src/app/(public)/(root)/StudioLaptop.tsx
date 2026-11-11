@@ -1,18 +1,19 @@
 "use client";
 
-import { type FormEvent, useContext, useEffect, useRef, useState } from "react";
+import { type FormEvent, type KeyboardEvent as ReactKeyboardEvent, useContext, useEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
-import { X } from "lucide-react";
+import { CornerLeftUp, FileText, Folder, X } from "lucide-react";
 import styles from "./WindowStudio.module.css";
 import { quadProjection, StudioClockContext } from "./studio-scene-layers";
 import { autoMode, paintScreen, SCREEN, SCREEN_MODES, typedCount, type ScreenMode } from "./laptop-screen";
 import { emitStudioEvent } from "./studio-events";
 import { setPanorama } from "./panorama-store";
+import { createMachine, listing, promptPath, run, type Line } from "./mini-computer";
 
 // Measured inside the photographed bezel: TL, TR, BR, BL in the 1672×941 plate.
 const CORNERS = [[1002, 453], [1284, 459], [1279, 632], [989, 617]] as const;
 type Locale = "id" | "en";
-const MODE_NAMES: Record<string, [string, string]> = { auto: ["Otomatis", "Auto"], kali: ["Desktop Kali", "Kali desktop"], terminal: ["Terminal aman", "Secure terminal"], dashboard: ["Dasbor analitik", "Analytics dashboard"], research: ["Visualisasi riset", "Research view"], off: ["Layar mati", "Screen off"] };
+const MODE_NAMES: Record<string, [string, string]> = { auto: ["Otomatis", "Auto"], kali: ["Desktop Kali", "Kali desktop"], terminal: ["Terminal aman", "Secure terminal"], stego: ["Steganografi", "Steganography"], network: ["Lab jaringan", "Network lab"], dashboard: ["Dasbor analitik", "Analytics dashboard"], iot: ["Sensor IoT", "IoT sensors"], research: ["Visualisasi riset", "Research view"], off: ["Layar mati", "Screen off"] };
 export const LAPTOP_SETTINGS = ["auto", ...SCREEN_MODES, "off"];
 export const laptopLabel = (setting: string, locale: Locale) => MODE_NAMES[setting]?.[locale === "en" ? 1 : 0] ?? setting;
 
@@ -53,74 +54,73 @@ function ViewerScreen({ setting, locale, reducedMotion }: { setting: string; loc
   return <canvas ref={canvas} className={styles.viewerScreen} role="img" aria-label={locale === "en" ? `Laptop display: ${laptopLabel(setting, locale)}. Fictional sample data.` : `Layar laptop: ${laptopLabel(setting, locale)}. Data sampel fiktif.`} />;
 }
 
-type Line = { kind: "in" | "out" | "ok" | "warn"; text: string };
-// The complete command set of the demo terminal. Input is trimmed, lower-cased
-// and looked up in this table; nothing is evaluated, executed or sent anywhere.
-const REPLIES: Record<string, (english: boolean) => string[]> = {
-  help: english => english
-    ? ["Available demo commands:", "  help · whoami · date · ls · status", "  cat readme.md · cat contact.txt", "  scan --demo · mode <auto|kali|terminal|dashboard|research>", "  clear · exit"]
-    : ["Perintah demo yang tersedia:", "  help · whoami · date · ls · status", "  cat readme.md · cat contact.txt", "  scan --demo · mode <auto|kali|terminal|dashboard|research>", "  clear · exit"],
-  whoami: english => [english ? "guest (demo visitor, no account)" : "guest (pengunjung demo, tanpa akun)"],
-  ls: () => ["readme.md   contact.txt   research/   teaching/"],
-  status: english => english
-    ? ["workspace   IFA panorama demo", "mode        simulation only", "network     not used by this terminal", "system      no access to your device"]
-    : ["workspace   demo panorama IFA", "mode        simulasi saja", "jaringan    tidak dipakai terminal ini", "sistem      tanpa akses ke perangkat Anda"],
-  "cat readme.md": english => english
-    ? ["# IFA demo terminal", "A safe simulation on Ilham Firman Ashari's profile site.", "Every answer is prepared text. Nothing here runs on a real shell."]
-    : ["# Terminal demo IFA", "Simulasi aman di situs profil Ilham Firman Ashari.", "Semua jawaban adalah teks yang sudah disiapkan. Tidak ada shell sungguhan."],
-  "cat contact.txt": english => [english ? "Use the Contact page of this site to get in touch." : "Gunakan halaman Kontak di situs ini untuk menghubungi."],
-};
-const SCAN = ["[demo] sample TLS configuration", "[demo] sample security headers", "[demo] sample cookie flags", "[demo] sample login policy"];
-
-/** A terminal the visitor can type in. It answers from a fixed table and nothing else. */
-function DemoTerminal({ locale, onExit }: { locale: Locale; onExit: () => void }) {
+/**
+ * The mini computer: a file explorer beside a terminal, both driven by the same
+ * in-memory machine (mini-computer.ts). Clicking a folder or file types the
+ * matching command, so the two panes always agree.
+ */
+function MiniComputer({ locale, onExit }: { locale: Locale; onExit: () => void }) {
   const english = locale === "en";
-  const [lines, setLines] = useState<Line[]>(() => [{ kind: "out", text: english ? "IFA demo terminal. Type help to see what it can do." : "Terminal demo IFA. Ketik help untuk melihat perintahnya." }]);
+  const [machine] = useState(() => createMachine(english));
+  const [lines, setLines] = useState<Line[]>(() => [{ kind: "out", text: english ? "IFA mini computer. Type help, or click a folder on the left." : "Mini komputer IFA. Ketik help, atau klik folder di sebelah kiri." }]);
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
+  const [recall, setRecall] = useState(0);
   const timers = useRef<number[]>([]);
+  const alive = useRef(true);
   const log = useRef<HTMLDivElement>(null);
-  useEffect(() => () => { for (const timer of timers.current) window.clearTimeout(timer); }, []);
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => { alive.current = true; const pending = timers.current; return () => { alive.current = false; for (const timer of pending) window.clearTimeout(timer); }; }, []);
   useEffect(() => { const box = log.current; if (box) box.scrollTop = box.scrollHeight; }, [lines]);
-  const print = (added: Line[]) => setLines(current => [...current, ...added].slice(-80));
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const print = (added: Line[]) => setLines(current => [...current, ...added].slice(-120));
+  const execute = (typed: string) => {
     if (busy) return;
-    const typed = value.slice(0, 64), command = typed.trim().replace(/\s+/g, " ").toLowerCase();
-    setValue("");
-    if (!command) return;
-    if (command === "clear") { setLines([]); return; }
-    print([{ kind: "in", text: typed }]);
-    // Own keys only: "constructor" or "__proto__" must not match an inherited property.
-    const known = Object.hasOwn(REPLIES, command) || command === "date" || command === "exit" || command === "scan --demo" || /^mode (auto|kali|terminal|dashboard|research)$/.test(command);
-    emitStudioEvent("command", { command, ok: known, source: "user", channel: "terminal" });
-    if (!known) { print([{ kind: "warn", text: english ? "That command is not part of this demo. Type help." : "Perintah itu tidak tersedia di demo ini. Ketik help." }]); return; }
-    if (command === "exit") { onExit(); return; }
-    if (command === "date") { print([{ kind: "out", text: new Date().toLocaleString(english ? "en-GB" : "id-ID") }]); return; }
-    if (command.startsWith("mode ")) {
-      const mode = command.slice(5); setPanorama({ laptop: mode });
-      print([{ kind: "ok", text: english ? `Laptop display set to ${laptopLabel(mode, locale)}.` : `Layar laptop diatur ke ${laptopLabel(mode, locale)}.` }]); return;
-    }
-    if (command === "scan --demo") {
-      // A staged progress read-out over prepared sample checks; no host is contacted.
+    const prompt = promptPath(machine), outcome = run(machine, typed, english), known = !outcome.lines.some(line => line.kind === "warn");
+    setValue(""); setRecall(0);
+    if (!typed.trim()) return;
+    emitStudioEvent("command", { command: typed.trim().slice(0, 96), ok: known, source: "user", channel: "terminal" });
+    if (outcome.effect === "clear") { setLines([]); return; }
+    print([{ kind: "in", text: `${prompt}$ ${typed.slice(0, 96)}` }, ...outcome.lines]);
+    if (outcome.effect === "exit") { onExit(); return; }
+    if (typeof outcome.effect === "object") setPanorama({ laptop: outcome.effect.mode });
+    // Staged output and the local hash arrive a moment later; the prompt waits for them.
+    if (outcome.later?.length) {
       setBusy(true);
-      SCAN.forEach((step, index) => timers.current.push(window.setTimeout(() => print([{ kind: "out", text: `[${"#".repeat((index + 1) * 5).padEnd(20, ".")}] ${(index + 1) * 25}%  ${step}` }]), 450 * (index + 1))));
-      timers.current.push(window.setTimeout(() => { print([{ kind: "ok", text: english ? "Demo scan complete: 4 sample checks, nothing contacted." : "Scan demo selesai: 4 pemeriksaan sampel, tidak ada yang dihubungi." }]); setBusy(false); }, 450 * (SCAN.length + 1)));
-      return;
+      const last = Math.max(...outcome.later.map(step => step.after));
+      for (const step of outcome.later) timers.current.push(window.setTimeout(() => { print(step.lines); if (step.after === last) { setBusy(false); field.current?.focus(); } }, step.after));
     }
-    print(REPLIES[command](english).map(text => ({ kind: "out" as const, text })));
+    if (outcome.pending) { setBusy(true); void outcome.pending.then(result => { if (alive.current) { print(result); setBusy(false); field.current?.focus(); } }); }
   };
-  return <div className={styles.demoTerminal} data-demo-terminal>
-    <div ref={log} className={styles.demoLog} role="log" aria-live="polite">
-      {lines.map((line, index) => <div key={index} data-kind={line.kind}>{line.kind === "in" && <span>guest@ifa-demo:~$ </span>}{line.text}</div>)}
+  const submit = (event: FormEvent) => { event.preventDefault(); execute(value); };
+  const keys = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key.length === 1) emitStudioEvent("typing", { chars: 1, source: "user", channel: "terminal", key: event.key });
+    // Up and down walk through earlier commands, as in a real shell.
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    event.preventDefault();
+    const next = Math.max(0, Math.min(machine.history.length, recall + (event.key === "ArrowUp" ? 1 : -1)));
+    setRecall(next); setValue(next ? machine.history[machine.history.length - next] : "");
+  };
+  const entries = listing(machine);
+  return <div className={styles.miniComputer} data-mini-computer>
+    <nav className={styles.miniFiles} aria-label={english ? "Files" : "Berkas"}>
+      <strong>{english ? "Files" : "Berkas"}</strong>
+      <span className={styles.miniPath}>{promptPath(machine)}</span>
+      <ul>
+        {machine.cwd.length > 0 && <li><button type="button" disabled={busy} onClick={() => execute("cd ..")}><CornerLeftUp size={15} />..</button></li>}
+        {entries.map(entry => <li key={entry.name}><button type="button" disabled={busy} data-entry={entry.folder ? "folder" : "file"} onClick={() => execute(`${entry.folder ? "cd" : "cat"} ${entry.name}`)}>{entry.folder ? <Folder size={15} /> : <FileText size={15} />}{entry.name}</button></li>)}
+        {!entries.length && <li className={styles.miniEmpty}>{english ? "Empty folder" : "Folder kosong"}</li>}
+      </ul>
+    </nav>
+    <div className={styles.demoTerminal} data-demo-terminal>
+      <div ref={log} className={styles.demoLog} role="log" aria-live="polite">
+        {lines.map((line, index) => <div key={index} data-kind={line.kind}>{line.text}</div>)}
+      </div>
+      <form onSubmit={submit} className={styles.demoPrompt}>
+        <label htmlFor="ifa-demo-command">{promptPath(machine)}$</label>
+        <input ref={field} id="ifa-demo-command" value={value} maxLength={96} disabled={busy} autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder={english ? "type help" : "ketik help"} onChange={event => setValue(event.target.value)} onKeyDown={keys} />
+      </form>
+      <p className={styles.demoNote}>{english ? "Simulation: fixed commands and files kept in this page's memory. No shell, no network, no access to your device." : "Simulasi: perintah tetap dan berkas yang hanya ada di memori halaman ini. Tanpa shell, tanpa jaringan, tanpa akses ke perangkat Anda."}</p>
     </div>
-    <form onSubmit={submit} className={styles.demoPrompt}>
-      <label htmlFor="ifa-demo-command">guest@ifa-demo:~$</label>
-      <input id="ifa-demo-command" value={value} maxLength={64} disabled={busy} autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder={english ? "type help" : "ketik help"}
-        onChange={event => setValue(event.target.value)}
-        onKeyDown={event => { if (event.key.length === 1) emitStudioEvent("typing", { chars: 1, source: "user", channel: "terminal", key: event.key }); }} />
-    </form>
-    <p className={styles.demoNote}>{english ? "Simulation: a fixed list of commands with prepared answers. No shell, no network, no access to your device." : "Simulasi: daftar perintah tetap dengan jawaban yang sudah disiapkan. Tanpa shell, tanpa jaringan, tanpa akses ke perangkat Anda."}</p>
   </div>;
 }
 
@@ -165,12 +165,12 @@ export default function StudioLaptop({ setting, reducedMotion, locale }: { setti
       <div className={styles.laptopViewerHeader}>
         <div role="tablist" aria-label={english ? "Laptop display" : "Tampilan laptop"}>
           {LAPTOP_SETTINGS.map(option => <button key={option} type="button" role="tab" aria-selected={!trying && setting === option} onClick={() => { setTrying(false); setPanorama({ laptop: option }); }}>{laptopLabel(option, locale)}</button>)}
-          <button type="button" role="tab" data-try-terminal aria-selected={trying} onClick={() => setTrying(true)}>{english ? "Try the terminal" : "Coba terminal"}</button>
+          <button type="button" role="tab" data-try-terminal aria-selected={trying} onClick={() => setTrying(true)}>{english ? "Mini computer" : "Mini komputer"}</button>
         </div>
         <button type="button" className={styles.viewerClose} onClick={hide} aria-label={english ? "Close" : "Tutup"}><X size={18} /></button>
       </div>
       <div className={styles.laptopViewerContent}>
-        {open && (trying ? <DemoTerminal locale={locale} onExit={hide} /> : <ViewerScreen setting={setting} locale={locale} reducedMotion={reducedMotion} />)}
+        {open && (trying ? <MiniComputer locale={locale} onExit={hide} /> : <ViewerScreen setting={setting} locale={locale} reducedMotion={reducedMotion} />)}
       </div>
     </dialog></>
   );

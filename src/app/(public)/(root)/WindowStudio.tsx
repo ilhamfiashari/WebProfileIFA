@@ -12,22 +12,24 @@ import StudioLaptop, { LAPTOP_SETTINGS, laptopLabel } from "./StudioLaptop";
 import { StudioBuildingLights, StudioMug } from "./StudioWaterfront";
 import { StudioFleet, StudioWater } from "./StudioRiver";
 import { StudioTraffic } from "./StudioTraffic";
+import { StudioBridge, StudioBridgeBed } from "./StudioBridge";
 import StudioFacadeVideo from "./StudioFacadeVideo";
 import StudioRobot from "./StudioRobot";
 import { StudioCoffeeSteam, StudioMouse } from "./StudioDeskObjects";
 import { RGB_MODES, rgbLabel, StudioKeyboard } from "./StudioKeyboard";
 import { useStudioAtmosphere } from "./studio-atmosphere";
 import { StudioAtmosphereFields, StudioToolbar } from "./StudioSceneControls";
-import { layerStyle, phasePlate, StudioClockContext, useStudioLayer, useStudioPlates, type PlateSet } from "./studio-scene-layers";
+import { phasePlate, StudioClockContext, useStudioLayer, WINDOW_OPENING } from "./studio-scene-layers";
+import { StudioGlass } from "./StudioGlass";
+import { StudioPlant } from "./StudioPlant";
+import { LAMP_TONES, lampToneLabel, StudioLamp } from "./StudioLamp";
 import { FrameClock } from "./render-clock";
-import { hydratePanorama, panoramaView, setPanorama, setPanoramaEnv, usePanorama, type PanoramaQuality } from "./panorama-store";
+import { hydratePanorama, setPanorama, setPanoramaEnv, usePanorama, type PanoramaQuality } from "./panorama-store";
 
 type Props = { locale: "id" | "en"; weather: ReturnType<typeof useWindowWeather>; onSwitchTheme?: () => void };
 const seed = (i: number) => { const value = Math.sin(i * 127.1 + 311.7) * 43758.5453; return value - Math.floor(value); };
 
 const WINDOW_VIEW = { x: 0, y: 0, width: 1672, height: 941 };
-/** Farthest the outdoor view shifts behind the glass, in plate pixels. */
-const PARALLAX = { x: 4, y: 1.5 };
 const WET = new Set<WeatherScene>(["drizzle", "rain", "storm", "snow"]);
 const SUNLESS = new Set<WeatherScene>(["overcast", "fog", "rain", "storm", "snow"]);
 const WARM = new Set<SolarPhase>(["dawn", "dusk", "afternoon"]);
@@ -82,7 +84,7 @@ function WindowMotion({ phase, scene, progress, cloudCover, windSpeed }: { phase
     const night = phase === "night";
     const wet = WET.has(scene);
     // Frame, foliage and the foreground laptop occlude the outdoor animation.
-    ctx.clip(windowShape ??= new Path2D("M382 0 L1340 0 L1340 550 L1292 550 L1292 447 L996 442 L982 547 L756 538 L699 435 L490 426 L405 496 L382 496 Z"));
+    ctx.clip(windowShape ??= new Path2D(WINDOW_OPENING));
     layerContext.clearRect(0, 0, 1672, skyHeight);
     // The sun rises/sets with solar progress and is occluded by the same
     // buildings and moving clouds. The dusk/night plates retain their orb.
@@ -96,12 +98,11 @@ function WindowMotion({ phase, scene, progress, cloudCover, windSpeed }: { phase
     }
     layerContext.globalAlpha = (night ? .5 : .4) + cloudCover / 100 * .44;
     // High cloud drifts slowly and low cloud faster, each from its own texture and
-    // on a tile wider than the window, so no shape is seen twice at once. The
-    // sky also answers the pointer at half the city's parallax: it is farther away.
-    const drift = 5 + Math.min(30, windSpeed) * .32, lag = -panoramaView.x * .5;
+    // on a tile wider than the window, so no shape is seen twice at once.
+    const drift = 5 + Math.min(30, windSpeed) * .32;
     for (const [texture, tile, top, height, pace, lead] of CLOUD_BANDS) {
       const travel = (elapsed * drift * pace + lead) % tile, source = texture ? near : far;
-      for (let copy = -1; copy < 1; copy++) layerContext.drawImage(source, 380 + lag + copy * tile + travel, top, tile + 2, height); // 2 px overlap hides the tile seam
+      for (let copy = -1; copy < 1; copy++) layerContext.drawImage(source, 380 + copy * tile + travel, top, tile + 2, height); // 2 px overlap hides the tile seam
     }
     layerContext.globalAlpha = 1;
     layerContext.globalCompositeOperation = "source-atop";
@@ -129,8 +130,12 @@ function WindowMotion({ phase, scene, progress, cloudCover, windSpeed }: { phase
       if (snow) ctx.fill(); else ctx.stroke();
     }
     if (scene === "fog") { ctx.fillStyle = "#c9d6e34d"; ctx.fillRect(382, 160, 958, 390); }
-    if (scene === "storm" && elapsed % 12 > 8 && elapsed % 12 < 8.12) {
-      ctx.fillStyle = "rgba(205,224,255,.24)"; ctx.fillRect(382, 0, 960, 550);
+    if (scene === "storm") {
+      // Lightning comes at uneven intervals, often as a double flash.
+      const beat = Math.floor(elapsed / 1.7), within = elapsed - beat * 1.7;
+      if (seed(beat + 900) > .78 && (within < .09 || (seed(beat + 950) > .5 && within > .22 && within < .3))) {
+        ctx.fillStyle = "rgba(205,224,255,.3)"; ctx.fillRect(382, 0, 960, 550);
+      }
     }
     if (report) {
       canvas.dataset.motionTime = elapsed.toFixed(2);
@@ -192,26 +197,6 @@ function WindowMotion({ phase, scene, progress, cloudCover, windSpeed }: { phase
   return <canvas ref={canvasRef} className={styles.windowMotion} aria-hidden="true" data-window-motion />;
 }
 
-const SEAM_VIEW = { x: 370, y: 400, width: 420, height: 160 };
-let seamEdge: Path2D | null = null;
-/**
- * The plant stands in front of the window, so the moving view is clipped around
- * it. This still strip of the room fades in across that clip edge and keeps the
- * city from tearing there when the view shifts.
- */
-function WindowSeam({ phase }: { phase: SolarPhase }) {
-  const plates = useRef<PlateSet | null>(null);
-  const { canvasRef, redraw } = useStudioLayer(SEAM_VIEW, ctx => {
-    const image = plates.current?.[phasePlate(phase)]; if (!image) return;
-    // Stacked strokes of decreasing width build a soft band without a canvas filter.
-    ctx.lineJoin = ctx.lineCap = "round"; ctx.strokeStyle = "#000";
-    for (const [width, alpha] of [[30, .16], [24, .2], [18, .3], [12, .45], [7, 1]]) { ctx.lineWidth = width; ctx.globalAlpha = alpha; ctx.stroke(seamEdge ??= new Path2D("M382 496 L405 496 L490 426 L699 435 L756 538")); }
-    ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-in"; ctx.drawImage(image, 0, 0, 1672, 941);
-  }, phase, { animated: false });
-  useStudioPlates(value => { plates.current = value; redraw.current?.(); });
-  return <canvas ref={canvasRef} className={styles.outdoorObject} style={layerStyle(SEAM_VIEW)} data-scene-object="window-seam" aria-hidden="true" />;
-}
-
 function useNow(step: number) {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
@@ -244,7 +229,7 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
   const en = locale === "en";
   const { mode, setMode, weatherMode, setWeatherMode, phase, scene, preview } = useStudioAtmosphere(weather);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const { paused, quality, lampLevel, lampOn, rgb, robot, laptop } = usePanorama();
+  const { paused, quality, lampLevel, lampOn, lampTone, rgb, robot, laptop } = usePanorama();
   const lamp = lampOn ? lampLevel : 0;
   const setPaused = (value: boolean) => setPanorama({ paused: value });
   const setLamp = (value: number) => setPanorama(value ? { lampLevel: value, lampOn: true } : { lampOn: false });
@@ -258,7 +243,6 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
   const [clock] = useState(() => new FrameClock({ cadence: { high: 1, medium: 2, low: 2 } }));
   const dialogRef = useRef<HTMLDialogElement>(null);
   const studioRef = useRef<HTMLElement>(null);
-  const shiftRef = useRef<HTMLDivElement>(null);
   useEffect(hydratePanorama, []);
   useEffect(() => {
     const query = matchMedia("(prefers-reduced-motion: reduce)");
@@ -290,33 +274,7 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
   // Layers read the shared conditions while drawing; publish them before any layer repaints.
   useLayoutEffect(() => { setPanoramaEnv(phase, scene, wind, lamp / 100, clock.elapsed); clock.invalidate(); }, [clock, phase, scene, wind, lamp]);
   useEffect(() => { if (quality !== "off") clock.setQuality(quality); }, [clock, quality]);
-  // The view beyond the glass answers the pointer a few pixels; the room and frame never move.
-  useEffect(() => {
-    const root = studioRef.current, shift = shiftRef.current;
-    if (!root || !shift) return;
-    const settle = () => { panoramaView.x = panoramaView.y = 0; shift.style.removeProperty("--shift-x"); shift.style.removeProperty("--shift-y"); delete shift.dataset.parallax; };
-    if (!running || quality === "low" || !matchMedia("(hover: hover) and (pointer: fine)").matches) { settle(); return; }
-    shift.dataset.parallax = "on";
-    let frame = 0, previous = 0;
-    const target = { x: 0, y: 0 };
-    const tick = (now: number) => {
-      const blend = 1 - Math.exp(-4.5 * (previous ? Math.min(.06, (now - previous) / 1000) : 1 / 60)); previous = now;
-      panoramaView.x += (target.x - panoramaView.x) * blend; panoramaView.y += (target.y - panoramaView.y) * blend;
-      shift.style.setProperty("--shift-x", `${(panoramaView.x / 16.72).toFixed(4)}cqw`); shift.style.setProperty("--shift-y", `${(panoramaView.y / 16.72).toFixed(4)}cqw`);
-      if (Math.abs(target.x - panoramaView.x) + Math.abs(target.y - panoramaView.y) > .01) frame = requestAnimationFrame(tick);
-      else { frame = 0; previous = 0; }
-    };
-    const aim = (x: number, y: number) => { target.x = x; target.y = y; if (!frame) frame = requestAnimationFrame(tick); };
-    const move = (event: PointerEvent) => {
-      if (event.pointerType !== "mouse") return;
-      const box = root.getBoundingClientRect();
-      aim(Math.max(-1, Math.min(1, (event.clientX - box.left) / box.width * 2 - 1)) * PARALLAX.x, Math.max(-1, Math.min(1, (event.clientY - box.top) / box.height * 2 - 1)) * PARALLAX.y);
-    };
-    const rest = () => aim(0, 0);
-    root.addEventListener("pointermove", move, { passive: true }); root.addEventListener("pointerleave", rest);
-    return () => { cancelAnimationFrame(frame); root.removeEventListener("pointermove", move); root.removeEventListener("pointerleave", rest); settle(); };
-  }, [running, quality]);
-  // Reduced motion and Pause leave a single static frame on every layer.
+  // Reduced motion, Pause and the Off quality leave a single static frame on every layer.
   useEffect(() => { clock.setRunning(active); }, [clock, active]);
   useEffect(() => {
     const root = studioRef.current;
@@ -327,30 +285,33 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
   const selectId = "panorama-studio-settings";
   return (
     <StudioClockContext.Provider value={clock}>
-    <section ref={studioRef} className={styles.studio} data-studio-theme="panorama" data-phase={phase} data-weather={scene} data-preview={preview} data-running={running} data-quality={quality} data-rgb={rgbMode} data-robot={robotMode} data-laptop={screenSetting} style={{ "--lamp": lamp / 100 } as CSSProperties} aria-label={en ? "Interactive panorama workspace" : "Ruang kerja panorama interaktif"}>
+    <section ref={studioRef} className={styles.studio} data-studio-theme="panorama" data-phase={phase} data-weather={scene} data-preview={preview} data-running={running} data-quality={quality} data-lamp-tone={lampTone} data-rgb={rgbMode} data-robot={robotMode} data-laptop={screenSetting} style={{ "--lamp": lamp / 100 } as CSSProperties} aria-label={en ? "Interactive panorama workspace" : "Ruang kerja panorama interaktif"}>
       <div className={styles.scene}>
         <div className={styles.plates} aria-hidden="true">
           {(["day", "sunset", "night"] as const).map(variant => <Image key={variant} src={`/images/home/panorama-studio-${variant}.webp`} width={1672} height={941} alt="" className={styles.plate} data-active={imagePhase === variant} sizes="(max-width: 760px) 100vw, 1400px" />)}
         </div>
         <div className={styles.outdoor} aria-hidden="true">
-          <div ref={shiftRef} className={styles.outdoorShift}>
-            <div className={styles.plates}>
-              {(["day", "sunset", "night"] as const).map(variant => <Image key={variant} src={`/images/home/panorama-studio-${variant}.webp`} width={1672} height={941} alt="" className={styles.plate} data-active={imagePhase === variant} sizes="(max-width: 760px) 100vw, 1400px" />)}
-            </div>
-            <StudioWater phase={phase} scene={scene} />
-            <StudioFleet phase={phase} />
-            <StudioBuildingLights phase={phase} scene={scene} />
-            <StudioTraffic phase={phase} scene={scene} />
-            <StudioFacadeVideo phase={phase} active={active} />
-            <WindowMotion phase={phase} scene={scene} progress={progress} cloudCover={cloudCover} windSpeed={wind} />
-          </div>
+          <StudioBridgeBed phase={phase} />
+          <StudioWater phase={phase} scene={scene} />
+          <StudioFleet phase={phase} />
+          <StudioBridge phase={phase} />
+          <StudioBuildingLights phase={phase} scene={scene} />
+          <StudioTraffic phase={phase} scene={scene} />
+          <StudioFacadeVideo phase={phase} active={active} />
+          <WindowMotion phase={phase} scene={scene} progress={progress} cloudCover={cloudCover} windSpeed={wind} />
         </div>
-        <WindowSeam phase={phase} />
+        <StudioGlass phase={phase} scene={scene} />
+        <span className={styles.glassReflection} aria-hidden="true" />
         <span className={styles.weatherShade} aria-hidden="true" />
         <span className={styles.phaseLight} aria-hidden="true" />
         <span className={styles.lampDarkness} aria-hidden="true" />
         <span className={styles.lampPool} aria-hidden="true" />
+        <span className={styles.lampCone} aria-hidden="true" />
+        <span className={styles.lampCast} aria-hidden="true" />
+        <span className={styles.lampBulb} aria-hidden="true" />
         <span className={styles.lampBulbDim} aria-hidden="true" />
+        <StudioPlant phase={phase} />
+        <span className={styles.headphones} aria-hidden="true" />
         <StudioKeyboard phase={phase} locale={locale} />
         <div className={styles.robotShadow} aria-hidden="true" />
         <StudioRobot mode={robotMode} running={running} locale={locale} />
@@ -359,7 +320,7 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
         <StudioMouse phase={phase} locale={locale} />
         <StudioLaptop setting={screenSetting} reducedMotion={reduced} locale={locale} />
         <StudioClock locale={locale} timeZone={weather.timeZone} place={weather.locationName ?? weather.timeZone.split("/").pop()?.replaceAll("_", " ")} clockMode={clockMode} customTime={customTime} customClockStarted={customClockStarted} onOpen={openSettings} />
-        <button type="button" className={styles.lampHotspot} onClick={() => setPanorama({ lampOn: !lampOn })} aria-pressed={lamp > 0} aria-label={en ? "Toggle desk lamp" : "Nyalakan atau matikan lampu meja"} />
+        <StudioLamp locale={locale} />
         <div className={styles.intro}>
           <Image src="/images/logo.png" width={965} height={400} alt="IFA — Ilham Firman Ashari" className={styles.logo} />
           <h1>Ilham Firman Ashari</h1>
@@ -368,7 +329,7 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
         </div>
         <StudioToolbar locale={locale} phase={phase} scene={scene} preview={preview} paused={paused} onPause={() => setPaused(!paused)} onTheme={onSwitchTheme} onSettings={() => setSettingsOpen(true)} />
       </div>
-      <div className={styles.caption}><span>{weather.locationName ?? (en ? "Local weather" : "Cuaca setempat")} · {weather.weather ? `${Math.round(weather.weather.temperature)}°C` : en ? "Waiting for weather" : "Menunggu data cuaca"}</span><span>{en ? "Drag the desk mouse. Click the robot to hear a greeting, or the laptop to read its screen." : "Geser mouse meja. Klik robot untuk mendengar sapaan, atau laptop untuk membaca layarnya."}</span></div>
+      <div className={styles.caption}><span>{weather.locationName ?? (en ? "Local weather" : "Cuaca setempat")} · {weather.weather ? `${Math.round(weather.weather.temperature)}°C` : weather.failed || weather.stale ? en ? "Weather unavailable · simulation mode" : "Cuaca tidak tersedia · mode simulasi" : en ? "Waiting for weather" : "Menunggu data cuaca"}</span><span>{en ? "Drag the desk mouse. Click the robot to hear a greeting, or the laptop to read its screen." : "Geser mouse meja. Klik robot untuk mendengar sapaan, atau laptop untuk membaca layarnya."}</span></div>
       <dialog ref={dialogRef} id={selectId} className={styles.settings} onClose={() => setSettingsOpen(false)} onClick={event => { if (event.target === event.currentTarget) setSettingsOpen(false); }} aria-labelledby="panorama-settings-title">
         <div className={styles.settingsHeader}><div><h2 id="panorama-settings-title">{en ? "Your workspace" : "Ruang kerja Anda"}</h2><p>{en ? "Set the atmosphere and bring the desk to life." : "Atur suasana dan hidupkan objek di meja."}</p></div><button type="button" onClick={() => setSettingsOpen(false)} aria-label={en ? "Close settings" : "Tutup pengaturan"}><X size={20} /></button></div>
         <div className={styles.fields}>
@@ -377,6 +338,7 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
           <label>{en ? "Laptop screen" : "Layar laptop"}<select data-studio-laptop value={screenSetting} onChange={event => setPanorama({ laptop: event.target.value })}>{LAPTOP_SETTINGS.map(option => <option key={option} value={option}>{laptopLabel(option, locale)}</option>)}</select></label>
           <label>{en ? "Keyboard lighting" : "Lampu keyboard"}<select data-studio-rgb value={rgbMode} onChange={event => setPanorama({ rgb: event.target.value })}>{RGB_MODES.map(option => <option key={option} value={option}>{rgbLabel(option, locale)}</option>)}</select></label>
           <label><span><LampDesk size={16} />{en ? "Desk lamp" : "Lampu meja"} <output>{lamp}%</output></span><input type="range" min="0" max="100" step="5" value={lamp} onChange={event => setLamp(Number(event.target.value))} /></label>
+          <label>{en ? "Lamp colour" : "Warna lampu"}<select data-studio-lamp-tone value={lampTone} onChange={event => setPanorama({ lampTone: event.target.value as typeof lampTone })}>{LAMP_TONES.map(tone => <option key={tone} value={tone}>{lampToneLabel(tone, locale)}</option>)}</select></label>
           <label>{en ? "Animation quality" : "Kualitas animasi"}<select data-studio-quality value={quality} onChange={event => setPanorama({ quality: event.target.value as PanoramaQuality })}><option value="high">{en ? "High" : "Tinggi"}</option><option value="balanced">{en ? "Balanced" : "Seimbang"}</option><option value="low">{en ? "Low" : "Rendah"}</option><option value="off">{en ? "Off (still image)" : "Mati (gambar diam)"}</option></select></label>
           <label>{en ? "Clock mode" : "Mode jam"}<select value={clockMode} onChange={event => { setCustomClockStarted(Date.now()); setClockMode(event.target.value); }}><option value="live">{en ? "Live local clock" : "Jam lokal langsung"}</option><option value="custom">{en ? "Set manually" : "Atur manual"}</option></select></label>
           <label>{en ? "Custom clock time" : "Waktu jam manual"}<input type="time" step="1" value={customTime} disabled={clockMode !== "custom"} onChange={event => { setCustomClockStarted(Date.now()); setCustomTime(event.target.value || "00:00:00"); }} /></label>

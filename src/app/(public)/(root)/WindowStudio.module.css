@@ -1,17 +1,20 @@
 .studio { --lamp: .75; position: relative; isolation: isolate; width: 100%; color: hsl(var(--foreground)); background: hsl(var(--background)); }
 .scene { position: relative; width: 100%; aspect-ratio: 1672 / 941; overflow: hidden; container-type: inline-size; background: #202f3c; }
-.plates, .plate, .windowMotion, .weatherShade, .lampDarkness, .lampPool { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.plates, .plate, .windowMotion, .weatherShade, .lampDarkness, .lampPool, .lampCast, .glassReflection { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .plate { object-fit: cover; opacity: 0; transition: opacity 1.4s ease; }
 .plate[data-active="true"] { opacity: 1; }
 .windowMotion { z-index: 1; }
 .outdoorObject { position: absolute; z-index: 1; pointer-events: none; }
-/* Everything beyond the glass. The clip is the measured window opening, minus the plant and laptop in front of it, and never moves. */
+/* Everything beyond the glass, clipped to the measured window opening minus the plant and laptop standing in front of it. */
 .outdoor { position: absolute; inset: 0; z-index: 1; pointer-events: none; clip-path: polygon(22.847% 0, 80.144% 0, 80.144% 58.448%, 77.273% 58.448%, 77.273% 47.503%, 59.569% 46.971%, 58.732% 58.129%, 45.215% 57.173%, 41.806% 46.227%, 29.306% 45.271%, 24.222% 52.71%, 22.847% 52.71%); }
-.outdoorShift { position: absolute; inset: 0; }
-/* While the view can shift it is enlarged a hair around the window centre, so the frame never uncovers the plate's own edge. */
-.outdoorShift[data-parallax="on"] { transform-origin: 51.5% 29.2%; transform: translate3d(var(--shift-x, 0cqw), var(--shift-y, 0cqw), 0) scale(1.009); will-change: transform; }
 .mugObject { position: absolute; z-index: 4; pointer-events: none; }
 .deskObject { position: absolute; z-index: 0; pointer-events: none; }
+/* Leaves sit above the view behind the glass and below the room's light and shade. */
+.plantObject { position: absolute; z-index: 1; pointer-events: none; }
+/* The headphones on the pegboard catch a soft highlight under the pointer; they never move. */
+.headphones { position: absolute; z-index: 3; left: 91.6%; top: 15.5%; width: 8%; height: 18%; border-radius: 46% 46% 40% 40%; background: radial-gradient(ellipse 60% 55% at 46% 48%, #fff4dc66, transparent 72%); mix-blend-mode: screen; opacity: 0; transition: opacity .35s ease; } /* taste-skill-ignore: hover highlight on a photographed object. */
+.headphones:hover { opacity: 1; }
+@media (hover: none), (pointer: coarse) { .studio .mouseHitbox { display: none; } }
 .coffeeSteam { position: absolute; z-index: 5; pointer-events: none; filter: blur(.16cqw); }
 .keyboardRgb { display: block; width: 100%; height: 100%; }
 .facadeVideo { left: 0; top: 0; width: 128px; height: 640px; overflow: hidden; transform-origin: 0 0; background: #082436; }
@@ -36,9 +39,23 @@
 .studio:is([data-weather="rain"], [data-weather="drizzle"]) .weatherShade { opacity: .25; }
 .studio[data-weather="storm"] .weatherShade { opacity: .48; }
 .studio:is([data-weather="overcast"], [data-weather="fog"]) .weatherShade { opacity: .2; }
-.lampDarkness { z-index: 2; background: #081529; opacity: calc((1 - var(--lamp)) * .66); mask-image: radial-gradient(ellipse 31% 55% at 98% 70%, #000 20%, transparent 100%); } /* taste-skill-ignore: physical light falloff within the requested photographed room. */
-.lampPool { z-index: 2; background: radial-gradient(ellipse 23% 23% at 93% 78%, #ffc56650, transparent 85%); mix-blend-mode: screen; opacity: var(--lamp); } /* taste-skill-ignore: adjustable illumination of the desk, not page decoration. */
-.lampBulbDim { position: absolute; z-index: 3; top: 42.6%; left: 82.3%; width: 9.1%; height: 3%; transform: rotate(17deg); clip-path: ellipse(49% 25% at 50% 50%); background: #202025; opacity: calc(1 - var(--lamp)); pointer-events: none; }
+/* The lamp: colour temperature, how far it reaches in this hour's light, and how dark its corner falls without it. */
+.studio { --lamp-light: #ffc566; }
+.studio[data-lamp-tone="neutral"] { --lamp-light: #fff0da; --lamp-cast: #a9c4ff; --lamp-cast-strength: .26; }
+.studio[data-lamp-tone="cool"] { --lamp-light: #dbe8ff; --lamp-cast: #6ea0ff; --lamp-cast-strength: .52; }
+.studio:is([data-phase="day"], [data-phase="morning"]) { --lamp-reach: .5; --lamp-gloom: .4; }
+.studio[data-phase="night"] { --lamp-reach: 1.2; --lamp-gloom: .86; --glass-night: .5; --clock-glow: .6; }
+.studio:is([data-phase="dusk"], [data-phase="dawn"]) { --glass-night: .2; --clock-glow: .42; }
+.lampDarkness, .lampPool, .lampCone, .lampCast, .lampBulb, .lampBulbDim, .glassReflection { transition: opacity .6s ease; }
+.lampDarkness { z-index: 2; background: #081529; opacity: calc((1 - var(--lamp)) * var(--lamp-gloom, .66)); mask-image: radial-gradient(ellipse 31% 55% at 98% 70%, #000 20%, transparent 100%), radial-gradient(ellipse 20% 38% at 96% 36%, #000 15%, transparent 100%); } /* taste-skill-ignore: physical light falloff within the requested photographed room. */
+.lampPool { z-index: 2; background: radial-gradient(ellipse 23% 23% at 93% 78%, color-mix(in srgb, var(--lamp-light) 32%, transparent), transparent 85%); mix-blend-mode: screen; opacity: calc(var(--lamp) * var(--lamp-reach, 1)); } /* taste-skill-ignore: adjustable illumination of the desk, not page decoration. */
+/* Light leaves the shade as a cone that widens toward the desk, in the direction the head points. */
+.lampCone { position: absolute; z-index: 2; left: 77%; top: 42.8%; width: 23%; height: 37%; clip-path: polygon(23% 0, 60.5% 10%, 100% 100%, 0 100%); background: linear-gradient(to bottom, color-mix(in srgb, var(--lamp-light) 34%, transparent), transparent 82%); mix-blend-mode: screen; opacity: calc(var(--lamp) * var(--lamp-reach, 1) * .5); filter: blur(.5cqw); pointer-events: none; } /* taste-skill-ignore: physical light cone of the photographed lamp. */
+.lampCast { z-index: 2; background: var(--lamp-cast, transparent); mix-blend-mode: soft-light; opacity: calc(var(--lamp) * var(--lamp-cast-strength, 0)); mask-image: radial-gradient(ellipse 31% 55% at 98% 70%, #000 20%, transparent 100%); }
+.lampBulb { position: absolute; z-index: 3; top: 42.4%; left: 82.1%; width: 9.5%; height: 3.4%; transform: rotate(17deg); border-radius: 50%; background: radial-gradient(ellipse, #fffaf0, var(--lamp-light) 46%, transparent 74%); mix-blend-mode: screen; opacity: calc(var(--lamp) * .6); pointer-events: none; } /* taste-skill-ignore: the lit opening of the lamp shade. */
+/* The room mirrored faintly in the pane: the lamp and the laptop screen, visible only against a dark sky. */
+.glassReflection { z-index: 1; clip-path: polygon(22.847% 0, 80.144% 0, 80.144% 58.448%, 77.273% 58.448%, 77.273% 47.503%, 59.569% 46.971%, 58.732% 58.129%, 45.215% 57.173%, 41.806% 46.227%, 29.306% 45.271%, 24.222% 52.71%, 22.847% 52.71%); background: radial-gradient(ellipse 7% 6% at 75.5% 39%, color-mix(in srgb, var(--lamp-light) 34%, transparent), transparent 72%), radial-gradient(ellipse 12% 11% at 66% 44%, #7fb2ff1f, transparent 72%), linear-gradient(104deg, #ffffff0b, transparent 34%); mix-blend-mode: screen; opacity: calc(var(--glass-night, 0) * (.3 + var(--lamp) * .7)); } /* taste-skill-ignore: reflection of the interior in the window pane. */
+.lampBulbDim { position: absolute; z-index: 3; top: 42%; left: 82%; width: 9.4%; height: 4.4%; transform: rotate(13deg); clip-path: ellipse(50% 42% at 50% 50%); background: #1b1b20; opacity: calc(1 - var(--lamp)); pointer-events: none; }
 .intro { position: absolute; z-index: 5; inset: 0 auto 0 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; width: 35%; box-sizing: border-box; padding: 4.5%; color: hsl(var(--foreground)); }
 .intro::before { position: absolute; z-index: -1; inset: 0 -40% 0 0; background: linear-gradient(90deg, hsl(var(--background)) 5%, hsl(var(--background) / .97) 47%, hsl(var(--background) / .8) 65%, hsl(var(--background) / 0) 100%); content: ""; pointer-events: none; } /* taste-skill-ignore: theme-aware neutral reading scrim over the reference photograph. */
 .logo { width: 85%; max-width: 280px; height: auto; margin-bottom: 8%; }
@@ -62,7 +79,7 @@
 .robotPupil::after { position: absolute; left: 20%; top: 26%; width: 22%; height: 22%; border-radius: 50%; background: #f2fdff; content: ""; }
 .studio[data-phase="night"] { --eye-glow: .55cqw; }
 .robotArm { clip-path: polygon(0 12%, 29% 12%, 34% 36%, 38% 44%, 28% 50%, 0 48%); transform-origin: 35.8% 38.3%; } /* pivot: the shoulder joint */
-.robot .robotSpeech { position: absolute; inset: auto auto 102% 50%; width: max-content; max-width: 180px; height: auto; padding: 7px 10px; border-radius: 5px; background: #102332; color: #e4f4f8; font-size: 12px; font-weight: 500; line-height: 1.3; transform: translateX(-50%); }
+.robot .robotSpeech { position: absolute; inset: auto auto 102% 50%; width: max-content; max-width: 230px; text-align: left; height: auto; padding: 7px 10px; border-radius: 5px; background: #102332; color: #e4f4f8; font-size: 12px; font-weight: 500; line-height: 1.3; transform: translateX(-50%); }
 .robotShadow { position: absolute; z-index: 3; top: 69.4%; left: 44.9%; width: 4.5%; height: 1.2%; border-radius: 50%; background: #1a0e0c66; filter: blur(3px); }
 /* The display is one 640x390 canvas projected onto the photographed panel's four corners. */
 .laptop { position: absolute; z-index: 4; left: 0; top: 0; width: 640px; height: 390px; overflow: hidden; box-sizing: border-box; padding: 0; margin: 0; border: 0; border-radius: 0; background: #04060a; transform-origin: 0 0; visibility: hidden; cursor: zoom-in; box-shadow: 0 0 26px 3px rgb(118 164 232 / var(--screen-glow, .1)); transition: box-shadow 1.4s ease; } /* taste-skill-ignore: light the lit panel casts on its own bezel. */
@@ -82,6 +99,17 @@
 .laptopViewerHeader .viewerClose { display: grid; place-items: center; flex-shrink: 0; width: 34px; padding: 0; }
 .laptopViewerContent { aspect-ratio: 640 / 390; background: #04060a; }
 .viewerScreen { display: block; width: 100%; height: 100%; }
+.miniComputer { display: grid; grid-template-columns: minmax(150px, 24%) 1fr; height: 100%; background: #0b141c; }
+.miniFiles { display: flex; flex-direction: column; gap: 6px; min-height: 0; padding: 14px 10px; overflow-y: auto; background: #0f1c27; color: #cfdde6; font-size: 13px; }
+.miniFiles strong { font-size: 12px; font-weight: 600; color: #8fa6b3; }
+.miniPath { margin-bottom: 4px; color: #8bc3ab; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere; } /* taste-skill-ignore: a literal path. */
+.miniFiles ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.miniFiles button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; border: 0; padding: 6px 8px; border-radius: 4px; color: inherit; background: transparent; font-size: 13px; text-align: left; overflow-wrap: anywhere; }
+.miniFiles button:hover:not(:disabled) { background: #1b2f3d; }
+.miniFiles button[data-entry="folder"] svg { color: #6aa8d8; }
+.miniFiles button:disabled { opacity: .5; }
+.miniEmpty { padding: 6px 8px; color: #8fa6b3; font-size: 12px; }
+.miniComputer .demoTerminal { min-width: 0; min-height: 0; }
 .demoTerminal { display: flex; flex-direction: column; height: 100%; box-sizing: border-box; padding: 16px 18px 12px; background: #0b141c; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; line-height: 1.6; } /* taste-skill-ignore: literal terminal input and output. */
 .demoLog { flex: 1; min-height: 0; overflow-y: auto; color: #cee0e7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .demoLog [data-kind="in"] { color: #e6edf3; }
@@ -107,7 +135,7 @@
 .objectPanel output { margin-left: auto; font-variant-numeric: tabular-nums; }
 .objectPanel input[type="range"] { width: 100%; accent-color: #4fb6d2; }
 .clock { position: absolute; z-index: 3; left: 79.65%; top: 64.6%; width: 7.75%; height: 5.7%; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0; border: 0; color: #f9ddaf; background: #0d1114; border-radius: 9%; transform: rotate(2deg); font-variant-numeric: tabular-nums; }
-.clock time { display: block; width: 100%; text-align: center; font-size: 1.55cqw; font-weight: 600; line-height: 1.05; letter-spacing: -.06em; }
+.clock time { text-shadow: 0 0 .7cqw rgb(249 221 175 / var(--clock-glow, .16)); transition: text-shadow 1.4s ease; display: block; width: 100%; text-align: center; font-size: 1.55cqw; font-weight: 600; line-height: 1.05; letter-spacing: -.06em; }
 .clock small { display: block; max-width: 92%; overflow: hidden; text-overflow: ellipsis; margin-top: .35cqw; color: #b8ad96; font-size: .55cqw; line-height: 1; white-space: nowrap; text-align: center; }
 .lampHotspot { position: absolute; z-index: 4; left: 82.3%; top: 32%; width: 16%; height: 16%; border: 0; background: transparent; }
 .sceneTools { position: absolute; z-index: 6; display: flex; align-items: center; gap: 6px; right: 18px; bottom: 16px; color: #faf1e8; }
@@ -152,6 +180,10 @@
   .laptopViewerContent { aspect-ratio: auto; height: min(62dvh, 460px); }
   .viewerScreen { object-fit: contain; }
   .demoTerminal { font-size: 13px; padding: 12px; }
+  .miniComputer { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .miniFiles { max-height: 118px; padding: 10px; }
+  .miniFiles ul { flex-flow: row wrap; }
+  .miniFiles li { flex: 0 0 auto; }
   .studio { display: flex; flex-direction: column; background: hsl(var(--background)); }
   .scene { overflow: visible; margin-top: 272px; }
   .intro { top: auto; bottom: 100%; width: 100%; height: 272px; padding: 20px 16px; color: hsl(var(--foreground)); background: hsl(var(--background)); }

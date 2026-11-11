@@ -41,8 +41,12 @@ function lane(points: [number, number][], shift = 0): Lane {
 
 // Downstream ships come toward the window and leave behind the laptop lid;
 // upstream ships appear from behind it and fade under the rail bridge.
-const DOWNSTREAM: [number, number][] = [[664, 350], [730, 362], [800, 381], [868, 408], [930, 441], [985, 473], [1045, 508]];
-const UPSTREAM: [number, number][] = [[1185, 453], [1090, 437], [1010, 423], [930, 403], [850, 381], [770, 365], [700, 354], [660, 348]];
+// Both lanes run under the raised rail span (x 648-722 between its piers) and on up the river beyond it.
+const DOWNSTREAM: [number, number][] = [[688, 321], [686, 333], [682, 346], [700, 358], [740, 367], [800, 381], [868, 408], [930, 441], [985, 473], [1045, 508]];
+const UPSTREAM: [number, number][] = [[1185, 453], [1090, 437], [1010, 423], [930, 403], [850, 381], [770, 365], [716, 355], [692, 346], [688, 333], [689, 321]];
+/** The ship layer reaches above the water layer, to the stretch of river upstream of the bridge. */
+export const FLEET_VIEW = { x: 620, y: 300, width: 720, height: 240 };
+export const UPRIVER = [628, 308, 116, 34] as const;
 
 export type ShipKind = "ferry" | "cruise" | "barge" | "taxi" | "speedboat";
 type Voyage = { kind: ShipKind; lane: Lane; speed: number; rest: number; start: number };
@@ -72,7 +76,8 @@ export function fleetAt(time: number, fleet: Vessel[]) {
     vessel.y = path.y[low] + (path.y[high] - path.y[low]) * t + Math.sin(time * 1.15 + index * 2.4) * .22;
     vessel.heading = Math.atan2(path.ty[low] + (path.ty[high] - path.ty[low]) * t, path.tx[low] + (path.tx[high] - path.tx[low]) * t);
     vessel.scale = depthScale(vessel.y);
-    vessel.fade = Math.min(1, travelled / 55, (path.total - travelled) / 55);
+    // A ship is lost to distance as it passes under the span: beyond it a hull would be a few pixels long.
+    vessel.fade = Math.max(0, Math.min(1, travelled / 55, (path.total - travelled) / 55, (vessel.y - 334) / 8));
   }
 }
 

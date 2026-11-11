@@ -9,10 +9,10 @@ import { sceneSeed } from "./studio-scene-layers";
  * a connection or touches the visitor's system.
  */
 export const SCREEN = { width: 640, height: 390 };
-export type ScreenMode = "kali" | "terminal" | "dashboard" | "research";
-export const SCREEN_MODES: ScreenMode[] = ["kali", "terminal", "dashboard", "research"];
+export type ScreenMode = "kali" | "terminal" | "stego" | "network" | "dashboard" | "iot" | "research";
+export const SCREEN_MODES: ScreenMode[] = ["kali", "terminal", "stego", "network", "dashboard", "iot", "research"];
 /** Seconds each screen stays up when the laptop rotates through them by itself. */
-export const AUTO_HOLD = 40;
+export const AUTO_HOLD = 30;
 
 const SANS = "system-ui, -apple-system, 'Segoe UI', sans-serif";
 const MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
@@ -114,7 +114,7 @@ function drawKali(ctx: Ctx, time: number, english: boolean) {
     panel(ctx, 24, y, 34, 26, "#5b93c4", 4); ctx.fillStyle = "#7fb0da"; ctx.fillRect(24, y - 4, 15, 6); label(ctx, name, 41, y + 40, "#d6e1ec", 11, SANS, 400, "center");
   }
   // Terminal: opens, runs two sample commands, closes.
-  const shellOpen = local < 13 ? (local - 1) / .5 : 1 - (local - 13) / .4;
+  const shellOpen = local < 12.4 ? (local - 1) / .5 : 1 - (local - 12.4) / .4;
   desktopWindow(ctx, 96, 44, 420, 250, "guest@ifa-demo: ~", shellOpen, () => {
     let y = 46;
     for (const step of KALI_SHELL) {
@@ -129,19 +129,34 @@ function drawKali(ctx: Ctx, time: number, english: boolean) {
       y += 8;
     }
   });
-  // System monitor: opens after the terminal closes; its meters wander like real load.
-  const monitorOpen = local < 26.5 ? (local - 15) / .5 : 1 - (local - 26.5) / .4;
-  desktopWindow(ctx, 150, 70, 400, 236, english ? "System monitor · sample" : "Monitor sistem · sampel", monitorOpen, () => {
-    [["CPU", 3], ["Memory", 41], ["Swap", 77]].forEach(([name, seed], i) => {
-      const y = 50 + i * 30, value = .18 + wave(time * .5, seed as number) * (i ? .35 : .62);
-      label(ctx, name as string, 16, y, "#b6c6d6", 13); panel(ctx, 86, y - 6, 240, 12, "#1b2635", 3); panel(ctx, 86, y - 6, 240 * value, 12, i ? "#5f9fe0" : "#63c59a", 3);
-      label(ctx, `${Math.round(value * 100)}%`, 384, y, "#dbe6f0", 13, MONO, 400, "right");
+  // File manager: the pointer opens Home, enters the stego folder and previews a note.
+  const filesOpen = local < 28 ? (local - 14.6) / .5 : 1 - (local - 28) / .4, inside = local > 19.4, preview = local > 23;
+  desktopWindow(ctx, 120, 52, 430, 262, inside ? "Files — /home/guest/stego" : "Files — /home/guest", filesOpen, () => {
+    ctx.fillStyle = "#121b29"; ctx.fillRect(0, 26, 104, 236);
+    ["Home", "Desktop", "Documents", "Downloads"].forEach((place, i) => label(ctx, place, 14, 48 + i * 24, i === 0 ? "#e3edf7" : "#8fa2b6", 12));
+    label(ctx, inside ? "‹  guest / stego" : "‹  guest", 118, 44, "#9db2c7", 12);
+    const items: [string, boolean][] = inside ? [["cover.png", false], ["secret.txt", false], ["howto.md", false]] : [["crypto", true], ["iot", true], ["network", true], ["research", true], ["stego", true], ["readme.md", false]];
+    items.forEach(([name, folder], i) => {
+      const x = 126 + (i % 3) * 98, y = 66 + Math.floor(i / 3) * 78, chosen = inside ? name === "secret.txt" && local > 21.6 : name === "stego" && local > 17.9;
+      if (chosen) panel(ctx, x - 8, y - 6, 78, 68, "#2a4a6b", 5);
+      if (folder) { panel(ctx, x + 12, y + 6, 38, 28, "#5b93c4", 4); ctx.fillStyle = "#7fb0da"; ctx.fillRect(x + 12, y + 2, 17, 6); }
+      else { panel(ctx, x + 17, y, 28, 36, "#c9d5e2", 3); ctx.fillStyle = "#8fa2b6"; for (let row = 0; row < 3; row++) ctx.fillRect(x + 22, y + 9 + row * 7, 18, 2); }
+      label(ctx, name, x + 31, y + 50, "#d6e1ec", 11, SANS, 400, "center");
     });
-    panel(ctx, 16, 138, 368, 80, "#111b29", 4);
-    ctx.strokeStyle = "#63c59a"; ctx.lineWidth = 1.6; ctx.beginPath();
-    for (let x = 0; x <= 360; x += 6) { const y = 208 - wave(time * 1.2 + x / 22, 3) * 58; if (x) ctx.lineTo(20 + x, y); else ctx.moveTo(20 + x, y); }
-    ctx.stroke();
+    if (preview) {
+      const slide = ease((local - 23) / .4);
+      panel(ctx, 430 - 168 * slide, 30, 164, 228, "#0f1826", 4);
+      label(ctx, "secret.txt", 442 - 168 * slide, 48, "#e3edf7", 12, SANS, 600);
+      [english ? "LSB demo note" : "Catatan demo LSB", "", english ? "A message can ride" : "Pesan bisa menumpang", english ? "in the last bit of" : "di bit terakhir tiap", english ? "each colour channel." : "kanal warna.", "", english ? "Sample text only." : "Hanya teks sampel."].forEach((line, i) => label(ctx, line, 442 - 168 * slide, 72 + i * 17, "#a9bccf", 11, MONO));
+    }
   });
+  // The pointer: it rests, crosses to an icon, and a ring marks each double-click.
+  const POINTER: [number, number, number][] = [[0, 560, 330], [13.2, 560, 330], [14.3, 41, 68], [16.6, 41, 68], [17.8, 375, 216], [20.4, 375, 216], [21.5, 375, 136], [28, 375, 136], [29.2, 560, 330]];
+  let step = 1; while (step < POINTER.length - 1 && POINTER[step][0] < local) step++;
+  const [t0, x0, y0] = POINTER[step - 1], [t1, x1, y1] = POINTER[step], glide = ease((local - t0) / (t1 - t0)), px = x0 + (x1 - x0) * glide, py = y0 + (y1 - y0) * glide;
+  for (const click of [14.4, 19.1, 22.8]) { const age = local - click; if (age > 0 && age < .5) { ctx.strokeStyle = `rgba(190,225,255,${1 - age * 2})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(px, py, 4 + age * 22, 0, Math.PI * 2); ctx.stroke(); } }
+  ctx.fillStyle = "#f4f8fc"; ctx.strokeStyle = "#0b1220"; ctx.lineWidth = 1.2; ctx.beginPath();
+  ctx.moveTo(px, py); ctx.lineTo(px, py + 15); ctx.lineTo(px + 4, py + 11.5); ctx.lineTo(px + 7, py + 17); ctx.lineTo(px + 9.5, py + 15.8); ctx.lineTo(px + 6.6, py + 10.4); ctx.lineTo(px + 11.5, py + 10.4); ctx.closePath(); ctx.fill(); ctx.stroke();
 }
 
 function drawDashboard(ctx: Ctx, time: number, english: boolean) {
@@ -215,7 +230,110 @@ function drawResearch(ctx: Ctx, time: number, english: boolean) {
   label(ctx, english ? "Illustrative figures, not measured results" : "Angka ilustratif, bukan hasil pengukuran", 18, 368, "#6f8ba4", 12);
 }
 
-const PAINT: Record<ScreenMode, (ctx: Ctx, time: number, english: boolean) => void> = { kali: drawKali, terminal: drawTerminal, dashboard: drawDashboard, research: drawResearch };
+const SECRET = "IFA";
+const SECRET_BITS = [...SECRET].map(letter => letter.charCodeAt(0).toString(2).padStart(8, "0")).join("");
+/** LSB steganography, one colour channel at a time: hide three letters, then read them back. */
+function drawStego(ctx: Ctx, time: number, english: boolean) {
+  const local = time % 24, hiding = local < 14, done = hiding ? clamp(local / 12) : clamp((local - 15) / 7), index = Math.min(23, Math.floor(done * 24));
+  ctx.fillStyle = "#0b1220"; ctx.fillRect(0, 0, 640, 390);
+  label(ctx, english ? "IFA · Steganography" : "IFA · Steganografi", 18, 22, "#e3ecf5", 17, SANS, 600);
+  label(ctx, english ? "Least significant bit · sample image" : "Bit paling tidak signifikan · gambar sampel", 18, 44, "#86a2bc", 13);
+  panel(ctx, 520, 11, 102, 22, "#16323a", 11); label(ctx, hiding ? (english ? "HIDING" : "MENYISIPKAN") : (english ? "READING" : "MEMBACA"), 571, 22, "#7fd5c0", 11, SANS, 600, "center");
+  // The picture: 12x8 blocks. The scan runs over the first 24 colour channels (eight pixels).
+  for (const [origin, name] of [[18, english ? "Cover image" : "Gambar asli"], [226, english ? "Stego image" : "Gambar stego"]] as const) {
+    panel(ctx, origin, 60, 196, 150, "#111c2b"); label(ctx, name, origin + 10, 76, "#b9c7d6", 12);
+    for (let cell = 0; cell < 96; cell++) {
+      const cx = cell % 12, cy = Math.floor(cell / 12), sky = cy < 4, shade = 1 - cy * .05 + sceneSeed(cell) * .08;
+      ctx.fillStyle = sky ? `rgb(${Math.round(232 * shade)},${Math.round(150 * shade + cx * 3)},${Math.round(96 * shade + cx * 5)})` : `rgb(${Math.round(40 * shade + cx * 2)},${Math.round(70 * shade)},${Math.round(110 * shade)})`;
+      ctx.fillRect(origin + 10 + cx * 14.6, 88 + cy * 14.6, 14, 14);
+    }
+    if (origin === 226 || !hiding) { const pixel = Math.floor(index / 3); ctx.strokeStyle = "#ffe08a"; ctx.lineWidth = 2; ctx.strokeRect(origin + 9 + (pixel % 12) * 14.6, 87 + Math.floor(pixel / 12) * 14.6, 16, 16); }
+  }
+  panel(ctx, 432, 60, 190, 150, "#111c2b"); label(ctx, english ? "Channel under the scan" : "Kanal yang dipindai", 444, 76, "#b9c7d6", 12);
+  const value = 96 + Math.floor(sceneSeed(index + 7) * 150), bit = SECRET_BITS[index], after = (value & 254) | Number(bit), binary = (n: number) => n.toString(2).padStart(8, "0");
+  label(ctx, `pixel ${Math.floor(index / 3)} · ${"RGB"[index % 3]}`, 444, 102, "#8ea2b8", 12, MONO);
+  label(ctx, binary(value).slice(0, 7), 444, 134, "#cfdbe7", 22, MONO); label(ctx, binary(value)[7], 444 + ctx.measureText(binary(value).slice(0, 7)).width, 134, "#8ea2b8", 22, MONO);
+  label(ctx, binary(after).slice(0, 7), 444, 170, "#cfdbe7", 22, MONO); label(ctx, binary(after)[7], 444 + ctx.measureText(binary(after).slice(0, 7)).width, 170, "#ffe08a", 22, MONO, 700);
+  label(ctx, english ? `value ${value} → ${after}` : `nilai ${value} → ${after}`, 444, 198, "#8ea2b8", 12, MONO);
+  panel(ctx, 18, 222, 604, 96, "#111c2b"); label(ctx, english ? "Message bits" : "Bit pesan", 30, 240, "#b9c7d6", 12);
+  for (let i = 0; i < 24; i++) {
+    const x = 30 + i * 23.6 + Math.floor(i / 8) * 12, reached = i <= index;
+    panel(ctx, x, 252, 20, 26, reached ? "#22485a" : "#18263a", 3); label(ctx, SECRET_BITS[i], x + 10, 265, reached ? "#ffe08a" : "#5f7388", 15, MONO, 600, "center");
+    if (i % 8 === 0) label(ctx, hiding || index >= i + 7 ? SECRET[i / 8] : "?", x + 86, 298, hiding || index >= i + 7 ? "#8fe0b0" : "#5f7388", 16, MONO, 700, "center");
+  }
+  ctx.fillStyle = "#1c303b"; ctx.fillRect(18, 334, 604, 3); ctx.fillStyle = "#7fd5c0"; ctx.fillRect(18, 334, 604 * done, 3);
+  label(ctx, hiding ? (english ? "Each channel changes by at most 1 in 255: the eye cannot see it." : "Tiap kanal berubah paling banyak 1 dari 255: mata tidak melihatnya.") : (english ? "Reading the last bit of each channel returns the message." : "Membaca bit terakhir tiap kanal mengembalikan pesannya."), 18, 360, "#9fb1c4", 13);
+}
+
+const HOPS: [string, number, number][] = [["laptop", 74, 150], ["gateway", 212, 150], ["firewall", 350, 150], ["server", 566, 150]];
+/** A TCP handshake crossing a small sample network, then the route it took. */
+function drawNetwork(ctx: Ctx, time: number, english: boolean) {
+  const local = time % 20;
+  ctx.fillStyle = "#081420"; ctx.fillRect(0, 0, 640, 390);
+  label(ctx, english ? "IFA · Network lab" : "IFA · Lab jaringan", 18, 22, "#e3ecf5", 17, SANS, 600);
+  label(ctx, english ? "TCP handshake and a sample route" : "Handshake TCP dan rute sampel", 18, 44, "#86a2bc", 13);
+  panel(ctx, 18, 60, 604, 180, "#0d1f31");
+  ctx.strokeStyle = "#2a5672"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(HOPS[0][1], 150); ctx.lineTo(HOPS[3][1], 150); ctx.stroke();
+  ctx.setLineDash([4, 5]); ctx.beginPath(); ctx.moveTo(212, 150); ctx.lineTo(212, 212); ctx.lineTo(300, 212); ctx.stroke(); ctx.setLineDash([]);
+  label(ctx, "sensor-1 · sensor-2", 308, 212, "#7f9bb3", 11, MONO);
+  HOPS.forEach(([name, x, y], i) => {
+    panel(ctx, x - 30, y - 20, 60, 40, i === 2 ? "#3a2f4d" : "#16405a", 6);
+    label(ctx, i === 2 ? "▦" : i === 3 ? "▤" : i === 1 ? "◉" : "▭", x, y - 2, "#bfe3f5", 17, SANS, 400, "center"); label(ctx, name, x, y + 34, "#9cc4dc", 12, SANS, 400, "center");
+  });
+  // SYN, SYN-ACK, ACK, then encrypted data: each segment travels the whole path.
+  const LEGS: [number, string, number, string][] = [[1, "SYN", 1, "#7fe0f0"], [4, "SYN-ACK", -1, "#f0c36a"], [7, "ACK", 1, "#7fe0f0"], [10, "TLS data", 1, "#8fe0b0"], [12.4, "TLS data", -1, "#8fe0b0"]];
+  for (const [start, name, way, color] of LEGS) {
+    const progress = (local - start) / 2.4;
+    if (progress <= 0 || progress >= 1) continue;
+    const x = way > 0 ? 74 + 492 * ease(progress) : 566 - 492 * ease(progress);
+    panel(ctx, x - 30, 100, 60, 20, color, 4); label(ctx, name, x, 110, "#07131d", 11, MONO, 700, "center");
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, 150, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  label(ctx, local < 9.4 ? (english ? "Opening the connection…" : "Membuka koneksi…") : (english ? "Connected · data is encrypted" : "Tersambung · data terenkripsi"), 30, 78, local < 9.4 ? "#f0c36a" : "#8fe0b0", 12);
+  panel(ctx, 18, 250, 604, 96, "#0d1f31"); label(ctx, "$ traceroute server", 30, 268, "#8bc3ab", 13, MONO);
+  [["1", "gateway", "192.0.2.1", "1.2 ms"], ["2", "firewall", "192.0.2.254", "2.0 ms"], ["3", "server", "198.51.100.10", "12.6 ms"]].forEach(([hop, name, address, ms], i) => {
+    if (local < 13 + i * 1.2) return;
+    label(ctx, `${hop}  ${name.padEnd(9)} ${address.padEnd(15)} ${ms}`, 30, 290 + i * 18, "#b6c6d6", 13, MONO);
+  });
+  label(ctx, english ? "Documentation addresses · no packet leaves this page" : "Alamat dokumentasi · tidak ada paket yang keluar dari halaman ini", 18, 368, "#6f8ba4", 12);
+}
+
+/** A sample sensor lab: readings wander, and each one is published as an MQTT message. */
+function drawIot(ctx: Ctx, time: number, english: boolean) {
+  ctx.fillStyle = "#0a1512"; ctx.fillRect(0, 0, 640, 390);
+  label(ctx, english ? "IFA · IoT sensor lab" : "IFA · Lab sensor IoT", 18, 22, "#e3f5ec", 17, SANS, 600);
+  panel(ctx, 520, 11, 102, 22, "#163a2c", 11); label(ctx, english ? "SAMPLE DATA" : "DATA SAMPEL", 571, 22, "#7fd5a8", 11, SANS, 600, "center");
+  const SENSORS: [string, string, number, number, number, string][] = [
+    [english ? "Temperature" : "Suhu", "°C", 26, 3, 1, "#f0a36a"], [english ? "Humidity" : "Kelembapan", "%", 58, 12, 0, "#6ac4f0"],
+    [english ? "Light" : "Cahaya", "lux", 310, 140, 0, "#f0dc6a"], [english ? "Air quality" : "Kualitas udara", "ppm", 412, 60, 0, "#8fe0b0"],
+  ];
+  SENSORS.forEach(([name, unit, base, swing, digits, color], i) => {
+    const x = 18 + (i % 2) * 206, y = 46 + Math.floor(i / 2) * 104, reading = base + (wave(time * .35, 50 + i * 9) - .5) * swing;
+    panel(ctx, x, y, 198, 96, "#10201b"); label(ctx, name, x + 12, y + 18, "#8fb3a2", 12);
+    label(ctx, reading.toFixed(digits), x + 12, y + 50, color, 26, SANS, 650); label(ctx, unit, x + 16 + ctx.measureText(reading.toFixed(digits)).width, y + 54, "#8fb3a2", 13);
+    ctx.strokeStyle = color; ctx.lineWidth = 1.6; ctx.beginPath();
+    for (let step = 0; step <= 84; step += 4) { const py = y + 84 - wave(time * .35 - (84 - step) / 30, 50 + i * 9) * 26; if (step) ctx.lineTo(x + 104 + step, py); else ctx.moveTo(x + 104, py); }
+    ctx.stroke();
+  });
+  panel(ctx, 430, 46, 192, 200, "#10201b"); label(ctx, english ? "Devices" : "Perangkat", 442, 64, "#b9d6c7", 13);
+  ["gateway", "sensor-1", "sensor-2", "sensor-3"].forEach((device, i) => {
+    const y = 92 + i * 36, awake = i < 3 || Math.floor(time / 7) % 2 === 0;
+    ctx.fillStyle = awake ? "#6fe0a0" : "#6b7f76"; ctx.beginPath(); ctx.arc(448, y, 4, 0, Math.PI * 2); ctx.fill();
+    label(ctx, device, 462, y, "#d6ece0", 13, MONO); label(ctx, awake ? "online" : (english ? "asleep" : "tidur"), 610, y, awake ? "#8fe0b0" : "#8fa39a", 12, SANS, 400, "right");
+    if (i) { panel(ctx, 462, y + 10, 70, 5, "#1b2f27", 2); panel(ctx, 462, y + 10, 70 * (.9 - i * .17), 5, "#6fe0a0", 2); }
+  });
+  panel(ctx, 18, 256, 604, 92, "#0d1a16"); label(ctx, "$ mqtt sub lab/#", 30, 272, "#8bc3ab", 13, MONO);
+  ctx.save(); ctx.beginPath(); ctx.rect(18, 282, 604, 64); ctx.clip();
+  const scroll = time / 1.6, first = Math.floor(scroll), offset = (scroll - first) * 18;
+  for (let row = 0; row < 5; row++) {
+    const id = first + row, which = id % 4, [name, unit, base, swing, digits] = SENSORS[which];
+    label(ctx, `lab/sensor-${which + 1}/${String(name).toLowerCase().replace(/ /g, "-")}  ${(base + (sceneSeed(id + 3) - .5) * swing).toFixed(digits)} ${unit}`, 30, 294 + row * 18 - offset, "#9fc4b2", 12, MONO);
+  }
+  ctx.restore();
+  label(ctx, english ? "Illustrative readings from a simulated lab" : "Bacaan ilustratif dari lab simulasi", 18, 368, "#6f9483", 12);
+}
+
+const PAINT: Record<ScreenMode, (ctx: Ctx, time: number, english: boolean) => void> = { kali: drawKali, terminal: drawTerminal, stego: drawStego, network: drawNetwork, dashboard: drawDashboard, iot: drawIot, research: drawResearch };
 
 /** Which screen is up when the laptop rotates on its own. */
 export const autoMode = (time: number): ScreenMode => SCREEN_MODES[Math.floor(time / AUTO_HOLD) % SCREEN_MODES.length];

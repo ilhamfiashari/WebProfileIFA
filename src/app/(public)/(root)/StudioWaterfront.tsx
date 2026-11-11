@@ -33,6 +33,16 @@ export function cleanRiverPlate(image: HTMLImageElement) {
     f.putImageData(pixels, 0, 0); p.drawImage(feather, 0, 0);
     source.drawImage(patch, x - margin, y - margin);
   }
+  // The low rail span over the channel (x 627-803) is painted out with the water
+  // just downstream of it; StudioBridge draws the raised span that replaces it.
+  // The source rows end above the bank tower's roof (y 370), so no building is copied into the river.
+  const strip = document.createElement("canvas"); strip.width = 176; strip.height = 19;
+  const s = strip.getContext("2d")!; s.drawImage(image, 627, 355.5, 176, 13.5, 0, 0, 176, 19);
+  const fade = s.createLinearGradient(0, 0, 176, 0); fade.addColorStop(0, "#000"); fade.addColorStop(.95, "#000"); fade.addColorStop(1, "#0000");
+  s.globalCompositeOperation = "destination-in"; s.fillStyle = fade; s.fillRect(0, 0, 176, 19);
+  const soften = s.createLinearGradient(0, 0, 0, 19); soften.addColorStop(0, "#0000"); soften.addColorStop(.08, "#000"); soften.addColorStop(.82, "#000"); soften.addColorStop(1, "#0000");
+  s.fillStyle = soften; s.fillRect(0, 0, 176, 19);
+  source.drawImage(strip, 627, 337.5);
   cleaned.set(image, texture);
   return texture;
 }

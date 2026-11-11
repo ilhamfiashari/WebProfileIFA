@@ -2,6 +2,7 @@
 
 import { layerStyle, sceneSeed, useStudioLayer, type LayerProps } from "./studio-scene-layers";
 import { panoramaEnv } from "./panorama-store";
+import { RAIL_RANGE, railAt } from "./StudioBridge";
 import styles from "./WindowStudio.module.css";
 
 const TRAFFIC_VIEW = { x: 382, y: 290, width: 958, height: 260 };
@@ -27,7 +28,7 @@ const PATHS: Path[] = ROADS.map(road => {
 });
 const PAINT = ["#e9ebee", "#c3c8ce", "#3a3f47", "#20242b", "#8b929b", "#9a2f2a", "#27456b"];
 // The girder bridge has no road traffic in any plate: it carries the railway.
-const TRACK = { from: 629, to: 903, y: (x: number) => 341.4 - (x - 627) * .0085 };
+const TRACK = RAIL_RANGE;
 const CAR = 12.5, COUPLING = 1, CARS = 6, TRAIN_SPEED = 17, TRAIN_CYCLE = 66;
 
 let glows: Record<"head" | "tail" | "cabin", HTMLCanvasElement> | null = null;
@@ -85,29 +86,27 @@ export function StudioTraffic({ phase, scene }: LayerProps) {
     const head = forward ? TRACK.from - 20 + run * TRAIN_SPEED : TRACK.to + 20 - run * TRAIN_SPEED, heading = forward ? 1 : -1;
     const tail = head - heading * (CARS * (CAR + COUPLING));
     if (Math.max(head, tail) > TRACK.from && Math.min(head, tail) < TRACK.to) {
-      ctx.save(); ctx.beginPath(); ctx.rect(TRACK.from, 328, TRACK.to - TRACK.from, 30); ctx.clip();
+      ctx.save(); ctx.beginPath(); ctx.rect(TRACK.from, 308, TRACK.to - TRACK.from, 50); ctx.clip();
       for (let car = 0; car < CARS; car++) {
-        const front = head - heading * car * (CAR + COUPLING), left = Math.min(front, front - heading * CAR), y = TRACK.y(left + CAR / 2);
+        const front = head - heading * car * (CAR + COUPLING), left = Math.min(front, front - heading * CAR), { y, slope } = railAt(left + CAR / 2);
+        // Each car sits on the deck under it and tilts with the gradient of the raised span.
+        ctx.save(); ctx.translate(left + CAR / 2, y); ctx.rotate(slope); ctx.translate(-CAR / 2, 0);
         ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
-        ctx.fillStyle = lamps > .5 ? "#161b26" : "#c5ccd3"; ctx.fillRect(left, y - 4, CAR, 4);
-        ctx.fillStyle = lamps > .5 ? "#2b3444" : "#eef1f3"; ctx.fillRect(left, y - 4, CAR, .7);
+        ctx.fillStyle = lamps > .5 ? "#161b26" : "#c5ccd3"; ctx.fillRect(0, -4, CAR, 4);
+        ctx.fillStyle = lamps > .5 ? "#2b3444" : "#eef1f3"; ctx.fillRect(0, -4, CAR, .7);
         // Six windows a car; a few seats are dark, so the strip is not one solid bar.
         for (let pane = 0; pane < 6; pane++) {
           const bright = sceneSeed(car * 17 + pane * 5 + 2);
           ctx.fillStyle = lamps > .5 ? "#ffdcae" : "#2f3d4b"; ctx.globalAlpha = lamps > .5 ? (bright > .82 ? .25 : .65 + bright * .3) : .8;
-          ctx.fillRect(left + 1 + pane * 1.8, y - 2.9, 1.25, 1.15);
+          ctx.fillRect(1 + pane * 1.8, -2.9, 1.25, 1.15);
         }
-        if (lamps > 0) {
-          ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = lamps * .3;
-          ctx.drawImage(sprites.cabin, left - 2, y - 6.8, CAR + 4, 9);
-          // The lit cars brush the river under the bridge with a faint moving glow.
-          ctx.globalAlpha = lamps * .13; ctx.drawImage(sprites.cabin, left - 3, y + 3, CAR + 6, 13);
-        }
+        if (lamps > 0) { ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = lamps * .3; ctx.drawImage(sprites.cabin, -2, -6.8, CAR + 4, 9); }
+        ctx.restore();
       }
       if (lamps > 0) {
         ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = lamps;
-        ctx.drawImage(sprites.head, head - 4.5, TRACK.y(head) - 6.4, 9, 9);
-        ctx.globalAlpha = lamps * .8; ctx.drawImage(sprites.tail, tail - 2.5, TRACK.y(tail) - 4.6, 5, 5);
+        ctx.drawImage(sprites.head, head - 4.5, railAt(head).y - 6.4, 9, 9);
+        ctx.globalAlpha = lamps * .8; ctx.drawImage(sprites.tail, tail - 2.5, railAt(tail).y - 4.6, 5, 5);
       }
       ctx.restore();
     }
