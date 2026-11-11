@@ -4,10 +4,9 @@ import { type PointerEvent as ReactPointerEvent, useRef, useState } from "react"
 import { layerStyle, phasePlate, useStudioLayer, useStudioPlates, type LayerProps, type PlateName, type PlateSet } from "./studio-scene-layers";
 import styles from "./WindowStudio.module.css";
 
-const KEYS_VIEW = { x: 785, y: 705, width: 615, height: 133 };
 const MOUSE_VIEW = { x: 1380, y: 730, width: 292, height: 163 };
 const STEAM_VIEW = { x: 790, y: 450, width: 135, height: 164 };
-let keyboardShape: Path2D | null = null, mouseShape: Path2D | null = null, mouseShadow: HTMLCanvasElement | null = null;
+let mouseShape: Path2D | null = null, mouseShadow: HTMLCanvasElement | null = null;
 
 /** The soft contact shadow is blurred once into a sprite, never per frame. */
 function mouseShadowSprite() {
@@ -46,23 +45,6 @@ function emptyMouseMat(image: HTMLImageElement) {
   }
   ctx.putImageData(original, 0, 0);
   return patch;
-}
-
-export function StudioKeyboard({ phase, mode, locale, onChange }: Pick<LayerProps, "phase"> & { mode: string; locale: "id" | "en"; onChange: () => void }) {
-  const plates = useRef<PlateSet | null>(null);
-  // The keyboard is cut from the plate once per phase. Its RGB colour cycle is
-  // a CSS filter animation on that canvas, so it runs on the compositor.
-  const { canvasRef, redraw } = useStudioLayer(KEYS_VIEW, ctx => {
-    const image = plates.current?.[phasePlate(phase)]; if (!image) return;
-    // Keep the photographed switches and perspective, without additive circles
-    // or an artificial light stripe floating above the physical keyboard.
-    ctx.clip(keyboardShape ??= new Path2D("M869 709 L1372 747 L1395 825 L786 790 Z"));
-    ctx.drawImage(image, 0, 0, 1672, 941);
-  }, phase, { animated: false });
-  useStudioPlates(value => { plates.current = value; redraw.current?.(); });
-  return <><span className={styles.deskObject} style={layerStyle(KEYS_VIEW)} aria-hidden="true"><canvas ref={canvasRef} className={styles.keyboardRgb} data-scene-object="keyboard" data-rgb-mode={mode} /></span>
-    <button type="button" className={styles.keyboardHitbox} style={layerStyle(KEYS_VIEW)} data-studio-keyboard onClick={onChange} aria-label={locale === "en" ? `Keyboard RGB: ${mode}. Click to change color` : `RGB keyboard: ${mode}. Klik untuk mengganti warna`} title={locale === "en" ? "Click to change RGB lighting" : "Klik untuk mengganti lampu RGB"} />
-  </>;
 }
 
 export function StudioCoffeeSteam({ phase }: Pick<LayerProps, "phase">) {

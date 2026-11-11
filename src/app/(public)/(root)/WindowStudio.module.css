@@ -13,12 +13,7 @@
 .mugObject { position: absolute; z-index: 4; pointer-events: none; }
 .deskObject { position: absolute; z-index: 0; pointer-events: none; }
 .coffeeSteam { position: absolute; z-index: 5; pointer-events: none; filter: blur(.16cqw); }
-.keyboardRgb { display: block; width: 100%; height: 100%; filter: hue-rotate(0deg) saturate(1.15); }
-.keyboardRgb[data-rgb-mode="wave"] { animation: rgbWave 3.93s cubic-bezier(.37, 0, .63, 1) -1.96s infinite alternate; }
-.keyboardRgb[data-rgb-mode="spectrum"] { animation: rgbCycle 11.25s linear infinite; }
-.keyboardRgb[data-rgb-mode="amber"] { filter: hue-rotate(157deg) saturate(1.15); }
-.keyboardRgb[data-rgb-mode="cyan"] { filter: hue-rotate(295deg) saturate(1.15); }
-.keyboardRgb[data-rgb-mode="off"] { filter: grayscale(1) brightness(.55); }
+.keyboardRgb { display: block; width: 100%; height: 100%; }
 .facadeVideo { left: 0; top: 0; width: 128px; height: 640px; overflow: hidden; transform-origin: 0 0; background: #082436; }
 .facadeVideo video { position: absolute; left: 0; top: 55px; width: 128px; height: 461px; object-fit: cover; }
 .facadeOverlay { position: absolute; inset: 0; color: #bbf6f9; text-align: center; }
@@ -57,16 +52,16 @@
 .studio[data-phase="night"] .robot { filter: brightness(.72) saturate(.85); }
 .robot span { position: absolute; inset: 0; background: url('/images/home/panorama-robot.webp') center / contain no-repeat; pointer-events: none; }
 .robotBody { clip-path: polygon(0 48%, 29% 48%, 29% 34%, 40% 32%, 80% 32%, 100% 45%, 100% 100%, 0 100%); }
-.robotHead { clip-path: polygon(28% 0, 82% 0, 82% 32%, 37% 32%, 27% 25%); transform-origin: 51% 31%; animation: headLook 9s ease-in-out infinite; }
-.robotArm { clip-path: polygon(0 12%, 29% 12%, 34% 36%, 38% 44%, 28% 50%, 0 48%); transform-origin: 28% 37%; }
-.studio[data-robot="wave"] .robotArm { animation: robotWave .95s ease-in-out infinite alternate; }
-.studio[data-robot="wave"] .robotHead { transform: rotate(-7deg); animation: none; }
-.studio[data-robot="idle"] .robot { animation: robotBreathe 5s ease-in-out infinite; }
-.studio[data-robot="auto"] .robot { animation: robotAutonomous 12s ease-in-out infinite; }
-.studio[data-robot="auto"] .robotArm { animation: robotGreet 10s ease-in-out infinite; }
-.studio[data-robot="off"] .robot * { animation: none; }
-.robot[data-tracking="true"] .robotHead { animation: none; transform: perspective(160px) translateX(var(--robot-shift, 0cqw)) rotateX(var(--robot-pitch, 0deg)) rotateY(var(--robot-yaw, 0deg)) rotateZ(var(--robot-roll, 0deg)); }
-.studio[data-robot="off"] .robotHead { transform: none; }
+.robotHead { clip-path: polygon(28% 0, 82% 0, 82% 32%, 37% 32%, 27% 25%); transform-origin: 51% 31%; }
+/* Drawn eyes sit over the photographed ones, so they can blink and look around. The dark pupil is off-centre, which leaves the cut-out's crescent of light. */
+.robotSocket { position: absolute; width: 9.6%; aspect-ratio: 1; border-radius: 50%; background: #06080b; transform: translate(-50%, -50%); pointer-events: none; }
+.robotSocket[data-eye="left"] { left: 47.6%; top: 16.3%; }
+.robotSocket[data-eye="right"] { left: 64.7%; top: 19.2%; width: 8.9%; }
+.robotEye { position: absolute; inset: 5%; overflow: hidden; border-radius: 50%; background: radial-gradient(circle at 40% 60%, #86ecfc, #3ccbe9 58%, #1e9cc2); box-shadow: 0 0 var(--eye-glow, .28cqw) #45dcf5b8; } /* taste-skill-ignore: the robot's emissive eyes. */
+.robotPupil { position: absolute; left: 30%; top: 10%; width: 64%; height: 64%; border-radius: 50%; background: #06080b; }
+.robotPupil::after { position: absolute; left: 20%; top: 26%; width: 22%; height: 22%; border-radius: 50%; background: #f2fdff; content: ""; }
+.studio[data-phase="night"] { --eye-glow: .55cqw; }
+.robotArm { clip-path: polygon(0 12%, 29% 12%, 34% 36%, 38% 44%, 28% 50%, 0 48%); transform-origin: 35.8% 38.3%; } /* pivot: the shoulder joint */
 .robot .robotSpeech { position: absolute; inset: auto auto 102% 50%; width: max-content; max-width: 180px; height: auto; padding: 7px 10px; border-radius: 5px; background: #102332; color: #e4f4f8; font-size: 12px; font-weight: 500; line-height: 1.3; transform: translateX(-50%); }
 .robotShadow { position: absolute; z-index: 3; top: 69.4%; left: 44.9%; width: 4.5%; height: 1.2%; border-radius: 50%; background: #1a0e0c66; filter: blur(3px); }
 /* The display is one 640x390 canvas projected onto the photographed panel's four corners. */
@@ -97,6 +92,20 @@
 .demoPrompt input { flex: 1; min-width: 0; min-height: 34px; border: 0; border-bottom: 1px solid #2a3f4c; padding: 4px 2px; background: transparent; color: #e6edf3; font: inherit; }
 .demoNote { margin: 10px 0 0; color: #8fa6b3; font-family: system-ui, sans-serif; font-size: 12px; line-height: 1.5; }
 @keyframes backdropIn { from { opacity: 0; } }
+/* Small settings card that opens beside the object it controls. */
+.objectPanel { position: absolute; z-index: 7; display: flex; flex-direction: column; gap: 10px; width: clamp(214px, 17cqw, 264px); box-sizing: border-box; padding: 12px; border-radius: 8px; color: #e6eef3; background: #0f1b25f5; font-size: 12px; line-height: 1.4; transform: translate(-50%, calc(-100% - 10px)); box-shadow: 0 12px 40px #0007; } /* taste-skill-ignore: floating control card over the photograph. */
+.objectPanel:focus { outline: none; }
+.objectPanel strong { font-size: 13px; font-weight: 600; }
+.panelChoices { display: flex; flex-wrap: wrap; gap: 5px; }
+.panelChoices button { min-height: 30px; border: 0; padding: 6px 9px; border-radius: 4px; color: inherit; background: #1c2c38; font-size: 11px; font-weight: 550; }
+.panelChoices button[aria-pressed="true"] { background: #2f6f86; color: #fff; }
+.panelSwatches { display: flex; align-items: center; gap: 7px; }
+.panelSwatches button { width: 24px; height: 24px; padding: 0; border: 2px solid transparent; border-radius: 50%; }
+.panelSwatches button[aria-pressed="true"] { border-color: #fff; }
+.panelSwatches input { width: 30px; height: 26px; padding: 0; border: 0; background: none; }
+.objectPanel label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.objectPanel output { margin-left: auto; font-variant-numeric: tabular-nums; }
+.objectPanel input[type="range"] { width: 100%; accent-color: #4fb6d2; }
 .clock { position: absolute; z-index: 3; left: 79.65%; top: 64.6%; width: 7.75%; height: 5.7%; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0; border: 0; color: #f9ddaf; background: #0d1114; border-radius: 9%; transform: rotate(2deg); font-variant-numeric: tabular-nums; }
 .clock time { display: block; width: 100%; text-align: center; font-size: 1.55cqw; font-weight: 600; line-height: 1.05; letter-spacing: -.06em; }
 .clock small { display: block; max-width: 92%; overflow: hidden; text-overflow: ellipsis; margin-top: .35cqw; color: #b8ad96; font-size: .55cqw; line-height: 1; white-space: nowrap; text-align: center; }
@@ -126,13 +135,6 @@
 .fields input:disabled { opacity: .4; }
 .settingsNote { margin: 24px 0; font-size: 12px; line-height: 1.65; color: hsl(var(--muted-foreground)); }
 .done { display: flex; width: 100%; align-items: center; justify-content: space-between; min-height: 44px; padding: 12px 16px; border: 0; border-radius: 5px; color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); font-size: 14px; font-weight: 600; }
-@keyframes robotBreathe { 50% { transform: translateY(-.25cqw) rotate(.7deg); } }
-@keyframes robotAutonomous { 20% { transform: translateX(-.14cqw) rotate(-1.1deg); } 55% { transform: translateY(-.22cqw) rotate(.7deg); } 80% { transform: translateX(.13cqw) rotate(1deg); } }
-@keyframes robotGreet { 0%, 48%, 100% { transform: rotate(0deg); } 57%, 75% { transform: rotate(-16deg); } 66%, 84% { transform: rotate(19deg); } }
-@keyframes headLook { 20%, 40% { transform: rotate(-5deg); } 65%, 85% { transform: rotate(5deg); } }
-@keyframes robotWave { from { transform: rotate(-14deg); } to { transform: rotate(22deg); } }
-@keyframes rgbWave { from { filter: hue-rotate(-46deg) saturate(1.15); } to { filter: hue-rotate(46deg) saturate(1.15); } }
-@keyframes rgbCycle { from { filter: hue-rotate(0deg) saturate(1.15); } to { filter: hue-rotate(360deg) saturate(1.15); } }
 .studio[data-running="false"] *, .studio[data-running="false"] *::before, .studio[data-running="false"] *::after { animation-play-state: paused !important; }
 @media (max-width: 999px) {
   .intro { width: 37%; padding: 3%; }
@@ -146,6 +148,7 @@
 @media (max-width: 600px) {
   .sceneTools.inlineTools { justify-content: center; padding: 10px 12px; }
   .sceneTools.inlineTools > span { display: flex; width: 100%; justify-content: center; box-sizing: border-box; }
+  .objectPanel { left: 50% !important; top: 100% !important; transform: translate(-50%, 8px); }
   .laptopViewerContent { aspect-ratio: auto; height: min(62dvh, 460px); }
   .viewerScreen { object-fit: contain; }
   .demoTerminal { font-size: 13px; padding: 12px; }
