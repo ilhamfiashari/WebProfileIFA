@@ -9,11 +9,11 @@ import { ATMOSPHERE_GLSL } from "./atmosphere-shaders";
 // The whole fleet is merged per material (7 draw calls): every vertex carries
 // its ship index, and the vertex shader places it from a per-ship pose uniform.
 
-export const SHIP_COUNT = 10;
+export const SHIP_COUNT = 20;
 // Ships cycle through a stretch of canal shorter than the city loop, so most of
 // the fleet stays within sight. They recycle behind the camera (where their
 // wake is out of view) and re-enter far ahead, already deep in the haze.
-const SHIP_LOOP = 7000;
+const SHIP_LOOP = 9000;
 // The canal is a 510 m river-scale waterway seen from ~450 m up, so vessels are
 // built at real proportions and scaled as a fleet. Speeds follow Froude scaling
 // (√scale) so the wave pattern stays geometrically true to the larger hulls.
@@ -362,23 +362,169 @@ const shipTypes = {
     for (const side of [-1, 1]) b.box("neonAmber", 0.1, 0.16, L * 0.32, side * (b.beamAt(L * 0.1) + 0.02), F - 0.15, L * 0.1);
     navigationLights(b, F + 2.6, L * 0.1, F + 0.6, -L * 0.25, B * 0.4);
   },
+  // A cruise liner: five stepped passenger decks, a pool deck, lifeboats along both sides.
+  cruise(b: ShipBuilder) {
+    const { length: L, beam: B } = b.spec;
+    b.hull("hullWhite", "teak");
+    const F = b.deckAt(0), top = F + 15;
+    for (let deck = 0; deck < 5; deck++) {
+      const run = L * (0.74 - deck * 0.05), y = F + deck * 3;
+      b.box("superWhite", B * (0.92 - deck * 0.03), 3, run, 0, y + 1.5, L * 0.03);
+      b.box("windows", B * (0.925 - deck * 0.03), 1.3, run - 2, 0, y + 1.7, L * 0.03);
+    }
+    b.cabin("superWhite", B * 0.6, 2.6, 9, 0, top + 1.3, -L * 0.3);
+    b.cabin("windowsCool", B * 0.61, 1.1, 9.1, 0, top + 1.6, -L * 0.3);
+    b.box("neonCyan", B * 0.4, 0.2, L * 0.16, 0, top + 0.15, L * 0.05);
+    b.box("funnel", B * 0.3, 6, 8, 0, top + 3, L * 0.22);
+    b.box("hullNavy", B * 0.31, 1.2, 8.1, 0, top + 5.6, L * 0.22);
+    for (const side of [-1, 1]) {
+      for (let k = 0; k < 5; k++) b.add("lifeboat", new THREE.SphereGeometry(1, 10, 6).scale(0.9, 0.7, 2.8), side * B * 0.47, F + 3.4, -L * 0.2 + k * L * 0.1);
+      b.box("neonMagenta", 0.2, 0.2, L * 0.6, side * B * 0.46, top + 0.2, L * 0.03);
+    }
+    b.box("steel", 0.3, 5, 0.3, 0, top + 5.2, -L * 0.3);
+    navigationLights(b, top + 8, -L * 0.3, top + 1.6, -L * 0.3, B * 0.31);
+  },
+  // A gas carrier: four spherical tanks stand proud of the deck.
+  lng(b: ShipBuilder) {
+    const { length: L, beam: B } = b.spec;
+    b.hull("hullRed", "deckGreen");
+    accommodation(b, "hullRed", 4, L / 2 - 12, 10);
+    foremast(b, 8);
+    const F = b.deckAt(0);
+    for (let tank = 0; tank < 4; tank++) {
+      const zc = -L * 0.34 + tank * L * 0.19;
+      b.add("superWhite", new THREE.SphereGeometry(B * 0.42, 18, 12), 0, F + B * 0.12, zc);
+      b.box("superGrey", B * 0.9, 1, L * 0.02, 0, F + 0.5, zc + L * 0.095);
+    }
+    b.box("steel", 0.9, 0.5, L * 0.72, 0, F + B * 0.56, -L * 0.06);
+  },
+  // A car carrier: a tall slab of a hull with almost no open deck.
+  roro(b: ShipBuilder) {
+    const { length: L, beam: B } = b.spec;
+    b.hull("hullNavy", "deck");
+    const F = b.deckAt(0);
+    b.box("superWhite", B * 0.97, 13, L * 0.86, 0, F + 6.5, L * 0.02);
+    b.box("hullNavy", B * 0.975, 2.2, L * 0.862, 0, F + 1.1, L * 0.02);
+    b.box("windowsCool", B * 0.98, 0.9, L * 0.3, 0, F + 12, -L * 0.24);
+    b.cabin("superWhite", B * 0.9, 2.8, 7, 0, F + 14.4, -L * 0.36);
+    b.cabin("windowsCool", B * 0.91, 1.1, 7.1, 0, F + 14.7, -L * 0.36);
+    b.box("funnel", B * 0.2, 5, 5, 0, F + 15.5, L * 0.3);
+    b.box("steel", B * 0.5, 9, 0.6, 0, F + 5, L * 0.455, -0.2);
+    b.box("neonAmber", B * 0.6, 0.3, 0.3, 0, F + 13.2, L * 0.45);
+    navigationLights(b, F + 18.6, -L * 0.36, F + 14.6, -L * 0.36, B * 0.46);
+  },
+  // A research vessel: working deck and crane aft, helipad, radar dome.
+  research(b: ShipBuilder) {
+    const { length: L, beam: B } = b.spec;
+    b.hull("hullWhite", "deck");
+    const F = b.deckAt(0);
+    b.box("superWhite", B * 0.8, 5.6, L * 0.34, 0, F + 2.8, -L * 0.12);
+    b.box("windows", B * 0.81, 1.1, L * 0.33, 0, F + 1.7, -L * 0.12);
+    b.box("windows", B * 0.81, 1.1, L * 0.33, 0, F + 4.4, -L * 0.12);
+    b.cabin("superWhite", B * 0.66, 2.4, L * 0.16, 0, F + 6.8, -L * 0.18);
+    b.cabin("windowsCool", B * 0.67, 1, L * 0.161, 0, F + 7.1, -L * 0.18);
+    b.add("superWhite", new THREE.SphereGeometry(1.7, 12, 10), 0, F + 10.4, -L * 0.12);
+    b.box("steel", 0.3, 2.4, 0.3, 0, F + 8.9, -L * 0.12);
+    // Helipad with a lit rim, and a stern crane over the working deck.
+    b.box("deckGreen", B * 0.78, 0.3, L * 0.2, 0, F + 3.4, L * 0.16);
+    for (const [w, d, x, z] of [[B * 0.78, 0.25, 0, L * 0.06], [B * 0.78, 0.25, 0, L * 0.26], [0.25, L * 0.2, B * 0.39, L * 0.16], [0.25, L * 0.2, -B * 0.39, L * 0.16]]) b.box("neonAmber", w, 0.2, d, x, F + 3.62, z);
+    b.box("steel", 0.5, 3.2, 0.5, B * 0.3, F + 1.6, L * 0.07);
+    b.box("steel", 0.5, 3.2, 0.5, -B * 0.3, F + 1.6, L * 0.07);
+    b.box("crane", 1.4, 7, 1.4, B * 0.28, F + 3.5, L * 0.4);
+    b.box("crane", 0.7, 0.7, 11, B * 0.28, F + 7.6, L * 0.4 - 4.5, -0.45);
+    navigationLights(b, F + 12.6, -L * 0.12, F + 7, -L * 0.18, B * 0.34);
+  },
+  // A fast water bus: a long glazed cabin and running light strips.
+  hydrofoil(b: ShipBuilder) {
+    const { length: L, beam: B } = b.spec;
+    b.hull("hullGrey", "deck");
+    const F = b.deckAt(0);
+    b.cabin("superWhite", B * 0.82, 2.2, L * 0.62, 0, F + 1.1, L * 0.04);
+    b.cabin("glass", B * 0.84, 1.1, L * 0.56, 0, F + 1.5, L * 0.03);
+    b.box("superGrey", B * 0.5, 0.3, L * 0.3, 0, F + 2.4, L * 0.12);
+    for (const side of [-1, 1]) b.box("neonCyan", 0.14, 0.24, L * 0.6, side * (b.beamAt(L * 0.05) + 0.02), F * 0.6, L * 0.05);
+    navigationLights(b, F + 3.6, L * 0.05, F + 2.2, -L * 0.2, B * 0.42);
+  },
+  // A party catamaran: an open lounge under a wide lit canopy.
+  catamaran(b: ShipBuilder) {
+    const { length: L, beam: B } = b.spec;
+    b.hull("hullWhite", "teak");
+    const F = b.deckAt(0);
+    b.cabin("glass", B * 0.7, 2.2, L * 0.3, 0, F + 1.1, -L * 0.12);
+    b.box("superWhite", B * 0.94, 0.3, L * 0.6, 0, F + 3.2, L * 0.06);
+    for (const side of [-1, 1]) {
+      for (const z of [-L * 0.2, L * 0.34]) b.box("steel", 0.25, 3, 0.25, side * B * 0.42, F + 1.6, z);
+      b.box("neonMagenta", 0.16, 0.2, L * 0.6, side * B * 0.47, F + 3.2, L * 0.06);
+    }
+    b.box("neonCyan", B * 0.94, 0.2, 0.16, 0, F + 3.2, L * 0.36);
+    navigationLights(b, F + 4.4, -L * 0.1, F + 2.4, -L * 0.12, B * 0.42);
+  },
+  // A floating market boat hung with neon signs.
+  junk(b: ShipBuilder) {
+    const { length: L, beam: B } = b.spec;
+    b.hull("hullBlack", "teak");
+    const F = b.deckAt(0);
+    b.box("deckRed", B * 0.78, 2.6, L * 0.5, 0, F + 1.3, L * 0.08);
+    b.box("windows", B * 0.79, 1, L * 0.46, 0, F + 1.5, L * 0.08);
+    b.box("superGrey", B * 0.9, 0.3, L * 0.56, 0, F + 2.75, L * 0.08);
+    b.box("neonAmber", B * 0.5, 1.1, 0.2, 0, F + 3.6, -L * 0.18);
+    b.box("neonMagenta", 0.2, 1.4, L * 0.22, B * 0.46, F + 3.7, L * 0.1);
+    b.box("neonCyan", 0.2, 1, L * 0.16, -B * 0.46, F + 3.5, L * 0.02);
+    for (let lantern = 0; lantern < 5; lantern++) b.light("navRed", (lantern - 2) * B * 0.18, F + 3.1, -L * 0.3, 0.9);
+    navigationLights(b, F + 4.8, L * 0.08, F + 2.4, -L * 0.1, B * 0.42);
+  },
+  // A fishing boat: wheelhouse aft, mast and boom, a heap of nets on deck.
+  fishing(b: ShipBuilder) {
+    const { length: L, beam: B } = b.spec;
+    b.hull("hullGreen", "deck");
+    const F = b.deckAt(0);
+    b.cabin("superWhite", B * 0.62, 2.4, L * 0.24, 0, F + 1.2, L * 0.24);
+    b.cabin("windowsCool", B * 0.63, 0.9, L * 0.241, 0, F + 1.6, L * 0.24);
+    b.box("steel", 0.25, 6, 0.25, 0, F + 3, -L * 0.02);
+    b.box("crane", 0.3, 0.3, L * 0.34, 0, F + 4.6, -L * 0.16, 0.35);
+    b.add("sand", new THREE.SphereGeometry(1, 10, 6).scale(B * 0.3, 0.8, L * 0.12), 0, F + 0.5, -L * 0.2);
+    b.box("neonAmber", B * 0.3, 0.2, 0.2, 0, F + 2.5, L * 0.12);
+    navigationLights(b, F + 6.3, -L * 0.02, F + 2.2, L * 0.2, B * 0.34);
+  },
+  // A speedboat: little more than a windscreen and a light strip.
+  speedboat(b: ShipBuilder) {
+    const { length: L, beam: B } = b.spec;
+    b.hull("hullWhite", "teak");
+    const F = b.deckAt(0);
+    b.cabin("glass", B * 0.72, 0.9, L * 0.26, 0, F + 0.45, -L * 0.04);
+    for (const side of [-1, 1]) b.box("neonMagenta", 0.1, 0.16, L * 0.4, side * (b.beamAt(L * 0.1) + 0.02), F - 0.12, L * 0.1);
+    navigationLights(b, F + 1.5, L * 0.1, F + 0.5, -L * 0.2, B * 0.4);
+  },
 };
 
 type ShipType = keyof typeof shipTypes;
 type Vessel = { type: ShipType; hull: HullSpec; lane: number; direction: 1 | -1; speed: number };
 
-// Inbound traffic keeps to the port bank (-x), outbound to starboard (+x).
+// Inbound traffic keeps to the port bank (-x), outbound to starboard (+x). Lanes
+// are laid out from each bank to mid-canal by scaled beam, leaving the bridge
+// piers at x = ±185 clear. Small craft of the same speed share a lane.
+const hull = (length: number, beam: number, freeboard: number, draft: number, bowPower: number, sheer: number, bowClose = 1): HullSpec => ({ length, beam, freeboard, draft, bowPower, bowClose, sheer });
 const FLEET: Vessel[] = [
-  { type: "tug", lane: -232, direction: -1, speed: 7, hull: { length: 30, beam: 10, freeboard: 2.6, draft: 3.4, bowPower: 1.3, bowClose: 1, sheer: 1.6 } },
-  { type: "container", lane: -190, direction: -1, speed: 8.5, hull: { length: 140, beam: 22, freeboard: 6.5, draft: 7, bowPower: 2.2, bowClose: 1, sheer: 2.6 } },
-  { type: "ferry", lane: -142, direction: -1, speed: 12, hull: { length: 62, beam: 14, freeboard: 3.2, draft: 2.4, bowPower: 1.6, bowClose: 1, sheer: 1.2 } },
-  { type: "patrol", lane: -108, direction: -1, speed: 20, hull: { length: 38, beam: 7.5, freeboard: 2.4, draft: 1.8, bowPower: 1.4, bowClose: 1, sheer: 1.4 } },
-  { type: "barge", lane: -68, direction: -1, speed: 5, hull: { length: 96, beam: 17, freeboard: 2.4, draft: 3.6, bowPower: 3, bowClose: 0.38, sheer: 0.6 } },
-  { type: "taxi", lane: 30, direction: 1, speed: 17, hull: { length: 16, beam: 4.4, freeboard: 1.4, draft: 0.9, bowPower: 1.2, bowClose: 1, sheer: 0.8 } },
-  { type: "yacht", lane: 66, direction: 1, speed: 15, hull: { length: 46, beam: 9, freeboard: 3, draft: 2, bowPower: 1.5, bowClose: 1, sheer: 1.6 } },
-  { type: "ferry", lane: 108, direction: 1, speed: 11, hull: { length: 56, beam: 13, freeboard: 3.1, draft: 2.3, bowPower: 1.6, bowClose: 1, sheer: 1.2 } },
-  { type: "tanker", lane: 158, direction: 1, speed: 7.5, hull: { length: 118, beam: 19, freeboard: 5.5, draft: 7, bowPower: 2, bowClose: 1, sheer: 2.2 } },
-  { type: "coaster", lane: 212, direction: 1, speed: 9, hull: { length: 82, beam: 14, freeboard: 4.2, draft: 4.5, bowPower: 1.9, bowClose: 1, sheer: 2 } },
+  { type: "junk", lane: -241, direction: -1, speed: 5, hull: hull(24, 8, 1.8, 1.6, 1.4, 1.2) },
+  { type: "fishing", lane: -241, direction: -1, speed: 5, hull: hull(20, 6, 1.7, 1.8, 1.5, 1.5) },
+  { type: "tug", lane: -221, direction: -1, speed: 7, hull: hull(30, 10, 2.6, 3.4, 1.3, 1.6) },
+  { type: "speedboat", lane: -200, direction: -1, speed: 24, hull: hull(9, 2.8, 0.9, 0.5, 1.2, 0.5) },
+  { type: "hydrofoil", lane: -200, direction: -1, speed: 24, hull: hull(28, 6, 1.6, 1, 1.5, 0.9) },
+  { type: "container", lane: -158, direction: -1, speed: 8.5, hull: hull(140, 22, 6.5, 7, 2.2, 2.6) },
+  { type: "ferry", lane: -122.5, direction: -1, speed: 12, hull: hull(62, 14, 3.2, 2.4, 1.6, 1.2) },
+  { type: "roro", lane: -91.5, direction: -1, speed: 9, hull: hull(120, 17, 6, 6, 3, 1, 0.6) },
+  { type: "barge", lane: -57.8, direction: -1, speed: 5, hull: hull(96, 17, 2.4, 3.6, 3, 0.6, 0.38) },
+  { type: "patrol", lane: -32.5, direction: -1, speed: 20, hull: hull(38, 7.5, 2.4, 1.8, 1.4, 1.4) },
+  { type: "taxi", lane: 29.2, direction: 1, speed: 17, hull: hull(16, 4.4, 1.4, 0.9, 1.2, 0.8) },
+  { type: "speedboat", lane: 29.2, direction: 1, speed: 17, hull: hull(10, 3, 0.9, 0.5, 1.2, 0.5) },
+  { type: "yacht", lane: 46.3, direction: 1, speed: 15, hull: hull(46, 9, 3, 2, 1.5, 1.6) },
+  { type: "catamaran", lane: 46.3, direction: 1, speed: 15, hull: hull(34, 11, 1.8, 1.2, 1.3, 0.8) },
+  { type: "research", lane: 70.2, direction: 1, speed: 10, hull: hull(60, 12, 3.4, 3.6, 1.7, 1.8) },
+  { type: "ferry", lane: 95.9, direction: 1, speed: 11, hull: hull(56, 13, 3.1, 2.3, 1.6, 1.2) },
+  { type: "lng", lane: 127, direction: 1, speed: 7, hull: hull(112, 18, 5.2, 6.5, 2, 2) },
+  { type: "tanker", lane: 163.5, direction: 1, speed: 7.5, hull: hull(118, 19, 5.5, 7, 2, 2.2) },
+  { type: "coaster", lane: 203, direction: 1, speed: 9, hull: hull(82, 14, 4.2, 4.5, 1.9, 2) },
+  { type: "cruise", lane: 234.5, direction: 1, speed: 10, hull: hull(150, 17, 6, 6, 2.1, 2.4) },
 ];
 
 function stripedTexture(stripes: number, light: string, dark: string) {
@@ -607,17 +753,23 @@ export function createCanalShips() {
   const parts = new Map<Group, THREE.BufferGeometry[]>();
   const hullUniform = FLEET.map(vessel => new THREE.Vector4(
     vessel.hull.length * SHIP_SCALE, vessel.hull.beam * SHIP_SCALE, vessel.hull.bowClose, vessel.hull.bowPower));
+  const lanesTaken = new Map<number, number>();
   const vessels = FLEET.map((vessel, i) => {
     const builder = new ShipBuilder(vessel.hull);
     shipTypes[vessel.type](builder);
-    builder.outfitting(vessel.type === "tug" || vessel.type === "barge");
+    builder.outfitting(vessel.type === "tug" || vessel.type === "barge" || vessel.type === "fishing" || vessel.type === "junk");
     builder.build().forEach((geometry, key) => {
       const look = LOOKS[key];
       const list = parts.get(look.group) ?? [];
       list.push(tagged(geometry, look, i));
       parts.set(look.group, list);
     });
-    return { ...vessel, offset: rand(i * 17 + 3), index: i };
+    // Every ship has its own voyage length, so arrivals never fall into a rhythm. Two ships
+    // sharing a lane share its length and sail half a voyage apart, so they never meet.
+    const shared = lanesTaken.get(vessel.lane) ?? 0;
+    lanesTaken.set(vessel.lane, shared + 1);
+    const loop = SHIP_LOOP * (1 + rand(Math.abs(vessel.lane) * 0.37 + 11) * 0.7);
+    return { ...vessel, loop, offset: (rand(Math.abs(vessel.lane) * 1.91 + 5) + shared * 0.5) % 1, index: i };
   });
   const group = new THREE.Group();
   group.name = "canal-fleet";
@@ -645,8 +797,14 @@ export function createCanalShips() {
       const vessel = vessels[i];
       const { hull, direction } = vessel;
       const speed = vessel.speed * FROUDE;
-      const run = ((i + vessel.offset * 0.6) / SHIP_COUNT) * SHIP_LOOP - travel + elapsed * speed * direction;
-      const z = -(((run % SHIP_LOOP) + SHIP_LOOP) % SHIP_LOOP) + WRAP_OFFSET;
+      const run = vessel.offset * vessel.loop - travel + elapsed * speed * direction, voyage = Math.floor(run / vessel.loop);
+      const z = -(run - voyage * vessel.loop) + WRAP_OFFSET;
+      // Each pass is a new voyage, and about one in four never comes, so ships arrive at irregular times.
+      // A skipped voyage is decided at the wrap, behind the camera or deep in the haze, never in view.
+      if (rand(i * 13.7 + voyage * 3.1) < 0.26) {
+        fleet.shipPose.value[i].set(vessel.lane, 0, -80000, direction > 0 ? 1 : -1);
+        continue;
+      }
       // Gentle heave, roll and pitch; small hulls move more than large ones.
       const scale = Math.min(1.6, 30 / hull.length);
       fleet.shipPose.value[i].set(vessel.lane, Math.sin(elapsed * 0.9 + i * 1.7) * 0.12 * scale, z, direction > 0 ? 1 : -1);
