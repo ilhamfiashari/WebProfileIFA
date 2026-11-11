@@ -8,7 +8,7 @@ import { solarProgress, type SolarPhase } from "@/lib/solar-phase";
 import type { WeatherScene } from "@/lib/local-weather";
 import type { useWindowWeather } from "./WeatherWindow";
 import styles from "./WindowStudio.module.css";
-import StudioLaptop from "./StudioLaptop";
+import StudioLaptop, { LAPTOP_SETTINGS, laptopLabel } from "./StudioLaptop";
 import { StudioBuildingLights, StudioMug } from "./StudioWaterfront";
 import { StudioFleet, StudioWater } from "./StudioRiver";
 import { StudioTraffic } from "./StudioTraffic";
@@ -250,7 +250,7 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
   const setLamp = (value: number) => setPanorama(value ? { lampLevel: value, lampOn: true } : { lampOn: false });
   const setRgb = (value: string) => setPanorama({ rgb: value });
   const setRobot = (value: string) => setPanorama({ robot: value });
-  const setLaptop = (value: string) => setPanorama({ laptop: value });
+  const screenSetting = LAPTOP_SETTINGS.includes(laptop) ? laptop : "auto";
   const [reduced, setReduced] = useState(false);
   const [clockMode, setClockMode] = useState("live");
   const [customTime, setCustomTime] = useState("20:45:00");
@@ -328,7 +328,7 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
   const selectId = "panorama-studio-settings";
   return (
     <StudioClockContext.Provider value={clock}>
-    <section ref={studioRef} className={styles.studio} data-studio-theme="panorama" data-phase={phase} data-weather={scene} data-preview={preview} data-running={running} data-quality={quality} data-rgb={rgb} data-robot={robot} data-laptop={laptop} style={{ "--lamp": lamp / 100 } as CSSProperties} aria-label={en ? "Interactive panorama workspace" : "Ruang kerja panorama interaktif"}>
+    <section ref={studioRef} className={styles.studio} data-studio-theme="panorama" data-phase={phase} data-weather={scene} data-preview={preview} data-running={running} data-quality={quality} data-rgb={rgb} data-robot={robot} data-laptop={screenSetting} style={{ "--lamp": lamp / 100 } as CSSProperties} aria-label={en ? "Interactive panorama workspace" : "Ruang kerja panorama interaktif"}>
       <div className={styles.scene}>
         <div className={styles.plates} aria-hidden="true">
           {(["day", "sunset", "night"] as const).map(variant => <Image key={variant} src={`/images/home/panorama-studio-${variant}.webp`} width={1672} height={941} alt="" className={styles.plate} data-active={imagePhase === variant} sizes="(max-width: 760px) 100vw, 1400px" />)}
@@ -358,7 +358,7 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
         <StudioMug phase={phase} />
         <StudioCoffeeSteam phase={phase} />
         <StudioMouse phase={phase} locale={locale} />
-        <StudioLaptop mode={laptop} running={running} reducedMotion={reduced} locale={locale} onChange={() => setLaptop(laptop === "code" ? "globe" : laptop === "globe" ? "off" : "code")} />
+        <StudioLaptop setting={screenSetting} reducedMotion={reduced} locale={locale} />
         <StudioClock locale={locale} timeZone={weather.timeZone} place={weather.locationName ?? weather.timeZone.split("/").pop()?.replaceAll("_", " ")} clockMode={clockMode} customTime={customTime} customClockStarted={customClockStarted} onOpen={openSettings} />
         <button type="button" className={styles.lampHotspot} onClick={() => setPanorama({ lampOn: !lampOn })} aria-pressed={lamp > 0} aria-label={en ? "Toggle desk lamp" : "Nyalakan atau matikan lampu meja"} />
         <div className={styles.intro}>
@@ -375,7 +375,7 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
         <div className={styles.fields}>
           <StudioAtmosphereFields locale={locale} mode={mode} weatherMode={weatherMode} onMode={setMode} onWeather={setWeatherMode} />
           <label>{en ? "Robot motion" : "Gerakan robot"}<select value={robot} onChange={event => setRobot(event.target.value)}><option value="auto">{en ? "Move and greet" : "Bergerak dan menyapa"}</option><option value="idle">{en ? "Look around" : "Melihat sekitar"}</option><option value="wave">{en ? "Wave" : "Melambaikan tangan"}</option><option value="off">{en ? "Still" : "Diam"}</option></select></label>
-          <label>{en ? "Laptop screen" : "Layar laptop"}<select value={laptop} onChange={event => setLaptop(event.target.value)}><option value="code">{en ? "Cybersecurity terminal" : "Terminal keamanan siber"}</option><option value="globe">{en ? "Rotating globe" : "Globe berputar"}</option><option value="off">{en ? "Screen off" : "Layar mati"}</option></select></label>
+          <label>{en ? "Laptop screen" : "Layar laptop"}<select data-studio-laptop value={screenSetting} onChange={event => setPanorama({ laptop: event.target.value })}>{LAPTOP_SETTINGS.map(option => <option key={option} value={option}>{laptopLabel(option, locale)}</option>)}</select></label>
           <label>{en ? "Keyboard lighting" : "Lampu keyboard"}<select value={rgb} onChange={event => setRgb(event.target.value)}><option value="wave">{en ? "RGB wave" : "Gelombang RGB"}</option><option value="spectrum">{en ? "Color cycle" : "Siklus warna"}</option><option value="cyan">Cyan</option><option value="amber">Amber</option><option value="off">{en ? "Off" : "Mati"}</option></select></label>
           <label><span><LampDesk size={16} />{en ? "Desk lamp" : "Lampu meja"} <output>{lamp}%</output></span><input type="range" min="0" max="100" step="5" value={lamp} onChange={event => setLamp(Number(event.target.value))} /></label>
           <label>{en ? "Animation quality" : "Kualitas animasi"}<select data-studio-quality value={quality} onChange={event => setPanorama({ quality: event.target.value as PanoramaQuality })}><option value="high">{en ? "High" : "Tinggi"}</option><option value="balanced">{en ? "Balanced" : "Seimbang"}</option><option value="low">{en ? "Low" : "Rendah"}</option><option value="off">{en ? "Off (still image)" : "Mati (gambar diam)"}</option></select></label>

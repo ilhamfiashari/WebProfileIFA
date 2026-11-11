@@ -25,7 +25,7 @@ export type PanoramaSettings = {
   laptop: string;
 };
 
-const DEFAULTS: PanoramaSettings = { paused: false, quality: "balanced", lampLevel: 75, lampOn: true, lampTone: "warm", rgb: "wave", rgbColor: "#22d3ee", rgbLevel: 80, robot: "auto", laptop: "code" };
+const DEFAULTS: PanoramaSettings = { paused: false, quality: "balanced", lampLevel: 75, lampOn: true, lampTone: "warm", rgb: "wave", rgbColor: "#22d3ee", rgbLevel: 80, robot: "auto", laptop: "auto" };
 const KEY = "ifa-panorama-v1";
 const listeners = new Set<() => void>();
 let state = DEFAULTS;
