@@ -7,8 +7,11 @@ setting key is unchanged) is a continuous 3D world in `TropicalCoast.tsx`. It
 opens at 480 KTS / 9,000 FT. The cyberpunk city is untouched.
 
 **One world.** `coast-world.ts` builds a periodic 96 km height field once: a
-mainland coast, a 2,900 m stratovolcano, two smaller volcanic islands and
-islets, with a shallow shelf at every shore. Sea level is y = 0. Land and sea
+mainland coast of plains and hill country, five lowland lakes, a 2,900 m
+stratovolcano, two smaller volcanic islands and islets, with a shallow shelf at
+every shore. Sea level is y = 0; each lake stores its own water level in the
+map's second channel. The flight starts down the shoreline, land to the left
+and the strait to the right. Land and sea
 are a single camera-centred clipmap (55 m cells doubling to the horizon, with
 earth curvature); the shader in `coast-shaders.ts` reads the same height field
 for both, so shoreline, shallows and surf always agree with the terrain. The
@@ -28,10 +31,23 @@ cockpit's cumulus field appears, becoming a deck below the aircraft by
   in strong wind; rain roughens the surface.
 - *Land*: rainforest to a tree line, volcanic scree above it, rock on steep
   ground, sand at the water; relief shadows toward the sun; coastal villages as
-  roofs by day and lamps at night.
-- *Ships*: eight vessels (cargo, ferry, small boats) on fixed lanes in the
-  strait with pitch and roll, masthead lights after dark, and wakes drawn by
-  the sea shader. A ship whose position falls on land is hidden.
+  roofs by day and lamps at night. On the plains, plots of maize, rice, bare
+  soil, palm groves and pasture lie between hedges and tracks, with planting
+  rows visible from close above. Forest resolves into separate tree crowns
+  near the aircraft. Lakes are calm, greener than the sea and have no surf.
+  Reef and seagrass darken patches of the shallows.
+- *Ships*: eighteen vessels of eight kinds (container ship, tanker, cruise
+  ship, coal barge behind a tug, ferry, speedboat, fishing boat, yacht) on
+  fixed lanes: big hulls in mid-channel, small craft near the shore. Each has
+  its own speed, pitch and roll, lights after dark, and a wake drawn by the sea
+  shader (long and thin behind a speedboat). A ship whose position falls on
+  land or a lake is hidden.
+- *Canopy rain* (`CanopyRain.tsx`, cockpit view only): drops land as beads on
+  the glass, cling while small, and are driven away from the nose by the
+  airflow, faster with airspeed and with a downward pull when slow. A moving
+  drop sweeps up the beads in its path and leaves a track that breaks into
+  droplets. The layer sits under the cockpit frame and stays dry above the
+  cloud tops.
 - *Sky, time and weather*: the shared atmosphere of the city scene (sun, moon,
   stars, haze, rain and snow particles, lightning). Rain falls only below the
   cloud deck's top.
@@ -60,9 +76,11 @@ camera off its lane. `tsc` and ESLint pass.
 
 **Limits.** This is procedural real-time 3D, not the photoreal look of the
 reference pictures: terrain texture is colour and noise, not photographs, and
-ships are simple boxes. The clouds are sprites and do not cast shadows on the
-land or hide mountains with true depth. The canopy rain is the existing glass
-effect and was not rebuilt. Mobile devices were not profiled.
+ships are simple prisms. Fields and tree crowns are shader patterns on the
+ground, not standing 3D trees. The clouds are sprites and do not cast shadows
+on the land or hide mountains with true depth. Canopy drops are drawn sprites
+that follow a simple airflow model; they do not refract the view behind them.
+Mobile devices were not profiled.
 
 ## Revision: live cyberpunk city district
 

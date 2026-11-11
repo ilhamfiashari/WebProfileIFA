@@ -32,28 +32,71 @@ const BASE_ZOOM = 1.22;
 const OPTICAL_SHARE = 0.9;
 const BAND = (altitude: number) => altitude < 5000 ? "low" : altitude < 20000 ? "mid" : "high";
 
-type Hull = "cargo" | "ferry" | "boat";
-// Shipping lanes run along the strait, between the mainland and the islands: [lane x (m), start z (m), direction, hull].
-const VOYAGES: [number, number, 1 | -1, Hull][] = [[2600, 9500, -1, "cargo"], [4400, -4000, 1, "cargo"], [3300, 2500, -1, "ferry"], [5900, -16000, 1, "ferry"], [2000, 11500, -1, "boat"], [3900, 7000, 1, "boat"], [7200, -9000, -1, "boat"], [1100, -27000, 1, "cargo"]];
-const HULLS: Record<Hull, { length: number; speed: number }> = { cargo: { length: 230, speed: 9 }, ferry: { length: 130, speed: 13 }, boat: { length: 24, speed: 19 } };
+type Hull = "cargo" | "tanker" | "cruise" | "barge" | "ferry" | "speedboat" | "fishing" | "yacht";
+// length (m), speed (m/s), how long a wake it leaves (in hull lengths), masthead light height (m).
+const HULLS: Record<Hull, { length: number; speed: number; wake: number; lamp: number }> = {
+  cargo: { length: 240, speed: 9, wake: 1.3, lamp: 38 }, tanker: { length: 260, speed: 7, wake: 1.1, lamp: 34 }, cruise: { length: 290, speed: 10, wake: 1.4, lamp: 46 },
+  barge: { length: 90, speed: 4, wake: 0.9, lamp: 12 }, ferry: { length: 130, speed: 13, wake: 1.7, lamp: 24 }, speedboat: { length: 14, speed: 24, wake: 7, lamp: 3 },
+  fishing: { length: 22, speed: 3.5, wake: 1.4, lamp: 7 }, yacht: { length: 18, speed: 4.5, wake: 1.6, lamp: 17 },
+};
+// Lanes run along the strait between the mainland and the islands: big ships in
+// mid-channel, small craft toward the shore. [lane x (m), direction, hull].
+const LANES: [number, 1 | -1, Hull][] = [
+  [-2000, -1, "cargo"], [100, 1, "cargo"], [2100, -1, "cargo"], [-900, 1, "tanker"], [1200, -1, "tanker"], [-3100, -1, "cruise"], [2900, 1, "cruise"],
+  [-4400, 1, "barge"], [-1500, -1, "barge"], [-5900, -1, "ferry"], [-2700, 1, "ferry"], [-7300, -1, "speedboat"], [-5000, 1, "speedboat"], [-500, -1, "speedboat"],
+  [-8100, 1, "fishing"], [-8700, -1, "fishing"], [-6600, 1, "fishing"], [-5500, -1, "yacht"],
+];
+// Spread along the whole tile, so some vessel is always in sight.
+const VOYAGES = LANES.map(([x, direction, hull], index) => ({ x, direction, hull, z: ((index * 7) % LANES.length) / LANES.length * COAST.tile - COAST.tile / 2 + (index % 3) * 900 }));
 
-/** A hull as a handful of coloured boxes, bow toward -Z, merged into one draw call. */
+/** A vessel from coloured prisms, bow toward -Z, merged into one draw call. */
 function shipGeometry(hull: Hull) {
   const parts: THREE.BufferGeometry[] = [];
-  const box = (width: number, height: number, length: number, x: number, y: number, z: number, color: number) => {
-    const part = new THREE.BoxGeometry(width, height, length).translate(x, y, z), tint = new THREE.Color(color), count = part.getAttribute("position").count;
-    part.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: count }, () => tint.toArray()).flat(), 3));
-    parts.push(part);
+  const add = (part: THREE.BufferGeometry, color: number) => {
+    const plain = part.index ? part.toNonIndexed() : part, tint = new THREE.Color(color), count = plain.getAttribute("position").count;
+    plain.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: count }, () => tint.toArray()).flat(), 3));
+    if (plain !== part) part.dispose();
+    parts.push(plain);
   };
+  const box = (width: number, height: number, length: number, x: number, y: number, z: number, color: number) => add(new THREE.BoxGeometry(width, height, length).translate(x, y + height / 2, z), color);
+  /** A hull with a pointed bow, standing on the waterline at z = centre. */
+  const prow = (beam: number, length: number, height: number, bow: number, z: number, color: number, y = 0) => {
+    const b = beam / 2, l = length / 2, outline = new THREE.Shape();
+    outline.moveTo(-b, l); outline.lineTo(b, l); outline.lineTo(b, -l + length * bow); outline.lineTo(0, -l); outline.lineTo(-b, -l + length * bow); outline.closePath();
+    add(new THREE.ExtrudeGeometry(outline, { depth: height, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, y + height, z), color);
+  };
+  const colours = [0xa8482f, 0x2f6f96, 0x4f8a57, 0x9aa1a8, 0xc48a3a, 0x7b4f86];
   if (hull === "cargo") {
-    box(32, 9, 230, 0, 1, 0, 0x7a2420); box(32, 4, 230, 0, 7.5, 0, 0x1c2633);
-    const cargo = [0xa8482f, 0x2f6f96, 0x4f8a57, 0x9aa1a8, 0xc48a3a, 0x7b4f86];
-    for (let stack = 0; stack < 9; stack++) for (let side = -1; side <= 1; side += 2) box(13, 8 + (stack * 7 + side) % 3 * 5, 19, side * 7.5, 13 + (stack * 7 + side) % 3 * 2.5, -92 + stack * 21, cargo[(stack * 2 + side + 6) % 6]);
-    box(28, 22, 18, 0, 20, 100, 0xe9e9e4);
+    prow(34, 240, 5, 0.14, 0, 0x7a2420); prow(34, 240, 8, 0.14, 0, 0x1c2633, 5);
+    for (let stack = 0; stack < 10; stack++) for (let side = -1; side <= 1; side += 2) { const tall = 8 + ((stack * 7 + side + 9) % 3) * 5; box(14, tall, 17, side * 8, 13, -84 + stack * 18.5, colours[(stack * 2 + side + 7) % 6]); }
+    box(30, 24, 16, 0, 13, 104, 0xe9e9e4); box(7, 9, 7, 0, 37, 106, 0x23303f);
+  } else if (hull === "tanker") {
+    prow(40, 260, 4, 0.13, 0, 0x16191d); prow(40, 260, 7, 0.13, 0, 0x7a2a22, 4);
+    box(34, 1.2, 190, 0, 11, -12, 0x8e4034);
+    for (const x of [-9, 0, 9]) box(1.6, 1.6, 180, x, 12.2, -12, 0xb9bcc0);
+    for (let post = 0; post < 5; post++) box(30, 3, 1.4, 0, 12.2, -90 + post * 40, 0xb9bcc0);
+    box(32, 22, 20, 0, 11, 108, 0xeceae4); box(8, 10, 8, 0, 33, 112, 0xc4572e);
+  } else if (hull === "cruise") {
+    prow(36, 290, 14, 0.17, 0, 0xf4f4f1); box(36.4, 1.2, 230, 0, 6, 20, 0x23405e);
+    // Stepped passenger decks, each a little shorter, with a dark band of windows between them.
+    for (let deck = 0; deck < 5; deck++) {
+      const length = 232 - deck * 16;
+      box(33 - deck, 3.2, length, 0, 14 + deck * 4.4, 16 + deck * 2, 0xf6f6f3); box(33.4 - deck, 1.2, length - 4, 0, 17.2 + deck * 4.4, 16 + deck * 2, 0x24384c);
+    }
+    box(26, 2, 60, 0, 36, 30, 0x9fd3e6); box(12, 13, 20, 0, 36, 78, 0x1f4f8b); box(9, 5, 14, 0, 36, -74, 0xe9e9e4);
+  } else if (hull === "barge") {
+    // A flat coal barge on a towline behind its tug.
+    prow(26, 90, 5, 0.04, 30, 0x1b1d20);
+    for (let heap = 0; heap < 4; heap++) box(20 - (heap % 2) * 3, 4 + (heap % 2) * 1.5, 17, 0, 5, 1 + heap * 19.5, 0x2a2521);
+    prow(9, 28, 4, 0.3, -52, 0x24506f); box(6, 5, 9, 0, 4, -50, 0xecebe6); box(2.2, 4, 2.2, 0, 9, -47, 0xc4572e);
   } else if (hull === "ferry") {
-    box(22, 7, 130, 0, 1, 0, 0xf0f0ec); box(20, 6, 104, 0, 7.5, 4, 0xe6e7e3); box(18, 5, 78, 0, 13, 8, 0xeeeeea); box(8, 9, 10, 0, 19, 30, 0x1f6f8b);
+    prow(22, 130, 7, 0.2, 0, 0xf0f0ec); box(20, 6, 100, 0, 7, 8, 0xe6e7e3); box(20.3, 1.4, 96, 0, 9.4, 8, 0x26384a); box(18, 5, 76, 0, 13, 12, 0xeeeeea); box(8, 9, 10, 0, 18, 34, 0x1f6f8b);
+  } else if (hull === "speedboat") {
+    prow(4.2, 14, 1.6, 0.45, 0, 0xf4f4f0); box(3, 1.1, 3.2, 0, 1.6, 0.6, 0x1d2832); box(3.4, 0.5, 4, 0, 1.6, 4.2, 0xc8362e);
+  } else if (hull === "fishing") {
+    prow(6.2, 22, 2.6, 0.32, 0, 0x2f6f96); box(6.4, 0.5, 15, 0, 2.6, 2, 0xe8e2d2); box(4.2, 3, 5.5, 0, 3.1, 5.5, 0xf0eee8); box(0.5, 7, 0.5, 0, 3.1, -2, 0x7b5a3c); box(4.4, 0.4, 0.4, 0, 8.5, -2, 0x7b5a3c);
   } else {
-    box(6, 2.4, 24, 0, 0.6, 0, 0xf2f2ee); box(4.6, 2.2, 8, 0, 2.6, 2, 0x27323d);
+    prow(4.6, 18, 1.8, 0.4, 0, 0xf6f6f2); box(2.4, 1.2, 5, 0, 1.8, 2.5, 0xe2e4e6); box(0.3, 17, 0.3, 0, 1.8, -1.5, 0xc9ccd0); box(0.25, 13, 6, 0, 4.4, 2, 0xf4f1e8);
   }
   const merged = mergeGeometries(parts)!;
   for (const part of parts) part.dispose();
@@ -125,10 +168,11 @@ export default function TropicalCoast(props: Props) {
       yield;
       const shipMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
       patchAtmosphereFog(shipMaterial, uniforms);
-      const geometries = { cargo: shipGeometry("cargo"), ferry: shipGeometry("ferry"), boat: shipGeometry("boat") };
-      const ships = VOYAGES.map(([, , , hull]) => { const mesh = new THREE.Mesh(geometries[hull], shipMaterial); mesh.frustumCulled = false; scene.add(mesh); return mesh; });
-      // One point per ship for its masthead light after dark.
-      const lampPositions = new Float32Array(VOYAGES.length * 3);
+      const geometries = Object.fromEntries((Object.keys(HULLS) as Hull[]).map(hull => [hull, shipGeometry(hull)])) as Record<Hull, THREE.BufferGeometry>;
+      const ships = VOYAGES.map(({ hull }) => { const mesh = new THREE.Mesh(geometries[hull], shipMaterial); mesh.frustumCulled = false; scene.add(mesh); return mesh; });
+      // Lights after dark: one at the masthead, and a row along a cruise ship's decks.
+      const lampSlots = VOYAGES.map(({ hull }) => hull === "cruise" ? [-100, -50, 0, 50, 100] : [0]);
+      const lampPositions = new Float32Array(lampSlots.flat().length * 3);
       const lampGeometry = new THREE.BufferGeometry();
       lampGeometry.setAttribute("position", new THREE.BufferAttribute(lampPositions, 3).setUsage(THREE.DynamicDrawUsage));
       const lampMaterial = new THREE.PointsMaterial({ color: 0xffd9a0, size: 3, sizeAttenuation: false, transparent: true, opacity: 0, fog: false });
@@ -211,19 +255,22 @@ export default function TropicalCoast(props: Props) {
         const wetAir = 1 - THREE.MathUtils.smoothstep(pilot.altitude, FLIGHT_CLOUDS.entry, FLIGHT_CLOUDS.top);
         precipitation.update(dt, pilot.elapsed, Math.max(look.rain, look.snow * 0.6) * wetAir, look.snow, forward, state.wind, PRECIPITATION_QUALITY[tier], rainLight);
         bolt.update(state.strike, state.flash, state.bolt, state.flashDir);
-        let afloat = 0;
-        VOYAGES.forEach(([laneX, startZ, direction, hull], index) => {
-          const { length, speed } = HULLS[hull], mesh = ships[index], slot = coast.coastShips.value[index];
+        let afloat = 0, lamp = 0;
+        VOYAGES.forEach(({ x: laneX, z: startZ, direction, hull }, index) => {
+          const { length, speed, wake, lamp: mast } = HULLS[hull], mesh = ships[index], slot = coast.coastShips.value[index];
           const z = startZ + direction * speed * pilot.elapsed;
           // The nearest copy of the ship on the repeating world.
           const dx = laneX - origin.x - Math.round((laneX - origin.x) / COAST.tile) * COAST.tile, dz = z - origin.y - Math.round((z - origin.y) / COAST.tile) * COAST.tile;
-          const open = world.heightAt(origin.x + dx, origin.y + dz) < -8;
+          // Open sea only: never on a beach, an island or a lake.
+          const open = world.heightAt(origin.x + dx, origin.y + dz) < -8 && world.levelAt(origin.x + dx, origin.y + dz) < 0.5;
           mesh.visible = open;
-          slot.set(dx, dz, direction > 0 ? Math.PI : 0, open ? length * (0.6 + speed / 12) : 0);
+          slot.set(dx, dz, direction > 0 ? Math.PI : 0, open ? length * wake : 0);
           const drop = (dx * dx + dz * dz) / 12742000;
           mesh.position.set(dx, -drop, dz);
-          mesh.rotation.set(Math.sin(pilot.elapsed * 0.6 + index) * 0.012, direction > 0 ? Math.PI : 0, Math.sin(pilot.elapsed * 0.8 + index * 2) * 0.02);
-          lampPositions.set(open ? [dx, (hull === "boat" ? 6 : 34) - drop, dz] : [0, -9e5, 0], index * 3);
+          // Small craft ride the waves more than big hulls do.
+          const lively = length < 30 ? 2.6 : 1;
+          mesh.rotation.set(Math.sin(pilot.elapsed * 0.6 + index) * 0.012 * lively, direction > 0 ? Math.PI : 0, Math.sin(pilot.elapsed * 0.8 + index * 2) * 0.02 * lively);
+          for (const along of lampSlots[index]) { lampPositions.set(open ? [dx, mast - drop, dz + along * direction] : [0, -9e5, 0], lamp * 3); lamp++; }
           if (open) afloat++;
         });
         lampGeometry.attributes.position.needsUpdate = true;

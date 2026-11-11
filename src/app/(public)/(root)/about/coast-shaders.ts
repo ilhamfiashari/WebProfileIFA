@@ -3,7 +3,7 @@ import { ATMOSPHERE_GLSL, type AtmosphereUniforms } from "./atmosphere-shaders";
 import { COAST } from "./coast-world";
 
 /** Ships whose wakes the sea shader draws. */
-export const COAST_SHIPS = 8;
+export const COAST_SHIPS = 18;
 
 /**
  * Uniforms of the coast, next to the shared atmosphere ones. Land and sea are
@@ -32,7 +32,9 @@ const COAST_GLSL = /* glsl */ `
 uniform sampler2D coastHeight;
 uniform vec2 coastOrigin;
 uniform vec4 coastParams, coastMoon, coastSea;
-float coastElevation(vec2 w) { return texture2D(coastHeight, w / coastParams.x + 0.5).r * coastParams.y; }`;
+// x: terrain height, y: level of the water standing there (0 = the sea, more over a lake).
+vec2 coastGround(vec2 w) { return texture2D(coastHeight, w / coastParams.x + 0.5).rg * coastParams.y; }
+float coastElevation(vec2 w) { return coastGround(w).x; }`;
 
 // The earth falls away from the camera: without it the sea would run to a flat, too-high horizon.
 const CURVE = "12742000.0";
@@ -47,7 +49,8 @@ void main() {
   vec2 world = position.xz + floor(coastOrigin / aCell) * aCell;
   vWorld = world;
   vec2 d = world - coastOrigin;
-  vec3 p = vec3(d.x, max(coastElevation(world), 0.0) - dot(d, d) / ${CURVE}, d.y);
+  vec2 ground = coastGround(world);
+  vec3 p = vec3(d.x, max(ground.x, ground.y) - dot(d, d) / ${CURVE}, d.y);
   vRel = p - vec3(0.0, cameraPosition.y, 0.0);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
@@ -63,11 +66,14 @@ void main() {
   float dist = length(vRel);
   vec3 view = vRel / dist;
   float texel = coastParams.x * coastParams.w, t = coastParams.z;
-  float h = coastElevation(vWorld);
+  vec2 ground = coastGround(vWorld);
+  float h = ground.x, lake = step(0.5, ground.y);
   float d1 = atmoFbm(vWorld / 190.0, 4), d2 = atmoFbm(vWorld / 41.0, 3);
   float near = 1.0 - smoothstep(3000.0, 26000.0, dist);
-  // Height above the waterline; fine noise keeps the coast from following map texels.
-  float shore = h + (d1 - 0.5) * 9.0 * near;
+  // Height above the waterline; fine noise keeps the shore from following map texels.
+  float shore = h - ground.y + (d1 - 0.5) * mix(9.0, 2.5, lake) * near;
+  // Metres of ground under one pixel: detail finer than this fades out instead of shimmering.
+  float foot = dist * coastSea.z / max(-view.y, 0.04);
   vec3 sun = atmoSunDir;
   float sunUp = smoothstep(-0.02, 0.08, sun.y);
   vec3 sunLight = atmoSunColor * sunUp;
@@ -80,9 +86,42 @@ void main() {
     float slope = 1.0 - n.y;
     // Rainforest to the tree line, then bare volcanic scree; rock where it is steep, sand at the water.
     float trees = smoothstep(2350.0, 1450.0, h + (d1 - 0.5) * 520.0);
-    vec3 forest = mix(vec3(0.022, 0.07, 0.018), vec3(0.06, 0.13, 0.03), d1) * (0.75 + 0.5 * d2);
+    vec3 forest = mix(vec3(0.035, 0.115, 0.028), vec3(0.11, 0.2, 0.045), d1) * (0.75 + 0.5 * d2);
     vec3 scree = mix(vec3(0.17, 0.12, 0.12), vec3(0.27, 0.21, 0.2), d2);
-    vec3 land = mix(scree, mix(forest, vec3(0.13, 0.19, 0.05), smoothstep(0.56, 0.78, d2) * 0.55), trees);
+    vec3 land = mix(scree, mix(forest, vec3(0.2, 0.27, 0.07), smoothstep(0.56, 0.78, d2) * 0.55), trees);
+    // Farmland on the plains: plots of maize, rice, bare soil, palm groves and pasture between hedges and tracks.
+    float farm = smoothstep(0.46, 0.57, atmoFbm(vWorld / 5200.0 + 9.0, 3)) * smoothstep(240.0, 110.0, shore) * smoothstep(0.1, 0.03, slope) * smoothstep(5.0, 16.0, shore);
+    if (farm > 0.01) {
+      vec2 fp = mat2(0.8, 0.6, -0.6, 0.8) * vWorld, plot = fp / vec2(190.0, 280.0), id = floor(plot), pf = fract(plot);
+      float kind = atmoHash(id + 5.0), tone = atmoHash(id + 71.0);
+      // Planting rows seven metres apart, visible only from close above.
+      float rows = sin(pf.x * 170.5) * (1.0 - smoothstep(1.5, 5.0, foot));
+      vec3 crop;
+      if (kind < 0.3) crop = mix(vec3(0.3, 0.34, 0.07), vec3(0.46, 0.42, 0.11), tone) * (1.0 + 0.16 * rows);
+      else if (kind < 0.52) crop = mix(vec3(0.14, 0.34, 0.07), vec3(0.24, 0.42, 0.1), tone) * (1.0 + 0.1 * rows);
+      else if (kind < 0.66) crop = mix(vec3(0.27, 0.19, 0.12), vec3(0.36, 0.26, 0.17), tone) * (1.0 + 0.08 * rows);
+      else if (kind < 0.84) {
+        // Palms stand on a regular grid: dark crowns over pale ground.
+        float crown = smoothstep(0.42, 0.2, length(fract(fp / 9.0) - 0.5));
+        crop = mix(vec3(0.24, 0.22, 0.1), vec3(0.05, 0.15, 0.04), mix(0.6, crown, 1.0 - smoothstep(2.0, 7.0, foot)));
+      } else crop = mix(vec3(0.19, 0.28, 0.08), vec3(0.26, 0.32, 0.1), tone);
+      float edge = min(min(pf.x, 1.0 - pf.x) * 190.0, min(pf.y, 1.0 - pf.y) * 280.0);
+      crop = mix(crop, mix(vec3(0.04, 0.08, 0.03), vec3(0.3, 0.26, 0.2), step(0.5, fract(tone * 7.0))), 1.0 - smoothstep(2.0, 5.0 + foot, edge));
+      land = mix(land, crop, farm);
+    }
+    // Forest canopy from close above: separate crowns, each its own green, with dark gaps between them.
+    float canopy = (1.0 - smoothstep(2.0, 9.0, foot)) * trees * (1.0 - farm) * (1.0 - smoothstep(0.3, 0.6, slope));
+    if (canopy > 0.01) {
+      vec2 gp = vWorld / 13.0, gi = floor(gp), gf = fract(gp);
+      float nearest = 1.0, tint = 0.5;
+      for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+        vec2 o = vec2(float(x), float(y));
+        float r = atmoHash(gi + o);
+        float d = length(o + vec2(r, fract(r * 57.31)) * 0.8 + 0.1 - gf) / (0.45 + 0.35 * fract(r * 13.7));
+        if (d < nearest) { nearest = d; tint = r; }
+      }
+      land = mix(land, land * (0.5 + (1.0 - smoothstep(0.0, 1.0, nearest))) * (0.8 + 0.4 * tint), canopy);
+    }
     land = mix(land, mix(vec3(0.16, 0.14, 0.12), vec3(0.26, 0.23, 0.2), d2), smoothstep(0.3, 0.58, slope));
     land = mix(land, vec3(0.56, 0.47, 0.33), smoothstep(8.0, 1.5, shore) * smoothstep(0.22, 0.04, slope));
     // Coastal villages on low, level ground: roofs nearby, a pale patch from far away.
@@ -103,10 +142,8 @@ void main() {
     // After dark the villages are their lamps.
     color += vec3(1.0, 0.72, 0.38) * atmoPhase.y * mix(settled * 0.05, step(0.82, roof) * settled * 1.6, fine);
   } else {
-    float depth = -shore, sea = coastSea.x;
-    // Metres of water under one pixel: wave trains too small to resolve fade
-    // out and widen the highlights instead of flickering.
-    float foot = dist * coastSea.z / max(-view.y, 0.04);
+    // A lake is sheltered: a fraction of the sea's waves, no surf, no ships.
+    float depth = -shore, sea = coastSea.x * mix(1.0, 0.25, lake);
     float warp = atmoNoise(vWorld / 900.0) * 6.0, kept = 0.0;
     vec2 tilt = vec2(0.0);
     for (int i = 0; i < 6; i++) {
@@ -124,13 +161,16 @@ void main() {
     float crisp = 1.0 - smoothstep(1.0, 6.0, foot);
     tilt += vec2(atmoNoise(vWorld / 3.1 + t * 0.9) - 0.5, atmoNoise(vWorld / 3.1 - t * 0.8 + 19.0) - 0.5) * crisp * (0.1 + sea * 0.25 + coastSea.y * 0.3);
     vec3 n = normalize(vec3(-tilt.x, 1.0, -tilt.y));
-    float fresnel = (0.02 + 0.98 * pow(1.0 - max(dot(-view, n), 0.0), 5.0)) * (1.0 - rough * 0.35);
+    // A lake is ringed by land and trees, so it mirrors less open sky than the sea does.
+    float fresnel = (0.02 + 0.98 * pow(1.0 - max(dot(-view, n), 0.0), 5.0)) * (1.0 - rough * 0.35) * mix(1.0, 0.5, lake);
     vec3 r = reflect(view, n);
     r = normalize(vec3(r.x, abs(r.y) + 0.02, r.z));
     vec3 sky = mix(atmoSkyBase(r), mix(atmoCloudShade, atmoCloudLit, 0.5), smoothstep(0.5, 1.0, atmoCloud.x) * 0.6);
     // Turquoise over the sandy shallows, deepening to navy in the strait.
     vec3 glow = coastAmbient * 1.4 + sunLight * 0.28 * max(sun.y, 0.0);
-    vec3 body = mix(vec3(0.03, 0.27, 0.26), vec3(0.006, 0.03, 0.062), 1.0 - exp(-depth / 13.0)) * glow;
+    vec3 body = mix(mix(vec3(0.03, 0.27, 0.26), vec3(0.05, 0.16, 0.11), lake), mix(vec3(0.006, 0.03, 0.062), vec3(0.012, 0.045, 0.04), lake), 1.0 - exp(-depth / 13.0)) * glow;
+    // Coral and seagrass darken patches of the shallows.
+    body = mix(body, vec3(0.03, 0.1, 0.08) * glow, smoothstep(0.55, 0.75, atmoFbm(vWorld / 260.0, 3)) * smoothstep(14.0, 4.0, depth) * smoothstep(0.6, 2.5, depth) * 0.6 * (1.0 - lake));
     body = mix(vec3(0.56, 0.47, 0.33) * glow * 0.7, body, 1.0 - exp(-depth / 1.7));
     color = mix(body, sky, fresnel);
     // Sun glitter and, at night, the moon's path.
@@ -140,7 +180,7 @@ void main() {
     float breakup = atmoNoise(vWorld / 6.5 + t * 0.15);
     float crests = pow(0.5 + 0.5 * sin(depth * 1.55 + t * 1.1 + atmoNoise(vWorld / 46.0) * 5.0), 5.0);
     float surf = (crests * smoothstep(5.5, 0.5, depth) * 0.75 + smoothstep(1.1, 0.1, depth)) * smoothstep(0.25, 0.6, breakup + crests * 0.3);
-    surf = mix(smoothstep(4.5, 0.0, depth) * 0.55, surf, 1.0 - smoothstep(4000.0, 16000.0, dist));
+    surf = mix(smoothstep(4.5, 0.0, depth) * 0.55, surf, 1.0 - smoothstep(4000.0, 16000.0, dist)) * (1.0 - lake * 0.92);
     // Whitecaps only in a strong wind, and only close enough to resolve.
     float caps = smoothstep(0.72, 0.9, atmoNoise(vWorld / 38.0 + t * 0.25) * (0.55 + sea * 0.55)) * (1.0 - smoothstep(600.0, 9000.0, dist)) * smoothstep(0.45, 1.0, sea);
     float wake = 0.0;

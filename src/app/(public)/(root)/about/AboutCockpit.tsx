@@ -11,6 +11,7 @@ import {
 } from "@/lib/local-weather";
 import { WeatherPrecipitation } from "@/components/weather/WeatherPrecipitation";
 import { aboutCopy } from "@/i18n/dictionary/about";
+import { CanopyRain } from "./CanopyRain";
 import { CockpitAtmosphere } from "./CockpitAtmosphere";
 import { cockpitPhase, FLIGHT_CLOUDS, FLIGHT_LIMITS, type CockpitMode } from "./cockpit-flight";
 import { usePilotFlight } from "./use-pilot-flight";
@@ -400,6 +401,9 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
               windSpeed={local.weather?.windSpeed}
             />
           </div>
+          {/* Beads and runners on the canopy itself, only from the cockpit and only in rain. */}
+          {view === "fps" && (scene === "drizzle" || scene === "rain" || scene === "storm") &&
+            <CanopyRain scene={scene} intensity={intensity} flightRef={flightRef} clock={clock} atmosphere={atmosphere} />}
           <div className={styles.readingScrim} aria-hidden="true" />
           <svg className={styles.dither} aria-hidden="true">
             <filter id="ifa-scene-grain">
