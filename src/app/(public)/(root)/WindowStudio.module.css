@@ -5,6 +5,11 @@
 .plate[data-active="true"] { opacity: 1; }
 .windowMotion { z-index: 1; }
 .outdoorObject { position: absolute; z-index: 1; pointer-events: none; }
+/* Everything beyond the glass. The clip is the measured window opening, minus the plant and laptop in front of it, and never moves. */
+.outdoor { position: absolute; inset: 0; z-index: 1; pointer-events: none; clip-path: polygon(22.847% 0, 80.144% 0, 80.144% 58.448%, 77.273% 58.448%, 77.273% 47.503%, 59.569% 46.971%, 58.732% 58.129%, 45.215% 57.173%, 41.806% 46.227%, 29.306% 45.271%, 24.222% 52.71%, 22.847% 52.71%); }
+.outdoorShift { position: absolute; inset: 0; }
+/* While the view can shift it is enlarged a hair around the window centre, so the frame never uncovers the plate's own edge. */
+.outdoorShift[data-parallax="on"] { transform-origin: 51.5% 29.2%; transform: translate3d(var(--shift-x, 0cqw), var(--shift-y, 0cqw), 0) scale(1.009); will-change: transform; }
 .mugObject { position: absolute; z-index: 4; pointer-events: none; }
 .deskObject { position: absolute; z-index: 0; pointer-events: none; }
 .coffeeSteam { position: absolute; z-index: 5; pointer-events: none; filter: blur(.16cqw); }
