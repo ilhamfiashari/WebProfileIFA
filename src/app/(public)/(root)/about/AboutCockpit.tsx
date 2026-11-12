@@ -11,8 +11,8 @@ import {
 } from "@/lib/local-weather";
 import { WeatherPrecipitation } from "@/components/weather/WeatherPrecipitation";
 import { aboutCopy } from "@/i18n/dictionary/about";
+import { CanopyRain } from "./CanopyRain";
 import { CockpitAtmosphere } from "./CockpitAtmosphere";
-import { CockpitSurface } from "./CockpitSurface";
 import { cockpitPhase, FLIGHT_CLOUDS, FLIGHT_LIMITS, type CockpitMode } from "./cockpit-flight";
 import { usePilotFlight } from "./use-pilot-flight";
 import { useFlightAtmosphere } from "./use-flight-atmosphere";
@@ -21,7 +21,9 @@ import styles from "./AboutCockpit.module.css";
 
 const F35ChaseView = lazy(() => import("./F35ChaseView"));
 const CyberpunkCity = lazy(() => import("./CyberpunkCity"));
-const OCEAN_FLIGHT = { speed: 800, altitude: 38000 };
+const TropicalCoast = lazy(() => import("./TropicalCoast"));
+// The coast opens at an altitude where shoreline, islands and the volcano are all in view.
+const OCEAN_FLIGHT = { speed: 480, altitude: 9000 };
 const CITY_FLIGHT = { speed: 400, altitude: 1500 };
 const CITY_ALTITUDE_LIMITS = { min: FLIGHT_LIMITS.minAltitude, max: 3000 };
 type Preview = "live" | "clear" | "overcast" | "drizzle" | "rain" | "storm" | "fog" | "snow";
@@ -224,8 +226,6 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
     worldRef,
     overlayRef,
     celestialRef,
-    landscapeRef,
-    terrainRef,
     leadRef,
     contactRef,
     sweepRef,
@@ -249,7 +249,8 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
     environment === "city" ? CITY_ALTITUDE_LIMITS : undefined,
     view,
     turbulenceRef,
-    environment,
+    // Both environments are 3D worlds whose own camera banks and pitches.
+    "city",
   );
   const hourFormat = useMemo(() => new Intl.DateTimeFormat("en-GB", {
     timeZone: local.timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
@@ -307,6 +308,7 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
       className={styles.cockpit}
       data-view={view}
       data-environment={environment}
+      data-world="3d"
       data-hud={hudVisible}
       data-navigation={navigationVisible}
       data-phase={phase}
@@ -336,18 +338,12 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
                   camera={view} flightRef={flightRef} cameraRef={cameraRef} clock={clock} atmosphere={atmosphere} />
               </Suspense>
             )}
-            {environment === "ocean" && <>
-            <div ref={landscapeRef} className={styles.distantLandscape}>
-              <div className={styles.dayLandscape} />
-              <div className={styles.duskLandscape} />
-              <div className={styles.nightLandscape} />
-            </div>
-            <div ref={terrainRef} className={styles.terrainMotion} data-moving-terrain>
-              <div className={styles.oceanBase} />
-              <CockpitSurface running={running} night={night} dusk={warm} flightRef={flightRef} densityRef={densityRef} densityValue={cloudDensity} camera={view} scene={scene} clock={clock} cameraRef={cameraRef} />
-            </div>
-            </>}
-            {environment === "ocean" && <div className={styles.weatherTint} />}
+            {environment === "ocean" && (
+              <Suspense fallback={<div className={styles.cityFallback} />}>
+                <TropicalCoast running={running} phase={phase} scene={scene} camera={view}
+                  flightRef={flightRef} cameraRef={cameraRef} clock={clock} atmosphere={atmosphere} />
+              </Suspense>
+            )}
             <div ref={overlayRef} className={styles.worldOverlay}>
               <div ref={celestialRef} className={styles.celestial}>
                 <CockpitStars />
@@ -369,19 +365,10 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
                 <span className={styles.wingVaporRight} />
               </div>
             </div>
+            {/* The cumulus field of the earlier open-ocean scene, unchanged, now over the 3D coast. */}
+            {environment === "ocean" && <CockpitAtmosphere camera={view} running={running} night={night} dusk={warm} scene={scene}
+              flightRef={flightRef} densityRef={densityRef} densityValue={cloudDensity} clock={clock} cameraRef={cameraRef} />}
             </div>
-            {environment === "ocean" && <CockpitAtmosphere
-              camera={view}
-              running={running}
-              night={night}
-              dusk={warm}
-              scene={scene}
-              flightRef={flightRef}
-              densityRef={densityRef}
-              densityValue={cloudDensity}
-              clock={clock}
-              cameraRef={cameraRef}
-            />}
             <div className={styles.fog} />
             {scene === "storm" && (
               <div className={styles.lightning}>
@@ -414,6 +401,9 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
               windSpeed={local.weather?.windSpeed}
             />
           </div>
+          {/* Beads and runners on the canopy itself, only from the cockpit and only in rain. */}
+          {view === "fps" && (scene === "drizzle" || scene === "rain" || scene === "storm") &&
+            <CanopyRain scene={scene} intensity={intensity} flightRef={flightRef} clock={clock} atmosphere={atmosphere} />}
           <div className={styles.readingScrim} aria-hidden="true" />
           <svg className={styles.dither} aria-hidden="true">
             <filter id="ifa-scene-grain">
@@ -574,7 +564,7 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
             setHoldAltitude(false);
             resetFlight(profile);
           }}>
-          {environments.includes("ocean") && <option value="ocean">{locale === "id" ? "Laut terbuka" : "Open ocean"}</option>}
+          {environments.includes("ocean") && <option value="ocean">{locale === "id" ? "Pesisir tropis" : "Tropical coast"}</option>}
           {environments.includes("city") && <option value="city">{locale === "id" ? "Kota cyberpunk" : "Cyberpunk city"}</option>}
         </select>}
         <div className={styles.switches} role="group" aria-label={c.cameraView}>

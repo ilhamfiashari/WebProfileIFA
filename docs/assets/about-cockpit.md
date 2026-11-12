@@ -1,5 +1,87 @@
 # About cockpit
 
+## Revision: tropical coast replaces the open ocean (2026-11-11)
+
+The "ocean" environment (label now **Pesisir tropis / Tropical coast**; the
+setting key is unchanged) is a continuous 3D world in `TropicalCoast.tsx`. It
+opens at 480 KTS / 9,000 FT. The cyberpunk city is untouched.
+
+**One world.** `coast-world.ts` builds a periodic 96 km height field once: a
+mainland coast of plains and hill country, five lowland lakes, a 2,900 m
+stratovolcano, two smaller volcanic islands and islets, with a shallow shelf at
+every shore. Sea level is y = 0; each lake stores its own water level in the
+map's second channel. The flight starts down the shoreline, land to the left
+and the strait to the right. Land and sea
+are a single camera-centred clipmap (55 m cells doubling to the horizon, with
+earth curvature); the shader in `coast-shaders.ts` reads the same height field
+for both, so shoreline, shallows and surf always agree with the terrain. The
+camera's position is integrated from the pilot state: speed moves it, heading
+turns it. Islands never move; only perspective does. The landscape is artistic
+and is not a map of Lampung or any real place.
+
+**What altitude shows.** Nothing is switched by altitude. Low down, wave trains,
+surf lines, village roofs and ships resolve; higher up, wave detail fades into
+a wider sun glitter, haze separates near from far, and above 10,000 FT the
+cockpit's cumulus field appears, becoming a deck below the aircraft by
+30,000 FT with the coast visible through its gaps.
+
+- *Sea*: six bent wave trains plus chop, each fading when smaller than a
+  pixel; Fresnel reflection of the analytic sky; sun glitter and a moon path;
+  turquoise shallows; surf that follows depth contours to the beach; whitecaps
+  in strong wind; rain roughens the surface.
+- *Land*: rainforest to a tree line, volcanic scree above it, rock on steep
+  ground, sand at the water; relief shadows toward the sun; coastal villages as
+  roofs by day and lamps at night. On the plains, plots of maize, rice, bare
+  soil, palm groves and pasture lie between hedges and tracks, with planting
+  rows visible from close above. Forest resolves into separate tree crowns
+  near the aircraft. Lakes are calm, greener than the sea and have no surf.
+  Reef and seagrass darken patches of the shallows.
+- *Ships*: eighteen vessels of eight kinds (container ship, tanker, cruise
+  ship, coal barge behind a tug, ferry, speedboat, fishing boat, yacht) on
+  fixed lanes: big hulls in mid-channel, small craft near the shore. Each has
+  its own speed, pitch and roll, lights after dark, and a wake drawn by the sea
+  shader (long and thin behind a speedboat). A ship whose position falls on
+  land or a lake is hidden.
+- *Canopy rain* (`CanopyRain.tsx`, cockpit view only): drops land as beads on
+  the glass, cling while small, and are driven away from the nose by the
+  airflow, faster with airspeed and with a downward pull when slow. A moving
+  drop sweeps up the beads in its path and leaves a track that breaks into
+  droplets. The layer sits under the cockpit frame and stays dry above the
+  cloud tops.
+- *Sky, time and weather*: the shared atmosphere of the city scene (sun, moon,
+  stars, haze, rain and snow particles, lightning). Rain falls only below the
+  cloud deck's top.
+- *Clouds*: the cumulus field of the previous open-ocean scene
+  (`CockpitAtmosphere.tsx`), unchanged at the visitor's request, drawn over the
+  3D world. An experimental height-field cloud layer was removed.
+
+Over high ground the camera rides at least 140 m above the terrain, so it never
+passes through a hillside; the HUD keeps showing the pilot's altitude.
+
+**Reference pictures.** The three supplied images (`coast-low.webp`,
+`coast-mid.webp`, `coast-high.webp`) set the visual target. They contain their
+own jets, so they cannot sit behind the live 3D aircraft; they are shown only
+when WebGL is unavailable or lost, crossfaded by altitude band (below 5,000,
+5,000-20,000, above 20,000 FT).
+
+**Removed.** `CockpitSurface.tsx` (the old projected water canvas) and the CSS
+of the old photographic landscape layers.
+
+**Checks on 2026-11-11** (Chrome, Apple M1 Pro, 1600 px): 60 fps with 16.7 ms
+median and 95th-percentile frames in clear daylight and in a night storm; 11-12
+draw calls and about 134-142 thousand triangles. Viewed at 1,500, 2,000, 9,000
+and 32,000 FT, by day, dusk and night, in clear weather, rain (cockpit view)
+and storm, with no console errors. Holding a turn changed heading and moved the
+camera off its lane. `tsc` and ESLint pass.
+
+**Limits.** This is procedural real-time 3D, not the photoreal look of the
+reference pictures: terrain texture is colour and noise, not photographs, and
+ships are simple prisms. Fields and tree crowns are shader patterns on the
+ground, not standing 3D trees. The clouds are sprites and do not cast shadows
+on the land or hide mountains with true depth. Canopy drops are drawn sprites
+that follow a simple airflow model; they do not refract the view behind them.
+Mobile devices were not profiled.
+
 ## Revision: live cyberpunk city district
 
 The hero defaults to the open-ocean scene at 800 KTS / 38,000 FT. Cyberpunk city
