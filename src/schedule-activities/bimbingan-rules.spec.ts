@@ -1,0 +1,239 @@
+import {
+  activeBlock,
+  bookingClosesAt,
+  classifyBooking,
+  consecutiveMisses,
+  decideBlock,
+  dueFillReminder,
+  fillDeadline,
+  HOUR_MS,
+  type BookingOutcome,
+} from './bimbingan-rules';
+
+const start = new Date('2026-11-20T02:00:00.000Z'); // 09:00 WIB
+const at = (hoursBefore: number) =>
+  new Date(start.getTime() - hoursBefore * HOUR_MS);
+const booking = (
+  over: Partial<Parameters<typeof dueFillReminder>[0]> = {},
+) => ({
+  createdAt: at(120),
+  fillDeadlineHours: 24,
+  fillReminder48SentAt: null,
+  fillReminder27SentAt: null,
+  ...over,
+});
+
+describe('fill deadline', () => {
+  it('is 24 hours before the session under the current rule', () => {
+    expect(fillDeadline(booking(), start)).toEqual(at(24));
+  });
+
+  it('stays 1 hour for a booking made under the old rule', () => {
+    expect(fillDeadline(booking({ fillDeadlineHours: 1 }), start)).toEqual(
+      at(1),
+    );
+  });
+
+  it('gives a booking added inside the last 24 hours 3 hours from when it was added', () => {
+    const added = at(10);
+    expect(fillDeadline(booking({ createdAt: added }), start)).toEqual(
+      new Date(added.getTime() + 3 * HOUR_MS),
+    );
+  });
+
+  it('closes self-booking exactly 24 hours before the session', () => {
+    expect(bookingClosesAt(start)).toEqual(at(24));
+  });
+});
+
+describe('fill reminders', () => {
+  it('sends nothing earlier than 48 hours before', () => {
+    expect(dueFillReminder(booking(), start, at(49))).toBeNull();
+  });
+
+  it('sends the first reminder from 48 hours before', () => {
+    expect(dueFillReminder(booking(), start, at(48))).toBe('first');
+    expect(dueFillReminder(booking(), start, at(30))).toBe('first');
+  });
+
+  it('sends the second reminder from 27 hours before', () => {
+    expect(dueFillReminder(booking(), start, at(27))).toBe('second');
+    expect(dueFillReminder(booking(), start, at(25))).toBe('second');
+  });
+
+  it('never sends the same reminder twice', () => {
+    expect(
+      dueFillReminder(booking({ fillReminder48SentAt: at(47) }), start, at(40)),
+    ).toBeNull();
+    expect(
+      dueFillReminder(booking({ fillReminder27SentAt: at(26) }), start, at(25)),
+    ).toBeNull();
+  });
+
+  it('still sends the second reminder when the first one was sent', () => {
+    expect(
+      dueFillReminder(booking({ fillReminder48SentAt: at(47) }), start, at(27)),
+    ).toBe('second');
+  });
+
+  it('sends nothing at or after the deadline', () => {
+    expect(dueFillReminder(booking(), start, at(24))).toBeNull();
+    expect(dueFillReminder(booking(), start, at(10))).toBeNull();
+  });
+
+  it('skips the 48-hour reminder for a booking made after that point', () => {
+    expect(
+      dueFillReminder(booking({ createdAt: at(40) }), start, at(39)),
+    ).toBeNull();
+  });
+
+  it('still sends the 27-hour reminder to a booking made after the 48-hour point', () => {
+    expect(dueFillReminder(booking({ createdAt: at(40) }), start, at(27))).toBe(
+      'second',
+    );
+  });
+
+  it('leaves bookings from the old rule to their own reminder', () => {
+    expect(
+      dueFillReminder(booking({ fillDeadlineHours: 1 }), start, at(30)),
+    ).toBeNull();
+  });
+});
+
+describe('block state', () => {
+  const none = {
+    bimbinganBlockedAt: null,
+    bimbinganBlockedUntil: null,
+    bimbinganBlockPermanent: false,
+  };
+  const now = new Date('2026-11-12T00:00:00.000Z');
+
+  it('is null when nothing was ever blocked', () => {
+    expect(activeBlock(none, now)).toBeNull();
+  });
+
+  it('is temporary until its end time, then lapses by itself', () => {
+    const blocked = {
+      ...none,
+      bimbinganBlockedAt: new Date('2026-11-10'),
+      bimbinganBlockedUntil: new Date('2026-11-17'),
+    };
+    expect(activeBlock(blocked, now)).toEqual({
+      kind: 'temporary',
+      since: blocked.bimbinganBlockedAt,
+      until: blocked.bimbinganBlockedUntil,
+    });
+    expect(
+      activeBlock(blocked, new Date('2026-11-17T00:00:00.000Z')),
+    ).toBeNull();
+  });
+
+  it('is permanent until lifted, whatever the end time says', () => {
+    const blocked = {
+      ...none,
+      bimbinganBlockedAt: new Date('2026-11-10'),
+      bimbinganBlockedUntil: new Date('2026-11-11'),
+      bimbinganBlockPermanent: true,
+    };
+    expect(activeBlock(blocked, now)?.kind).toBe('permanent');
+  });
+});
+
+describe('streak of misses', () => {
+  const plain = {
+    cancelledAt: null,
+    autoCancelledAt: null,
+    lateFillGrantedAt: null,
+    noShowAt: null,
+  };
+
+  it('counts a booking voided by the sweep as a miss', () => {
+    const voided = {
+      ...plain,
+      autoCancelledAt: new Date(),
+      noShowAt: new Date(),
+    };
+    expect(classifyBooking(voided, false, null)).toBe('miss');
+  });
+
+  it('does not count what the dosen cancelled', () => {
+    expect(
+      classifyBooking(
+        { ...plain, cancelledAt: new Date(), noShowAt: new Date() },
+        false,
+        null,
+      ),
+    ).toBe('ignore');
+  });
+
+  it('does not count a miss the dosen forgave with a late-fill grant', () => {
+    const forgiven = {
+      ...plain,
+      autoCancelledAt: new Date(),
+      noShowAt: new Date(),
+      lateFillGrantedAt: new Date(),
+    };
+    expect(classifyBooking(forgiven, true, null)).toBe('attended');
+  });
+
+  it('does not count misses from before a block was lifted', () => {
+    const old = {
+      ...plain,
+      autoCancelledAt: new Date('2026-11-01'),
+      noShowAt: new Date('2026-11-01'),
+    };
+    expect(classifyBooking(old, false, new Date('2026-11-05'))).toBe(
+      'attended',
+    );
+  });
+
+  it('leaves older voided rows without a recorded miss out of the count', () => {
+    expect(
+      classifyBooking(
+        { ...plain, noShowAt: new Date('2026-09-01') },
+        false,
+        null,
+      ),
+    ).toBe('ignore');
+  });
+
+  it('treats a filled riwayat as a session that went ahead', () => {
+    expect(classifyBooking(plain, true, null)).toBe('attended');
+    expect(classifyBooking(plain, false, null)).toBe('ignore');
+  });
+
+  const count = (...outcomes: BookingOutcome[]) => consecutiveMisses(outcomes);
+
+  it('counts misses in a row', () => {
+    expect(count('miss')).toBe(1);
+    expect(count('miss', 'miss')).toBe(2);
+  });
+
+  it('stops at the first session that went ahead', () => {
+    expect(count('miss', 'attended', 'miss')).toBe(1);
+  });
+
+  it('looks past bookings that count either way', () => {
+    expect(count('miss', 'ignore', 'miss')).toBe(2);
+  });
+});
+
+describe('block decision', () => {
+  const now = new Date('2026-11-12T00:00:00.000Z');
+
+  it('makes a first miss a temporary block of 7 days', () => {
+    expect(decideBlock(1, now)).toEqual({
+      kind: 'temporary',
+      until: new Date('2026-11-19T00:00:00.000Z'),
+    });
+  });
+
+  it('makes two misses in a row permanent', () => {
+    expect(decideBlock(2, now)).toEqual({ kind: 'permanent' });
+    expect(decideBlock(3, now)).toEqual({ kind: 'permanent' });
+  });
+
+  it('blocks nobody without a miss', () => {
+    expect(decideBlock(0, now)).toBeNull();
+  });
+});
