@@ -3,11 +3,12 @@
 import Alert from "@/components/ui/alert/Alert";
 import Badge from "@/components/ui/badge/Badge";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
-import { useT } from "@/i18n/client";
+import { intlTag } from "@/i18n/config";
+import { useLocale, useT } from "@/i18n/client";
 import { msg } from "@/i18n/translate";
 import { PencilIcon, TrashBinIcon } from "@/icons";
 import type { AdminThesisStudentWithProgress } from "@/lib/adminApi";
-import { CheckCircle2, Eye, RotateCcw, Undo2, Upload } from "lucide-react";
+import { Ban, CheckCircle2, Eye, RotateCcw, Undo2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
@@ -25,6 +26,16 @@ type ImportSummary = {
   skipped: number;
   errors: string[];
 };
+
+function formatBlockDate(locale: Parameters<typeof intlTag>[0], value: string | null) {
+  if (!value) return "-";
+  return new Intl.DateTimeFormat(intlTag(locale), {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  }).format(new Date(value));
+}
 
 const SORTS: AdminSortOption<AdminThesisStudentWithProgress>[] = [
   {
@@ -96,12 +107,14 @@ export function ThesisStudentsTable({
   initialStage?: string;
 }) {
   const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [resettingId, setResettingId] = useState<string | null>(null);
   const [schemeBusyId, setSchemeBusyId] = useState<string | null>(null);
   const [finishingId, setFinishingId] = useState<string | null>(null);
+  const [unblockingId, setUnblockingId] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [importSummary, setImportSummary] = useState<ImportSummary | null>(null);
   const [importError, setImportError] = useState("");
@@ -184,6 +197,35 @@ export function ThesisStudentsTable({
       window.alert(t("Reset gagal. Silakan coba lagi."));
     } finally {
       setResettingId(null);
+    }
+  };
+
+  const handleUnblock = async (item: AdminThesisStudentWithProgress) => {
+    if (
+      !window.confirm(
+        t(
+          'Buka blokir pendaftaran jadwal bimbingan untuk "{v}"? Mahasiswa akan menerima email pemberitahuan dan bisa memilih jadwal lagi. Pembatalan otomatis sebelumnya tidak dihitung lagi.',
+          { v: item.name || item.nim },
+        ),
+      )
+    ) {
+      return;
+    }
+    setUnblockingId(item.id);
+    try {
+      const response = await fetch(
+        `/api/admin/thesis-students/${encodeURIComponent(item.id)}/bimbingan-unblock`,
+        { method: "POST" },
+      );
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(t(data?.message || "Gagal membuka blokir."));
+      }
+      router.refresh();
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : t("Gagal membuka blokir."));
+    } finally {
+      setUnblockingId(null);
     }
   };
 
@@ -428,6 +470,37 @@ export function ThesisStudentsTable({
                     <Badge size="sm" color={statusBadgeColor(item.status)}>
                       {t(item.status)}
                     </Badge>
+                    {item.bimbinganBlock && (
+                      <div
+                        className="mt-1.5 max-w-52 rounded-lg border border-error-200 bg-error-50 p-2 dark:border-error-500/30 dark:bg-error-500/10"
+                        data-testid="bimbingan-block"
+                      >
+                        <p className="flex items-center gap-1 text-xs font-semibold text-error-700 dark:text-error-400">
+                          <Ban className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          {item.bimbinganBlock.kind === "permanent"
+                            ? t("Diblokir permanen")
+                            : t("Diblokir sementara")}
+                        </p>
+                        <p className="mt-0.5 text-[11px] leading-snug text-error-700/90 dark:text-error-300">
+                          {item.bimbinganBlock.kind === "permanent"
+                            ? t(
+                                "2 jadwal berturut-turut dibatalkan otomatis (riwayat tidak diisi 24 jam sebelum jadwal). Tidak bisa memilih jadwal sampai dibuka.",
+                              )
+                            : t(
+                                "Jadwal dibatalkan otomatis (riwayat tidak diisi 24 jam sebelum jadwal). Tidak bisa memilih jadwal sampai {date}.",
+                                { date: formatBlockDate(locale, item.bimbinganBlock.until) },
+                              )}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => handleUnblock(item)}
+                          disabled={unblockingId === item.id}
+                          className="mt-1.5 rounded-md bg-error-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-error-700 disabled:opacity-50"
+                        >
+                          {unblockingId === item.id ? t("Memproses…") : t("Buka blokir")}
+                        </button>
+                      </div>
+                    )}
                     {item.plagiarismCheckCount > 0 && (
                       <p className="mt-1 text-xs text-gray-400">
                         {t("Turnitin: {status}", {
