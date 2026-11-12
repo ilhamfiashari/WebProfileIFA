@@ -35,6 +35,12 @@ describe('describeAdminRequest', () => {
     expect(
       describeAdminRequest(
         'POST',
+        '/api/thesis-students/s1/bimbingan-unblock',
+      ),
+    ).toMatchObject({ action: 'thesisStudent.bimbinganUnblocked' });
+    expect(
+      describeAdminRequest(
+        'POST',
         '/api/thesis-students/progress/p1/reopen-edit',
       ),
     ).toMatchObject({
