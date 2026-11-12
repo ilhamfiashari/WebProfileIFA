@@ -1,5 +1,51 @@
 # About cockpit
 
+## Revision: city traffic, balloons and a larger canal fleet (2026-11-11/12)
+
+The cyberpunk city gains moving traffic in 3D (`city-traffic.ts`), hot-air
+balloons, and ten more vessels on the canal (`canal-ships.ts`). Layout, towers
+and the flight are unchanged.
+
+- *Roads*: cars, buses and light-trail bikes on the two avenues nearest each
+  bank and across the canal bridges, including their ramps. Vehicles in one
+  lane keep its pace, so they never run into one another, but the gaps between
+  them are irregular (bunches, long empty stretches, near-empty lanes), and
+  every lane has its own length before it repeats. The shader-painted cars of
+  the street grid remain as far-field traffic.
+- *Sky*: hover cars and freighters in sky lanes between the towers and across
+  the canal above some cross streets; cargo drones as couriers, crossers and on
+  station, each with a strobe; four tilt-rotor transports above the sky lanes;
+  two advertising airships; the existing distant airliners.
+- *Hot-air balloons*: five, over the canal. Dark gores with neon seams and
+  rings, a wicker basket, and a burner that fires in irregular bursts; they
+  drift with the wind, rise and sink slowly and turn gently. Each has its own
+  lane 19 m from the next, clear of the flight line, the sky lanes, the
+  airships and the transports.
+- *Canal fleet*: twenty vessels instead of ten. New kinds: cruise liner, gas
+  carrier with spherical tanks, car carrier, research vessel with helipad,
+  hydrofoil water bus, party catamaran, neon market boat, fishing boat and two
+  speedboats. Each ship has its own voyage length and about one voyage in four
+  never comes, so arrivals are irregular; the decision falls at the wrap,
+  behind the camera or deep in the haze. Ships sharing a lane sail half a
+  voyage apart and never meet.
+
+Each kind is one instanced body and one instanced set of lights. Positions are
+functions of time and district scroll only. Anything reaching the end of its
+run shrinks away over the last few hundred metres rather than vanishing.
+Counts were cut back on the user's request ("jangan terlalu banyak, nanti
+berat"): about 200 road vehicles, 64 hover cars, 6 freighters, 30 drones,
+4 transports, 2 airships and 5 balloons are placed per frame.
+
+**Checks on 2026-11-12** (Chrome, Apple M1 Pro, 1600 px): 60 fps with 16.7 ms
+median and 16.7-16.8 ms 95th-percentile frames at dusk and at night, High
+render tier; 117 draw calls and 1.30 million triangles; no console errors.
+`tsc` and ESLint pass.
+
+**Limits.** From cruise altitude road vehicles are still only a few pixels
+long and read mainly as moving lights. Vehicles do not stop at junctions.
+Balloons pass the jet at a distance, so they appear small. Mobile devices
+were not profiled.
+
 ## Revision: tropical coast replaces the open ocean (2026-11-11)
 
 The "ocean" environment (label now **Pesisir tropis / Tropical coast**; the
@@ -52,8 +98,16 @@ cockpit's cumulus field appears, becoming a deck below the aircraft by
   stars, haze, rain and snow particles, lightning). Rain falls only below the
   cloud deck's top.
 - *Clouds*: the cumulus field of the previous open-ocean scene
-  (`CockpitAtmosphere.tsx`), unchanged at the visitor's request, drawn over the
-  3D world. An experimental height-field cloud layer was removed.
+  (`CockpitAtmosphere.tsx`), kept at the visitor's request and drawn over the
+  3D world. An experimental height-field cloud layer was removed. On
+  2026-11-12 the density slider was made proportional (`flightCloudDensity` in
+  `cockpit-flight.ts`): the field now holds 960 clouds instead of 448, the
+  slider sets the share present (density^1.25, so 20 % is a scattering and
+  100 % every cloud), and dense cloud is slightly more opaque and wider so
+  neighbours merge. At 100 % above the deck top (30,000 FT) the view is a sea
+  of cloud to the horizon. Clouds now gather from 6,000 FT and are fully
+  developed by 15,000 FT, instead of appearing only above 10,000 FT. Measured
+  at 60 fps (16.7 ms median, 16.8 ms 95th percentile) at 20, 60 and 100 %.
 
 Over high ground the camera rides at least 140 m above the terrain, so it never
 passes through a hillside; the HUD keeps showing the pilot's altitude.

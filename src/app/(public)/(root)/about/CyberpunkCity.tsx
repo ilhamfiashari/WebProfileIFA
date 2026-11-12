@@ -23,6 +23,7 @@ import type { FlightAtmosphere } from "./use-flight-atmosphere";
 import { DISTRICT, createDistrictUniforms } from "./city-facades";
 import { createDistrict, DETAIL_LAYER, TRAFFIC_LAYER } from "./city-district";
 import { createAirTraffic } from "./flight-traffic";
+import { createCityTraffic } from "./city-traffic";
 
 type Props = {
   running: boolean;
@@ -181,6 +182,9 @@ export default function CyberpunkCity(props: Props) {
       // Distant air traffic above the towers (main camera only).
       const traffic = createAirTraffic(uniforms);
       scene.add(traffic.group);
+      // Road vehicles, sky lanes, drones, transports and airships within the district.
+      const vehicles = createCityTraffic(uniforms);
+      scene.add(vehicles.group);
 
       // Volumetric cumulus, GPU rain/snow and the storm's lightning bolt.
       const clouds = createCloudLayer(uniforms, () => clock.invalidate());
@@ -337,6 +341,7 @@ export default function CyberpunkCity(props: Props) {
         if (dt > 0 && travelled >= 0) forward += (flow / dt - forward) * Math.min(1, dt * 4);
         travelled = travel;
         traffic.update(dt, pilot.elapsed, flow, (2 * Math.tan((camera.fov * Math.PI) / 360)) / (zoom * Math.max(1, height)), state.night);
+        vehicles.update(pilot.elapsed, travel, state.night);
         uniforms.atmoDeckOffset.value.set(state.drift, travel);
         uniforms.atmoEyeHeight.value = camera.position.y;
         uniforms.atmoSky.value.w = pilot.elapsed;
@@ -383,6 +388,7 @@ export default function CyberpunkCity(props: Props) {
           mount.dataset.triangles = String(renderer.info.render.triangles);
           mount.dataset.activeShips = String(canal.activeShips.value);
           mount.dataset.trafficNearest = traffic.nearest().toFixed(0);
+          mount.dataset.vehicles = vehicles.tally();
         }
       };
       const resize = () => {
@@ -441,7 +447,7 @@ export default function CyberpunkCity(props: Props) {
         disposed = true; observer.disconnect(); removeStage(); removeTier();
         renderer.domElement.removeEventListener("webglcontextlost", onLost);
         renderer.domElement.removeEventListener("webglcontextrestored", onRestored);
-        city.dispose(); traffic.dispose();
+        city.dispose(); traffic.dispose(); vehicles.dispose();
         const geometries = new Set<THREE.BufferGeometry>();
         scene.traverse(node => {
           if (node instanceof THREE.Mesh) geometries.add(node.geometry);
