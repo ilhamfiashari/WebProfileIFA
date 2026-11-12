@@ -13,6 +13,7 @@ import {
 } from "@/utils/api";
 import {
   AlertTriangle,
+  Ban,
   CalendarClock,
   CheckCircle2,
   ChevronLeft,
@@ -86,6 +87,19 @@ function formatDate(locale: Locale, value: string) {
   }).format(new Date(value));
 }
 
+/** A moment in time (not a calendar date), shown as the day it falls on in WIB. */
+function formatInstantWib(locale: Locale, value: string) {
+  return new Intl.DateTimeFormat(intlTag(locale), {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Jakarta",
+  }).format(new Date(value));
+}
+
 function formatDateTile(locale: Locale, value: string) {
   const date = new Date(value);
   return {
@@ -103,6 +117,8 @@ function formatDateTile(locale: Locale, value: string) {
 
 const SELF_BOOK_WINDOW_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Self-booking closes this long before a session: the riwayat has to be filled by then. */
+const BOOKING_CLOSES_BEFORE_MS = DAY_MS;
 
 const STATUS_TONES = {
   success: {
@@ -278,6 +294,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
     getMyThesisProfile(user.email),
   ]);
   const scheme = profile?.scheme ?? null;
+  const block = profile?.bimbinganBlock ?? null;
   const progressDates = new Set(progress.map((entry) => entry.date.slice(0, 10)));
 
   // Only show occurrences that have an actual quota configured — a
@@ -397,6 +414,37 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
         </p>
       )}
 
+      {block && (
+        <div
+          role="alert"
+          className="flex gap-3 rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-900 shadow-sm dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-100"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600 dark:bg-rose-950 dark:text-rose-300">
+            <Ban className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="font-semibold">
+              {block.kind === "permanent"
+                ? t("Pendaftaran jadwal bimbingan kamu diblokir")
+                : t("Pendaftaran jadwal bimbingan kamu diblokir sementara")}
+            </p>
+            <p className="mt-1 leading-relaxed">
+              {block.kind === "permanent"
+                ? t(
+                    "Dua jadwal berturut-turut dibatalkan otomatis karena Riwayat Bimbingan tidak diisi 24 jam sebelum jadwal. Tombol pilih jadwal dikunci sampai dosen pembimbing membuka blokir. Hubungi dosen pembimbing.",
+                  )
+                : t(
+                    "Jadwal sebelumnya dibatalkan otomatis karena Riwayat Bimbingan tidak diisi 24 jam sebelum jadwal. Tombol pilih jadwal dikunci sampai {date}. Jadwal yang sudah kamu pilih tetap berlaku.",
+                    { date: formatInstantWib(locale, block.until ?? block.since) },
+                  )}
+            </p>
+            <p className="mt-1 text-xs opacity-80">
+              {t("Dua pembatalan otomatis berturut-turut menjadikan blokir permanen.")}
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard
           icon={CheckCircle2}
@@ -425,9 +473,17 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
             <ul className="list-disc space-y-1 pl-4">
               <li>
                 {t("Jika sudah memilih jadwal tapi belum mengisi Riwayat Bimbingan hingga")}{" "}
-                <strong>{t("1 jam sebelum jadwal dimulai")}</strong>
+                <strong>{t("24 jam sebelum jadwal dimulai")}</strong>
                 {t(
                   ", jadwal otomatis dibatalkan dan kamu tidak bisa mengisi riwayat lagi untuk tanggal itu.",
+                )}{" "}
+                {t("Pendaftaran jadwal juga ditutup 24 jam sebelum jadwal dimulai.")}
+              </li>
+              <li>
+                {t("Jadwal yang dibatalkan otomatis")}{" "}
+                <strong>{t("memblokir pendaftaran jadwal baru selama 7 hari")}</strong>
+                {t(
+                  ". Dua kali berturut-turut, pendaftaranmu diblokir sampai dosen pembimbing membukanya.",
                 )}
               </li>
               <li>
@@ -551,7 +607,10 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                             DAY_MS,
                         );
                         const tooFarAhead = daysAhead > SELF_BOOK_WINDOW_DAYS;
-                        const canPick = !full && !isPast && !tooFarAhead;
+                        // Session times are WIB wall-clock; the booking closes 24 hours before it starts.
+                        const startsAtMs = new Date(`${event.start.slice(0, 19)}+07:00`).getTime();
+                        const tooSoon = !isPast && startsAtMs - nowMs < BOOKING_CLOSES_BEFORE_MS;
+                        const canPick = !full && !isPast && !tooFarAhead && !tooSoon;
 
                         return (
                           <tr
@@ -619,6 +678,8 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                                 <StatusPill tone="muted">{t("Sudah lewat")}</StatusPill>
                               ) : tooFarAhead ? (
                                 <StatusPill tone="muted">{t("Belum dibuka")}</StatusPill>
+                              ) : tooSoon ? (
+                                <StatusPill tone="muted">{t("Pendaftaran ditutup")}</StatusPill>
                               ) : almostFull ? (
                                 <StatusPill tone="warning">{t("Hampir Penuh")}</StatusPill>
                               ) : (
@@ -642,6 +703,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                                     date={dateKey}
                                     scheme={scheme}
                                     hybridSeats={isHybrid ? { luringFull, asyncFull } : null}
+                                    blocked={!!block}
                                   />
                                 )
                               )}
@@ -747,7 +809,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                   </h2>
                   <p className="mb-2 text-xs text-muted-foreground">
                     {t(
-                      "Dibatalkan otomatis jika riwayat tidak diisi sebelum batas waktu (1 jam sebelum jadwal), atau dibatalkan dosen. Sesi yang dibatalkan tidak dihitung sebagai bimbingan.",
+                      "Dibatalkan otomatis jika riwayat tidak diisi sebelum batas waktu (24 jam sebelum jadwal), atau dibatalkan dosen. Sesi yang dibatalkan tidak dihitung sebagai bimbingan.",
                     )}
                   </p>
                   <div className="overflow-x-auto rounded-2xl border border-border bg-background shadow-sm">
@@ -974,7 +1036,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
             <ol className="flex flex-col gap-3 text-sm">
               {[
                 t("Pilih slot bimbingan yang tersedia pada tab Jadwal Tersedia."),
-                t("Isi Riwayat Bimbingan sebelum 1 jam menjelang jadwal dimulai."),
+                t("Isi Riwayat Bimbingan paling lambat 24 jam sebelum jadwal dimulai."),
                 t("Kalau Riwayat belum diisi tepat waktu, jadwal otomatis dibatalkan."),
               ].map((step, index) => (
                 <li key={step} className="flex items-start gap-2.5">

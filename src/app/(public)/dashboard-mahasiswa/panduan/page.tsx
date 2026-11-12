@@ -99,7 +99,7 @@ function buildSteps(t: TFunction): Step[] {
           .{" "}
           <span className="font-semibold text-amber-600 dark:text-amber-400">{t("Penting:")}</span>{" "}
           {t("kalau sudah memilih jadwal tapi belum mengisi Riwayat Bimbingan hingga")}{" "}
-          <strong>{t("1 jam sebelum jadwal dimulai")}</strong>
+          <strong>{t("24 jam sebelum jadwal dimulai")}</strong>
           {t(
             ", jadwal otomatis dibatalkan dan kamu tidak bisa mengisi jadwal itu lagi di hari yang sama.",
           )}
