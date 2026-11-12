@@ -11,6 +11,7 @@ import {
 } from './bimbingan-rules';
 
 const start = new Date('2026-11-20T02:00:00.000Z'); // 09:00 WIB
+const end = new Date(start.getTime() + 5 * HOUR_MS);
 const at = (hoursBefore: number) =>
   new Date(start.getTime() - hoursBefore * HOUR_MS);
 const booking = (
@@ -42,7 +43,13 @@ describe('fill deadline', () => {
   });
 
   it('closes self-booking exactly 24 hours before the session', () => {
-    expect(bookingClosesAt(start)).toEqual(at(24));
+    expect(bookingClosesAt(start, end, 'sync_luring')).toEqual(at(24));
+    expect(bookingClosesAt(start, end, 'hybrid')).toEqual(at(24));
+    expect(bookingClosesAt(start, end, null)).toEqual(at(24));
+  });
+
+  it('keeps an async session open until it ends', () => {
+    expect(bookingClosesAt(start, end, 'async')).toEqual(end);
   });
 });
 

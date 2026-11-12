@@ -41,8 +41,18 @@ export function fillDeadline(
   );
 }
 
-/** Self-booking closes this long before the session: after that, the riwayat could no longer be filled in time. */
-export function bookingClosesAt(sessionStart: Date): Date {
+/**
+ * Self-booking closes 24 hours before a session: after that, the riwayat could
+ * no longer be filled in time. An async session has no meeting time to prepare
+ * for, so it stays open until the session window ends (a booking made late
+ * gets the usual 3 hours from the moment it was made to fill the riwayat).
+ */
+export function bookingClosesAt(
+  sessionStart: Date,
+  sessionEnd: Date,
+  activityMode: string | null | undefined,
+): Date {
+  if (activityMode === 'async') return sessionEnd;
   return new Date(sessionStart.getTime() - FILL_DEADLINE_HOURS * HOUR_MS);
 }
 

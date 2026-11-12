@@ -3978,7 +3978,7 @@ describe('ScheduleActivitiesService', () => {
       bimbinganBlockPermanent: false,
       ...over,
     });
-    const open = (startsInHours: number) => {
+    const open = (startsInHours: number, mode: string | null = null) => {
       const start = new Date(Date.now() + startsInHours * 60 * 60 * 1000);
       // Bookings store the WIB calendar date; the activity time is WIB wall-clock.
       const wib = new Date(start.getTime() + 7 * 60 * 60 * 1000).toISOString();
@@ -3987,7 +3987,7 @@ describe('ScheduleActivitiesService', () => {
         category: 'Bimbingan',
         isManual: false,
         quota: 5,
-        bimbinganMode: null,
+        bimbinganMode: mode,
         startTime: wib.slice(11, 16),
         endTime: '23:59',
         exceptions: [],
@@ -4053,6 +4053,40 @@ describe('ScheduleActivitiesService', () => {
         service.selfBook('schedule-bimbingan-senin', date, 'siswa@example.com'),
       ).rejects.toThrow('24 jam sebelum jadwal dimulai');
       expect(prisma.scheduleBooking.create).not.toHaveBeenCalled();
+    });
+
+    it('keeps an async session open inside the last 24 hours', async () => {
+      prisma.thesisStudent.findUnique.mockResolvedValue(student());
+      const date = open(3, 'async');
+      prisma.scheduleBooking.create.mockResolvedValue({ id: 'b3' });
+
+      await service.selfBook(
+        'schedule-bimbingan-senin',
+        date,
+        'siswa@example.com',
+      );
+
+      expect(prisma.scheduleBooking.create).toHaveBeenCalled();
+    });
+
+    it('closes an async session once its window has ended', async () => {
+      prisma.thesisStudent.findUnique.mockResolvedValue(student());
+      // Started 30 hours ago, so its window (until 23:59 that day) is over.
+      const date = open(-30, 'async');
+
+      await expect(
+        service.selfBook('schedule-bimbingan-senin', date, 'siswa@example.com'),
+      ).rejects.toThrow();
+      expect(prisma.scheduleBooking.create).not.toHaveBeenCalled();
+    });
+
+    it('still closes a hybrid session 24 hours before it starts', async () => {
+      prisma.thesisStudent.findUnique.mockResolvedValue(student());
+      const date = open(20, 'hybrid');
+
+      await expect(
+        service.selfBook('schedule-bimbingan-senin', date, 'siswa@example.com'),
+      ).rejects.toThrow('24 jam sebelum jadwal dimulai');
     });
 
     it('still accepts a booking more than 24 hours before the session', async () => {
