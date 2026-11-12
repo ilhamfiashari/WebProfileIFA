@@ -155,14 +155,14 @@ export function BimbinganTabs({
   summary,
   plagiarismChecks,
   weekSchedule,
-  showTodayOnly,
+  initialDay,
   todayKey,
   progressStageBars,
 }: {
   summary: ThesisDashboardSummary;
   plagiarismChecks: AdminPlagiarismCheck[];
   weekSchedule: ThesisDashboardSummary["weekSchedule"];
-  showTodayOnly: boolean;
+  initialDay: string;
   todayKey: string;
   /** Rendered server-side by the page (it calls getT() itself) and passed
    * down, since a Server Component can't be imported into this client file. */
@@ -304,7 +304,7 @@ export function BimbinganTabs({
           >
             <WeekScheduleTable
               items={weekSchedule}
-              showTodayOnly={showTodayOnly}
+              initialDay={initialDay}
               todayKey={todayKey}
               canAddStudent
               onAddStudent={() => {

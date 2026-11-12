@@ -8,8 +8,18 @@ import {
   type SeatMode,
   matchesModeFilter,
 } from "@/lib/bimbingan-mode";
-import { ChevronLeft, ChevronRight, Eye, RotateCcw, Search, UserPlus, XCircle } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  RotateCcw,
+  Search,
+  Undo2,
+  UserPlus,
+  XCircle,
+} from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { MODE_FILTER_OPTIONS, SeatModeBadge, seatOrderLabel } from "./seat-mode-ui";
 
@@ -66,9 +76,23 @@ export function formatScheduleDate(locale: Locale, value: string) {
 
 const isVoided = (item: WeekScheduleItem) => item.cancelled || Boolean(item.noShow);
 
+/** Short label for a day tab: "Kam 12" with the weekday spelled by the locale. */
+function dayTabLabel(locale: Locale, value: string) {
+  const weekday = new Intl.DateTimeFormat(intlTag(locale), {
+    weekday: "short",
+    timeZone: "UTC",
+  }).format(new Date(value));
+  const day = new Intl.DateTimeFormat(intlTag(locale), {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(value));
+  return `${weekday}, ${day}`;
+}
+
 export function WeekScheduleTable({
   items,
-  showTodayOnly,
+  initialDay = "all",
   todayKey,
   canAddStudent,
   onAddStudent,
@@ -76,7 +100,8 @@ export function WeekScheduleTable({
   notice,
 }: {
   items: WeekScheduleItem[];
-  showTodayOnly: boolean;
+  /** "all", or a YYYY-MM-DD date to open on that day's tab. */
+  initialDay?: string;
   todayKey: string;
   canAddStudent: boolean;
   onAddStudent: () => void;
@@ -85,6 +110,10 @@ export function WeekScheduleTable({
 }) {
   const t = useT();
   const locale = useLocale();
+  const router = useRouter();
+  const [day, setDay] = useState(initialDay);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
+  const [restoreError, setRestoreError] = useState("");
   const [query, setQuery] = useState("");
   const [history, setHistory] = useState<HistoryFilter>("all");
   const [status, setStatus] = useState<StatusFilter>("all");
@@ -98,9 +127,51 @@ export function WeekScheduleTable({
     [items],
   );
 
+  // One tab per day that has sessions in the window, in date order.
+  const days = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of items) counts.set(item.date, (counts.get(item.date) ?? 0) + 1);
+    return [...counts.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [items]);
+  const activeDay = day === "all" || days.some(([date]) => date === day) ? day : "all";
+  const dayItems = useMemo(
+    () => (activeDay === "all" ? items : items.filter((item) => item.date === activeDay)),
+    [items, activeDay],
+  );
+
+  const handleRestore = async (item: WeekScheduleItem) => {
+    if (
+      !window.confirm(
+        t('Batalkan pembatalan bimbingan "{name}"? Jadwalnya aktif kembali.', {
+          name: item.studentName,
+        }),
+      )
+    ) {
+      return;
+    }
+    setRestoringId(item.bookingId);
+    setRestoreError("");
+    try {
+      const response = await fetch(
+        `/api/admin/schedule/${encodeURIComponent(item.activityId)}/bookings/${encodeURIComponent(item.bookingId)}/restore`,
+        { method: "PATCH" },
+      );
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        const message = Array.isArray(data?.message) ? data.message[0] : data?.message;
+        throw new Error(t(message || "Gagal memulihkan jadwal."));
+      }
+      router.refresh();
+    } catch (caught) {
+      setRestoreError(caught instanceof Error ? caught.message : t("Gagal memulihkan jadwal."));
+    } finally {
+      setRestoringId(null);
+    }
+  };
+
   const filtered = useMemo(() => {
     const search = query.trim().toLocaleLowerCase("id");
-    return items.filter((item) => {
+    return dayItems.filter((item) => {
       if (history === "filled" && !item.progressSubmitted) return false;
       if (history === "empty" && item.progressSubmitted) return false;
       if (status === "active" && isVoided(item)) return false;
@@ -117,7 +188,7 @@ export function WeekScheduleTable({
           .includes(search)
       );
     });
-  }, [items, query, history, status, scheme, mode]);
+  }, [dayItems, query, history, status, scheme, mode]);
 
   const filtersActive =
     Boolean(query.trim()) || history !== "all" || status !== "all" || !!scheme || mode !== "all";
@@ -145,19 +216,40 @@ export function WeekScheduleTable({
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-2">
-          <Link href="/admin-ifa/bimbingan" className={tabClass(!showTodayOnly)}>
-            {t("Semua")}
-          </Link>
-          <Link href="/admin-ifa/bimbingan?jadwal=hari-ini" className={tabClass(showTodayOnly)}>
-            {t("Hari Ini")}
-          </Link>
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label={t("Filter hari")}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeDay === "all"}
+            onClick={() => {
+              setDay("all");
+              setPage(1);
+            }}
+            className={tabClass(activeDay === "all")}
+          >
+            {t("Semua")} ({items.length})
+          </button>
+          {days.map(([date, count]) => (
+            <button
+              key={date}
+              type="button"
+              role="tab"
+              aria-selected={activeDay === date}
+              onClick={() => {
+                setDay(date);
+                setPage(1);
+              }}
+              className={tabClass(activeDay === date)}
+            >
+              {date === todayKey ? t("Hari Ini") : dayTabLabel(locale, date)} ({count})
+            </button>
+          ))}
         </div>
         <div className="flex items-center gap-3">
           <p className="text-xs text-gray-400">
-            {showTodayOnly
-              ? t("{count} sesi hari ini", { count: items.length })
-              : t("{count} sesi sisa minggu ini", { count: items.length })}
+            {activeDay === "all"
+              ? t("{count} sesi dalam 7 hari ke depan", { count: items.length })
+              : t("{count} sesi pada hari terpilih", { count: dayItems.length })}
           </p>
           <button
             type="button"
@@ -173,6 +265,12 @@ export function WeekScheduleTable({
           </button>
         </div>
       </div>
+
+      {restoreError && (
+        <output className="block rounded-lg bg-error-50 px-3 py-2 text-xs text-error-700 dark:bg-error-500/15 dark:text-error-400">
+          {restoreError}
+        </output>
+      )}
 
       {notice && (
         <output className="block rounded-lg bg-success-50 px-3 py-2 text-xs text-success-700 dark:bg-success-500/15 dark:text-success-400">
@@ -314,16 +412,15 @@ export function WeekScheduleTable({
                     className="px-5 py-12 text-center text-sm text-gray-500 dark:text-gray-400"
                   >
                     {items.length === 0
-                      ? showTodayOnly
-                        ? t("Tidak ada jadwal bimbingan hari ini.")
-                        : t("Tidak ada jadwal bimbingan sisa minggu ini.")
+                      ? t("Tidak ada jadwal bimbingan dalam 7 hari ke depan.")
                       : t("Tidak ada jadwal dalam filter ini.")}
                   </td>
                 </tr>
               )}
               {visible.map((item, index) => {
                 const voided = isVoided(item);
-                const riwayatHref = `/admin-ifa/bimbingan/${encodeURIComponent(item.studentId)}/riwayat`;
+                // `from` lets the page's back link return here instead of the student profile.
+                const riwayatHref = `/admin-ifa/bimbingan/${encodeURIComponent(item.studentId)}/riwayat?from=ringkasan`;
                 return (
                   <tr
                     key={item.bookingId}
@@ -430,6 +527,18 @@ export function WeekScheduleTable({
                           <Eye className="size-3.5" />
                           {t("Lihat")}
                         </Link>
+                        {item.cancelled && (
+                          <button
+                            type="button"
+                            onClick={() => handleRestore(item)}
+                            disabled={restoringId === item.bookingId}
+                            title={t("Batalkan pembatalan: aktifkan jadwal ini lagi")}
+                            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-600 ring-1 ring-inset ring-brand-200 transition-colors hover:bg-brand-50 disabled:opacity-50 dark:text-brand-300 dark:ring-brand-500/30 dark:hover:bg-brand-500/10"
+                          >
+                            <Undo2 className="size-3.5" />
+                            {restoringId === item.bookingId ? t("Memproses…") : t("Urungkan")}
+                          </button>
+                        )}
                         {!voided && (
                           <button
                             type="button"

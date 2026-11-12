@@ -119,11 +119,10 @@ export default async function AdminBimbinganPage({
   }
 
   const { jadwal: jadwalFilter } = await searchParams;
-  const showTodayOnly = jadwalFilter === "hari-ini";
   const todayKey = new Date().toISOString().slice(0, 10);
-  const weekSchedule = showTodayOnly
-    ? summary.weekSchedule.filter((item) => item.date === todayKey)
-    : summary.weekSchedule;
+  // The old "?jadwal=hari-ini" link still opens on today's tab.
+  const initialDay = jadwalFilter === "hari-ini" ? todayKey : "all";
+  const weekSchedule = summary.weekSchedule;
 
   const tourSteps: DriveStep[] = [
     {
@@ -278,7 +277,7 @@ export default async function AdminBimbinganPage({
           summary={summary}
           plagiarismChecks={plagiarismChecks}
           weekSchedule={weekSchedule}
-          showTodayOnly={showTodayOnly}
+          initialDay={initialDay}
           todayKey={todayKey}
           progressStageBars={<ProgressStageBars data={summary.progressByStage} />}
         />

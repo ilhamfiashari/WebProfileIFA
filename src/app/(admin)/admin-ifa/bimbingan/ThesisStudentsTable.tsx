@@ -585,7 +585,7 @@ export function ThesisStudentsTable({
                         </button>
                       )}
                       <Link
-                        href={`/admin-ifa/bimbingan/${encodeURIComponent(item.id)}/riwayat`}
+                        href={`/admin-ifa/bimbingan/${encodeURIComponent(item.id)}/riwayat?from=mahasiswa`}
                         className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"
                         title={t("Lihat progress")}
                       >
