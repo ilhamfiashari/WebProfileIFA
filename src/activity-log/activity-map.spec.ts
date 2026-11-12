@@ -33,6 +33,12 @@ describe('describeAdminRequest', () => {
       ),
     ).toMatchObject({ action: 'thesisStudent.lateFillGranted' });
     expect(
+      describeAdminRequest(
+        'PATCH',
+        '/api/schedule-activities/a1/bookings/b1/restore',
+      ),
+    ).toMatchObject({ action: expect.stringContaining('restored') });
+    expect(
       describeAdminRequest('POST', '/api/thesis-students/s1/bimbingan-unblock'),
     ).toMatchObject({ action: 'thesisStudent.bimbinganUnblocked' });
     expect(

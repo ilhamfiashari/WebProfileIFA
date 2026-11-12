@@ -1029,6 +1029,138 @@ export class ScheduleActivitiesService {
     return { success: true, cancelledAt: now.toISOString() };
   }
 
+  /**
+   * Undoes a cancellation the dosen made by mistake. Only a dosen's own
+   * cancellation can be undone: one the sweep made (autoCancelledAt) is a miss
+   * on the student's record, and is forgiven with a late-fill grant instead.
+   * The seat must still be free, and the riwayat deadline must not have passed
+   * in the meantime, or the sweep would void the booking again within minutes
+   * and count it against the student.
+   */
+  async restoreBookingByDosen(activityId: string, bookingId: string) {
+    const booking = await this.prisma.scheduleBooking.findFirst({
+      where: { id: bookingId, scheduleActivityId: activityId },
+      include: { scheduleActivity: { include: { exceptions: true } } },
+    });
+    if (!booking) {
+      throw new NotFoundException(`Booking "${bookingId}" not found`);
+    }
+    const activity = booking.scheduleActivity;
+    if (activity.category !== 'Bimbingan') {
+      throw new BadRequestException(
+        'Hanya jadwal bimbingan yang bisa dipulihkan dari sini.',
+      );
+    }
+    if (!booking.noShowAt || !booking.cancelledAt) {
+      throw new BadRequestException('Jadwal ini tidak sedang dibatalkan.');
+    }
+    if (booking.autoCancelledAt) {
+      throw new BadRequestException(
+        'Jadwal ini dibatalkan otomatis karena riwayat tidak diisi. Gunakan "Beri kelonggaran" untuk memulihkannya.',
+      );
+    }
+
+    const bookingDateKey = dateKey(booking.date);
+    const exception = activity.exceptions.find(
+      (item) => dateKey(item.date) === bookingDateKey,
+    );
+    if (exception?.cancelled) {
+      throw new BadRequestException('Tanggal ini sedang dibatalkan');
+    }
+
+    const progress = await this.prisma.thesisProgress.findUnique({
+      where: {
+        thesisStudentId_date: {
+          thesisStudentId: booking.thesisStudentId,
+          date: booking.date,
+        },
+      },
+    });
+    const dosenAdded = Boolean(
+      booking.addedByDosenAt || booking.extraFillUntil,
+    );
+    const deadline = dosenAdded
+      ? dosenAddedFillDeadline(
+          booking,
+          sessionInstant(booking.date, exception?.endTime ?? activity.endTime),
+        )
+      : fillDeadline(
+          booking,
+          occurrenceStartInstant(
+            booking.date,
+            effectiveStartTime(activity, exception),
+          ),
+        );
+    if (!progress && Date.now() >= deadline.getTime()) {
+      throw new BadRequestException(
+        'Batas pengisian riwayat untuk jadwal ini sudah lewat, jadi pembatalan tidak bisa dibatalkan. Tambahkan mahasiswa lagi lewat "Input Mahasiswa".',
+      );
+    }
+
+    const previous = {
+      noShowAt: booking.noShowAt,
+      cancelledAt: booking.cancelledAt,
+      cancelledReason: booking.cancelledReason,
+    };
+    const [claimed] = await this.prisma.$transaction([
+      // Guarded on the same state so two quick clicks restore exactly once.
+      this.prisma.scheduleBooking.updateMany({
+        where: {
+          id: bookingId,
+          noShowAt: { not: null },
+          autoCancelledAt: null,
+        },
+        data: { noShowAt: null, cancelledAt: null, cancelledReason: null },
+      }),
+      // Only the riwayat that went down with this very cancellation.
+      this.prisma.thesisProgress.updateMany({
+        where: {
+          thesisStudentId: booking.thesisStudentId,
+          date: booking.date,
+          cancelledAt: booking.cancelledAt,
+        },
+        data: { cancelledAt: null },
+      }),
+    ]);
+    if (claimed.count === 0) {
+      throw new BadRequestException('Jadwal ini tidak sedang dibatalkan.');
+    }
+
+    // A seat taken in the meantime may have filled the quota: a dosen-added
+    // seat sits outside it, any other must fit back in.
+    if (!booking.addedByDosenAt) {
+      const quotas = effectiveQuotas(activity, exception);
+      const seatMode = bookingSeatMode(
+        activity.bimbinganMode,
+        booking.seatMode,
+      );
+      await this.assertWithinSeatQuota(
+        {
+          activityId,
+          activityMode: activity.bimbinganMode,
+          date: booking.date,
+          seatMode,
+          quota: seatMode === 'async' ? quotas.async : quotas.luring,
+        },
+        async () => {
+          await this.prisma.scheduleBooking.update({
+            where: { id: bookingId },
+            data: previous,
+          });
+          await this.prisma.thesisProgress.updateMany({
+            where: {
+              thesisStudentId: booking.thesisStudentId,
+              date: booking.date,
+              cancelledAt: null,
+            },
+            data: { cancelledAt: previous.cancelledAt },
+          });
+        },
+      );
+    }
+    return { success: true };
+  }
+
   /** Resolves a NIM to the student a dosen is about to add to a session. */
   async lookupStudentByNim(nim: string) {
     const cleanNim = nim?.trim();
