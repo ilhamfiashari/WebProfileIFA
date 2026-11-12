@@ -298,22 +298,31 @@ export const studentEmailCopy = {
       end: string;
       location: string | null;
       bimbinganMode: string | null;
+      /** `first` goes out 48 hours before the session, `second` 27 hours before. */
+      stage: 'first' | 'second';
+      /** When the riwayat is due: 24 hours before the session starts. */
+      deadline: Date;
       url: Url;
     },
   ): EmailSpec {
     const day = formatDayLabel(p.date, locale);
+    const due = `${formatDateTimeWib(p.deadline, locale)} WIB`;
     const details = bimbinganModeDetails(locale, p.bimbinganMode, p.location);
     const asyncNote =
       p.bimbinganMode === 'async' ? [ASYNC_MODE_NOTE[locale]] : [];
+    const last = p.stage === 'second';
     return locale === 'en'
       ? {
-          subject:
-            'Reminder: fill in your Supervision History before your session',
-          heading: 'Supervision History not filled in yet',
+          subject: last
+            ? 'Last reminder: fill in your Supervision History today'
+            : 'Reminder: fill in your Supervision History before the deadline',
+          heading: last
+            ? 'The Supervision History deadline is close'
+            : 'Supervision History not filled in yet',
           greeting: `Hello ${escapeMarkdown(p.name)},`,
           paragraphs: [
-            `Your supervision session on **${day}** at **${p.start}-${p.end}** starts in 2 hours, but you haven't filled in the Supervision History for this date.`,
-            'Please fill it in **at least 1 hour before the session starts** — otherwise this session is automatically treated as missed and cannot be booked again for the same date.',
+            `You booked a supervision session on **${day}** at **${p.start}-${p.end}**, but you haven't filled in the Supervision History for this date yet.`,
+            `It must be filled in **at least 24 hours before the session starts**, which is **${due}**. After that this session is cancelled automatically and your supervision booking is blocked for a while. If it happens twice in a row, the block stays until your supervisor lifts it.`,
           ],
           details,
           closing: asyncNote,
@@ -325,12 +334,16 @@ export const studentEmailCopy = {
             : undefined,
         }
       : {
-          subject: 'Pengingat: isi Riwayat Bimbingan sebelum jadwal kamu',
-          heading: 'Belum mengisi Riwayat Bimbingan',
+          subject: last
+            ? 'Pengingat terakhir: isi Riwayat Bimbingan hari ini'
+            : 'Pengingat: isi Riwayat Bimbingan sebelum batas waktu',
+          heading: last
+            ? 'Batas pengisian Riwayat Bimbingan sudah dekat'
+            : 'Belum mengisi Riwayat Bimbingan',
           greeting: `Halo ${escapeMarkdown(p.name)},`,
           paragraphs: [
-            `Jadwal bimbinganmu tanggal **${p.date}** pukul **${p.start}-${p.end}** tinggal 2 jam lagi, tapi kamu belum mengisi Riwayat Bimbingan untuk tanggal ini.`,
-            'Segera isi sebelum **1 jam sebelum jadwal dimulai** — kalau tidak, jadwal ini otomatis dianggap tidak diikuti dan tidak bisa didaftar ulang untuk tanggal yang sama.',
+            `Kamu sudah memilih jadwal bimbingan tanggal **${day}** pukul **${p.start}-${p.end}**, tapi belum mengisi Riwayat Bimbingan untuk tanggal ini.`,
+            `Riwayat wajib diisi **paling lambat 24 jam sebelum jadwal dimulai**, yaitu **${due}**. Lewat dari itu, jadwal otomatis dibatalkan dan pendaftaran bimbinganmu diblokir sementara. Kalau terjadi dua kali berturut-turut, blokirnya permanen sampai dosen pembimbing membukanya.`,
           ],
           details,
           closing: asyncNote,
@@ -413,6 +426,98 @@ export const studentEmailCopy = {
         };
   },
 
+  bimbinganBlocked(
+    locale: Locale,
+    p: {
+      name: string;
+      /** The session that was cancelled for a missing riwayat. */
+      date: string;
+      kind: 'temporary' | 'permanent';
+      /** Temporary block only: when it ends. */
+      until: Date | null;
+      url: Url;
+    },
+  ): EmailSpec {
+    const day = formatDayLabel(p.date, locale);
+    const temporary = p.kind === 'temporary';
+    const until = p.until ? `${formatDateTimeWib(p.until, locale)} WIB` : '';
+    return locale === 'en'
+      ? {
+          subject: temporary
+            ? 'Your supervision booking is blocked for now'
+            : 'Your supervision booking is blocked',
+          heading: temporary
+            ? 'Supervision booking blocked for now'
+            : 'Supervision booking blocked',
+          greeting: `Hello ${escapeMarkdown(p.name)},`,
+          paragraphs: temporary
+            ? [
+                `Your supervision session on **${day}** was cancelled automatically because the Supervision History was not filled in 24 hours before it started. For that reason you **cannot book new supervision sessions** until **${until}**.`,
+                'Sessions you already booked stay as they are. If your next session is also cancelled automatically, the block becomes **permanent** until your supervisor lifts it.',
+              ]
+            : [
+                `Two of your supervision sessions in a row were cancelled automatically because the Supervision History was not filled in 24 hours before they started (the latest was **${day}**).`,
+                'You **cannot book new supervision sessions** until your supervisor lifts the block. Please contact your supervisor to talk about it.',
+              ],
+          cta: p.url ? { label: 'View Schedule', url: p.url } : undefined,
+          textLink: p.url ? `View your schedule: ${p.url}` : undefined,
+        }
+      : {
+          subject: temporary
+            ? 'Pendaftaran bimbingan kamu diblokir sementara'
+            : 'Pendaftaran bimbingan kamu diblokir',
+          heading: temporary
+            ? 'Pendaftaran bimbingan diblokir sementara'
+            : 'Pendaftaran bimbingan diblokir',
+          greeting: `Halo ${escapeMarkdown(p.name)},`,
+          paragraphs: temporary
+            ? [
+                `Jadwal bimbingan tanggal **${day}** dibatalkan otomatis karena Riwayat Bimbingan belum diisi 24 jam sebelum jadwal dimulai. Karena itu kamu **tidak bisa mendaftar jadwal bimbingan baru** sampai **${until}**.`,
+                'Jadwal yang sudah kamu pilih sebelumnya tetap berlaku. Kalau jadwal berikutnya juga dibatalkan otomatis, blokirnya menjadi **permanen** sampai dosen pembimbing membukanya.',
+              ]
+            : [
+                `Dua jadwal bimbingan kamu berturut-turut dibatalkan otomatis karena Riwayat Bimbingan tidak diisi 24 jam sebelum jadwal dimulai (yang terakhir tanggal **${day}**).`,
+                'Kamu **tidak bisa mendaftar jadwal bimbingan baru** sampai dosen pembimbing membuka blokir. Silakan hubungi dosen pembimbing untuk membahasnya.',
+              ],
+          cta: p.url ? { label: 'Lihat Jadwal', url: p.url } : undefined,
+          textLink: p.url ? `Lihat jadwalmu: ${p.url}` : undefined,
+        };
+  },
+
+  bimbinganUnblocked(locale: Locale, p: { name: string; url: Url }): EmailSpec {
+    return locale === 'en'
+      ? {
+          subject: 'Your supervision booking block was lifted',
+          heading: 'Supervision booking is open again',
+          greeting: `Hello ${escapeMarkdown(p.name)},`,
+          paragraphs: [
+            'Your supervisor lifted the block on your supervision booking. You can book supervision sessions again.',
+            'Please remember to fill in the Supervision History **at least 24 hours before** each session, otherwise the session is cancelled automatically.',
+          ],
+          cta: p.url
+            ? { label: 'Book a Supervision Slot', url: p.url }
+            : undefined,
+          textLink: p.url
+            ? `Book a supervision slot here: ${p.url}`
+            : undefined,
+        }
+      : {
+          subject: 'Blokir pendaftaran bimbingan kamu dibuka',
+          heading: 'Pendaftaran bimbingan dibuka kembali',
+          greeting: `Halo ${escapeMarkdown(p.name)},`,
+          paragraphs: [
+            'Dosen pembimbing sudah membuka blokir pendaftaran bimbinganmu. Kamu bisa mendaftar jadwal bimbingan lagi.',
+            'Ingat untuk mengisi Riwayat Bimbingan **paling lambat 24 jam sebelum** jadwal dimulai, kalau tidak jadwalnya otomatis dibatalkan.',
+          ],
+          cta: p.url
+            ? { label: 'Daftar Jadwal Bimbingan', url: p.url }
+            : undefined,
+          textLink: p.url
+            ? `Daftar jadwal bimbingan di sini: ${p.url}`
+            : undefined,
+        };
+  },
+
   bookingCancelled(
     locale: Locale,
     p: {
@@ -431,7 +536,7 @@ export const studentEmailCopy = {
           heading: 'Supervision slot cancelled automatically',
           greeting: `Hello ${escapeMarkdown(p.name)},`,
           paragraphs: [
-            "You didn't submit your Supervision History by the deadline (1 hour before the session starts), so you are **no longer registered** for this slot:",
+            "You didn't submit your Supervision History by the deadline (24 hours before the session starts), so you are **no longer registered** for this slot:",
           ],
           details: [
             ['Date', day],
@@ -453,7 +558,7 @@ export const studentEmailCopy = {
           heading: 'Jadwal bimbingan dibatalkan otomatis',
           greeting: `Halo ${escapeMarkdown(p.name)},`,
           paragraphs: [
-            'Kamu tidak submit Riwayat Bimbingan sampai batas waktu yang ditentukan (1 jam sebelum jadwal dimulai), jadi kamu **tidak terdaftar lagi** untuk bimbingan di jadwal berikut:',
+            'Kamu tidak submit Riwayat Bimbingan sampai batas waktu yang ditentukan (24 jam sebelum jadwal dimulai), jadi kamu **tidak terdaftar lagi** untuk bimbingan di jadwal berikut:',
           ],
           details: [
             ['Hari/Tanggal', day],

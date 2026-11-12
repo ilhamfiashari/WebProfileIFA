@@ -30,6 +30,7 @@ import { DecideRevisionRequestDto } from './dto/decide-revision-request.dto';
 import { ProgressRevisionsService } from './progress-revisions.service';
 import { AcknowledgeAnnouncementDto } from './dto/acknowledge-announcement.dto';
 import { GrantLateFillDto } from './dto/grant-late-fill.dto';
+import { blockPayload } from '../schedule-activities/bimbingan-rules';
 import { CreateThesisDocumentDto } from './dto/create-thesis-document.dto';
 import { CreateThesisProgressDto } from './dto/create-thesis-progress.dto';
 import { CreateThesisStudentDto } from './dto/create-thesis-student.dto';
@@ -98,6 +99,8 @@ export class ThesisStudentsController {
       hasSeenAnnouncement: student.announcementAckAt !== null,
       hasSignature: Boolean(student.signatureFileName),
       locale: normalizeLocale(student.locale),
+      // Set while the student cannot book new bimbingan sessions: the Jadwal page shows it.
+      bimbinganBlock: blockPayload(student),
     };
   }
 
@@ -654,6 +657,14 @@ export class ThesisStudentsController {
     @Body() dto: GrantLateFillDto,
   ) {
     return this.service.grantLateFill(bookingId, dto.note);
+  }
+
+  // "Buka blokir": lifts a temporary or permanent bimbingan block and emails the student.
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Post(':id/bimbingan-unblock')
+  unblockBimbingan(@Param('id') id: string) {
+    return this.service.unblockBimbingan(id);
   }
 
   @UseGuards(JwtAuthGuard)

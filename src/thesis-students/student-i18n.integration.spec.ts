@@ -280,6 +280,8 @@ describe('student language (id / en)', () => {
         end: '10:00',
         location: 'Lab 1',
         bimbinganMode: 'sync_luring',
+        stage: 'first',
+        deadline: new Date('2026-09-15T02:00:00.000Z'),
         url,
       }),
       sessionReminder: studentEmailCopy.sessionReminder(locale, {
