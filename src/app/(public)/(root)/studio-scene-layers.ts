@@ -39,6 +39,9 @@ export function layerStyle(view: LayerView): CSSProperties {
   return { left: `${view.x / 1672 * 100}%`, top: `${view.y / 941 * 100}%`, width: `${view.width / 1672 * 100}%`, height: `${view.height / 941 * 100}%` };
 }
 
+/** The window opening on the plate, minus the plant and the laptop standing in front of it. */
+export const WINDOW_OPENING = "M382 0 L1340 0 L1340 550 L1292 550 L1292 447 L996 442 L982 547 L756 538 L699 435 L490 426 L405 496 L382 496 Z";
+
 export const StudioClockContext = createContext<FrameClock | null>(null);
 /** 2D layers keep their established sharpness on High/Medium and drop to 1x on Low. */
 const studioPixelRatio = (tier: RenderTier) => Math.min(devicePixelRatio || 1, tier === "low" ? 1 : 1.5);
@@ -104,5 +107,5 @@ export function quadProjection(corners: readonly (readonly [number, number])[], 
 let river: Path2D | null = null;
 /** River contour follows the banks; foreground buildings and the laptop are excluded. Built once. */
 export function riverContour() {
-  return river ??= new Path2D("M650 343 L728 340 L804 344 L880 355 L960 366 L1040 383 L1120 397 L1200 414 L1285 432 L1340 449 L1340 480 L1294 478 L1292 449 L995 442 L983 523 L957 516 L918 499 L871 480 L825 462 L793 445 L766 430 L758 400 L739 395 L715 392 L692 386 L650 369 Z");
+  return river ??= new Path2D("M628 339 L806 339 L880 355 L960 366 L1040 383 L1120 397 L1200 414 L1285 432 L1340 449 L1340 480 L1294 478 L1292 449 L995 442 L983 523 L957 516 L918 499 L871 480 L825 462 L793 445 L766 430 L758 400 L739 395 L715 392 L692 386 L650 369 L628 356 Z");
 }

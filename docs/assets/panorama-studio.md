@@ -18,6 +18,100 @@ placement, and mobile composition.
 
 ## Animation and controls
 
+### Living workspace (2026-11-11)
+
+This revision supersedes the older notes below wherever they differ. No image
+file and no package was added; everything is cut or derived from the three
+registered plates and `panorama-robot.webp`.
+
+**State.** `panorama-store.ts` holds the visitor's choices (pause, quality,
+lamp, keyboard, laptop, robot) and saves them in `localStorage`. Canvases read
+`panoramaEnv` while drawing, so no layer needs a React render to follow
+another. The existing `FrameClock` is still the only canvas loop. GSAP runs
+short timelines only: the laptop zoom, the robot, the mouse settling.
+
+**Behind the glass.** All outdoor layers sit in one group clipped to the window
+opening (minus the plant and laptop in front of it). The view does not follow
+the pointer; only the robot does.
+
+- *River* (`StudioRiver.tsx`): one small WebGL layer. It refracts the plate in
+  ground-plane coordinates, so ripples grow toward the window, and takes wake
+  crests, foam and cabin light from an effect texture painted by the fleet.
+  Rain adds ring ripples. Without WebGL the earlier 2D strip refraction is used.
+- *Ships* (`studio-fleet.ts`): six vessels (ferry, cruise boat, container
+  barge, two water taxis, speedboat), about 1.6-2x the old size, on splines
+  along the river bends at constant world speed. Hulls are drawn by code from
+  boxes in the plate's perspective and lit per plate, then softened and graded
+  toward the photograph. A photographic cut-out could replace `drawShip`
+  without touching anything else.
+- *Rail bridge* (`StudioBridge.tsx`): the photographed girder span is only
+  about five plate pixels above the water. Over the channel (x 627-803) it is
+  painted out with neighbouring water and replaced by a span that rises to
+  about 21 pixels of clearance; the original deck remains on the bank. Ships
+  pass under it and fade into the distance there.
+- *Traffic* (`StudioTraffic.tsx`): cars on three photographed roads (measured
+  centre lines with occlusion ranges, left-hand traffic), as lamps at dusk and
+  night and small bodies by day. A six-car train crosses the rail bridge in
+  each direction, following the gradient of the raised span.
+- *Buildings*: lit rooms are the night plate's own window pixels, revealed in
+  5 px blocks inside the daylight silhouette. Arriving at dusk, about a third
+  come on over the next minute; at night a few switch off and on. Signs, the
+  LED wall, running contour lights and beacons keep their earlier treatment at
+  calmer rates.
+- *Sky*: two cloud textures in three bands with different speeds; irregular
+  lightning in a storm.
+- *Glass* (`StudioGlass.tsx`): in drizzle, rain and storm, beads form on the
+  pane and runners slide down at uneven speeds. A faint reflection of the lamp
+  and the laptop appears against a dark sky.
+
+**Laptop** (`StudioLaptop.tsx`, `laptop-screen.ts`, `mini-computer.ts`). The
+display is one 640x390 canvas projected onto the photographed panel and
+painted from the studio clock about twenty times a second, never through
+React. Screens: Kali desktop (a terminal session, then a pointer opens the file
+manager, enters a folder and previews a note), secure terminal, steganography
+(LSB hide and read-back), network lab (TCP handshake and a sample route),
+analytics dashboard, IoT sensors, research view. Auto rotates every 30 s.
+Clicking the screen grows a viewer out of the panel (GSAP) and folds it back on
+close.
+
+The viewer's **mini computer** is a file explorer beside a terminal over one
+in-memory machine. Clicking a folder or file types the matching command.
+Commands are matched against a fixed table: `ls cd pwd cat tree mkdir touch
+rm`, `caesar`, `base64`, `hash` (browser Web Crypto, local), `stego hide|reveal`,
+`ping`, `traceroute server`, `hosts`, `scan --demo`, `iot status`,
+`mqtt sub lab/#`, `mode`, and a few system commands. Network-looking commands
+print prepared sample output with documentation addresses. Nothing is
+evaluated or executed, no request is made, and files exist only in the page's
+memory (at most twelve of the visitor's own).
+
+**Desk.**
+
+- *Robot*: blinks, glances and shifts its weight at uneven intervals instead
+  of looping; head and drawn eyes follow the pointer within limits; a click
+  waves from the shoulder, nods and speaks. The first click greets by the hour,
+  then 22 lines play in a shuffled order. Sound only starts from a click.
+- *Keyboard*: lighting recolours only the pixels where the plate shows LED
+  light, per column in the board's perspective. Modes: static, rainbow wave,
+  breathing, reactive typing (keys light as the laptop or the visitor types),
+  off. Clicking the keys opens a card for mode, colour and brightness.
+- *Lamp*: clicking the shade switches it and opens a card for brightness and
+  warm, neutral or cool light. A cone of light follows the head; at night an
+  unlit lamp leaves its corner dark.
+- *Plant*: seven leaves turn on their stems by about a pixel in passing
+  draughts. *Mouse*: dragged through refs with a small yaw; hidden on touch
+  devices. *Steam* leans with the draught and shows best in cool hours. *Clock*
+  digits glow more in a dark room. *Headphones* take a highlight on hover.
+
+**Quality and motion.** High, Balanced (default), Low and Off in the settings.
+Off, Pause and reduced motion leave one still frame; the clock keeps time.
+
+**Checks on 2026-11-11** (Chrome, Apple M1 Pro, 1600 px wide, night with rain):
+59-60 fps with a 16.7 ms median and 16.8 ms 95th-percentile frame at High,
+Balanced and Low; single frames of 100-170 ms occur right after a quality
+switch. The mini computer refused shell operators, HTML, path traversal and
+inherited-property names, and made no network request. `tsc` and ESLint pass
+for the home route.
+
 ### Latest revision: fitted facade trails, guest login and shared studio menu
 
 Running trails render onto a separate offscreen layer, inside their own tower
