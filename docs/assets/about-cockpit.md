@@ -98,8 +98,16 @@ cockpit's cumulus field appears, becoming a deck below the aircraft by
   stars, haze, rain and snow particles, lightning). Rain falls only below the
   cloud deck's top.
 - *Clouds*: the cumulus field of the previous open-ocean scene
-  (`CockpitAtmosphere.tsx`), unchanged at the visitor's request, drawn over the
-  3D world. An experimental height-field cloud layer was removed.
+  (`CockpitAtmosphere.tsx`), kept at the visitor's request and drawn over the
+  3D world. An experimental height-field cloud layer was removed. On
+  2026-11-12 the density slider was made proportional (`flightCloudDensity` in
+  `cockpit-flight.ts`): the field now holds 960 clouds instead of 448, the
+  slider sets the share present (density^1.25, so 20 % is a scattering and
+  100 % every cloud), and dense cloud is slightly more opaque and wider so
+  neighbours merge. At 100 % above the deck top (30,000 FT) the view is a sea
+  of cloud to the horizon. Clouds now gather from 6,000 FT and are fully
+  developed by 15,000 FT, instead of appearing only above 10,000 FT. Measured
+  at 60 fps (16.7 ms median, 16.8 ms 95th percentile) at 20, 60 and 100 %.
 
 Over high ground the camera rides at least 140 m above the terrain, so it never
 passes through a hillside; the HUD keeps showing the pilot's altitude.

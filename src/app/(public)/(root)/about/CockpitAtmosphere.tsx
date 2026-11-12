@@ -7,6 +7,7 @@ import {
   createFlightClouds,
   flightScenery,
   flightCloudFade,
+  flightCloudDensity,
   dampFlight,
   FLIGHT_CLOUD_DEPTH,
   FLIGHT_VIEW_HORIZON,
@@ -18,6 +19,9 @@ import {
 import styles from "./AboutCockpit.module.css";
 import type { FrameClock, FrameInfo } from "../render-clock";
 import { FLIGHT_STAGE } from "./use-pilot-flight";
+
+/** Clouds in the whole field; the density slider decides how many of them are present. */
+const BACKGROUND_CLOUDS = 960;
 
 /** A fixed forward camera through a depth-sorted cloud field; no lateral loop. */
 export function CockpitAtmosphere({
@@ -85,7 +89,7 @@ export function CockpitAtmosphere({
             y: -65 + ((i * 53) % 145),
           };
         })
-      : createFlightClouds(448);
+      : createFlightClouds(BACKGROUND_CLOUDS);
     const draw = (frame?: FrameInfo) => {
       context.clearRect(0, 0, width, height);
       if (!ready) return;
@@ -97,22 +101,27 @@ export function CockpitAtmosphere({
       lastFlightTime = elapsed;
       const scenery = flightScenery(pilot);
       const travel = scenery.travel;
-      const ordered = clouds
-        .map((cloud, i) => ({
+      // Every cloud keeps its place in the field; the slider and the altitude only
+      // decide how many of them are present. The first ones to appear are always the same.
+      const mix = flightCloudDensity(density);
+      const present = foreground ? clouds.length : scenery.cloudCover * mix.share * clouds.length;
+      const ordered: (ReturnType<typeof advanceFlightCloud> & { variant: number; visibility: number })[] = [];
+      for (let i = 0; i < clouds.length; i++) {
+        // The last one to arrive fades in rather than popping.
+        const visibility = foreground ? 1 : Math.min(1, Math.max(0, present - i));
+        if (visibility === 0) continue;
+        ordered.push({
           ...advanceFlightCloud(
-            cloud,
+            clouds[i],
             travel / 180,
             180,
             foreground ? FLIGHT_CLOUD_DEPTH.mistFar : FLIGHT_CLOUD_DEPTH.far,
           ),
-          // Fade each fixed member of the deck out as we descend. Scaling only
-          // opacity leaves hundreds of overlapping sprites opaque at low altitude.
           variant: i % 4,
-          visibility: foreground
-            ? 1
-            : Math.min(1, Math.max(0, scenery.cloudCover * density * clouds.length - i)),
-        }))
-        .sort((a, b) => b.z - a.z);
+          visibility,
+        });
+      }
+      ordered.sort((a, b) => b.z - a.z);
       context.save();
       if (foreground) {
         // In-cloud billows can cross the airframe/eye line. Above the deck their
@@ -122,8 +131,9 @@ export function CockpitAtmosphere({
       }
       for (const cloud of ordered) {
         if (cloud.visibility === 0) continue;
+        // Dense cloud swells so neighbours merge into one bank; a thin sky keeps them apart.
         const projected = projectFlightCloud(
-          { ...cloud, y: cloud.y + scenery.cloudHeight },
+          { ...cloud, y: cloud.y + scenery.cloudHeight, width: foreground ? cloud.width : cloud.width * mix.swell },
           width,
           height,
           vanishingX,
@@ -141,7 +151,7 @@ export function CockpitAtmosphere({
         const depthFade = flightCloudFade(cloud.z, foreground);
         const opacity = foreground
           ? scenery.cloudImmersion * density * (dense ? 0.54 : 0.44)
-          : (dense ? 0.65 : 0.56) * scenery.cloudPresence;
+          : (dense ? 0.65 : 0.56) * scenery.cloudPresence * mix.gain;
         context.globalAlpha = cloud.opacity * opacity * depthFade * cloud.visibility;
         context.drawImage(
           sprite,

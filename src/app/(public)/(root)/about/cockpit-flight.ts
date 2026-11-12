@@ -4,7 +4,17 @@ import { solarPhase, type SolarMode, type SolarPhase } from "@/lib/solar-phase";
 export type FlightCloud = { x: number; y: number; z: number; width: number; opacity: number; heightScale?: number };
 export const FLIGHT_CLOUD_DEPTH = { near: 100, far: 14000, mistFar: 3000 } as const;
 // Requested visual scenario, not cloud-height measurements from surface weather.
-export const FLIGHT_CLOUDS = { base: 10000, baseClearance: 13000, top: 30000, entry: 27000, density: 85, minDensity: 20, maxDensity: 100 } as const;
+// Clouds gather from `base` and are fully developed at `baseClearance`, then become a deck whose top is `top`.
+export const FLIGHT_CLOUDS = { base: 6000, baseClearance: 15000, top: 30000, entry: 27000, density: 85, minDensity: 20, maxDensity: 100 } as const;
+/**
+ * How the cloud slider maps to what is seen. `share` is the fraction of the whole
+ * cloud field that is present, so 20 % is a scattering and 100 % a sea of cloud;
+ * `gain` thickens each cloud's opacity and `swell` widens it so neighbours merge.
+ */
+export function flightCloudDensity(density: number) {
+  const v = Math.max(0, Math.min(1, density));
+  return { share: v ** 1.25, gain: 0.7 + 0.42 * v, swell: 0.85 + 0.4 * v };
+}
 export const FLIGHT_VIEW_HORIZON = { fps: 0.31, tps: 0.36 } as const;
 
 /** Aerial scale in metres at the lower central view, mirrored by the surface
