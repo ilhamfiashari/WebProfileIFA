@@ -477,7 +477,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                 {t(
                   ", jadwal otomatis dibatalkan dan kamu tidak bisa mengisi riwayat lagi untuk tanggal itu.",
                 )}{" "}
-                {t("Pendaftaran jadwal juga ditutup 24 jam sebelum jadwal dimulai.")}
+                {t("Pendaftaran jadwal juga ditutup 24 jam sebelum jadwal dimulai (sesi Async tetap bisa dipilih sampai sesinya selesai).")}
               </li>
               <li>
                 {t("Jadwal yang dibatalkan otomatis")}{" "}
@@ -609,7 +609,13 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                         const tooFarAhead = daysAhead > SELF_BOOK_WINDOW_DAYS;
                         // Session times are WIB wall-clock; the booking closes 24 hours before it starts.
                         const startsAtMs = new Date(`${event.start.slice(0, 19)}+07:00`).getTime();
-                        const tooSoon = !isPast && startsAtMs - nowMs < BOOKING_CLOSES_BEFORE_MS;
+                        const endsAtMs = new Date(`${event.end.slice(0, 19)}+07:00`).getTime();
+                        // An async session has no meeting time to prepare for, so it stays
+                        // open until its window ends; every other mode closes 24 hours ahead.
+                        const tooSoon =
+                          event.bimbinganMode === "async"
+                            ? nowMs >= endsAtMs
+                            : !isPast && startsAtMs - nowMs < BOOKING_CLOSES_BEFORE_MS;
                         const canPick = !full && !isPast && !tooFarAhead && !tooSoon;
 
                         return (
