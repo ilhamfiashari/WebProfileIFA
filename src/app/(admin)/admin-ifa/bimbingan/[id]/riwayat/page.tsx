@@ -57,11 +57,21 @@ function computePhase(
 
 export default async function ThesisStudentRiwayatPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ from?: string }>;
 }) {
   const { t } = await getT();
   const { id } = await params;
+  // Opened from a list: go back to that list, not to the student's profile.
+  const { from } = await searchParams;
+  const back =
+    from === "ringkasan"
+      ? { href: "/admin-ifa/bimbingan", label: t("← Kembali ke ringkasan") }
+      : from === "mahasiswa"
+        ? { href: "/admin-ifa/bimbingan/mahasiswa", label: t("← Kembali ke daftar mahasiswa") }
+        : { href: `/admin-ifa/bimbingan/${id}/edit`, label: t("← Kembali ke profil mahasiswa") };
   const token = await getAdminToken();
   if (!token) redirect("/login-admin-ifa");
 
@@ -89,11 +99,8 @@ export default async function ThesisStudentRiwayatPage({
         title={<>{t("Riwayat & Dokumen · {name}", { name: student.name || student.nim })}</>}
       />
       <div>
-        <Link
-          href={`/admin-ifa/bimbingan/${id}/edit`}
-          className="text-sm text-brand-500 hover:text-brand-600"
-        >
-          {t("← Kembali ke profil mahasiswa")}
+        <Link href={back.href} className="text-sm text-brand-500 hover:text-brand-600">
+          {back.label}
         </Link>
       </div>
 
