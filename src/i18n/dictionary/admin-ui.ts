@@ -2032,7 +2032,7 @@ export const ADMIN_UI_ID: Record<string, string> = {
   "Batalkan pembatalan: aktifkan jadwal ini lagi": "Undo the cancellation: make this session active again",
   "Urungkan": "Undo",
   "Jadwal ini tidak sedang dibatalkan.": "This session is not cancelled.",
-  'Jadwal ini dibatalkan otomatis karena riwayat tidak diisi. Gunakan "Beri kelonggaran" untuk memulihkannya.': 'This session was cancelled automatically because the history was not filled in. Use "Grant leeway" to restore it.',
+  'Jadwal ini dibatalkan otomatis karena riwayat tidak diisi. Gunakan "Beri kelonggaran" untuk memulihkannya.': 'This session was cancelled automatically because the history was not filled in. Use "Grant extension" to restore it.',
   'Batas pengisian riwayat untuk jadwal ini sudah lewat, jadi pembatalan tidak bisa dibatalkan. Tambahkan mahasiswa lagi lewat "Input Mahasiswa".': 'The deadline for filling in the history has passed, so this cancellation can no longer be undone. Add the student again with "Add student".',
   "Hanya jadwal bimbingan yang bisa dipulihkan dari sini.": "Only supervision sessions can be restored from here.",
 };
