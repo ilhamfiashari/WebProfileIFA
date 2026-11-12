@@ -156,7 +156,7 @@ export default async function RiwayatBimbinganPage() {
       popover: {
         title: t("Batas waktu pengisian"),
         description: t(
-          "Ingat aturan 1 jam ini — lewat batas waktu, jadwal otomatis dibatalkan dan tidak bisa diisi lagi.",
+          "Ingat aturan 24 jam ini — lewat batas waktu, jadwal otomatis dibatalkan dan tidak bisa diisi lagi.",
         ),
       },
     },
@@ -257,7 +257,7 @@ export default async function RiwayatBimbinganPage() {
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <p>
               {t("Isi riwayat bimbingan paling lambat")}{" "}
-              <strong>{t("1 jam sebelum jadwal dimulai")}</strong>{" "}
+              <strong>{t("24 jam sebelum jadwal dimulai")}</strong>{" "}
               {t(
                 "— kalau belum diisi sampai batas itu, jadwal otomatis dibatalkan dan kamu tidak bisa mengisi riwayat lagi untuk tanggal tersebut.",
               )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Layers, UserPlus, X } from "lucide-react";
+import { AlertTriangle, Ban, Layers, UserPlus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { type Locale, intlTag } from "@/i18n/config";
@@ -79,9 +79,9 @@ function BookedNotice({
               {t("Kamu wajib mengisi Riwayat Bimbingan untuk jadwal")}{" "}
               <strong className="text-foreground">{formatDate(locale, date)}</strong>
               {t(" ini. Kalau belum diisi sampai")}{" "}
-              <strong className="text-foreground">{t("1 jam sebelum jadwal dimulai")}</strong>
+              <strong className="text-foreground">{t("24 jam sebelum jadwal dimulai")}</strong>
               {t(
-                ", jadwal ini otomatis dianggap tidak diikuti dan kamu tidak bisa mendaftar ulang untuk tanggal yang sama.",
+                ", jadwal ini otomatis dibatalkan, pendaftaran bimbingan kamu diblokir sementara, dan dua pembatalan berturut-turut memblokir kamu sampai dosen membukanya.",
               )}
             </p>
           </div>
@@ -393,6 +393,7 @@ export function SelfBookButton({
   date,
   scheme,
   hybridSeats,
+  blocked,
 }: {
   activityId: string;
   date: string;
@@ -402,6 +403,8 @@ export function SelfBookButton({
   /** Set only for a hybrid session: the student picks Sync Luring or Async
    * first, and the booking request then carries that `seatMode`. */
   hybridSeats?: HybridSeats | null;
+  /** The student is blocked from booking (see the banner on the page): the button stays, but is switched off. */
+  blocked?: boolean;
 }) {
   const t = useT();
   const router = useRouter();
@@ -440,6 +443,20 @@ export function SelfBookButton({
       setBusy(false);
     }
   };
+
+  if (blocked) {
+    return (
+      <button
+        type="button"
+        disabled
+        title={t("Pendaftaran jadwal bimbingan kamu sedang diblokir. Lihat keterangan di bagian atas halaman.")}
+        className="inline-flex cursor-not-allowed items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-600 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-400"
+      >
+        <Ban className="h-3.5 w-3.5" aria-hidden="true" />
+        {t("Diblokir")}
+      </button>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-1">
