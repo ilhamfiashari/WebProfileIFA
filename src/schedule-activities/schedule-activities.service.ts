@@ -33,6 +33,14 @@ import {
   seatTakenAt,
   type SeatMode,
 } from './hybrid';
+import {
+  activeBlock,
+  bookingClosesAt,
+  dueFillReminder,
+  FILL_DEADLINE_HOURS,
+  fillDeadline,
+  SESSION_READY_HOURS,
+} from './bimbingan-rules';
 import { isCalendarDate, sessionInstant } from './session-time';
 import { CreateManualSessionDto } from './dto/create-manual-session.dto';
 import { CreateScheduleActivityDto } from './dto/create-schedule-activity.dto';
@@ -56,14 +64,11 @@ const MISSING_QUOTA_LOOKAHEAD_DAYS = 2;
 // no-show), so a self-cancelled slot (deleted outright) frees the quota
 // back up but an auto-cancelled no-show does not.
 const SELF_BOOK_WEEKLY_LIMIT = 2;
-// If no riwayat has been submitted for the date by this many hours before
-// the session's start, the booking is auto-cancelled and that date is
-// locked out from further self-booking/progress for this student.
-const NO_SHOW_DEADLINE_HOURS = 1;
-// How long before the session the "you haven't filled riwayat yet" email
-// goes out — strictly before NO_SHOW_DEADLINE_HOURS, so a student who reads
-// it still has a full hour of runway before the auto-cancel deadline hits.
-const FILL_REMINDER_HOURS = 2;
+// The riwayat must be filled 24 hours before the session starts (see
+// bimbingan-rules.ts). If it is not, the booking is auto-cancelled, that date is
+// locked out from further self-booking/progress for this student, and the miss
+// counts toward a booking block. The reminders at 48 and 27 hours before the
+// session, and the "all set" email 1 hour before, live in the same file.
 // Widest window the admin session picker may ask for at once (a month view
 // plus its leading/trailing days).
 const ADMIN_SESSIONS_MAX_DAYS = 62;
@@ -341,9 +346,9 @@ export class ScheduleActivitiesService {
     }
   }
 
-  /** Marks (never deletes) any Bimbingan booking whose session starts
-   * within NO_SHOW_DEADLINE_HOURS and has no riwayat recorded for that date
-   * yet. Scoped to Bimbingan only — a Seminar TA slot is a one-off defense
+  /** Marks (never deletes) any Bimbingan booking whose riwayat deadline (24
+   * hours before the session starts) has passed with no riwayat recorded for
+   * that date. Scoped to Bimbingan only — a Seminar TA slot is a one-off defense
    * with no riwayat concept, so it's never eligible for this. Marking
    * rather than deleting keeps the unique constraint in place so the same
    * date can't just be re-booked to dodge the deadline. */
@@ -359,6 +364,9 @@ export class ScheduleActivitiesService {
 
     const due: {
       bookingId: string;
+      studentId: string;
+      /** A session the student chose themselves counts as a miss; one the dosen added by hand does not. */
+      counts: boolean;
       email: string | null;
       notify: boolean;
       locale: string;
@@ -380,20 +388,22 @@ export class ScheduleActivitiesService {
       // A student the dosen added by hand is never voided before their
       // session has ended: they fill the riwayat within 24h of the session
       // end (or of the add, for a session that had already ended). Everyone
-      // else keeps the usual cut-off one hour before the session.
-      const deadline =
-        booking.addedByDosenAt || booking.extraFillUntil
-          ? dosenAddedFillDeadline(
-              booking,
-              sessionInstant(
-                booking.date,
-                exception?.endTime ?? activity.endTime,
-              ),
-            )
-          : new Date(
-              occurrenceStartInstant(booking.date, startTime).getTime() -
-                NO_SHOW_DEADLINE_HOURS * HOUR_MS,
-            );
+      // else must have it filled 24 hours before the session starts.
+      const dosenAdded = Boolean(
+        booking.addedByDosenAt || booking.extraFillUntil,
+      );
+      const deadline = dosenAdded
+        ? dosenAddedFillDeadline(
+            booking,
+            sessionInstant(
+              booking.date,
+              exception?.endTime ?? activity.endTime,
+            ),
+          )
+        : fillDeadline(
+            booking,
+            occurrenceStartInstant(booking.date, startTime),
+          );
       if (now < deadline) continue;
 
       const progress = await this.prisma.thesisProgress.findUnique({
@@ -408,6 +418,8 @@ export class ScheduleActivitiesService {
 
       due.push({
         bookingId: booking.id,
+        studentId: booking.thesisStudentId,
+        counts: !dosenAdded,
         email: booking.thesisStudent.email,
         notify: booking.thesisStudent.notifyEmailEnabled,
         locale: booking.thesisStudent.locale,
@@ -420,10 +432,37 @@ export class ScheduleActivitiesService {
     }
 
     if (due.length > 0) {
-      await this.prisma.scheduleBooking.updateMany({
-        where: { id: { in: due.map((item) => item.bookingId) } },
-        data: { noShowAt: now },
-      });
+      const counted = due
+        .filter((item) => item.counts)
+        .map((item) => item.bookingId);
+      const notCounted = due
+        .filter((item) => !item.counts)
+        .map((item) => item.bookingId);
+      if (notCounted.length > 0) {
+        await this.prisma.scheduleBooking.updateMany({
+          where: { id: { in: notCounted } },
+          data: { noShowAt: now },
+        });
+      }
+      if (counted.length > 0) {
+        await this.prisma.scheduleBooking.updateMany({
+          where: { id: { in: counted } },
+          data: { noShowAt: now, autoCancelledAt: now },
+        });
+      }
+      // A miss may block the student from booking again; their email follows the cancellation.
+      for (const studentId of new Set(
+        due.filter((item) => item.counts).map((item) => item.studentId),
+      )) {
+        try {
+          await this.thesisStudentsService.applyBimbinganBlock(studentId, now);
+        } catch (error) {
+          this.logger.error(
+            `Failed to apply the bimbingan block for student ${studentId}`,
+            error as Error,
+          );
+        }
+      }
       for (const item of due) {
         if (!item.email || !item.notify) continue;
         void this.mailer
@@ -447,7 +486,7 @@ export class ScheduleActivitiesService {
     try {
       const sent = await this.sendFillRiwayatReminders();
       if (sent > 0) {
-        this.logger.log(`Sent ${sent} fill-riwayat reminder(s) (H-2).`);
+        this.logger.log(`Sent ${sent} fill-riwayat reminder(s).`);
       }
     } catch (error) {
       this.logger.error(
@@ -457,17 +496,30 @@ export class ScheduleActivitiesService {
     }
   }
 
-  /** Emails a student once their booked session is within
-   * FILL_REMINDER_HOURS and no riwayat has been recorded for that date yet
-   * — a nudge before the auto-cancel deadline in cancelOverdueNoShowBookings
-   * actually bites. */
+  /** Emails a student who still has no riwayat for a booked session, 48 and
+   * 27 hours before it starts (the deadline is at 24). The second one is
+   * skipped once the riwayat is filled, so a student who filled it after the
+   * first is not nudged again. Bookings made before the 24-hour rule keep
+   * their single reminder 2 hours before the session. */
   async sendFillRiwayatReminders(): Promise<number> {
     const now = new Date();
     const candidates = await this.prisma.scheduleBooking.findMany({
       where: {
         noShowAt: null,
-        unfilledReminderSentAt: null,
         scheduleActivity: { category: 'Bimbingan' },
+        // A seat the dosen added by hand has its own fill window, after the session.
+        addedByDosenAt: null,
+        extraFillUntil: null,
+        OR: [
+          { fillDeadlineHours: { lt: 24 }, unfilledReminderSentAt: null },
+          {
+            fillDeadlineHours: { gte: 24 },
+            OR: [
+              { fillReminder48SentAt: null },
+              { fillReminder27SentAt: null },
+            ],
+          },
+        ],
       },
       include: {
         scheduleActivity: { include: { exceptions: true } },
@@ -486,10 +538,14 @@ export class ScheduleActivitiesService {
 
       const startTime = effectiveStartTime(activity, exception);
       const sessionStart = occurrenceStartInstant(booking.date, startTime);
-      const reminderAt = new Date(
-        sessionStart.getTime() - FILL_REMINDER_HOURS * HOUR_MS,
-      );
-      if (now < reminderAt || now >= sessionStart) continue;
+      let stage: 'first' | 'second' | null = null;
+      if (booking.fillDeadlineHours < FILL_DEADLINE_HOURS) {
+        const reminderAt = sessionStart.getTime() - 2 * HOUR_MS;
+        if (now.getTime() >= reminderAt && now < sessionStart) stage = 'second';
+      } else {
+        stage = dueFillReminder(booking, sessionStart, now);
+      }
+      if (!stage) continue;
 
       const student = booking.thesisStudent;
       if (!student.email || !student.notifyReminderEnabled) continue;
@@ -502,6 +558,7 @@ export class ScheduleActivitiesService {
           },
         },
       });
+      // Filled already (at 48 hours, say): no nudge now, and none later.
       if (progress) continue;
 
       await this.mailer.notifyStudentFillReminder({
@@ -516,10 +573,21 @@ export class ScheduleActivitiesService {
           activity.bimbinganMode,
           booking.seatMode,
         ),
+        stage,
+        deadline: fillDeadline(booking, sessionStart),
       });
       await this.prisma.scheduleBooking.update({
         where: { id: booking.id },
-        data: { unfilledReminderSentAt: now },
+        data:
+          booking.fillDeadlineHours < FILL_DEADLINE_HOURS
+            ? { unfilledReminderSentAt: now }
+            : stage === 'first'
+              ? { fillReminder48SentAt: now }
+              : // The second one also closes the first: it must never follow it.
+                {
+                  fillReminder27SentAt: now,
+                  fillReminder48SentAt: booking.fillReminder48SentAt ?? now,
+                },
       });
       sentCount += 1;
     }
@@ -542,7 +610,7 @@ export class ScheduleActivitiesService {
   }
 
   /** Emails a student once their booked session is within
-   * NO_SHOW_DEADLINE_HOURS and riwayat for that date is already recorded —
+   * SESSION_READY_HOURS and riwayat for that date is already recorded —
    * a plain "you're all set, see you soon" heads-up, distinct from the
    * auto-cancel warning sent to students who haven't filled it in. */
   async sendSessionReadyReminders(): Promise<number> {
@@ -571,7 +639,7 @@ export class ScheduleActivitiesService {
       const startTime = effectiveStartTime(activity, exception);
       const sessionStart = occurrenceStartInstant(booking.date, startTime);
       const reminderAt = new Date(
-        sessionStart.getTime() - NO_SHOW_DEADLINE_HOURS * HOUR_MS,
+        sessionStart.getTime() - SESSION_READY_HOURS * HOUR_MS,
       );
       if (now < reminderAt || now >= sessionStart) continue;
 
@@ -1422,6 +1490,30 @@ export class ScheduleActivitiesService {
   /** A student whose bimbingan the dosen has closed ("Selesai") can no
    * longer book, list or cancel sessions — same rule as every other
    * self-service path (see ThesisStudentsService.findByEmail). */
+  /** A student whose bimbingan booking is blocked cannot take a new seat. */
+  private assertBimbinganNotBlocked(student: {
+    bimbinganBlockedAt: Date | null;
+    bimbinganBlockedUntil: Date | null;
+    bimbinganBlockPermanent: boolean;
+  }) {
+    const block = activeBlock(student);
+    if (!block) return;
+    throw new ForbiddenException(
+      block.kind === 'permanent'
+        ? 'Pendaftaran jadwal bimbingan kamu diblokir karena dua jadwal berturut-turut dibatalkan otomatis. Hubungi dosen pembimbing untuk membuka blokir.'
+        : 'Pendaftaran jadwal bimbingan kamu sedang diblokir sementara karena jadwal sebelumnya dibatalkan otomatis. Lihat keterangan di halaman Jadwal Bimbingan.',
+    );
+  }
+
+  /** Booking closes 24 hours before the session: after that the riwayat could not be filled in time. */
+  private assertBookingStillOpen(sessionStart: Date) {
+    if (Date.now() >= bookingClosesAt(sessionStart).getTime()) {
+      throw new BadRequestException(
+        'Pendaftaran jadwal ini sudah ditutup karena Riwayat Bimbingan wajib diisi paling lambat 24 jam sebelum jadwal dimulai. Pilih jadwal lain.',
+      );
+    }
+  }
+
   private assertGuidanceOpen(student: { status: string }) {
     if (student.status === FINISHED_STATUS) {
       throw new ForbiddenException(
@@ -1456,6 +1548,7 @@ export class ScheduleActivitiesService {
       );
     }
     this.assertGuidanceOpen(student);
+    this.assertBimbinganNotBlocked(student);
 
     const day = dateAtUtcMidnight(date);
     const today = dateAtUtcMidnight(new Date());
@@ -1511,6 +1604,11 @@ export class ScheduleActivitiesService {
         'Kuota bimbingan untuk tanggal ini belum diatur dosen pembimbing. Coba lagi nanti atau konfirmasi langsung via WhatsApp.',
       );
     }
+    // The riwayat is due 24 hours before the session, so a seat can only be
+    // taken until then: a booking made later could never meet the deadline.
+    this.assertBookingStillOpen(
+      occurrenceStartInstant(day, effectiveStartTime(activity, exception)),
+    );
 
     // Once a Bimbingan slot on this date has already been auto-cancelled
     // for not submitting riwayat in time, that date is locked out for the
@@ -1759,10 +1857,28 @@ export class ScheduleActivitiesService {
     }
 
     this.assertGuidanceOpen(invite.invitedStudent);
+    this.assertBimbinganNotBlocked(invite.invitedStudent);
     const { hostBooking } = invite;
     if (dateAtUtcMidnight(hostBooking.date) < dateAtUtcMidnight(new Date())) {
       throw new BadRequestException('Sesi ini sudah lewat.');
     }
+    const hostException = await this.prisma.scheduleException.findUnique({
+      where: {
+        scheduleActivityId_date: {
+          scheduleActivityId: hostBooking.scheduleActivityId,
+          date: hostBooking.date,
+        },
+      },
+    });
+    this.assertBookingStillOpen(
+      occurrenceStartInstant(
+        hostBooking.date,
+        effectiveStartTime(
+          hostBooking.scheduleActivity,
+          hostException ?? undefined,
+        ),
+      ),
+    );
 
     // Already booked this exact date some other way (e.g. self-booked in
     // the meantime) — treat that as the accept having already taken effect

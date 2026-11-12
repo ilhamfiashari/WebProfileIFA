@@ -45,6 +45,7 @@ describe('ScheduleActivitiesService', () => {
     },
     scheduleException: {
       upsert: jest.fn(),
+      findUnique: jest.fn(),
     },
     scheduleBooking: {
       findMany: jest.fn(),
@@ -84,6 +85,7 @@ describe('ScheduleActivitiesService', () => {
   };
   const thesisStudentsService = {
     getNextChapterToPrepare: jest.fn().mockResolvedValue(null),
+    applyBimbinganBlock: jest.fn().mockResolvedValue(null),
   };
   const service = new ScheduleActivitiesService(
     prisma as never,
@@ -97,6 +99,8 @@ describe('ScheduleActivitiesService', () => {
     // selfBook() — tests that care override these explicitly.
     prisma.scheduleBooking.findFirst.mockResolvedValue(null);
     prisma.scheduleBooking.count.mockResolvedValue(0);
+    prisma.scheduleException.findUnique.mockResolvedValue(null);
+    thesisStudentsService.applyBimbinganBlock.mockResolvedValue(null);
     // The post-write seat recount in addBooking() reads the date's active
     // seats; tests that exercise a race return rows explicitly.
     prisma.scheduleBooking.findMany.mockResolvedValue([]);
@@ -998,6 +1002,7 @@ describe('ScheduleActivitiesService', () => {
           id: 'booking-host',
           scheduleActivityId: 'schedule-bimbingan-senin',
           date: new Date('2026-09-07T00:00:00.000Z'),
+          scheduleActivity: { startTime: '09:00' },
           thesisStudent: { email: null },
         },
       };
@@ -1124,9 +1129,18 @@ describe('ScheduleActivitiesService', () => {
   });
 
   describe('cancelOverdueNoShowBookings', () => {
-    it('marks a booking as no-show once past the 1-hour deadline with no riwayat', async () => {
+    // A booking made under the current rule: riwayat due 24 hours before the session.
+    const bookingBase = {
+      fillDeadlineHours: 24,
+      createdAt: new Date('2019-12-01T00:00:00.000Z'),
+      addedByDosenAt: null,
+      extraFillUntil: null,
+    };
+
+    it('marks a booking as no-show once past the 24-hour deadline with no riwayat', async () => {
       prisma.scheduleBooking.findMany.mockResolvedValue([
         {
+          ...bookingBase,
           id: 'booking-1',
           thesisStudentId: 'student-1',
           date: new Date('2020-01-06T00:00:00.000Z'),
@@ -1139,17 +1153,78 @@ describe('ScheduleActivitiesService', () => {
       const count = await service.cancelOverdueNoShowBookings();
 
       expect(count).toBe(1);
+      // A miss the student chose themselves is recorded as one, and may block them.
       expect(prisma.scheduleBooking.updateMany).toHaveBeenCalledWith({
         where: { id: { in: ['booking-1'] } },
-        data: { noShowAt: expect.any(Date) },
+        data: { noShowAt: expect.any(Date), autoCancelledAt: expect.any(Date) },
       });
+      expect(thesisStudentsService.applyBimbinganBlock).toHaveBeenCalledWith(
+        'student-1',
+        expect.any(Date),
+      );
     });
 
-    it('does not mark a booking whose session is still more than 1 hour away', async () => {
+    it('does not count a seat the dosen added by hand as a miss', async () => {
+      prisma.scheduleBooking.findMany.mockResolvedValue([
+        {
+          ...bookingBase,
+          id: 'booking-added',
+          thesisStudentId: 'student-1',
+          date: new Date('2020-01-06T00:00:00.000Z'),
+          addedByDosenAt: new Date('2020-01-01T00:00:00.000Z'),
+          extraFillUntil: null,
+          lateFillGrantedAt: null,
+          lateFillUntil: null,
+          scheduleActivity: {
+            startTime: '09:00',
+            endTime: '10:00',
+            exceptions: [],
+          },
+          thesisStudent: { name: 'Student One', nim: '123', email: null },
+        },
+      ]);
+      prisma.thesisProgress.findUnique.mockResolvedValue(null);
+
+      await service.cancelOverdueNoShowBookings();
+
+      expect(prisma.scheduleBooking.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['booking-added'] } },
+        data: { noShowAt: expect.any(Date) },
+      });
+      expect(thesisStudentsService.applyBimbinganBlock).not.toHaveBeenCalled();
+    });
+
+    it('keeps the old 1-hour deadline for a booking made before the 24-hour rule', async () => {
+      const soon = new Date(Date.now() + 5 * 60 * 60 * 1000);
+      const dateKey = soon.toISOString().slice(0, 10);
+      // Starts in about 5 hours: past a 24-hour deadline, but not the old 1-hour one.
+      const startTime = new Date(soon.getTime() + 7 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(11, 16);
+      const row = (hours: number) => ({
+        ...bookingBase,
+        fillDeadlineHours: hours,
+        id: `booking-${hours}`,
+        thesisStudentId: 'student-1',
+        date: new Date(`${dateKey}T00:00:00.000Z`),
+        scheduleActivity: { startTime, endTime: '23:59', exceptions: [] },
+        thesisStudent: { name: 'Student One', nim: '123', email: null },
+      });
+      prisma.thesisProgress.findUnique.mockResolvedValue(null);
+
+      prisma.scheduleBooking.findMany.mockResolvedValue([row(1)]);
+      expect(await service.cancelOverdueNoShowBookings()).toBe(0);
+
+      prisma.scheduleBooking.findMany.mockResolvedValue([row(24)]);
+      expect(await service.cancelOverdueNoShowBookings()).toBe(1);
+    });
+
+    it('does not mark a booking whose session is still more than 24 hours away', async () => {
       const farFuture = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
       const dateKey = farFuture.toISOString().slice(0, 10);
       prisma.scheduleBooking.findMany.mockResolvedValue([
         {
+          ...bookingBase,
           id: 'booking-2',
           thesisStudentId: 'student-2',
           date: new Date(`${dateKey}T00:00:00.000Z`),
@@ -1166,6 +1241,7 @@ describe('ScheduleActivitiesService', () => {
     it('does not mark a booking that already has riwayat recorded', async () => {
       prisma.scheduleBooking.findMany.mockResolvedValue([
         {
+          ...bookingBase,
           id: 'booking-3',
           thesisStudentId: 'student-3',
           date: new Date('2020-01-06T00:00:00.000Z'),
@@ -3888,6 +3964,210 @@ describe('ScheduleActivitiesService', () => {
           mailerWithReminders.notifyStudentSessionReminder.mock.calls[0][0];
         expect(call.bimbinganMode).toBe('sync_luring');
       });
+    });
+  });
+
+  describe('bimbingan block and the 24-hour booking cut-off', () => {
+    const student = (over: Record<string, unknown> = {}) => ({
+      id: 'student-1',
+      email: 'siswa@example.com',
+      status: 'Berjalan',
+      scheme: 'Reguler',
+      bimbinganBlockedAt: null,
+      bimbinganBlockedUntil: null,
+      bimbinganBlockPermanent: false,
+      ...over,
+    });
+    const open = (startsInHours: number) => {
+      const start = new Date(Date.now() + startsInHours * 60 * 60 * 1000);
+      // Bookings store the WIB calendar date; the activity time is WIB wall-clock.
+      const wib = new Date(start.getTime() + 7 * 60 * 60 * 1000).toISOString();
+      prisma.scheduleActivity.findUnique.mockResolvedValue({
+        id: 'schedule-bimbingan-senin',
+        category: 'Bimbingan',
+        isManual: false,
+        quota: 5,
+        bimbinganMode: null,
+        startTime: wib.slice(11, 16),
+        endTime: '23:59',
+        exceptions: [],
+        bookings: [],
+      });
+      return wib.slice(0, 10);
+    };
+
+    it('refuses a student under a temporary block', async () => {
+      prisma.thesisStudent.findUnique.mockResolvedValue(
+        student({
+          bimbinganBlockedAt: new Date(Date.now() - 60_000),
+          bimbinganBlockedUntil: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
+        }),
+      );
+      const date = open(72);
+
+      await expect(
+        service.selfBook('schedule-bimbingan-senin', date, 'siswa@example.com'),
+      ).rejects.toThrow('diblokir sementara');
+      expect(prisma.scheduleBooking.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses a student under a permanent block, whatever the end time says', async () => {
+      prisma.thesisStudent.findUnique.mockResolvedValue(
+        student({
+          bimbinganBlockedAt: new Date(Date.now() - 60_000),
+          bimbinganBlockedUntil: new Date(Date.now() - 1000),
+          bimbinganBlockPermanent: true,
+        }),
+      );
+      const date = open(72);
+
+      await expect(
+        service.selfBook('schedule-bimbingan-senin', date, 'siswa@example.com'),
+      ).rejects.toThrow('Hubungi dosen pembimbing untuk membuka blokir');
+    });
+
+    it('lets a student book again once a temporary block has lapsed', async () => {
+      prisma.thesisStudent.findUnique.mockResolvedValue(
+        student({
+          bimbinganBlockedAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000),
+          bimbinganBlockedUntil: new Date(Date.now() - 24 * 60 * 60 * 1000),
+        }),
+      );
+      const date = open(72);
+      prisma.scheduleBooking.create.mockResolvedValue({ id: 'b1' });
+
+      await service.selfBook(
+        'schedule-bimbingan-senin',
+        date,
+        'siswa@example.com',
+      );
+
+      expect(prisma.scheduleBooking.create).toHaveBeenCalled();
+    });
+
+    it('closes booking 24 hours before the session', async () => {
+      prisma.thesisStudent.findUnique.mockResolvedValue(student());
+      const date = open(20);
+
+      await expect(
+        service.selfBook('schedule-bimbingan-senin', date, 'siswa@example.com'),
+      ).rejects.toThrow('24 jam sebelum jadwal dimulai');
+      expect(prisma.scheduleBooking.create).not.toHaveBeenCalled();
+    });
+
+    it('still accepts a booking more than 24 hours before the session', async () => {
+      prisma.thesisStudent.findUnique.mockResolvedValue(student());
+      const date = open(30);
+      prisma.scheduleBooking.create.mockResolvedValue({ id: 'b2' });
+
+      await service.selfBook(
+        'schedule-bimbingan-senin',
+        date,
+        'siswa@example.com',
+      );
+
+      expect(prisma.scheduleBooking.create).toHaveBeenCalled();
+    });
+  });
+
+  describe('fill-riwayat reminders (48h and 27h)', () => {
+    const SESSION_START = new Date('2026-11-20T02:00:00.000Z'); // 09:00 WIB
+    const hoursBefore = (hours: number) =>
+      new Date(SESSION_START.getTime() - hours * 60 * 60 * 1000);
+    const row = (over: Record<string, unknown> = {}) => ({
+      id: 'booking-r',
+      thesisStudentId: 'student-1',
+      date: new Date('2026-11-20T00:00:00.000Z'),
+      createdAt: hoursBefore(120),
+      fillDeadlineHours: 24,
+      fillReminder48SentAt: null,
+      fillReminder27SentAt: null,
+      unfilledReminderSentAt: null,
+      seatMode: null,
+      scheduleActivity: {
+        startTime: '09:00',
+        endTime: '10:00',
+        location: null,
+        bimbinganMode: null,
+        exceptions: [],
+      },
+      thesisStudent: {
+        email: 'siswa@example.com',
+        name: 'Siswa',
+        nim: '1',
+        locale: 'id',
+        notifyReminderEnabled: true,
+      },
+      ...over,
+    });
+    const mailerWithReminder = Object.assign(mailer, {
+      notifyStudentFillReminder: jest.fn().mockResolvedValue(undefined),
+    });
+
+    afterEach(() => jest.useRealTimers());
+
+    it('sends the 48-hour reminder, then marks it sent', async () => {
+      jest.useFakeTimers().setSystemTime(hoursBefore(47));
+      prisma.scheduleBooking.findMany.mockResolvedValue([row()]);
+      prisma.thesisProgress.findUnique.mockResolvedValue(null);
+
+      expect(await service.sendFillRiwayatReminders()).toBe(1);
+
+      expect(mailerWithReminder.notifyStudentFillReminder).toHaveBeenCalledWith(
+        expect.objectContaining({ stage: 'first', deadline: hoursBefore(24) }),
+      );
+      expect(prisma.scheduleBooking.update).toHaveBeenCalledWith({
+        where: { id: 'booking-r' },
+        data: { fillReminder48SentAt: expect.any(Date) },
+      });
+    });
+
+    it('sends the 27-hour reminder to a student who has still not filled it', async () => {
+      jest.useFakeTimers().setSystemTime(hoursBefore(26));
+      prisma.scheduleBooking.findMany.mockResolvedValue([
+        row({ fillReminder48SentAt: hoursBefore(47) }),
+      ]);
+      prisma.thesisProgress.findUnique.mockResolvedValue(null);
+
+      expect(await service.sendFillRiwayatReminders()).toBe(1);
+
+      expect(mailerWithReminder.notifyStudentFillReminder).toHaveBeenCalledWith(
+        expect.objectContaining({ stage: 'second' }),
+      );
+    });
+
+    it('does not send the 27-hour reminder to a student who filled it after the first', async () => {
+      jest.useFakeTimers().setSystemTime(hoursBefore(26));
+      prisma.scheduleBooking.findMany.mockResolvedValue([
+        row({ fillReminder48SentAt: hoursBefore(47) }),
+      ]);
+      prisma.thesisProgress.findUnique.mockResolvedValue({ id: 'progress-1' });
+
+      expect(await service.sendFillRiwayatReminders()).toBe(0);
+
+      expect(
+        mailerWithReminder.notifyStudentFillReminder,
+      ).not.toHaveBeenCalled();
+      expect(prisma.scheduleBooking.update).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing before 48 hours or from the deadline on', async () => {
+      prisma.scheduleBooking.findMany.mockResolvedValue([row()]);
+      prisma.thesisProgress.findUnique.mockResolvedValue(null);
+
+      jest.useFakeTimers().setSystemTime(hoursBefore(50));
+      expect(await service.sendFillRiwayatReminders()).toBe(0);
+      jest.setSystemTime(hoursBefore(23));
+      expect(await service.sendFillRiwayatReminders()).toBe(0);
+    });
+
+    it('respects the reminder preference of the student', async () => {
+      jest.useFakeTimers().setSystemTime(hoursBefore(47));
+      const quiet = row();
+      quiet.thesisStudent.notifyReminderEnabled = false;
+      prisma.scheduleBooking.findMany.mockResolvedValue([quiet]);
+
+      expect(await service.sendFillRiwayatReminders()).toBe(0);
     });
   });
 });

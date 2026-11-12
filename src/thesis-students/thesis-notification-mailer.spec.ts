@@ -152,11 +152,40 @@ const THESIS_ROWS: {
         to: student.to,
         studentName: 'Budi',
         bimbinganMode: 'sync_luring',
+        stage: 'first',
+        deadline: new Date('2026-09-15T02:00:00.000Z'),
         ...slot,
       }),
     headings: [
       'Belum mengisi Riwayat Bimbingan',
       'Supervision History not filled in yet',
+    ],
+    lines: ['Halo Budi,', 'Hello Budi,'],
+  },
+  notifyStudentBimbinganBlocked: {
+    call: (m) =>
+      m.notifyStudentBimbinganBlocked({
+        to: student.to,
+        studentName: 'Budi',
+        date: '2026-09-16',
+        kind: 'temporary',
+        until: new Date('2026-09-23T02:00:00.000Z'),
+      }),
+    headings: [
+      'Pendaftaran bimbingan diblokir sementara',
+      'Supervision booking blocked for now',
+    ],
+    lines: ['Halo Budi,', 'Hello Budi,'],
+  },
+  notifyStudentBimbinganUnblocked: {
+    call: (m) =>
+      m.notifyStudentBimbinganUnblocked({
+        to: student.to,
+        studentName: 'Budi',
+      }),
+    headings: [
+      'Pendaftaran bimbingan dibuka kembali',
+      'Supervision booking is open again',
     ],
     lines: ['Halo Budi,', 'Hello Budi,'],
   },

@@ -26,6 +26,14 @@ import {
 import type { ThesisStudentRequest } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
+  activeBlock,
+  blockPayload,
+  classifyBooking,
+  consecutiveMisses,
+  decideBlock,
+  fillDeadline,
+} from '../schedule-activities/bimbingan-rules';
+import {
   bookingSeatMode,
   effectiveQuotas,
   isActiveSeat,
@@ -66,6 +74,7 @@ import {
   endOfWibDay,
   sessionInstant,
 } from '../schedule-activities/session-time';
+import { formatDateTimeWib } from '../common/i18n';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Notification-bell wording, per language (built server-side from the
@@ -90,6 +99,13 @@ const NOTIFICATION_COPY: Record<
     revisionDecided: string;
     approvalLetterReviewed: string;
     suspiciousLogin: string;
+    fillDeadline: string;
+    blockedTemporary: string;
+    blockedPermanent: string;
+    blockedPermanentMessage: string;
+    blockedUntil: string;
+    unblocked: string;
+    unblockedMessage: string;
   }
 > = {
   id: {
@@ -100,7 +116,7 @@ const NOTIFICATION_COPY: Record<
     scheduleAvailable: 'Jadwal bimbingan terbaru tersedia',
     quota: 'kuota',
     bookingCancelled: 'Jadwal bimbingan dibatalkan otomatis',
-    fillReminder: 'Isi Riwayat Bimbingan sebelum jadwal kamu',
+    fillReminder: 'Isi Riwayat Bimbingan sebelum batas waktu',
     sessionReminder: 'Bimbingan kamu segera dimulai',
     registrationApproved: 'Pendaftaran bimbingan kamu disetujui',
     registrationApprovedMessage:
@@ -112,6 +128,14 @@ const NOTIFICATION_COPY: Record<
     revisionDecided: 'Revisi riwayat',
     approvalLetterReviewed: 'Hasil surat persetujuan',
     suspiciousLogin: 'Login baru terdeteksi',
+    fillDeadline: 'batas pengisian',
+    blockedTemporary: 'Pendaftaran bimbingan diblokir sementara',
+    blockedPermanent: 'Pendaftaran bimbingan diblokir',
+    blockedPermanentMessage:
+      'Dua jadwal berturut-turut dibatalkan otomatis. Hubungi dosen pembimbing untuk membuka blokir.',
+    blockedUntil: 'Tidak bisa mendaftar jadwal baru sampai',
+    unblocked: 'Blokir pendaftaran bimbingan dibuka',
+    unblockedMessage: 'Kamu bisa mendaftar jadwal bimbingan lagi.',
   },
   en: {
     noActivityTitle: 'No supervision sessions recorded yet',
@@ -120,7 +144,7 @@ const NOTIFICATION_COPY: Record<
     scheduleAvailable: 'New supervision slots available',
     quota: 'quota',
     bookingCancelled: 'Supervision slot cancelled automatically',
-    fillReminder: 'Fill in your Supervision History before your session',
+    fillReminder: 'Fill in your Supervision History before the deadline',
     sessionReminder: 'Your supervision session is about to start',
     registrationApproved: 'Your supervision registration was approved',
     registrationApprovedMessage:
@@ -132,6 +156,14 @@ const NOTIFICATION_COPY: Record<
     revisionDecided: 'History revision',
     approvalLetterReviewed: 'Approval letter result',
     suspiciousLogin: 'New sign-in detected',
+    fillDeadline: 'fill in by',
+    blockedTemporary: 'Supervision booking blocked for now',
+    blockedPermanent: 'Supervision booking blocked',
+    blockedPermanentMessage:
+      'Two sessions in a row were cancelled automatically. Contact your supervisor to lift the block.',
+    blockedUntil: 'You cannot book new sessions until',
+    unblocked: 'Supervision booking block lifted',
+    unblockedMessage: 'You can book supervision sessions again.',
   },
 };
 
@@ -1343,7 +1375,7 @@ export class ThesisStudentsService {
     // distinguish "you missed the deadline" from "you never booked at all".
     if (bookings.length > 0) {
       throw new BadRequestException(
-        'Jadwal bimbingan pada tanggal ini sudah otomatis dibatalkan karena riwayat tidak diisi tepat waktu (maksimal 1 jam sebelum jadwal).',
+        'Jadwal bimbingan pada tanggal ini sudah otomatis dibatalkan karena riwayat tidak diisi tepat waktu (maksimal 24 jam sebelum jadwal).',
       );
     }
     throw new BadRequestException(
@@ -1976,6 +2008,7 @@ export class ThesisStudentsService {
         latestPlagiarismStatus: checksByStudent.get(student.id)?.latest ?? null,
         proposalApproved: proposalApprovedIds.has(student.id),
         sidangApproved: sidangApprovedIds.has(student.id),
+        bimbinganBlock: blockPayload(student, now),
       };
     });
   }
@@ -2089,6 +2122,116 @@ export class ThesisStudentsService {
     };
   }
 
+  /**
+   * The student's bimbingan booking after a session was just voided for a
+   * missing riwayat. Counts the misses in a row (a session that went ahead, a
+   * dosen cancellation or a forgiven miss all stop or skip the count): the
+   * first blocks booking for TEMPORARY_BLOCK_DAYS, a second in a row blocks it
+   * until the dosen lifts it. Emails the student when the block changes.
+   */
+  async applyBimbinganBlock(studentId: string, now = new Date()) {
+    const student = await this.prisma.thesisStudent.findUnique({
+      where: { id: studentId },
+    });
+    if (!student) return null;
+    const newest = await this.prisma.scheduleBooking.findFirst({
+      where: {
+        thesisStudentId: studentId,
+        autoCancelledAt: { not: null },
+        scheduleActivity: { category: 'Bimbingan' },
+      },
+      orderBy: { date: 'desc' },
+    });
+    if (!newest) return null;
+    const [bookings, progress] = await Promise.all([
+      this.prisma.scheduleBooking.findMany({
+        where: {
+          thesisStudentId: studentId,
+          date: { lte: newest.date },
+          scheduleActivity: { category: 'Bimbingan' },
+        },
+        orderBy: { date: 'desc' },
+        take: 12,
+      }),
+      this.prisma.thesisProgress.findMany({
+        where: { thesisStudentId: studentId, cancelledAt: null },
+        select: { date: true },
+      }),
+    ]);
+    const filled = new Set(
+      progress.map((entry) => entry.date.toISOString().slice(0, 10)),
+    );
+    const streak = consecutiveMisses(
+      bookings.map((booking) =>
+        classifyBooking(
+          booking,
+          filled.has(booking.date.toISOString().slice(0, 10)),
+          student.bimbinganStreakResetAt,
+        ),
+      ),
+    );
+    const decision = decideBlock(streak, now);
+    if (!decision) return null;
+    // Already blocked for good: nothing more to do, and no second email.
+    if (activeBlock(student, now)?.kind === 'permanent') return null;
+
+    await this.prisma.thesisStudent.update({
+      where: { id: studentId },
+      data: {
+        bimbinganBlockedAt: now,
+        bimbinganBlockPermanent: decision.kind === 'permanent',
+        bimbinganBlockedUntil:
+          decision.kind === 'temporary' ? decision.until : null,
+      },
+    });
+    if (student.email && student.notifyEmailEnabled) {
+      void this.mailer
+        .notifyStudentBimbinganBlocked({
+          to: student.email,
+          studentName: student.name || student.nim,
+          date: newest.date.toISOString().slice(0, 10),
+          kind: decision.kind,
+          until: decision.kind === 'temporary' ? decision.until : null,
+          locale: student.locale,
+        })
+        .catch(() => {});
+    }
+    return decision;
+  }
+
+  /**
+   * The dosen lifts a block, temporary or permanent. Misses so far stop
+   * counting (bimbinganStreakResetAt), so the same ones cannot block the
+   * student again, and the student is emailed and sees it in the bell.
+   */
+  async unblockBimbingan(studentId: string) {
+    const student = await this.findOneAny(studentId);
+    const now = new Date();
+    if (!activeBlock(student, now)) {
+      throw new BadRequestException('Mahasiswa ini sedang tidak diblokir.');
+    }
+    await this.prisma.thesisStudent.update({
+      where: { id: studentId },
+      data: {
+        bimbinganBlockedAt: null,
+        bimbinganBlockedUntil: null,
+        bimbinganBlockPermanent: false,
+        bimbinganStreakResetAt: now,
+        bimbinganUnblockedAt: now,
+      },
+    });
+    if (student.email && student.notifyEmailEnabled) {
+      void this.mailer
+        .notifyStudentBimbinganUnblocked({
+          to: student.email,
+          studentName: student.name || student.nim,
+          locale: student.locale,
+        })
+        .catch(() => {});
+    }
+    return { success: true };
+  }
+
   /** Student-facing bell: every event that also emails this student —
    * a dosen review, a no-activity/fill/session reminder, an auto-cancelled
    * booking, a registration approval, or a plagiarism-check verdict —
@@ -2116,6 +2259,8 @@ export class ThesisStudentsService {
       announcementRecipients,
       decidedRevisions,
       reviewedApprovalLetters,
+      firstFillReminders,
+      secondFillReminders,
     ] = await Promise.all([
       this.prisma.thesisProgress.findMany({
         where: {
@@ -2238,6 +2383,27 @@ export class ThesisStudentsService {
         orderBy: { reviewedAt: 'desc' },
         take: 8,
       }),
+      // The 48h and 27h "fill your riwayat" reminders, one bell item each.
+      this.prisma.scheduleBooking.findMany({
+        where: {
+          thesisStudentId: student.id,
+          noShowAt: null,
+          fillReminder48SentAt: { gte: windowStart },
+        },
+        include: { scheduleActivity: { include: { exceptions: true } } },
+        orderBy: { fillReminder48SentAt: 'desc' },
+        take: 8,
+      }),
+      this.prisma.scheduleBooking.findMany({
+        where: {
+          thesisStudentId: student.id,
+          noShowAt: null,
+          fillReminder27SentAt: { gte: windowStart },
+        },
+        include: { scheduleActivity: { include: { exceptions: true } } },
+        orderBy: { fillReminder27SentAt: 'desc' },
+        take: 8,
+      }),
     ]);
 
     // Scanned separately (full history, oldest-first) because flagging a
@@ -2275,7 +2441,75 @@ export class ThesisStudentsService {
           ]
         : [];
 
+    // Where the riwayat is due for a booking: 24 hours before its session
+    // (exceptions can move the start time of a single date).
+    const deadlineMessage = (booking: (typeof firstFillReminders)[number]) => {
+      const day = booking.date.toISOString().slice(0, 10);
+      const exception = booking.scheduleActivity.exceptions.find(
+        (item) => item.date.toISOString().slice(0, 10) === day,
+      );
+      const due = fillDeadline(
+        booking,
+        sessionInstant(
+          booking.date,
+          exception?.startTime ?? booking.scheduleActivity.startTime,
+        ),
+      );
+      return `${booking.scheduleActivity.title} · ${day} · ${copy.fillDeadline} ${formatDateTimeWib(due, locale)} WIB`;
+    };
+    const block = activeBlock(student);
+    const blockItems = block
+      ? [
+          {
+            id: `bimbingan-block-${student.id}`,
+            kind: 'bimbingan_blocked' as const,
+            title:
+              block.kind === 'permanent'
+                ? copy.blockedPermanent
+                : copy.blockedTemporary,
+            message:
+              block.kind === 'permanent'
+                ? copy.blockedPermanentMessage
+                : `${copy.blockedUntil} ${formatDateTimeWib(block.until, locale)} WIB`,
+            occurredAt: block.since.toISOString(),
+            link: '/dashboard-mahasiswa/jadwal',
+          },
+        ]
+      : [];
+    const unblockItems =
+      student.bimbinganUnblockedAt &&
+      student.bimbinganUnblockedAt >= windowStart
+        ? [
+            {
+              id: `bimbingan-unblock-${student.id}`,
+              kind: 'bimbingan_unblocked' as const,
+              title: copy.unblocked,
+              message: copy.unblockedMessage,
+              occurredAt: student.bimbinganUnblockedAt.toISOString(),
+              link: '/dashboard-mahasiswa/jadwal',
+            },
+          ]
+        : [];
+
     const items = [
+      ...blockItems,
+      ...unblockItems,
+      ...firstFillReminders.map((booking) => ({
+        id: `fill48-${booking.id}`,
+        kind: 'fill_reminder' as const,
+        title: copy.fillReminder,
+        message: deadlineMessage(booking),
+        occurredAt: booking.fillReminder48SentAt!.toISOString(),
+        link: '/dashboard-mahasiswa/riwayat',
+      })),
+      ...secondFillReminders.map((booking) => ({
+        id: `fill27-${booking.id}`,
+        kind: 'fill_reminder' as const,
+        title: copy.fillReminder,
+        message: deadlineMessage(booking),
+        occurredAt: booking.fillReminder27SentAt!.toISOString(),
+        link: '/dashboard-mahasiswa/riwayat',
+      })),
       ...reviewedProgress.map((entry) => ({
         id: `progress-${entry.id}`,
         kind: 'progress_reviewed' as const,

@@ -296,6 +296,10 @@ export class ThesisNotificationMailer {
     endTime: string;
     location: string | null;
     bimbinganMode: string | null;
+    /** 48 hours before the session (`first`) or 27 hours before (`second`). */
+    stage: 'first' | 'second';
+    /** When the riwayat is due. */
+    deadline: Date;
     locale?: string | null;
   }): Promise<void> {
     await this.sendStudentEmail(
@@ -310,11 +314,62 @@ export class ThesisNotificationMailer {
             end: params.endTime,
             location: params.location,
             bimbinganMode: params.bimbinganMode,
+            stage: params.stage,
+            deadline: params.deadline,
             url: dashboardUrl('/dashboard-mahasiswa/riwayat'),
           }),
         ),
       },
       'fill-riwayat reminder',
+    );
+  }
+
+  /** The student's bimbingan booking was blocked after a session was cancelled
+   * for a missing riwayat: for a few days, or until the dosen lifts it. */
+  async notifyStudentBimbinganBlocked(params: {
+    to: string;
+    studentName: string;
+    date: string;
+    kind: 'temporary' | 'permanent';
+    until: Date | null;
+    locale?: string | null;
+  }): Promise<void> {
+    await this.sendStudentEmail(
+      { to: params.to },
+      {
+        category: 'bimbingan',
+        pair: bilingual((locale) =>
+          studentEmailCopy.bimbinganBlocked(locale, {
+            name: params.studentName,
+            date: params.date,
+            kind: params.kind,
+            until: params.until,
+            url: dashboardUrl('/dashboard-mahasiswa/jadwal'),
+          }),
+        ),
+      },
+      'bimbingan-blocked notification',
+    );
+  }
+
+  /** The dosen lifted a bimbingan block. */
+  async notifyStudentBimbinganUnblocked(params: {
+    to: string;
+    studentName: string;
+    locale?: string | null;
+  }): Promise<void> {
+    await this.sendStudentEmail(
+      { to: params.to },
+      {
+        category: 'bimbingan',
+        pair: bilingual((locale) =>
+          studentEmailCopy.bimbinganUnblocked(locale, {
+            name: params.studentName,
+            url: dashboardUrl('/dashboard-mahasiswa/jadwal'),
+          }),
+        ),
+      },
+      'bimbingan-unblocked notification',
     );
   }
 
@@ -354,7 +409,7 @@ export class ThesisNotificationMailer {
   }
 
   /** Sent once cancelOverdueNoShowBookings marks a booking as a no-show —
-   * the student never submitted Riwayat Bimbingan by the deadline (1 hour
+   * the student never submitted Riwayat Bimbingan by the deadline (24 hours
    * before the session), so the booking is void and the slot is freed up
    * for someone else. */
   async notifyStudentBookingCancelled(params: {

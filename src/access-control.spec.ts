@@ -232,6 +232,7 @@ describe('API access-control matrix', () => {
     const keys = [
       'POST /thesis-students/progress/:progressId/reopen-edit',
       'POST /thesis-students/bookings/:bookingId/late-fill',
+      'POST /thesis-students/:id/bimbingan-unblock',
       'GET /schedule-activities/admin/sessions',
       'POST /schedule-activities/:id/bookings/extra',
       'POST /schedule-activities/manual-sessions',
