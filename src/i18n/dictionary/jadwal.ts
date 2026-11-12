@@ -148,8 +148,8 @@ export const JADWAL: Record<string, string> = {
   "Gagal mengganti mode bimbingan.": "Couldn't change the supervision mode.",
   "Kamu akan ikut sebagai {mode} (sesi Hybrid).": "You'll join as {mode} (Hybrid session).",
   "Bimbingan manual, dicatat dosen": "Manual supervision, recorded by your supervisor",
-  "Pendaftaran jadwal juga ditutup 24 jam sebelum jadwal dimulai.":
-    "Booking a slot also closes 24 hours before the session starts.",
+  "Pendaftaran jadwal juga ditutup 24 jam sebelum jadwal dimulai (sesi Async tetap bisa dipilih sampai sesinya selesai).":
+    "Booking a slot also closes 24 hours before the session starts (Async sessions stay open until they end).",
   "Jadwal yang dibatalkan otomatis": "A slot that is cancelled automatically",
   "memblokir pendaftaran jadwal baru selama 7 hari": "blocks you from booking new slots for 7 days",
   ". Dua kali berturut-turut, pendaftaranmu diblokir sampai dosen pembimbing membukanya.":
