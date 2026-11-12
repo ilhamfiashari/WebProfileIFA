@@ -402,8 +402,8 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Dibatalkan otomatis karena riwayat tidak diisi tepat waktu.":
     "Automatically cancelled because the riwayat was not filled in on time.",
   "Jadwal Dibatalkan": "Cancelled Sessions",
-  "Dibatalkan otomatis jika riwayat tidak diisi sebelum batas waktu (1 jam sebelum jadwal), atau dibatalkan dosen. Sesi yang dibatalkan tidak dihitung sebagai bimbingan.":
-    "Cancelled automatically if the riwayat isn't filled before the deadline (1 hour before the session), or cancelled by the lecturer. Cancelled sessions don't count as supervision.",
+  "Dibatalkan otomatis jika riwayat tidak diisi sebelum batas waktu (24 jam sebelum jadwal), atau dibatalkan dosen. Sesi yang dibatalkan tidak dihitung sebagai bimbingan.":
+    "Cancelled automatically if the riwayat isn't filled before the deadline (24 hours before the session), or cancelled by the lecturer. Cancelled sessions don't count as supervision.",
   Batalkan: "Cancel",
   "Batalkan bimbingan": "Cancel supervision session",
   "Batalkan bimbingan {name}?": "Cancel {name}'s supervision session?",
@@ -2010,4 +2010,15 @@ export const ADMIN_UI_ID: Record<string, string> = {
   "Code is invalid or expired. Request a new one.":
     "Kode tidak valid atau sudah kedaluwarsa. Minta yang baru.",
   "Verify again to change your password": "Verifikasi ulang untuk mengubah password Anda",
+  'Buka blokir pendaftaran jadwal bimbingan untuk "{v}"? Mahasiswa akan menerima email pemberitahuan dan bisa memilih jadwal lagi. Pembatalan otomatis sebelumnya tidak dihitung lagi.':
+    'Lift the booking block for "{v}"? The student gets an email and can book slots again. Earlier automatic cancellations no longer count.',
+  "Gagal membuka blokir.": "Couldn't lift the block.",
+  "Diblokir permanen": "Blocked permanently",
+  "Diblokir sementara": "Temporarily blocked",
+  "2 jadwal berturut-turut dibatalkan otomatis (riwayat tidak diisi 24 jam sebelum jadwal). Tidak bisa memilih jadwal sampai dibuka.":
+    "2 slots in a row were cancelled automatically (history not filled 24 hours before the session). Can't book slots until unblocked.",
+  "Jadwal dibatalkan otomatis (riwayat tidak diisi 24 jam sebelum jadwal). Tidak bisa memilih jadwal sampai {date}.":
+    "A slot was cancelled automatically (history not filled 24 hours before the session). Can't book slots until {date}.",
+  "Buka blokir": "Lift block",
+  "Buka blokir bimbingan": "Lift supervision block",
 };

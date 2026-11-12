@@ -41,8 +41,8 @@ export const MESSAGES: Record<string, string> = {
     'The "NIM" column wasn\'t found. Use the provided template.',
   "Batas waktu 24 jam untuk melengkapi riwayat pada tanggal ini sudah lewat, jadi tanggal ini dianggap tidak ada bimbingan.":
     "The 24-hour deadline to complete the history for this date has passed, so this date counts as no supervision session.",
-  "Jadwal bimbingan pada tanggal ini sudah otomatis dibatalkan karena riwayat tidak diisi tepat waktu (maksimal 1 jam sebelum jadwal).":
-    "The supervision slot on this date was cancelled automatically because the history wasn't filled in on time (at most 1 hour before the session).",
+  "Jadwal bimbingan pada tanggal ini sudah otomatis dibatalkan karena riwayat tidak diisi tepat waktu (maksimal 24 jam sebelum jadwal).":
+    "The supervision slot on this date was cancelled automatically because the history wasn't filled in on time (at most 24 hours before the session).",
   "Tanggal ini belum terdaftar sebagai jadwal bimbingan. Daftar jadwal bimbingan terlebih dahulu di halaman Jadwal Bimbingan.":
     "This date isn't booked as a supervision slot yet. Book a supervision slot first on the Supervision Schedule page.",
   "Batas waktu 24 jam untuk melengkapi riwayat terlambat ini sudah lewat, jadi tidak bisa diubah lagi.":
@@ -185,4 +185,11 @@ export const MESSAGES: Record<string, string> = {
   "Jam mulai tidak valid (format HH:MM).": "Invalid start time (format HH:MM).",
   "Jam selesai tidak valid (format HH:MM).": "Invalid end time (format HH:MM).",
   "Maksimal {count} mahasiswa per sesi manual.": "At most {count} students per manual session.",
+  "Pendaftaran jadwal bimbingan kamu sedang diblokir sementara karena jadwal sebelumnya dibatalkan otomatis. Lihat keterangan di halaman Jadwal Bimbingan.":
+    "Your supervision booking is temporarily blocked because a previous slot was cancelled automatically. See the notice on the Supervision Schedule page.",
+  "Pendaftaran jadwal bimbingan kamu diblokir karena dua jadwal berturut-turut dibatalkan otomatis. Hubungi dosen pembimbing untuk membuka blokir.":
+    "Your supervision booking is blocked because two slots in a row were cancelled automatically. Contact your supervisor to lift the block.",
+  "Pendaftaran jadwal ini sudah ditutup karena Riwayat Bimbingan wajib diisi paling lambat 24 jam sebelum jadwal dimulai. Pilih jadwal lain.":
+    "Booking for this slot is closed because the Supervision History must be filled in at least 24 hours before the session starts. Pick another slot.",
+  "Mahasiswa ini sedang tidak diblokir.": "This student is not blocked.",
 };

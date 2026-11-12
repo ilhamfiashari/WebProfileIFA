@@ -427,6 +427,8 @@ export type AdminThesisStudentWithProgress = AdminThesisStudent & {
   proposalApproved: boolean;
   /** Has an approved (Disetujui) final defence approval letter. */
   sidangApproved: boolean;
+  /** Booking block after auto-cancelled sessions; null when not blocked. */
+  bimbinganBlock: { kind: "temporary" | "permanent"; since: string; until: string | null } | null;
 };
 
 export function listThesisStudentsWithProgress(token: string) {
