@@ -515,7 +515,15 @@ export async function getScheduleEvents(
   };
 }
 
+export type BimbinganBlock = {
+  kind: "temporary" | "permanent";
+  since: string;
+  until: string | null;
+};
+
 export type MyThesisProfile = {
+  /** Set while the student may not book new sessions (see the Jadwal page). */
+  bimbinganBlock?: BimbinganBlock | null;
   nim: string;
   name: string | null;
   email: string | null;

@@ -5,9 +5,9 @@ export const JADWAL: Record<string, string> = {
   "Kamu wajib mengisi Riwayat Bimbingan untuk jadwal":
     "You must fill in your Supervision History for the slot on",
   " ini. Kalau belum diisi sampai": ". If it isn't filled in by",
-  "1 jam sebelum jadwal dimulai": "1 hour before the session starts",
-  ", jadwal ini otomatis dianggap tidak diikuti dan kamu tidak bisa mendaftar ulang untuk tanggal yang sama.":
-    ", this slot is automatically treated as missed and you can't book it again for the same date.",
+  "24 jam sebelum jadwal dimulai": "24 hours before the session starts",
+  ", jadwal ini otomatis dibatalkan, pendaftaran bimbingan kamu diblokir sementara, dan dua pembatalan berturut-turut memblokir kamu sampai dosen membukanya.":
+    ", this slot is cancelled automatically, your booking is blocked for a while, and two cancellations in a row block you until your supervisor lifts it.",
   "Oke, isi riwayat sekarang": "OK, fill in my history now",
   "Gagal mendaftar jadwal.": "Couldn't book the slot.",
   "Memproses…": "Processing…",
@@ -54,8 +54,8 @@ export const JADWAL: Record<string, string> = {
   "Jadwal Mendatang": "Upcoming Slots",
   Lokasi: "Location",
   "Dibatalkan Otomatis": "Cancelled Automatically",
-  "Riwayat bimbingan tidak diisi sebelum batas waktu (1 jam sebelum jadwal).":
-    "The supervision history wasn't filled in before the deadline (1 hour before the session).",
+  "Riwayat bimbingan tidak diisi sebelum batas waktu (24 jam sebelum jadwal).":
+    "The supervision history wasn't filled in before the deadline (24 hours before the session).",
   Keterangan: "Notes",
   "Dibuka dosen, lengkapi riwayat": "Reopened by your supervisor — complete your history",
   "Batas waktu lewat": "Deadline passed",
@@ -71,8 +71,8 @@ export const JADWAL: Record<string, string> = {
   "Panduan Singkat": "Quick Guide",
   "Pilih slot bimbingan yang tersedia pada tab Jadwal Tersedia.":
     "Pick an available supervision slot in the Available Slots tab.",
-  "Isi Riwayat Bimbingan sebelum 1 jam menjelang jadwal dimulai.":
-    "Fill in your Supervision History at least 1 hour before the session starts.",
+  "Isi Riwayat Bimbingan paling lambat 24 jam sebelum jadwal dimulai.":
+    "Fill in your Supervision History at least 24 hours before the session starts.",
   "Kalau Riwayat belum diisi tepat waktu, jadwal otomatis dibatalkan.":
     "If the history isn't filled in on time, the slot is cancelled automatically.",
   "Sepanjang hari": "All day",
@@ -148,4 +148,23 @@ export const JADWAL: Record<string, string> = {
   "Gagal mengganti mode bimbingan.": "Couldn't change the supervision mode.",
   "Kamu akan ikut sebagai {mode} (sesi Hybrid).": "You'll join as {mode} (Hybrid session).",
   "Bimbingan manual, dicatat dosen": "Manual supervision, recorded by your supervisor",
+  "Pendaftaran jadwal juga ditutup 24 jam sebelum jadwal dimulai.":
+    "Booking a slot also closes 24 hours before the session starts.",
+  "Jadwal yang dibatalkan otomatis": "A slot that is cancelled automatically",
+  "memblokir pendaftaran jadwal baru selama 7 hari": "blocks you from booking new slots for 7 days",
+  ". Dua kali berturut-turut, pendaftaranmu diblokir sampai dosen pembimbing membukanya.":
+    ". Twice in a row, your booking stays blocked until your supervisor lifts it.",
+  "Pendaftaran ditutup": "Booking closed",
+  "Diblokir": "Blocked",
+  "Pendaftaran jadwal bimbingan kamu sedang diblokir. Lihat keterangan di bagian atas halaman.":
+    "Your booking is blocked right now. See the notice at the top of the page.",
+  "Pendaftaran jadwal bimbingan kamu diblokir": "Your supervision booking is blocked",
+  "Pendaftaran jadwal bimbingan kamu diblokir sementara":
+    "Your supervision booking is temporarily blocked",
+  "Dua jadwal berturut-turut dibatalkan otomatis karena Riwayat Bimbingan tidak diisi 24 jam sebelum jadwal. Tombol pilih jadwal dikunci sampai dosen pembimbing membuka blokir. Hubungi dosen pembimbing.":
+    "Two slots in a row were cancelled automatically because the Supervision History wasn't filled in 24 hours before the session. The slot buttons stay locked until your supervisor lifts the block. Please contact your supervisor.",
+  "Jadwal sebelumnya dibatalkan otomatis karena Riwayat Bimbingan tidak diisi 24 jam sebelum jadwal. Tombol pilih jadwal dikunci sampai {date}. Jadwal yang sudah kamu pilih tetap berlaku.":
+    "A previous slot was cancelled automatically because the Supervision History wasn't filled in 24 hours before the session. The slot buttons stay locked until {date}. Slots you already booked remain valid.",
+  "Dua pembatalan otomatis berturut-turut menjadikan blokir permanen.":
+    "Two automatic cancellations in a row make the block permanent.",
 };

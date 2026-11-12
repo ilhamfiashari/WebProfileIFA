@@ -77,6 +77,7 @@ export const VERB_LABELS: Record<string, string> = {
   retried: msg("Kirim ulang"),
   imported: msg("Impor"),
   lateFillGranted: msg("Beri kelonggaran"),
+  bimbinganUnblocked: msg("Buka blokir bimbingan"),
   editReopened: msg("Buka edit riwayat"),
   mfaReset: msg("Reset MFA"),
 };

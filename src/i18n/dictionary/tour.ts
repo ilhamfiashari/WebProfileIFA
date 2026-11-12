@@ -43,8 +43,8 @@ export const TOUR: Record<string, string> = {
 
   // --- riwayat bimbingan ---
   "Batas waktu pengisian": "The fill-in deadline",
-  "Ingat aturan 1 jam ini — lewat batas waktu, jadwal otomatis dibatalkan dan tidak bisa diisi lagi.":
-    "Remember this 1-hour rule — past the deadline, the booking is cancelled automatically and can no longer be filled in.",
+  "Ingat aturan 24 jam ini — lewat batas waktu, jadwal otomatis dibatalkan dan tidak bisa diisi lagi.":
+    "Remember this 24-hour rule — past the deadline, the booking is cancelled automatically and can no longer be filled in.",
   "Catat progress baru": "Log new progress",
   "Setelah bimbingan selesai, catat progres dan unggah dokumennya di sini — ini yang nanti masuk ke riwayat dan progress TA kamu.":
     "After a session ends, log its progress and upload the document here — this is what feeds your history and thesis progress.",

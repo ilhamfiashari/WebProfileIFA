@@ -23,6 +23,8 @@ type NotificationItem = {
     | "progress_reviewed"
     | "no_activity"
     | "fill_reminder"
+    | "bimbingan_blocked"
+    | "bimbingan_unblocked"
     | "session_reminder"
     | "booking_cancelled"
     | "registration_approved"
