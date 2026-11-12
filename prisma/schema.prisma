@@ -273,6 +273,20 @@ model ThesisStudent {
   lastNoActivityReminderAt DateTime?
   announcementAckAt        DateTime?
 
+  // Bimbingan block (see schedule-activities/bimbingan-rules.ts). A booking
+  // that is auto-cancelled for a missing riwayat blocks the student from
+  // booking for a few days; a second such miss in a row blocks them until the
+  // dosen presses "Buka blokir". The block gates self-booking only: sessions
+  // they already hold stay, and the dosen can still add them by hand.
+  bimbinganBlockedAt      DateTime?
+  // Temporary block only: when it lapses. Ignored while the block is permanent.
+  bimbinganBlockedUntil   DateTime?
+  bimbinganBlockPermanent Boolean   @default(false)
+  // Misses before this instant never count toward "two in a row": set when
+  // the dosen lifts a block, so the same two misses cannot block again.
+  bimbinganStreakResetAt  DateTime?
+  bimbinganUnblockedAt    DateTime?
+
   // Student-controlled email preferences (Settings page). Informational =
   // reviews, cancellations, new schedule slots; reminders = the no-activity,
   // H-2 fill-riwayat and H-1 session nudges. Default on so nobody is silently
@@ -804,6 +818,18 @@ model ScheduleBooking {
   // to fill the riwayat; otherwise the usual no-show sweep voids it.
   addedByDosenAt         DateTime?
   extraFillUntil         DateTime?
+  // How many hours before the session starts the riwayat must be filled. 24 for
+  // every booking made under the current rule; rows that already existed when
+  // that rule arrived keep their old 1-hour deadline (set by the migration).
+  fillDeadlineHours      Int       @default(24)
+  // One-shot guards for the two "fill your riwayat" reminders, 48h and 27h
+  // before the session. The 27h one is skipped once the riwayat is filled.
+  fillReminder48SentAt   DateTime?
+  fillReminder27SentAt   DateTime?
+  // Set only by the no-show sweep: the booking was voided because the riwayat
+  // was not filled in time. noShowAt alone also marks cancellations by the
+  // dosen and older sweeps, so it cannot tell a miss from those.
+  autoCancelledAt        DateTime?
   // Hybrid sessions only: "sync_luring" | "async", the mode the student chose
   // for this seat. Null for every non-hybrid session (and ignored if the
   // activity is no longer hybrid).
