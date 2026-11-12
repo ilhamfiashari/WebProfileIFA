@@ -235,6 +235,7 @@ describe('API access-control matrix', () => {
       'POST /thesis-students/:id/bimbingan-unblock',
       'GET /schedule-activities/admin/sessions',
       'POST /schedule-activities/:id/bookings/extra',
+      'PATCH /schedule-activities/:id/bookings/:bookingId/restore',
       'POST /schedule-activities/manual-sessions',
     ];
     for (const key of keys) {

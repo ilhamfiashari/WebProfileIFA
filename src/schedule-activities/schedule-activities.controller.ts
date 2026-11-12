@@ -191,6 +191,16 @@ export class ScheduleActivitiesController {
     return this.service.cancelBookingByDosen(id, bookingId, dto.reason);
   }
 
+  // Undo of the cancel above, for a dosen who pressed it by mistake.
+  @UseGuards(JwtAuthGuard)
+  @Patch(':id/bookings/:bookingId/restore')
+  restoreBooking(
+    @Param('id') id: string,
+    @Param('bookingId') bookingId: string,
+  ) {
+    return this.service.restoreBookingByDosen(id, bookingId);
+  }
+
   @UseGuards(JwtAuthGuard)
   @Delete(':id/bookings/:bookingId')
   removeBooking(

@@ -259,6 +259,98 @@ describe('bimbingan block after misses (24-hour riwayat rule)', () => {
     });
   });
 
+  describe('undoing a dosen cancellation', () => {
+    const cancelled = (date: string, extra: object = {}) => {
+      const at = new Date();
+      return overdue(budi.id, date, {
+        noShowAt: at,
+        cancelledAt: at,
+        cancelledReason: 'salah pencet',
+        // Made well before, so the 3-hour grace is not what keeps it alive.
+        ...extra,
+      });
+    };
+
+    it('brings the booking back and counts no miss against the student', async () => {
+      const booking = await cancelled(day(5));
+      await prisma.thesisProgress.create({
+        data: {
+          thesisStudentId: budi.id,
+          date: new Date(`${day(5)}T00:00:00.000Z`),
+          notes: 'sudah diisi',
+          cancelledAt: booking.cancelledAt,
+        },
+      });
+
+      await schedule.restoreBookingByDosen(activityId, booking.id);
+
+      const restored = await prisma.scheduleBooking.findUniqueOrThrow({
+        where: { id: booking.id },
+      });
+      expect(restored.noShowAt).toBeNull();
+      expect(restored.cancelledAt).toBeNull();
+      expect(restored.cancelledReason).toBeNull();
+      const progress = await prisma.thesisProgress.findFirstOrThrow({
+        where: { thesisStudentId: budi.id },
+      });
+      expect(progress.cancelledAt).toBeNull();
+      expect((await reload()).bimbinganBlockedAt).toBeNull();
+    });
+
+    it('refuses a booking the sweep cancelled (that is a miss, forgiven another way)', async () => {
+      const booking = await cancelled(day(-3), {
+        autoCancelledAt: new Date(),
+        cancelledAt: null,
+      });
+      await expect(
+        schedule.restoreBookingByDosen(activityId, booking.id),
+      ).rejects.toThrow(/tidak sedang dibatalkan|Beri kelonggaran/);
+    });
+
+    it('refuses a booking that is not cancelled', async () => {
+      const booking = await overdue(budi.id, day(5));
+      await expect(
+        schedule.restoreBookingByDosen(activityId, booking.id),
+      ).rejects.toThrow('tidak sedang dibatalkan');
+    });
+
+    it('refuses once the riwayat deadline has passed, instead of letting the sweep void it', async () => {
+      const booking = await cancelled(day(-1));
+      await expect(
+        schedule.restoreBookingByDosen(activityId, booking.id),
+      ).rejects.toThrow('Batas pengisian riwayat');
+      const still = await prisma.scheduleBooking.findUniqueOrThrow({
+        where: { id: booking.id },
+      });
+      expect(still.noShowAt).not.toBeNull();
+    });
+
+    it('refuses when the seat has been taken in the meantime', async () => {
+      await prisma.scheduleActivity.update({
+        where: { id: activityId },
+        data: { quota: 1 },
+      });
+      const booking = await cancelled(day(5));
+      const ani = await prisma.thesisStudent.create({
+        data: {
+          nim: '121450002',
+          name: 'Ani',
+          email: 'ani@student.itera.ac.id',
+        },
+      });
+      await overdue(ani.id, day(5));
+
+      await expect(
+        schedule.restoreBookingByDosen(activityId, booking.id),
+      ).rejects.toThrow(/Kuota/);
+      const still = await prisma.scheduleBooking.findUniqueOrThrow({
+        where: { id: booking.id },
+      });
+      expect(still.noShowAt).not.toBeNull();
+      expect(still.cancelledAt).not.toBeNull();
+    });
+  });
+
   describe('what the student and the admin see', () => {
     it('shows the block in the bell, then the lifting of it', async () => {
       await overdue(budi.id, day(-2));

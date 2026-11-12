@@ -105,6 +105,8 @@ const VERB_WORDS: Record<string, string> = {
   retry: 'retried',
   import: 'imported',
   'late-fill': 'lateFillGranted',
+  // The dosen undoing a cancellation they made by mistake.
+  restore: 'restored',
   // The dosen lifting a student's bimbingan booking block.
   'bimbingan-unblock': 'bimbinganUnblocked',
   // The dosen reopening a riwayat entry for 24 hours ("Buka edit 24 jam").
