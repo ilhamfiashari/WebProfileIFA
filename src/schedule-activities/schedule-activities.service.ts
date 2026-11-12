@@ -1505,9 +1505,28 @@ export class ScheduleActivitiesService {
     );
   }
 
-  /** Booking closes 24 hours before the session: after that the riwayat could not be filled in time. */
-  private assertBookingStillOpen(sessionStart: Date) {
-    if (Date.now() >= bookingClosesAt(sessionStart).getTime()) {
+  /**
+   * Booking closes 24 hours before the session (after that the riwayat could
+   * not be filled in time); an async session stays open until it ends.
+   */
+  private assertBookingStillOpen(
+    activity: {
+      bimbinganMode: string | null;
+      startTime: string;
+      endTime: string;
+    },
+    exception:
+      { startTime?: string | null; endTime?: string | null } | undefined,
+    day: Date,
+  ) {
+    const startTime = exception?.startTime ?? activity.startTime;
+    const endTime = exception?.endTime ?? activity.endTime;
+    const closesAt = bookingClosesAt(
+      occurrenceStartInstant(day, startTime),
+      occurrenceStartInstant(day, endTime),
+      activity.bimbinganMode,
+    );
+    if (Date.now() >= closesAt.getTime()) {
       throw new BadRequestException(
         'Pendaftaran jadwal ini sudah ditutup karena Riwayat Bimbingan wajib diisi paling lambat 24 jam sebelum jadwal dimulai. Pilih jadwal lain.',
       );
@@ -1606,9 +1625,7 @@ export class ScheduleActivitiesService {
     }
     // The riwayat is due 24 hours before the session, so a seat can only be
     // taken until then: a booking made later could never meet the deadline.
-    this.assertBookingStillOpen(
-      occurrenceStartInstant(day, effectiveStartTime(activity, exception)),
-    );
+    this.assertBookingStillOpen(activity, exception, day);
 
     // Once a Bimbingan slot on this date has already been auto-cancelled
     // for not submitting riwayat in time, that date is locked out for the
@@ -1871,13 +1888,9 @@ export class ScheduleActivitiesService {
       },
     });
     this.assertBookingStillOpen(
-      occurrenceStartInstant(
-        hostBooking.date,
-        effectiveStartTime(
-          hostBooking.scheduleActivity,
-          hostException ?? undefined,
-        ),
-      ),
+      hostBooking.scheduleActivity,
+      hostException ?? undefined,
+      hostBooking.date,
     );
 
     // Already booked this exact date some other way (e.g. self-booked in
