@@ -35,7 +35,9 @@ export function LabEmbed({ href }: { href: string }) {
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 rounded-md bg-foreground px-4 py-2 text-sm font-semibold text-background no-underline transition-opacity hover:opacity-90"
+          // The article's own link styling would otherwise turn the label the same colour as the button.
+          style={{ color: "hsl(var(--background))", textDecoration: "none" }}
+          className="inline-flex items-center gap-2 rounded-md bg-foreground px-4 py-2 text-sm font-semibold transition-opacity hover:opacity-90"
         >
           Buka layar penuh
           <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
