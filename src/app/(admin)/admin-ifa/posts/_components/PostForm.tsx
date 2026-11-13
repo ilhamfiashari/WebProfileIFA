@@ -1,7 +1,5 @@
 "use client";
 
-import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader";
-
 import ImageUploadField from "@/components/form/ImageUploadField";
 import Label from "@/components/form/Label";
 import Input from "@/components/form/input/InputField";
@@ -10,12 +8,33 @@ import Switch from "@/components/form/switch/Switch";
 import { CustomMDX } from "@/components/mdx";
 import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
-import { useT } from "@/i18n/client";
+import { useLocale, useT } from "@/i18n/client";
+import { intlTag } from "@/i18n/config";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import {
+  Check,
+  ChevronDown,
+  CalendarDays,
+  FileText,
+  FolderTree,
+  Home,
+  ImageIcon,
+  Save,
+  Send,
+  Settings2,
+  Tags,
+  Trash2,
+  X,
+} from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import GoogleSerpPreview from "../../_shared/GoogleSerpPreview";
 import MediaPickerModal from "../../_shared/MediaPickerModal";
 import { RichTextEditor } from "../../_shared/RichTextEditor";
+import { CollapsibleCard } from "./CollapsibleCard";
+import { SeoAnalysisCard } from "./SeoAnalysisCard";
+import { TITLE_MAX } from "./seo-analysis";
 
 const AUTOSAVE_DELAY_MS = 2000;
 
@@ -61,6 +80,8 @@ export type PostFormInitial = {
   seoTitle: string;
   metaDescription: string;
   commentsEnabled: boolean;
+  /** When the post was last saved, for the editor footer. */
+  updatedAt?: string | null;
 };
 
 function slugify(value: string): string {
@@ -146,6 +167,7 @@ export function PostForm({
   belowMain?: React.ReactNode;
 }) {
   const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const isEdit = Boolean(originalSlug);
   const [values, setValues] = useState<PostValues>(() => fromInitial(initial));
@@ -157,6 +179,9 @@ export function PostForm({
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewWidth, setPreviewWidth] = useState<"desktop" | "mobile">("desktop");
   const [autosaveState, setAutosaveState] = useState<"idle" | "saving" | "saved">("idle");
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  // A new post has nowhere to autosave to yet, so its draft is kept in this browser.
+  const [localDraft, setLocalDraft] = useState<PostValues | null>(null);
   const [categoryOptions, setCategoryOptions] = useState<CategoryOption[]>([]);
   const [categoryTab, setCategoryTab] = useState<"all" | "popular">("all");
   const [addingCategory, setAddingCategory] = useState(false);
@@ -262,6 +287,7 @@ export function PostForm({
     const ok = await save(values.status);
     setSubmitting(false);
     if (ok) {
+      clearLocalDraft();
       router.push("/admin-ifa/posts");
       router.refresh();
     }
@@ -273,6 +299,7 @@ export function PostForm({
     const ok = await save(status);
     setSubmitting(false);
     if (ok) {
+      clearLocalDraft();
       router.push("/admin-ifa/posts");
       router.refresh();
     }
@@ -313,49 +340,128 @@ export function PostForm({
     const timer = setTimeout(async () => {
       const ok = await save(values.status);
       setAutosaveState(ok ? "saved" : "idle");
+      if (ok) setSavedAt(new Date());
     }, AUTOSAVE_DELAY_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [values, isEdit]);
+
+  // New post: keep a copy of what has been typed in this browser, and offer it
+  // back after an accidental reload or closed tab.
+  const LOCAL_DRAFT_KEY = "post-editor-new-draft";
+  useEffect(() => {
+    if (isEdit) return;
+    try {
+      const raw = window.localStorage.getItem(LOCAL_DRAFT_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as PostValues;
+      if (saved?.title || saved?.content) setLocalDraft(saved);
+    } catch {
+      /* storage unavailable or unreadable: just start empty */
+    }
+  }, [isEdit]);
+  const skipNextLocalSave = useRef(true);
+  useEffect(() => {
+    if (isEdit) return;
+    if (skipNextLocalSave.current) {
+      skipNextLocalSave.current = false;
+      return;
+    }
+    if (!values.title && !values.content) return;
+    const timer = setTimeout(() => {
+      try {
+        window.localStorage.setItem(LOCAL_DRAFT_KEY, JSON.stringify(values));
+        setSavedAt(new Date());
+        setAutosaveState("saved");
+      } catch {
+        /* storage full or blocked: the post is simply not backed up locally */
+      }
+    }, AUTOSAVE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [values, isEdit]);
+  const clearLocalDraft = () => {
+    try {
+      window.localStorage.removeItem(LOCAL_DRAFT_KEY);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const formatTime = (date: Date) =>
+    new Intl.DateTimeFormat(intlTag(locale), {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      timeZone: "Asia/Jakarta",
+    }).format(date);
+  const lastEdited = (() => {
+    const when = savedAt ?? (initial?.updatedAt ? new Date(initial.updatedAt) : null);
+    if (!when) return undefined;
+    return new Intl.DateTimeFormat(intlTag(locale), {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "Asia/Jakarta",
+    }).format(when);
+  })();
 
   // A static env var (same on server and client) rather than
   // window.location.origin, which would differ between the server-rendered
   // and hydrated markup and trip a hydration mismatch.
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3001";
   const previewUrl = `${siteUrl}/blogs/${values.slug || "..."}`;
+  const slugPrefix = `${siteUrl.replace(/^https?:\/\//, "")}/blogs/`;
+  const slugOk = values.slug.length > 0 && values.slug.length <= 80;
+  const titleLen = values.title.length;
+  const counterClass = (n: number, max: number) =>
+    `text-xs font-medium tabular-nums ${n > max ? "text-error-500" : "text-brand-500"}`;
+
+  const menuItem =
+    "flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm text-gray-700 outline-hidden hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5";
 
   return (
-    <div className="flex flex-col gap-6">
-      <AdminPageHeader title={<>{heading}</>} />
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          {isEdit && (
-            <span className="text-xs font-medium text-gray-400">
-              {autosaveState === "saving"
-                ? t("Menyimpan…")
-                : autosaveState === "saved"
-                  ? t("Tersimpan otomatis ✓")
-                  : ""}
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="flex overflow-hidden rounded-lg border border-gray-300 dark:border-gray-700">
-            <button
-              type="button"
-              onClick={() => setPreviewWidth("desktop")}
-              className={`px-3 py-1.5 text-sm ${previewWidth === "desktop" ? "bg-gray-100 dark:bg-white/10" : ""}`}
-            >
-              {t("Desktop")}
-            </button>
-            <button
-              type="button"
-              onClick={() => setPreviewWidth("mobile")}
-              className={`px-3 py-1.5 text-sm ${previewWidth === "mobile" ? "bg-gray-100 dark:bg-white/10" : ""}`}
-            >
-              {t("Mobile")}
-            </button>
-          </div>
+    <div className="flex flex-col gap-5">
+      {/* Top bar: where we are, whether it is saved, and the actions */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <nav aria-label="breadcrumb" className="flex items-center gap-2 text-sm">
+          <Link href="/admin-ifa" aria-label={t("Dashboard")} className="text-gray-400 hover:text-gray-600">
+            <Home className="h-4 w-4" />
+          </Link>
+          <span className="text-gray-300">/</span>
+          <Link href="/admin-ifa/posts" className="text-gray-500 hover:text-brand-500">
+            {t("Artikel")}
+          </Link>
+          <span className="text-gray-300">/</span>
+          <span className="font-semibold text-gray-800 dark:text-white/90">{heading}</span>
+        </nav>
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className="flex items-center gap-1.5 text-xs font-medium text-gray-500 dark:text-gray-400"
+            aria-live="polite"
+          >
+            {autosaveState === "saving" ? (
+              t("Menyimpan…")
+            ) : savedAt ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-success-500" aria-hidden />
+                {isEdit
+                  ? t("Disimpan otomatis {time}", { time: formatTime(savedAt) })
+                  : t("Draf tersimpan di browser {time}", { time: formatTime(savedAt) })}
+              </>
+            ) : null}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            loading={submitting}
+            onClick={() => handleQuickAction("draft")}
+          >
+            <Save className="h-4 w-4" aria-hidden />
+            {t("Simpan Draft")}
+          </Button>
           <Button
             type="button"
             size="sm"
@@ -364,200 +470,296 @@ export function PostForm({
           >
             {previewOpen ? t("Tutup Preview") : t("Preview")}
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            loading={submitting}
-            onClick={() => handleQuickAction("published")}
-          >
-            {t("Publish")}
-          </Button>
+          <div className="flex">
+            <Button
+              type="button"
+              size="sm"
+              loading={submitting}
+              onClick={() => handleQuickAction("published")}
+              className="rounded-r-none"
+            >
+              <Send className="h-4 w-4" aria-hidden />
+              {t("Terbitkan")}
+            </Button>
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger asChild>
+                <button
+                  type="button"
+                  aria-label={t("Opsi penerbitan")}
+                  className="flex h-9 items-center rounded-r-lg border-l border-white/30 bg-brand-500 px-2 text-white hover:bg-brand-600"
+                >
+                  <ChevronDown className="h-4 w-4" />
+                </button>
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content
+                  align="end"
+                  className="z-99999 min-w-48 rounded-lg border border-gray-200 bg-white p-1 shadow-lg dark:border-gray-800 dark:bg-gray-900"
+                >
+                  <DropdownMenu.Item className={menuItem} onSelect={() => handleQuickAction("published")}>
+                    <Send className="h-4 w-4" /> {t("Terbitkan sekarang")}
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item
+                    className={menuItem}
+                    onSelect={() => {
+                      set("status", "scheduled");
+                      document.getElementById("post-schedule")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }}
+                  >
+                    <CalendarDays className="h-4 w-4" /> {t("Jadwalkan publikasi…")}
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item className={menuItem} onSelect={() => handleQuickAction("draft")}>
+                    <Save className="h-4 w-4" /> {t("Simpan sebagai draft")}
+                  </DropdownMenu.Item>
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
+          </div>
         </div>
       </div>
 
       {error && <Alert variant="error" title={t("Something went wrong")} message={error} />}
 
+      {localDraft && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200"
+        >
+          <span>
+            {t("Ada draf yang belum disimpan di browser ini: {title}", {
+              title: localDraft.title || t("(tanpa judul)"),
+            })}
+          </span>
+          <span className="flex gap-2">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setValues(localDraft);
+                setSlugTouched(true);
+                setLocalDraft(null);
+              }}
+            >
+              {t("Pulihkan")}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                clearLocalDraft();
+                setLocalDraft(null);
+              }}
+            >
+              {t("Buang")}
+            </Button>
+          </span>
+        </div>
+      )}
+
       <form
         onSubmit={handleSubmit}
-        className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_320px]"
+        className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]"
       >
-        <div className="flex min-w-0 flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-5">
           <div className="flex flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/3">
             <div>
-              <Label htmlFor="post-title">{t("Judul Post")}</Label>
+              <div className="mb-1.5 flex items-center justify-between">
+                <Label htmlFor="post-title" className="mb-0">
+                  {t("Judul Post")} <span className="text-error-500">*</span>
+                </Label>
+                <span className={counterClass(titleLen, TITLE_MAX)}>
+                  {titleLen} / {TITLE_MAX}
+                </span>
+              </div>
               <Input
                 id="post-title"
                 value={values.title}
                 onChange={(e) => handleTitleChange(e.target.value)}
+                placeholder={t("Tulis judul yang jelas dan menarik")}
                 required
               />
             </div>
             <div>
-              <Label htmlFor="post-slug">{t("Slug")}</Label>
-              <Input
-                id="post-slug"
-                value={values.slug}
-                onChange={(e) => {
-                  setSlugTouched(true);
-                  set("slug", slugify(e.target.value));
-                }}
-                hint={t(
-                  "Digunakan pada URL — mengubahnya mengubah tautan yang sudah dipublikasikan.",
+              <Label htmlFor="post-slug">
+                {t("Slug (URL)")} <span className="text-error-500">*</span>
+              </Label>
+              <div className="flex overflow-hidden rounded-lg border border-gray-300 focus-within:border-brand-300 focus-within:ring-3 focus-within:ring-brand-500/10 dark:border-gray-700">
+                <span className="hidden shrink-0 items-center border-r border-gray-300 bg-gray-50 px-3 text-sm text-gray-500 sm:flex dark:border-gray-700 dark:bg-white/5 dark:text-gray-400">
+                  {slugPrefix}
+                </span>
+                <input
+                  id="post-slug"
+                  value={values.slug}
+                  onChange={(e) => {
+                    setSlugTouched(true);
+                    set("slug", slugify(e.target.value));
+                  }}
+                  required
+                  className="h-11 min-w-0 flex-1 bg-transparent px-3 text-sm text-gray-800 outline-hidden dark:text-white/90"
+                />
+                {slugOk && (
+                  <span className="flex items-center pr-3 text-success-500" aria-hidden>
+                    <Check className="h-4 w-4" />
+                  </span>
                 )}
-                required
-              />
+              </div>
+              <p className="mt-1.5 text-xs text-gray-400">
+                {t("Digunakan pada URL — mengubahnya mengubah tautan yang sudah dipublikasikan.")}
+              </p>
             </div>
             <div>
-              <Label htmlFor="post-summary">{t("Ringkasan Singkat")}</Label>
+              <div className="mb-1.5 flex items-center justify-between">
+                <Label htmlFor="post-summary" className="mb-0">
+                  {t("Ringkasan Singkat")} <span className="text-error-500">*</span>
+                </Label>
+                <span className={counterClass(values.summary.length, 300)}>
+                  {values.summary.length} / 300
+                </span>
+              </div>
               <TextArea
                 rows={2}
                 value={values.summary}
                 onChange={(value) => set("summary", value.slice(0, 300))}
-                hint={`${values.summary.length}/300`}
               />
             </div>
 
             {previewOpen ? (
-              <div
-                className={`mx-auto w-full rounded-lg border border-gray-200 p-4 dark:border-gray-800 ${
-                  previewWidth === "mobile" ? "max-w-sm" : ""
-                }`}
-              >
-                {values.image && (
-                  // eslint-disable-next-line @next/next/no-img-element -- admin-only draft preview
-                  <img src={values.image} alt="" className="mb-4 w-full rounded-lg object-cover" />
-                )}
-                <h2 className="mb-2 text-2xl font-bold text-gray-800 dark:text-white/90">
-                  {values.title || t("Judul postingan")}
-                </h2>
-                <p className="mb-4 text-gray-500 dark:text-gray-400">{values.summary}</p>
-                <div className="text-sm text-gray-700 dark:text-gray-300">
-                  <CustomMDX source={values.content} />
+              <div className="flex flex-col gap-3">
+                <div className="flex overflow-hidden self-start rounded-lg border border-gray-300 dark:border-gray-700">
+                  {(["desktop", "mobile"] as const).map((width) => (
+                    <button
+                      key={width}
+                      type="button"
+                      onClick={() => setPreviewWidth(width)}
+                      className={`px-3 py-1.5 text-sm ${previewWidth === width ? "bg-gray-100 dark:bg-white/10" : ""}`}
+                    >
+                      {width === "desktop" ? t("Desktop") : t("Mobile")}
+                    </button>
+                  ))}
+                </div>
+                <div
+                  className={`mx-auto w-full rounded-lg border border-gray-200 p-4 dark:border-gray-800 ${
+                    previewWidth === "mobile" ? "max-w-sm" : ""
+                  }`}
+                >
+                  {values.image && (
+                    // eslint-disable-next-line @next/next/no-img-element -- admin-only draft preview
+                    <img src={values.image} alt="" className="mb-4 w-full rounded-lg object-cover" />
+                  )}
+                  <h2 className="mb-2 text-2xl font-bold text-gray-800 dark:text-white/90">
+                    {values.title || t("Judul postingan")}
+                  </h2>
+                  <p className="mb-4 text-gray-500 dark:text-gray-400">{values.summary}</p>
+                  <div className="text-sm text-gray-700 dark:text-gray-300">
+                    <CustomMDX source={values.content} />
+                  </div>
                 </div>
               </div>
             ) : (
-              <>
-                <div>
-                  <ImageUploadField
-                    id="post-image"
-                    label={t("Featured Image")}
-                    value={values.image}
-                    onChange={(url) => set("image", url)}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setMediaPickerOpen(true)}
-                    className="mt-2 text-sm font-medium text-brand-500 hover:text-brand-600"
-                  >
-                    {t("Pilih dari Media")}
-                  </button>
-                </div>
-
-                <div>
-                  <Label htmlFor="post-content">{t("Konten Post")}</Label>
-                  <RichTextEditor
-                    id="post-content"
-                    value={values.content}
-                    onChange={(markdown) => set("content", markdown)}
-                  />
-                </div>
-              </>
-            )}
-
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex gap-3">
-                <Button type="submit" size="sm" loading={submitting}>
-                  {isEdit ? t("Save changes") : t("Create")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => router.push("/admin-ifa/posts")}
-                >
-                  {t("Cancel")}
-                </Button>
+              <div>
+                <Label htmlFor="post-content">{t("Konten Post")}</Label>
+                <RichTextEditor
+                  id="post-content"
+                  value={values.content}
+                  onChange={(markdown) => set("content", markdown)}
+                  lastEdited={lastEdited}
+                />
               </div>
-              {isEdit && (
-                <Button
-                  type="button"
-                  variant="danger"
-                  size="sm"
-                  onClick={handleDelete}
-                  loading={deleting}
-                >
-                  {t("Delete")}
-                </Button>
-              )}
-            </div>
+            )}
           </div>
           {belowMain}
         </div>
 
-        <div className="flex flex-col gap-5">
-          <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
-            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              {t("Status Publikasi")}
-            </h3>
-            <div className="flex flex-col gap-3">
+        <aside className="flex flex-col gap-4">
+          <CollapsibleCard title={t("Publikasi")} icon={<CalendarDays className="h-4 w-4" />}>
+            <p className="mb-2 text-xs font-medium text-gray-500 dark:text-gray-400">{t("Status")}</p>
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
               {(
                 [
-                  {
-                    value: "draft",
-                    label: t("Draft"),
-                    hint: t("Disimpan sebagai draft dan belum dipublikasikan."),
-                  },
-                  {
-                    value: "scheduled",
-                    label: t("Scheduled"),
-                    hint: t("Jadwalkan waktu publikasi."),
-                  },
-                  {
-                    value: "published",
-                    label: t("Published"),
-                    hint: t("Langsung dipublikasikan."),
-                  },
+                  { value: "draft", label: t("Draft") },
+                  { value: "scheduled", label: t("Terjadwal") },
+                  { value: "published", label: t("Terbit") },
                 ] as const
               ).map((option) => (
-                <label key={option.value} className="flex cursor-pointer items-start gap-2">
+                <label key={option.value} className="flex cursor-pointer items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
                   <input
                     type="radio"
                     name="status"
                     checked={values.status === option.value}
                     onChange={() => set("status", option.value)}
-                    className="mt-0.5 h-4 w-4 border-gray-300 text-brand-500 focus:ring-brand-500/30 dark:border-gray-700"
+                    className="h-4 w-4 border-gray-300 text-brand-500 focus:ring-brand-500/30 dark:border-gray-700"
                   />
-                  <span>
-                    <span className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                      {t(option.label)}
-                    </span>
-                    <span className="block text-xs text-gray-400">{option.hint}</span>
-                  </span>
+                  {option.label}
                 </label>
               ))}
             </div>
-          </div>
-
-          <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
-            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              {t("Komentar")}
-            </h3>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-sm text-gray-600 dark:text-gray-400">
-                {t("Izinkan komentar di post ini")}
-              </span>
-              <Switch
-                label=""
-                defaultChecked={values.commentsEnabled}
-                onChange={(checked) => set("commentsEnabled", checked)}
-              />
+            <div id="post-schedule" className="mt-4">
+              <p className="mb-2 text-xs font-medium text-gray-500 dark:text-gray-400">
+                {t("Jadwalkan Publikasi")}
+              </p>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="date"
+                  value={values.scheduledDate}
+                  onChange={(e) => set("scheduledDate", e.target.value)}
+                />
+                <Input
+                  type="time"
+                  value={values.scheduledTime}
+                  onChange={(e) => set("scheduledTime", e.target.value)}
+                />
+                <span className="shrink-0 text-xs text-gray-400">{t("(WIB, GMT+7)")}</span>
+              </div>
+              {values.status !== "scheduled" && (
+                <p className="mt-1.5 text-xs text-gray-400">
+                  {t('Hanya dipakai kalau status diset ke "Terjadwal".')}
+                </p>
+              )}
             </div>
-          </div>
+          </CollapsibleCard>
 
-          <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
-            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              {t("Kategori")}
-            </h3>
+          <SeoAnalysisCard
+            input={{
+              title: values.title,
+              slug: values.slug,
+              summary: values.summary,
+              metaDescription: values.metaDescription,
+              content: values.content,
+              tags: values.tags,
+              image: values.image,
+            }}
+          />
+
+          <CollapsibleCard
+            title={t("Kategori")}
+            icon={<FolderTree className="h-4 w-4" />}
+            defaultOpen
+          >
+            {values.categoryIds.length > 0 && (
+              <div className="mb-3 flex flex-wrap gap-2">
+                {values.categoryIds.map((categoryId) => {
+                  const category = categoryOptions.find((option) => option.id === categoryId);
+                  if (!category) return null;
+                  return (
+                    <span
+                      key={categoryId}
+                      className="flex items-center gap-1 rounded-md bg-brand-50 px-2 py-1 text-xs font-medium text-brand-600 dark:bg-brand-500/10 dark:text-brand-400"
+                    >
+                      {category.name}
+                      <button
+                        type="button"
+                        onClick={() => toggleCategory(categoryId)}
+                        aria-label={t("Hapus kategori {name}", { name: category.name })}
+                        className="text-brand-400 hover:text-brand-600"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
             <div className="mb-2 flex gap-4 border-b border-gray-200 dark:border-gray-800">
               {(
                 [
@@ -624,13 +826,7 @@ export function PostForm({
                     onChange={(e) => setNewCategory(e.target.value)}
                   />
                 </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  loading={categoryBusy}
-                  onClick={addCategory}
-                >
+                <Button type="button" size="sm" variant="outline" loading={categoryBusy} onClick={addCategory}>
                   {t("Tambah")}
                 </Button>
               </div>
@@ -644,37 +840,16 @@ export function PostForm({
               </button>
             )}
             {categoryError && <p className="mt-2 text-xs text-error-500">{categoryError}</p>}
-          </div>
+          </CollapsibleCard>
 
-          <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
-            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              {t("Tag")}
-            </h3>
-            <div className="flex gap-2">
-              <div className="min-w-0 flex-1">
-                <Input
-                  value={tagDraft}
-                  placeholder={t("Tambahkan tag baru")}
-                  onChange={(e) => setTagDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      addTags(tagDraft);
-                    }
-                  }}
-                />
-              </div>
-              <Button type="button" size="sm" variant="outline" onClick={() => addTags(tagDraft)}>
-                {t("Tambah")}
-              </Button>
-            </div>
-            <p className="mt-1.5 text-xs text-gray-400">{t("Pisahkan tag dengan koma.")}</p>
+          <CollapsibleCard title={t("Tag")} icon={<Tags className="h-4 w-4" />}>
             {values.tags.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {values.tags.map((tag) => (
+              <div className="mb-3 flex flex-wrap gap-2">
+                {values.tags.map((tag, index) => (
                   <span
                     key={tag}
                     className="flex items-center gap-1 rounded-md bg-brand-50 px-2 py-1 text-xs font-medium text-brand-600 dark:bg-brand-500/10 dark:text-brand-400"
+                    title={index === 0 ? t("Tag pertama dipakai sebagai keyword utama di analisis SEO") : undefined}
                   >
                     {tag}
                     <button
@@ -688,12 +863,33 @@ export function PostForm({
                       aria-label={t("Hapus tag {tag}", { tag })}
                       className="text-brand-400 hover:text-brand-600"
                     >
-                      ×
+                      <X className="h-3 w-3" />
                     </button>
                   </span>
                 ))}
               </div>
             )}
+            <div className="flex gap-2">
+              <div className="min-w-0 flex-1">
+                <Input
+                  value={tagDraft}
+                  placeholder={t("Tambah tag, lalu tekan Enter...")}
+                  onChange={(e) => setTagDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addTags(tagDraft);
+                    }
+                  }}
+                />
+              </div>
+              <Button type="button" size="sm" variant="outline" onClick={() => addTags(tagDraft)}>
+                {t("Tambah")}
+              </Button>
+            </div>
+            <p className="mt-1.5 text-xs text-gray-400">
+              {t("Pisahkan tag dengan koma. Tag pertama menjadi keyword utama.")}
+            </p>
             {tagOptions.length > 0 && (
               <div className="mt-4">
                 <p className="mb-2 text-xs font-medium text-gray-500 dark:text-gray-400">
@@ -720,50 +916,41 @@ export function PostForm({
                 </div>
               </div>
             )}
-          </div>
+          </CollapsibleCard>
 
-          <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
-            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              {t("Tanggal Publikasi")}
-            </h3>
-            <div className="flex gap-2">
-              <Input
-                type="date"
-                value={values.scheduledDate}
-                onChange={(e) => set("scheduledDate", e.target.value)}
-              />
-              <Input
-                type="time"
-                value={values.scheduledTime}
-                onChange={(e) => set("scheduledTime", e.target.value)}
-              />
+          <CollapsibleCard title={t("Gambar Utama (Featured Image)")} icon={<ImageIcon className="h-4 w-4" />}>
+            <ImageUploadField
+              id="post-image"
+              label=""
+              value={values.image}
+              onChange={(url) => set("image", url)}
+            />
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setMediaPickerOpen(true)}
+                className="text-sm font-medium text-brand-500 hover:text-brand-600"
+              >
+                {t("Pilih dari Media")}
+              </button>
+              {values.image && (
+                <button
+                  type="button"
+                  onClick={() => set("image", "")}
+                  className="flex items-center gap-1 text-sm font-medium text-error-500 hover:text-error-600"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden /> {t("Hapus gambar")}
+                </button>
+              )}
             </div>
-            {values.status !== "scheduled" && (
-              <p className="mt-1.5 text-xs text-gray-400">
-                {t('Hanya dipakai kalau status di atas diset ke "Scheduled".')}
-              </p>
-            )}
-          </div>
+          </CollapsibleCard>
 
-          <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
-            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              {t("Penulis")}
-            </h3>
-            {/* The API has a single author, so this is a fixed choice. */}
-            <select
-              disabled
-              aria-label={t("Penulis")}
-              className="h-11 w-full appearance-none rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 disabled:opacity-100 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
-            >
-              <option>{t("Ilham Firman Ashari")}</option>
-            </select>
-          </div>
-
-          <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
-            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              {t("SEO Settings")}
-            </h3>
-            <div className="flex flex-col gap-3">
+          <CollapsibleCard
+            title={t("Pengaturan Lanjutan")}
+            icon={<Settings2 className="h-4 w-4" />}
+            defaultOpen={false}
+          >
+            <div className="flex flex-col gap-4">
               <div>
                 <Label htmlFor="post-seo-title">{t("SEO Title")}</Label>
                 <Input
@@ -787,25 +974,58 @@ export function PostForm({
                 url={previewUrl}
                 description={values.metaDescription || values.summary}
               />
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm text-gray-600 dark:text-gray-400">
+                  {t("Izinkan komentar di post ini")}
+                </span>
+                <Switch
+                  label=""
+                  defaultChecked={values.commentsEnabled}
+                  onChange={(checked) => set("commentsEnabled", checked)}
+                />
+              </div>
+              <div>
+                <p className="mb-1.5 text-xs font-medium text-gray-500 dark:text-gray-400">
+                  {t("Penulis")}
+                </p>
+                {/* The API has a single author, so this is a fixed choice. */}
+                <select
+                  disabled
+                  aria-label={t("Penulis")}
+                  className="h-11 w-full appearance-none rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 disabled:opacity-100 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+                >
+                  <option>{t("Ilham Firman Ashari")}</option>
+                </select>
+              </div>
+              {isEdit && (
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  onClick={handleDelete}
+                  loading={deleting}
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden /> {t("Delete")}
+                </Button>
+              )}
             </div>
-          </div>
+          </CollapsibleCard>
 
-          <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/3">
-            <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">
-              {t("Aksi Cepat")}
-            </h3>
+          <div className="flex gap-2 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/3">
+            <Button type="submit" size="sm" loading={submitting} className="flex-1">
+              <FileText className="h-4 w-4" aria-hidden />
+              {isEdit ? t("Save changes") : t("Create")}
+            </Button>
             <Button
               type="button"
-              size="sm"
               variant="outline"
-              className="w-full"
-              loading={submitting}
-              onClick={() => handleQuickAction("draft")}
+              size="sm"
+              onClick={() => router.push("/admin-ifa/posts")}
             >
-              {t("Save Draft")}
+              {t("Cancel")}
             </Button>
           </div>
-        </div>
+        </aside>
       </form>
 
       <MediaPickerModal

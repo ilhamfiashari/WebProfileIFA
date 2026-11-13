@@ -1,5 +1,6 @@
 "use client";
 
+import { CustomMDX } from "@/components/mdx";
 import { useT } from "@/i18n/client";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import CharacterCount from "@tiptap/extension-character-count";
@@ -10,14 +11,21 @@ import StarterKit from "@tiptap/starter-kit";
 import {
   Bold,
   ChevronDown,
+  Code,
   Code2,
   ImageIcon,
   Italic,
   Link2,
   List,
   ListOrdered,
+  Maximize2,
+  Minimize2,
+  Minus,
   Quote,
+  Redo2,
+  Strikethrough,
   Table2,
+  Undo2,
   Video,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -58,17 +66,35 @@ function ToolbarButton({
   );
 }
 
+/** Words in markdown text, ignoring the syntax characters themselves. */
+function countMarkdownWords(markdown: string): number {
+  const text = markdown
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[#>*_`|~-]/g, " ");
+  return text.split(/\s+/).filter(Boolean).length;
+}
+
 export function RichTextEditor({
   id,
   value,
   onChange,
+  lastEdited,
 }: {
   id?: string;
   value: string;
   onChange: (markdown: string) => void;
+  /** Shown in the footer, e.g. "12 Nov 2026, 23.37 oleh admin". */
+  lastEdited?: string;
 }) {
   const t = useT();
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
+  // "editor" is the writing surface, "preview" renders the article as readers see it.
+  const [view, setView] = useState<"editor" | "preview">("editor");
+  // Visual is the rich editor; Markdown is the raw text it is stored as.
+  const [mode, setMode] = useState<"visual" | "markdown">("visual");
+  const [fullscreen, setFullscreen] = useState(false);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -113,7 +139,15 @@ export function RichTextEditor({
 
   if (!editor) return null;
 
-  const wordCount = editor.storage.characterCount?.words() ?? 0;
+  const wordCount = countMarkdownWords(value);
+  const readMinutes = Math.max(1, Math.round(wordCount / 200));
+
+  const switchMode = (next: "visual" | "markdown") => {
+    if (next === mode) return;
+    // Back to the visual editor: load whatever was typed as Markdown.
+    if (next === "visual") editor.commands.setContent(value);
+    setMode(next);
+  };
 
   const toggleLink = () => {
     if (editor.isActive("link")) {
@@ -148,8 +182,85 @@ export function RichTextEditor({
     editor.chain().focus().setImage({ src: url }).run();
   };
 
+  const tabClass = (active: boolean) =>
+    `-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors ${
+      active
+        ? "border-brand-500 text-brand-500"
+        : "border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+    }`;
+  const pillClass = (active: boolean) =>
+    `px-3 py-1.5 text-xs font-semibold transition-colors ${
+      active
+        ? "bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300"
+        : "text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-white/5"
+    }`;
+
   return (
-    <div className="rounded-lg border border-gray-300 dark:border-gray-700">
+    <div
+      className={
+        fullscreen
+          ? "fixed inset-0 z-99999 flex flex-col overflow-y-auto bg-white dark:bg-gray-900"
+          : "rounded-lg border border-gray-300 dark:border-gray-700"
+      }
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 px-2 dark:border-gray-800">
+        <div className="flex" role="tablist" aria-label={t("Tampilan editor")}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === "editor"}
+            onClick={() => setView("editor")}
+            className={tabClass(view === "editor")}
+          >
+            {t("Editor")}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === "preview"}
+            onClick={() => setView("preview")}
+            className={tabClass(view === "preview")}
+          >
+            {t("Preview")}
+          </button>
+        </div>
+        <div className="flex items-center gap-3 py-1.5">
+          {view === "editor" && (
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-gray-400">{t("Mode Penulisan")}</span>
+              <div className="flex overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700">
+                <button
+                  type="button"
+                  onClick={() => switchMode("visual")}
+                  aria-pressed={mode === "visual"}
+                  className={pillClass(mode === "visual")}
+                >
+                  {t("Visual")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchMode("markdown")}
+                  aria-pressed={mode === "markdown"}
+                  className={pillClass(mode === "markdown")}
+                >
+                  {t("Markdown")}
+                </button>
+              </div>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setFullscreen((on) => !on)}
+            title={fullscreen ? t("Keluar layar penuh") : t("Layar penuh")}
+            aria-label={fullscreen ? t("Keluar layar penuh") : t("Layar penuh")}
+            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5"
+          >
+            {fullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+          </button>
+        </div>
+      </div>
+
+      {view === "editor" && mode === "visual" && (
       <div className="flex flex-wrap items-center gap-1 border-b border-gray-200 p-2 dark:border-gray-800">
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>
@@ -194,6 +305,15 @@ export function RichTextEditor({
 
         <div className="mx-1 h-5 w-px bg-gray-200 dark:bg-gray-800" />
 
+        <ToolbarButton title={t("Undo")} onClick={() => editor.chain().focus().undo().run()}>
+          <Undo2 className="h-4 w-4" />
+        </ToolbarButton>
+        <ToolbarButton title={t("Redo")} onClick={() => editor.chain().focus().redo().run()}>
+          <Redo2 className="h-4 w-4" />
+        </ToolbarButton>
+
+        <div className="mx-1 h-5 w-px bg-gray-200 dark:bg-gray-800" />
+
         <ToolbarButton
           title={t("Bold")}
           active={editor.isActive("bold")}
@@ -207,6 +327,20 @@ export function RichTextEditor({
           onClick={() => editor.chain().focus().toggleItalic().run()}
         >
           <Italic className="h-4 w-4" />
+        </ToolbarButton>
+        <ToolbarButton
+          title={t("Strikethrough")}
+          active={editor.isActive("strike")}
+          onClick={() => editor.chain().focus().toggleStrike().run()}
+        >
+          <Strikethrough className="h-4 w-4" />
+        </ToolbarButton>
+        <ToolbarButton
+          title={t("Inline code")}
+          active={editor.isActive("code")}
+          onClick={() => editor.chain().focus().toggleCode().run()}
+        >
+          <Code className="h-4 w-4" />
         </ToolbarButton>
         <ToolbarButton title={t("Link")} active={editor.isActive("link")} onClick={toggleLink}>
           <Link2 className="h-4 w-4" />
@@ -259,12 +393,43 @@ export function RichTextEditor({
         <ToolbarButton title={t("YouTube")} onClick={insertYoutube}>
           <Video className="h-4 w-4" />
         </ToolbarButton>
+        <ToolbarButton
+          title={t("Garis pemisah")}
+          onClick={() => editor.chain().focus().setHorizontalRule().run()}
+        >
+          <Minus className="h-4 w-4" />
+        </ToolbarButton>
+      </div>
+      )}
+
+      <div className={fullscreen ? "mx-auto w-full max-w-4xl flex-1" : ""}>
+        {view === "preview" ? (
+          <div className="min-h-64 px-4 py-3 text-sm text-gray-700 dark:text-gray-300">
+            {value.trim() ? (
+              <CustomMDX source={value} />
+            ) : (
+              <p className="text-gray-400">{t("Belum ada isi untuk dipratinjau.")}</p>
+            )}
+          </div>
+        ) : mode === "markdown" ? (
+          <textarea
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            spellCheck={false}
+            aria-label={t("Isi artikel dalam Markdown")}
+            className="block min-h-96 w-full resize-y bg-transparent px-4 py-3 font-mono text-sm text-gray-800 focus:outline-hidden dark:text-white/90"
+          />
+        ) : (
+          <EditorContent editor={editor} />
+        )}
       </div>
 
-      <EditorContent editor={editor} />
-
-      <div className="border-t border-gray-200 px-4 py-2 text-xs text-gray-400 dark:border-gray-800">
-        {t("{count} kata", { count: wordCount })}
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-gray-200 px-4 py-2 text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">
+        <span>
+          {t("Jumlah kata: {count}", { count: wordCount })} ·{" "}
+          {t("Estimasi baca: {minutes} menit", { minutes: readMinutes })}
+        </span>
+        {lastEdited && <span>{t("Terakhir diedit: {when}", { when: lastEdited })}</span>}
       </div>
 
       <MediaPickerModal
