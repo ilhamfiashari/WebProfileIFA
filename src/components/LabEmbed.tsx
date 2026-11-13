@@ -26,6 +26,23 @@ export function LabEmbed({ href }: { href: string }) {
 
   return (
     <span className="my-8 block overflow-hidden rounded-lg border border-border">
+      <span className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/50 px-4 py-3">
+        <span className="text-sm text-foreground">
+          <span className="font-semibold">Simulator interaktif.</span>{" "}
+          <span className="text-muted-foreground">Bisa dijalankan di sini, tapi lebih lega di layar penuh.</span>
+        </span>
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 rounded-md bg-foreground px-4 py-2 text-sm font-semibold text-background no-underline transition-opacity hover:opacity-90"
+        >
+          Buka layar penuh
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+            <path d="M9 2h5v5M14 2 7.5 8.5M12 9.5V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </a>
+      </span>
       <iframe
         ref={frame}
         src={`${href}?embed=1`}
@@ -34,12 +51,6 @@ export function LabEmbed({ href }: { href: string }) {
         className="block w-full border-0 bg-background"
         style={{ height }}
       />
-      <span className="flex items-center justify-between gap-3 border-t border-border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
-        <span>Simulator interaktif, bisa dijalankan langsung di sini.</span>
-        <a href={href} target="_blank" rel="noopener noreferrer" className="font-medium text-foreground underline underline-offset-2">
-          Buka layar penuh
-        </a>
-      </span>
     </span>
   );
 }
