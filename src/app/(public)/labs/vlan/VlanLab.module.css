@@ -1,0 +1,47 @@
+.grid {
+  background-image:
+    linear-gradient(to right, rgb(100 116 139 / 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(100 116 139 / 0.12) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+
+.blink {
+  animation: blink 1.2s ease-in-out infinite;
+}
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.drop {
+  animation: dropPop 0.5s ease-out;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes dropPop {
+  0% { transform: scale(0.3); opacity: 0; }
+  60% { transform: scale(1.25); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.cursor {
+  animation: caret 1s steps(1) infinite;
+}
+@keyframes caret {
+  50% { opacity: 0; }
+}
+
+.rowIn {
+  animation: rowIn 0.35s ease-out;
+}
+@keyframes rowIn {
+  from { background-color: rgb(56 189 248 / 0.35); }
+  to { background-color: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blink, .drop, .cursor, .rowIn {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
