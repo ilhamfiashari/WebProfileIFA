@@ -19,6 +19,9 @@ export type AdminPost = {
   publishedAt: string | null;
   scheduledAt: string | null;
   commentsEnabled: boolean;
+  references?: { title: string; authors?: string; year?: string; url?: string }[];
+  related?: { id: string; slug: string; title: string; image: string | null; published: boolean }[];
+  revisionCount?: number;
   createdAt: string;
   updatedAt: string;
 };

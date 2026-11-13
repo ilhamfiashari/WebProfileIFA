@@ -31,6 +31,9 @@ export default async function EditPostPage({ params }: { params: Promise<{ slug:
         metaDescription: post.metaDescription || "",
         commentsEnabled: post.commentsEnabled,
         updatedAt: post.updatedAt,
+        references: post.references,
+        related: (post.related ?? []).map((item) => ({ slug: item.slug, title: item.title })),
+        revisionCount: post.revisionCount,
       }}
       belowMain={<TranslationEditor entity="post" id={post.id} wide />}
     />

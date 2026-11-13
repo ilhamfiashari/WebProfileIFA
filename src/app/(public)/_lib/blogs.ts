@@ -1,4 +1,10 @@
-import { type Entry, getBlogPost as fetchBlogPost, getBlogPosts } from "@/utils/api";
+import {
+  type Entry,
+  type PostReference,
+  type RelatedPost,
+  getBlogPost as fetchBlogPost,
+  getBlogPosts,
+} from "@/utils/api";
 
 export interface BlogMeta {
   slug: string;
@@ -20,6 +26,8 @@ export interface BlogPost extends BlogMeta {
   likeCount: number;
   likedByMe: boolean;
   commentsEnabled: boolean;
+  references: PostReference[];
+  related: RelatedPost[];
 }
 
 function estimateReadingTime(content: string): number {
@@ -61,6 +69,8 @@ export async function getBlogPost(slug: string, viewerEmail?: string): Promise<B
     likeCount: entry.metadata.likeCount ?? 0,
     likedByMe: entry.metadata.likedByMe ?? false,
     commentsEnabled: entry.metadata.commentsEnabled ?? true,
+    references: entry.metadata.references ?? [],
+    related: entry.metadata.related ?? [],
   };
 }
 
