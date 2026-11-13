@@ -193,7 +193,7 @@ test("a layer 3 switch refuses 'mode trunk' until the encapsulation is chosen", 
 });
 
 test("a router subinterface refuses an IP address before the encapsulation", () => {
-  const net = scen.SCENARIOS.router.build();
+  const net = scen.SCENARIOS.stick.build();
   const t = term(net, "R1");
   for (const l of ["enable", "configure terminal", "interface gi0/0.10"]) t.out(l);
   assert.equal(t.prompt(), "Router(config-subif)#");
@@ -203,7 +203,7 @@ test("a router subinterface refuses an IP address before the encapsulation", () 
 });
 
 test("no shutdown on a connected router interface prints the link messages", () => {
-  const net = sol("router");
+  const net = sol("stick");
   const t = term(net, "R1");
   for (const l of ["enable", "configure terminal", "interface gi0/0", "shutdown"]) t.out(l);
   const out = t.out("no shutdown");
@@ -233,19 +233,19 @@ test("lab 1: same-VLAN PCs talk across the trunk, different VLANs stay apart", (
 });
 
 test("lab 2: router-on-a-stick routes between the VLANs", () => {
-  const net = sol("router");
+  const net = sol("stick");
   const r = net.ping("PC1", "192.168.20.10", 4);
   assert.deepEqual(r.iterations.map((i) => i.ok), [false, true, true, true]);
 });
 
 test("lab 3: the layer 3 switch routes between the VLANs", () => {
   const net = sol("l3switch");
-  const r = net.ping("PC1", "192.168.20.10", 4);
+  const r = net.ping("PC1", "192.168.20.14", 4);
   assert.deepEqual(r.iterations.map((i) => i.ok), [false, true, true, true]);
 });
 
 test("PC ping prints the Windows-style output with the first reply timing out", () => {
-  const net = sol("router");
+  const net = sol("stick");
   const t = term(net, "PC1");
   const out = t.out("ping 192.168.20.10");
   assert.equal(out[0], "Pinging 192.168.20.10 with 32 bytes of data:");
@@ -256,7 +256,7 @@ test("PC ping prints the Windows-style output with the first reply timing out", 
 });
 
 test("router ping prints IOS output: .!!!! and 80 percent", () => {
-  const net = sol("router");
+  const net = sol("stick");
   const t = term(net, "R1");
   t.out("enable");
   const out = t.out("ping 192.168.20.10");
@@ -270,7 +270,7 @@ test("router ping prints IOS output: .!!!! and 80 percent", () => {
 });
 
 test("ping stages reveal the result one probe at a time", () => {
-  const net = sol("router");
+  const net = sol("stick");
   const t = term(net, "R1");
   t.out("enable");
   const res = t.run("ping 192.168.20.10");
@@ -278,7 +278,7 @@ test("ping stages reveal the result one probe at a time", () => {
 });
 
 test("show ip route on the router lists the connected and local routes like IOS", () => {
-  const net = sol("router");
+  const net = sol("stick");
   const t = term(net, "R1");
   t.out("enable");
   const out = t.out("show ip route");
@@ -289,7 +289,7 @@ test("show ip route on the router lists the connected and local routes like IOS"
 });
 
 test("show ip interface brief on the router shows the subinterfaces", () => {
-  const net = sol("router");
+  const net = sol("stick");
   const t = term(net, "R1");
   t.out("enable");
   const out = t.out("show ip interface brief");
@@ -309,7 +309,7 @@ test("show ip route and show ip interface brief on the layer 3 switch", () => {
 });
 
 test("show ip arp lists the router's own and learned addresses", () => {
-  const net = sol("router");
+  const net = sol("stick");
   net.ping("PC1", "192.168.20.10", 2);
   const t = term(net, "R1");
   t.out("enable");
@@ -318,7 +318,7 @@ test("show ip arp lists the router's own and learned addresses", () => {
 });
 
 test("ipconfig and arp -a on a PC", () => {
-  const net = sol("router");
+  const net = sol("stick");
   const t = term(net, "PC1");
   const out = t.out("ipconfig");
   assert.ok(out.includes("   IPv4 Address....................: 192.168.10.10"));
@@ -352,6 +352,78 @@ test("show running-config reflects the configuration", () => {
   assert.match(out, /vlan 10\n name SALES/);
   assert.match(out, /interface FastEthernet0\/1\n switchport access vlan 10\n switchport mode access/);
   assert.match(out, /interface GigabitEthernet0\/1\n switchport trunk allowed vlan 10,20\n switchport mode trunk/);
+});
+
+
+const okList = (net, from, to, n) => net.ping(from, to, n).iterations.map((i) => i.ok);
+
+test("every lab starts with all tasks open and ends with all tasks done after solve()", () => {
+  for (const id of Object.keys(scen.SCENARIOS)) {
+    const fresh = scen.SCENARIOS[id].build();
+    assert.ok(scen.SCENARIOS[id].tasks.every((t) => !t.done(fresh)), `${id}: a task is already done`);
+    const net = sol(id);
+    for (const t of scen.SCENARIOS[id].tasks) assert.ok(t.done(net), `${id}: task ${t.id} not done after solve`);
+  }
+});
+
+test("every suggested ping of every lab works once the lab is solved", () => {
+  for (const id of Object.keys(scen.SCENARIOS)) {
+    for (const p of scen.SCENARIOS[id].tryPings) {
+      const net = sol(id);
+      const r = net.ping(p.from, p.to, 4);
+      const expectOk = !(id === "trunk" && p.label.includes("beda VLAN"));
+      assert.equal(r.iterations.some((i) => i.ok), expectOk, `${id}: ${p.label}`);
+    }
+  }
+});
+
+test("lab 2 (one router cable per VLAN): VLAN 1 reaches VLAN 2 through the router, across both switches", () => {
+  const net = sol("router");
+  assert.deepEqual(okList(net, "PC1", "192.168.6.14", 4), [false, true, true, true]);
+  assert.equal(net.ping("PC1", "192.168.6.14", 1).iterations[0].ttl, 127);
+  // a pair that never talked before loses its first packet to ARP, then works
+  assert.equal(okList(net, "PC1", "192.168.5.13", 3).slice(1).every(Boolean), true);
+  assert.equal(okList(net, "PC2", "192.168.6.14", 3).slice(1).every(Boolean), true);
+  assert.equal(okList(net, "PC2", "192.168.5.13", 4).slice(1).every(Boolean), true);
+});
+
+test("lab 2: the router interfaces are the gateways and need 'no shutdown'", () => {
+  const net = sol("router");
+  const t = term(net, "R1");
+  t.out("enable");
+  const brief = t.out("show ip interface brief");
+  assert.ok(brief.some((l) => l.startsWith("GigabitEthernet0/0") && l.includes("192.168.5.1") && l.endsWith("up")));
+  assert.ok(brief.some((l) => l.startsWith("GigabitEthernet0/1") && l.includes("192.168.6.1") && l.endsWith("up")));
+  t.out("configure terminal");
+  t.out("interface gigabitethernet0/1");
+  t.out("shutdown");
+  assert.equal(okList(net, "PC1", "192.168.6.14", 2).some(Boolean), false);
+});
+
+test("lab 2: without the trunk between the switches only the local PCs can talk", () => {
+  const net = sol("router");
+  const t = term(net, "SW1");
+  for (const l of ["enable", "configure terminal", "interface fastethernet0/24", "no switchport mode trunk", "switchport mode access"]) t.out(l);
+  // VLAN 2 cannot cross: the near port is now an access port in VLAN 1
+  assert.equal(okList(net, "PC2", "192.168.6.14", 2).some(Boolean), false);
+  // VLAN 1 still crosses, as untagged frames: the classic surprise of the native VLAN
+  assert.equal(okList(net, "PC1", "192.168.5.13", 3).some(Boolean), true);
+});
+
+test("lab 4 (two access switches and a layer 3 switch): every VLAN pair works", () => {
+  const net = sol("l3switch");
+  assert.deepEqual(okList(net, "PC1", "192.168.20.14", 4), [false, true, true, true]);
+  for (const [from, to] of [["PC2", "192.168.10.13"], ["PC1", "192.168.10.13"], ["PC2", "192.168.20.14"]]) {
+    assert.equal(okList(net, from, to, 4).slice(1).every(Boolean), true, `${from} -> ${to}`);
+  }
+});
+
+test("lab 4: SVIs do nothing until 'ip routing' is on", () => {
+  const net = sol("l3switch");
+  const t = term(net, "DSW1");
+  for (const l of ["enable", "configure terminal", "no ip routing"]) t.out(l);
+  assert.equal(okList(net, "PC1", "192.168.20.14", 3).some(Boolean), false);
+  assert.equal(okList(net, "PC1", "192.168.10.1", 3).some(Boolean), true);
 });
 
 console.log(`\n${passed} checks passed${process.exitCode ? ", some FAILED" : ""}`);

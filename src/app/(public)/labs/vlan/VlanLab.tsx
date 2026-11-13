@@ -2,7 +2,7 @@
 
 import { type CliSession, type PingRun, complete, execute, help, newSession, promptOf } from "@/lib/labs/net-cli";
 import { SCENARIOS, type ScenarioId, solve } from "@/lib/labs/net-scenarios";
-import type { DeviceId, Network, SimEvent } from "@/lib/labs/net-sim";
+import { type DeviceId, type Network, type SimEvent, abbr } from "@/lib/labs/net-sim";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { VlanSim } from "./VlanSim";
 import { type TermLine, VlanTerminal } from "./VlanTerminal";
@@ -13,6 +13,30 @@ const ANIMATED_ITERATIONS = 2;
 type Term = { session: CliSession; lines: TermLine[]; history: string[]; cursor: number };
 type Step = { events: SimEvent[]; iteration: number };
 type Run = { steps: Step[]; ping: PingRun; dev: DeviceId; stageLine: number; appliedUpTo: number };
+
+const TAB_LABEL: Record<ScenarioId, string> = {
+  trunk: "VLAN & trunk (L2)",
+  router: "Router, satu kabel per VLAN",
+  stick: "Router-on-a-stick",
+  l3switch: "Switch layer 3 (SVI)",
+};
+
+type Address = { label: string; ip: string };
+
+/** Every address a ping can be sent to: hosts, router interfaces and SVIs. */
+function addressBook(net: Network): Address[] {
+  const book: Address[] = [];
+  for (const d of Object.values(net.devices)) {
+    if (d.kind === "pc") book.push({ label: `${d.hostname} (${d.ip})`, ip: d.ip });
+    else if (d.kind === "router") {
+      for (const iface of Object.values(d.ifaces)) {
+        if (iface.ip) book.push({ label: `${d.id} ${abbr(iface.name)} (${iface.ip})`, ip: iface.ip });
+        for (const sub of Object.values(iface.subs)) if (sub.ip) book.push({ label: `${d.id} ${abbr(iface.name)}.${sub.vlan} (${sub.ip})`, ip: sub.ip });
+      }
+    } else for (const [vlan, svi] of Object.entries(d.svis)) if (svi.ip) book.push({ label: `${d.id} Vlan${vlan} (${svi.ip})`, ip: svi.ip });
+  }
+  return book;
+}
 
 const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
@@ -56,6 +80,10 @@ export default function VlanLab({ embed = false }: { embed?: boolean }) {
   const [cursor, setCursor] = useState(0);
   const [typing, setTyping] = useState(false);
   const [openTask, setOpenTask] = useState<string | null>(null);
+  const [sendFrom, setSendFrom] = useState<DeviceId>(scenario.tryPings[0].from);
+  const [sendTo, setSendTo] = useState<string>(scenario.tryPings[0].to);
+  const [filling, setFilling] = useState(false);
+  const batchToken = useRef(0);
 
   const runRef = useRef<Run | null>(null);
   const cursorRef = useRef(0);
@@ -83,11 +111,15 @@ export default function VlanLab({ embed = false }: { embed?: boolean }) {
   // ---- loading and resetting a lab ----------------------------------------------
   const load = useCallback((id: ScenarioId) => {
     typingToken.current += 1;
+    batchToken.current += 1;
     runRef.current = null;
     cursorRef.current = 0;
     setRun(null);
     setCursor(0);
     setTyping(false);
+    setFilling(false);
+    setSendFrom(SCENARIOS[id].tryPings[0].from);
+    setSendTo(SCENARIOS[id].tryPings[0].to);
     const built = SCENARIOS[id].build();
     const next = { net: built, terms: makeTerms(built) };
     labRef.current = next;
@@ -290,9 +322,56 @@ export default function VlanLab({ embed = false }: { embed?: boolean }) {
     [term, submit],
   );
 
+  /** Fill in the configuration of every unfinished task by typing it; with `demo`, then send the first suggested ping twice. */
+  const autoFill = useCallback(
+    async (demo: boolean) => {
+      const token = ++batchToken.current;
+      setFilling(true);
+      for (const task of scenario.tasks) {
+        if (batchToken.current !== token) return;
+        if (task.done(labRef.current.net)) continue;
+        await autoType(task.device, task.commands);
+      }
+      if (demo && batchToken.current === token) {
+        const first = scenario.tryPings[0];
+        labRef.current.net.clearCaches();
+        setSendFrom(first.from);
+        setSendTo(first.to);
+        await autoType(first.from, [`ping ${first.to}`]);
+        if (batchToken.current === token) await autoType(first.from, [`ping ${first.to}`]);
+      }
+      if (batchToken.current === token) setFilling(false);
+    },
+    [scenario, autoType],
+  );
+
+  const stopAuto = useCallback(() => {
+    typingToken.current += 1;
+    batchToken.current += 1;
+    setTyping(false);
+    setFilling(false);
+    const current = runRef.current;
+    if (current) {
+      cursorRef.current = 0;
+      setCursor(0);
+      finishRun(current);
+    }
+  }, [finishRun]);
+
+  const sendPing = useCallback(() => {
+    if (runRef.current) return;
+    const dev = labRef.current.net.devices[sendFrom];
+    if (!dev) return;
+    void autoType(sendFrom, [`ping ${sendTo}`]);
+  }, [sendFrom, sendTo, autoType]);
+
   // ---- derived view state --------------------------------------------------------------
   const tasks = scenario.tasks.map((task) => ({ task, done: task.done(net) }));
   const doneCount = tasks.filter((t) => t.done).length;
+  const book = addressBook(net);
+  const senders = Object.values(net.devices).filter((d) => d.kind !== "switch" || d.layer3);
+  const sendToValid = book.some((a) => a.ip === sendTo);
+  const busy = Boolean(run) || typing;
   const flying = run ? (run.steps[cursor]?.events ?? []) : [];
   const flightMs = Math.max(250, Math.round(900 / speed));
   const t = lab.terms[active];
@@ -337,7 +416,7 @@ export default function VlanLab({ embed = false }: { embed?: boolean }) {
               onClick={() => load(id)}
               className={`h-9 px-3 text-sm font-medium ${scenarioId === id ? "bg-foreground text-background" : "bg-background text-foreground hover:bg-muted"}`}
             >
-              {i + 1}. {id === "trunk" ? "VLAN & trunk (L2)" : id === "router" ? "Trunk ke router (L3)" : "Layer 3 switch (SVI)"}
+              {i + 1}. {TAB_LABEL[id]}
             </button>
           ))}
         </div>
@@ -364,20 +443,72 @@ export default function VlanLab({ embed = false }: { embed?: boolean }) {
       <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-3">
           <VlanTopology net={net} scenario={scenario} flying={flying} stepKey={cursor + (run ? 1 : 0)} flightMs={flightMs} active={active} onPick={setActive} drops={drops} />
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span>Coba ping:</span>
-            {scenario.tryPings.map((p) => (
-              <button
-                key={p.label}
-                type="button"
-                disabled={Boolean(run) || typing}
-                onClick={() => void autoType(p.from, [`ping ${p.to}`])}
-                className="rounded-full border border-border bg-background px-2.5 py-1 text-foreground hover:bg-muted disabled:opacity-50"
-              >
-                {p.label}
+          <section aria-label="Kirim paket" className="rounded-md border-2 border-sky-500/60 bg-sky-500/5 p-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-[13px] font-semibold text-foreground">Kirim paket</h2>
+              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                Dari
+                <select value={sendFrom} onChange={(e) => setSendFrom(e.target.value)} disabled={busy} className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground">
+                  {senders.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.kind === "pc" ? d.hostname : d.id}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                Ke
+                <select value={sendToValid ? sendTo : ""} onChange={(e) => setSendTo(e.target.value)} disabled={busy} className="h-8 max-w-[15rem] rounded-md border border-border bg-background px-2 text-xs text-foreground">
+                  {!sendToValid && <option value="">(belum ada alamat)</option>}
+                  {book.map((a) => (
+                    <option key={`${a.ip}-${a.label}`} value={a.ip}>
+                      {a.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" onClick={sendPing} disabled={busy || !sendToValid} className="h-8 rounded-md bg-sky-600 px-3 text-xs font-semibold text-white hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50">
+                ▶ Kirim ping
               </button>
-            ))}
-          </div>
+              {busy && (
+                <button type="button" onClick={stopAuto} className="h-8 rounded-md border border-red-500/60 bg-background px-3 text-xs font-semibold text-red-600 hover:bg-red-500/10">
+                  ■ Hentikan
+                </button>
+              )}
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+              <span>Contoh:</span>
+              {scenario.tryPings.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setSendFrom(p.from);
+                    setSendTo(p.to);
+                    void autoType(p.from, [`ping ${p.to}`]);
+                  }}
+                  className="rounded-full border border-border bg-background px-2.5 py-1 text-foreground hover:bg-muted disabled:opacity-50"
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            {run && (
+              <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-background px-2.5 py-2 text-xs" aria-live="polite">
+                <span className="font-semibold text-sky-700 dark:text-sky-300">
+                  Paket berjalan · langkah {cursor + 1}/{run.steps.length}
+                </span>
+                <span className="min-w-0 flex-1 text-muted-foreground">{flying[0]?.summary ?? ""}</span>
+                <button type="button" className={`${btn} h-7 bg-background px-2 text-xs`} onClick={() => setPlaying((v) => !v)}>
+                  {playing ? "Jeda" : "Lanjutkan"}
+                </button>
+                <button type="button" className={`${btn} h-7 bg-background px-2 text-xs`} onClick={() => { setPlaying(false); commitStep(); }}>
+                  Langkah berikutnya
+                </button>
+              </div>
+            )}
+          </section>
           <VlanTerminal
             tabs={tabs}
             active={active}
@@ -404,6 +535,19 @@ export default function VlanLab({ embed = false }: { embed?: boolean }) {
               <span className="font-mono text-xs text-muted-foreground">
                 {doneCount}/{tasks.length}
               </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-sky-500/5 px-3 py-2">
+              <button type="button" disabled={busy || doneCount === tasks.length} onClick={() => void autoFill(false)} className="rounded-md bg-sky-600 px-2.5 py-1 text-[12px] font-semibold text-white hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50" title="Mengetikkan semua perintah yang belum selesai, satu per satu, di terminal tiap perangkat">
+                ✎ Isi otomatis (diketik)
+              </button>
+              <button type="button" disabled={busy} onClick={() => void autoFill(true)} className="rounded-md border border-border bg-background px-2.5 py-1 text-[12px] font-medium text-foreground hover:bg-muted disabled:opacity-50" title="Isi semua konfigurasi, lalu kirim ping pertama dua kali: ping pertama hilang karena ARP, yang kedua berhasil">
+                ▶ Demo lengkap
+              </button>
+              {(filling || typing) && (
+                <button type="button" onClick={stopAuto} className="rounded-md border border-red-500/60 bg-background px-2.5 py-1 text-[12px] font-medium text-red-600 hover:bg-red-500/10">
+                  ■ Hentikan
+                </button>
+              )}
             </div>
             <ol className="divide-y divide-border">
               {tasks.map(({ task, done }) => (
