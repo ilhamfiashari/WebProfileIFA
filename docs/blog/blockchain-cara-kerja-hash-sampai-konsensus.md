@@ -1,6 +1,6 @@
 Bayangin arisan di kantor yang uangnya dicatat bendahara di satu buku. Semua orang percaya buku itu karena bendaharanya jujur. Suatu hari ada yang bilang "perasaan aku sudah bayar bulan lalu", bendahara membuka bukunya, dan angka di halaman itu ternyata sudah dicoret dan ditulis ulang. Nggak ada yang bisa membuktikan siapa yang benar, karena satu-satunya salinan catatan itu ada di tangan satu orang.
 
-Blockchain menjawab masalah ini dengan cara yang agak berbeda dari "cari bendahara yang lebih jujur". Buku kasnya dipegang oleh semua orang, setiap halaman diikat ke halaman sebelumnya dengan sidik jari matematis, dan setiap penambahan halaman diperiksa oleh semua pemegang salinan. Mengubah satu angka di halaman lama berarti mengulang semua halaman sesudahnya, dan mengubahnya diam-diam di semua salinan sekaligus. Di tulisan ini kita bongkar cara kerjanya dari bawah: hash, blok, pohon Merkle, tanda tangan digital, jaringan, lalu konsensus. Simulator di akhir tulisan menghitung semuanya sungguhan di browser, jadi sebaiknya dibuka sambil membaca.
+Blockchain menjawab masalah ini dengan mengubah siapa yang memegang buku itu. Buku kasnya dipegang oleh semua orang, setiap halaman diikat ke halaman sebelumnya dengan sidik jari matematis, dan setiap penambahan halaman diperiksa oleh semua pemegang salinan. Mengubah satu angka di halaman lama berarti mengulang semua halaman sesudahnya, dan mengubahnya diam-diam di semua salinan sekaligus. Di tulisan ini kita bongkar cara kerjanya dari bawah: hash, blok, pohon Merkle, tanda tangan digital, jaringan, lalu konsensus. Simulator di akhir tulisan menghitung semuanya sungguhan di browser, jadi sebaiknya dibuka sambil membaca.
 
 ## Masalah yang mau diselesaikan
 
@@ -26,7 +26,7 @@ sha("Halo blockchaiN");
 // 1c6c160ab1a20f8e4cdb32a4fc456fe700886981d804c3fc5723fd5403f2c98e
 ```
 
-Dua masukan itu hanya berbeda satu huruf (n kecil menjadi N besar), tetapi hash-nya nggak mirip sama sekali. Dari 256 bit, 121 bit berubah, hampir separuh. Efek ini disebut *avalanche*, dan itu bukan kebetulan: fungsi hash dirancang supaya perubahan sekecil apa pun menghasilkan keluaran yang tampak acak. Empat sifat yang kita andalkan:
+Dua masukan itu hanya berbeda satu huruf (n kecil menjadi N besar), tetapi hash-nya nggak mirip sama sekali. Dari 256 bit, 121 bit berubah, hampir separuh. Efek ini disebut *avalanche* dan memang dirancang: fungsi hash dibuat supaya perubahan sekecil apa pun menghasilkan keluaran yang tampak acak. Empat sifat yang kita andalkan:
 
 - Deterministik. Masukan yang sama selalu menghasilkan hash yang sama, di komputer mana pun.
 - Ukuran tetap. Satu huruf atau satu film, hasilnya tetap 32 byte.
@@ -96,7 +96,7 @@ Proof of Work menjawabnya dengan membuat penyusunan blok mahal tetapi pemeriksaa
 
 ![Syarat blok sah: SHA-256 dari header ditambah nonce harus di bawah target; daftar percobaan nonce 0 sampai 3 gagal, lalu nonce 171631 menghasilkan hash yang diawali empat nol](/images/blog/blockchain/proof-of-work.png)
 
-Angka di gambar itu nyata: untuk header contoh itu dibutuhkan 171.632 percobaan sebelum hash yang diawali empat nol muncul. Satu digit heksadesimal punya 16 kemungkinan, jadi tiap tambahan satu nol membuat pencarian kira-kira 16 kali lebih lama. Sedangkan memeriksa hasilnya cukup satu kali hash oleh node mana pun. Asimetri itulah yang dimanfaatkan: pencarian mahal memastikan penyusun blok sudah mengeluarkan sumber daya nyata, pemeriksaan murah memungkinkan semua orang memverifikasinya.
+Angka di gambar itu nyata: untuk header contoh itu dibutuhkan 171.632 percobaan sebelum hash yang diawali empat nol muncul. Satu digit heksadesimal punya 16 kemungkinan, jadi tiap tambahan satu nol membuat pencarian kira-kira 16 kali lebih lama. Memeriksa hasilnya hanya butuh satu kali hash oleh node mana pun. Asimetri itu dimanfaatkan sepenuhnya: pencarian yang mahal membuktikan penyusun blok sudah mengeluarkan sumber daya nyata, dan pemeriksaan yang murah membuat semua orang bisa memverifikasinya.
 
 Tab **4. Mining (PoW)** memungkinkan kamu menambang sendiri. Geser kesulitan, tekan mulai, dan lihat histogram jumlah hash yang diawali 0, 1, 2 nol dan seterusnya: angka di atas tiap batang kira-kira 16 kali lebih kecil dari batang sebelumnya (batangnya sendiri digambar berskala log supaya tetap terlihat). Di Bitcoin, kesulitan disesuaikan tiap 2016 blok supaya rata-rata satu blok muncul tiap sepuluh menit berapa pun total daya komputasi jaringan. Di simulator, kesulitannya tetap rendah supaya bisa dijalankan di browser.
 
@@ -106,35 +106,35 @@ Ketika dua penambang menemukan blok hampir bersamaan, jaringan terbelah sebentar
 
 ![Dua blok #3a dan #3b di tinggi yang sama; blok #4 menyambung #3a sehingga cabang itu menjadi rantai terpanjang dan #3b menjadi blok yatim](/images/blog/blockchain/fork-rantai-terpanjang.png)
 
-Aturannya sederhana: node memakai rantai terpanjang yang sah, tepatnya yang memuat pekerjaan paling banyak. Begitu blok berikutnya menyambung salah satu cabang, cabang itu menjadi lebih panjang, dan node di cabang yang pendek berpindah (*reorg*). Blok yang ditinggalkan disebut blok yatim, dan transaksi di dalamnya kembali ke mempool untuk masuk blok lain, kecuali kalau bertabrakan dengan sesuatu yang sudah ada di rantai pemenang. Karena itu satu konfirmasi belum cukup untuk jumlah besar: blok terakhir kamu bisa saja yang kalah.
+Aturannya: node memakai rantai terpanjang yang sah, tepatnya yang memuat pekerjaan paling banyak. Begitu blok berikutnya menyambung salah satu cabang, cabang itu menjadi lebih panjang, dan node di cabang yang pendek berpindah (*reorg*). Blok yang ditinggalkan disebut blok yatim, dan transaksi di dalamnya kembali ke mempool untuk masuk blok lain, kecuali kalau bertabrakan dengan sesuatu yang sudah ada di rantai pemenang. Karena itu satu konfirmasi belum cukup untuk jumlah besar: blok terakhir kamu bisa saja yang kalah.
 
 Jalankan jaringan di simulator beberapa menit dan perhatikan: node yang warnanya berbeda memegang ujung rantai yang berbeda, dan daftar "blok yatim" di panel node mencatat blok yang kalah. Tombol "Kirim dua yang bertabrakan" mengirim dua pembayaran dengan nonce sama ke dua node yang berjauhan. Keduanya diterima mempool masing-masing, tetapi hanya satu yang akan masuk rantai, dan saldo pengirim berkurang sekali saja.
 
 ## Serangan 51%
 
-Aturan rantai terpanjang punya konsekuensi: siapa pun yang menguasai lebih dari separuh daya hash bisa menambang rantai rahasia yang suatu saat melampaui rantai publik. Ini yang disebut serangan 51%.
+Aturan rantai terpanjang punya akibat: siapa pun yang menguasai lebih dari separuh daya hash bisa menambang rantai rahasia yang suatu saat melampaui rantai publik. Ini yang disebut serangan 51%.
 
-Penting untuk jelas soal apa yang bisa dan nggak bisa dilakukan penyerang. Ia nggak bisa memalsukan tanda tangan, jadi nggak bisa mengambil koin orang lain. Ia nggak bisa membuat transaksi yang melanggar aturan, karena node lain menolak blok seperti itu. Yang bisa ia lakukan adalah membatalkan pembayaran miliknya sendiri yang sudah terkonfirmasi: ia membayar seorang pedagang, menunggu barang dikirim, lalu merilis rantai rahasia yang nggak memuat pembayaran itu dan malah memuat pembayaran lain dengan koin yang sama.
+Kemampuan penyerang ada batasnya. Tanda tangan orang lain tetap nggak bisa dipalsukan, jadi koin orang lain aman, dan blok yang melanggar aturan tetap ditolak node lain. Yang bisa dibatalkan adalah pembayaran milik penyerang sendiri yang sudah terkonfirmasi: ia membayar seorang pedagang, menunggu barang dikirim, lalu merilis rantai rahasia yang nggak memuat pembayaran itu dan malah memuat pembayaran lain dengan koin yang sama.
 
 Di tab **6. Jaringan P2P** ada empat tombol bernomor di panel "Daya hash dan serangan 51%". Beri Node F daya hash 9 (lebih besar dari kelima node lain yang dijumlahkan), lalu Eve membayar Bob 40. Tunggu sampai Bob melihat dua atau tiga konfirmasi, lalu suruh F menambang rantai rahasia: F mundur ke blok sebelum pembayaran itu dan memasukkan pembayaran Eve ke Carol dengan nonce yang sama. Ketika rantai rahasia sudah lebih panjang dari rantai publik, rilis. Node-node jujur pindah ke rantai F, saldo Bob kembali ke semula, dan Carol-lah yang menerima 40. Dengan daya hash F dikembalikan ke 1, rantai rahasia nggak pernah mengejar, dan semua blok F terbuang saat dirilis. Semakin banyak konfirmasi yang ditunggu, semakin sulit serangan ini, dan itu sebabnya pedagang yang menerima jumlah besar menunggu lebih lama.
 
 ## Proof of Stake
 
-Proof of Work mengamankan jaringan dengan listrik, dan Ethereum pindah ke cara lain pada September 2022. Pada Proof of Stake, validator mengunci sejumlah koin sebagai jaminan (*stake*). Tiap slot waktu, satu validator diundi dengan peluang sebanding stake-nya, lalu menyusun blok dan menandatanganinya. Node lain memeriksa dua hal: validator itu memang yang terpilih untuk slot tersebut, dan tanda tangannya sah. Validator yang curang bisa kehilangan sebagian stake-nya (*slashing*), jadi kecurangan punya harga yang jelas.
+Proof of Work mengamankan jaringan dengan listrik, dan Ethereum pindah ke cara lain pada September 2022. Pada Proof of Stake, validator mengunci sejumlah koin sebagai jaminan (*stake*). Tiap slot waktu, satu validator diundi dengan peluang sebanding stake-nya, lalu menyusun blok dan menandatanganinya. Node lain memeriksa dua hal: validator itu memang yang terpilih untuk slot tersebut, dan tanda tangannya sah. Validator yang curang bisa kehilangan sebagian stake-nya (*slashing*), sehingga curang berarti menanggung kerugian.
 
 ![Tabel perbandingan Proof of Work dan Proof of Stake: siapa menyusun blok, sumber keamanan, energi, serangan mayoritas, kepastian blok, dan contoh](/images/blog/blockchain/perbandingan-pow-pos.png)
 
-Klik tab "Proof of Stake" di bagian jaringan. Tidak ada lagi nonce yang dicari, dan blok muncul tiap beberapa tick dari validator yang diundi. Geser stake satu node besar-besaran dan hitung berapa sering ia menyusun blok: peluangnya mengikuti bagian stake-nya dari total. Model di simulator jauh lebih sederhana daripada Ethereum yang sebenarnya, yang punya komite validator, epoch, dan finalitas, tetapi gagasan utamanya terlihat: pemilihan penyusun blok digantikan undian berbobot, dan kerja komputasi digantikan jaminan yang bisa disita.
+Klik tab "Proof of Stake" di bagian jaringan. Nggak ada lagi nonce yang dicari, dan blok muncul tiap beberapa tick dari validator yang diundi. Geser stake satu node besar-besaran dan hitung berapa sering ia menyusun blok: peluangnya mengikuti bagian stake-nya dari total. Model di simulator jauh lebih sederhana daripada Ethereum yang sebenarnya, yang punya komite validator, epoch, dan finalitas, tetapi gagasan utamanya terlihat: pemilihan penyusun blok digantikan undian berbobot, dan kerja komputasi digantikan jaminan yang bisa disita.
 
 ## Yang nggak otomatis diselesaikan blockchain
 
 Setelah melihat cara kerjanya, ada beberapa hal yang sering salah dipahami.
 
-Blockchain menjamin bahwa catatan nggak berubah, bukan bahwa isi catatan itu benar. Kalau seseorang memasukkan data palsu sejak awal, data itu akan tersimpan dengan rapi selamanya. Karena itu aplikasi yang menyimpan data dunia nyata, seperti pengiriman barang atau ijazah, tetap bergantung pada siapa yang memasukkan data itu.
+Blockchain menjaga catatan supaya nggak berubah, dan nggak memeriksa apakah isinya benar. Kalau seseorang memasukkan data palsu sejak awal, data itu akan tersimpan dengan rapi selamanya. Karena itu aplikasi yang menyimpan data dunia nyata, seperti pengiriman barang atau ijazah, tetap bergantung pada siapa yang memasukkan data itu.
 
 Kunci privat yang hilang nggak bisa dipulihkan, dan kunci yang bocor nggak bisa dibatalkan. Nggak ada tombol "lupa kata sandi", karena nggak ada pihak yang berwenang untuk mengaturnya ulang.
 
-Alamat di blockchain publik biasanya pseudonim, bukan anonim. Semua transaksi terlihat oleh semua orang, dan sekali sebuah alamat dikaitkan dengan seseorang, seluruh riwayatnya ikut terbuka.
+Alamat di blockchain publik biasanya pseudonim: namanya nggak tercantum, tetapi semua transaksi terlihat oleh semua orang, dan sekali sebuah alamat dikaitkan dengan seseorang, seluruh riwayatnya ikut terbuka.
 
 Dan blockchain lambat serta mahal dibandingkan basis data biasa, karena setiap node memverifikasi setiap transaksi. Kalau semua pihak yang terlibat sudah saling percaya, atau ada satu lembaga yang memang berwenang mengelola datanya, basis data biasa hampir selalu lebih sederhana. Blockchain masuk akal ketika beberapa pihak yang nggak saling percaya perlu berbagi satu catatan tanpa ada yang memegang kendali tunggal.
 
@@ -146,8 +146,8 @@ Simulator di bawah berisi semuanya, dalam tujuh tab: arsitektur, hash, blok dan 
 
 Urutan yang menurut saya paling berguna: di tab Hash, ubah satu huruf dan lihat berapa bit yang berubah. Di tab Blok dan rantai, ubah satu jumlah lalu tekan "Perbaiki" dan catat berapa percobaan hash yang dihabiskan. Di tab Mining, jalankan kesulitan 3, 4, lalu 5 dan bandingkan waktunya. Di tab Wallet, tandatangani lalu ubah jumlahnya sebelum dikirim. Terakhir di tab Jaringan, kirim satu transaksi dan ikuti lima tahap alurnya, lalu coba serangan 51% dan lihat saldo Bob kembali.
 
-Latihan kecil untuk minggu ini: tulis sendiri fungsi `sha256` di bahasa yang kamu pakai (atau pakai pustaka standar), lalu buat rantai tiga blok dengan `prevHash` dan nonce yang mencari hash berawalan `000`. Ubah satu karakter di blok pertama dan pastikan programmu mendeteksi blok mana yang rusak. Seluruh simulator di atas hanya pengembangan dari itu.
+Latihan kecil untuk minggu ini: tulis sendiri fungsi `sha256` di bahasa yang kamu pakai (atau pakai pustaka standar), lalu buat rantai tiga blok dengan `prevHash` dan nonce yang mencari hash berawalan `000`. Ubah satu karakter di blok pertama dan pastikan programmu mendeteksi blok mana yang rusak. Kerangka itu sama dengan mesin simulator di atas, hanya tanpa tanda tangan dan jaringan.
 
 ## Yang disederhanakan
 
-Simulator ini adalah alat belajar, bukan perangkat lunak untuk uang sungguhan. Ia memakai satu SHA-256 dengan header berbentuk teks, sedangkan Bitcoin memakai dua SHA-256 dengan header biner. Nonce tanda tangan dibuat deterministik dari kunci dan pesan, bukan memakai RFC 6979. Alamat adalah 20 byte pertama dari SHA-256 kunci publik, bukan skema alamat Bitcoin atau Ethereum. Kesulitan tetap rendah, hadiah blok tetap 50, tidak ada halving, dan waktu berjalan dalam tick, bukan detik. Proof of Stake dimodelkan sebagai undian berbobot dengan satu penyusun per slot, tanpa komite, epoch, finalitas, atau slashing yang sebenarnya. Kontrak pintar, sharding, dan jaringan layer 2 nggak dimodelkan sama sekali.
+Simulator ini adalah alat belajar dan nggak cocok untuk uang sungguhan. Ia memakai satu SHA-256 dengan header berbentuk teks, sedangkan Bitcoin memakai dua SHA-256 dengan header biner. Nonce tanda tangan dibuat deterministik dari kunci dan pesan, tanpa RFC 6979. Alamat adalah 20 byte pertama dari SHA-256 kunci publik, berbeda dari skema alamat Bitcoin dan Ethereum. Kesulitan tetap rendah, hadiah blok tetap 50, nggak ada halving, dan waktu berjalan dalam tick. Proof of Stake dimodelkan sebagai undian berbobot dengan satu penyusun per slot, tanpa komite, epoch, finalitas, atau slashing yang sebenarnya. Kontrak pintar, sharding, dan jaringan layer 2 nggak dimodelkan sama sekali.

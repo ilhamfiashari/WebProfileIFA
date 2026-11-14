@@ -31,9 +31,9 @@ def dijkstra(graph, source):
     return dist, prev
 ```
 
-Perhatikan bahwa hasilnya bukan hanya jarak, tapi juga `prev`. Dari sana kita bisa menelusuri jalur mundur dari tujuan. Di router, yang disimpan bahkan lebih sedikit dari itu, dan itu yang akan kita bahas setelah Bellman-Ford.
+Fungsi itu mengembalikan jarak dan `prev`. Dengan `prev` kita bisa menelusuri jalur mundur dari tujuan. Di router, yang disimpan bahkan lebih sedikit dari itu, dan itu yang akan kita bahas setelah Bellman-Ford.
 
-## Bellman-Ford: tidak percaya pada urutan
+## Bellman-Ford: memeriksa semua link berulang-ulang
 
 Bellman-Ford tidak memilih siapa yang paling dekat. Ia hanya memeriksa semua link, berulang-ulang, dan memperbaiki jarak setiap kali ada jalan yang lebih pendek. Setelah pass pertama, semua rute yang hanya terdiri dari satu link sudah benar. Setelah pass kedua, semua rute dengan dua link sudah benar, dan seterusnya. Karena rute terpendek paling banyak memuat V − 1 link, V − 1 pass sudah cukup.
 
@@ -63,13 +63,13 @@ Harga yang dibayar adalah kerja yang lebih banyak, O(V·E) melawan O((V+E) log V
 
 ## Di jaringan: mana yang dipakai, dan kenapa
 
-Di sinilah dua algoritma itu berpisah jalan. Router di jaringan tidak pernah punya bobot negatif, tapi keduanya dipakai dengan cara yang sangat berbeda.
+Di jaringan, kedua algoritma itu dipakai dengan cara yang berbeda. Bobot link tidak pernah negatif, jadi Dijkstra selalu bisa dipakai, dan perbedaannya ada pada siapa yang memegang peta.
 
 ### Link-state: setiap router menjalankan Dijkstra sendiri
 
 OSPF dan IS-IS bekerja dengan prinsip link-state. Setiap router mengumumkan link miliknya beserta biayanya dalam paket LSA (di OSPF), dan pengumuman itu di-*flood* ke seluruh jaringan. Hasilnya, setiap router memegang peta yang sama persis, lalu menjalankan Dijkstra sendiri dengan dirinya sebagai sumber.
 
-Dari pohon jalur terpendek itu, router hanya mengambil satu hal untuk tiap tujuan: router tetangga pertama di jalur itu, atau *next hop*. Tabel di sebelah kanan simulator menunjukkan persis itu. R1 tidak perlu tahu bahwa jalur ke R6 adalah R1 → R3 → R5 → R6. Ia cukup tahu bahwa paket tujuan R6 dikeluarkan lewat R3, dan R3 akan mengurus sisanya dari petanya sendiri.
+Dari pohon jalur terpendek itu, router hanya mengambil satu hal untuk tiap tujuan: router tetangga pertama di jalur itu, atau *next hop*. Tabel di sebelah kanan simulator menunjukkan hal itu. R1 tidak perlu tahu bahwa jalur ke R6 adalah R1 → R3 → R5 → R6. Ia cukup tahu bahwa paket tujuan R6 dikeluarkan lewat R3, dan R3 akan mengurus sisanya dari petanya sendiri.
 
 Biaya link di OSPF diturunkan dari kapasitas: bandwidth referensi dibagi bandwidth link. Dengan referensi bawaan 100 Mbps, link FastEthernet berbiaya 1, dan link gigabit pun berbiaya 1, karena hasil bagi dibulatkan ke bawah dengan batas minimum 1. Akibatnya router bisa menganggap jalur gigabit dan jalur 100 Mbps sama bagusnya, kecuali referensinya dinaikkan. Ini salah satu kekeliruan konfigurasi yang paling sering saya temui di praktikum.
 
@@ -85,13 +85,13 @@ Tab "Distance vector" menampilkan jaringan enam router dari tabel yang masing-ma
 
 ### Kabar buruk merambat pelan
 
-Kelemahan distance vector paling jelas terlihat pada skenario ketiga. Tiga router berderet R1 – R2 – R3. R2 menjangkau R1 dengan jarak 1, dan R3 menjangkau R1 lewat R2 dengan jarak 2. Lalu link R1–R2 putus.
+Kelemahan distance vector paling jelas terlihat pada skenario ketiga. Tiga router berderet R1-R2-R3. R2 menjangkau R1 dengan jarak 1, dan R3 menjangkau R1 lewat R2 dengan jarak 2. Lalu link R1-R2 putus.
 
-R2 kehilangan rute langsungnya, tapi ia masih menyimpan vektor R3 yang berkata "R1 berjarak 2". Dari sudut pandang R2, itu kabar baik: R1 ternyata bisa dicapai lewat R3 dengan jarak 3. Padahal rute R3 ke R1 justru lewat R2. R3 lalu mendengar R2 berkata "R1 berjarak 3" dan memperbarui miliknya jadi 4. R2 mendengar 4 dan memperbarui jadi 5. Keduanya saling menaikkan angka sedikit demi sedikit, dan paket ke R1 berputar di antara keduanya selama itu. Angkanya baru berhenti ketika mencapai 16, batas tak hingga di RIP. Fenomena ini disebut *count to infinity*.
+R2 kehilangan rute langsungnya, tetapi masih menyimpan vektor R3 yang menyatakan "R1 berjarak 2". Dari sudut pandang R2, itu kabar baik: R1 ternyata bisa dicapai lewat R3 dengan jarak 3. Padahal rute R3 ke R1 justru lewat R2. R3 lalu menerima vektor R2 yang menyatakan "R1 berjarak 3" dan memperbarui miliknya jadi 4. R2 menerima 4 dan memperbarui jadi 5. Keduanya saling menaikkan angka sedikit demi sedikit, dan paket ke R1 berputar di antara keduanya selama itu. Angkanya baru berhenti ketika mencapai 16, batas tak hingga di RIP. Fenomena ini disebut *count to infinity*.
 
-Obat sederhananya adalah *poisoned reverse*: R3 tidak boleh memberi tahu R2 jarak yang rutenya justru lewat R2 dengan nilai sebenarnya. Ia mengiklankan ∞. Pada simulator, centang opsi itu lalu jalankan ulang skenarionya, dan R2 langsung tahu R1 tidak terjangkau tanpa perlu menghitung sampai 16. Perlu dicatat bahwa poisoned reverse hanya menyelesaikan siklus antara dua router. Pada topologi yang lebih rumit, count-to-infinity masih bisa terjadi, sehingga implementasi nyata menambah triggered update dan holddown timer.
+Cara paling sederhana untuk mencegahnya adalah *poisoned reverse*: R3 tidak boleh memberi tahu R2 jarak yang rutenya justru lewat R2 dengan nilai sebenarnya, sehingga ia mengiklankan ∞. Pada simulator, centang opsi itu lalu jalankan ulang skenarionya, dan R2 langsung tahu R1 tidak terjangkau tanpa perlu menghitung sampai 16. Perlu dicatat bahwa poisoned reverse hanya menyelesaikan siklus antara dua router. Pada topologi yang lebih rumit, count-to-infinity masih bisa terjadi, sehingga implementasi nyata menambah triggered update dan holddown timer.
 
-BGP, protokol antar-ISP, juga berkerabat dengan distance vector, tapi ia membawa seluruh daftar AS yang dilewati rute itu. Router yang melihat namanya sendiri di daftar tahu bahwa itu putaran, dan menolaknya. Cara itu menghindari count-to-infinity tanpa perlu batas 16.
+BGP, protokol antar-ISP, juga berkerabat dengan distance vector, tapi ia membawa seluruh daftar AS yang dilewati rute itu. Router yang menemukan nomor AS-nya sendiri di daftar itu menolak rute tersebut karena berarti rute itu berputar. Cara itu menghindari count-to-infinity tanpa perlu batas 16.
 
 ## Coba sendiri
 
@@ -103,4 +103,4 @@ Urutan yang menurut saya paling berguna: jalankan Dijkstra sampai selesai dan ba
 
 ## Hal yang disederhanakan
 
-Semua hitungan di simulator berasal dari kode yang saya uji terhadap Floyd-Warshall, jadi jaraknya dapat dipercaya. Yang disederhanakan adalah waktunya. Pada distance vector, semua router bertukar vektor serentak per putaran, sedangkan jaringan nyata mengirimnya berkala dan tidak serempak. RIP di simulator juga memakai biaya link, bukan hanya jumlah hop. Kalau ingin melihat protokol yang sebenarnya, GNS3 atau Packet Tracer cukup untuk mengulang percobaan ini dengan konfigurasi OSPF dan RIP sungguhan.
+Semua hitungan di simulator berasal dari kode yang saya uji terhadap Floyd-Warshall, jadi jaraknya dapat dipercaya. Yang disederhanakan adalah waktunya. Pada distance vector, semua router bertukar vektor serentak per putaran, sedangkan jaringan nyata mengirimnya berkala dan tidak serempak. RIP di simulator memakai biaya link, sedangkan RIP asli menghitung jumlah hop. Kalau ingin melihat protokol yang sebenarnya, GNS3 atau Packet Tracer cukup untuk mengulang percobaan ini dengan konfigurasi OSPF dan RIP sungguhan.
