@@ -176,8 +176,8 @@ export function VlanTopology({
         return (
           <g key={link.id}>
             <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={up ? (trunk ? "stroke-slate-800 dark:stroke-slate-300" : "stroke-slate-600 dark:stroke-slate-400") : "stroke-slate-400"} strokeWidth={trunk ? 4 : 2.5} strokeDasharray={up ? undefined : "6 6"} />
-            {[la, lb].map((l) => (
-              <text key={l.text + l.x} x={l.x} y={l.y} textAnchor="middle" fontSize={10.5} className="fill-slate-600 dark:fill-slate-300">
+            {[la, lb].map((l, i) => (
+              <text key={i === 0 ? "port-a" : "port-b"} x={l.x} y={l.y} textAnchor="middle" fontSize={10.5} className="fill-slate-600 dark:fill-slate-300">
                 {l.text}
               </text>
             ))}
