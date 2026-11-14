@@ -63,12 +63,18 @@ export function NetworkGraph({ net, selected, onPick, tickMs, version }: { net: 
         const to = POS[m.to];
         const remaining = Math.max(0.2, m.deliverAt - net.tick) * tickMs;
         const done = (net.tick - m.sentAt) / Math.max(1, m.deliverAt - m.sentAt);
-        const sx = from.x + (to.x - from.x) * Math.min(0.9, done);
-        const sy = from.y + (to.y - from.y) * Math.min(0.9, done);
+        // flights begin and end at the rim of the nodes so the letters stay readable
+        const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+        const rim = 42 / length;
+        const progress = rim + (1 - 2 * rim) * Math.min(0.95, done);
+        const sx = from.x + (to.x - from.x) * progress;
+        const sy = from.y + (to.y - from.y) * progress;
+        const ex = to.x - (to.x - from.x) * rim;
+        const ey = to.y - (to.y - from.y) * rim;
         const w = m.label.length * 5.6 + 12;
         return (
           <g key={m.id}>
-            <animateMotion ref={startMotion} begin="indefinite" dur={`${remaining}ms`} fill="freeze" path={`M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${to.x} ${to.y}`} />
+            <animateMotion ref={startMotion} begin="indefinite" dur={`${remaining}ms`} fill="freeze" path={`M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${ex.toFixed(1)} ${ey.toFixed(1)}`} />
             <rect x={-w / 2} y={-9} width={w} height={18} rx={9} className={KIND_TONE[m.kind]} strokeWidth={1.8} />
             <text textAnchor="middle" y={3.6} fontSize={9.5} fontWeight={700} className="fill-slate-800">
               {m.label}
