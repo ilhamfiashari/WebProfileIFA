@@ -60,9 +60,32 @@ function along(a: Point, b: Point, distance: number): Point {
   return { x: a.x + ((b.x - a.x) / d) * distance, y: a.y + ((b.y - a.y) / d) * distance };
 }
 
-function Envelope({ event, from, to, ms, delay }: { event: SimEvent; from: Point; to: Point; ms: number; delay: number }) {
-  const start = along(from, to, 40);
-  const end = along(to, from, 40);
+const PARALLEL_GAP = 26;
+
+/** Sideways shift of a link, so that two cables between the same pair of devices are drawn side by side. */
+function linkOffset(net: Network, linkId: string | number): number {
+  const link = net.links.find((l) => l.id === linkId);
+  if (!link) return 0;
+  const same = net.links.filter((l) => (l.a.dev === link.a.dev && l.b.dev === link.b.dev) || (l.a.dev === link.b.dev && l.b.dev === link.a.dev));
+  return (same.indexOf(link) - (same.length - 1) / 2) * PARALLEL_GAP;
+}
+
+function shift(a: Point, b: Point, offset: number): [Point, Point] {
+  const nx = -(b.y - a.y);
+  const ny = b.x - a.x;
+  const len = Math.hypot(nx, ny) || 1;
+  const dx = (nx / len) * offset;
+  const dy = (ny / len) * offset;
+  return [
+    { x: a.x + dx, y: a.y + dy },
+    { x: b.x + dx, y: b.y + dy },
+  ];
+}
+
+function Envelope({ event, from, to, ms, offset }: { event: SimEvent; from: Point; to: Point; ms: number; offset: number }) {
+  const [shiftedFrom, shiftedTo] = shift(from, to, offset);
+  const start = along(shiftedFrom, shiftedTo, 40);
+  const end = along(shiftedTo, shiftedFrom, 40);
   const tone = !event.ok
     ? "fill-red-100 stroke-red-600"
     : event.outcome === "ignore"
@@ -74,7 +97,7 @@ function Envelope({ event, from, to, ms, delay }: { event: SimEvent; from: Point
   return (
     <g>
       <g>
-        <animateMotion dur={`${ms}ms`} begin={`${delay}ms`} fill="freeze" path={`M ${start.x.toFixed(1)} ${start.y.toFixed(1)} L ${end.x.toFixed(1)} ${end.y.toFixed(1)}`} />
+        <animateMotion dur={`${ms}ms`} begin="0ms" fill="freeze" path={`M ${start.x.toFixed(1)} ${start.y.toFixed(1)} L ${end.x.toFixed(1)} ${end.y.toFixed(1)}`} />
         <rect x={-14} y={-10} width={28} height={20} rx={3} className={tone} strokeWidth={2} />
         <path d="M-14 -10l14 11 14-11" fill="none" className={tone.split(" ")[1]} strokeWidth={1.6} />
         <g transform="translate(0 -20)">
@@ -122,8 +145,8 @@ export function VlanTopology({
     <svg viewBox={`0 0 ${scenario.width} ${scenario.height}`} role="img" aria-label="Topologi jaringan" className={`${styles.grid} block h-auto w-full rounded-md border border-border bg-slate-50 dark:bg-slate-900/60`}>
       {/* links */}
       {net.links.map((link) => {
-        const a = pos[link.a.dev];
-        const b = pos[link.b.dev];
+        const offset = linkOffset(net, link.id);
+        const [a, b] = shift(pos[link.a.dev], pos[link.b.dev], offset);
         const devA = net.devices[link.a.dev];
         const devB = net.devices[link.b.dev];
         const up = net.linkUp(link.a.dev, link.a.port);
@@ -134,12 +157,14 @@ export function VlanTopology({
         const nx = -(b.y - a.y);
         const ny = b.x - a.x;
         const len = Math.hypot(nx, ny) || 1;
-        const label = (port: string, from: Point, to: Point) => {
-          const p = along(from, to, 62);
-          return { x: p.x + (nx / len) * 11, y: p.y + (ny / len) * 11, text: abbr(port) };
+        // switches and routers carry a caption under the icon, so their port labels sit further out
+        const label = (port: string, from: Point, to: Point, device: Device) => {
+          const p = along(from, to, device.kind === "pc" ? 62 : 84);
+          const side = offset === 0 ? 1 : Math.sign(offset);
+          return { x: p.x + (nx / len) * 11 * side, y: p.y + (ny / len) * 11 * side, text: abbr(port) };
         };
-        const la = label(link.a.port, a, b);
-        const lb = label(link.b.port, b, a);
+        const la = label(link.a.port, a, b, devA);
+        const lb = label(link.b.port, b, a, devB);
         const dotA = along(a, b, 46);
         const dotB = along(b, a, 46);
         let trunkText = "";
@@ -226,9 +251,10 @@ export function VlanTopology({
       })}
 
       {/* PDUs in flight */}
-      {flying.map((event, i) => (
-        <Envelope key={`${stepKey}-${event.id}`} event={event} from={pos[event.from]} to={pos[event.at]} ms={flightMs} delay={i === 0 ? 0 : 0} />
-      ))}
+      {flying.map((event) => {
+        const link = net.links.find((l) => (l.a.dev === event.from && l.a.port === event.fromPort) || (l.b.dev === event.from && l.b.port === event.fromPort));
+        return <Envelope key={`${stepKey}-${event.id}`} event={event} from={pos[event.from]} to={pos[event.at]} ms={flightMs} offset={link ? linkOffset(net, link.id) : 0} />;
+      })}
     </svg>
   );
 }

@@ -1,6 +1,6 @@
 Hampir semua mahasiswa bisa menjawab "VLAN itu memisahkan broadcast domain". Kalau saya lanjutkan dengan "lalu kenapa PC di VLAN 10 tidak bisa mengirim ping ke PC di VLAN 20 padahal tersambung ke switch yang sama?", jawabannya biasanya berhenti di "karena beda VLAN". Jawaban itu benar, tapi tidak menjelaskan apa-apa. Yang menjelaskan adalah apa yang terjadi pada frame, dari kabel PC sampai ke router dan kembali.
 
-Tulisan ini mengikuti frame itu. Kita mulai dari VLAN di satu switch, naik ke trunk antar-switch, lalu dua cara membuat VLAN yang berbeda bisa saling bicara: router-on-a-stick dan switch layer 3. Simulator di tengah tulisan memakai terminal IOS sungguhan-mirip, jadi sebaiknya konfigurasinya diketik sendiri sambil membaca.
+Tulisan ini mengikuti frame itu. Kita mulai dari VLAN di satu switch, naik ke trunk antar-switch, lalu tiga cara membuat VLAN yang berbeda bisa saling bicara: router dengan satu kabel per VLAN, router-on-a-stick, dan switch layer 3. Simulator di tengah tulisan memakai terminal IOS sungguhan-mirip, jadi sebaiknya konfigurasinya diketik sendiri sambil membaca.
 
 ## VLAN: satu switch, beberapa jaringan
 
@@ -60,7 +60,33 @@ Sekarang kembali ke pertanyaan awal. PC1 (192.168.10.11) dan PC2 (192.168.20.11)
 
 Pada lab pertama tidak ada yang punya alamat itu, jadi ARP request menyebar di VLAN 10, tidak ada yang menjawab, dan ping berakhir dengan `Request timed out`. Perhatikan bahwa paket ICMP-nya sendiri bahkan tidak pernah dikirim. Tidak ada MAC gateway, tidak ada frame.
 
-Yang kurang adalah perangkat layer 3 yang punya satu kaki di tiap VLAN. Ada dua cara memberikannya.
+Yang kurang adalah perangkat layer 3 yang punya satu kaki di tiap VLAN. Ada tiga cara memberikannya, dari yang paling mudah dibayangkan.
+
+### Router dengan satu kabel per VLAN
+
+Cara paling lurus: router punya dua antarmuka, dan masing-masing dicolok ke satu port switch. Port switch yang pertama dibuat access di VLAN 1, yang kedua access di VLAN 2. Bagi switch, router hanya dua PC tambahan. Bagi router, ia punya dua jaringan yang terhubung langsung, 192.168.5.0/24 dan 192.168.6.0/24.
+
+Topologinya seperti yang biasa dibuat di Packet Tracer: dua switch dihubungkan trunk antar-switch yang membawa VLAN 1 dan 2, dan dari switch kedua ada dua kabel ke router.
+
+```
+SW2(config)# interface gigabitethernet0/1
+SW2(config-if)# switchport mode access
+SW2(config-if)# switchport access vlan 1
+SW2(config)# interface gigabitethernet0/2
+SW2(config-if)# switchport mode access
+SW2(config-if)# switchport access vlan 2
+
+R1(config)# interface gigabitethernet0/0
+R1(config-if)# ip address 192.168.5.1 255.255.255.0
+R1(config-if)# no shutdown
+R1(config)# interface gigabitethernet0/1
+R1(config-if)# ip address 192.168.6.1 255.255.255.0
+R1(config-if)# no shutdown
+```
+
+Alamat router di tiap antarmuka menjadi gateway semua PC di VLAN itu. Saat PC1 (192.168.5.11) ping PC4 (192.168.6.14), frame-nya naik ke SW2 lewat trunk antar-switch dan keluar dari Gi0/1 SW2 menuju Gi0/0 router, tanpa tag karena ini port access. Router mencocokkan 192.168.6.14 dengan antarmuka Gi0/1-nya, mengurangi TTL menjadi 127, lalu mengirim frame baru keluar dari Gi0/1 router. Frame itu masuk ke Gi0/2 SW2, port access VLAN 2, dan dari sana diantar ke PC4. Satu switch yang sama dilewati dua kali, tetapi lewat dua port dan dua kabel yang berbeda.
+
+Kekurangannya jelas: setiap VLAN baru butuh antarmuka router baru dan kabel baru. Dengan 10 VLAN, router perlu 10 port. Itu sebabnya cara berikutnya ada.
 
 ### Router-on-a-stick
 
@@ -110,7 +136,7 @@ DSW1(config-if)# ip address 192.168.20.1 255.255.255.0
 DSW1(config-if)# no shutdown
 ```
 
-Trunk ke switch akses tetap dipakai, tetapi fungsinya sekarang hanya membawa frame dari PC ke switch layer 3. Tidak ada subinterface dan tidak ada router terpisah. Jalur frame yang sama dengan router-on-a-stick tetap terlihat di simulator, hanya "kaki" tempat ia dibelokkan sekarang ada di dalam DSW1.
+Pada lab keempat ada dua switch akses (ASW1 dan ASW2) dan satu switch layer 3 (DSW1) di bawahnya. Switch akses cukup bekerja di layer 2: VLAN, port PC, dan trunk. Hanya ASW2 yang punya trunk ke DSW1, jadi frame dari PC di ASW1 melewati dua trunk sebelum sampai ke gateway. Tidak ada subinterface dan tidak ada router terpisah. Jalur frame yang sama dengan router-on-a-stick tetap terlihat di simulator, hanya "kaki" tempat ia dibelokkan sekarang ada di dalam DSW1.
 
 Switch ini punya tiga jebakan yang sering membuat mahasiswa tertahan lama.
 
@@ -118,19 +144,19 @@ Pertama, pada switch lama seperti Catalyst 3560, `switchport mode trunk` ditolak
 
 Kedua, SVI hanya berstatus *up* kalau VLAN-nya ada di database switch itu dan ada paling sedikit satu port aktif di VLAN tersebut. Membuat `interface vlan 20` tanpa `vlan 20` di database menghasilkan SVI yang tetap down. Cek dengan `show ip interface brief`.
 
-Ketiga, tanpa `ip routing` switch ini tetap berperilaku seperti switch biasa. SVI-nya menjawab ping ke alamatnya sendiri, tetapi tidak meneruskan paket antar VLAN. Coba matikan dengan `no ip routing` lalu ping PC2 dari PC1.
+Ketiga, tanpa `ip routing` switch ini tetap berperilaku seperti switch biasa. SVI-nya menjawab ping ke alamatnya sendiri, tetapi tidak meneruskan paket antar VLAN. Coba matikan dengan `no ip routing` lalu ping PC4 dari PC1.
 
 ### Memilih di antara keduanya
 
-Router-on-a-stick cukup untuk lab, cabang kecil, atau situasi ketika hanya ada satu router. Begitu lalu lintas antar-VLAN menjadi besar, switch layer 3 hampir selalu pilihan yang lebih masuk akal, karena routing dikerjakan oleh hardware di dalam switch dan tidak ada kabel tunggal yang menjadi leher botol.
+Satu kabel per VLAN hanya masuk akal untuk dua atau tiga VLAN. Router-on-a-stick cukup untuk lab, cabang kecil, atau situasi ketika hanya ada satu router. Begitu lalu lintas antar-VLAN menjadi besar, switch layer 3 hampir selalu pilihan yang lebih masuk akal, karena routing dikerjakan oleh hardware di dalam switch dan tidak ada kabel tunggal yang menjadi leher botol.
 
 ## Coba sendiri
 
-Simulator di bawah berisi ketiga lab. Perangkat dikonfigurasi lewat terminal IOS: klik perangkatnya di topologi atau tab terminal, lalu ketik. Daftar tugas di sebelah kanan menyediakan tombol "Ketikkan" yang mengetik perintahnya untuk kamu, dan tombol "Terapkan semua tugas" kalau kamu hanya ingin melihat paketnya. `?` dan Tab bekerja seperti di IOS, begitu juga singkatan seperti `sh vl br`.
+Simulator di bawah berisi empat lab, dipilih lewat tab di atasnya. Perangkat dikonfigurasi lewat terminal IOS: klik perangkatnya di topologi atau tab terminal, lalu ketik. Untuk mengirim paket, pakai kotak **Kirim paket** di bawah topologi: pilih asal dan tujuan, lalu tekan "Kirim ping". Kalau tidak mau mengetik, tombol "Isi otomatis (diketik)" di daftar tugas mengetikkan seluruh konfigurasi untuk kamu, dan "Demo lengkap" menambahkan dua ping setelahnya. `?` dan Tab bekerja seperti di IOS, begitu juga singkatan seperti `sh vl br`.
 
 /labs/vlan
 
-Urutan yang menurut saya paling berguna: selesaikan lab pertama dan ping PC1 ke PC3, lalu buka tab Hex dan cari tag 802.1Q di paket yang melewati trunk. Di lab kedua, jalankan ping PC1 ke PC2 dua kali lalu bandingkan event list-nya, dan perhatikan baris merah pada ping pertama. Di lab ketiga, ketik `switchport mode trunk` sebelum encapsulation-nya dan baca pesan galatnya.
+Urutan yang menurut saya paling berguna: selesaikan lab pertama dan ping PC1 ke PC3, lalu buka tab Hex dan cari tag 802.1Q di paket yang melewati trunk. Di lab kedua, kirim ping PC1 ke PC4 dua kali lalu bandingkan event list-nya, dan perhatikan baris merah pada ping pertama. Setelah itu matikan trunk antar-switch (`no switchport mode trunk`) dan lihat PC di VLAN 2 kehilangan hubungan, sementara VLAN 1 anehnya masih tersambung. Di lab ketiga, bandingkan kabel tunggal ke router dengan dua kabel di lab kedua. Di lab keempat, ketik `switchport mode trunk` pada DSW1 sebelum encapsulation-nya dan baca pesan galatnya.
 
 ## Yang disederhanakan
 

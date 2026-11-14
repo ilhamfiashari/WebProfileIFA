@@ -1,14 +1,15 @@
 import { type CliSession, execute, newSession } from "./net-cli";
-import { type DeviceId, Network, type Switch, newPc, newRouter, newSwitch } from "./net-sim";
+import { type DeviceId, Network, type Router, type Switch, newPc, newRouter, newSwitch } from "./net-sim";
 
 /**
- * The three labs: a pair of switches joined by a trunk, router-on-a-stick, and a
- * multilayer switch with SVIs. Each starts with empty switch and router
- * configurations; the tasks are what an engineer would type, and "solved" is the
- * same commands run through the real CLI emulator.
+ * The four labs: a pair of switches joined by a trunk; a router with one
+ * interface per VLAN; router-on-a-stick; and a multilayer switch with SVIs.
+ * Switches and routers start with empty configurations. The tasks are what an
+ * engineer would type, and "solved" is the same commands run through the real
+ * CLI emulator.
  */
 
-export type ScenarioId = "trunk" | "router" | "l3switch";
+export type ScenarioId = "trunk" | "router" | "stick" | "l3switch";
 
 export type Task = {
   id: string;
@@ -30,7 +31,7 @@ export type Scenario = {
   width: number;
   height: number;
   tasks: Task[];
-  /** Suggested first ping, as "from → address". */
+  /** Suggested pings; the first one is the one the automatic demo sends. */
   tryPings: { label: string; from: DeviceId; to: string }[];
   /** The first terminal to open. */
   start: DeviceId;
@@ -39,29 +40,38 @@ export type Scenario = {
 const FA = (n: number) => `FastEthernet0/${n}`;
 const GI = (n: number) => `GigabitEthernet0/${n}`;
 
-const vlanDone = (sw: Switch) => sw.vlans[10] === "SALES" && sw.vlans[20] === "ENGINEERING";
-const portsDone = (sw: Switch) => sw.ports[FA(1)].mode === "access" && sw.ports[FA(1)].accessVlan === 10 && sw.ports[FA(2)].mode === "access" && sw.ports[FA(2)].accessVlan === 20;
-const trunkDone = (sw: Switch) => {
-  const p = sw.ports[GI(1)];
-  return p.mode === "trunk" && p.encapSet && p.allowed !== "all" && p.allowed.length === 2 && p.allowed.includes(10) && p.allowed.includes(20);
-};
 const sw = (net: Network, id: DeviceId) => net.devices[id] as Switch;
+const rt = (net: Network, id: DeviceId) => net.devices[id] as Router;
 
-const vlanCommands = ["enable", "configure terminal", "vlan 10", "name SALES", "vlan 20", "name ENGINEERING", "exit"];
-const portCommands = ["interface fastethernet0/1", "switchport mode access", "switchport access vlan 10", "exit", "interface fastethernet0/2", "switchport mode access", "switchport access vlan 20", "exit"];
+const accessIs = (s: Switch, port: string, vlan: number) => s.ports[port].mode === "access" && s.ports[port].accessVlan === vlan;
+const trunkOn = (s: Switch, port: string, vlans: number[]) => {
+  const p = s.ports[port];
+  return p.mode === "trunk" && p.encapSet && p.allowed !== "all" && p.allowed.length === vlans.length && vlans.every((v) => (p.allowed as number[]).includes(v));
+};
+const vlansDone = (s: Switch) => s.vlans[10] === "SALES" && s.vlans[20] === "ENGINEERING";
+const portsDone = (s: Switch) => accessIs(s, FA(1), 10) && accessIs(s, FA(2), 20);
 
-function trunkCommands(layer3: boolean) {
-  return ["interface gigabitethernet0/1", ...(layer3 ? ["switchport trunk encapsulation dot1q"] : []), "switchport mode trunk", "switchport trunk allowed vlan 10,20", "end"];
-}
+const vlan1020 = ["enable", "configure terminal", "vlan 10", "name SALES", "vlan 20", "name ENGINEERING", "exit"];
+const ports1020 = ["interface fastethernet0/1", "switchport mode access", "switchport access vlan 10", "exit", "interface fastethernet0/2", "switchport mode access", "switchport access vlan 20", "exit"];
+const trunk = (port: string, vlans: string, layer3 = false) => [`interface ${port}`, ...(layer3 ? ["switchport trunk encapsulation dot1q"] : []), "switchport mode trunk", `switchport trunk allowed vlan ${vlans}`, "exit"];
+
+/** Two rows of two PCs with a switch between each pair, and a device underneath, as in the textbook drawings. */
+const STACKED = {
+  PC1: { x: 90, y: 75 },
+  SW1: { x: 395, y: 75 },
+  PC2: { x: 700, y: 75 },
+  PC3: { x: 90, y: 305 },
+  SW2: { x: 395, y: 305 },
+  PC4: { x: 700, y: 305 },
+  CORE: { x: 395, y: 540 },
+};
 
 // ---- 1. VLAN and trunk, layer 2 ------------------------------------------------
 
 function buildTrunk(): Network {
   const net = new Network();
-  net.add(newSwitch("SW1", "Switch", 1));
-  net.add(newSwitch("SW2", "Switch", 2));
-  net.devices.SW1.hostname = "SW1";
-  net.devices.SW2.hostname = "SW2";
+  net.add(newSwitch("SW1", "SW1", 1));
+  net.add(newSwitch("SW2", "SW2", 2));
   net.add(newPc("PC1", "PC1", 11, "192.168.10.11", "255.255.255.0", "192.168.10.1"));
   net.add(newPc("PC2", "PC2", 12, "192.168.20.11", "255.255.255.0", "192.168.20.1"));
   net.add(newPc("PC3", "PC3", 13, "192.168.10.12", "255.255.255.0", "192.168.10.1"));
@@ -75,17 +85,49 @@ function buildTrunk(): Network {
 }
 
 const trunkTasks: Task[] = (["SW1", "SW2"] as const).flatMap((id): Task[] => [
-  { id: `${id}-vlan`, title: `${id}: buat VLAN 10 dan 20`, detail: "VLAN harus ada di database setiap switch yang dilewatinya. Nama hanya label untuk manusia.", device: id, commands: vlanCommands, done: (n) => vlanDone(sw(n, id)) },
-  { id: `${id}-ports`, title: `${id}: pasang port ke VLAN`, detail: "Fa0/1 untuk VLAN 10 dan Fa0/2 untuk VLAN 20, sebagai port access (PC tidak mengerti tag).", device: id, commands: portCommands, done: (n) => portsDone(sw(n, id)) },
-  { id: `${id}-trunk`, title: `${id}: jadikan Gi0/1 trunk`, detail: "Trunk membawa beberapa VLAN lewat satu kabel, dengan tag 802.1Q. Batasi hanya VLAN yang perlu.", device: id, commands: trunkCommands(false), done: (n) => trunkDone(sw(n, id)) },
+  { id: `${id}-vlan`, title: `${id}: buat VLAN 10 dan 20`, detail: "VLAN harus ada di database setiap switch yang dilewatinya. Nama hanya label untuk manusia.", device: id, commands: vlan1020, done: (n) => vlansDone(sw(n, id)) },
+  { id: `${id}-ports`, title: `${id}: pasang port ke VLAN`, detail: "Fa0/1 untuk VLAN 10 dan Fa0/2 untuk VLAN 20, sebagai port access (PC tidak mengerti tag).", device: id, commands: ports1020, done: (n) => portsDone(sw(n, id)) },
+  { id: `${id}-trunk`, title: `${id}: jadikan Gi0/1 trunk`, detail: "Trunk membawa beberapa VLAN lewat satu kabel, dengan tag 802.1Q. Batasi hanya VLAN yang perlu.", device: id, commands: [...trunk(GI(1).replace("GigabitEthernet", "gigabitethernet"), "10,20")], done: (n) => trunkOn(sw(n, id), GI(1), [10, 20]) },
 ]);
 
-// ---- 2. router on a stick ---------------------------------------------------------
+// ---- 2. a router with one interface per VLAN -------------------------------------
 
 function buildRouter(): Network {
   const net = new Network();
-  net.add(newSwitch("SW1", "Switch", 1));
-  net.devices.SW1.hostname = "SW1";
+  net.add(newSwitch("SW1", "SW1", 1));
+  net.add(newSwitch("SW2", "SW2", 2));
+  net.add(newRouter("R1", "Router", 5));
+  net.add(newPc("PC1", "PC1", 11, "192.168.5.11", "255.255.255.0", "192.168.5.1"));
+  net.add(newPc("PC2", "PC2", 12, "192.168.6.12", "255.255.255.0", "192.168.6.1"));
+  net.add(newPc("PC3", "PC3", 13, "192.168.5.13", "255.255.255.0", "192.168.5.1"));
+  net.add(newPc("PC4", "PC4", 14, "192.168.6.14", "255.255.255.0", "192.168.6.1"));
+  net.connect("PC1", "FastEthernet0", "SW1", FA(1));
+  net.connect("PC2", "FastEthernet0", "SW1", FA(2));
+  net.connect("SW1", FA(24), "SW2", FA(24));
+  net.connect("PC3", "FastEthernet0", "SW2", FA(1));
+  net.connect("PC4", "FastEthernet0", "SW2", FA(2));
+  net.connect("SW2", GI(1), "R1", GI(0));
+  net.connect("SW2", GI(2), "R1", GI(1));
+  return net;
+}
+
+const vlan2 = ["enable", "configure terminal", "vlan 2", "name ENGINEERING", "exit"];
+const routerTasks: Task[] = [
+  { id: "sw1-vlan", title: "SW1: buat VLAN 2", detail: "VLAN 1 sudah ada secara bawaan; hanya VLAN 2 yang perlu dibuat.", device: "SW1", commands: vlan2, done: (n) => sw(n, "SW1").vlans[2] === "ENGINEERING" },
+  { id: "sw1-ports", title: "SW1: pasang Fa0/2 ke VLAN 2", detail: "Fa0/1 tetap di VLAN 1. PC di Fa0/2 berpindah ke VLAN 2 dan subnet 192.168.6.0/24.", device: "SW1", commands: ["interface fastethernet0/2", "switchport mode access", "switchport access vlan 2", "exit"], done: (n) => accessIs(sw(n, "SW1"), FA(2), 2) },
+  { id: "sw1-trunk", title: "SW1: trunk Fa0/24 ke SW2", detail: "Kabel antar-switch membawa VLAN 1 (native, tanpa tag) dan VLAN 2 (bertag).", device: "SW1", commands: trunk("fastethernet0/24", "1,2"), done: (n) => trunkOn(sw(n, "SW1"), FA(24), [1, 2]) },
+  { id: "sw2-vlan", title: "SW2: buat VLAN 2", detail: "Setiap switch punya database VLAN sendiri.", device: "SW2", commands: vlan2, done: (n) => sw(n, "SW2").vlans[2] === "ENGINEERING" },
+  { id: "sw2-ports", title: "SW2: pasang port PC dan port router ke VLAN", detail: "Fa0/2 ke VLAN 2 untuk PC4. Gi0/1 (ke router, VLAN 1) dan Gi0/2 (ke router, VLAN 2) adalah port access: satu kabel per VLAN.", device: "SW2", commands: ["interface fastethernet0/2", "switchport mode access", "switchport access vlan 2", "exit", "interface gigabitethernet0/1", "switchport mode access", "switchport access vlan 1", "exit", "interface gigabitethernet0/2", "switchport mode access", "switchport access vlan 2", "exit"], done: (n) => accessIs(sw(n, "SW2"), FA(2), 2) && accessIs(sw(n, "SW2"), GI(1), 1) && accessIs(sw(n, "SW2"), GI(2), 2) },
+  { id: "sw2-trunk", title: "SW2: trunk Fa0/24 ke SW1", detail: "Ujung lain dari trunk antar-switch.", device: "SW2", commands: trunk("fastethernet0/24", "1,2"), done: (n) => trunkOn(sw(n, "SW2"), FA(24), [1, 2]) },
+  { id: "r1-g0", title: "R1: Gi0/0 = gateway VLAN 1", detail: "Interface router ini tersambung ke port access VLAN 1, jadi alamat 192.168.5.1 menjadi gateway semua PC di VLAN 1.", device: "R1", commands: ["enable", "configure terminal", "interface gigabitethernet0/0", "ip address 192.168.5.1 255.255.255.0", "no shutdown", "exit"], done: (n) => rt(n, "R1").ifaces[GI(0)].ip === "192.168.5.1" && !rt(n, "R1").ifaces[GI(0)].shutdown },
+  { id: "r1-g1", title: "R1: Gi0/1 = gateway VLAN 2", detail: "Interface kedua tersambung ke port access VLAN 2, dengan gateway 192.168.6.1.", device: "R1", commands: ["interface gigabitethernet0/1", "ip address 192.168.6.1 255.255.255.0", "no shutdown", "end"], done: (n) => rt(n, "R1").ifaces[GI(1)].ip === "192.168.6.1" && !rt(n, "R1").ifaces[GI(1)].shutdown },
+];
+
+// ---- 3. router on a stick -----------------------------------------------------------
+
+function buildStick(): Network {
+  const net = new Network();
+  net.add(newSwitch("SW1", "SW1", 1));
   net.add(newRouter("R1", "Router", 5));
   net.add(newPc("PC1", "PC1", 11, "192.168.10.10", "255.255.255.0", "192.168.10.1"));
   net.add(newPc("PC2", "PC2", 12, "192.168.20.10", "255.255.255.0", "192.168.20.1"));
@@ -95,59 +137,46 @@ function buildRouter(): Network {
   return net;
 }
 
-const routerTasks: Task[] = [
-  { id: "sw-vlan", title: "SW1: buat VLAN 10 dan 20", detail: "Sama seperti lab sebelumnya: VLAN didefinisikan dulu di switch.", device: "SW1", commands: vlanCommands, done: (n) => vlanDone(sw(n, "SW1")) },
-  { id: "sw-ports", title: "SW1: pasang port PC ke VLAN", detail: "PC1 di VLAN 10, PC2 di VLAN 20.", device: "SW1", commands: portCommands, done: (n) => portsDone(sw(n, "SW1")) },
-  { id: "sw-trunk", title: "SW1: trunk ke router (Gi0/1)", detail: "Kabel ke router harus trunk, karena router perlu melihat frame dari kedua VLAN.", device: "SW1", commands: trunkCommands(false), done: (n) => trunkDone(sw(n, "SW1")) },
-  {
-    id: "r1-phys", title: "R1: aktifkan Gi0/0", detail: "Interface fisik hanya perlu no shutdown, tanpa IP. Semua alamat ada di subinterface.", device: "R1",
-    commands: ["enable", "configure terminal", "interface gigabitethernet0/0", "no shutdown", "exit"],
-    done: (n) => !(n.devices.R1 as import("./net-sim").Router).ifaces[GI(0)].shutdown,
-  },
-  {
-    id: "r1-sub10", title: "R1: subinterface untuk VLAN 10", detail: "Urutannya penting: encapsulation dulu, baru alamat IP. Alamatnya menjadi gateway PC di VLAN 10.", device: "R1",
-    commands: ["interface gigabitethernet0/0.10", "encapsulation dot1Q 10", "ip address 192.168.10.1 255.255.255.0", "exit"],
-    done: (n) => (n.devices.R1 as import("./net-sim").Router).ifaces[GI(0)].subs["10"]?.ip === "192.168.10.1" && (n.devices.R1 as import("./net-sim").Router).ifaces[GI(0)].subs["10"]?.vlan === 10,
-  },
-  {
-    id: "r1-sub20", title: "R1: subinterface untuk VLAN 20", detail: "Hal yang sama untuk VLAN 20, dengan gateway 192.168.20.1.", device: "R1",
-    commands: ["interface gigabitethernet0/0.20", "encapsulation dot1Q 20", "ip address 192.168.20.1 255.255.255.0", "end"],
-    done: (n) => (n.devices.R1 as import("./net-sim").Router).ifaces[GI(0)].subs["20"]?.ip === "192.168.20.1" && (n.devices.R1 as import("./net-sim").Router).ifaces[GI(0)].subs["20"]?.vlan === 20,
-  },
+const sub = (n: Network, key: string) => rt(n, "R1").ifaces[GI(0)].subs[key];
+const stickTasks: Task[] = [
+  { id: "sw-vlan", title: "SW1: buat VLAN 10 dan 20", detail: "VLAN didefinisikan dulu di switch.", device: "SW1", commands: vlan1020, done: (n) => vlansDone(sw(n, "SW1")) },
+  { id: "sw-ports", title: "SW1: pasang port PC ke VLAN", detail: "PC1 di VLAN 10, PC2 di VLAN 20.", device: "SW1", commands: ports1020, done: (n) => portsDone(sw(n, "SW1")) },
+  { id: "sw-trunk", title: "SW1: trunk ke router (Gi0/1)", detail: "Kabel ke router harus trunk, karena router perlu melihat frame dari kedua VLAN.", device: "SW1", commands: [...trunk("gigabitethernet0/1", "10,20").slice(0, -1), "end"], done: (n) => trunkOn(sw(n, "SW1"), GI(1), [10, 20]) },
+  { id: "r1-phys", title: "R1: aktifkan Gi0/0", detail: "Interface fisik hanya perlu no shutdown, tanpa IP. Semua alamat ada di subinterface.", device: "R1", commands: ["enable", "configure terminal", "interface gigabitethernet0/0", "no shutdown", "exit"], done: (n) => !rt(n, "R1").ifaces[GI(0)].shutdown },
+  { id: "r1-sub10", title: "R1: subinterface untuk VLAN 10", detail: "Urutannya penting: encapsulation dulu, baru alamat IP. Alamatnya menjadi gateway PC di VLAN 10.", device: "R1", commands: ["interface gigabitethernet0/0.10", "encapsulation dot1Q 10", "ip address 192.168.10.1 255.255.255.0", "exit"], done: (n) => sub(n, "10")?.ip === "192.168.10.1" && sub(n, "10")?.vlan === 10 },
+  { id: "r1-sub20", title: "R1: subinterface untuk VLAN 20", detail: "Hal yang sama untuk VLAN 20, dengan gateway 192.168.20.1.", device: "R1", commands: ["interface gigabitethernet0/0.20", "encapsulation dot1Q 20", "ip address 192.168.20.1 255.255.255.0", "end"], done: (n) => sub(n, "20")?.ip === "192.168.20.1" && sub(n, "20")?.vlan === 20 },
 ];
 
-// ---- 3. layer 3 switch -------------------------------------------------------------
+// ---- 4. layer 3 switch, two access switches --------------------------------------------
 
 function buildL3(): Network {
   const net = new Network();
-  net.add(newSwitch("ASW1", "Switch", 1));
-  net.add(newSwitch("DSW1", "Switch", 2, true));
-  net.devices.ASW1.hostname = "ASW1";
-  net.devices.DSW1.hostname = "DSW1";
-  net.add(newPc("PC1", "PC1", 11, "192.168.10.10", "255.255.255.0", "192.168.10.1"));
-  net.add(newPc("PC2", "PC2", 12, "192.168.20.10", "255.255.255.0", "192.168.20.1"));
+  net.add(newSwitch("ASW1", "ASW1", 1));
+  net.add(newSwitch("ASW2", "ASW2", 2));
+  net.add(newSwitch("DSW1", "DSW1", 3, true));
+  net.add(newPc("PC1", "PC1", 11, "192.168.10.11", "255.255.255.0", "192.168.10.1"));
+  net.add(newPc("PC2", "PC2", 12, "192.168.20.12", "255.255.255.0", "192.168.20.1"));
+  net.add(newPc("PC3", "PC3", 13, "192.168.10.13", "255.255.255.0", "192.168.10.1"));
+  net.add(newPc("PC4", "PC4", 14, "192.168.20.14", "255.255.255.0", "192.168.20.1"));
   net.connect("PC1", "FastEthernet0", "ASW1", FA(1));
   net.connect("PC2", "FastEthernet0", "ASW1", FA(2));
-  net.connect("ASW1", GI(1), "DSW1", GI(1));
+  net.connect("ASW1", FA(24), "ASW2", FA(24));
+  net.connect("PC3", "FastEthernet0", "ASW2", FA(1));
+  net.connect("PC4", "FastEthernet0", "ASW2", FA(2));
+  net.connect("ASW2", GI(1), "DSW1", GI(1));
   return net;
 }
 
+const vlanAndPorts = [...vlan1020, ...ports1020];
 const l3Tasks: Task[] = [
-  { id: "asw-vlan", title: "ASW1: buat VLAN 10 dan 20", detail: "Switch akses cukup layer 2.", device: "ASW1", commands: vlanCommands, done: (n) => vlanDone(sw(n, "ASW1")) },
-  { id: "asw-ports", title: "ASW1: pasang port PC ke VLAN", detail: "PC1 di VLAN 10, PC2 di VLAN 20.", device: "ASW1", commands: portCommands, done: (n) => portsDone(sw(n, "ASW1")) },
-  { id: "asw-trunk", title: "ASW1: trunk ke switch layer 3", detail: "Uplink membawa kedua VLAN ke switch yang melakukan routing.", device: "ASW1", commands: trunkCommands(false), done: (n) => trunkDone(sw(n, "ASW1")) },
-  { id: "dsw-vlan", title: "DSW1: buat VLAN 10 dan 20", detail: "SVI hanya aktif kalau VLAN-nya ada di database switch ini.", device: "DSW1", commands: vlanCommands, done: (n) => vlanDone(sw(n, "DSW1")) },
-  {
-    id: "dsw-trunk", title: "DSW1: trunk ke ASW1 (encapsulation dulu)", detail: "Switch layer 3 meminta encapsulation dipilih sebelum mode trunk; coba tanpa baris pertama dan lihat pesan galatnya.", device: "DSW1",
-    commands: ["interface gigabitethernet0/1", "switchport trunk encapsulation dot1q", "switchport mode trunk", "switchport trunk allowed vlan 10,20", "exit"],
-    done: (n) => trunkDone(sw(n, "DSW1")),
-  },
+  { id: "asw1-vlan", title: "ASW1: buat VLAN dan pasang port PC", detail: "Switch akses cukup layer 2: VLAN 10 untuk Fa0/1 dan VLAN 20 untuk Fa0/2.", device: "ASW1", commands: vlanAndPorts, done: (n) => vlansDone(sw(n, "ASW1")) && portsDone(sw(n, "ASW1")) },
+  { id: "asw1-trunk", title: "ASW1: trunk Fa0/24 ke ASW2", detail: "Kedua VLAN harus bisa melewati kabel antar-switch.", device: "ASW1", commands: [...trunk("fastethernet0/24", "10,20").slice(0, -1), "end"], done: (n) => trunkOn(sw(n, "ASW1"), FA(24), [10, 20]) },
+  { id: "asw2-vlan", title: "ASW2: buat VLAN dan pasang port PC", detail: "Konfigurasi yang sama dengan ASW1.", device: "ASW2", commands: vlanAndPorts, done: (n) => vlansDone(sw(n, "ASW2")) && portsDone(sw(n, "ASW2")) },
+  { id: "asw2-trunk", title: "ASW2: trunk ke ASW1 dan ke switch layer 3", detail: "ASW2 memiliki dua trunk: Fa0/24 ke ASW1 dan Gi0/1 ke DSW1 sebagai uplink.", device: "ASW2", commands: [...trunk("fastethernet0/24", "10,20"), ...trunk("gigabitethernet0/1", "10,20").slice(0, -1), "end"], done: (n) => trunkOn(sw(n, "ASW2"), FA(24), [10, 20]) && trunkOn(sw(n, "ASW2"), GI(1), [10, 20]) },
+  { id: "dsw-vlan", title: "DSW1: buat VLAN 10 dan 20", detail: "SVI hanya aktif kalau VLAN-nya ada di database switch ini.", device: "DSW1", commands: vlan1020, done: (n) => vlansDone(sw(n, "DSW1")) },
+  { id: "dsw-trunk", title: "DSW1: trunk ke ASW2 (encapsulation dulu)", detail: "Switch layer 3 meminta encapsulation dipilih sebelum mode trunk; coba tanpa baris pertama dan lihat pesan galatnya.", device: "DSW1", commands: trunk("gigabitethernet0/1", "10,20", true), done: (n) => trunkOn(sw(n, "DSW1"), GI(1), [10, 20]) },
   { id: "dsw-routing", title: "DSW1: aktifkan ip routing", detail: "Tanpa perintah ini switch layer 3 hanya berperan sebagai switch biasa.", device: "DSW1", commands: ["ip routing"], done: (n) => sw(n, "DSW1").ipRouting },
-  {
-    id: "dsw-svi", title: "DSW1: buat SVI untuk VLAN 10 dan 20", detail: "Interface VLAN adalah gateway tiap VLAN, di dalam switch itu sendiri.", device: "DSW1",
-    commands: ["interface vlan 10", "ip address 192.168.10.1 255.255.255.0", "no shutdown", "exit", "interface vlan 20", "ip address 192.168.20.1 255.255.255.0", "no shutdown", "end"],
-    done: (n) => sw(n, "DSW1").svis[10]?.ip === "192.168.10.1" && sw(n, "DSW1").svis[20]?.ip === "192.168.20.1" && !sw(n, "DSW1").svis[10].shutdown && !sw(n, "DSW1").svis[20].shutdown,
-  },
+  { id: "dsw-svi", title: "DSW1: buat SVI untuk VLAN 10 dan 20", detail: "Interface VLAN adalah gateway tiap VLAN, di dalam switch itu sendiri.", device: "DSW1", commands: ["interface vlan 10", "ip address 192.168.10.1 255.255.255.0", "no shutdown", "exit", "interface vlan 20", "ip address 192.168.20.1 255.255.255.0", "no shutdown", "end"], done: (n) => sw(n, "DSW1").svis[10]?.ip === "192.168.10.1" && sw(n, "DSW1").svis[20]?.ip === "192.168.20.1" && !sw(n, "DSW1").svis[10].shutdown && !sw(n, "DSW1").svis[20].shutdown },
 ];
 
 export const SCENARIOS: Record<ScenarioId, Scenario> = {
@@ -169,13 +198,30 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
   },
   router: {
     id: "router",
-    title: "Trunk ke router: router-on-a-stick (layer 3)",
-    summary: "Satu kabel trunk ke router, satu subinterface per VLAN. Router membuka tag, memutuskan rute, lalu memasang tag VLAN tujuan.",
+    title: "Inter-VLAN routing: satu kabel router per VLAN",
+    summary: "Dua switch dengan dua VLAN, dan satu router yang punya satu antarmuka untuk tiap VLAN. Router menghubungkan dua subnet: 192.168.5.0/24 (VLAN 1) dan 192.168.6.0/24 (VLAN 2).",
     build: buildRouter,
+    layout: { PC1: STACKED.PC1, SW1: STACKED.SW1, PC2: STACKED.PC2, PC3: STACKED.PC3, SW2: STACKED.SW2, PC4: STACKED.PC4, R1: STACKED.CORE },
+    width: 790,
+    height: 625,
+    tasks: routerTasks,
+    tryPings: [
+      { label: "PC1 → PC4 (VLAN 1 ke VLAN 2, lewat router)", from: "PC1", to: "192.168.6.14" },
+      { label: "PC2 → PC3 (VLAN 2 ke VLAN 1)", from: "PC2", to: "192.168.5.13" },
+      { label: "PC1 → PC3 (VLAN 1, sama VLAN)", from: "PC1", to: "192.168.5.13" },
+      { label: "R1 → PC4", from: "R1", to: "192.168.6.14" },
+    ],
+    start: "SW1",
+  },
+  stick: {
+    id: "stick",
+    title: "Trunk ke router: router-on-a-stick",
+    summary: "Satu kabel trunk ke router, satu subinterface per VLAN. Router membuka tag, memutuskan rute, lalu memasang tag VLAN tujuan.",
+    build: buildStick,
     layout: { PC1: { x: 90, y: 85 }, PC2: { x: 90, y: 305 }, SW1: { x: 310, y: 195 }, R1: { x: 620, y: 195 } },
     width: 790,
     height: 400,
-    tasks: routerTasks,
+    tasks: stickTasks,
     tryPings: [
       { label: "PC1 → PC2 (antar VLAN lewat router)", from: "PC1", to: "192.168.20.10" },
       { label: "PC1 → gateway 192.168.10.1", from: "PC1", to: "192.168.10.1" },
@@ -186,16 +232,17 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
   l3switch: {
     id: "l3switch",
     title: "Inter-VLAN routing dengan switch layer 3 (SVI)",
-    summary: "Routing dilakukan di dalam switch layer 3 lewat interface VLAN (SVI). Trunk hanya membawa frame ke atas dan ke bawah; tidak ada router terpisah.",
+    summary: "Dua switch akses dan satu switch layer 3 di bawahnya. Routing dilakukan di dalam switch layer 3 lewat interface VLAN (SVI); tidak ada router terpisah.",
     build: buildL3,
-    layout: { PC1: { x: 90, y: 85 }, PC2: { x: 90, y: 305 }, ASW1: { x: 310, y: 195 }, DSW1: { x: 620, y: 195 } },
+    layout: { PC1: STACKED.PC1, ASW1: STACKED.SW1, PC2: STACKED.PC2, PC3: STACKED.PC3, ASW2: STACKED.SW2, PC4: STACKED.PC4, DSW1: STACKED.CORE },
     width: 790,
-    height: 400,
+    height: 625,
     tasks: l3Tasks,
     tryPings: [
-      { label: "PC1 → PC2 (antar VLAN lewat SVI)", from: "PC1", to: "192.168.20.10" },
+      { label: "PC1 → PC4 (VLAN 10 ke VLAN 20, lewat SVI)", from: "PC1", to: "192.168.20.14" },
+      { label: "PC2 → PC3 (VLAN 20 ke VLAN 10)", from: "PC2", to: "192.168.10.13" },
       { label: "PC2 → gateway 192.168.20.1", from: "PC2", to: "192.168.20.1" },
-      { label: "DSW1 → PC1", from: "DSW1", to: "192.168.10.10" },
+      { label: "DSW1 → PC1", from: "DSW1", to: "192.168.10.11" },
     ],
     start: "ASW1",
   },
