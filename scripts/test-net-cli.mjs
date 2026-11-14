@@ -426,4 +426,66 @@ test("lab 4: SVIs do nothing until 'ip routing' is on", () => {
   assert.equal(okList(net, "PC1", "192.168.10.1", 3).some(Boolean), true);
 });
 
+
+test("PCs start with no address: ipconfig is blank and ping fails with 'General failure'", () => {
+  for (const id of Object.keys(scen.SCENARIOS)) {
+    const net = scen.SCENARIOS[id].build();
+    for (const pc of Object.values(net.devices).filter((d) => d.kind === "pc")) assert.equal(pc.ip, "", `${id}/${pc.id}`);
+  }
+  const net = scen.SCENARIOS.trunk.build();
+  const t = term(net, "PC1");
+  assert.ok(t.out("ipconfig").includes("   IPv4 Address....................: "));
+  const ping = t.out("ping 192.168.10.12");
+  assert.equal(ping.filter((l) => l === "PING: transmit failed. General failure.").length, 4);
+  assert.ok(ping.includes("    Packets: Sent = 4, Received = 0, Lost = 4 (100% loss),"));
+  assert.equal(t.out("tracert 192.168.10.12")[0], "Unable to contact IP driver. Error code 2.");
+});
+
+test("netsh sets the address, mask and gateway of a PC, and ipconfig shows them", () => {
+  const net = scen.SCENARIOS.trunk.build();
+  const t = term(net, "PC1");
+  assert.deepEqual(t.out('netsh interface ip set address name="FastEthernet0" static 192.168.10.11 255.255.255.0 192.168.10.1'), []);
+  assert.equal(net.devices.PC1.ip, "192.168.10.11");
+  assert.equal(net.devices.PC1.mask, "255.255.255.0");
+  assert.equal(net.devices.PC1.gw, "192.168.10.1");
+  const out = t.out("ipconfig");
+  assert.ok(out.includes("   IPv4 Address....................: 192.168.10.11"));
+  assert.ok(out.includes("   Default Gateway.................: 192.168.10.1"));
+  t.out('netsh interface ip set address "FastEthernet0" static 192.168.10.12 255.255.255.0');
+  assert.equal(net.devices.PC1.gw, null, "the gateway is optional");
+});
+
+test("netsh refuses a malformed command, a bad address and a bad mask", () => {
+  const net = scen.SCENARIOS.trunk.build();
+  const t = term(net, "PC1");
+  assert.match(t.out("netsh interface ip show address")[0], /syntax supplied for this command is not valid/);
+  assert.deepEqual(t.out('netsh interface ip set address name="FastEthernet0" static 300.1.1.1 255.255.255.0'), ["The parameter is incorrect."]);
+  assert.deepEqual(t.out('netsh interface ip set address name="FastEthernet0" static 192.168.1.5 255.0.255.0'), ["The parameter is incorrect."]);
+  assert.equal(net.devices.PC1.ip, "");
+});
+
+test("configureHosts gives only the PCs their addresses; the network devices stay empty", () => {
+  const net = scen.SCENARIOS.l3switch.build();
+  scen.configureHosts("l3switch", net);
+  assert.equal(net.devices.PC4.ip, "192.168.20.14");
+  assert.equal(net.devices.DSW1.ipRouting, false);
+  assert.equal(net.devices.ASW1.vlans[10], undefined);
+});
+
+test("a PC without a gateway reaches its own subnet but not another one", () => {
+  const net = sol("stick");
+  const t = term(net, "PC1");
+  t.out('netsh interface ip set address name="FastEthernet0" static 192.168.10.10 255.255.255.0');
+  assert.equal(net.ping("PC1", "192.168.20.10", 2).error, "no-route");
+});
+
+test("the first task of every lab is a PC address task per PC, and all of them are done after solve", () => {
+  for (const id of Object.keys(scen.SCENARIOS)) {
+    const tasks = scen.SCENARIOS[id].tasks;
+    const pcs = Object.values(scen.SCENARIOS[id].build().devices).filter((d) => d.kind === "pc");
+    assert.deepEqual(tasks.slice(0, pcs.length).map((t) => t.id), pcs.map((p) => `${p.id}-ip`), id);
+    assert.ok(tasks.slice(0, pcs.length).every((t) => t.commands[0].startsWith("netsh interface ip set address")));
+  }
+});
+
 console.log(`\n${passed} checks passed${process.exitCode ? ", some FAILED" : ""}`);

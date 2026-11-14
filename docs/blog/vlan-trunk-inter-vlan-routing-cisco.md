@@ -152,7 +152,7 @@ Satu kabel per VLAN hanya masuk akal untuk dua atau tiga VLAN. Router-on-a-stick
 
 ## Coba sendiri
 
-Simulator di bawah berisi empat lab, dipilih lewat tab di atasnya. Perangkat dikonfigurasi lewat terminal IOS: klik perangkatnya di topologi atau tab terminal, lalu ketik. Untuk mengirim paket, pakai kotak **Kirim paket** di bawah topologi: pilih asal dan tujuan, lalu tekan "Kirim ping". Kalau tidak mau mengetik, tombol "Isi otomatis (diketik)" di daftar tugas mengetikkan seluruh konfigurasi untuk kamu, dan "Demo lengkap" menambahkan dua ping setelahnya. `?` dan Tab bekerja seperti di IOS, begitu juga singkatan seperti `sh vl br`.
+Simulator di bawah berisi empat lab, dipilih lewat tab di atasnya. Perangkat dikonfigurasi lewat terminal IOS: klik perangkatnya di topologi atau tab terminal, lalu ketik. PC juga dimulai tanpa alamat: tugas pertama di setiap lab mengatur IP, subnet mask, dan gateway tiap PC dengan `netsh interface ip set address name="FastEthernet0" static <ip> <mask> <gateway>`, seperti di Command Prompt Windows. Untuk mengirim paket, pakai kotak **Kirim paket** di bawah topologi: pilih asal dan tujuan, lalu tekan "Kirim ping". Kalau tidak mau mengetik, tombol "Isi otomatis (diketik)" di daftar tugas mengetikkan seluruh konfigurasi untuk kamu, dan "Demo lengkap" menambahkan dua ping setelahnya. `?` dan Tab bekerja seperti di IOS, begitu juga singkatan seperti `sh vl br`.
 
 /labs/vlan
 
