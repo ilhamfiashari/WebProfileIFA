@@ -3,6 +3,7 @@ import React, { type ReactNode } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { slugify as transliterate } from "transliteration";
+import { LabEmbed } from "./LabEmbed";
 
 function safeHref(href: string | undefined): string | null {
   if (!href) return null;
@@ -22,6 +23,14 @@ function youtubeEmbedId(href: string): string | null {
   const match = href.match(YOUTUBE_URL_RE);
   if (!match) return null;
   return match[3] || match[4] || null;
+}
+
+/** Only our own lab pages (/labs/<name>) may be embedded; anything else stays a plain link. */
+const LAB_PATH_RE = /^\/labs\/[a-z0-9-]+\/?$/;
+
+function onlyText(children: ReactNode): string | null {
+  const items = React.Children.toArray(children);
+  return items.length === 1 && typeof items[0] === "string" ? items[0].trim() : null;
 }
 
 function isBareLinkParagraph(children: ReactNode): string | null {
@@ -53,6 +62,11 @@ function CustomLink({ href, children, ...props }: React.ComponentPropsWithoutRef
 
 function CustomParagraph({ children, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
   const bareLink = isBareLinkParagraph(children);
+  // A relative path is not an autolink in GFM, so it arrives as plain text.
+  const labPath = bareLink ?? onlyText(children);
+  if (labPath && LAB_PATH_RE.test(labPath)) {
+    return <LabEmbed href={labPath.replace(/\/$/, "")} />;
+  }
   const videoId = bareLink ? youtubeEmbedId(bareLink) : null;
   if (videoId) {
     return (
