@@ -1,5 +1,6 @@
 import { type CliSession, execute, newSession } from "./net-cli";
-import { type DeviceId, Network, type Router, newPc, newRouter, newSwitch } from "./net-sim";
+import { type HostPlan, addHosts, hostTasks } from "./net-scenarios";
+import { type DeviceId, Network, type Router, newRouter, newSwitch } from "./net-sim";
 import { reconverge } from "./route-sim";
 
 /**
@@ -43,6 +44,15 @@ const MASK30 = "255.255.255.252";
 
 const rt = (net: Network, id: DeviceId) => net.devices[id] as Router;
 
+const HOSTS: HostPlan[] = [
+  { id: "PC1", seed: 11, ip: "172.16.1.11", gw: "172.16.1.1" },
+  { id: "PC2", seed: 12, ip: "172.16.1.12", gw: "172.16.1.1" },
+  { id: "PC3", seed: 13, ip: "172.16.2.11", gw: "172.16.2.1" },
+  { id: "PC4", seed: 14, ip: "172.16.2.12", gw: "172.16.2.1" },
+  { id: "PC5", seed: 15, ip: "172.16.3.11", gw: "172.16.3.1" },
+  { id: "PC6", seed: 16, ip: "172.16.3.12", gw: "172.16.3.1" },
+];
+
 function setIface(r: Router, name: string, ip: string, mask: string) {
   r.ifaces[name].ip = ip;
   r.ifaces[name].mask = mask;
@@ -58,14 +68,8 @@ function buildTopology(): Network {
   net.add(newSwitch("SW1", "SW1", 1));
   net.add(newSwitch("SW2", "SW2", 2));
   net.add(newSwitch("SW3", "SW3", 3));
-  const lans: [string, string, string, string, number][] = [
-    ["SW1", "PC1", "PC2", "172.16.1", 11],
-    ["SW2", "PC3", "PC4", "172.16.2", 13],
-    ["SW3", "PC5", "PC6", "172.16.3", 15],
-  ];
-  for (const [sw, a, b, prefix, seed] of lans) {
-    net.add(newPc(a, a, seed, `${prefix}.11`, MASK24, `${prefix}.1`));
-    net.add(newPc(b, b, seed + 1, `${prefix}.12`, MASK24, `${prefix}.1`));
+  addHosts(net, HOSTS);
+  for (const [sw, a, b] of [["SW1", "PC1", "PC2"], ["SW2", "PC3", "PC4"], ["SW3", "PC5", "PC6"]]) {
     net.connect(a, "FastEthernet0", sw, FA(1));
     net.connect(b, "FastEthernet0", sw, FA(2));
   }
@@ -205,7 +209,7 @@ export const ROUTING: Record<RoutingId, RoutingScenario> = {
     layout: LAYOUT,
     width: 900,
     height: 700,
-    tasks: staticTasks,
+    tasks: [...hostTasks(HOSTS), ...staticTasks],
     tryPings: pings,
     start: "R1",
   },
@@ -217,7 +221,7 @@ export const ROUTING: Record<RoutingId, RoutingScenario> = {
     layout: LAYOUT,
     width: 900,
     height: 700,
-    tasks: ripTasks,
+    tasks: [...hostTasks(HOSTS), ...ripTasks],
     tryPings: pings,
     start: "R1",
   },
@@ -229,7 +233,7 @@ export const ROUTING: Record<RoutingId, RoutingScenario> = {
     layout: LAYOUT,
     width: 900,
     height: 700,
-    tasks: ospfTasks,
+    tasks: [...hostTasks(HOSTS), ...ospfTasks],
     tryPings: pings,
     start: "R1",
   },
@@ -241,7 +245,7 @@ export const ROUTING: Record<RoutingId, RoutingScenario> = {
     layout: LAYOUT,
     width: 900,
     height: 700,
-    tasks: bgpTasks,
+    tasks: [...hostTasks(HOSTS), ...bgpTasks],
     tryPings: pings,
     start: "R1",
   },
@@ -263,5 +267,13 @@ export function solveRouting(id: RoutingId, net: Network, includeOptional = true
     if (task.optional && !includeOptional) continue;
     const session = (sessions[task.device] ??= newSession(task.device));
     runCommands(net, session, task.commands);
+  }
+}
+
+/** Give the PCs of a lab their addresses (the host tasks only). */
+export function configureHosts(id: RoutingId, net: Network): void {
+  for (const task of ROUTING[id].tasks) {
+    if (!task.id.endsWith("-ip")) continue;
+    runCommands(net, newSession(task.device), task.commands);
   }
 }

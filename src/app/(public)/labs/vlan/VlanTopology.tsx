@@ -273,7 +273,7 @@ export function VlanTopology({
             </text>
             {device.kind === "pc" && (
               <text y={57} textAnchor="middle" fontSize={11} className="fill-muted-foreground">
-                {device.ip}/{device.mask.split(".").reduce((n, o) => n + Number(o).toString(2).replace(/0/g, "").length, 0)}
+                {device.ip ? `${device.ip}/${device.mask.split(".").reduce((n, o) => n + Number(o).toString(2).replace(/0/g, "").length, 0)}` : "IP belum diatur"}
               </text>
             )}
             {device.kind === "switch" && variant === "vlan" && (

@@ -9,7 +9,7 @@ LAN1 172.16.1.0/24 (R1)      LAN2 172.16.2.0/24 (R2)      LAN3 172.16.3.0/24 (R3
 R1-R2 10.0.12.0/30           R2-R3 10.0.23.0/30           R1-R3 10.0.13.0/30
 ```
 
-Antarmuka dan alamat IP sudah terpasang di semua router, jadi tugas kita hanya routing-nya. Segitiganya disengaja: setiap pasangan LAN punya dua jalur, satu langsung dan satu memutar lewat router ketiga. Kalau kabel R1–R3 dicabut, kita bisa melihat siapa yang berhasil mencari jalan lain dan siapa yang tidak.
+Antarmuka dan alamat IP sudah terpasang di semua router, jadi tugas kita hanya routing-nya. Keenam PC mulai tanpa alamat, dan tugas pertama di setiap tab mengatur IP, mask, dan gateway-nya lewat `netsh interface ip set address`. Segitiganya disengaja: setiap pasangan LAN punya dua jalur, satu langsung dan satu memutar lewat router ketiga. Kalau kabel R1–R3 dicabut, kita bisa melihat siapa yang berhasil mencari jalan lain dan siapa yang tidak.
 
 Alamat LAN memakai 172.16.x.0/24 dan kabel antar-router memakai 10.0.x.x/30. Pemilihan ini bukan kebetulan, dan alasannya muncul di bagian RIP.
 

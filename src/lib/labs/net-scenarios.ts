@@ -1,5 +1,5 @@
 import { type CliSession, execute, newSession } from "./net-cli";
-import { type DeviceId, Network, type Router, type Switch, newPc, newRouter, newSwitch } from "./net-sim";
+import { type DeviceId, Network, type Pc, type Router, type Switch, newPc, newRouter, newSwitch } from "./net-sim";
 
 /**
  * The four labs: a pair of switches joined by a trunk; a router with one
@@ -38,6 +38,50 @@ export type Scenario = {
 };
 
 const FA = (n: number) => `FastEthernet0/${n}`;
+
+/** A PC and the address it should end up with. PCs start with no address at all. */
+export type HostPlan = { id: DeviceId; seed: number; ip: string; gw: string };
+const HOST_MASK = "255.255.255.0";
+export const setAddressCommand = (h: HostPlan) => `netsh interface ip set address name="FastEthernet0" static ${h.ip} ${HOST_MASK} ${h.gw}`;
+export const hostTasks = (hosts: HostPlan[]): Task[] =>
+  hosts.map((h) => ({
+    id: `${h.id}-ip`,
+    title: `${h.id}: atur IP ${h.ip}/24, gateway ${h.gw}`,
+    detail: "Alamat IP dan subnet mask menentukan apakah sebuah tujuan satu jaringan dengan PC. Kalau bukan, PC mengirim paketnya ke gateway, yaitu alamat router (atau SVI) di jaringan PC itu.",
+    device: h.id,
+    commands: [setAddressCommand(h)],
+    done: (net: Network) => {
+      const pc = net.devices[h.id] as Pc;
+      return pc.ip === h.ip && pc.mask === HOST_MASK && pc.gw === h.gw;
+    },
+  }));
+export const addHosts = (net: Network, hosts: HostPlan[]) => {
+  for (const h of hosts) net.add(newPc(h.id, h.id, h.seed, "", "", null));
+};
+
+const TRUNK_HOSTS: HostPlan[] = [
+  { id: "PC1", seed: 11, ip: "192.168.10.11", gw: "192.168.10.1" },
+  { id: "PC2", seed: 12, ip: "192.168.20.11", gw: "192.168.20.1" },
+  { id: "PC3", seed: 13, ip: "192.168.10.12", gw: "192.168.10.1" },
+  { id: "PC4", seed: 14, ip: "192.168.20.12", gw: "192.168.20.1" },
+];
+const ROUTER_HOSTS: HostPlan[] = [
+  { id: "PC1", seed: 11, ip: "192.168.5.11", gw: "192.168.5.1" },
+  { id: "PC2", seed: 12, ip: "192.168.6.12", gw: "192.168.6.1" },
+  { id: "PC3", seed: 13, ip: "192.168.5.13", gw: "192.168.5.1" },
+  { id: "PC4", seed: 14, ip: "192.168.6.14", gw: "192.168.6.1" },
+];
+const STICK_HOSTS: HostPlan[] = [
+  { id: "PC1", seed: 11, ip: "192.168.10.10", gw: "192.168.10.1" },
+  { id: "PC2", seed: 12, ip: "192.168.20.10", gw: "192.168.20.1" },
+];
+const L3_HOSTS: HostPlan[] = [
+  { id: "PC1", seed: 11, ip: "192.168.10.11", gw: "192.168.10.1" },
+  { id: "PC2", seed: 12, ip: "192.168.20.12", gw: "192.168.20.1" },
+  { id: "PC3", seed: 13, ip: "192.168.10.13", gw: "192.168.10.1" },
+  { id: "PC4", seed: 14, ip: "192.168.20.14", gw: "192.168.20.1" },
+];
+
 const GI = (n: number) => `GigabitEthernet0/${n}`;
 
 const sw = (net: Network, id: DeviceId) => net.devices[id] as Switch;
@@ -72,10 +116,7 @@ function buildTrunk(): Network {
   const net = new Network();
   net.add(newSwitch("SW1", "SW1", 1));
   net.add(newSwitch("SW2", "SW2", 2));
-  net.add(newPc("PC1", "PC1", 11, "192.168.10.11", "255.255.255.0", "192.168.10.1"));
-  net.add(newPc("PC2", "PC2", 12, "192.168.20.11", "255.255.255.0", "192.168.20.1"));
-  net.add(newPc("PC3", "PC3", 13, "192.168.10.12", "255.255.255.0", "192.168.10.1"));
-  net.add(newPc("PC4", "PC4", 14, "192.168.20.12", "255.255.255.0", "192.168.20.1"));
+  addHosts(net, TRUNK_HOSTS);
   net.connect("PC1", "FastEthernet0", "SW1", FA(1));
   net.connect("PC2", "FastEthernet0", "SW1", FA(2));
   net.connect("PC3", "FastEthernet0", "SW2", FA(1));
@@ -84,7 +125,7 @@ function buildTrunk(): Network {
   return net;
 }
 
-const trunkTasks: Task[] = (["SW1", "SW2"] as const).flatMap((id): Task[] => [
+const trunkConfigTasks: Task[] = (["SW1", "SW2"] as const).flatMap((id): Task[] => [
   { id: `${id}-vlan`, title: `${id}: buat VLAN 10 dan 20`, detail: "VLAN harus ada di database setiap switch yang dilewatinya. Nama hanya label untuk manusia.", device: id, commands: vlan1020, done: (n) => vlansDone(sw(n, id)) },
   { id: `${id}-ports`, title: `${id}: pasang port ke VLAN`, detail: "Fa0/1 untuk VLAN 10 dan Fa0/2 untuk VLAN 20, sebagai port access (PC tidak mengerti tag).", device: id, commands: ports1020, done: (n) => portsDone(sw(n, id)) },
   { id: `${id}-trunk`, title: `${id}: jadikan Gi0/1 trunk`, detail: "Trunk membawa beberapa VLAN lewat satu kabel, dengan tag 802.1Q. Batasi hanya VLAN yang perlu.", device: id, commands: [...trunk(GI(1).replace("GigabitEthernet", "gigabitethernet"), "10,20")], done: (n) => trunkOn(sw(n, id), GI(1), [10, 20]) },
@@ -97,10 +138,7 @@ function buildRouter(): Network {
   net.add(newSwitch("SW1", "SW1", 1));
   net.add(newSwitch("SW2", "SW2", 2));
   net.add(newRouter("R1", "Router", 5));
-  net.add(newPc("PC1", "PC1", 11, "192.168.5.11", "255.255.255.0", "192.168.5.1"));
-  net.add(newPc("PC2", "PC2", 12, "192.168.6.12", "255.255.255.0", "192.168.6.1"));
-  net.add(newPc("PC3", "PC3", 13, "192.168.5.13", "255.255.255.0", "192.168.5.1"));
-  net.add(newPc("PC4", "PC4", 14, "192.168.6.14", "255.255.255.0", "192.168.6.1"));
+  addHosts(net, ROUTER_HOSTS);
   net.connect("PC1", "FastEthernet0", "SW1", FA(1));
   net.connect("PC2", "FastEthernet0", "SW1", FA(2));
   net.connect("SW1", FA(24), "SW2", FA(24));
@@ -112,7 +150,7 @@ function buildRouter(): Network {
 }
 
 const vlan2 = ["enable", "configure terminal", "vlan 2", "name ENGINEERING", "exit"];
-const routerTasks: Task[] = [
+const routerConfigTasks: Task[] = [
   { id: "sw1-vlan", title: "SW1: buat VLAN 2", detail: "VLAN 1 sudah ada secara bawaan; hanya VLAN 2 yang perlu dibuat.", device: "SW1", commands: vlan2, done: (n) => sw(n, "SW1").vlans[2] === "ENGINEERING" },
   { id: "sw1-ports", title: "SW1: pasang Fa0/2 ke VLAN 2", detail: "Fa0/1 tetap di VLAN 1. PC di Fa0/2 berpindah ke VLAN 2 dan subnet 192.168.6.0/24.", device: "SW1", commands: ["interface fastethernet0/2", "switchport mode access", "switchport access vlan 2", "exit"], done: (n) => accessIs(sw(n, "SW1"), FA(2), 2) },
   { id: "sw1-trunk", title: "SW1: trunk Fa0/24 ke SW2", detail: "Kabel antar-switch membawa VLAN 1 (native, tanpa tag) dan VLAN 2 (bertag).", device: "SW1", commands: trunk("fastethernet0/24", "1,2"), done: (n) => trunkOn(sw(n, "SW1"), FA(24), [1, 2]) },
@@ -129,8 +167,7 @@ function buildStick(): Network {
   const net = new Network();
   net.add(newSwitch("SW1", "SW1", 1));
   net.add(newRouter("R1", "Router", 5));
-  net.add(newPc("PC1", "PC1", 11, "192.168.10.10", "255.255.255.0", "192.168.10.1"));
-  net.add(newPc("PC2", "PC2", 12, "192.168.20.10", "255.255.255.0", "192.168.20.1"));
+  addHosts(net, STICK_HOSTS);
   net.connect("PC1", "FastEthernet0", "SW1", FA(1));
   net.connect("PC2", "FastEthernet0", "SW1", FA(2));
   net.connect("SW1", GI(1), "R1", GI(0));
@@ -138,7 +175,7 @@ function buildStick(): Network {
 }
 
 const sub = (n: Network, key: string) => rt(n, "R1").ifaces[GI(0)].subs[key];
-const stickTasks: Task[] = [
+const stickConfigTasks: Task[] = [
   { id: "sw-vlan", title: "SW1: buat VLAN 10 dan 20", detail: "VLAN didefinisikan dulu di switch.", device: "SW1", commands: vlan1020, done: (n) => vlansDone(sw(n, "SW1")) },
   { id: "sw-ports", title: "SW1: pasang port PC ke VLAN", detail: "PC1 di VLAN 10, PC2 di VLAN 20.", device: "SW1", commands: ports1020, done: (n) => portsDone(sw(n, "SW1")) },
   { id: "sw-trunk", title: "SW1: trunk ke router (Gi0/1)", detail: "Kabel ke router harus trunk, karena router perlu melihat frame dari kedua VLAN.", device: "SW1", commands: [...trunk("gigabitethernet0/1", "10,20").slice(0, -1), "end"], done: (n) => trunkOn(sw(n, "SW1"), GI(1), [10, 20]) },
@@ -154,10 +191,7 @@ function buildL3(): Network {
   net.add(newSwitch("ASW1", "ASW1", 1));
   net.add(newSwitch("ASW2", "ASW2", 2));
   net.add(newSwitch("DSW1", "DSW1", 3, true));
-  net.add(newPc("PC1", "PC1", 11, "192.168.10.11", "255.255.255.0", "192.168.10.1"));
-  net.add(newPc("PC2", "PC2", 12, "192.168.20.12", "255.255.255.0", "192.168.20.1"));
-  net.add(newPc("PC3", "PC3", 13, "192.168.10.13", "255.255.255.0", "192.168.10.1"));
-  net.add(newPc("PC4", "PC4", 14, "192.168.20.14", "255.255.255.0", "192.168.20.1"));
+  addHosts(net, L3_HOSTS);
   net.connect("PC1", "FastEthernet0", "ASW1", FA(1));
   net.connect("PC2", "FastEthernet0", "ASW1", FA(2));
   net.connect("ASW1", FA(24), "ASW2", FA(24));
@@ -168,7 +202,7 @@ function buildL3(): Network {
 }
 
 const vlanAndPorts = [...vlan1020, ...ports1020];
-const l3Tasks: Task[] = [
+const l3ConfigTasks: Task[] = [
   { id: "asw1-vlan", title: "ASW1: buat VLAN dan pasang port PC", detail: "Switch akses cukup layer 2: VLAN 10 untuk Fa0/1 dan VLAN 20 untuk Fa0/2.", device: "ASW1", commands: vlanAndPorts, done: (n) => vlansDone(sw(n, "ASW1")) && portsDone(sw(n, "ASW1")) },
   { id: "asw1-trunk", title: "ASW1: trunk Fa0/24 ke ASW2", detail: "Kedua VLAN harus bisa melewati kabel antar-switch.", device: "ASW1", commands: [...trunk("fastethernet0/24", "10,20").slice(0, -1), "end"], done: (n) => trunkOn(sw(n, "ASW1"), FA(24), [10, 20]) },
   { id: "asw2-vlan", title: "ASW2: buat VLAN dan pasang port PC", detail: "Konfigurasi yang sama dengan ASW1.", device: "ASW2", commands: vlanAndPorts, done: (n) => vlansDone(sw(n, "ASW2")) && portsDone(sw(n, "ASW2")) },
@@ -178,6 +212,13 @@ const l3Tasks: Task[] = [
   { id: "dsw-routing", title: "DSW1: aktifkan ip routing", detail: "Tanpa perintah ini switch layer 3 hanya berperan sebagai switch biasa.", device: "DSW1", commands: ["ip routing"], done: (n) => sw(n, "DSW1").ipRouting },
   { id: "dsw-svi", title: "DSW1: buat SVI untuk VLAN 10 dan 20", detail: "Interface VLAN adalah gateway tiap VLAN, di dalam switch itu sendiri.", device: "DSW1", commands: ["interface vlan 10", "ip address 192.168.10.1 255.255.255.0", "no shutdown", "exit", "interface vlan 20", "ip address 192.168.20.1 255.255.255.0", "no shutdown", "end"], done: (n) => sw(n, "DSW1").svis[10]?.ip === "192.168.10.1" && sw(n, "DSW1").svis[20]?.ip === "192.168.20.1" && !sw(n, "DSW1").svis[10].shutdown && !sw(n, "DSW1").svis[20].shutdown },
 ];
+
+
+// every lab begins with PCs that have no address: setting them up is the first task
+const trunkTasks: Task[] = [...hostTasks(TRUNK_HOSTS), ...trunkConfigTasks];
+const routerTasks: Task[] = [...hostTasks(ROUTER_HOSTS), ...routerConfigTasks];
+const stickTasks: Task[] = [...hostTasks(STICK_HOSTS), ...stickConfigTasks];
+const l3Tasks: Task[] = [...hostTasks(L3_HOSTS), ...l3ConfigTasks];
 
 export const SCENARIOS: Record<ScenarioId, Scenario> = {
   trunk: {
@@ -265,5 +306,13 @@ export function solve(id: ScenarioId, net: Network): void {
   for (const task of SCENARIOS[id].tasks) {
     const session = (sessions[task.device] ??= newSession(task.device));
     runCommands(net, session, task.commands);
+  }
+}
+
+/** Give the PCs of a lab their addresses (the host tasks only), leaving the switches and routers empty. */
+export function configureHosts(id: ScenarioId, net: Network): void {
+  for (const task of SCENARIOS[id].tasks) {
+    if (!task.id.endsWith("-ip")) continue;
+    runCommands(net, newSession(task.device), task.commands);
   }
 }

@@ -1188,7 +1188,7 @@ export function execute(net: Network, session: CliSession, input: string): CliRe
 /** "?": what could come next at this point. */
 export function help(net: Network, session: CliSession, input: string): string[] {
   const dev = net.devices[session.dev];
-  if (dev.kind === "pc") return ["Perintah: ipconfig, ipconfig /all, ping <ip>, tracert <ip>, arp -a"];
+  if (dev.kind === "pc") return ["Perintah: ipconfig, netsh interface ip set address, ping <ip>, tracert <ip>, arp -a"];
   const defs = [...defsFor(dev, session.mode), ...(CONFIGS.includes(session.mode) ? defsFor(dev, "config") : [])];
   const tokens = input.trim() === "" ? [] : input.trim().split(/\s+/);
   const endsWithSpace = /\s$/.test(input) || input.trim() === "";
@@ -1251,6 +1251,18 @@ function executePc(net: Network, pc: Pc, input: string): CliResult {
     lines.push("   Connection-specific DNS Suffix..: ", `   IPv4 Address....................: ${pc.ip}`, `   Subnet Mask.....................: ${pc.mask}`, `   Default Gateway.................: ${pc.gw ?? ""}`);
     return { lines };
   }
+  if (lower === "netsh") {
+    const m = rest.join(" ").match(/^interface\s+ip\s+set\s+address\s+(?:name=)?"?[^"\s]+"?\s+(?:source=)?static\s+(?:addr=)?(\S+)\s+(?:mask=)?(\S+)(?:\s+(?:gateway=)?(\S+))?$/i);
+    if (!m) return { lines: ["The syntax supplied for this command is not valid. Check help for the correct syntax.", "", "Usage: netsh interface ip set address name=\"FastEthernet0\" static <ip> <mask> [gateway]"] };
+    const [, ip, mask, gw] = m;
+    if (!validIp(ip) || !validMask(mask) || (gw !== undefined && !validIp(gw))) return { lines: ["The parameter is incorrect."] };
+    pc.ip = ip;
+    pc.mask = mask;
+    pc.gw = gw ?? null;
+    pc.arp = {};
+    pc.pending = [];
+    return { lines: [] };
+  }
   if (lower === "arp" && rest[0] === "-a") {
     const entries = Object.entries(pc.arp);
     if (entries.length === 0) return { lines: ["No ARP Entries Found"] };
@@ -1259,6 +1271,7 @@ function executePc(net: Network, pc: Pc, input: string): CliResult {
   if (lower === "tracert") {
     const target = rest[0];
     if (!target || !validIp(target)) return { lines: ["Unable to resolve target system name " + (target ?? "") + "."] };
+    if (!pc.ip) return { lines: ["Unable to contact IP driver. Error code 2."] };
     const trace = tracePath(net, pc.id, target);
     const lines = ["", `Tracing route to ${target} over a maximum of 30 hops:`, ""];
     trace.hops.forEach((h, i) => lines.push(`  ${String(i + 1).padStart(2)}   ${String(i === 0 ? 0 : 1).padStart(2)} ms    ${"0".padStart(2)} ms    ${"0".padStart(2)} ms   ${h.ip}`));
@@ -1269,8 +1282,13 @@ function executePc(net: Network, pc: Pc, input: string): CliResult {
   if (lower === "ping") {
     const target = rest[0];
     if (!target || !validIp(target)) return { lines: ["Ping request could not find host " + (target ?? "") + ". Please check the name and try again."] };
-    const result = net.ping(pc.id, target, 4);
     const header = [`Pinging ${target} with 32 bytes of data:`, ""];
+    if (!pc.ip) {
+      const failed = Array.from({ length: 4 }, () => "PING: transmit failed. General failure.");
+      const footer = ["", ...pcStats(target, 0, 4, [])];
+      return { lines: [...header, ...failed, ...footer], ping: { kind: "pc", iterations: [], stages: failed, headerLines: header, footerLines: footer, dst: target } };
+    }
+    const result = net.ping(pc.id, target, 4);
     if (result.error) {
       const stages = Array.from({ length: 4 }, () => `Reply from ${pc.ip}: Destination host unreachable.`);
       return { lines: [...header, ...stages, "", ...pcStats(target, 0, 4, [])], ping: { kind: "pc", iterations: [], stages, headerLines: header, footerLines: ["", ...pcStats(target, 0, 4, [])], dst: target } };
@@ -1282,7 +1300,7 @@ function executePc(net: Network, pc: Pc, input: string): CliResult {
     const footer = ["", ...pcStats(target, rtts.length, 4, rtts)];
     return { lines: [...header, ...stages, ...footer], ping: { kind: "pc", iterations: result.iterations, stages, headerLines: header, footerLines: footer, dst: target } };
   }
-  if (lower === "help" || lower === "?") return { lines: ["Perintah yang tersedia:", "  ipconfig        tampilkan konfigurasi IP", "  ipconfig /all   tampilkan konfigurasi lengkap", "  ping <ip>       kirim ICMP echo", "  arp -a          tampilkan tabel ARP"] };
+  if (lower === "help" || lower === "?") return { lines: ["Perintah yang tersedia:", "  ipconfig        tampilkan konfigurasi IP", "  ipconfig /all   tampilkan konfigurasi lengkap", "  netsh interface ip set address name=\"FastEthernet0\" static <ip> <mask> [gateway]", "                  atur alamat IP, subnet mask, dan gateway", "  ping <ip>       kirim ICMP echo", "  tracert <ip>    lacak router yang dilewati", "  arp -a          tampilkan tabel ARP"] };
   if (lower === "cls") return { lines: [], clear: true };
   return { lines: ["Invalid Command."] };
 }

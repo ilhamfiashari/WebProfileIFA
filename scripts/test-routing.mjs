@@ -41,7 +41,12 @@ const term = (net, dev) => {
   const session = cli.newSession(dev);
   return { session, run: (line) => cli.execute(net, session, line), out: (line) => cli.execute(net, session, line).lines };
 };
-const fresh = (id) => rs.ROUTING[id].build();
+const fresh = (id) => {
+  const net = rs.ROUTING[id].build();
+  rs.configureHosts(id, net);
+  return net;
+};
+const task = (lab, id) => rs.ROUTING[lab].tasks.find((t) => t.id === id);
 const solved = (id, optional = true) => {
   const net = fresh(id);
   rs.solveRouting(id, net, optional);
@@ -199,7 +204,7 @@ test("RIP: update messages go out in rounds, split horizon keeps routes from goi
   const msgs = [];
   for (const id of ["R1", "R2", "R3"]) {
     const t = term(net, id);
-    for (const c of rs.ROUTING.rip.tasks.find((x) => x.id === id).commands) {
+    for (const c of task("rip", id).commands) {
       const r = t.run(c);
       if (r.proto) msgs.push(...r.proto.messages);
     }
@@ -215,7 +220,7 @@ test("RIP: nothing happens until a neighbour also runs RIP", () => {
   const net = fresh("rip");
   const t = term(net, "R1");
   let sent = 0;
-  for (const c of rs.ROUTING.rip.tasks[0].commands) sent += t.run(c).proto?.messages.length ?? 0;
+  for (const c of task("rip", "R1").commands) sent += t.run(c).proto?.messages.length ?? 0;
   assert.equal(sent, 0);
   assert.equal(find(net, "R1", "172.16.3.0/24").length, 0);
 });
@@ -278,11 +283,11 @@ test("OSPF: adjacencies come up, every LAN is reachable, routes carry AD 110 and
 test("OSPF: Hello, DBD and LSR/LSU messages appear in order when the second router joins", () => {
   const net = fresh("ospf");
   const t1 = term(net, "R1");
-  for (const c of rs.ROUTING.ospf.tasks[0].commands) t1.out(c);
+  for (const c of task("ospf", "R1").commands) t1.out(c);
   const t2 = term(net, "R2");
   const trace = { messages: [], logs: [] };
   const each = [];
-  for (const c of rs.ROUTING.ospf.tasks[1].commands) {
+  for (const c of task("ospf", "R2").commands) {
     const r = t2.run(c);
     if (r.proto) {
       each.push(r.proto);
@@ -401,7 +406,7 @@ test("BGP: TCP, OPEN, KEEPALIVE and UPDATE messages come in that order", () => {
   const trace = { messages: [], logs: [] };
   for (const id of ["R1", "R2"]) {
     const t = term(net, id);
-    for (const c of rs.ROUTING.bgp.tasks.find((x) => x.id === id).commands) {
+    for (const c of task("bgp", id).commands) {
       const r = t.run(c);
       if (r.proto) {
         trace.messages.push(...r.proto.messages);
@@ -478,7 +483,7 @@ test("BGP: a lower AD wins over a worse protocol for the same prefix (static bea
   const net = solved("bgp");
   for (const id of ["R1", "R2", "R3"]) {
     const t = term(net, id);
-    for (const c of rs.ROUTING.ospf.tasks.find((x) => x.id === id).commands) t.out(c);
+    for (const c of task("ospf", id).commands) t.out(c);
   }
   const e = find(net, "R1", "172.16.3.0/24");
   assert.equal(e.length, 1);
@@ -588,6 +593,26 @@ test("the VLAN labs' forwarding is unchanged for routers without a routing table
   const net = fresh("static");
   for (const r of ["R1", "R2", "R3"]) net.devices[r].rib = [];
   assert.equal(oks(net, "PC1", "172.16.1.1", 2).every(Boolean), true);
+});
+
+
+test("the six PCs start blank and the first six tasks of every lab set their addresses", () => {
+  for (const id of Object.keys(rs.ROUTING)) {
+    const net = rs.ROUTING[id].build();
+    const pcs = Object.values(net.devices).filter((d) => d.kind === "pc");
+    assert.equal(pcs.length, 6);
+    assert.ok(pcs.every((p) => p.ip === ""));
+    assert.deepEqual(rs.ROUTING[id].tasks.slice(0, 6).map((t) => t.id), ["PC1-ip", "PC2-ip", "PC3-ip", "PC4-ip", "PC5-ip", "PC6-ip"]);
+    assert.ok(rs.ROUTING[id].tasks.slice(0, 6).every((t) => !t.done(net)));
+    rs.configureHosts(id, net);
+    assert.ok(rs.ROUTING[id].tasks.slice(0, 6).every((t) => t.done(net)));
+  }
+});
+
+test("before the hosts are configured nothing pings, and the routers are untouched", () => {
+  const net = rs.ROUTING.static.build();
+  assert.equal(net.ping("PC1", "172.16.1.12", 1).error, "no-route");
+  assert.equal(net.devices.R1.statics.length, 0);
 });
 
 console.log(`\n${passed} checks passed${process.exitCode ? ", some FAILED" : ""}`);

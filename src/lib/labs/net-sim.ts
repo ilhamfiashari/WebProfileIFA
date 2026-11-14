@@ -396,6 +396,7 @@ export class Network {
 
   /** The host's stack: pick the next hop, resolve it with ARP, then send. */
   private pcSendIp(pc: Pc, ip: IpPdu, depth: number): boolean {
+    if (!pc.ip || !pc.mask) return false;
     const nextHop = sameSubnet(pc.ip, ip.dst, pc.mask) ? ip.dst : pc.gw;
     if (!nextHop) return false;
     const mac = pc.arp[nextHop];

@@ -26,7 +26,9 @@ type Address = { label: string; ip: string };
 function addressBook(net: Network): Address[] {
   const book: Address[] = [];
   for (const d of Object.values(net.devices)) {
-    if (d.kind === "pc") book.push({ label: `${d.hostname} (${d.ip})`, ip: d.ip });
+    if (d.kind === "pc") {
+      if (d.ip) book.push({ label: `${d.hostname} (${d.ip})`, ip: d.ip });
+    }
     else if (d.kind === "router") for (const iface of Object.values(d.ifaces)) if (iface.ip) book.push({ label: `${d.id} ${abbr(iface.name)} (${iface.ip})`, ip: iface.ip });
   }
   return book;
@@ -38,7 +40,7 @@ function makeTerms(net: Network): Record<DeviceId, Term> {
 
 function banner(net: Network, id: DeviceId): TermLine[] {
   const d = net.devices[id];
-  if (d.kind === "pc") return [{ text: "PC Command Line 1.0", kind: "sys" }, { text: "Ketik ipconfig, ping <alamat>, tracert <alamat>, atau arp -a.", kind: "sys" }];
+  if (d.kind === "pc") return [{ text: "PC Command Line 1.0", kind: "sys" }, { text: "Ketik ipconfig, ping <alamat>, tracert <alamat>, atau arp -a. Atur alamat dengan: netsh interface ip set address name=\"FastEthernet0\" static <ip> <mask> <gateway>", kind: "sys" }];
   return [
     { text: `${d.kind === "router" ? "Router 1941" : "Switch 2960"} · tekan Enter untuk mulai`, kind: "sys" },
     { text: "Tab melengkapi, ? menampilkan bantuan, panah atas mengulang perintah.", kind: "sys" },
