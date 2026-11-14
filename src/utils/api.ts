@@ -26,6 +26,17 @@ type ApiPost = {
   viewCount?: number;
   likedByMe?: boolean;
   commentsEnabled?: boolean;
+  references?: PostReference[];
+  related?: RelatedPost[];
+};
+
+export type PostReference = { title: string; authors?: string; year?: string; url?: string };
+export type RelatedPost = {
+  slug: string;
+  title: string;
+  summary: string;
+  image: string | null;
+  publishedAt: string | null;
 };
 
 export type ApiComment = {
@@ -74,6 +85,8 @@ export type Entry = {
     viewCount?: number;
     likedByMe?: boolean;
     commentsEnabled?: boolean;
+    references?: PostReference[];
+    related?: RelatedPost[];
   };
 };
 
@@ -229,6 +242,8 @@ function toPostEntry(post: ApiPost): Entry {
       viewCount: post.viewCount ?? 0,
       likedByMe: post.likedByMe ?? false,
       commentsEnabled: post.commentsEnabled ?? true,
+      references: post.references ?? [],
+      related: post.related ?? [],
     },
   };
 }

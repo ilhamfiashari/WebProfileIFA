@@ -10,6 +10,7 @@ import Alert from "@/components/ui/alert/Alert";
 import Button from "@/components/ui/button/Button";
 import { useLocale, useT } from "@/i18n/client";
 import { intlTag } from "@/i18n/config";
+import { msg } from "@/i18n/translate";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   Check,
@@ -17,6 +18,7 @@ import {
   CalendarDays,
   FileText,
   FolderTree,
+  History,
   Home,
   ImageIcon,
   Save,
@@ -33,7 +35,15 @@ import GoogleSerpPreview from "../../_shared/GoogleSerpPreview";
 import MediaPickerModal from "../../_shared/MediaPickerModal";
 import { RichTextEditor } from "../../_shared/RichTextEditor";
 import { CollapsibleCard } from "./CollapsibleCard";
+import { RelatedPostsCard } from "./RelatedPostsCard";
+import {
+  type PostReference,
+  ReferencesCard,
+  toFormReferences,
+  toPayloadReferences,
+} from "./ReferencesCard";
 import { SeoAnalysisCard } from "./SeoAnalysisCard";
+import { VersionHistoryDrawer } from "./VersionHistoryDrawer";
 import { TITLE_MAX } from "./seo-analysis";
 
 const AUTOSAVE_DELAY_MS = 2000;
@@ -65,6 +75,8 @@ type PostValues = {
   seoTitle: string;
   metaDescription: string;
   commentsEnabled: boolean;
+  references: PostReference[];
+  relatedSlugs: string[];
 };
 
 export type PostFormInitial = {
@@ -82,6 +94,10 @@ export type PostFormInitial = {
   commentsEnabled: boolean;
   /** When the post was last saved, for the editor footer. */
   updatedAt?: string | null;
+  references?: { title: string; authors?: string; year?: string; url?: string }[];
+  /** The chosen related articles, with titles so the editor can name them. */
+  related?: { slug: string; title: string }[];
+  revisionCount?: number;
 };
 
 function slugify(value: string): string {
@@ -108,10 +124,12 @@ function fromInitial(initial?: Partial<PostFormInitial>): PostValues {
     seoTitle: initial?.seoTitle ?? "",
     metaDescription: initial?.metaDescription ?? "",
     commentsEnabled: initial?.commentsEnabled ?? true,
+    references: toFormReferences(initial?.references),
+    relatedSlugs: (initial?.related ?? []).map((item) => item.slug),
   };
 }
 
-function buildPayload(values: PostValues): Record<string, unknown> {
+function buildPayload(values: PostValues, versionLabel?: string): Record<string, unknown> {
   const scheduledAt =
     values.status === "scheduled" && values.scheduledDate
       ? new Date(`${values.scheduledDate}T${values.scheduledTime || "00:00"}:00`).toISOString()
@@ -130,6 +148,9 @@ function buildPayload(values: PostValues): Record<string, unknown> {
     published: values.status === "published",
     scheduledAt,
     commentsEnabled: values.commentsEnabled,
+    references: toPayloadReferences(values.references),
+    relatedSlugs: values.relatedSlugs,
+    versionLabel: versionLabel || undefined,
   };
 }
 
@@ -180,6 +201,8 @@ export function PostForm({
   const [previewWidth, setPreviewWidth] = useState<"desktop" | "mobile">("desktop");
   const [autosaveState, setAutosaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [revisionCount, setRevisionCount] = useState(initial?.revisionCount ?? 0);
   // A new post has nowhere to autosave to yet, so its draft is kept in this browser.
   const [localDraft, setLocalDraft] = useState<PostValues | null>(null);
   const [categoryOptions, setCategoryOptions] = useState<CategoryOption[]>([]);
@@ -258,9 +281,18 @@ export function PostForm({
     if (!slugTouched) set("slug", slugify(title));
   };
 
-  const save = async (status: Status): Promise<boolean> => {
+  // An explicit save is kept as its own entry in the version history; the
+  // autosave is not given a label and folds into the current editing session.
+  const versionLabelFor = (status: Status) =>
+    status === "published"
+      ? msg("Diterbitkan")
+      : status === "scheduled"
+        ? msg("Dijadwalkan")
+        : msg("Draft disimpan");
+
+  const save = async (status: Status, manual = false): Promise<boolean> => {
     setError("");
-    const payload = buildPayload({ ...values, status });
+    const payload = buildPayload({ ...values, status }, manual ? versionLabelFor(status) : undefined);
     try {
       const url = originalSlug
         ? `/api/admin/posts/${encodeURIComponent(originalSlug)}`
@@ -284,7 +316,7 @@ export function PostForm({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
-    const ok = await save(values.status);
+    const ok = await save(values.status, true);
     setSubmitting(false);
     if (ok) {
       clearLocalDraft();
@@ -296,7 +328,7 @@ export function PostForm({
   const handleQuickAction = async (status: Status) => {
     setValues((v) => ({ ...v, status }));
     setSubmitting(true);
-    const ok = await save(status);
+    const ok = await save(status, true);
     setSubmitting(false);
     if (ok) {
       clearLocalDraft();
@@ -452,6 +484,13 @@ export function PostForm({
               </>
             ) : null}
           </span>
+          {isEdit && (
+            <Button type="button" size="sm" variant="outline" onClick={() => setHistoryOpen(true)}>
+              <History className="h-4 w-4" aria-hidden />
+              {t("Riwayat Versi")}
+              {revisionCount > 0 ? ` (${revisionCount})` : ""}
+            </Button>
+          )}
           <Button
             type="button"
             size="sm"
@@ -945,6 +984,20 @@ export function PostForm({
             </div>
           </CollapsibleCard>
 
+          <ReferencesCard
+            value={values.references}
+            onChange={(next) => set("references", next)}
+          />
+
+          <RelatedPostsCard
+            currentSlug={values.slug}
+            value={values.relatedSlugs}
+            onChange={(next) => set("relatedSlugs", next)}
+            initialTitles={Object.fromEntries(
+              (initial?.related ?? []).map((item) => [item.slug, item.title]),
+            )}
+          />
+
           <CollapsibleCard
             title={t("Pengaturan Lanjutan")}
             icon={<Settings2 className="h-4 w-4" />}
@@ -1027,6 +1080,25 @@ export function PostForm({
           </div>
         </aside>
       </form>
+
+      {isEdit && originalSlug && (
+        <VersionHistoryDrawer
+          slug={originalSlug}
+          open={historyOpen}
+          onClose={() => setHistoryOpen(false)}
+          onRestored={(post) => {
+            setValues((v) => ({
+              ...v,
+              title: post.title,
+              summary: post.summary,
+              content: post.content,
+              image: post.image ?? "",
+            }));
+            setRevisionCount((n) => n + 2);
+            setSavedAt(new Date());
+          }}
+        />
+      )}
 
       <MediaPickerModal
         open={mediaPickerOpen}

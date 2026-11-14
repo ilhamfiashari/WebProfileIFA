@@ -191,6 +191,65 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           <ShareButton url={`${siteConfig.url}/blogs/${slug}`} title={post.title} />
         </AnimatedSection>
 
+        {post.references.length > 0 && (
+          <AnimatedSection direction="up" delay={0.13} className="mt-10">
+            <section aria-labelledby="post-references">
+              <h2 id="post-references" className="text-lg font-semibold text-foreground">
+                {t("References")}
+              </h2>
+              <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
+                {post.references.map((reference) => (
+                  <li key={`${reference.title}-${reference.url ?? ""}`}>
+                    {reference.authors ? `${reference.authors}. ` : ""}
+                    {reference.url ? (
+                      <a
+                        href={reference.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-foreground underline underline-offset-2"
+                      >
+                        {reference.title}
+                      </a>
+                    ) : (
+                      <span className="font-medium text-foreground">{reference.title}</span>
+                    )}
+                    {reference.year ? ` (${reference.year})` : ""}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          </AnimatedSection>
+        )}
+
+        {post.related.length > 0 && (
+          <AnimatedSection direction="up" delay={0.14} className="mt-10">
+            <section aria-labelledby="post-related">
+              <h2 id="post-related" className="text-lg font-semibold text-foreground">
+                {t("Related posts")}
+              </h2>
+              <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+                {post.related.map((related) => (
+                  <li key={related.slug}>
+                    <Link
+                      href={`/blogs/${related.slug}`}
+                      className="block h-full rounded-xl border border-border p-4 transition-colors hover:bg-muted/40"
+                    >
+                      <span className="block text-sm font-semibold text-foreground">
+                        {related.title}
+                      </span>
+                      {related.summary && (
+                        <span className="mt-1 line-clamp-2 block text-xs text-muted-foreground">
+                          {related.summary}
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </AnimatedSection>
+        )}
+
         <AnimatedSection direction="up" delay={0.15} className="mt-10 pt-8 border-t border-border">
           <footer className="flex items-center justify-between">
             <Link

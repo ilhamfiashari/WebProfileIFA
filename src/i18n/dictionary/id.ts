@@ -20,6 +20,8 @@ export const ID: Record<string, string> = {
   Blogs: "Blog",
   "All posts": "Semua artikel",
   "Written by": "Ditulis oleh",
+  References: "Referensi",
+  "Related posts": "Artikel terkait",
   "No posts yet": "Belum ada artikel",
   "Check back soon — posts are coming.": "Cek lagi nanti — artikel segera hadir.",
   "No certifications yet": "Belum ada sertifikasi",

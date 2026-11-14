@@ -137,6 +137,16 @@ export function RichTextEditor({
   // biome-ignore lint: destroy only, not a reactive dependency on `editor`
   useEffect(() => () => editor?.destroy(), [editor]);
 
+  // Text changed from outside (a restored version): bring the editor along.
+  // Typing never trips this, because what is typed is what `value` then holds.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new `value` should re-run this
+  useEffect(() => {
+    if (!editor || mode !== "visual") return;
+    if (value !== editor.storage.markdown.getMarkdown()) {
+      editor.commands.setContent(value, { emitUpdate: false });
+    }
+  }, [value]);
+
   if (!editor) return null;
 
   const wordCount = countMarkdownWords(value);
