@@ -9,6 +9,7 @@ import { type TermLine, VlanTerminal } from "./VlanTerminal";
 import { VlanTopology } from "./VlanTopology";
 
 const ANIMATED_ITERATIONS = 2;
+const MAX_LINES = 1500;
 
 type Term = { session: CliSession; lines: TermLine[]; history: string[]; cursor: number };
 type Step = { events: SimEvent[]; iteration: number };
@@ -238,6 +239,8 @@ export default function VlanLab({ embed = false }: { embed?: boolean }) {
   const submit = useCallback(
     (dev: DeviceId, text: string) => {
       const t = term(dev);
+      // keep the scrollback bounded; never while a ping is rewriting a line by index
+      if (!runRef.current && t.lines.length > MAX_LINES) t.lines.splice(0, t.lines.length - MAX_LINES / 2);
       const promptText = promptOf(labRef.current.net, t.session);
       t.lines.push({ text: `${promptText}${text}`, kind: "cmd" });
       if (text.trim()) {
