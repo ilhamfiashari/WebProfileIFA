@@ -19,6 +19,7 @@ import {
 } from "@/lib/labs/path-graphs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import styles from "./ShortestPathLab.module.css";
+import { startMotion } from "@/lib/labs/svg-motion";
 
 const ALGORITHMS: { id: Algorithm; label: string; hint: string }[] = [
   { id: "dijkstra", label: "Dijkstra", hint: "Link-state: OSPF, IS-IS" },
@@ -212,7 +213,7 @@ function GraphView({
         return (
           <g key={`probe-${index}`}>
             <circle r={9} className="fill-amber-500 stroke-background" strokeWidth={2}>
-              <animateMotion dur={`${flightMs}ms`} fill="freeze" path={edgePath(geo, reversed)} />
+              <animateMotion ref={startMotion} begin="indefinite" dur={`${flightMs}ms`} fill="freeze" path={edgePath(geo, reversed)} />
             </circle>
           </g>
         );
@@ -229,7 +230,7 @@ function GraphView({
             className={`${message.poisoned ? "fill-rose-500" : "fill-sky-500"} stroke-background`}
             strokeWidth={2}
           >
-            <animateMotion dur={`${flightMs + i * 12}ms`} fill="freeze" path={edgePath(geo, reversed)} />
+            <animateMotion ref={startMotion} begin="indefinite" dur={`${flightMs + i * 12}ms`} fill="freeze" path={edgePath(geo, reversed)} />
           </circle>
         );
       })}

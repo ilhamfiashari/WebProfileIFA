@@ -389,6 +389,13 @@ export class ChainNet {
     }
   }
 
+  setPower(id: NodeId, power: number) {
+    this.nodes[id].hashPower = Math.max(0, power);
+  }
+  setStake(id: NodeId, stake: number) {
+    this.nodes[id].stake = Math.max(0, stake);
+  }
+
   // ---- attacker controls ---------------------------------------------------------------------------
 
   /**
