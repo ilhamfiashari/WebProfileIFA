@@ -3,6 +3,7 @@
 import { formatVlanList } from "@/lib/labs/net-cli";
 import { type Device, type DeviceId, type Network, type SimEvent, abbr, networkOf, prefixOf } from "@/lib/labs/net-sim";
 import type { ProtoMessage } from "@/lib/labs/route-sim";
+import { startMotion } from "@/lib/labs/svg-motion";
 import styles from "./VlanLab.module.css";
 
 type Point = { x: number; y: number };
@@ -97,7 +98,7 @@ function Envelope({ event, from, to, ms, offset }: { event: SimEvent; from: Poin
   return (
     <g>
       <g>
-        <animateMotion dur={`${ms}ms`} begin="0ms" fill="freeze" path={`M ${start.x.toFixed(1)} ${start.y.toFixed(1)} L ${end.x.toFixed(1)} ${end.y.toFixed(1)}`} />
+        <animateMotion ref={startMotion} dur={`${ms}ms`} begin="indefinite" fill="freeze" path={`M ${start.x.toFixed(1)} ${start.y.toFixed(1)} L ${end.x.toFixed(1)} ${end.y.toFixed(1)}`} />
         <rect x={-14} y={-10} width={28} height={20} rx={3} className={tone} strokeWidth={2} />
         <path d="M-14 -10l14 11 14-11" fill="none" className={tone.split(" ")[1]} strokeWidth={1.6} />
         <g transform="translate(0 -20)">
@@ -126,7 +127,7 @@ function ProtoFlyer({ message, from, to, ms, offset }: { message: ProtoMessage; 
   const width = message.label.length * 6.4 + 14;
   return (
     <g>
-      <animateMotion dur={`${ms}ms`} begin="0ms" fill="freeze" path={`M ${start.x.toFixed(1)} ${start.y.toFixed(1)} L ${end.x.toFixed(1)} ${end.y.toFixed(1)}`} />
+      <animateMotion ref={startMotion} dur={`${ms}ms`} begin="indefinite" fill="freeze" path={`M ${start.x.toFixed(1)} ${start.y.toFixed(1)} L ${end.x.toFixed(1)} ${end.y.toFixed(1)}`} />
       <rect x={-width / 2} y={-10} width={width} height={20} rx={10} className={tone} strokeWidth={2} />
       <text textAnchor="middle" y={3.8} fontSize={10.5} fontWeight={700} className="fill-slate-800">
         {message.label}
