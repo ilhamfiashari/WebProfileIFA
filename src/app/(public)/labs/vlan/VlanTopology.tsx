@@ -1,8 +1,8 @@
 "use client";
 
 import { formatVlanList } from "@/lib/labs/net-cli";
-import type { Scenario } from "@/lib/labs/net-scenarios";
-import { type Device, type DeviceId, type Network, type SimEvent, abbr } from "@/lib/labs/net-sim";
+import { type Device, type DeviceId, type Network, type SimEvent, abbr, networkOf, prefixOf } from "@/lib/labs/net-sim";
+import type { ProtoMessage } from "@/lib/labs/route-sim";
 import styles from "./VlanLab.module.css";
 
 type Point = { x: number; y: number };
@@ -111,6 +111,30 @@ function Envelope({ event, from, to, ms, offset }: { event: SimEvent; from: Poin
   );
 }
 
+const PROTO_TONE: Record<ProtoMessage["proto"], string> = {
+  RIP: "fill-violet-100 stroke-violet-600",
+  OSPF: "fill-cyan-100 stroke-cyan-600",
+  BGP: "fill-rose-100 stroke-rose-600",
+};
+
+/** A routing-protocol message on its way along a cable. */
+function ProtoFlyer({ message, from, to, ms, offset }: { message: ProtoMessage; from: Point; to: Point; ms: number; offset: number }) {
+  const [shiftedFrom, shiftedTo] = shift(from, to, offset);
+  const start = along(shiftedFrom, shiftedTo, 44);
+  const end = along(shiftedTo, shiftedFrom, 44);
+  const tone = PROTO_TONE[message.proto];
+  const width = message.label.length * 6.4 + 14;
+  return (
+    <g>
+      <animateMotion dur={`${ms}ms`} begin="0ms" fill="freeze" path={`M ${start.x.toFixed(1)} ${start.y.toFixed(1)} L ${end.x.toFixed(1)} ${end.y.toFixed(1)}`} />
+      <rect x={-width / 2} y={-10} width={width} height={20} rx={10} className={tone} strokeWidth={2} />
+      <text textAnchor="middle" y={3.8} fontSize={10.5} fontWeight={700} className="fill-slate-800">
+        {message.label}
+      </text>
+    </g>
+  );
+}
+
 export function VlanTopology({
   net,
   scenario,
@@ -120,15 +144,21 @@ export function VlanTopology({
   active,
   onPick,
   drops,
+  variant = "vlan",
+  proto = [],
+  onToggleLink,
 }: {
   net: Network;
-  scenario: Scenario;
+  scenario: { layout: Record<DeviceId, Point>; width: number; height: number };
   flying: SimEvent[];
   stepKey: number;
   flightMs: number;
   active: DeviceId;
   onPick: (id: DeviceId) => void;
   drops: DeviceId[];
+  variant?: "vlan" | "routing";
+  proto?: ProtoMessage[];
+  onToggleLink?: (linkId: string) => void;
 }) {
   const pos = scenario.layout;
   const vlanOfPc = (pc: Device): number | null => {
@@ -151,8 +181,9 @@ export function VlanTopology({
         const devB = net.devices[link.b.dev];
         const up = net.linkUp(link.a.dev, link.a.port);
         const trunk =
-          (devA.kind === "switch" && devB.kind !== "pc" && net.effectiveMode(devA, link.a.port) === "trunk") ||
-          (devB.kind === "switch" && devA.kind !== "pc" && net.effectiveMode(devB, link.b.port) === "trunk");
+          variant === "vlan" &&
+          ((devA.kind === "switch" && devB.kind !== "pc" && net.effectiveMode(devA, link.a.port) === "trunk") ||
+          (devB.kind === "switch" && devA.kind !== "pc" && net.effectiveMode(devB, link.b.port) === "trunk"));
         const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
         const nx = -(b.y - a.y);
         const ny = b.x - a.x;
@@ -163,8 +194,14 @@ export function VlanTopology({
           const side = offset === 0 ? 1 : Math.sign(offset);
           return { x: p.x + (nx / len) * 11 * side, y: p.y + (ny / len) * 11 * side, text: abbr(port) };
         };
-        const la = label(link.a.port, a, b, devA);
-        const lb = label(link.b.port, b, a, devB);
+        const routed = variant === "routing" && devA.kind === "router" && devB.kind === "router";
+        const tail = (dev: Device, port: string) => (variant === "routing" && dev.kind === "router" && dev.ifaces[port]?.ip ? ` .${dev.ifaces[port].ip!.split(".")[3]}` : "");
+        const la = label(`${link.a.port}`, a, b, devA);
+        const lb = label(`${link.b.port}`, b, a, devB);
+        la.text += tail(devA, link.a.port);
+        lb.text += tail(devB, link.b.port);
+        const ifA = devA.kind === "router" ? devA.ifaces[link.a.port] : null;
+        const subnet = ifA?.ip && ifA.mask ? `${networkOf(ifA.ip, ifA.mask)}/${prefixOf(ifA.mask)}` : "";
         const dotA = along(a, b, 46);
         const dotB = along(b, a, 46);
         let trunkText = "";
@@ -184,6 +221,23 @@ export function VlanTopology({
             {[dotA, dotB].map((d, i) => (
               <circle key={i === 0 ? "a" : "b"} cx={d.x} cy={d.y} r={4.5} className={`${up ? "fill-emerald-500" : "fill-red-500"} stroke-white dark:stroke-slate-900`} strokeWidth={1.5} />
             ))}
+            {routed && (
+              <g
+                transform={`translate(${mid.x} ${mid.y})`}
+                role="button"
+                tabIndex={0}
+                aria-label={link.cut ? `Sambungkan kembali kabel ${devA.id} ke ${devB.id}` : `Cabut kabel ${devA.id} ke ${devB.id}`}
+                onClick={() => onToggleLink?.(link.id)}
+                onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onToggleLink?.(link.id)}
+                className="cursor-pointer outline-none"
+              >
+                <title>{link.cut ? "Klik untuk menyambung kembali kabel" : "Klik untuk mencabut kabel"}</title>
+                <rect x={-47} y={-11} width={94} height={22} rx={11} className={link.cut ? "fill-red-100 stroke-red-500" : "fill-white stroke-slate-400 dark:fill-slate-800"} strokeWidth={1.5} />
+                <text textAnchor="middle" y={4} fontSize={10.5} fontWeight={600} className={link.cut ? "fill-red-700" : "fill-slate-700 dark:fill-slate-200"}>
+                  {link.cut ? "✖ terputus" : `${subnet} ✂`}
+                </text>
+              </g>
+            )}
             {trunk && (
               <g transform={`translate(${mid.x + (nx / len) * 26} ${mid.y + (ny / len) * 26})`}>
                 <rect x={-(trunkText.length * 2.9 + 8)} y={-11} width={trunkText.length * 5.8 + 16} height={20} rx={10} className="fill-slate-800 dark:fill-slate-200" />
@@ -199,7 +253,7 @@ export function VlanTopology({
       {/* devices */}
       {Object.values(net.devices).map((device) => {
         const p = pos[device.id];
-        const vlan = vlanOfPc(device);
+        const vlan = variant === "vlan" ? vlanOfPc(device) : null;
         const isActive = active === device.id;
         return (
           <g
@@ -222,7 +276,7 @@ export function VlanTopology({
                 {device.ip}/{device.mask.split(".").reduce((n, o) => n + Number(o).toString(2).replace(/0/g, "").length, 0)}
               </text>
             )}
-            {device.kind === "switch" && (
+            {device.kind === "switch" && variant === "vlan" && (
               <text y={60} textAnchor="middle" fontSize={10.5} className="fill-muted-foreground">
                 {device.layer3 ? "multilayer switch" : "switch layer 2"}
               </text>
@@ -248,6 +302,12 @@ export function VlanTopology({
             )}
           </g>
         );
+      })}
+
+      {/* routing messages in flight */}
+      {proto.map((message) => {
+        const link = net.links.find((l) => (l.a.dev === message.from && l.a.port === message.fromPort) || (l.b.dev === message.from && l.b.port === message.fromPort));
+        return <ProtoFlyer key={`${stepKey}-p${message.id}`} message={message} from={pos[message.from]} to={pos[message.to]} ms={flightMs} offset={link ? linkOffset(net, link.id) : 0} />;
       })}
 
       {/* PDUs in flight */}

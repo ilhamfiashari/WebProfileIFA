@@ -14,6 +14,7 @@ import {
   validMask,
   vlanName,
 } from "./net-sim";
+import { type Trace, ageOf, classful, resetProtocol, reconverge, tracePath } from "./route-sim";
 
 /**
  * A Cisco IOS command line for the lab's switches, routers and a Windows-style
@@ -23,7 +24,7 @@ import {
  * device unchanged.
  */
 
-export type CliMode = "user" | "priv" | "config" | "config-if" | "config-if-range" | "config-vlan" | "config-subif";
+export type CliMode = "user" | "priv" | "config" | "config-if" | "config-if-range" | "config-vlan" | "config-subif" | "config-router";
 
 export type CliSession = {
   dev: string;
@@ -32,6 +33,8 @@ export type CliSession = {
   targets: string[];
   vlanId: number | null;
   history: string[];
+  /** Which routing protocol `config-router` is configuring. */
+  routing: "rip" | "ospf" | "bgp" | null;
 };
 
 export type PingRun = {
@@ -44,10 +47,10 @@ export type PingRun = {
   dst: string;
 };
 
-export type CliResult = { lines: string[]; ping?: PingRun; clear?: boolean };
+export type CliResult = { lines: string[]; ping?: PingRun; clear?: boolean; /** Routing messages and console logs that a configuration change set off. */ proto?: Trace };
 
 export function newSession(dev: string): CliSession {
-  return { dev, mode: "user", targets: [], vlanId: null, history: [] };
+  return { dev, mode: "user", targets: [], vlanId: null, history: [], routing: null };
 }
 
 const PC_PROMPT = "C:\\>";
@@ -63,6 +66,7 @@ export function promptOf(net: Network, session: CliSession): string {
     "config-if-range": "(config-if-range)#",
     "config-vlan": "(config-vlan)#",
     "config-subif": "(config-subif)#",
+    "config-router": "(config-router)#",
   };
   return `${d.hostname}${suffix[session.mode]}`;
 }
@@ -156,7 +160,7 @@ type Def = {
 };
 
 const EXEC: CliMode[] = ["priv"];
-const CONFIGS: CliMode[] = ["config", "config-if", "config-if-range", "config-vlan", "config-subif"];
+const CONFIGS: CliMode[] = ["config", "config-if", "config-if-range", "config-vlan", "config-subif", "config-router"];
 const SWITCH_IF: CliMode[] = ["config-if", "config-if-range"];
 
 const KEYWORD_HELP: Record<string, string> = {
@@ -309,7 +313,31 @@ function connectedRoutes(ctx: Ctx): { net: string; prefix: number; ip: string; i
   return routes.sort((a, b) => ipToInt(a.net) - ipToInt(b.net));
 }
 
-function showIpRoute(ctx: Ctx): string[] {
+type ShownRoute = { code: string; net: string; prefix: number; ad: number; metric: number; nextHop: string | null; iface: string; since: number };
+
+function shownRoutes(ctx: Ctx): ShownRoute[] {
+  const { dev } = ctx;
+  const list: ShownRoute[] = [];
+  if (dev.kind === "router" && dev.rib.length > 0) {
+    for (const e of dev.rib) list.push({ code: e.proto, net: e.net, prefix: e.prefix, ad: e.ad, metric: e.metric, nextHop: e.nextHop, iface: e.iface, since: e.since });
+    for (const e of dev.rib) if (e.proto === "C") {
+      const iface = e.iface.includes(".") ? dev.ifaces[e.iface.split(".")[0]].subs[e.iface.split(".")[1]] : dev.ifaces[e.iface];
+      if (iface?.ip) list.push({ code: "L", net: iface.ip, prefix: 32, ad: 0, metric: 0, nextHop: null, iface: e.iface, since: 0 });
+    }
+  } else {
+    for (const r of connectedRoutes(ctx)) {
+      list.push({ code: "C", net: r.net, prefix: r.prefix, ad: 0, metric: 0, nextHop: null, iface: r.ifname, since: 0 });
+      list.push({ code: "L", net: r.ip, prefix: 32, ad: 0, metric: 0, nextHop: null, iface: r.ifname, since: 0 });
+    }
+  }
+  return list;
+}
+
+function showIpRoute(ctx: Ctx, filter?: string): string[] {
+  const all = shownRoutes(ctx);
+  const only = filter ? { static: "S", rip: "R", ospf: "O", bgp: "B", connected: "C" }[filter] : undefined;
+  const routes = only ? all.filter((r) => r.code === only) : all;
+  const defaults = all.filter((r) => r.prefix === 0 && r.nextHop);
   const lines = [
     "Codes: L - local, C - connected, S - static, R - RIP, M - mobile, B - BGP",
     "       D - EIGRP, EX - EIGRP external, O - OSPF, IA - OSPF inter area",
@@ -319,15 +347,152 @@ function showIpRoute(ctx: Ctx): string[] {
     "       * - candidate default, U - per-user static route, o - ODR",
     "       P - periodic downloaded static route",
     "",
-    "Gateway of last resort is not set",
+    defaults.length > 0 ? `Gateway of last resort is ${defaults[0].nextHop} to network 0.0.0.0` : "Gateway of last resort is not set",
     "",
   ];
-  for (const r of connectedRoutes(ctx)) {
-    lines.push(`      ${r.net}/${r.prefix} is variably subnetted, 2 subnets, 2 masks`);
-    lines.push(`C        ${r.net}/${r.prefix} is directly connected, ${r.ifname}`);
-    lines.push(`L        ${r.ip}/32 is directly connected, ${r.ifname}`);
+  // group by classful major network, like IOS
+  const groups = new Map<string, ShownRoute[]>();
+  for (const r of routes) {
+    const major = classful(r.net);
+    const key = `${major.net}/${major.prefix}`;
+    groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+  const order = [...groups.keys()].sort((x, y) => ipToInt(x.split("/")[0]) - ipToInt(y.split("/")[0]));
+  for (const key of order) {
+    const g = groups.get(key)!.sort((x, y) => ipToInt(x.net) - ipToInt(y.net) || x.prefix - y.prefix);
+    const distinct = new Set(g.map((r) => `${r.net}/${r.prefix}`)).size;
+    const masks = new Set(g.map((r) => r.prefix)).size;
+    const majorPrefix = Number(key.split("/")[1]);
+    if (!(distinct === 1 && g[0].prefix === majorPrefix)) {
+      lines.push(masks > 1 ? `      ${key} is variably subnetted, ${distinct} subnets, ${masks} masks` : `      ${key.split("/")[0]}/${g[0].prefix} is subnetted, ${distinct} subnets`);
+    }
+    let previous = "";
+    for (const r of g) {
+      const label = `${r.net}/${r.prefix}`;
+      const code = r.code.padEnd(9);
+      if (r.code === "C" || r.code === "L" || (r.code === "S" && !r.nextHop)) {
+        lines.push(`${code}${label} is directly connected, ${r.iface}`);
+      } else if (r.code === "S") {
+        lines.push(label === previous ? `${" ".repeat(23)}[${r.ad}/${r.metric}] via ${r.nextHop}` : `${code}${label} [${r.ad}/${r.metric}] via ${r.nextHop}`);
+      } else {
+        const tail = `[${r.ad}/${r.metric}] via ${r.nextHop}, ${ageOf(ctx.net, r.since)}${r.code === "B" ? "" : `, ${r.iface}`}`;
+        lines.push(label === previous ? `${" ".repeat(23)}${tail}` : `${code}${label} ${tail}`);
+      }
+      previous = label;
+    }
   }
   return lines;
+}
+
+function showIpProtocols(ctx: Ctx): string[] {
+  const r = ctx.dev as Router;
+  const lines: string[] = [];
+  const source = (gateway: string, ad: number, since: number) => `    ${pad(gateway, 16)}${String(ad).padStart(8)}      ${ageOf(ctx.net, since)}`;
+  const header = ["  Outgoing update filter list for all interfaces is not set", "  Incoming update filter list for all interfaces is not set"];
+  if (r.rip) {
+    const active = r.ifaceOrder.filter((n) => r.ifaces[n].ip && r.rip!.networks.some((x) => classful(x).net === classful(r.ifaces[n].ip!).net));
+    lines.push('Routing Protocol is "rip"', ...header, "  Sending updates every 30 seconds, next due in 17 seconds", "  Invalid after 180 seconds, hold down 180, flushed after 240", "  Redistributing: rip", `  Default version control: send version ${r.rip.version}, receive version ${r.rip.version === 2 ? 2 : "1 2"}`);
+    lines.push("    Interface             Send  Recv  Triggered RIP  Key-chain", ...active.filter((n) => !r.rip!.passive.includes(n)).map((n) => `    ${pad(n, 22)}${r.rip!.version}     ${r.rip!.version === 2 ? "2" : "1 2"}`));
+    lines.push(`  Automatic network summarization is ${r.rip.version === 1 || r.rip.autoSummary ? "in effect" : "not in effect"}`, "  Maximum path: 4", "  Routing for Networks:", ...r.rip.networks.map((n) => `    ${n}`));
+    if (r.rip.passive.length > 0) lines.push("  Passive Interface(s):", ...r.rip.passive.map((n) => `    ${n}`));
+    lines.push("  Routing Information Sources:", "    Gateway         Distance      Last Update");
+    const gws = [...new Set(r.state.ripRoutes.map((x) => x.nextHop))];
+    for (const gw of gws) lines.push(source(gw, 120, r.rib.find((e) => e.nextHop === gw && e.proto === "R")?.since ?? 0));
+    lines.push("  Distance: (default is 120)", "");
+  }
+  if (r.ospf) {
+    const areas = new Set(r.ospf.networks.map((n) => n.area));
+    lines.push(`Routing Protocol is "ospf ${r.ospf.pid}"`, ...header, `  Router ID ${r.state.ospfId ?? "0.0.0.0"}`, `  Number of areas in this router is ${areas.size}. ${areas.size} normal 0 stub 0 nssa`, "  Maximum path: 4", "  Routing for Networks:", ...r.ospf.networks.map((n) => `    ${n.net} ${n.wildcard} area ${n.area}`));
+    if (r.ospf.passive.length > 0) lines.push("  Passive Interface(s):", ...r.ospf.passive.map((n) => `    ${n}`));
+    lines.push("  Routing Information Sources:", "    Gateway         Distance      Last Update", ...r.state.ospfNbrs.map((n) => source(n.id, 110, 0)), "  Distance: (default is 110)", "");
+  }
+  if (r.bgp) {
+    lines.push(`Routing Protocol is "bgp ${r.bgp.asn}"`, ...header, "  IGP synchronization is disabled", "  Automatic route summarization is disabled", "  Neighbor(s):", "    Address          FiltIn FiltOut DistIn DistOut Weight RouteMap", ...r.bgp.neighbors.map((n) => `    ${n.ip}`), "  Maximum path: 1", "  Routing Information Sources:", "    Gateway         Distance      Last Update", ...r.state.bgpPeers.filter((p) => p.state === "Established").map((p) => source(p.ip, 20, p.since)), "  Distance: external 20 internal 200 local 200", "");
+  }
+  return lines.length > 0 ? lines.slice(0, lines[lines.length - 1] === "" ? -1 : undefined) : [];
+}
+
+function showOspfNeighbor(ctx: Ctx): string[] {
+  const r = ctx.dev as Router;
+  const lines: string[] = [];
+  if (r.state.ospfNbrs.length === 0) return lines;
+  lines.push("Neighbor ID     Pri   State           Dead Time   Address         Interface");
+  for (const n of r.state.ospfNbrs) lines.push(`${pad(n.id, 16)}${"1".padStart(3)}   ${pad(`FULL/${n.role}`, 16)}${pad("00:00:34", 12)}${pad(n.ip, 16)}${n.iface}`);
+  return lines;
+}
+
+function showOspfDatabase(ctx: Ctx): string[] {
+  const r = ctx.dev as Router;
+  if (!r.ospf || r.state.ospfLsa.length === 0) return [];
+  const lines = ["", `            OSPF Router with ID (${r.state.ospfId}) (Process ID ${r.ospf.pid})`, "", "                Router Link States (Area 0)", "", "Link ID         ADV Router      Age         Seq#       Checksum Link count"];
+  r.state.ospfLsa.forEach((l, i) => lines.push(`${pad(l.id, 16)}${pad(l.id, 16)}${pad(String(4 + i * 7), 12)}${pad(`0x8000000${3 + (i % 3)}`, 11)}0x00${(0xa1b2 + ipToInt(l.id) % 4000).toString(16).slice(-4).toUpperCase().padStart(4, "0")} ${l.links}`));
+  return lines;
+}
+
+function showRipDatabase(ctx: Ctx): string[] {
+  const r = ctx.dev as Router;
+  if (!r.rip) return [];
+  const lines: string[] = [];
+  const rows = new Map<string, string[]>();
+  for (const e of r.rib.filter((x) => x.proto === "C")) if (r.rip.networks.some((n) => classful(n).net === classful(e.net).net)) rows.set(`${e.net}/${e.prefix}`, [`${pad(`${e.net}/${e.prefix}`, 17)}directly connected, ${e.iface}`]);
+  for (const x of r.state.ripRoutes) {
+    const k = `${x.net}/${x.prefix}`;
+    const row = rows.get(k) ?? [k];
+    row.push(`    [${x.metric}] via ${x.nextHop}, ${ageOf(ctx.net, r.rib.find((e) => e.nextHop === x.nextHop && e.net === x.net && e.proto === "R")?.since ?? 0)}, ${x.iface}`);
+    rows.set(k, row);
+  }
+  for (const k of [...rows.keys()].sort((a, b) => ipToInt(a.split("/")[0]) - ipToInt(b.split("/")[0]))) lines.push(...rows.get(k)!);
+  return lines;
+}
+
+function showBgp(ctx: Ctx): string[] {
+  const r = ctx.dev as Router;
+  if (!r.bgp || r.state.bgpTable.length === 0) return [];
+  const lines = [
+    `BGP table version is ${r.state.bgpTable.length + 2}, local router ID is ${r.state.bgpId}`,
+    "Status codes: s suppressed, d damped, h history, * valid, > best, i - internal,",
+    "              r RIB-failure, S Stale, m multipath, b backup-path, f RT-Filter,",
+    "              x best-external, a additional-path, c RIB-compressed,",
+    "Origin codes: i - IGP, e - EGP, ? - incomplete",
+    "",
+    "     Network          Next Hop            Metric LocPrf Weight Path",
+  ];
+  let last = "";
+  for (const p of r.state.bgpTable) {
+    const label = `${p.net}/${p.prefix}`;
+    const status = p.best ? "*>" : "* ";
+    const weight = p.peer === null ? "32768" : "0";
+    lines.push(` ${status}  ${(label === last ? "" : label).padEnd(17)}${p.nextHop.padEnd(20)}${"0".padStart(6)} ${"".padEnd(6)} ${weight.padStart(6)} ${p.asPath.length > 0 ? `${p.asPath.join(" ")} ` : ""}i`);
+    last = label;
+  }
+  return lines;
+}
+
+function showBgpSummary(ctx: Ctx): string[] {
+  const r = ctx.dev as Router;
+  if (!r.bgp) return [];
+  const nets = r.state.bgpTable.length;
+  const lines = [
+    `BGP router identifier ${r.state.bgpId}, local AS number ${r.bgp.asn}`,
+    `BGP table version is ${nets + 2}, main routing table version ${nets + 2}`,
+    `${nets} network entries using ${nets * 168} bytes of memory`,
+    "",
+    "Neighbor        V           AS MsgRcvd MsgSent   TblVer  InQ OutQ Up/Down  State/PfxRcd",
+  ];
+  for (const peer of r.state.bgpPeers) {
+    const up = peer.state === "Established";
+    lines.push(`${pad(peer.ip, 16)}4${String(peer.remoteAs).padStart(12)}${(up ? "11" : "0").padStart(8)}${(up ? "11" : "0").padStart(8)}${String(nets + 2).padStart(9)}${"0".padStart(5)}${"0".padStart(5)} ${(up ? ageOf(ctx.net, peer.since) : "never").padEnd(9)}${up ? String(peer.received).padStart(2) : peer.state}`);
+  }
+  return lines;
+}
+
+function tracerouteCommand(ctx: Ctx, args: string[]) {
+  const target = args[0];
+  if (!validIp(target)) return void ctx.out.push(`Translating "${target}"...domain server (255.255.255.255)`, "% Unrecognized host or address or protocol not running.");
+  const trace = tracePath(ctx.net, ctx.dev.id, target);
+  ctx.out.push("Type escape sequence to abort.", `Tracing the route to ${target}`, "VRF info: (vrf in name/id, vrf out name/id)");
+  trace.hops.forEach((h, i) => ctx.out.push(`  ${i + 1} ${h.ip} ${i + 1} msec 0 msec 0 msec`));
+  if (!trace.reached) ctx.out.push(`  ${trace.hops.length + 1}  *  *  * `);
 }
 
 function showIpArp(ctx: Ctx): string[] {
@@ -395,13 +560,34 @@ function showRunning(ctx: Ctx): string[] {
   } else {
     for (const name of dev.ifaceOrder) {
       const iface = dev.ifaces[name];
-      lines.push(`interface ${name}`, iface.ip ? ` ip address ${iface.ip} ${iface.mask}` : " no ip address", ` ${iface.shutdown ? "shutdown" : "duplex auto"}`, "!");
+      lines.push(`interface ${name}`, iface.ip ? ` ip address ${iface.ip} ${iface.mask}` : " no ip address");
+      if (dev.ospfCost[name] !== undefined) lines.push(` ip ospf cost ${dev.ospfCost[name]}`);
+      lines.push(` ${iface.shutdown ? "shutdown" : "duplex auto"}`, "!");
       for (const sub of Object.values(iface.subs)) {
         lines.push(`interface ${sub.name}`);
         if (sub.vlan !== null) lines.push(` encapsulation dot1Q ${sub.vlan}${sub.native ? " native" : ""}`);
         lines.push(sub.ip ? ` ip address ${sub.ip} ${sub.mask}` : " no ip address", "!");
       }
     }
+  }
+  if (dev.kind === "router") {
+    if (dev.rip) {
+      lines.push("router rip", ` version ${dev.rip.version}`, ...dev.rip.passive.map((n) => ` passive-interface ${n}`), ...dev.rip.networks.map((n) => ` network ${n}`));
+      if (dev.rip.version === 2 && !dev.rip.autoSummary) lines.push(" no auto-summary");
+      lines.push("!");
+    }
+    if (dev.ospf) {
+      lines.push(`router ospf ${dev.ospf.pid}`);
+      if (dev.ospf.routerId) lines.push(` router-id ${dev.ospf.routerId}`);
+      lines.push(...dev.ospf.passive.map((n) => ` passive-interface ${n}`), ...dev.ospf.networks.map((n) => ` network ${n.net} ${n.wildcard} area ${n.area}`), "!");
+    }
+    if (dev.bgp) {
+      lines.push(`router bgp ${dev.bgp.asn}`);
+      if (dev.bgp.routerId) lines.push(` bgp router-id ${dev.bgp.routerId}`);
+      lines.push(...dev.bgp.networks.map((n) => ` network ${n.net} mask ${n.mask}`), ...dev.bgp.neighbors.map((n) => ` neighbor ${n.ip} remote-as ${n.remoteAs}`), "!");
+    }
+    for (const r of dev.statics) lines.push(`ip route ${r.net} ${r.mask} ${r.nextHop ?? r.iface}${r.ad !== 1 ? ` ${r.ad}` : ""}`);
+    if (dev.statics.length > 0) lines.push("!");
   }
   lines.push("end");
   return lines;
@@ -573,6 +759,18 @@ function setShutdown(ctx: Ctx, down: boolean) {
   }
 }
 
+function addStatic(c: Ctx, a: string[]) {
+  const r = c.dev as Router;
+  const [net, mask, hop, adText] = a;
+  const ad = adText === undefined ? 1 : Number(adText);
+  if (!validIp(net) || !validMask(mask) || !Number.isInteger(ad) || ad < 1 || ad > 255) return void c.out.push("% Invalid input detected at '^' marker.");
+  const iface = validIp(hop) ? null : resolvePort(r, hop.replace(/\s+/g, ""));
+  if (!validIp(hop) && !iface) return void c.out.push("% Invalid input detected at '^' marker.");
+  const nn = networkOf(net, mask);
+  if (nn !== net) return void c.out.push("%Inconsistent address and mask");
+  r.statics = [...r.statics.filter((s) => !(s.net === nn && s.mask === mask && s.nextHop === (iface ? null : hop) && s.iface === iface)), { net: nn, mask, nextHop: iface ? null : hop, iface, ad }];
+}
+
 const DEFS: Def[] = [
   // ---- user / privileged EXEC ----
   { pattern: "enable", help: "Turn on privileged commands", modes: ["user"], run: (c) => void (c.sess.mode = "priv") },
@@ -593,6 +791,21 @@ const DEFS: Def[] = [
   { pattern: "clear mac address-table dynamic", help: "Clear dynamic entries from the MAC table", modes: EXEC, on: "switch", run: (c) => void ((c.dev as Switch).macTable = []) },
   { pattern: "show ip interface brief", help: "Brief summary of IP status and configuration", modes: EXEC, run: (c) => void c.out.push(...ipBrief(c)) },
   { pattern: "show ip route", help: "IP routing table", modes: EXEC, on: "layer3", run: (c) => void c.out.push(...showIpRoute(c)) },
+  { pattern: "show ip route <proto>", help: "Show routes learned from one source", modes: EXEC, on: "router", run: (c, a) => {
+    const p = a[0].toLowerCase();
+    if (!["static", "rip", "ospf", "bgp", "connected"].includes(p)) return void c.out.push("% Invalid input detected at '^' marker.");
+    c.out.push(...showIpRoute(c, p));
+  } },
+  { pattern: "show ip protocols", help: "IP routing protocol process parameters and statistics", modes: EXEC, on: "router", run: (c) => void c.out.push(...showIpProtocols(c)) },
+  { pattern: "show ip ospf neighbor", help: "Neighbor list", modes: EXEC, on: "router", run: (c) => void c.out.push(...showOspfNeighbor(c)) },
+  { pattern: "show ip ospf database", help: "Database summary", modes: EXEC, on: "router", run: (c) => void c.out.push(...showOspfDatabase(c)) },
+  { pattern: "show ip rip database", help: "IP RIP database", modes: EXEC, on: "router", run: (c) => void c.out.push(...showRipDatabase(c)) },
+  { pattern: "show ip bgp summary", help: "Summary of BGP neighbor status", modes: EXEC, on: "router", run: (c) => void c.out.push(...showBgpSummary(c)) },
+  { pattern: "show ip bgp", help: "BGP information", modes: EXEC, on: "router", run: (c) => void c.out.push(...showBgp(c)) },
+  { pattern: "traceroute <ip>", help: "Trace route to destination", modes: ["user", "priv"], on: "router", run: tracerouteCommand },
+  { pattern: "clear ip bgp <any>", help: "Clear BGP sessions", modes: EXEC, on: "router", run: (c) => void resetProtocol(c.net, "BGP") },
+  { pattern: "clear ip ospf process", help: "Reset all OSPF processes", modes: EXEC, on: "router", run: (c) => void resetProtocol(c.net, "OSPF") },
+  { pattern: "clear ip route <any>", help: "Delete routes from the routing table", modes: EXEC, on: "router", run: (c) => void resetProtocol(c.net, "RIP") },
   { pattern: "show ip arp", help: "IP ARP table", modes: EXEC, on: "layer3", run: (c) => void c.out.push(...showIpArp(c)) },
   { pattern: "clear arp-cache", help: "Clear the entire ARP cache", modes: EXEC, on: "layer3", run: (c) => void (c.dev.arp = {}) },
   { pattern: "show running-config", help: "Current operating configuration", modes: EXEC, run: (c) => void c.out.push(...showRunning(c)) },
@@ -716,10 +929,122 @@ const DEFS: Def[] = [
     ref.sub.vlan = id;
     ref.sub.native = true;
   } },
+
+  // ---- static routes and routing protocols ----
+  { pattern: "ip route <net> <mask> <hop>", help: "Establish static routes", modes: CONFIGS, on: "router", run: (c, a) => addStatic(c, a) },
+  { pattern: "ip route <net> <mask> <hop> <ad>", help: "Establish static routes", modes: CONFIGS, on: "router", run: (c, a) => addStatic(c, a) },
+  { pattern: "no ip route <net> <mask> <hop>", help: "Remove a static route", modes: CONFIGS, on: "router", run: (c, a) => {
+    const r = c.dev as Router;
+    r.statics = r.statics.filter((s) => !(s.net === a[0] && s.mask === a[1] && (s.nextHop === a[2] || s.iface === resolvePort(r, a[2]))));
+  } },
+  { pattern: "router rip", help: "Routing Information Protocol (RIP)", modes: CONFIGS, on: "router", run: (c) => {
+    const r = c.dev as Router;
+    r.rip ??= { version: 1, autoSummary: true, networks: [], passive: [] };
+    c.sess.mode = "config-router";
+    c.sess.routing = "rip";
+  } },
+  { pattern: "router ospf <pid>", help: "Open Shortest Path First (OSPF)", modes: CONFIGS, on: "router", run: (c, a) => {
+    const r = c.dev as Router;
+    const pid = Number(a[0]);
+    if (!Number.isInteger(pid) || pid < 1 || pid > 65535) return void c.out.push("% Invalid input detected at '^' marker.");
+    if (r.ospf?.pid !== pid) r.ospf = { pid, routerId: null, networks: [], passive: [] };
+    c.sess.mode = "config-router";
+    c.sess.routing = "ospf";
+  } },
+  { pattern: "router bgp <asn>", help: "Border Gateway Protocol (BGP)", modes: CONFIGS, on: "router", run: (c, a) => {
+    const r = c.dev as Router;
+    const asn = Number(a[0]);
+    if (!Number.isInteger(asn) || asn < 1 || asn > 4294967295) return void c.out.push("% Invalid input detected at '^' marker.");
+    if (r.bgp && r.bgp.asn !== asn) return void c.out.push(`BGP is already running; AS is ${r.bgp.asn}`);
+    r.bgp ??= { asn, routerId: null, neighbors: [], networks: [] };
+    c.sess.mode = "config-router";
+    c.sess.routing = "bgp";
+  } },
+  { pattern: "no router rip", help: "Remove RIP", modes: CONFIGS, on: "router", run: (c) => void ((c.dev as Router).rip = null) },
+  { pattern: "no router ospf <pid>", help: "Remove OSPF", modes: CONFIGS, on: "router", run: (c) => void ((c.dev as Router).ospf = null) },
+  { pattern: "no router bgp <asn>", help: "Remove BGP", modes: CONFIGS, on: "router", run: (c) => void ((c.dev as Router).bgp = null) },
+
+  { pattern: "version <n>", help: "Set routing protocol version", modes: ["config-router"], on: "router", run: (c, a) => {
+    if (c.sess.routing !== "rip") return void c.out.push("% Invalid input detected at '^' marker.");
+    const v = Number(a[0]);
+    if (v !== 1 && v !== 2) return void c.out.push("% Invalid input detected at '^' marker.");
+    (c.dev as Router).rip!.version = v;
+  } },
+  { pattern: "no auto-summary", help: "Disable automatic network number summarization", modes: ["config-router"], on: "router", run: (c) => {
+    if (c.sess.routing === "rip") (c.dev as Router).rip!.autoSummary = false;
+  } },
+  { pattern: "auto-summary", help: "Enable automatic network number summarization", modes: ["config-router"], on: "router", run: (c) => {
+    if (c.sess.routing === "rip") (c.dev as Router).rip!.autoSummary = true;
+  } },
+  { pattern: "network <ip>", help: "Enable routing on an IP network", modes: ["config-router"], on: "router", run: (c, a) => {
+    const r = c.dev as Router;
+    if (c.sess.routing !== "rip" || !validIp(a[0])) return void c.out.push("% Invalid input detected at '^' marker.");
+    const n = classful(a[0]).net;
+    if (!r.rip!.networks.includes(n)) r.rip!.networks.push(n);
+  } },
+  { pattern: "no network <ip>", help: "Disable routing on an IP network", modes: ["config-router"], on: "router", run: (c, a) => {
+    const r = c.dev as Router;
+    if (c.sess.routing === "rip") r.rip!.networks = r.rip!.networks.filter((n) => n !== classful(a[0]).net);
+  } },
+  { pattern: "network <ip> <wild> area <n>", help: "Enable routing on an IP network", modes: ["config-router"], on: "router", run: (c, a) => {
+    const r = c.dev as Router;
+    if (c.sess.routing !== "ospf" || !validIp(a[0]) || !validIp(a[1])) return void c.out.push("% Invalid input detected at '^' marker.");
+    const area = Number(a[2]);
+    if (!Number.isInteger(area) || area < 0) return void c.out.push("% Invalid input detected at '^' marker.");
+    if (!r.ospf!.networks.some((n) => n.net === a[0] && n.wildcard === a[1])) r.ospf!.networks.push({ net: a[0], wildcard: a[1], area });
+  } },
+  { pattern: "network <ip> mask <mask>", help: "Specify a network to announce via BGP", modes: ["config-router"], on: "router", run: (c, a) => {
+    const r = c.dev as Router;
+    if (c.sess.routing !== "bgp" || !validIp(a[0]) || !validMask(a[1])) return void c.out.push("% Invalid input detected at '^' marker.");
+    if (!r.bgp!.networks.some((n) => n.net === a[0] && n.mask === a[1])) r.bgp!.networks.push({ net: a[0], mask: a[1] });
+  } },
+  { pattern: "no network <ip> mask <mask>", help: "Stop announcing a network", modes: ["config-router"], on: "router", run: (c, a) => {
+    const r = c.dev as Router;
+    if (c.sess.routing === "bgp") r.bgp!.networks = r.bgp!.networks.filter((n) => !(n.net === a[0] && n.mask === a[1]));
+  } },
+  { pattern: "passive-interface <if>", help: "Suppress routing updates on an interface", modes: ["config-router"], on: "router", run: (c, a) => {
+    const r = c.dev as Router;
+    const port = resolvePort(r, a[0].replace(/\s+/g, ""));
+    const list = c.sess.routing === "rip" ? r.rip?.passive : c.sess.routing === "ospf" ? r.ospf?.passive : undefined;
+    if (!port || !list) return void c.out.push("% Invalid input detected at '^' marker.");
+    if (!list.includes(port)) list.push(port);
+  } },
+  { pattern: "no passive-interface <if>", help: "Allow routing updates on an interface", modes: ["config-router"], on: "router", run: (c, a) => {
+    const r = c.dev as Router;
+    const port = resolvePort(r, a[0].replace(/\s+/g, ""));
+    if (!port) return void c.out.push("% Invalid input detected at '^' marker.");
+    if (c.sess.routing === "rip") r.rip!.passive = r.rip!.passive.filter((n) => n !== port);
+    if (c.sess.routing === "ospf") r.ospf!.passive = r.ospf!.passive.filter((n) => n !== port);
+  } },
+  { pattern: "router-id <ip>", help: "router-id for this OSPF process", modes: ["config-router"], on: "router", run: (c, a) => {
+    if (c.sess.routing !== "ospf" || !validIp(a[0])) return void c.out.push("% Invalid input detected at '^' marker.");
+    (c.dev as Router).ospf!.routerId = a[0];
+  } },
+  { pattern: "bgp router-id <ip>", help: "Override configured router identifier", modes: ["config-router"], on: "router", run: (c, a) => {
+    if (c.sess.routing !== "bgp" || !validIp(a[0])) return void c.out.push("% Invalid input detected at '^' marker.");
+    (c.dev as Router).bgp!.routerId = a[0];
+  } },
+  { pattern: "neighbor <ip> remote-as <asn>", help: "Specify a BGP neighbor", modes: ["config-router"], on: "router", run: (c, a) => {
+    const r = c.dev as Router;
+    const asn = Number(a[1]);
+    if (c.sess.routing !== "bgp" || !validIp(a[0]) || !Number.isInteger(asn) || asn < 1) return void c.out.push("% Invalid input detected at '^' marker.");
+    r.bgp!.neighbors = [...r.bgp!.neighbors.filter((n) => n.ip !== a[0]), { ip: a[0], remoteAs: asn }];
+  } },
+  { pattern: "no neighbor <ip>", help: "Remove a BGP neighbor", modes: ["config-router"], on: "router", run: (c, a) => {
+    const r = c.dev as Router;
+    if (c.sess.routing === "bgp") r.bgp!.neighbors = r.bgp!.neighbors.filter((n) => n.ip !== a[0]);
+  } },
+  { pattern: "ip ospf cost <n>", help: "Interface cost", modes: ["config-if"], on: "router", run: (c, a) => {
+    const cost = Number(a[0]);
+    if (!Number.isInteger(cost) || cost < 1 || cost > 65535) return void c.out.push("% Invalid input detected at '^' marker.");
+    (c.dev as Router).ospfCost[c.sess.targets[0]] = cost;
+  } },
+  { pattern: "no ip ospf cost", help: "Interface cost", modes: ["config-if"], on: "router", run: (c) => void delete (c.dev as Router).ospfCost[c.sess.targets[0]] },
 ];
 
 // ----------------------------------------------------------------------------
 // matching
+
 // ----------------------------------------------------------------------------
 
 type Matched = { kind: "ok"; def: Def; args: string[] } | { kind: "invalid"; index: number; col: number } | { kind: "incomplete" } | { kind: "ambiguous"; token: string };
@@ -787,6 +1112,7 @@ function exitMode(sess: CliSession): boolean {
     sess.mode = "config";
     sess.targets = [];
     sess.vlanId = null;
+    sess.routing = null;
   }
   return true;
 }
@@ -808,6 +1134,7 @@ export function execute(net: Network, session: CliSession, input: string): CliRe
     session.mode = saved.mode;
     session.targets = saved.targets;
     session.vlanId = saved.vlanId;
+    session.routing = saved.routing;
     return result;
   }
 
@@ -826,7 +1153,7 @@ export function execute(net: Network, session: CliSession, input: string): CliRe
   let matched = matchTokens(defs, tokens);
   let usedGlobal = false;
   // A global configuration command typed inside an interface or VLAN context works there too.
-  if (matched.kind !== "ok" && ["config-if", "config-if-range", "config-vlan", "config-subif"].includes(session.mode)) {
+  if (matched.kind !== "ok" && ["config-if", "config-if-range", "config-vlan", "config-subif", "config-router"].includes(session.mode)) {
     const global = matchTokens(defsFor(dev, "config"), tokens);
     if (global.kind === "ok") {
       matched = global;
@@ -846,15 +1173,22 @@ export function execute(net: Network, session: CliSession, input: string): CliRe
     session.mode = "config";
     session.targets = [];
   }
+  const configuring = CONFIGS.includes(session.mode) || matched.def.pattern.startsWith("clear ip");
   matched.def.run(ctx, matched.args);
   if (matched.def.pattern === "exit" && !usedGlobal) exitMode(session);
-  return { lines: out, ping: ctx.ping };
+  // any change on a router can alter the routing tables; report what had to be exchanged
+  let proto: Trace | undefined;
+  if (configuring && net.hasRouters()) {
+    const trace = reconverge(net);
+    if (trace.messages.length > 0 || trace.logs.length > 0) proto = trace;
+  }
+  return { lines: out, ping: ctx.ping, proto };
 }
 
 /** "?": what could come next at this point. */
 export function help(net: Network, session: CliSession, input: string): string[] {
   const dev = net.devices[session.dev];
-  if (dev.kind === "pc") return ["Perintah: ipconfig, ipconfig /all, ping <ip>, arp -a"];
+  if (dev.kind === "pc") return ["Perintah: ipconfig, ipconfig /all, ping <ip>, tracert <ip>, arp -a"];
   const defs = [...defsFor(dev, session.mode), ...(CONFIGS.includes(session.mode) ? defsFor(dev, "config") : [])];
   const tokens = input.trim() === "" ? [] : input.trim().split(/\s+/);
   const endsWithSpace = /\s$/.test(input) || input.trim() === "";
@@ -921,6 +1255,16 @@ function executePc(net: Network, pc: Pc, input: string): CliResult {
     const entries = Object.entries(pc.arp);
     if (entries.length === 0) return { lines: ["No ARP Entries Found"] };
     return { lines: ["  Internet Address      Physical Address      Type", ...entries.map(([ip, mac]) => `  ${pad(ip, 22)}${pad(mac, 22)}dynamic`)] };
+  }
+  if (lower === "tracert") {
+    const target = rest[0];
+    if (!target || !validIp(target)) return { lines: ["Unable to resolve target system name " + (target ?? "") + "."] };
+    const trace = tracePath(net, pc.id, target);
+    const lines = ["", `Tracing route to ${target} over a maximum of 30 hops:`, ""];
+    trace.hops.forEach((h, i) => lines.push(`  ${String(i + 1).padStart(2)}   ${String(i === 0 ? 0 : 1).padStart(2)} ms    ${"0".padStart(2)} ms    ${"0".padStart(2)} ms   ${h.ip}`));
+    if (!trace.reached && trace.failure === "no-route") lines.push(`  ${String(trace.hops.length + 1).padStart(2)}   ${trace.failedAt ?? target}  reports: Destination host unreachable.`);
+    lines.push("", "Trace complete.");
+    return { lines };
   }
   if (lower === "ping") {
     const target = rest[0];

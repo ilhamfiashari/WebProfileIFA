@@ -46,6 +46,27 @@ export type Switch = {
 
 export type SubIface = { name: string; vlan: number | null; native: boolean; ip: string | null; mask: string | null };
 export type RouterIface = { name: PortName; shutdown: boolean; ip: string | null; mask: string | null; mac: Mac; subs: Record<string, SubIface> };
+export type RouteProto = "C" | "S" | "R" | "O" | "B";
+/** One installed route. A prefix with equal-cost paths has several entries. */
+export type RibEntry = { proto: RouteProto; net: string; prefix: number; ad: number; metric: number; nextHop: string | null; iface: PortName; since: number };
+export type StaticRoute = { net: string; mask: string; nextHop: string | null; iface: PortName | null; ad: number };
+export type RipCfg = { version: 1 | 2; autoSummary: boolean; networks: string[]; passive: PortName[] };
+export type OspfCfg = { pid: number; routerId: string | null; networks: { net: string; wildcard: string; area: number }[]; passive: PortName[] };
+export type BgpCfg = { asn: number; routerId: string | null; neighbors: { ip: string; remoteAs: number }[]; networks: { net: string; mask: string }[] };
+export type OspfNbr = { id: string; ip: string; iface: PortName; role: "DR" | "BDR"; cost: number };
+export type BgpPath = { net: string; prefix: number; nextHop: string; asPath: number[]; peer: string | null; peerId: string; best: boolean };
+export type BgpPeer = { ip: string; remoteAs: number; state: "Established" | "Active" | "Idle"; received: number; since: number };
+export type RipRoute = { net: string; prefix: number; metric: number; nextHop: string; iface: PortName };
+/** What the routing protocols worked out; recomputed after every change. */
+export type RoutingState = {
+  ospfId: string | null;
+  ospfNbrs: OspfNbr[];
+  ospfLsa: { id: string; links: number }[];
+  bgpId: string | null;
+  bgpPeers: BgpPeer[];
+  bgpTable: BgpPath[];
+  ripRoutes: RipRoute[];
+};
 export type Router = {
   kind: "router";
   id: DeviceId;
@@ -54,6 +75,14 @@ export type Router = {
   ifaces: Record<PortName, RouterIface>;
   ifaceOrder: PortName[];
   arp: Record<string, Mac>;
+  statics: StaticRoute[];
+  rip: RipCfg | null;
+  ospf: OspfCfg | null;
+  bgp: BgpCfg | null;
+  ospfCost: Record<PortName, number>;
+  /** The routing table. Empty until the first reconvergence; the lab then falls back to connected networks. */
+  rib: RibEntry[];
+  state: RoutingState;
 };
 
 export type Pc = {
@@ -70,7 +99,7 @@ export type Pc = {
 };
 
 export type Device = Switch | Router | Pc;
-export type Link = { id: string; a: { dev: DeviceId; port: PortName }; b: { dev: DeviceId; port: PortName } };
+export type Link = { id: string; a: { dev: DeviceId; port: PortName }; b: { dev: DeviceId; port: PortName }; /** A cable pulled out. */ cut?: boolean };
 
 export type Outcome = "forward" | "flood" | "route" | "deliver" | "reply" | "drop" | "ignore" | "learn";
 export type PduType = "ARP" | "ICMP";
@@ -166,14 +195,16 @@ export function newSwitch(id: DeviceId, hostname: string, seed: number, layer3 =
   };
 }
 
-export function newRouter(id: DeviceId, hostname: string, seed: number): Router {
+export const emptyRoutingState = (): RoutingState => ({ ospfId: null, ospfNbrs: [], ospfLsa: [], bgpId: null, bgpPeers: [], bgpTable: [], ripRoutes: [] });
+
+export function newRouter(id: DeviceId, hostname: string, seed: number, ports = 2): Router {
   const ifaces: Record<PortName, RouterIface> = {};
   const order: PortName[] = [];
-  ["GigabitEthernet0/0", "GigabitEthernet0/1"].forEach((name, i) => {
+  Array.from({ length: ports }, (_, i) => `GigabitEthernet0/${i}`).forEach((name, i) => {
     ifaces[name] = { name, shutdown: true, ip: null, mask: null, mac: macFrom("0002.16", seed + i), subs: {} };
     order.push(name);
   });
-  return { kind: "router", id, hostname, model: "1941", ifaces, ifaceOrder: order, arp: {} };
+  return { kind: "router", id, hostname, model: "1941", ifaces, ifaceOrder: order, arp: {}, statics: [], rip: null, ospf: null, bgp: null, ospfCost: {}, rib: [], state: emptyRoutingState() };
 }
 
 export function newPc(id: DeviceId, hostname: string, seed: number, ip: string, mask: string, gw: string | null): Pc {
@@ -184,11 +215,19 @@ export function newPc(id: DeviceId, hostname: string, seed: number, ip: string, 
 // the network
 // ----------------------------------------------------------------------------
 
+type L3If = { name: string; ip: string; mask: string; vlan: number | null; port?: PortName; sub?: SubIface };
 type Out = { port: PortName; frame: Frame };
 type Handled = { outputs: Out[]; steps: string[]; outcome: Outcome; ok: boolean; summary: string; tag?: string };
 type Packet = { at: DeviceId; port: PortName; from: DeviceId; fromPort: PortName; frame: Frame; depth: number };
 
 const EVENT_CAP = 400;
+
+const PROTO_NAME: Record<RouteProto, string> = { C: "connected", S: "static", R: "RIP", O: "OSPF", B: "BGP" };
+
+function describeRoute(egress: L3If, nextHop: string, entry: RibEntry | null, ttl: number): string {
+  if (!entry) return `Rute: ${networkOf(egress.ip, egress.mask)}/${prefixOf(egress.mask)} terhubung langsung lewat ${abbr(egress.name)}. TTL dikurangi menjadi ${ttl}.`;
+  return `Rute ${PROTO_NAME[entry.proto]}: ${entry.net}/${entry.prefix} [${entry.ad}/${entry.metric}] via ${nextHop}, keluar lewat ${abbr(egress.name)}. TTL dikurangi menjadi ${ttl}.`;
+}
 
 export class Network {
   devices: Record<DeviceId, Device> = {};
@@ -202,6 +241,10 @@ export class Network {
   /** Set when the ping being run gets an answer. */
   private answer: { kind: "reply" | "unreachable"; from: string; ttl: number } | null = null;
   private pinger: { dev: DeviceId; id: number; seq: number } | null = null;
+  /** Packets a router holds back while it waits for ARP. */
+  private held: { dev: DeviceId; nextHop: string; egress: L3If; ip: IpPdu }[] = [];
+  /** When true, transit packets wait for ARP instead of being dropped (the routing labs). */
+  holdTransit = false;
 
   add(device: Device) {
     this.devices[device.id] = device;
@@ -212,8 +255,8 @@ export class Network {
   }
   peer(dev: DeviceId, port: PortName): { dev: DeviceId; port: PortName } | null {
     for (const link of this.links) {
-      if (link.a.dev === dev && link.a.port === port) return link.b;
-      if (link.b.dev === dev && link.b.port === port) return link.a;
+      if (link.a.dev === dev && link.a.port === port) return link.cut ? null : link.b;
+      if (link.b.dev === dev && link.b.port === port) return link.cut ? null : link.a;
     }
     return null;
   }
@@ -266,15 +309,21 @@ export class Network {
     });
   }
 
+  hasRouters(): boolean {
+    return Object.values(this.devices).some((d) => d.kind === "router");
+  }
+
   /** An independent copy, to try something out without touching the lab. */
   clone(): Network {
     const copy = new Network();
     copy.devices = structuredClone(this.devices);
     copy.links = structuredClone(this.links);
+    copy.holdTransit = this.holdTransit;
     return copy;
   }
 
   clearCaches() {
+    this.held = [];
     for (const d of Object.values(this.devices)) {
       if (d.kind === "switch") {
         d.macTable = [];
@@ -514,8 +563,8 @@ export class Network {
   // ---- layer 3: shared by routers and multilayer switches -------------------
 
   /** Connected interfaces of a layer-3 device, as {name, ip, mask}. */
-  private l3Interfaces(dev: Router | Switch): { name: string; ip: string; mask: string; vlan: number | null; port?: PortName; sub?: SubIface }[] {
-    const list: { name: string; ip: string; mask: string; vlan: number | null; port?: PortName; sub?: SubIface }[] = [];
+  private l3Interfaces(dev: Router | Switch): L3If[] {
+    const list: L3If[] = [];
     if (dev.kind === "router") {
       for (const iface of Object.values(dev.ifaces)) {
         if (iface.shutdown) continue;
@@ -593,6 +642,12 @@ export class Network {
       }
       if (arp.tha !== mac && arp.tpa !== ingress.ip) return { outputs: [], steps: [...steps, "ARP reply ini bukan untuk router."], outcome: "ignore", ok: true, summary: "ARP reply bukan untuk router" };
       arpTable[arp.spa] = arp.sha;
+      const waiting = this.held.filter((h) => h.dev === dev.id && h.nextHop === arp.spa);
+      if (waiting.length > 0) {
+        this.held = this.held.filter((h) => !waiting.includes(h));
+        const released = waiting.flatMap((h) => this.l3Out(dev, h.egress, { dst: arp.sha, src: dev.kind === "router" ? dev.ifaces[h.egress.port!].mac : dev.mac, vlan: null, type: "ip", ip: h.ip }));
+        return { outputs: released, steps: [...steps, `ARP reply tiba: ${arp.spa} berada di MAC ${arp.sha}. Router mencatatnya di tabel ARP.`, "Paket yang menunggu ARP kini dikirim ke MAC itu."], outcome: "route", ok: true, summary: `ARP dipelajari, paket ke ${arp.spa} diteruskan` };
+      }
       return { outputs: [], steps: [...steps, `ARP reply tiba: ${arp.spa} berada di MAC ${arp.sha}. Router mencatatnya di tabel ARP.`, "Paket yang tadi memicu ARP sudah dibuang (router tidak menahannya); paket berikutnya akan memakai entri ini."], outcome: "learn", ok: true, summary: `ARP dipelajari: ${arp.spa}` };
     }
 
@@ -619,26 +674,53 @@ export class Network {
     if (dev.kind === "switch" && !dev.ipRouting) {
       return { outputs: [], steps: [...steps, `Paket untuk ${ip.dst} bukan untuk switch ini, dan "ip routing" belum diaktifkan, jadi switch tidak meneruskannya antar VLAN. Paket dibuang.`], outcome: "drop", ok: false, summary: "ip routing mati" };
     }
-    const egress = ifaces.find((i) => sameSubnet(i.ip, ip.dst, i.mask));
+    const route = this.resolveRoute(dev, ip.dst, ifaces);
     steps.push(`Tujuan ${ip.dst} bukan alamat perangkat ini, jadi ini harus di-route. ${dev.hostname} mencari di tabel routing.`);
-    if (!egress) {
+    if (!route) {
       steps.push(`Tidak ada rute ke ${ip.dst}. Paket dibuang dan ICMP "destination host unreachable" dikirim ke ${ip.src}.`);
       const err: IpPdu = { src: ingress.ip, dst: ip.src, ttl: 255, ipId: this.newIpId(), icmp: { type: 3, code: 1, id: 0, seq: 0 } };
       const sent = this.l3Emit(dev, err, steps);
       return { outputs: sent, steps, outcome: "reply", ok: false, summary: `Tidak ada rute ke ${ip.dst}`, tag: "ICMP unreachable" };
     }
+    const { egress, nextHop, entry } = route;
     if (ip.ttl <= 1) return { outputs: [], steps: [...steps, "TTL habis. Paket dibuang."], outcome: "drop", ok: false, summary: "TTL habis" };
-    steps.push(`Rute: ${networkOf(egress.ip, egress.mask)}/${prefixOf(egress.mask)} terhubung langsung lewat ${abbr(egress.name)}. TTL dikurangi menjadi ${ip.ttl - 1}.`);
+    steps.push(describeRoute(egress, nextHop, entry, ip.ttl - 1));
     const forwarded: IpPdu = { ...ip, ttl: ip.ttl - 1 };
-    const outputs = this.l3EmitVia(dev, forwarded, egress, steps);
-    const arpMissing = !arpTable[ip.dst];
+    const outputs = this.l3EmitVia(dev, forwarded, egress, steps, nextHop, this.holdTransit);
+    const arpMissing = !arpTable[nextHop];
+    const holding = arpMissing && this.holdTransit;
     return {
       outputs,
       steps,
       outcome: "route",
-      ok: !arpMissing,
-      summary: arpMissing ? `ARP untuk ${ip.dst} dulu; paket pertama dibuang` : `Di-route ${abbr(ingress.name)} → ${abbr(egress.name)}`,
+      ok: !arpMissing || holding,
+      summary: arpMissing ? (holding ? `ARP untuk ${nextHop} dulu; paket ditahan` : `ARP untuk ${nextHop} dulu; paket pertama dibuang`) : `Di-route ${abbr(ingress.name)} → ${abbr(egress.name)}`,
     };
+  }
+
+  /** Longest-prefix match over the routing table; falls back to connected networks while no table exists. */
+  private resolveRoute(dev: Router | Switch, dst: string, ifaces: L3If[]): { egress: L3If; nextHop: string; entry: RibEntry | null } | null {
+    if (dev.kind !== "router" || dev.rib.length === 0) {
+      const egress = ifaces.find((i) => sameSubnet(i.ip, dst, i.mask));
+      return egress ? { egress, nextHop: dst, entry: null } : null;
+    }
+    const target = ipToInt(dst);
+    let bestPrefix = -1;
+    let matches: RibEntry[] = [];
+    for (const e of dev.rib) {
+      const mask = e.prefix === 0 ? 0 : (0xffffffff << (32 - e.prefix)) >>> 0;
+      if (((target & mask) >>> 0) !== ipToInt(e.net)) continue;
+      if (e.prefix > bestPrefix) {
+        bestPrefix = e.prefix;
+        matches = [e];
+      } else if (e.prefix === bestPrefix) matches.push(e);
+    }
+    if (matches.length === 0) return null;
+    // equal-cost paths share load per destination, like CEF
+    const entry = matches[target % matches.length];
+    const egress = ifaces.find((i) => i.name === entry.iface);
+    if (!egress) return null;
+    return { egress, nextHop: entry.nextHop ?? dst, entry: entry.proto === "C" ? null : entry };
   }
 
   /** Put a frame onto the wire from a logical interface. */
@@ -649,25 +731,30 @@ export class Network {
     return this.l2Forward(dev, vlan, { ...frame, vlan: null }, null, []).outputs;
   }
 
-  private l3EmitVia(dev: Router | Switch, ip: IpPdu, egress: { name: string; ip: string; mask: string; vlan: number | null; port?: PortName }, steps: string[]): Out[] {
+  private l3EmitVia(dev: Router | Switch, ip: IpPdu, egress: L3If, steps: string[], nextHop: string = ip.dst, hold = false): Out[] {
     const mac = dev.kind === "router" ? dev.ifaces[egress.port!].mac : dev.mac;
-    const known = dev.arp[ip.dst];
+    const known = dev.arp[nextHop];
     if (known) {
-      steps.push(`MAC untuk ${ip.dst} sudah ada di tabel ARP (${known}). Paket dibungkus frame baru dan dikirim lewat ${abbr(egress.name)}.`);
+      steps.push(`MAC untuk ${nextHop} sudah ada di tabel ARP (${known}). Paket dibungkus frame baru dan dikirim lewat ${abbr(egress.name)}.`);
       return this.l3Out(dev, egress, { dst: known, src: mac, vlan: null, type: "ip", ip });
     }
-    steps.push(`Tabel ARP belum punya ${ip.dst}. ${dev.hostname} mengirim ARP request lewat ${abbr(egress.name)} dan membuang paket ini; ping berikutnya akan berhasil.`);
-    return this.l3Out(dev, egress, this.arpRequest(mac, egress.ip, ip.dst));
+    if (hold) {
+      this.held.push({ dev: dev.id, nextHop, egress, ip });
+      steps.push(`Tabel ARP belum punya ${nextHop}. ${dev.hostname} mengirim ARP request lewat ${abbr(egress.name)} dan menahan paket ini sampai ARP reply datang.`);
+    } else {
+      steps.push(`Tabel ARP belum punya ${nextHop}. ${dev.hostname} mengirim ARP request lewat ${abbr(egress.name)} dan membuang paket ini; ping berikutnya akan berhasil.`);
+    }
+    return this.l3Out(dev, egress, this.arpRequest(mac, egress.ip, nextHop));
   }
 
   /** A layer-3 device sending its own packet (a reply, an error, or a ping). */
   private l3Emit(dev: Router | Switch, ip: IpPdu, steps: string[]): Out[] {
-    const egress = this.l3Interfaces(dev).find((i) => sameSubnet(i.ip, ip.dst, i.mask));
-    if (!egress) {
+    const route = this.resolveRoute(dev, ip.dst, this.l3Interfaces(dev));
+    if (!route) {
       steps.push(`Tidak ada rute ke ${ip.dst}; paket tidak bisa dikirim.`);
       return [];
     }
-    return this.l3EmitVia(dev, ip, egress, steps);
+    return this.l3EmitVia(dev, ip, route.egress, steps, route.nextHop, this.holdTransit);
   }
 
   // ---- ping ------------------------------------------------------------------
@@ -683,6 +770,7 @@ export class Network {
     for (let i = 1; i <= count; i += 1) {
       this.iteration = i - 1;
       this.events = [];
+      this.held = [];
       this.answer = null;
       this.pinger = { dev: srcId, id, seq: i };
       this.baseTime = (i - 1) * (src.kind === "pc" ? 1.0 : 2.0);
@@ -692,15 +780,15 @@ export class Network {
         ip.src = src.ip;
         started = this.pcSendIp(src, ip, 0);
       } else {
-        const egress = this.l3Interfaces(src).find((x) => sameSubnet(x.ip, dstIp, x.mask));
+        const route = this.resolveRoute(src, dstIp, this.l3Interfaces(src));
         const ownIp = this.l3Interfaces(src).find((x) => x.ip === dstIp);
         if (ownIp) {
           this.answer = { kind: "reply", from: dstIp, ttl: 255 };
           started = true;
-        } else if (egress) {
-          ip.src = egress.ip;
+        } else if (route) {
+          ip.src = route.egress.ip;
           const steps: string[] = [];
-          const outs = this.l3EmitVia(src, ip, egress, steps);
+          const outs = this.l3EmitVia(src, ip, route.egress, steps, route.nextHop, false);
           for (const out of outs) this.transmit(srcId, out.port, out.frame, 0);
           started = true;
         }
