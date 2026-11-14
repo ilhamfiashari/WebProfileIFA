@@ -1,12 +1,12 @@
 Hampir semua mahasiswa bisa menjawab "VLAN itu memisahkan broadcast domain". Kalau saya lanjutkan dengan "lalu kenapa PC di VLAN 10 tidak bisa mengirim ping ke PC di VLAN 20 padahal tersambung ke switch yang sama?", jawabannya biasanya berhenti di "karena beda VLAN". Jawaban itu benar, tapi tidak menjelaskan apa-apa. Yang menjelaskan adalah apa yang terjadi pada frame, dari kabel PC sampai ke router dan kembali.
 
-Tulisan ini mengikuti frame itu. Kita mulai dari VLAN di satu switch, naik ke trunk antar-switch, lalu tiga cara membuat VLAN yang berbeda bisa saling bicara: router dengan satu kabel per VLAN, router-on-a-stick, dan switch layer 3. Simulator di tengah tulisan memakai terminal IOS sungguhan-mirip, jadi sebaiknya konfigurasinya diketik sendiri sambil membaca.
+Tulisan ini mengikuti frame itu. Kita mulai dari VLAN di satu switch, naik ke trunk antar-switch, lalu tiga cara membuat VLAN yang berbeda bisa saling berkomunikasi: router dengan satu kabel per VLAN, router-on-a-stick, dan switch layer 3. Simulator di tengah tulisan memakai terminal IOS yang meniru perangkat sungguhan, jadi sebaiknya konfigurasinya diketik sendiri sambil membaca.
 
 ## VLAN: satu switch, beberapa jaringan
 
 Tanpa VLAN, semua port switch berada di satu broadcast domain. ARP request dari PC1 dikirim ke semua port, dan itu berlaku untuk setiap host. VLAN membagi switch menjadi beberapa switch virtual yang tidak saling melihat. Frame yang masuk dari port di VLAN 10 hanya akan diteruskan ke port VLAN 10, dan tabel MAC pun disimpan per VLAN.
 
-Konfigurasinya dua langkah: bikin VLAN, lalu pasang port ke VLAN itu.
+Konfigurasinya dua langkah: membuat VLAN, lalu pasang port ke VLAN itu.
 
 ```
 SW1(config)# vlan 10
@@ -18,7 +18,7 @@ SW1(config-if)# switchport mode access
 SW1(config-if)# switchport access vlan 10
 ```
 
-Port yang dipasang ke satu VLAN disebut port *access*. PC yang tersambung ke sana tidak tahu apa-apa tentang VLAN. Frame dari PC keluar polos, dan switch yang memutuskan "frame ini milik VLAN 10" berdasarkan konfigurasi port.
+Port yang dipasang ke satu VLAN disebut port *access*. PC yang tersambung ke sana tidak mengenal VLAN. Frame dari PC keluar polos, dan switch yang memutuskan "frame ini milik VLAN 10" berdasarkan konfigurasi port.
 
 Ada satu perilaku yang membuat banyak orang bingung saat pertama kali melihatnya. Kalau kamu mengetik `switchport access vlan 30` padahal VLAN 30 belum dibuat, IOS tidak menolak. Ia membuat VLAN 30 sendiri dan mencetak `% Access VLAN does not exist. Creating vlan 30`. Nama VLAN-nya otomatis menjadi VLAN0030. Itu sebabnya kesalahan ketik pada nomor VLAN sering baru ketahuan berhari-hari kemudian.
 
@@ -46,19 +46,19 @@ Port        Vlans allowed on trunk
 Gi0/1       10,20
 ```
 
-Tiga hal yang perlu kamu tahu tentang trunk:
+Trunk punya tiga sifat yang perlu dipahami:
 
 **VLAN native** adalah satu-satunya VLAN yang melewati trunk tanpa tag. Bawaannya VLAN 1. Kedua ujung harus sepakat tentang VLAN native, kalau tidak frame akan tersesat ke VLAN yang salah.
 
 **Daftar allowed VLAN harus cocok di kedua ujung.** Coba di SW2 batasi hanya VLAN 10, lalu ping dari PC2 ke PC4 (keduanya VLAN 20). Frame berhasil melewati kabel dan baru dibuang di switch seberang. Di event list simulator, baris itu berwarna merah dengan penjelasan "VLAN 20 tidak ada dalam daftar allowed VLAN trunk". Kalau pembatasnya ada di SW1, frame bahkan tidak pernah dikirim, dan tidak ada satu pun peristiwa yang muncul di SW2. Dari sisi PC kedua kasus itu kelihatan sama (ping timeout), tetapi petunjuk mencarinya berbeda.
 
-**DTP bisa membuat trunk tanpa kamu minta.** Port switch Cisco secara bawaan berada dalam mode *dynamic auto*: ia mau menjadi trunk kalau ujung seberang yang memintanya. Jadi cukup satu ujung yang diberi `mode trunk`, dan ujung lainnya ikut menjadi trunk. Itu praktis di lab dan berbahaya di jaringan sungguhan, makanya praktik yang baik adalah menetapkan mode secara eksplisit di kedua ujung.
+**DTP bisa membuat trunk tanpa kamu minta.** Port switch Cisco secara bawaan berada dalam mode *dynamic auto*: ia mau menjadi trunk kalau ujung seberang yang memintanya. Jadi cukup satu ujung yang diberi `mode trunk`, dan ujung lainnya ikut menjadi trunk. Itu praktis di lab dan berbahaya di jaringan sungguhan, karena itu praktik yang baik adalah menetapkan mode secara eksplisit di kedua ujung.
 
 ## Antar VLAN: butuh perangkat layer 3
 
 Sekarang kembali ke pertanyaan awal. PC1 (192.168.10.11) dan PC2 (192.168.20.11) berada di VLAN yang berbeda, dan itu berarti subnet yang berbeda. Saat PC1 hendak mengirim ke 192.168.20.11, ia menghitung bahwa alamat itu di luar subnetnya, lalu mengirim paketnya ke gateway. Ia perlu MAC gateway untuk itu, jadi ia mengirim ARP request untuk 192.168.10.1.
 
-Pada lab pertama tidak ada yang punya alamat itu, jadi ARP request menyebar di VLAN 10, tidak ada yang menjawab, dan ping berakhir dengan `Request timed out`. Perhatikan bahwa paket ICMP-nya sendiri bahkan tidak pernah dikirim. Tidak ada MAC gateway, tidak ada frame.
+Pada lab pertama tidak ada yang punya alamat itu, jadi ARP request menyebar di VLAN 10, tidak ada yang menjawab, dan ping berakhir dengan `Request timed out`. Paket ICMP-nya sendiri bahkan tidak pernah dikirim: tanpa MAC gateway, tidak ada frame yang bisa dibentuk.
 
 Yang kurang adalah perangkat layer 3 yang punya satu kaki di tiap VLAN. Ada tiga cara memberikannya, dari yang paling mudah dibayangkan.
 
@@ -103,13 +103,13 @@ R1(config-subif)# encapsulation dot1Q 20
 R1(config-subif)# ip address 192.168.20.1 255.255.255.0
 ```
 
-Urutan `encapsulation` lalu `ip address` bukan soal selera. Kalau kamu memasang alamat IP lebih dulu, IOS menjawab `% Configuring IP routing on a LAN subinterface is only allowed if that subinterface is already configured as part of an IEEE 802.10, IEEE 802.1Q, or ISL Virtual LAN`. Pesan yang panjang itu hanya berarti: beri tahu dulu VLAN mana yang dilayani subinterface ini.
+Urutan `encapsulation` lalu `ip address` wajib diikuti. Kalau kamu memasang alamat IP lebih dulu, IOS menjawab `% Configuring IP routing on a LAN subinterface is only allowed if that subinterface is already configured as part of an IEEE 802.10, IEEE 802.1Q, or ISL Virtual LAN`. Pesan yang panjang itu hanya berarti: beri tahu dulu VLAN mana yang dilayani subinterface ini.
 
 Lalu apa yang terjadi saat PC1 mengirim ping ke PC2? Ikuti di event list:
 
 PC1 meng-ARP gateway-nya dan router menjawab dengan MAC antarmuka Gi0/0. Paket ICMP kemudian dikirim dengan MAC tujuan router, masuk ke SW1 di port VLAN 10, keluar lewat trunk dengan tag VLAN 10. Router menerima frame bertag itu, mencocokkannya dengan subinterface Gi0/0.10, dan melepas tag-nya. Ia memeriksa tabel routing, menemukan 192.168.20.0/24 terhubung langsung lewat Gi0/0.20, mengurangi TTL dari 128 menjadi 127, lalu membungkus ulang paketnya dalam frame baru dengan MAC sumber router dan MAC tujuan PC2, kali ini bertag VLAN 20. Frame itu kembali ke SW1 lewat kabel yang sama dan keluar ke PC2.
 
-Perhatikan bahwa kabel trunk itu dilewati dua kali: sekali naik ke router, sekali turun. Inilah alasan nama "on a stick", dan inilah juga batas kinerjanya.
+Kabel trunk itu dilewati dua kali: sekali naik ke router, sekali turun. Karena itu namanya "on a stick", dan kapasitas satu kabel itu pula yang membatasi kinerjanya.
 
 Ada satu hal lagi yang membuat orang mengira konfigurasinya salah padahal tidak. Ping pertama biasanya gagal. Router belum punya MAC PC2, jadi saat paket pertama tiba, ia mengirim ARP request dan membuang paket itu. IOS tidak menahan paket yang menunggu ARP. Pada pengujian dari router sendiri, hasilnya terlihat seperti ini:
 
@@ -124,7 +124,7 @@ Titik pertama itu adalah ARP. Jalankan ping yang sama sekali lagi dan hasilnya `
 
 ### Switch layer 3 dan SVI
 
-Pada jaringan kampus, memutar semua lalu lintas antar-VLAN lewat satu kabel ke router bukan desain yang baik. Switch layer 3 melakukan routing di dalam dirinya sendiri, dengan *interface VLAN* (SVI) sebagai gateway untuk masing-masing VLAN.
+Pada jaringan kampus, memutar semua lalu lintas antar-VLAN lewat satu kabel ke router kurang baik sebagai desain. Switch layer 3 melakukan routing di dalam dirinya sendiri, dengan *interface VLAN* (SVI) sebagai gateway untuk masing-masing VLAN.
 
 ```
 DSW1(config)# ip routing
@@ -160,4 +160,4 @@ Urutan yang menurut saya paling berguna: selesaikan lab pertama dan ping PC1 ke 
 
 ## Yang disederhanakan
 
-Simulator ini bukan perangkat Cisco, dan tidak semua yang ada di jaringan nyata dimodelkan. Spanning tree, VTP, dan CDP tidak ada. Tabel MAC dan ARP tidak kedaluwarsa. Selisih waktu pada event list dan nilai `time=` pada ping adalah perkiraan, bukan pengukuran. Yang dimodelkan dengan serius adalah hal-hal yang dibahas di atas: tagging 802.1Q, mode access dan trunk (termasuk DTP), tabel MAC per VLAN, ARP, subinterface, SVI, dan perilaku IOS yang membuang paket pertama saat menunggu ARP. Format keluaran perintah show dibuat mengikuti IOS, tetapi untuk ketepatan di perangkatmu sendiri, tetap uji dengan GNS3, Packet Tracer, atau perangkat sungguhan.
+Simulator ini bukan perangkat Cisco, dan tidak semua yang ada di jaringan nyata dimodelkan. Spanning tree, VTP, dan CDP tidak ada. Tabel MAC dan ARP tidak kedaluwarsa. Selisih waktu pada event list dan nilai `time=` pada ping adalah perkiraan. Yang dimodelkan dengan serius adalah hal-hal yang dibahas di atas: tagging 802.1Q, mode access dan trunk (termasuk DTP), tabel MAC per VLAN, ARP, subinterface, SVI, dan perilaku IOS yang membuang paket pertama saat menunggu ARP. Format keluaran perintah show dibuat mengikuti IOS, tetapi untuk ketepatan di perangkatmu sendiri, tetap uji dengan GNS3, Packet Tracer, atau perangkat sungguhan.
