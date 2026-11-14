@@ -99,7 +99,7 @@ export function resetProtocol(net: Network, proto: ProtoName | "all") {
 // addresses
 // ----------------------------------------------------------------------------
 
-const AD = { C: 0, S: 1, B: 20, O: 110, R: 120 } as const;
+const AD = { C: 0, S: 1, B: 20, IB: 200, O: 110, R: 120 } as const;
 const maskInt = (prefix: number) => (prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0);
 export const prefixToMask = (prefix: number) => intToIp(maskInt(prefix));
 export function classful(ip: string): { net: string; prefix: number } {
@@ -575,7 +575,7 @@ function runOspf(net: Network, routers: Router[], segs: Seg[], memo: Memo, candi
 
 const bgpId = (net: Network, r: Router) => r.bgp?.routerId ?? highestIp(net, r) ?? "0.0.0.0";
 
-type Path = { net: string; prefix: number; asPath: number[]; nextHop: string; peer: string | null; peerId: string };
+type Path = { net: string; prefix: number; asPath: number[]; nextHop: string; peer: string | null; peerId: string; ibgp: boolean; valid: boolean };
 
 function runBgp(net: Network, routers: Router[], segs: Seg[], memo: Memo, candidates: Map<DeviceId, RibEntry[]>, pre: Map<DeviceId, RibEntry[]>, nextPhase: () => number, send: Sender, log: Logger) {
   const speakers = routers.filter((r) => r.bgp);
@@ -583,7 +583,7 @@ function runBgp(net: Network, routers: Router[], segs: Seg[], memo: Memo, candid
   const links = directed(segs);
 
   // sessions: the neighbour address is on a shared link and both sides agree on the AS numbers
-  type Sess = { near: End; far: End; peerIp: string; linkId: string };
+  type Sess = { near: End; far: End; peerIp: string; linkId: string; ibgp: boolean };
   const sessions: Sess[] = [];
   const stateOf = new Map<string, "Established" | "Active" | "Idle">();
   for (const r of speakers) {
@@ -598,7 +598,7 @@ function runBgp(net: Network, routers: Router[], segs: Seg[], memo: Memo, candid
       const back = far.bgp?.neighbors.find((m) => m.ip === link.near.ip);
       if (far.bgp && back && back.remoteAs === r.bgp!.asn && n.remoteAs === far.bgp.asn) {
         stateOf.set(key, "Established");
-        sessions.push({ near: link.near, far: link.far, peerIp: n.ip, linkId: link.seg.link.id });
+        sessions.push({ near: link.near, far: link.far, peerIp: n.ip, linkId: link.seg.link.id, ibgp: far.bgp.asn === r.bgp!.asn });
       } else stateOf.set(key, "Active");
     }
   }
@@ -628,7 +628,7 @@ function runBgp(net: Network, routers: Router[], segs: Seg[], memo: Memo, candid
     const open = nextPhase();
     for (const s of fresh) {
       for (const [from, to] of [[s.near, s.far], [s.far, s.near]] as const) {
-        send("BGP · OPEN", "BGP", from, to, "OPEN", [`My AS ${from.r.bgp!.asn}, hold time 180 s, BGP ID ${ids.get(from.r.id)}`, "Tetangga memeriksa: AS saya = remote-as yang ia tulis?", "State: OpenSent → OpenConfirm"], open);
+        send("BGP · OPEN", "BGP", from, to, "OPEN", [`My AS ${from.r.bgp!.asn}, hold time 180 s, BGP ID ${ids.get(from.r.id)}`, s.ibgp ? "AS di kedua sisi sama (" + from.r.bgp!.asn + "): ini sesi iBGP" : "Tetangga memeriksa: AS saya = remote-as yang ia tulis?", "State: OpenSent → OpenConfirm"], open);
       }
     }
     const keep = nextPhase();
@@ -644,12 +644,23 @@ function runBgp(net: Network, routers: Router[], segs: Seg[], memo: Memo, candid
   }
   memo.bgpEst = nowEst;
 
+  // a BGP next hop must be reachable through the other routes (connected, static, IGP)
+  const resolve = (r: Router, hop: string): { iface: PortName; nextHop: string } | null => {
+    if (hop === "0.0.0.0") return null;
+    const target = ipToInt(hop);
+    let best: RibEntry | null = null;
+    for (const e of pre.get(r.id)!) {
+      if (((target & maskInt(e.prefix)) >>> 0) !== ipToInt(e.net)) continue;
+      if (!best || e.prefix > best.prefix) best = e;
+    }
+    return best ? { iface: best.iface, nextHop: best.nextHop ?? hop } : null;
+  };
   // locally originated prefixes need an exact match in the routing table
   const local = (r: Router): Path[] =>
     r.bgp!.networks.flatMap((n) => {
       const prefix = prefixOf(n.mask);
       const nn = networkOf(n.net, n.mask);
-      return pre.get(r.id)!.some((e) => e.net === nn && e.prefix === prefix) ? [{ net: nn, prefix, asPath: [], nextHop: "0.0.0.0", peer: null, peerId: ids.get(r.id)! }] : [];
+      return pre.get(r.id)!.some((e) => e.net === nn && e.prefix === prefix) ? [{ net: nn, prefix, asPath: [], nextHop: "0.0.0.0", peer: null, peerId: ids.get(r.id)!, ibgp: false, valid: true }] : [];
     });
   const received = (r: Router): Path[] => {
     const out: Path[] = [];
@@ -658,20 +669,23 @@ function runBgp(net: Network, routers: Router[], segs: Seg[], memo: Memo, candid
       if (!map) continue;
       for (const [key, v] of map) {
         if (v.asPath.includes(r.bgp!.asn)) continue;
-        out.push({ ...parseKey(key), asPath: v.asPath, nextHop: v.nextHop, peer: s.peerIp, peerId: ids.get(s.far.r.id)! });
+        out.push({ ...parseKey(key), asPath: v.asPath, nextHop: v.nextHop, peer: s.peerIp, peerId: ids.get(s.far.r.id)!, ibgp: s.ibgp, valid: resolve(r, v.nextHop) !== null });
       }
     }
     return out;
   };
+  // locally originated, then shortest AS_PATH, then eBGP over iBGP, then the lowest router ID
   const better = (a: Path, b: Path) => {
     if ((a.peer === null) !== (b.peer === null)) return a.peer === null;
     if (a.asPath.length !== b.asPath.length) return a.asPath.length < b.asPath.length;
+    if (a.ibgp !== b.ibgp) return !a.ibgp;
     return ipToInt(a.peerId) < ipToInt(b.peerId);
   };
   const sameAs = (a: Path | undefined, b: Path) => Boolean(a && a.peer === b.peer && a.asPath.join(" ") === b.asPath.join(" "));
   const bestOf = (r: Router): Map<string, Path> => {
     const best = new Map<string, Path>();
     for (const p of [...local(r), ...received(r)]) {
+      if (!p.valid) continue;
       const k = keyOf(p.net, p.prefix);
       const cur = best.get(k);
       if (!cur || better(p, cur)) best.set(k, p);
@@ -679,25 +693,34 @@ function runBgp(net: Network, routers: Router[], segs: Seg[], memo: Memo, candid
     return best;
   };
 
+  type Adv = { path: number[]; nextHop: string };
+  const signature = (v: Adv) => `${v.path.join(" ")}|${v.nextHop}`;
   for (let round = 1; round <= 12; round += 1) {
     const bests = new Map(speakers.map((r) => [r.id, bestOf(r)]));
-    const out: { s: Sess; changes: Map<string, { path: number[]; nextHop: string } | null> }[] = [];
+    const out: { s: Sess; changes: Map<string, Adv | null> }[] = [];
     for (const s of sessions) {
       const r = s.near.r;
-      const adv = new Map<string, { path: number[]; nextHop: string }>();
+      const config = r.bgp!.neighbors.find((n) => n.ip === s.peerIp);
+      const adv = new Map<string, Adv>();
       for (const [k, p] of bests.get(r.id)!) {
         if (p.peer === s.peerIp) continue;
-        if (p.asPath.includes(s.far.r.bgp!.asn)) continue;
-        adv.set(k, { path: [r.bgp!.asn, ...p.asPath], nextHop: s.near.ip });
+        if (s.ibgp) {
+          // a route learned from an iBGP neighbour is never passed to another iBGP neighbour
+          if (p.ibgp) continue;
+          adv.set(k, { path: p.asPath, nextHop: p.peer === null || config?.nextHopSelf ? s.near.ip : p.nextHop });
+        } else {
+          if (p.asPath.includes(s.far.r.bgp!.asn)) continue;
+          adv.set(k, { path: [r.bgp!.asn, ...p.asPath], nextHop: s.near.ip });
+        }
       }
       const memoKey = `${r.id}|${s.peerIp}`;
       const prev = memo.bgpOut.get(memoKey) ?? new Map<string, string>();
-      const changes = new Map<string, { path: number[]; nextHop: string } | null>();
-      for (const [k, v] of adv) if (prev.get(k) !== v.path.join(" ")) changes.set(k, v);
+      const changes = new Map<string, Adv | null>();
+      for (const [k, v] of adv) if (prev.get(k) !== signature(v)) changes.set(k, v);
       for (const k of prev.keys()) if (!adv.has(k)) changes.set(k, null);
       if (changes.size > 0) {
         out.push({ s, changes });
-        memo.bgpOut.set(memoKey, new Map([...adv].map(([k, v]) => [k, v.path.join(" ")])));
+        memo.bgpOut.set(memoKey, new Map([...adv].map(([k, v]) => [k, signature(v)])));
       }
     }
     if (out.length === 0) break;
@@ -706,9 +729,13 @@ function runBgp(net: Network, routers: Router[], segs: Seg[], memo: Memo, candid
       const updates = [...changes].filter(([, v]) => v);
       const withdrawn = [...changes].filter(([, v]) => !v);
       const detail: string[] = [];
-      for (const [k, v] of updates) detail.push(`NLRI ${k}`, `  AS_PATH ${v!.path.join(" ")}, NEXT_HOP ${v!.nextHop}`);
+      for (const [k, v] of updates) {
+        detail.push(`NLRI ${k}`, `  AS_PATH ${v!.path.length > 0 ? v!.path.join(" ") : "(kosong: berasal dari AS ini)"}, NEXT_HOP ${v!.nextHop}${s.ibgp ? ", LOCAL_PREF 100" : ""}`);
+      }
       for (const [k] of withdrawn) detail.push(`Withdrawn ${k}`);
-      send(`BGP · UPDATE, ronde ${round}`, "BGP", s.near, s.far, withdrawn.length > 0 && updates.length === 0 ? "UPDATE (withdraw)" : "UPDATE", [`TCP 179, ${s.near.ip} → ${s.far.ip}`, ...detail], phase);
+      if (s.ibgp) detail.push("iBGP: AS_PATH tidak ditambah, dan NEXT_HOP dibiarkan kecuali ada next-hop-self");
+      const kind = s.ibgp ? "iBGP UPDATE" : "UPDATE";
+      send(`BGP · UPDATE, ronde ${round}`, "BGP", s.near, s.far, withdrawn.length > 0 && updates.length === 0 ? `${kind} (withdraw)` : kind, [`TCP 179, ${s.near.ip} → ${s.far.ip}`, ...detail], phase);
       const inKey = `${s.far.r.id}|${s.near.ip}`;
       const map = memo.bgpIn.get(inKey) ?? new Map<string, { asPath: number[]; nextHop: string }>();
       for (const [k, v] of changes) {
@@ -723,7 +750,7 @@ function runBgp(net: Network, routers: Router[], segs: Seg[], memo: Memo, candid
     const best = bestOf(r);
     const all = [...local(r), ...received(r)];
     const table: BgpPath[] = all
-      .map((p) => ({ net: p.net, prefix: p.prefix, nextHop: p.nextHop, asPath: p.asPath, peer: p.peer, peerId: p.peerId, best: sameAs(best.get(keyOf(p.net, p.prefix)), p) }))
+      .map((p) => ({ net: p.net, prefix: p.prefix, nextHop: p.nextHop, asPath: p.asPath, peer: p.peer, peerId: p.peerId, best: sameAs(best.get(keyOf(p.net, p.prefix)), p), ibgp: p.ibgp, valid: p.valid }))
       .sort((x, y) => ipToInt(x.net) - ipToInt(y.net) || Number(y.best) - Number(x.best));
     r.state.bgpId = ids.get(r.id)!;
     r.state.bgpTable = table;
@@ -736,8 +763,8 @@ function runBgp(net: Network, routers: Router[], segs: Seg[], memo: Memo, candid
     }));
     for (const p of best.values()) {
       if (p.peer === null) continue;
-      const out = egressFor(net, r, p.nextHop);
-      if (out) candidates.get(r.id)!.push({ proto: "B", net: p.net, prefix: p.prefix, ad: AD.B, metric: 0, nextHop: p.nextHop, iface: out.iface, since: 0 });
+      const out = resolve(r, p.nextHop);
+      if (out) candidates.get(r.id)!.push({ proto: "B", net: p.net, prefix: p.prefix, ad: p.ibgp ? AD.IB : AD.B, metric: 0, nextHop: out.nextHop, iface: out.iface, since: 0 });
     }
   }
 }

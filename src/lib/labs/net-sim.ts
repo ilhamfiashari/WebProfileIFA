@@ -52,9 +52,9 @@ export type RibEntry = { proto: RouteProto; net: string; prefix: number; ad: num
 export type StaticRoute = { net: string; mask: string; nextHop: string | null; iface: PortName | null; ad: number };
 export type RipCfg = { version: 1 | 2; autoSummary: boolean; networks: string[]; passive: PortName[] };
 export type OspfCfg = { pid: number; routerId: string | null; networks: { net: string; wildcard: string; area: number }[]; passive: PortName[] };
-export type BgpCfg = { asn: number; routerId: string | null; neighbors: { ip: string; remoteAs: number }[]; networks: { net: string; mask: string }[] };
+export type BgpCfg = { asn: number; routerId: string | null; neighbors: { ip: string; remoteAs: number; nextHopSelf?: boolean }[]; networks: { net: string; mask: string }[] };
 export type OspfNbr = { id: string; ip: string; iface: PortName; role: "DR" | "BDR"; cost: number };
-export type BgpPath = { net: string; prefix: number; nextHop: string; asPath: number[]; peer: string | null; peerId: string; best: boolean };
+export type BgpPath = { net: string; prefix: number; nextHop: string; asPath: number[]; peer: string | null; peerId: string; best: boolean; /** Learned from a neighbour in the same AS. */ ibgp: boolean; /** False while the next hop cannot be reached. */ valid: boolean };
 export type BgpPeer = { ip: string; remoteAs: number; state: "Established" | "Active" | "Idle"; received: number; since: number };
 export type RipRoute = { net: string; prefix: number; metric: number; nextHop: string; iface: PortName };
 /** What the routing protocols worked out; recomputed after every change. */

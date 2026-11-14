@@ -596,16 +596,18 @@ test("the VLAN labs' forwarding is unchanged for routers without a routing table
 });
 
 
-test("the six PCs start blank and the first six tasks of every lab set their addresses", () => {
+test("the PCs start blank and the first tasks of every lab set their addresses", () => {
   for (const id of Object.keys(rs.ROUTING)) {
     const net = rs.ROUTING[id].build();
     const pcs = Object.values(net.devices).filter((d) => d.kind === "pc");
-    assert.equal(pcs.length, 6);
+    const expected = id === "bgp" ? 8 : 6;
+    assert.equal(pcs.length, expected);
     assert.ok(pcs.every((p) => p.ip === ""));
-    assert.deepEqual(rs.ROUTING[id].tasks.slice(0, 6).map((t) => t.id), ["PC1-ip", "PC2-ip", "PC3-ip", "PC4-ip", "PC5-ip", "PC6-ip"]);
-    assert.ok(rs.ROUTING[id].tasks.slice(0, 6).every((t) => !t.done(net)));
+    const first = rs.ROUTING[id].tasks.slice(0, expected);
+    assert.deepEqual(first.map((t) => t.id), Array.from({ length: expected }, (_, i) => `PC${i + 1}-ip`));
+    assert.ok(first.every((t) => !t.done(net)));
     rs.configureHosts(id, net);
-    assert.ok(rs.ROUTING[id].tasks.slice(0, 6).every((t) => t.done(net)));
+    assert.ok(first.every((t) => t.done(net)));
   }
 });
 
@@ -613,6 +615,147 @@ test("before the hosts are configured nothing pings, and the routers are untouch
   const net = rs.ROUTING.static.build();
   assert.equal(net.ping("PC1", "172.16.1.12", 1).error, "no-route");
   assert.equal(net.devices.R1.statics.length, 0);
+});
+
+
+// ---- iBGP ----------------------------------------------------------------------------------
+
+const bgpWithoutNhs = () => {
+  const net = fresh("bgp");
+  for (const id of ["R1", "R4", "R2", "R3"]) {
+    const t = term(net, id);
+    for (const c of task("bgp", id).commands) t.out(c);
+  }
+  return net;
+};
+
+test("BGP lab: 4 routers, 4 switches, 8 PCs and three AS numbers, one of them with two routers", () => {
+  const net = fresh("bgp");
+  const kinds = Object.values(net.devices).reduce((m, d) => ({ ...m, [d.kind]: (m[d.kind] ?? 0) + 1 }), {});
+  assert.deepEqual(kinds, { router: 4, switch: 4, pc: 8 });
+  rs.solveRouting("bgp", net);
+  const asns = Object.values(net.devices).filter((d) => d.kind === "router").map((r) => r.bgp.asn).sort();
+  assert.deepEqual(asns, [65001, 65001, 65002, 65003]);
+});
+
+test("iBGP: R1 has two eBGP neighbours and one iBGP neighbour, all Established", () => {
+  const net = bgpWithoutNhs();
+  const peers = net.devices.R1.state.bgpPeers;
+  assert.deepEqual(peers.map((p) => [p.ip, p.remoteAs, p.state]), [["10.0.12.2", 65002, "Established"], ["10.0.13.2", 65003, "Established"], ["10.0.14.2", 65001, "Established"]]);
+  assert.equal(net.devices.R4.state.bgpPeers[0].state, "Established");
+});
+
+test("iBGP without next-hop-self: R4 holds the external routes in its BGP table but cannot use them", () => {
+  const net = bgpWithoutNhs();
+  const table = net.devices.R4.state.bgpTable;
+  const lan3 = table.find((p) => p.net === "172.16.3.0");
+  assert.equal(lan3.valid, false);
+  assert.equal(lan3.best, false);
+  assert.equal(lan3.nextHop, "10.0.13.2");
+  assert.equal(lan3.ibgp, true);
+  assert.equal(find(net, "R4", "172.16.3.0/24").length, 0);
+  assert.equal(oks(net, "PC7", "172.16.3.11", 3).some(Boolean), false);
+  // R1's own LAN is reachable: R1 uses its own address as the next hop for what it originates
+  assert.equal(find(net, "R4", "172.16.1.0/24")[0].proto, "B");
+  assert.equal(oks(net, "PC7", "172.16.1.11", 3).every(Boolean), true);
+});
+
+test("iBGP with next-hop-self: R4 reaches everything and the routes carry AD 200", () => {
+  const net = bgpWithoutNhs();
+  const t = term(net, "R1");
+  for (const c of task("bgp", "nhs").commands) t.out(c);
+  assert.equal(oks(net, "PC7", "172.16.3.11", 4).every(Boolean), true);
+  assert.equal(oks(net, "PC8", "172.16.2.12", 4).every(Boolean), true);
+  const e = find(net, "R4", "172.16.3.0/24")[0];
+  assert.equal(e.ad, 200);
+  assert.equal(e.nextHop, "10.0.14.1");
+  const toLan4 = find(net, "R1", "172.16.4.0/24")[0];
+  assert.equal(toLan4.ad, 200);
+  assert.equal(toLan4.nextHop, "10.0.14.2");
+  assert.equal(find(net, "R1", "172.16.3.0/24")[0].ad, 20);
+});
+
+test("iBGP keeps the AS_PATH unchanged, while eBGP prepends the sender's AS", () => {
+  const net = solved("bgp");
+  const lan3 = net.devices.R4.state.bgpTable.find((p) => p.net === "172.16.3.0" && p.best);
+  assert.deepEqual(lan3.asPath, [65003]);
+  const lan4AtR3 = net.devices.R3.state.bgpTable.find((p) => p.net === "172.16.4.0" && p.best);
+  assert.deepEqual(lan4AtR3.asPath, [65001]);
+  const lan4AtR2 = net.devices.R2.state.bgpTable.find((p) => p.net === "172.16.4.0" && p.best);
+  assert.deepEqual(lan4AtR2.asPath, [65001]);
+});
+
+test("a route learned from iBGP is passed to eBGP neighbours but never to another iBGP neighbour", () => {
+  const net = solved("bgp");
+  // R1 learned 172.16.4.0 from R4 over iBGP and advertised it to R2 and R3
+  assert.ok(net.devices.R2.state.bgpTable.some((p) => p.net === "172.16.4.0"));
+  assert.ok(net.devices.R3.state.bgpTable.some((p) => p.net === "172.16.4.0"));
+  // R4 learned R2's and R3's LANs over iBGP and must not send them anywhere
+  const r1sees = net.devices.R1.state.bgpTable.filter((p) => p.peer === "10.0.14.2").map((p) => p.net);
+  assert.deepEqual(r1sees, ["172.16.4.0"]);
+});
+
+test("show ip bgp marks iBGP paths with i and shows LocPrf 100; unusable paths lose the star", () => {
+  const net = bgpWithoutNhs();
+  const t = term(net, "R4");
+  t.out("enable");
+  const out = t.out("show ip bgp");
+  assert.ok(out.some((l) => l.startsWith(" *>i ") && l.includes("172.16.1.0/24") && l.includes("10.0.14.1") && l.includes(" 100 ")), out.join("\n"));
+  assert.ok(out.some((l) => l.startsWith("   i ") && l.includes("172.16.3.0/24") && l.includes("10.0.13.2")), out.join("\n"));
+  const t1 = term(net, "R1");
+  for (const c of task("bgp", "nhs").commands) t1.out(c);
+  const fixed = t.out("show ip bgp");
+  assert.ok(fixed.some((l) => l.startsWith(" *>i ") && l.includes("172.16.3.0/24") && l.includes("10.0.14.1")));
+  const route = t.out("show ip route bgp");
+  assert.ok(route.some((l) => /^B {8}172\.16\.3\.0\/24 \[200\/0\] via 10\.0\.14\.1, \d\d:\d\d:\d\d$/.test(l)), route.join("\n"));
+});
+
+test("iBGP sessions send OPEN with a note about the shared AS and UPDATEs labelled iBGP", () => {
+  const net = fresh("bgp");
+  const msgs = [];
+  for (const id of ["R1", "R4"]) {
+    const t = term(net, id);
+    for (const c of task("bgp", id).commands) {
+      const r = t.run(c);
+      if (r.proto) msgs.push(...r.proto.messages);
+    }
+  }
+  const open = msgs.filter((m) => m.label === "OPEN" && m.detail.some((d) => d.includes("sesi iBGP")));
+  assert.equal(open.length, 2);
+  const updates = msgs.filter((m) => m.label.startsWith("iBGP UPDATE"));
+  assert.ok(updates.length > 0);
+  assert.ok(updates.some((m) => m.detail.some((d) => d.includes("LOCAL_PREF 100"))));
+});
+
+test("cutting the R1-R4 cable drops the iBGP session and R4 loses the routes it had learned", () => {
+  const net = solved("bgp");
+  assert.equal(oks(net, "PC7", "172.16.3.11", 3).every(Boolean), true);
+  const trace = cut(net, "R1", "R4");
+  assert.match(trace.logs.flatMap((l) => l.lines).join("\n"), /%BGP-5-ADJCHANGE: neighbor 10\.0\.14\.[12] Down Interface flap/);
+  assert.equal(net.devices.R4.state.bgpPeers[0].state, "Idle", "no route to the neighbour address while the cable is out");
+  assert.equal(find(net, "R4", "172.16.3.0/24").length, 0);
+  assert.equal(find(net, "R2", "172.16.4.0/24").length, 0, "the eBGP neighbours withdraw R4's LAN");
+  const back = cut(net, "R1", "R4");
+  assert.ok(back.messages.length > 0);
+  assert.equal(oks(net, "PC7", "172.16.3.11", 3).every(Boolean), true);
+});
+
+test("show running-config prints next-hop-self and neighbor next-hop-self needs an existing neighbor", () => {
+  const net = solved("bgp");
+  const t = term(net, "R1");
+  t.out("enable");
+  assert.match(t.out("show running-config").join("\n"), / neighbor 10\.0\.14\.2 remote-as 65001\n neighbor 10\.0\.14\.2 next-hop-self/);
+  for (const c of ["configure terminal", "router bgp 65001"]) t.out(c);
+  assert.deepEqual(t.out("neighbor 9.9.9.9 next-hop-self"), ["%BGP: Specified neighbor must be configured first"]);
+  t.out("no neighbor 10.0.14.2 next-hop-self");
+  assert.equal(find(net, "R4", "172.16.3.0/24").length, 0);
+});
+
+test("eBGP prefers a shorter AS_PATH, and prefers eBGP over iBGP when the paths are equally long", () => {
+  const net = solved("bgp");
+  const lan1AtR3 = net.devices.R3.state.bgpTable.filter((p) => p.net === "172.16.1.0");
+  assert.equal(lan1AtR3.find((p) => p.best).asPath.length, 1);
+  assert.equal(lan1AtR3.length, 2);
 });
 
 console.log(`\n${passed} checks passed${process.exitCode ? ", some FAILED" : ""}`);

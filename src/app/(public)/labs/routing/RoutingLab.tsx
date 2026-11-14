@@ -507,7 +507,7 @@ export default function RoutingLab({ embed = false }: { embed?: boolean }) {
         <header className="mb-3">
           <h1 className="font-heading text-2xl text-foreground">Simulator Routing: Static, RIP, OSPF, dan BGP</h1>
           <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-            Tiga router, tiga switch, dan enam PC. Konfigurasikan routing lewat terminal IOS, lihat pesan protokol berjalan di kabel, lalu cabut sebuah kabel untuk melihat jaringan menyesuaikan diri.
+            Tiga router, tiga switch, dan enam PC (tab BGP menambah router keempat untuk iBGP). Konfigurasikan routing lewat terminal IOS, lihat pesan protokol berjalan di kabel, lalu cabut sebuah kabel untuk melihat jaringan menyesuaikan diri.
           </p>
         </header>
       )}

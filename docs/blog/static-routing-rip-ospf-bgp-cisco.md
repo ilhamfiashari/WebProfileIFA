@@ -1,6 +1,6 @@
 Setiap kali mahasiswa bertanya "kenapa ping-nya tidak sampai", jawabannya hampir selalu ada di tabel routing salah satu router. Router tidak punya peta jaringan. Ia hanya punya daftar: untuk alamat tujuan seperti ini, kirim ke tetangga yang itu. Dari mana daftar itu berasal adalah satu-satunya hal yang membedakan static routing, RIP, OSPF, dan BGP.
 
-Tulisan ini memakai satu topologi untuk keempatnya: tiga router yang dihubungkan membentuk segitiga, masing-masing dengan satu switch dan dua PC. Karena topologinya sama, kamu bisa membandingkan apa yang berubah ketika cara belajar rutenya diganti. Simulator di tengah tulisan menjalankan terminal IOS, jadi konfigurasinya sebaiknya diketik sendiri sambil membaca.
+Tulisan ini memakai satu topologi untuk keempatnya: tiga router yang dihubungkan membentuk segitiga, masing-masing dengan satu switch dan dua PC. Karena topologinya sama, kamu bisa membandingkan apa yang berubah ketika cara belajar rutenya diganti. Satu pengecualian: tab BGP menambah router keempat (R4) di belakang R1, karena iBGP butuh dua router dalam satu AS. Simulator di tengah tulisan menjalankan terminal IOS, jadi konfigurasinya sebaiknya diketik sendiri sambil membaca.
 
 ## Topologi dan alamatnya
 
@@ -131,13 +131,14 @@ OSPF di simulator ini adalah satu area dengan tetangga yang berbagi satu kabel. 
 
 ## BGP
 
-Semua protokol sebelumnya bekerja *di dalam* satu organisasi (IGP). BGP bekerja *di antara* organisasi, yang dalam istilah BGP disebut *autonomous system* (AS) dan diberi nomor. Di lab ini ketiga router diberi AS sendiri, 65001, 65002, dan 65003, jadi hubungan di antara mereka adalah eBGP.
+Semua protokol sebelumnya bekerja *di dalam* satu organisasi (IGP). BGP bekerja *di antara* organisasi, yang dalam istilah BGP disebut *autonomous system* (AS) dan diberi nomor. Di lab ini ada tiga AS: 65001 berisi R1 dan R4, 65002 berisi R2, dan 65003 berisi R3. Hubungan antar-AS adalah eBGP, sedangkan R1 dan R4 yang berada di AS yang sama saling terhubung lewat iBGP. R4 hanya terhubung ke R1, dengan LAN 172.16.4.0/24 dan dua PC sendiri (PC7 dan PC8).
 
 ```
 R1(config)# router bgp 65001
 R1(config-router)# bgp router-id 1.1.1.1
 R1(config-router)# neighbor 10.0.12.2 remote-as 65002
 R1(config-router)# neighbor 10.0.13.2 remote-as 65003
+R1(config-router)# neighbor 10.0.14.2 remote-as 65001
 R1(config-router)# network 172.16.1.0 mask 255.255.255.0
 ```
 
@@ -161,7 +162,36 @@ R3# show ip bgp
 
 R3 punya dua jalur ke LAN1. Tanda `*>` menandai yang terbaik: lewat R1 langsung, dengan satu AS dalam path. Jalur kedua, lewat R2, punya path lebih panjang dan hanya menjadi cadangan. Cabut kabel R1–R3: sesi dengan R1 turun (`%BGP-5-ADJCHANGE: neighbor 10.0.13.1 Down`), jalur pertama menghilang, dan jalur kedua otomatis menjadi yang terbaik tanpa pesan baru, karena R3 sudah memegangnya.
 
-Satu jebakan BGP yang khas: perintah `network` tidak membuat jaringan itu muncul begitu saja. Ia hanya mengiklankan prefix yang *persis sama* sudah ada di tabel routing. Tulis `network 172.16.0.0 mask 255.255.0.0` padahal LAN-nya /24, dan tidak ada yang diiklankan sama sekali tanpa pesan kesalahan apa pun.
+### iBGP: sesi di dalam satu AS
+
+Baris `neighbor 10.0.14.2 remote-as 65001` di R1 berbeda dari dua baris sebelumnya: nomor AS-nya sama dengan AS R1 sendiri, jadi IOS menjadikannya sesi iBGP. Dibuka dengan cara yang sama (TCP, OPEN, KEEPALIVE), tetapi aturan sesudahnya berbeda dalam empat hal.
+
+1. **AS_PATH tidak ditambah.** Rute melewati batas AS hanya sekali, jadi tidak ada AS baru yang perlu dicatat. R4 melihat LAN3 dengan path `65003`, bukan `65001 65003`.
+2. **AD-nya 200, bukan 20.** Router lebih memercayai rute yang masuk dari AS luar daripada yang diteruskan teman sendiri.
+3. **Rute dari iBGP tidak diteruskan ke tetangga iBGP lain.** Aturan ini mencegah loop di dalam AS, karena AS_PATH tidak berubah sehingga tidak bisa dipakai mendeteksi loop. Konsekuensinya, di AS besar semua router iBGP harus saling terhubung penuh (*full mesh*), atau memakai *route reflector*. Di AS dengan dua router, ini tidak terasa. Rute dari iBGP tetap boleh diteruskan ke tetangga eBGP: R1 menerima LAN4 dari R4 dan mengiklankannya ke R2 dan R3 dengan path `65001`.
+4. **NEXT_HOP tidak berubah.** Ini jebakan yang paling sering menggigit. Ketika R1 menerima LAN3 dari R3, NEXT_HOP-nya 10.0.13.2, alamat R3. Pada sesi eBGP, R1 menggantinya dengan alamat sendiri saat meneruskan ke luar. Pada sesi iBGP, R1 meneruskannya apa adanya ke R4, dan R4 tidak punya rute ke 10.0.13.2.
+
+Ketik konfigurasi R1 dan R4 tanpa tugas terakhir (`next-hop-self`), lalu lihat di R4:
+
+```
+R4# show ip bgp
+     Network          Next Hop            Metric LocPrf Weight Path
+ *>i 172.16.1.0/24    10.0.14.1                0    100      0 i
+   i 172.16.2.0/24    10.0.12.2                0    100      0 65002 i
+   i 172.16.3.0/24    10.0.13.2                0    100      0 65003 i
+```
+
+Dua rute terakhir ada di tabel BGP, tetapi tanpa tanda `*`, artinya tidak valid karena NEXT_HOP-nya tidak terjangkau. Tabel routing R4 hanya berisi LAN1, dan ping dari PC7 ke PC5 gagal walaupun R3 tahu jalan pulang. Kolom `i` menandai rute yang dipelajari lewat iBGP dan LocPrf 100 adalah *local preference* bawaan.
+
+Obatnya satu baris di R1:
+
+```
+R1(config-router)# neighbor 10.0.14.2 next-hop-self
+```
+
+R1 sekarang mengganti NEXT_HOP dengan alamatnya sendiri di kabel ke R4 (10.0.14.1), yang dikenal R4. Barisnya berubah menjadi `*>i`, dan `show ip route bgp` di R4 menampilkan `B 172.16.3.0/24 [200/0] via 10.0.14.1`. Di jaringan sungguhan, tetangga iBGP biasanya dibuka antar-loopback dengan IGP di bawahnya, dan IGP itulah yang membuat NEXT_HOP luar terjangkau. Simulator memakai kabel langsung supaya jebakannya terlihat tanpa tambahan itu.
+
+Satu jebakan BGP lain: perintah `network` tidak membuat jaringan itu muncul begitu saja. Ia hanya mengiklankan prefix yang *persis sama* sudah ada di tabel routing. Tulis `network 172.16.0.0 mask 255.255.0.0` padahal LAN-nya /24, dan tidak ada yang diiklankan sama sekali tanpa pesan kesalahan apa pun.
 
 ## Membandingkan keempatnya
 
@@ -169,7 +199,7 @@ Satu jebakan BGP yang khas: perintah `network` tidak membuat jaringan itu muncul
 |---|---|---|---|---|
 | Rute berasal dari | Ditulis manual | Tabel tetangga | Peta semua router | Iklan antar-AS |
 | Metrik | Tidak ada | Jumlah hop | Cost (bandwidth) | AS_PATH dan atribut lain |
-| AD | 1 | 120 | 110 | 20 (eBGP) |
+| AD | 1 | 120 | 110 | 20 (eBGP), 200 (iBGP) |
 | Bereaksi pada kabel putus | Tidak | Ya, lambat | Ya, cepat | Ya, lewat jalur lain |
 | Cocok untuk | Jaringan kecil, default route | Lab dan jaringan sangat kecil | Jaringan kampus dan perusahaan | Antar-organisasi dan internet |
 
@@ -181,8 +211,8 @@ Simulator di bawah berisi empat lab, satu per tab, dengan topologi yang sama. Ko
 
 /labs/routing
 
-Urutan yang menurut saya paling berguna: di tab Static route, beri rute di R1 saja dan lihat balasan ping mati di R3, lalu lengkapi dan cabut kabel R1–R3. Di tab RIP, ketik konfigurasi tanpa `no auto-summary` dan baca `show ip route` di R2 sebelum memperbaikinya. Di tab OSPF, aktifkan router satu per satu dan perhatikan Hello, DBD, dan LSU di kabelnya, lalu naikkan cost. Di tab BGP, bandingkan `show ip bgp` di R3 sebelum dan sesudah kabel dicabut.
+Urutan yang menurut saya paling berguna: di tab Static route, beri rute di R1 saja dan lihat balasan ping mati di R3, lalu lengkapi dan cabut kabel R1–R3. Di tab RIP, ketik konfigurasi tanpa `no auto-summary` dan baca `show ip route` di R2 sebelum memperbaikinya. Di tab OSPF, aktifkan router satu per satu dan perhatikan Hello, DBD, dan LSU di kabelnya, lalu naikkan cost. Di tab BGP, bandingkan `show ip bgp` di R3 sebelum dan sesudah kabel R1–R3 dicabut, lalu lihat `show ip bgp` di R4 sebelum dan sesudah `next-hop-self`.
 
 ## Yang disederhanakan
 
-Simulator ini bukan perangkat Cisco, dan seluruhnya berjalan di browser tanpa mengirim apa pun ke luar. Timer disingkat menjadi seketika: tidak ada interval Hello, update 30 detik RIP, atau hold-down. OSPF dimodelkan satu area dengan tetangga yang berbagi satu kabel langsung, dan BGP hanya eBGP tanpa atribut selain AS_PATH. Redistribusi antarprotokol, autentikasi, EIGRP, dan kebijakan routing tidak ada. Router transit menahan paket selama menunggu ARP, sedangkan perintah `ping` dari router sendiri tetap kehilangan paket pertamanya seperti IOS. Format keluaran perintah show mengikuti IOS, tetapi untuk ketepatan di perangkatmu sendiri, tetap uji dengan GNS3, Packet Tracer, atau perangkat sungguhan.
+Simulator ini bukan perangkat Cisco, dan seluruhnya berjalan di browser tanpa mengirim apa pun ke luar. Timer disingkat menjadi seketika: tidak ada interval Hello, update 30 detik RIP, atau hold-down. OSPF dimodelkan satu area dengan tetangga yang berbagi satu kabel langsung, dan BGP mencakup eBGP dan iBGP, tanpa atribut selain AS_PATH (local preference selalu 100) dan tanpa route reflector. Redistribusi antarprotokol, autentikasi, EIGRP, dan kebijakan routing tidak ada. Router transit menahan paket selama menunggu ARP, sedangkan perintah `ping` dari router sendiri tetap kehilangan paket pertamanya seperti IOS. Format keluaran perintah show mengikuti IOS, tetapi untuk ketepatan di perangkatmu sendiri, tetap uji dengan GNS3, Packet Tracer, atau perangkat sungguhan.

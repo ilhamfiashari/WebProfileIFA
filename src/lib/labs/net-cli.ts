@@ -460,9 +460,9 @@ function showBgp(ctx: Ctx): string[] {
   let last = "";
   for (const p of r.state.bgpTable) {
     const label = `${p.net}/${p.prefix}`;
-    const status = p.best ? "*>" : "* ";
+    const code = `${p.valid ? "*" : " "}${p.best ? ">" : " "}${p.ibgp ? "i" : " "}`;
     const weight = p.peer === null ? "32768" : "0";
-    lines.push(` ${status}  ${(label === last ? "" : label).padEnd(17)}${p.nextHop.padEnd(20)}${"0".padStart(6)} ${"".padEnd(6)} ${weight.padStart(6)} ${p.asPath.length > 0 ? `${p.asPath.join(" ")} ` : ""}i`);
+    lines.push(` ${code} ${(label === last ? "" : label).padEnd(17)}${p.nextHop.padEnd(20)}${"0".padStart(6)} ${(p.ibgp ? "100" : "").padStart(6)} ${weight.padStart(6)} ${p.asPath.length > 0 ? `${p.asPath.join(" ")} ` : ""}i`);
     last = label;
   }
   return lines;
@@ -584,7 +584,7 @@ function showRunning(ctx: Ctx): string[] {
     if (dev.bgp) {
       lines.push(`router bgp ${dev.bgp.asn}`);
       if (dev.bgp.routerId) lines.push(` bgp router-id ${dev.bgp.routerId}`);
-      lines.push(...dev.bgp.networks.map((n) => ` network ${n.net} mask ${n.mask}`), ...dev.bgp.neighbors.map((n) => ` neighbor ${n.ip} remote-as ${n.remoteAs}`), "!");
+      lines.push(...dev.bgp.networks.map((n) => ` network ${n.net} mask ${n.mask}`), ...dev.bgp.neighbors.flatMap((n) => [` neighbor ${n.ip} remote-as ${n.remoteAs}`, ...(n.nextHopSelf ? [` neighbor ${n.ip} next-hop-self`] : [])]), "!");
     }
     for (const r of dev.statics) lines.push(`ip route ${r.net} ${r.mask} ${r.nextHop ?? r.iface}${r.ad !== 1 ? ` ${r.ad}` : ""}`);
     if (dev.statics.length > 0) lines.push("!");
@@ -1028,7 +1028,16 @@ const DEFS: Def[] = [
     const r = c.dev as Router;
     const asn = Number(a[1]);
     if (c.sess.routing !== "bgp" || !validIp(a[0]) || !Number.isInteger(asn) || asn < 1) return void c.out.push("% Invalid input detected at '^' marker.");
-    r.bgp!.neighbors = [...r.bgp!.neighbors.filter((n) => n.ip !== a[0]), { ip: a[0], remoteAs: asn }];
+    r.bgp!.neighbors = [...r.bgp!.neighbors.filter((n) => n.ip !== a[0]), { ip: a[0], remoteAs: asn, nextHopSelf: r.bgp!.neighbors.find((n) => n.ip === a[0])?.nextHopSelf }];
+  } },
+  { pattern: "neighbor <ip> next-hop-self", help: "Disable the next hop calculation for this neighbor", modes: ["config-router"], on: "router", run: (c, a) => {
+    const n = c.sess.routing === "bgp" ? (c.dev as Router).bgp!.neighbors.find((x) => x.ip === a[0]) : undefined;
+    if (!n) return void c.out.push(c.sess.routing === "bgp" ? "%BGP: Specified neighbor must be configured first" : "% Invalid input detected at '^' marker.");
+    n.nextHopSelf = true;
+  } },
+  { pattern: "no neighbor <ip> next-hop-self", help: "Use the received next hop again", modes: ["config-router"], on: "router", run: (c, a) => {
+    const n = c.sess.routing === "bgp" ? (c.dev as Router).bgp!.neighbors.find((x) => x.ip === a[0]) : undefined;
+    if (n) n.nextHopSelf = undefined;
   } },
   { pattern: "no neighbor <ip>", help: "Remove a BGP neighbor", modes: ["config-router"], on: "router", run: (c, a) => {
     const r = c.dev as Router;
