@@ -44,6 +44,10 @@ const MASK30 = "255.255.255.252";
 
 const rt = (net: Network, id: DeviceId) => net.devices[id] as Router;
 
+const BGP_EXTRA_HOSTS: HostPlan[] = [
+  { id: "PC7", seed: 17, ip: "172.16.4.11", gw: "172.16.4.1" },
+  { id: "PC8", seed: 18, ip: "172.16.4.12", gw: "172.16.4.1" },
+];
 const HOSTS: HostPlan[] = [
   { id: "PC1", seed: 11, ip: "172.16.1.11", gw: "172.16.1.1" },
   { id: "PC2", seed: 12, ip: "172.16.1.12", gw: "172.16.1.1" },
@@ -59,10 +63,10 @@ function setIface(r: Router, name: string, ip: string, mask: string) {
   r.ifaces[name].shutdown = false;
 }
 
-function buildTopology(): Network {
+function buildTopology(extended = false): Network {
   const net = new Network();
   net.holdTransit = true;
-  const r1 = net.add(newRouter("R1", "R1", 21, 3)) as Router;
+  const r1 = net.add(newRouter("R1", "R1", 21, extended ? 4 : 3)) as Router;
   const r2 = net.add(newRouter("R2", "R2", 31, 3)) as Router;
   const r3 = net.add(newRouter("R3", "R3", 41, 3)) as Router;
   net.add(newSwitch("SW1", "SW1", 1));
@@ -88,6 +92,19 @@ function buildTopology(): Network {
   setIface(r3, GI(0), "172.16.3.1", MASK24);
   setIface(r3, GI(1), "10.0.23.2", MASK30);
   setIface(r3, GI(2), "10.0.13.2", MASK30);
+  if (extended) {
+    // a fourth router inside AS 65001, behind R1: this is what makes iBGP possible
+    const r4 = net.add(newRouter("R4", "R4", 51, 2)) as Router;
+    net.add(newSwitch("SW4", "SW4", 4));
+    addHosts(net, BGP_EXTRA_HOSTS);
+    net.connect("PC7", "FastEthernet0", "SW4", FA(1));
+    net.connect("PC8", "FastEthernet0", "SW4", FA(2));
+    net.connect("SW4", GI(1), "R4", GI(0));
+    net.connect("R1", GI(3), "R4", GI(1));
+    setIface(r4, GI(0), "172.16.4.1", MASK24);
+    setIface(r4, GI(1), "10.0.14.2", MASK30);
+    setIface(r1, GI(3), "10.0.14.1", MASK30);
+  }
   reconverge(net);
   return net;
 }
@@ -153,7 +170,8 @@ const ospfTasks: RoutingTask[] = [
 // ---- 4. BGP -------------------------------------------------------------------------
 
 const bgpPlan: Record<string, { asn: number; id: string; lan: string; peers: [string, number][] }> = {
-  R1: { asn: 65001, id: "1.1.1.1", lan: "172.16.1.0", peers: [["10.0.12.2", 65002], ["10.0.13.2", 65003]] },
+  R1: { asn: 65001, id: "1.1.1.1", lan: "172.16.1.0", peers: [["10.0.12.2", 65002], ["10.0.13.2", 65003], ["10.0.14.2", 65001]] },
+  R4: { asn: 65001, id: "4.4.4.4", lan: "172.16.4.0", peers: [["10.0.14.1", 65001]] },
   R2: { asn: 65002, id: "2.2.2.2", lan: "172.16.2.0", peers: [["10.0.12.1", 65001], ["10.0.23.2", 65003]] },
   R3: { asn: 65003, id: "3.3.3.3", lan: "172.16.3.0", peers: [["10.0.23.1", 65002], ["10.0.13.1", 65001]] },
 };
@@ -166,14 +184,29 @@ const bgpCommands = (id: string) => {
   const p = bgpPlan[id];
   return [...enter, `router bgp ${p.asn}`, `bgp router-id ${p.id}`, ...p.peers.map(([ip, as]) => `neighbor ${ip} remote-as ${as}`), `network ${p.lan} mask ${MASK24}`, "end"];
 };
-const bgpTasks: RoutingTask[] = (["R1", "R2", "R3"] as const).map((id) => ({
-  id,
-  title: `${id}: BGP AS ${bgpPlan[id].asn} dengan dua tetangga`,
-  detail: "Setiap router berada di AS sendiri, jadi sesinya eBGP. Perintah network hanya mengiklankan rute yang sudah ada di tabel routing dengan prefix dan mask yang persis sama; di sini LAN-nya terhubung langsung, jadi cocok. Pastikan remote-as di kedua ujung saling cocok.",
-  device: id,
-  commands: bgpCommands(id),
-  done: (n: Network) => bgpDone(n, id),
-}));
+const bgpTitle: Record<string, string> = {
+  R1: "R1: BGP AS 65001, dua tetangga eBGP dan satu iBGP",
+  R4: "R4: BGP AS 65001, tetangga iBGP ke R1",
+  R2: "R2: BGP AS 65002, dua tetangga eBGP",
+  R3: "R3: BGP AS 65003, dua tetangga eBGP",
+};
+const bgpDetail: Record<string, string> = {
+  R1: "R1 berada di AS 65001 bersama R4. Ke R2 dan R3 sesinya eBGP (AS berbeda); ke R4 sesinya iBGP, karena remote-as-nya sama dengan AS R1 sendiri. Perintah network hanya mengiklankan prefix yang sudah ada di tabel routing dengan mask yang persis sama.",
+  R4: "R4 hanya punya satu tetangga, R1, dan keduanya di AS 65001. Alamat tetangga adalah alamat R1 di kabel mereka (10.0.14.1). R4 mengiklankan LAN-nya sendiri lewat network.",
+  R2: "R2 berada di AS 65002 sendirian, jadi kedua sesinya eBGP. Pastikan remote-as di kedua ujung saling cocok.",
+  R3: "R3 berada di AS 65003 sendirian. Jalur ke AS 65001 ada dua: langsung ke R1, atau lewat R2.",
+};
+const bgpTasks: RoutingTask[] = [
+  ...(["R1", "R4", "R2", "R3"] as const).map((id) => ({ id, title: bgpTitle[id], detail: bgpDetail[id], device: id, commands: bgpCommands(id), done: (n: Network) => bgpDone(n, id) })),
+  {
+    id: "nhs",
+    title: "R1: next-hop-self ke R4",
+    detail: "Rute dari eBGP diteruskan ke tetangga iBGP dengan NEXT_HOP yang tidak berubah, yaitu alamat R2 atau R3 yang tidak dikenal R4. Rute itu masuk tabel BGP tetapi tidak dipakai (tanpa tanda *). next-hop-self membuat R1 mengganti NEXT_HOP dengan alamatnya sendiri di kabel ke R4, yang R4 kenal.",
+    device: "R1",
+    commands: [...enter, "router bgp 65001", "neighbor 10.0.14.2 next-hop-self", "end"],
+    done: (n: Network) => Boolean(rt(n, "R1").bgp?.neighbors.find((x) => x.ip === "10.0.14.2")?.nextHopSelf),
+  },
+];
 
 // ---- layout -------------------------------------------------------------------------
 
@@ -190,6 +223,25 @@ const LAYOUT: Record<DeviceId, { x: number; y: number }> = {
   PC6: { x: 820, y: 545 },
   PC3: { x: 365, y: 640 },
   PC4: { x: 535, y: 640 },
+};
+
+const BGP_LAYOUT: Record<DeviceId, { x: number; y: number }> = {
+  R4: { x: 110, y: 130 },
+  R1: { x: 390, y: 130 },
+  R3: { x: 830, y: 130 },
+  R2: { x: 600, y: 285 },
+  SW4: { x: 110, y: 340 },
+  SW1: { x: 390, y: 340 },
+  SW3: { x: 830, y: 340 },
+  SW2: { x: 600, y: 480 },
+  PC7: { x: 40, y: 500 },
+  PC8: { x: 180, y: 500 },
+  PC1: { x: 320, y: 500 },
+  PC2: { x: 460, y: 500 },
+  PC5: { x: 760, y: 500 },
+  PC6: { x: 900, y: 500 },
+  PC3: { x: 520, y: 630 },
+  PC4: { x: 680, y: 630 },
 };
 
 const pings = [
@@ -240,13 +292,19 @@ export const ROUTING: Record<RoutingId, RoutingScenario> = {
   bgp: {
     id: "bgp",
     title: "BGP",
-    summary: "Tiga router di tiga AS berbeda (eBGP). Mereka membuka sesi TCP port 179, lalu saling mengiklankan prefix LAN beserta AS-PATH. Jalur dengan AS-PATH terpendek menang.",
-    build: buildTopology,
-    layout: LAYOUT,
-    width: 900,
+    summary: "Tiga AS: AS 65001 berisi R1 dan R4, AS 65002 berisi R2, dan AS 65003 berisi R3. Antar-AS memakai eBGP, di dalam AS 65001 memakai iBGP. Router saling mengiklankan prefix LAN beserta AS-PATH, dan jalur dengan AS-PATH terpendek menang. Lab ini menambah R4, switch, dan dua PC dari topologi tiga router di tab lain.",
+    build: () => buildTopology(true),
+    layout: BGP_LAYOUT,
+    width: 960,
     height: 700,
-    tasks: [...hostTasks(HOSTS), ...bgpTasks],
-    tryPings: pings,
+    tasks: [...hostTasks([...HOSTS, ...BGP_EXTRA_HOSTS]), ...bgpTasks],
+    tryPings: [
+      { label: "PC1 → PC5 (AS 65001 ke 65003)", from: "PC1", to: "172.16.3.11" },
+      { label: "PC7 → PC5 (lewat iBGP lalu eBGP)", from: "PC7", to: "172.16.3.11" },
+      { label: "PC3 → PC7 (AS 65002 ke R4)", from: "PC3", to: "172.16.4.11" },
+      { label: "PC8 → PC4 (R4 ke AS 65002)", from: "PC8", to: "172.16.2.12" },
+      { label: "R4 → 172.16.3.1", from: "R4", to: "172.16.3.1" },
+    ],
     start: "R1",
   },
 };
