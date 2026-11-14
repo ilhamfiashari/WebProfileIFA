@@ -84,6 +84,7 @@ export function VlanTerminal({
               ref={inputRef}
               value={input}
               disabled={disabled}
+              maxLength={200}
               onChange={(e) => onInput(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
