@@ -15,7 +15,10 @@ import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { ToggleLikeDto } from './dto/toggle-like.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { StudentSelfService, OptionalStudentSelfService } from '../user-account/service-identity';
+import {
+  StudentSelfService,
+  OptionalStudentSelfService,
+} from '../user-account/service-identity';
 
 @Controller('posts')
 export class PostsController {
@@ -50,6 +53,21 @@ export class PostsController {
     return this.postsService.findBySlugAny(slug);
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Get('admin/:slug/revisions')
+  listRevisions(@Param('slug') slug: string) {
+    return this.postsService.listRevisions(slug);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('admin/:slug/revisions/:revisionId')
+  getRevision(
+    @Param('slug') slug: string,
+    @Param('revisionId') revisionId: string,
+  ) {
+    return this.postsService.getRevision(slug, revisionId);
+  }
+
   @OptionalStudentSelfService()
   @Get(':slug')
   findOne(
@@ -74,6 +92,15 @@ export class PostsController {
   @Post()
   create(@Body() dto: CreatePostDto) {
     return this.postsService.create(dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('admin/:slug/revisions/:revisionId/restore')
+  restoreRevision(
+    @Param('slug') slug: string,
+    @Param('revisionId') revisionId: string,
+  ) {
+    return this.postsService.restoreRevision(slug, revisionId);
   }
 
   @UseGuards(JwtAuthGuard)

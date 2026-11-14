@@ -1,3 +1,5 @@
+import 'reflect-metadata';
+import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
@@ -8,7 +10,33 @@ import {
   Matches,
   MaxLength,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
+
+export class PostReferenceDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(300)
+  title: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  authors?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{4}$/, { message: 'year must be four digits' })
+  year?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^https?:\/\//i, {
+    message: 'url must start with http:// or https://',
+  })
+  @MaxLength(2048)
+  url?: string;
+}
 
 export class CreatePostDto {
   @IsString()
@@ -75,4 +103,27 @@ export class CreatePostDto {
   @IsOptional()
   @IsDateString()
   scheduledAt?: string | null;
+
+  // Sources cited at the end of the article.
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => PostReferenceDto)
+  references?: PostReferenceDto[];
+
+  // Slugs of articles to suggest at the end of this one.
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(6)
+  @IsString({ each: true })
+  @MaxLength(160, { each: true })
+  relatedSlugs?: string[];
+
+  // Set by the editor on an explicit save or publish: the version is then kept
+  // as its own entry in the history instead of being folded into the autosave.
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  versionLabel?: string;
 }
