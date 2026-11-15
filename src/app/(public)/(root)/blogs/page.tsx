@@ -1,7 +1,6 @@
 import { Metadata } from "next";
 
-import BlogCard from "../../_components/blogs/blog-card";
-import { AnimatedSection } from "../../_components/common/animated-section";
+import BlogDirectory from "../../_components/blogs/blog-directory";
 import PageContainer from "../../_components/common/page-container";
 import { pagesConfig } from "../../_config/pages";
 import { siteConfig } from "../../_config/site";
@@ -42,15 +41,7 @@ export default async function BlogsPage() {
             {t("Check back soon — posts are coming.")}
           </p>
         </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-2">
-          {blogs.map((blog, index) => (
-            <AnimatedSection key={blog.slug} delay={0.05 * index} direction="up" className="h-full">
-              <BlogCard blog={blog} />
-            </AnimatedSection>
-          ))}
-        </div>
-      )}
+      ) : <BlogDirectory blogs={blogs} />}
     </PageContainer>
   );
 }

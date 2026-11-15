@@ -1,0 +1,62 @@
+.directory { --blog-ease: cubic-bezier(.22, 1, .36, 1); }
+.hero { position: relative; isolation: isolate; overflow: hidden; border-radius: 24px; color: white; background: #0c1424; }
+.heroImage { position: absolute; inset: 0; z-index: -2; }
+.heroImage img { opacity: .38; }
+.heroShade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgb(8 16 31 / .93), rgb(8 16 31 / .72) 40%, rgb(8 16 31 / .12)); }
+.heroBody { position: relative; z-index: 1; display: grid; align-items: center; min-height: 420px; padding: 36px 64px 94px; }
+.heroCopy { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; width: min(100%, 590px); }
+.heroCopy h2 { text-wrap: balance; }
+.heroLabel { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: #e5eaf3; }
+.heroLabel svg { color: #67e8f9; }
+.cyberSignal { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.scanSweep { position: absolute; top: 0; left: 0; right: 0; height: 2px; opacity: 0; background: #67e8f9; }
+.signalBands { position: absolute; inset: 0; opacity: 0; background: repeating-linear-gradient(0deg, transparent 0 38px, rgb(103 232 249 / .18) 38px 39px, transparent 39px 75px); }
+.heroDescription { max-width: 520px; color: #e0e6f1; font-size: 15px; line-height: 1.6; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.heroMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: #d3dceb; font-size: 12px; }
+.readArticle { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 3px; padding: 10px 18px; border-radius: 12px; color: #0c1424; background: white; font-size: 14px; font-weight: 600; }
+.readArticle svg { transition: transform 300ms var(--blog-ease); }
+.readArticle:hover svg, .readArticle:focus-visible svg { transform: translateX(4px); }
+.sliderControls { position: absolute; z-index: 2; inset: auto 64px 22px; display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+.sliderArrow { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: white; background: #ffffff1f; border: 1px solid #ffffff40; cursor: pointer; }
+.sliderArrow:hover { background: #ffffff38; }
+.sliderDots { display: flex; align-items: center; gap: 0; }
+.sliderDots button { display: grid; place-items: center; width: 32px; height: 44px; cursor: pointer; }
+.sliderDots span { display: block; width: 8px; height: 8px; border-radius: 100%; background: #ffffff66; transition: transform 300ms var(--blog-ease), background-color 200ms; }
+.sliderDots .dotActive { background: #67e8f9; transform: scale(1.45); }
+.slideProgress { position: absolute; bottom: 0; left: 0; right: 0; height: 3px; background: #ffffff1f; overflow: hidden; }
+.slideProgress span { display: block; height: 100%; background: #67e8f9; transform-origin: left; animation: slide-progress 6s linear both; }
+@keyframes slide-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.directory button, .readArticle { transition: transform 180ms var(--blog-ease), background-color 180ms ease, color 180ms ease; }
+.directory button:active:not(:disabled), .readArticle:active { transform: scale(.96); }
+.directory button:focus-visible, .readArticle:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+.card { position: relative; min-width: 0; height: 100%; }
+.cardScan { position: absolute; z-index: 2; top: 0; left: 0; right: 0; height: 2px; background: #22d3ee; opacity: 0; pointer-events: none; }
+.card > a { transition: border-color 250ms ease, transform 400ms var(--blog-ease); }
+.card > a:hover { box-shadow: none; transform: translateY(-4px); }
+.card img { transition: transform 850ms var(--blog-ease); }
+@media (prefers-reduced-motion: no-preference) {
+  .scanSweep { animation: cyber-sweep 850ms cubic-bezier(.22,1,.36,1) both; }
+  .signalBands { animation: signal-lock 550ms steps(1, end) both; }
+  .card:hover .cardScan, .card:focus-within .cardScan { animation: card-scan 800ms ease-out; }
+}
+@keyframes cyber-sweep { 0% { opacity: 0; transform: translateY(0); } 15% { opacity: .5; } 85% { opacity: .35; } 100% { opacity: 0; transform: translateY(490px); } }
+@keyframes signal-lock { 0%, 100% { opacity: 0; transform: translateX(0); } 18% { opacity: .24; transform: translateX(3px); } 32% { opacity: .08; transform: translateX(-2px); } 50% { opacity: .18; transform: translateX(1px); } 65% { opacity: 0; transform: translateX(0); } }
+@keyframes card-scan { 0% { opacity: 0; transform: translateY(0); } 20% { opacity: .6; } 100% { opacity: 0; transform: translateY(180px); } }
+@media (hover: hover) and (pointer: fine) {
+  .card > a:hover, .card > a:focus-visible { transform: translateY(-6px); }
+  .card > a:hover img, .card > a:focus-visible img { transform: scale(1.06); }
+}
+@media (max-width: 767px) {
+  .hero { border-radius: 18px; }
+  .heroBody { min-height: 490px; padding: 28px 24px 100px; }
+  .heroCopy { gap: 16px; }
+  .heroCopy h2 { font-size: 26px; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .heroShade { background: linear-gradient(0deg, rgb(8 16 31 / .94), rgb(8 16 31 / .78) 50%, rgb(8 16 31 / .4)); }
+  .heroDescription { font-size: 14px; }
+  .sliderControls { left: 24px; right: 24px; bottom: 20px; justify-content: space-between; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .autoplayButton { display: none; }
+  .directory *, .directory *::before, .directory *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .card > a:hover, .card img, .readArticle svg { transform: none !important; }
+}
