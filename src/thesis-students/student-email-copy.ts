@@ -496,7 +496,7 @@ export const studentEmailCopy = {
           greeting: `Hello ${escapeMarkdown(p.name)},`,
           paragraphs: [
             'Your supervisor lifted the block on your supervision booking. You can book supervision sessions again.',
-            'Please remember to fill in the Supervision History **at least 24 hours before** each session, otherwise the session is cancelled automatically.',
+            'Please remember to fill in the Supervision History **before the deadline set on your session (24 hours before by default)**, otherwise the session is cancelled automatically.',
           ],
           cta: p.url
             ? { label: 'Book a Supervision Slot', url: p.url }
@@ -511,7 +511,7 @@ export const studentEmailCopy = {
           greeting: `Halo ${escapeMarkdown(p.name)},`,
           paragraphs: [
             'Dosen pembimbing sudah membuka blokir pendaftaran bimbinganmu. Kamu bisa mendaftar jadwal bimbingan lagi.',
-            'Ingat untuk mengisi Riwayat Bimbingan **paling lambat 24 jam sebelum** jadwal dimulai, kalau tidak jadwalnya otomatis dibatalkan.',
+            'Ingat untuk mengisi Riwayat Bimbingan **sebelum batas waktu sesi yang ditentukan (bawaan 24 jam sebelum jadwal dimulai)**, kalau tidak jadwalnya otomatis dibatalkan.',
           ],
           cta: p.url
             ? { label: 'Daftar Jadwal Bimbingan', url: p.url }
