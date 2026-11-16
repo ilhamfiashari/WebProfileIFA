@@ -7,7 +7,15 @@ import { useEffect, useId, useState } from "react";
 import { useLocale, useT } from "@/i18n/client";
 import { type Locale, intlTag } from "@/i18n/config";
 import { type TFunction, msg } from "@/i18n/translate";
-import type { SeatMode } from "@/lib/bimbingan-mode";
+import {
+  DEFAULT_FILL_DEADLINE_HOURS,
+  MAX_FILL_DEADLINE_HOURS,
+  MAX_FILL_REMINDER_HOURS,
+  MIN_FILL_DEADLINE_HOURS,
+  type SeatMode,
+  parseBimbinganTiming,
+  resolveFillDeadlineHours,
+} from "@/lib/bimbingan-mode";
 import type { PublicCalendarEvent } from "@/lib/google-calendar";
 import { Icons } from "../common/icons";
 import { buttonVariants } from "../ui/button";
@@ -68,6 +76,8 @@ type ActivityFields = {
   // Hybrid only: Async seats (quota then means Sync Luring seats).
   asyncQuota: string;
   bimbinganMode: string;
+  fillDeadlineHours: string;
+  fillReminderHours: string;
 };
 
 const EMPTY_NEW_ACTIVITY: ActivityFields = {
@@ -80,6 +90,8 @@ const EMPTY_NEW_ACTIVITY: ActivityFields = {
   quota: "",
   asyncQuota: "",
   bimbinganMode: "",
+  fillDeadlineHours: String(DEFAULT_FILL_DEADLINE_HOURS),
+  fillReminderHours: "",
 };
 
 type CalendarThesisStudent = {
@@ -142,7 +154,6 @@ function ActivityFieldsForm({
   showBimbinganMode?: boolean;
 }) {
   const t = useT();
-  const locale = useLocale();
   const fieldIdPrefix = useId();
   const fieldId = (name: string) => `${fieldIdPrefix}-${name}`;
   const set = <K extends keyof ActivityFields>(key: K, value: string) =>
@@ -367,6 +378,75 @@ function ActivityFieldsForm({
         )}
       </div>
 
+      {values.category === "Bimbingan" &&
+        (() => {
+          const dRaw = values.fillDeadlineHours.trim();
+          const parsedD = /^\d+$/.test(dRaw) ? Number(dRaw) : DEFAULT_FILL_DEADLINE_HOURS;
+          const validDeadline =
+            parsedD >= MIN_FILL_DEADLINE_HOURS && parsedD <= MAX_FILL_DEADLINE_HOURS
+              ? parsedD
+              : DEFAULT_FILL_DEADLINE_HOURS;
+          return (
+            <div className="rounded-lg border border-border/70 bg-muted/30 p-3">
+              <p className="mb-2 text-xs font-semibold text-foreground">
+                {t("Batas isi riwayat & penyesuaian email")}
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor={fieldId("fill-deadline-hours")}
+                    className="mb-1 block text-xs font-medium text-muted-foreground"
+                  >
+                    {t("Batas riwayat (jam sebelum)")}
+                  </label>
+                  <input
+                    id={fieldId("fill-deadline-hours")}
+                    type="number"
+                    min={MIN_FILL_DEADLINE_HOURS}
+                    max={MAX_FILL_DEADLINE_HOURS}
+                    value={values.fillDeadlineHours}
+                    onChange={(event) => set("fillDeadlineHours", event.target.value)}
+                    className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor={fieldId("fill-reminder-hours")}
+                    className="mb-1 block text-xs font-medium text-muted-foreground"
+                  >
+                    {t("Reminder email (jam sebelum)")}
+                  </label>
+                  <input
+                    id={fieldId("fill-reminder-hours")}
+                    type="number"
+                    min={validDeadline + 1}
+                    max={MAX_FILL_REMINDER_HOURS}
+                    placeholder={t("Otomatis")}
+                    value={values.fillReminderHours}
+                    onChange={(event) => set("fillReminderHours", event.target.value)}
+                    className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+                  />
+                </div>
+              </div>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+                {values.fillReminderHours.trim()
+                  ? t(
+                      "Email pengingat dikirim {reminder} jam sebelum sesi; pendaftaran & batas riwayat menutup {deadline} jam sebelum sesi.",
+                      { reminder: values.fillReminderHours.trim(), deadline: validDeadline },
+                    )
+                  : t(
+                      "Kosongkan reminder untuk kirim otomatis pada H-{h1}j & H-{h2}j. Email mahasiswa otomatis mengikuti batas H-{deadline}j.",
+                      {
+                        h1: validDeadline + 24,
+                        h2: validDeadline + 3,
+                        deadline: validDeadline,
+                      },
+                    )}
+              </p>
+            </div>
+          );
+        })()}
+
       {error && <p className="text-xs text-red-600">{error}</p>}
 
       <div className="flex gap-2">
@@ -482,7 +562,6 @@ const BIMBINGAN_MODE_LABELS: Record<string, string> = {
 // centered against the whole wrapped block.
 function QuotaSetBadge({ size = "h-3.5 w-3.5" }: { size?: string }) {
   const t = useT();
-  const locale = useLocale();
   return (
     <span
       className={`ml-1 inline-flex ${size} shrink-0 translate-y-0.5 items-center justify-center rounded-full bg-emerald-600 align-middle ring-1 ring-white dark:ring-gray-900`}
@@ -496,7 +575,6 @@ function QuotaSetBadge({ size = "h-3.5 w-3.5" }: { size?: string }) {
 
 function ConflictBadge({ size = "h-3.5 w-3.5" }: { size?: string }) {
   const t = useT();
-  const locale = useLocale();
   return (
     <Icons.warning
       className={`ml-1 inline shrink-0 translate-y-0.5 align-middle ${size} text-red-600`}
@@ -753,6 +831,14 @@ export default function MonthlyCalendar({
       );
       return;
     }
+    const timing =
+      newActivity.category === "Bimbingan"
+        ? parseBimbinganTiming(newActivity.fillDeadlineHours, newActivity.fillReminderHours)
+        : null;
+    if (timing && !timing.ok) {
+      setAddError(t(timing.errorKey));
+      return;
+    }
     setAddError("");
     setAddingActivity(true);
     try {
@@ -781,6 +867,8 @@ export default function MonthlyCalendar({
             newActivity.category === "Bimbingan" && newActivity.bimbinganMode
               ? newActivity.bimbinganMode
               : undefined,
+          fillDeadlineHours: timing?.ok ? timing.fillDeadlineHours : undefined,
+          fillReminderHours: timing?.ok ? timing.fillReminderHours : undefined,
         }),
       });
       if (!response.ok) {
@@ -813,6 +901,11 @@ export default function MonthlyCalendar({
       // ActivityFieldsForm — but the field still has to exist to satisfy
       // ActivityFields.
       bimbinganMode: event.bimbinganMode || "",
+      fillDeadlineHours: String(resolveFillDeadlineHours(event.fillDeadlineHours)),
+      fillReminderHours:
+        event.fillReminderHours !== null && event.fillReminderHours !== undefined
+          ? String(event.fillReminderHours)
+          : "",
     });
   };
 
@@ -823,6 +916,16 @@ export default function MonthlyCalendar({
     }
     if (editValues.startTime >= editValues.endTime) {
       setEditError(t("Waktu selesai harus setelah waktu mulai."));
+      return;
+    }
+    const timing =
+      editValues.category === "Bimbingan"
+        ? parseBimbinganTiming(editValues.fillDeadlineHours, editValues.fillReminderHours, {
+            emptyReminderAsNull: true,
+          })
+        : null;
+    if (timing && !timing.ok) {
+      setEditError(t(timing.errorKey));
       return;
     }
     setEditError("");
@@ -850,6 +953,8 @@ export default function MonthlyCalendar({
             isHybridFields(editValues) && editValues.asyncQuota.trim()
               ? Number(editValues.asyncQuota)
               : undefined,
+          fillDeadlineHours: timing?.ok ? timing.fillDeadlineHours : undefined,
+          fillReminderHours: timing?.ok ? timing.fillReminderHours : undefined,
         }),
       });
       if (!response.ok) {
@@ -896,6 +1001,12 @@ export default function MonthlyCalendar({
           quota: String(quota).trim() ? Number(quota) : undefined,
           asyncQuota:
             isHybridEvent(event) && String(asyncQuota).trim() ? Number(asyncQuota) : undefined,
+          ...(event.category === "Bimbingan"
+            ? {
+                fillDeadlineHours: resolveFillDeadlineHours(event.fillDeadlineHours),
+                fillReminderHours: event.fillReminderHours ?? undefined,
+              }
+            : {}),
         }),
       });
       if (!response.ok) {
@@ -1377,6 +1488,21 @@ export default function MonthlyCalendar({
                           <span>{event.location}</span>
                         </p>
                       )}
+                      {event.category === "Bimbingan" && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {isAdmin && event.fillReminderHours != null
+                            ? t(
+                                "Batas isi riwayat: H-{hours} jam sebelum sesi · Reminder H-{reminder}j",
+                                {
+                                  hours: resolveFillDeadlineHours(event.fillDeadlineHours),
+                                  reminder: event.fillReminderHours,
+                                },
+                              )
+                            : t("Batas isi riwayat: H-{hours} jam sebelum sesi", {
+                                hours: resolveFillDeadlineHours(event.fillDeadlineHours),
+                              })}
+                        </p>
+                      )}
                       {isAdmin && activityId && (
                         <div className="mt-3 flex flex-wrap gap-2">
                           <button
@@ -1608,6 +1734,21 @@ export default function MonthlyCalendar({
                                   )
                                 : 0;
                               const tooFarAhead = daysAhead > SELF_BOOK_WINDOW_DAYS;
+                              const nowMs = Date.now();
+                              const startsAtMs = new Date(
+                                `${event.start.slice(0, 19)}+07:00`,
+                              ).getTime();
+                              const endsAtMs = new Date(
+                                `${event.end.slice(0, 19)}+07:00`,
+                              ).getTime();
+                              const deadlineHours = resolveFillDeadlineHours(
+                                event.fillDeadlineHours,
+                              );
+                              const tooSoon =
+                                event.category === "Bimbingan" &&
+                                (event.bimbinganMode === "async"
+                                  ? nowMs >= endsAtMs
+                                  : !isPast && startsAtMs - nowMs < deadlineHours * 60 * 60 * 1000);
 
                               if (!currentUserEmail) {
                                 return (
@@ -1673,6 +1814,14 @@ export default function MonthlyCalendar({
                                     {t("Pendaftaran hanya bisa untuk {days} hari ke depan.", {
                                       days: SELF_BOOK_WINDOW_DAYS,
                                     })}
+                                  </p>
+                                );
+                              }
+
+                              if (tooSoon) {
+                                return (
+                                  <p className="mt-2 text-xs font-semibold text-muted-foreground">
+                                    {t("Pendaftaran sudah ditutup.")}
                                   </p>
                                 );
                               }

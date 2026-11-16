@@ -1,12 +1,12 @@
 "use client";
 
+import { useLocale, useT } from "@/i18n/client";
+import { type Locale, intlTag } from "@/i18n/config";
+import { msg } from "@/i18n/translate";
+import type { SeatMode } from "@/lib/bimbingan-mode";
 import { AlertTriangle, Ban, Layers, UserPlus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
-import { type Locale, intlTag } from "@/i18n/config";
-import { useLocale, useT } from "@/i18n/client";
-import { msg } from "@/i18n/translate";
-import type { SeatMode } from "@/lib/bimbingan-mode";
 
 type Teammate = { nim: string; name: string | null };
 
@@ -45,11 +45,13 @@ type InviteResult = { sent: string[]; skipped: { nim: string; reason: string }[]
 
 function BookedNotice({
   date,
+  fillDeadlineHours = 24,
   invites,
   onClose,
   onFillNow,
 }: {
   date: string;
+  fillDeadlineHours?: number;
   invites: InviteResult;
   onClose: () => void;
   onFillNow: () => void;
@@ -79,7 +81,9 @@ function BookedNotice({
               {t("Kamu wajib mengisi Riwayat Bimbingan untuk jadwal")}{" "}
               <strong className="text-foreground">{formatDate(locale, date)}</strong>
               {t(" ini. Kalau belum diisi sampai")}{" "}
-              <strong className="text-foreground">{t("24 jam sebelum jadwal dimulai")}</strong>
+              <strong className="text-foreground">
+                {t("{hours} jam sebelum jadwal dimulai", { hours: fillDeadlineHours })}
+              </strong>
               {t(
                 ", jadwal ini otomatis dibatalkan, pendaftaran bimbingan kamu diblokir sementara, dan dua pembatalan berturut-turut memblokir kamu sampai dosen membukanya.",
               )}
@@ -301,7 +305,8 @@ function InviteDialog({
               {t("Undang Teman Satu Tim (opsional)")}
             </p>
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              {t("Untuk jadwal")} <strong className="text-foreground">{formatDate(locale, date)}</strong>
+              {t("Untuk jadwal")}{" "}
+              <strong className="text-foreground">{formatDate(locale, date)}</strong>
               {t(
                 ". Pilih rekan Capstone yang ikut bimbingan sesi ini bersamamu — mereka akan menerima email undangan untuk menyetujui. Menyetujui akan memakai kuota jadwal ini, sama seperti mendaftar langsung.",
               )}
@@ -317,9 +322,7 @@ function InviteDialog({
         </div>
 
         {teammates === null ? (
-          <p className="mt-3 text-xs text-muted-foreground">
-            {t("Memuat daftar rekan Capstone…")}
-          </p>
+          <p className="mt-3 text-xs text-muted-foreground">{t("Memuat daftar rekan Capstone…")}</p>
         ) : teammates.length > 0 ? (
           <div className="mt-3 max-h-32 overflow-y-auto rounded-lg border border-border">
             {teammates.map((mate) => (
@@ -394,6 +397,7 @@ export function SelfBookButton({
   scheme,
   hybridSeats,
   blocked,
+  fillDeadlineHours = 24,
 }: {
   activityId: string;
   date: string;
@@ -405,6 +409,8 @@ export function SelfBookButton({
   hybridSeats?: HybridSeats | null;
   /** The student is blocked from booking (see the banner on the page): the button stays, but is switched off. */
   blocked?: boolean;
+  /** Hours before session start by which Riwayat Bimbingan must be filled (default 24). */
+  fillDeadlineHours?: number;
 }) {
   const t = useT();
   const router = useRouter();
@@ -449,7 +455,9 @@ export function SelfBookButton({
       <button
         type="button"
         disabled
-        title={t("Pendaftaran jadwal bimbingan kamu sedang diblokir. Lihat keterangan di bagian atas halaman.")}
+        title={t(
+          "Pendaftaran jadwal bimbingan kamu sedang diblokir. Lihat keterangan di bagian atas halaman.",
+        )}
         className="inline-flex cursor-not-allowed items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-600 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-400"
       >
         <Ban className="h-3.5 w-3.5" aria-hidden="true" />
@@ -511,6 +519,7 @@ export function SelfBookButton({
       {booked && (
         <BookedNotice
           date={date}
+          fillDeadlineHours={fillDeadlineHours}
           invites={invites}
           onClose={() => router.refresh()}
           onFillNow={() => router.push("/dashboard-mahasiswa/riwayat")}

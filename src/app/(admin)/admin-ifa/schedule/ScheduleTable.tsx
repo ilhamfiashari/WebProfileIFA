@@ -3,7 +3,7 @@
 import Badge from "@/components/ui/badge/Badge";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { useLocale, useT } from "@/i18n/client";
-import { type Locale, intlTag } from "@/i18n/config";
+import { intlTag } from "@/i18n/config";
 import { msg } from "@/i18n/translate";
 import { PencilIcon, TrashBinIcon } from "@/icons";
 import type { AdminScheduleActivity } from "@/lib/adminApi";
@@ -183,6 +183,18 @@ export function ScheduleTable({ items }: { items: AdminScheduleActivity[] }) {
                         luring: item.quota ?? "-",
                         asyncSeats: item.asyncQuota ?? "-",
                       })}
+                    </p>
+                  )}
+                  {item.category === "Bimbingan" && (
+                    <p className="text-xs text-gray-500">
+                      {item.fillReminderHours != null
+                        ? t("Batas riwayat H-{deadline}j · Reminder H-{reminder}j", {
+                            deadline: item.fillDeadlineHours ?? 24,
+                            reminder: item.fillReminderHours,
+                          })
+                        : t("Batas riwayat H-{deadline}j · Reminder otomatis", {
+                            deadline: item.fillDeadlineHours ?? 24,
+                          })}
                     </p>
                   )}
                 </TableCell>

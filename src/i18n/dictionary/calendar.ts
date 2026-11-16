@@ -123,4 +123,14 @@ export const CALENDAR: Record<string, string> = {
   "Luring {luringBooked}/{luringQuota} · Async {asyncBooked}/{asyncQuota}":
     "In-person {luringBooked}/{luringQuota} · Async {asyncBooked}/{asyncQuota}",
   "Pilih mode bimbingan": "Choose a supervision mode",
+  "Batas riwayat (jam sebelum)": "History deadline (hours before)",
+  "Reminder email (jam sebelum)": "Reminder email (hours before)",
+  "Email pengingat dikirim {reminder} jam sebelum sesi; pendaftaran & batas riwayat menutup {deadline} jam sebelum sesi.":
+    "Reminder email is sent {reminder} hours before the session; booking & history submission close {deadline} hours before the session.",
+  "Kosongkan reminder untuk kirim otomatis pada H-{h1}j & H-{h2}j. Email mahasiswa otomatis mengikuti batas H-{deadline}j.":
+    "Leave reminder empty for automatic sends at -{h1}h & -{h2}h. Student emails automatically follow the -{deadline}h deadline.",
+  "Batas isi riwayat: H-{hours} jam sebelum sesi": "History deadline: {hours} hours before session",
+  "Batas isi riwayat: H-{hours} jam sebelum sesi · Reminder H-{reminder}j":
+    "History deadline: {hours} hours before session · Reminder -{reminder}h",
+  "Pendaftaran sudah ditutup.": "Booking is closed.",
 };

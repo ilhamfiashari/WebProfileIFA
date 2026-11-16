@@ -1502,6 +1502,43 @@ export const ADMIN_UI_EN: Record<string, string> = {
     "Students have 24 hours from being added to fill in the history. If it isn't filled in, the session is cancelled and counts as no supervision.",
   "Mahasiswa mengisi riwayat bimbingan setelah sesi berlangsung, paling lambat 24 jam setelah sesi selesai. Jika belum diisi, sesi ini dibatalkan dan dianggap tidak ada bimbingan.":
     "Students fill in the history after the session, at the latest 24 hours after it ends. If it isn't filled in, the session is cancelled and counts as no supervision.",
+  "Batas isi riwayat & penyesuaian email": "History deadline & email adjustments",
+  "Atur batas waktu pengisian riwayat bimbingan dan waktu pengiriman email pengingat sebelum sesi dimulai.":
+    "Set the deadline for filling in the supervision history and when reminder emails are sent before a session starts.",
+  "Batas isi riwayat (jam sebelum jadwal)": "History deadline (hours before session)",
+  "Batas isi riwayat harus bilangan bulat antara 1 sampai 168 jam sebelum jadwal.":
+    "The history deadline must be a whole number between 1 and 168 hours before the session.",
+  "Rentang 1–168 jam (default 24 jam). Pendaftaran non-Async dan batas pengisian riwayat menutup pada batas ini.":
+    "Range 1–168 hours (default 24 hours). Non-Async booking and history submission close at this deadline.",
+  "Email reminder otomatis (jam sebelum jadwal, opsional)":
+    "Automatic reminder email (hours before session, optional)",
+  Otomatis: "Automatic",
+  "Waktu email reminder harus bilangan bulat antara 1 sampai 336 jam sebelum jadwal.":
+    "The reminder email time must be a whole number between 1 and 336 hours before the session.",
+  "Waktu reminder harus lebih besar dari batas isi riwayat ({hours} jam).":
+    "Reminder time must be greater than the history deadline ({hours} hours).",
+  "Waktu reminder harus lebih besar dari batas pengumpulan laporan (dalam jam sebelum bimbingan).":
+    "Reminder time must be greater than the history submission deadline (in hours before the session).",
+  "Email reminder dikirim {hours} jam sebelum jadwal dimulai.":
+    "The reminder email is sent {hours} hours before the session starts.",
+  "Kosongkan untuk pengiriman otomatis pada H-{h1} jam dan H-{h2} jam sebelum jadwal.":
+    "Leave empty for automatic reminders at {h1} hours and {h2} hours before the session.",
+  "Email jadwal tersedia, email pengingat isi riwayat, dan email pembatalan otomatis mahasiswa langsung menyesuaikan batas {hours} jam ini.":
+    "Student slot-availability, history reminder, and auto-cancellation emails automatically follow this {hours}-hour deadline.",
+  "Untuk Bimbingan, batas isi riwayat (1–168 jam) dan email reminder (opsional, > batas isi) langsung menyesuaikan notifikasi email mahasiswa.":
+    "For Supervision, the history deadline (1–168h) and optional reminder (> deadline) automatically adjust student notification emails.",
+  "Batas isi riwayat": "History deadline",
+  "H-{hours} jam sebelum jadwal": "{hours} hours before session",
+  "Email reminder": "Reminder email",
+  "Otomatis (H-{h1}j & H-{h2}j)": "Automatic (-{h1}h & -{h2}h)",
+  "Batas riwayat H-{deadline}j · Reminder H-{reminder}j":
+    "History deadline -{deadline}h · Reminder -{reminder}h",
+  "Batas riwayat H-{deadline}j · Reminder otomatis":
+    "History deadline -{deadline}h · Auto reminder",
+  "2 jadwal berturut-turut dibatalkan otomatis (riwayat tidak diisi sebelum batas waktu sesi). Tidak bisa memilih jadwal sampai dibuka.":
+    "2 slots in a row were cancelled automatically (history not filled before the session deadline). Can't book slots until unblocked.",
+  "Jadwal dibatalkan otomatis (riwayat tidak diisi sebelum batas waktu sesi). Tidak bisa memilih jadwal sampai {date}.":
+    "A slot was cancelled automatically (history not filled before the session deadline). Can't book slots until {date}.",
 };
 
 // English source sentence -> Indonesian.
@@ -2026,13 +2063,19 @@ export const ADMIN_UI_ID: Record<string, string> = {
   "Filter hari": "Filter by day",
   "{count} sesi dalam 7 hari ke depan": "{count} sessions in the next 7 days",
   "{count} sesi pada hari terpilih": "{count} sessions on the selected day",
-  "Tidak ada jadwal bimbingan dalam 7 hari ke depan.": "No supervision sessions in the next 7 days.",
-  'Batalkan pembatalan bimbingan "{name}"? Jadwalnya aktif kembali.': 'Undo the cancellation of "{name}"? The session becomes active again.',
+  "Tidak ada jadwal bimbingan dalam 7 hari ke depan.":
+    "No supervision sessions in the next 7 days.",
+  'Batalkan pembatalan bimbingan "{name}"? Jadwalnya aktif kembali.':
+    'Undo the cancellation of "{name}"? The session becomes active again.',
   "Gagal memulihkan jadwal.": "Couldn't restore the session.",
-  "Batalkan pembatalan: aktifkan jadwal ini lagi": "Undo the cancellation: make this session active again",
-  "Urungkan": "Undo",
+  "Batalkan pembatalan: aktifkan jadwal ini lagi":
+    "Undo the cancellation: make this session active again",
+  Urungkan: "Undo",
   "Jadwal ini tidak sedang dibatalkan.": "This session is not cancelled.",
-  'Jadwal ini dibatalkan otomatis karena riwayat tidak diisi. Gunakan "Beri kelonggaran" untuk memulihkannya.': 'This session was cancelled automatically because the history was not filled in. Use "Grant extension" to restore it.',
-  'Batas pengisian riwayat untuk jadwal ini sudah lewat, jadi pembatalan tidak bisa dibatalkan. Tambahkan mahasiswa lagi lewat "Input Mahasiswa".': 'The deadline for filling in the history has passed, so this cancellation can no longer be undone. Add the student again with "Add student".',
-  "Hanya jadwal bimbingan yang bisa dipulihkan dari sini.": "Only supervision sessions can be restored from here.",
+  'Jadwal ini dibatalkan otomatis karena riwayat tidak diisi. Gunakan "Beri kelonggaran" untuk memulihkannya.':
+    'This session was cancelled automatically because the history was not filled in. Use "Grant extension" to restore it.',
+  'Batas pengisian riwayat untuk jadwal ini sudah lewat, jadi pembatalan tidak bisa dibatalkan. Tambahkan mahasiswa lagi lewat "Input Mahasiswa".':
+    'The deadline for filling in the history has passed, so this cancellation can no longer be undone. Add the student again with "Add student".',
+  "Hanya jadwal bimbingan yang bisa dipulihkan dari sini.":
+    "Only supervision sessions can be restored from here.",
 };

@@ -183,6 +183,8 @@ type ApiScheduleEvent = {
   bookedCountLuring: number;
   bookedCountAsync: number;
   bimbinganMode: string | null;
+  fillDeadlineHours?: number;
+  fillReminderHours?: number | null;
 };
 
 export type EducationEntry = ApiEducation;
@@ -522,6 +524,8 @@ export async function getScheduleEvents(
       bookedCountLuring: event.bookedCountLuring ?? 0,
       bookedCountAsync: event.bookedCountAsync ?? 0,
       bimbinganMode: event.bimbinganMode,
+      fillDeadlineHours: event.fillDeadlineHours,
+      fillReminderHours: event.fillReminderHours,
       start: event.start,
       end: event.end,
       allDay: event.allDay,
@@ -637,6 +641,8 @@ export type MyBooking = {
   seatMode: SeatMode | null;
   /** Async quota of a hybrid session. */
   asyncQuota: number | null;
+  fillDeadlineHours?: number;
+  fillReminderHours?: number | null;
   /** ISO instant until which the student may switch seat mode; null when not switchable. */
   switchableUntil: string | null;
   /** Capstone-only: teammates who accepted this student's own invite onto this sitting. */

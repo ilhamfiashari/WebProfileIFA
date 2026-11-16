@@ -42,6 +42,10 @@ export type PublicCalendarEvent = {
   bookedCountAsync?: number;
   // Only set for category "Bimbingan": "async" | "sync_luring" | "sync_daring" | "hybrid".
   bimbinganMode?: string | null;
+  /** Hours before session start by which Riwayat Bimbingan must be filled (Bimbingan only, default 24). */
+  fillDeadlineHours?: number;
+  /** Optional hours before session start to send automatic reminder emails (must exceed fillDeadlineHours). */
+  fillReminderHours?: number | null;
 };
 
 export type PublicCalendarResult = {

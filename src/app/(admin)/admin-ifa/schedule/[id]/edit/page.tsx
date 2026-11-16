@@ -40,6 +40,11 @@ export default async function EditScheduleActivityPage({
               ? ""
               : String(item.asyncQuota),
           bimbinganMode: item.bimbinganMode ?? "",
+          fillDeadlineHours: String(item.fillDeadlineHours ?? 24),
+          fillReminderHours:
+            item.fillReminderHours === null || item.fillReminderHours === undefined
+              ? ""
+              : String(item.fillReminderHours),
         }}
         exceptionDates={(item.exceptions ?? []).map((exception) => exception.date.slice(0, 10))}
       />
