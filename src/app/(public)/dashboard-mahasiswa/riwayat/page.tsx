@@ -1,15 +1,7 @@
 import { StudentPageHeader } from "@/app/(public)/dashboard-mahasiswa/_components/StudentPageHeader";
-import {
-  AlertTriangle,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  FileText,
-  Layers,
-  Lightbulb,
-} from "lucide-react";
-import Link from "next/link";
 import { type Locale, intlTag } from "@/i18n/config";
+import { getT } from "@/i18n/server";
+import { msg } from "@/i18n/translate";
 import { getCurrentUser } from "@/lib/userSession";
 import {
   getMyBookings,
@@ -21,13 +13,21 @@ import {
   getMyThesisProgress,
 } from "@/utils/api";
 import type { DriveStep } from "driver.js";
+import {
+  AlertTriangle,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  FileText,
+  Layers,
+  Lightbulb,
+} from "lucide-react";
+import Link from "next/link";
 import { PageTour } from "../_components/PageTour";
 import { DokumenList } from "./DokumenList";
 import { LogbookSubmitDialog } from "./LogbookSubmitDialog";
 import { ThesisProgressForm } from "./ThesisProgressForm";
 import { ThesisProgressList } from "./ThesisProgressList";
-import { getT } from "@/i18n/server";
-import { msg } from "@/i18n/translate";
 
 function formatLongDate(locale: Locale, value: string) {
   return new Intl.DateTimeFormat(intlTag(locale), {
@@ -156,7 +156,7 @@ export default async function RiwayatBimbinganPage() {
       popover: {
         title: t("Batas waktu pengisian"),
         description: t(
-          "Ingat aturan 24 jam ini — lewat batas waktu, jadwal otomatis dibatalkan dan tidak bisa diisi lagi.",
+          "Ingat aturan batas waktu sesi ini — lewat batas waktu, jadwal otomatis dibatalkan dan tidak bisa diisi lagi.",
         ),
       },
     },
@@ -256,8 +256,8 @@ export default async function RiwayatBimbinganPage() {
           >
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <p>
-              {t("Isi riwayat bimbingan paling lambat")}{" "}
-              <strong>{t("24 jam sebelum jadwal dimulai")}</strong>{" "}
+              {t("Isi riwayat bimbingan paling lambat sesuai")}{" "}
+              <strong>{t("batas waktu sesi (default 24 jam sebelum jadwal dimulai)")}</strong>{" "}
               {t(
                 "— kalau belum diisi sampai batas itu, jadwal otomatis dibatalkan dan kamu tidak bisa mengisi riwayat lagi untuk tanggal tersebut.",
               )}

@@ -2,15 +2,16 @@ import { StudentPageHeader } from "@/app/(public)/dashboard-mahasiswa/_component
 import { type Locale, intlTag } from "@/i18n/config";
 import { getT } from "@/i18n/server";
 import { msg } from "@/i18n/translate";
-import type { SeatMode } from "@/lib/bimbingan-mode";
+import { type SeatMode, resolveFillDeadlineHours } from "@/lib/bimbingan-mode";
 import { getCurrentUser } from "@/lib/userSession";
 import {
+  type MyBooking,
   getMyBookings,
   getMyThesisProfile,
   getMyThesisProgress,
   getScheduleEvents,
-  type MyBooking,
 } from "@/utils/api";
+import type { DriveStep } from "driver.js";
 import {
   AlertTriangle,
   Ban,
@@ -28,7 +29,6 @@ import {
   Users,
   Video,
 } from "lucide-react";
-import type { DriveStep } from "driver.js";
 import Link from "next/link";
 import { CancelBookingButton } from "../_components/CancelBookingButton";
 import { PageTour } from "../_components/PageTour";
@@ -116,9 +116,8 @@ function formatDateTile(locale: Locale, value: string) {
 }
 
 const SELF_BOOK_WINDOW_DAYS = 7;
-const DAY_MS = 24 * 60 * 60 * 1000;
-/** Self-booking closes this long before a session: the riwayat has to be filled by then. */
-const BOOKING_CLOSES_BEFORE_MS = DAY_MS;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 
 const STATUS_TONES = {
   success: {
@@ -431,10 +430,10 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
             <p className="mt-1 leading-relaxed">
               {block.kind === "permanent"
                 ? t(
-                    "Dua jadwal berturut-turut dibatalkan otomatis karena Riwayat Bimbingan tidak diisi 24 jam sebelum jadwal. Tombol pilih jadwal dikunci sampai dosen pembimbing membuka blokir. Hubungi dosen pembimbing.",
+                    "Dua jadwal berturut-turut dibatalkan otomatis karena Riwayat Bimbingan tidak diisi sebelum batas waktu sesi. Tombol pilih jadwal dikunci sampai dosen pembimbing membuka blokir. Hubungi dosen pembimbing.",
                   )
                 : t(
-                    "Jadwal sebelumnya dibatalkan otomatis karena Riwayat Bimbingan tidak diisi 24 jam sebelum jadwal. Tombol pilih jadwal dikunci sampai {date}. Jadwal yang sudah kamu pilih tetap berlaku.",
+                    "Jadwal sebelumnya dibatalkan otomatis karena Riwayat Bimbingan tidak diisi sebelum batas waktu sesi. Tombol pilih jadwal dikunci sampai {date}. Jadwal yang sudah kamu pilih tetap berlaku.",
                     { date: formatInstantWib(locale, block.until ?? block.since) },
                   )}
             </p>
@@ -473,11 +472,13 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
             <ul className="list-disc space-y-1 pl-4">
               <li>
                 {t("Jika sudah memilih jadwal tapi belum mengisi Riwayat Bimbingan hingga")}{" "}
-                <strong>{t("24 jam sebelum jadwal dimulai")}</strong>
+                <strong>{t("batas waktu sesi (default 24 jam sebelum jadwal dimulai)")}</strong>
                 {t(
                   ", jadwal otomatis dibatalkan dan kamu tidak bisa mengisi riwayat lagi untuk tanggal itu.",
                 )}{" "}
-                {t("Pendaftaran jadwal juga ditutup 24 jam sebelum jadwal dimulai (sesi Async tetap bisa dipilih sampai sesinya selesai).")}
+                {t(
+                  "Pendaftaran jadwal juga ditutup sesuai batas tersebut sebelum jadwal dimulai (sesi Async tetap bisa dipilih sampai sesinya selesai).",
+                )}
               </li>
               <li>
                 {t("Jadwal yang dibatalkan otomatis")}{" "}
@@ -607,15 +608,16 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                             DAY_MS,
                         );
                         const tooFarAhead = daysAhead > SELF_BOOK_WINDOW_DAYS;
-                        // Session times are WIB wall-clock; the booking closes 24 hours before it starts.
+                        // Session times are WIB wall-clock; non-async booking closes `fillDeadlineHours` before start.
                         const startsAtMs = new Date(`${event.start.slice(0, 19)}+07:00`).getTime();
                         const endsAtMs = new Date(`${event.end.slice(0, 19)}+07:00`).getTime();
+                        const deadlineHours = resolveFillDeadlineHours(event.fillDeadlineHours);
                         // An async session has no meeting time to prepare for, so it stays
-                        // open until its window ends; every other mode closes 24 hours ahead.
+                        // open until its window ends; every other mode closes `deadlineHours` ahead.
                         const tooSoon =
                           event.bimbinganMode === "async"
                             ? nowMs >= endsAtMs
-                            : !isPast && startsAtMs - nowMs < BOOKING_CLOSES_BEFORE_MS;
+                            : !isPast && startsAtMs - nowMs < deadlineHours * HOUR_MS;
                         const canPick = !full && !isPast && !tooFarAhead && !tooSoon;
 
                         return (
@@ -627,7 +629,10 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                               {formatDate(locale, dateKey)}
                             </td>
                             <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                              {timeLabel}
+                              <div>{timeLabel}</div>
+                              <div className="text-xs">
+                                {t("Batas riwayat: H-{hours} jam", { hours: deadlineHours })}
+                              </div>
                             </td>
                             <td className="px-4 py-3 text-muted-foreground">
                               <span className="flex items-center gap-1.5">
@@ -710,6 +715,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                                     scheme={scheme}
                                     hybridSeats={isHybrid ? { luringFull, asyncFull } : null}
                                     blocked={!!block}
+                                    fillDeadlineHours={deadlineHours}
                                   />
                                 )
                               )}
@@ -776,7 +782,16 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                               )}
                             </td>
                             <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                              {booking.startTime} - {booking.endTime}
+                              <div>
+                                {booking.startTime} - {booking.endTime}
+                              </div>
+                              {!booking.isManual && (
+                                <div className="text-xs">
+                                  {t("Batas riwayat: H-{hours} jam", {
+                                    hours: resolveFillDeadlineHours(booking.fillDeadlineHours),
+                                  })}
+                                </div>
+                              )}
                             </td>
                             <td className="px-4 py-3 text-muted-foreground">
                               {booking.location || "-"}
@@ -815,7 +830,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                   </h2>
                   <p className="mb-2 text-xs text-muted-foreground">
                     {t(
-                      "Dibatalkan otomatis jika riwayat tidak diisi sebelum batas waktu (24 jam sebelum jadwal), atau dibatalkan dosen. Sesi yang dibatalkan tidak dihitung sebagai bimbingan.",
+                      "Dibatalkan otomatis jika riwayat tidak diisi sebelum batas waktu sesi (default 24 jam sebelum jadwal), atau dibatalkan dosen. Sesi yang dibatalkan tidak dihitung sebagai bimbingan.",
                     )}
                   </p>
                   <div className="overflow-x-auto rounded-2xl border border-border bg-background shadow-sm">
@@ -1042,7 +1057,9 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
             <ol className="flex flex-col gap-3 text-sm">
               {[
                 t("Pilih slot bimbingan yang tersedia pada tab Jadwal Tersedia."),
-                t("Isi Riwayat Bimbingan paling lambat 24 jam sebelum jadwal dimulai."),
+                t(
+                  "Isi Riwayat Bimbingan sebelum batas waktu sesi (default 24 jam sebelum jadwal dimulai).",
+                ),
                 t("Kalau Riwayat belum diisi tepat waktu, jadwal otomatis dibatalkan."),
               ].map((step, index) => (
                 <li key={step} className="flex items-start gap-2.5">

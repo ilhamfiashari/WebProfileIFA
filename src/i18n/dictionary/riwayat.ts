@@ -115,4 +115,9 @@ export const RIWAYAT: Record<string, string> = {
     "Your supervisor reopened this entry for editing until {time} WIB. Complete its notes, Drive link, file or documents before then.",
   "Waktu edit dari dosen berakhir {time} WIB; riwayat ini terkunci lagi.":
     "The editing time your supervisor gave ended at {time} WIB; this entry is locked again.",
+  "Ingat aturan batas waktu sesi ini — lewat batas waktu, jadwal otomatis dibatalkan dan tidak bisa diisi lagi.":
+    "Remember this session deadline rule — once it passes, the slot is automatically cancelled and can no longer be filled in.",
+  "Isi riwayat bimbingan paling lambat sesuai": "Fill in your supervision history at the latest by",
+  "Jadwal bimbingan pada tanggal ini sudah otomatis dibatalkan karena riwayat tidak diisi tepat waktu (maksimal {hours} jam sebelum jadwal).":
+    "This supervision session was automatically cancelled because the history wasn't filled in on time (at most {hours} hours before the session).",
 };

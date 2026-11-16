@@ -92,7 +92,8 @@ export const JADWAL: Record<string, string> = {
   ". Pilih rekan Capstone yang ikut bimbingan sesi ini bersamamu — mereka akan menerima email undangan untuk menyetujui. Menyetujui akan memakai kuota jadwal ini, sama seperti mendaftar langsung.":
     ". Pick the Capstone teammates joining this session with you — they'll get an email invitation to accept. Accepting uses up one of this slot's quota, same as booking it directly.",
   "Memuat daftar rekan Capstone…": "Loading Capstone teammates…",
-  "Belum ada mahasiswa Capstone lain yang terdaftar.": "No other Capstone students are registered yet.",
+  "Belum ada mahasiswa Capstone lain yang terdaftar.":
+    "No other Capstone students are registered yet.",
   "Atau ketik NIM lain yang belum ada di daftar di atas:":
     "Or type another NIM not in the list above:",
   "Contoh: 121140001, 121140002": "Example: 121140001, 121140002",
@@ -155,7 +156,7 @@ export const JADWAL: Record<string, string> = {
   ". Dua kali berturut-turut, pendaftaranmu diblokir sampai dosen pembimbing membukanya.":
     ". Twice in a row, your booking stays blocked until your supervisor lifts it.",
   "Pendaftaran ditutup": "Booking closed",
-  "Diblokir": "Blocked",
+  Diblokir: "Blocked",
   "Pendaftaran jadwal bimbingan kamu sedang diblokir. Lihat keterangan di bagian atas halaman.":
     "Your booking is blocked right now. See the notice at the top of the page.",
   "Pendaftaran jadwal bimbingan kamu diblokir": "Your supervision booking is blocked",
@@ -167,4 +168,20 @@ export const JADWAL: Record<string, string> = {
     "A previous slot was cancelled automatically because the Supervision History wasn't filled in 24 hours before the session. The slot buttons stay locked until {date}. Slots you already booked remain valid.",
   "Dua pembatalan otomatis berturut-turut menjadikan blokir permanen.":
     "Two automatic cancellations in a row make the block permanent.",
+  "{hours} jam sebelum jadwal dimulai": "{hours} hours before the session starts",
+  "Dua jadwal berturut-turut dibatalkan otomatis karena Riwayat Bimbingan tidak diisi sebelum batas waktu sesi. Tombol pilih jadwal dikunci sampai dosen pembimbing membuka blokir. Hubungi dosen pembimbing.":
+    "Two slots in a row were cancelled automatically because the Supervision History wasn't filled in before the session deadline. The slot buttons stay locked until your supervisor lifts the block. Please contact your supervisor.",
+  "Jadwal sebelumnya dibatalkan otomatis karena Riwayat Bimbingan tidak diisi sebelum batas waktu sesi. Tombol pilih jadwal dikunci sampai {date}. Jadwal yang sudah kamu pilih tetap berlaku.":
+    "A previous slot was cancelled automatically because the Supervision History wasn't filled in before the session deadline. The slot buttons stay locked until {date}. Slots you already booked remain valid.",
+  "batas waktu sesi (default 24 jam sebelum jadwal dimulai)":
+    "the session deadline (24 hours before it starts by default)",
+  "Pendaftaran jadwal juga ditutup sesuai batas tersebut sebelum jadwal dimulai (sesi Async tetap bisa dipilih sampai sesinya selesai).":
+    "Booking a slot also closes at that cutoff before the session starts (Async sessions stay open until they end).",
+  "Batas riwayat: H-{hours} jam": "History deadline: -{hours}h",
+  "Dibatalkan otomatis jika riwayat tidak diisi sebelum batas waktu sesi (default 24 jam sebelum jadwal), atau dibatalkan dosen. Sesi yang dibatalkan tidak dihitung sebagai bimbingan.":
+    "Automatically cancelled if the history isn't filled in before the session deadline (24 hours before the session by default), or cancelled by your supervisor. Cancelled sessions do not count as supervision.",
+  "Isi Riwayat Bimbingan sebelum batas waktu sesi (default 24 jam sebelum jadwal dimulai).":
+    "Fill in the Supervision History before the session deadline (24 hours before it starts by default).",
+  "Pendaftaran jadwal ini sudah ditutup karena Riwayat Bimbingan wajib diisi paling lambat {deadlineHours} jam sebelum jadwal dimulai. Pilih jadwal lain.":
+    "Booking for this slot is already closed because Supervision History must be filled in at least {deadlineHours} hours before the session starts. Please pick another slot.",
 };

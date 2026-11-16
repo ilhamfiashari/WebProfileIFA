@@ -1,3 +1,7 @@
+import { getT } from "@/i18n/server";
+import type { TFunction } from "@/i18n/translate";
+import { sanitizeRedirectPath } from "@/lib/googleOAuth";
+import { getGeneralSiteSettings } from "@/utils/api";
 import {
   Bell,
   Calendar,
@@ -13,10 +17,6 @@ import {
 import type { LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
-import { sanitizeRedirectPath } from "@/lib/googleOAuth";
-import { getT } from "@/i18n/server";
-import type { TFunction } from "@/i18n/translate";
-import { getGeneralSiteSettings } from "@/utils/api";
 import { AcknowledgeButton } from "./AcknowledgeButton";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -82,7 +82,7 @@ function buildSteps(t: TFunction): Step[] {
           <strong>{t("Jadwal Bimbingan")}</strong>.{" "}
           <span className="font-semibold text-amber-600 dark:text-amber-400">{t("Penting:")}</span>{" "}
           {t("kalau sudah memilih jadwal tapi belum mengisi Riwayat Bimbingan hingga")}{" "}
-          <strong>{t("24 jam sebelum jadwal dimulai")}</strong>
+          <strong>{t("batas waktu sesi (default 24 jam sebelum jadwal dimulai)")}</strong>
           {t(
             ", jadwal otomatis dibatalkan dan kamu tidak bisa mengisi jadwal itu lagi di hari yang sama.",
           )}
