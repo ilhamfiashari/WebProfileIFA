@@ -15,7 +15,9 @@ export const FILL_REMINDER_SECOND_HOURS = 27;
 export const SESSION_READY_HOURS = 1;
 
 /** Deduplicates positive whole hours and sorts descending (earliest reminder first, e.g. [12, 3, 1]). */
-export function normalizeSessionReminderHours(hours: readonly number[]): number[] {
+export function normalizeSessionReminderHours(
+  hours: readonly number[],
+): number[] {
   const unique = new Set<number>();
   for (const value of hours) {
     if (Number.isInteger(value) && value >= 1) {

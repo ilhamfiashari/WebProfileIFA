@@ -341,18 +341,10 @@ describe('post-fill session reminders', () => {
 
   it('sends nothing when disabled ([]) or once the session has started', () => {
     expect(
-      dueSessionReminder(
-        { sessionReminderHours: '[]' },
-        start,
-        at(1),
-      ),
+      dueSessionReminder({ sessionReminderHours: '[]' }, start, at(1)),
     ).toBeNull();
     expect(
-      dueSessionReminder(
-        { sessionReminderHours: '[1]' },
-        start,
-        start,
-      ),
+      dueSessionReminder({ sessionReminderHours: '[1]' }, start, start),
     ).toBeNull();
   });
 });

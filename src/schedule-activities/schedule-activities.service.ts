@@ -497,8 +497,8 @@ export class ScheduleActivitiesService {
   /** Pre-deadline "fill your riwayat" reminders are disabled: students receive
    * the deadline upfront when the schedule is published, and only post-fill
    * session reminders run for students who have submitted their riwayat. */
-  async sendFillRiwayatReminders(): Promise<number> {
-    return 0;
+  sendFillRiwayatReminders(): Promise<number> {
+    return Promise.resolve(0);
   }
 
   @Cron(CronExpression.EVERY_5_MINUTES)
@@ -521,7 +521,9 @@ export class ScheduleActivitiesService {
    * session start, or H-1 by default). */
   async sendSessionReadyReminders(): Promise<number> {
     const now = new Date();
-    const earliestDate = dateAtUtcMidnight(new Date(now.getTime() - 2 * DAY_MS));
+    const earliestDate = dateAtUtcMidnight(
+      new Date(now.getTime() - 2 * DAY_MS),
+    );
     const candidates = await this.prisma.scheduleBooking.findMany({
       where: {
         noShowAt: null,
@@ -2523,7 +2525,8 @@ export class ScheduleActivitiesService {
           : null,
         fillDeadlineHours,
         fillReminderHours,
-        sessionReminderHours: serializeSessionReminderHours(sessionReminderList),
+        sessionReminderHours:
+          serializeSessionReminderHours(sessionReminderList),
         title: dto.title.trim(),
         className: dto.className?.trim() || null,
         location: dto.location?.trim() || null,
@@ -2654,7 +2657,8 @@ export class ScheduleActivitiesService {
       return;
     }
     const invalid = sessionReminderHours.some(
-      (hours) => !Number.isInteger(hours) || hours < 1 || hours >= fillDeadlineHours,
+      (hours) =>
+        !Number.isInteger(hours) || hours < 1 || hours >= fillDeadlineHours,
     );
     if (invalid) {
       throw new BadRequestException(
