@@ -181,6 +181,8 @@ export type AdminScheduleActivity = {
   bimbinganMode: BimbinganMode | null;
   /** Async seats; only meaningful for hybrid sessions (quota = Sync Luring seats there). */
   asyncQuota: number | null;
+  fillDeadlineHours?: number;
+  fillReminderHours?: number | null;
   createdAt: string;
   updatedAt: string;
   exceptions?: { id: string; date: string }[];
@@ -628,6 +630,8 @@ export type AdminBimbinganBooking = {
   bimbinganMode: BimbinganMode | null;
   /** Non-null only for bookings on hybrid sessions. */
   seatMode: SeatMode | null;
+  fillDeadlineHours?: number;
+  fillReminderHours?: number | null;
 };
 
 export type AdminActivityItem = {
@@ -911,6 +915,8 @@ export type AdminStudentBooking = {
   bimbinganMode: BimbinganMode | null;
   /** Non-null only for bookings on hybrid sessions. */
   seatMode: SeatMode | null;
+  fillDeadlineHours?: number;
+  fillReminderHours?: number | null;
 };
 
 export type AdminPerwalianDocument = {
@@ -981,14 +987,7 @@ export type AdminQualityDocument = {
   id: string;
   title: string;
   originalName: string | null;
-  sourceType:
-    | "pdf"
-    | "docx"
-    | "xlsx"
-    | "md"
-    | "google_docs"
-    | "google_sheets"
-    | "google_slides";
+  sourceType: "pdf" | "docx" | "xlsx" | "md" | "google_docs" | "google_sheets" | "google_slides";
   sourceUrl: string | null;
   order: number;
   published: boolean;
@@ -1003,9 +1002,7 @@ export type AdminQualityDocument = {
 };
 
 export function listQualityDocuments(token: string) {
-  return adminGet<AdminQualityDocument[]>(token, "/quality-chatbot/documents").then(
-    (r) => r ?? [],
-  );
+  return adminGet<AdminQualityDocument[]>(token, "/quality-chatbot/documents").then((r) => r ?? []);
 }
 
 export type AdminQualityChatSettings = {

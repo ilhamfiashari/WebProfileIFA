@@ -3,8 +3,8 @@
 import Alert from "@/components/ui/alert/Alert";
 import Badge from "@/components/ui/badge/Badge";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
-import { intlTag } from "@/i18n/config";
 import { useLocale, useT } from "@/i18n/client";
+import { intlTag } from "@/i18n/config";
 import { msg } from "@/i18n/translate";
 import { PencilIcon, TrashBinIcon } from "@/icons";
 import type { AdminThesisStudentWithProgress } from "@/lib/adminApi";
@@ -484,10 +484,10 @@ export function ThesisStudentsTable({
                         <p className="mt-0.5 text-[11px] leading-snug text-error-700/90 dark:text-error-300">
                           {item.bimbinganBlock.kind === "permanent"
                             ? t(
-                                "2 jadwal berturut-turut dibatalkan otomatis (riwayat tidak diisi 24 jam sebelum jadwal). Tidak bisa memilih jadwal sampai dibuka.",
+                                "2 jadwal berturut-turut dibatalkan otomatis (riwayat tidak diisi sebelum batas waktu sesi). Tidak bisa memilih jadwal sampai dibuka.",
                               )
                             : t(
-                                "Jadwal dibatalkan otomatis (riwayat tidak diisi 24 jam sebelum jadwal). Tidak bisa memilih jadwal sampai {date}.",
+                                "Jadwal dibatalkan otomatis (riwayat tidak diisi sebelum batas waktu sesi). Tidak bisa memilih jadwal sampai {date}.",
                                 { date: formatBlockDate(locale, item.bimbinganBlock.until) },
                               )}
                         </p>
