@@ -33,6 +33,8 @@ import {
   decideBlock,
   FILL_DEADLINE_HOURS,
   fillDeadline,
+  HOUR_MS,
+  parseSessionReminderHours,
 } from '../schedule-activities/bimbingan-rules';
 import {
   bookingSeatMode,
@@ -104,6 +106,8 @@ const NOTIFICATION_COPY: Record<
     approvalLetterReviewed: string;
     suspiciousLogin: string;
     fillDeadline: string;
+    fillDeadlineTarget: string;
+    hoursLeft: (hours: number) => string;
     blockedTemporary: string;
     blockedPermanent: string;
     blockedPermanentMessage: string;
@@ -133,6 +137,8 @@ const NOTIFICATION_COPY: Record<
     approvalLetterReviewed: 'Hasil surat persetujuan',
     suspiciousLogin: 'Login baru terdeteksi',
     fillDeadline: 'batas pengisian',
+    fillDeadlineTarget: 'Target tenggat isi riwayat',
+    hoursLeft: (hours) => `${hours} jam lagi`,
     blockedTemporary: 'Pendaftaran bimbingan diblokir sementara',
     blockedPermanent: 'Pendaftaran bimbingan diblokir',
     blockedPermanentMessage:
@@ -161,6 +167,8 @@ const NOTIFICATION_COPY: Record<
     approvalLetterReviewed: 'Approval letter result',
     suspiciousLogin: 'New sign-in detected',
     fillDeadline: 'fill in by',
+    fillDeadlineTarget: 'History submission target deadline',
+    hoursLeft: (hours) => (hours === 1 ? '1 hour left' : `${hours} hours left`),
     blockedTemporary: 'Supervision booking blocked for now',
     blockedPermanent: 'Supervision booking blocked',
     blockedPermanentMessage:
@@ -2252,6 +2260,7 @@ export class ThesisStudentsService {
     const copy = NOTIFICATION_COPY[locale];
     const status = (value: string) => statusLabel(value, locale);
 
+    const todayUtcMidnight = new Date(new Date().toISOString().slice(0, 10));
     const [
       reviewedProgress,
       cancelledBookings,
@@ -2267,6 +2276,8 @@ export class ThesisStudentsService {
       reviewedApprovalLetters,
       firstFillReminders,
       secondFillReminders,
+      activeUpcomingBookings,
+      filledProgressRows,
     ] = await Promise.all([
       this.prisma.thesisProgress.findMany({
         where: {
@@ -2300,7 +2311,7 @@ export class ThesisStudentsService {
           noShowAt: null,
           filledReminderSentAt: { gte: windowStart },
         },
-        include: { scheduleActivity: true },
+        include: { scheduleActivity: { include: { exceptions: true } } },
         orderBy: { filledReminderSentAt: 'desc' },
         take: 8,
       }),
@@ -2350,10 +2361,11 @@ export class ThesisStudentsService {
       this.prisma.scheduleAvailabilityNotification.findMany({
         where: {
           date: {
-            gte: new Date(new Date().toISOString().slice(0, 10)),
+            gte: todayUtcMidnight,
             lte: new Date(Date.now() + 7 * DAY_MS),
           },
         },
+        include: { scheduleActivity: { include: { exceptions: true } } },
         orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
         take: 8,
       }),
@@ -2409,6 +2421,29 @@ export class ThesisStudentsService {
         include: { scheduleActivity: { include: { exceptions: true } } },
         orderBy: { fillReminder27SentAt: 'desc' },
         take: 8,
+      }),
+      // Active upcoming booked sessions still needing riwayat (target tenggat waktu).
+      this.prisma.scheduleBooking.findMany({
+        where: {
+          thesisStudentId: student.id,
+          noShowAt: null,
+          cancelledAt: null,
+          fillReminder48SentAt: null,
+          fillReminder27SentAt: null,
+          date: { gte: todayUtcMidnight },
+          scheduleActivity: { category: 'Bimbingan' },
+        },
+        include: { scheduleActivity: { include: { exceptions: true } } },
+        orderBy: { date: 'asc' },
+        take: 8,
+      }),
+      this.prisma.thesisProgress.findMany({
+        where: {
+          thesisStudentId: student.id,
+          cancelledAt: null,
+          date: { gte: todayUtcMidnight },
+        },
+        select: { date: true },
       }),
     ]);
 
@@ -2497,9 +2532,121 @@ export class ThesisStudentsService {
           ]
         : [];
 
+    const filledDateSet = new Set(
+      filledProgressRows
+        .map((row) => (row.date ? dateLabel(row.date) : null))
+        .filter((value): value is string => value !== null),
+    );
+    const nowMs = Date.now();
+    const activeTargetDeadlineItems = activeUpcomingBookings.flatMap(
+      (booking) => {
+        const day = dateLabel(booking.date);
+        if (filledDateSet.has(day)) return [];
+        const activity = booking.scheduleActivity;
+        const exceptions = activity?.exceptions ?? [];
+        const exception = exceptions.find(
+          (item) => dateLabel(item.date) === day,
+        );
+        if (exception?.cancelled) return [];
+        const dosenAdded = Boolean(
+          booking.addedByDosenAt || booking.extraFillUntil,
+        );
+        const startTime = exception?.startTime ?? activity?.startTime;
+        const endTime = exception?.endTime ?? activity?.endTime;
+        if (!startTime) return [];
+        const due = dosenAdded
+          ? (booking.lateFillUntil ??
+            booking.extraFillUntil ??
+            (endTime
+              ? new Date(
+                  sessionInstant(booking.date, endTime).getTime() + DAY_MS,
+                )
+              : null))
+          : fillDeadline(booking, sessionInstant(booking.date, startTime));
+        if (!due || nowMs >= due.getTime()) return [];
+        const deadlineHours = booking.fillDeadlineHours ?? FILL_DEADLINE_HOURS;
+        const deadlineText = dosenAdded
+          ? `${copy.fillDeadline} ${formatDateTimeWib(due, locale)} WIB`
+          : `${copy.fillDeadline} ${formatDateTimeWib(due, locale)} WIB (H-${deadlineHours}j)`;
+        return [
+          {
+            id: `fill-target-${booking.id}`,
+            kind: 'fill_reminder' as const,
+            title: copy.fillDeadlineTarget,
+            message: `${activity.title} · ${day} · ${deadlineText}`,
+            occurredAt: (booking.createdAt ?? new Date()).toISOString(),
+            link: '/dashboard-mahasiswa/riwayat',
+          },
+        ];
+      },
+    );
+
+    const availabilityItems = upcomingScheduleNotifications.map(
+      (notification) => {
+        const day = dateLabel(notification.date);
+        const activity = notification.scheduleActivity;
+        const exception = activity?.exceptions?.find(
+          (item) => dateLabel(item.date) === day,
+        );
+        const deadlineHours =
+          exception?.fillDeadlineHours ??
+          activity?.fillDeadlineHours ??
+          FILL_DEADLINE_HOURS;
+        const sessionStart = sessionInstant(
+          notification.date,
+          notification.startTime,
+        );
+        const due = new Date(sessionStart.getTime() - deadlineHours * HOUR_MS);
+        return {
+          id: `schedule-available-${notification.id}`,
+          kind: 'schedule_available' as const,
+          title: copy.scheduleAvailable,
+          message: `${notification.title} · ${day} · ${notification.startTime}-${notification.endTime} · ${copy.quota} ${notification.quota} · ${copy.fillDeadline} ${formatDateTimeWib(due, locale)} WIB (H-${deadlineHours}j)`,
+          occurredAt: notification.createdAt.toISOString(),
+          link: '/dashboard-mahasiswa/jadwal',
+        };
+      },
+    );
+
+    const sessionReminderItems = sessionReminderBookings.flatMap((booking) => {
+      const day = dateLabel(booking.date);
+      const activity = booking.scheduleActivity;
+      const exception = activity?.exceptions?.find(
+        (item) => dateLabel(item.date) === day,
+      );
+      const startTime = exception?.startTime ?? activity?.startTime;
+      const endTime = exception?.endTime ?? activity?.endTime;
+      const timeLabel = startTime && endTime ? ` ${startTime}-${endTime}` : '';
+      const sentStages =
+        booking.sessionRemindersSent != null
+          ? (parseSessionReminderHours(booking.sessionRemindersSent) ?? [])
+          : [];
+      if (sentStages.length === 0) {
+        return [
+          {
+            id: `session-${booking.id}`,
+            kind: 'session_reminder' as const,
+            title: copy.sessionReminder,
+            message: `${activity.title} · ${day}${timeLabel}`,
+            occurredAt: booking.filledReminderSentAt!.toISOString(),
+            link: '/dashboard-mahasiswa/jadwal',
+          },
+        ];
+      }
+      return sentStages.map((hours) => ({
+        id: `session-${booking.id}-h${hours}`,
+        kind: 'session_reminder' as const,
+        title: copy.sessionReminder,
+        message: `${activity.title} · ${day}${timeLabel} · ${copy.hoursLeft(hours)}`,
+        occurredAt: booking.filledReminderSentAt!.toISOString(),
+        link: '/dashboard-mahasiswa/jadwal',
+      }));
+    });
+
     const items = [
       ...blockItems,
       ...unblockItems,
+      ...activeTargetDeadlineItems,
       ...firstFillReminders.map((booking) => ({
         id: `fill48-${booking.id}`,
         kind: 'fill_reminder' as const,
@@ -2525,14 +2672,7 @@ export class ThesisStudentsService {
         link: '/dashboard-mahasiswa/riwayat',
       })),
       ...noActivityItems,
-      ...upcomingScheduleNotifications.map((notification) => ({
-        id: `schedule-available-${notification.id}`,
-        kind: 'schedule_available' as const,
-        title: copy.scheduleAvailable,
-        message: `${notification.title} · ${dateLabel(notification.date)} · ${notification.startTime}-${notification.endTime} · ${copy.quota} ${notification.quota}`,
-        occurredAt: notification.createdAt.toISOString(),
-        link: '/dashboard-mahasiswa/jadwal',
-      })),
+      ...availabilityItems,
       ...cancelledBookings.map((booking) => ({
         id: `cancelled-${booking.id}`,
         kind: 'booking_cancelled' as const,
@@ -2549,14 +2689,7 @@ export class ThesisStudentsService {
         occurredAt: booking.unfilledReminderSentAt!.toISOString(),
         link: '/dashboard-mahasiswa/riwayat',
       })),
-      ...sessionReminderBookings.map((booking) => ({
-        id: `session-${booking.id}`,
-        kind: 'session_reminder' as const,
-        title: copy.sessionReminder,
-        message: `${booking.scheduleActivity.title} · ${dateLabel(booking.date)}`,
-        occurredAt: booking.filledReminderSentAt!.toISOString(),
-        link: '/dashboard-mahasiswa/jadwal',
-      })),
+      ...sessionReminderItems,
       ...approvedRequests.map((request) => ({
         id: `request-approved-${request.id}`,
         kind: 'registration_approved' as const,

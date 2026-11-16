@@ -1908,6 +1908,85 @@ describe('ThesisStudentsService', () => {
       );
     });
 
+    it('creates distinct bell items for multiple configured session reminders and target deadline on active bookings', async () => {
+      const futureDate = new Date(Date.now() + 3 * DAY_MS);
+      prisma.scheduleBooking.findMany.mockImplementation(({ where }) => {
+        if (where.filledReminderSentAt) {
+          return Promise.resolve([
+            {
+              id: 'b3',
+              date: futureDate,
+              filledReminderSentAt: new Date(),
+              sessionRemindersSent: '[12,3]',
+              scheduleActivity: {
+                title: 'Bimbingan TA',
+                startTime: '15:00',
+                endTime: '16:00',
+                exceptions: [],
+              },
+            },
+          ]);
+        }
+        if (where.cancelledAt === null) {
+          return Promise.resolve([
+            {
+              id: 'b4',
+              date: futureDate,
+              createdAt: new Date(),
+              fillDeadlineHours: 12,
+              addedByDosenAt: null,
+              extraFillUntil: null,
+              lateFillUntil: null,
+              scheduleActivity: {
+                title: 'Bimbingan Rutin',
+                startTime: '15:00',
+                endTime: '16:00',
+                exceptions: [],
+              },
+            },
+          ]);
+        }
+        return Promise.resolve([]);
+      });
+      prisma.scheduleAvailabilityNotification.findMany.mockResolvedValue([
+        {
+          id: 'av1',
+          date: futureDate,
+          title: 'Bimbingan Rutin',
+          startTime: '15:00',
+          endTime: '16:00',
+          quota: 4,
+          createdAt: new Date(),
+          scheduleActivity: { fillDeadlineHours: 12, exceptions: [] },
+        },
+      ]);
+
+      const result = await service.getMyNotifications(student.email);
+
+      expect(result.items).toContainEqual(
+        expect.objectContaining({
+          id: 'session-b3-h12',
+          kind: 'session_reminder',
+        }),
+      );
+      expect(result.items).toContainEqual(
+        expect.objectContaining({
+          id: 'session-b3-h3',
+          kind: 'session_reminder',
+        }),
+      );
+      expect(result.items).toContainEqual(
+        expect.objectContaining({
+          id: 'fill-target-b4',
+          kind: 'fill_reminder',
+        }),
+      );
+      const avail = result.items.find(
+        (item) => item.id === 'schedule-available-av1',
+      );
+      expect(avail?.message).toContain('H-12j');
+    });
+
     it('includes a recently approved registration request', async () => {
       prisma.thesisStudentRequest.findMany.mockResolvedValue([
         { id: 'req-1', reviewedAt: new Date() },
