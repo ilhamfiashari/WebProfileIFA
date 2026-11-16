@@ -17,6 +17,7 @@ describe('flexible reminder/deadline hours, auto-expanded quota & history range 
   const mailer = {
     notifyStudentsScheduleAvailable: jest.fn().mockResolvedValue(undefined),
     notifyStudentFillReminder: jest.fn().mockResolvedValue(undefined),
+    notifyStudentSessionReminder: jest.fn().mockResolvedValue(undefined),
     notifyStudentBookingCancelled: jest.fn().mockResolvedValue(undefined),
     notifyStudentBimbinganBlocked: jest.fn().mockResolvedValue(undefined),
     notifyStudentExtraBooking: jest.fn().mockResolvedValue(undefined),
@@ -97,7 +98,7 @@ describe('flexible reminder/deadline hours, auto-expanded quota & history range 
       },
     });
 
-  it('validates fillReminderHours > fillDeadlineHours for Bimbingan', async () => {
+  it('validates sessionReminderHours < fillDeadlineHours for Bimbingan', async () => {
     await expect(
       schedule.create({
         title: 'Bimbingan',
@@ -109,14 +110,31 @@ describe('flexible reminder/deadline hours, auto-expanded quota & history range 
         recurrenceWeeks: 1,
         quota: 4,
         bimbinganMode: 'sync_luring',
-        fillDeadlineHours: 24,
-        fillReminderHours: 12,
+        fillDeadlineHours: 20,
+        sessionReminderHours: [20],
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      schedule.create({
+        title: 'Bimbingan',
+        category: 'Bimbingan',
+        dayOfWeek: 1,
+        startTime: '09:00',
+        endTime: '10:00',
+        startDate: '2026-11-16',
+        recurrenceWeeks: 1,
+        quota: 4,
+        bimbinganMode: 'sync_luring',
+        fillDeadlineHours: 20,
+        sessionReminderHours: [24, 1],
       }),
     ).rejects.toThrow(BadRequestException);
   });
 
-  it('announces flexible H-X jam in availability email, reminds at H-Y jam, and closes/cancels at H-X jam', async () => {
+  it('announces H-X jam on create, cancels unfilled at H-X jam without pre-deadline nag, and sends multiple post-fill reminders', async () => {
     const s1 = await makeStudent(1);
+    const s2 = await makeStudent(2);
     const activity = await schedule.create({
       title: 'Bimbingan TA',
       category: 'Bimbingan',
@@ -128,8 +146,8 @@ describe('flexible reminder/deadline hours, auto-expanded quota & history range 
       recurrenceWeeks: 1,
       quota: 4,
       bimbinganMode: 'sync_luring',
-      fillDeadlineHours: 12,
-      fillReminderHours: 36,
+      fillDeadlineHours: 20,
+      sessionReminderHours: [12, 3, 1],
     });
 
     // Availability email fires asynchronously after create().
@@ -143,67 +161,84 @@ describe('flexible reminder/deadline hours, auto-expanded quota & history range 
           expect.objectContaining({
             title: 'Bimbingan TA',
             quota: 4,
-            fillDeadlineHours: 12,
+            fillDeadlineHours: 20,
           }),
         ],
       }),
     );
 
-    // Student self-books 4 days ahead: booking snapshots 12h deadline and 36h reminder.
-    const booking = await schedule.selfBook(
+    // s1 & s2 self-book 4 days ahead: booking snapshots 20h deadline and [12, 3, 1] reminders.
+    const booking1 = await schedule.selfBook(
       activity.id,
       SESSION_DATE,
       s1.email!,
     );
-    // SQLite CURRENT_TIMESTAMP uses OS time rather than fake timers, so align createdAt.
-    await prisma.scheduleBooking.update({
-      where: { id: booking.id },
-      data: { createdAt: NOW },
-    });
-    expect(booking.fillDeadlineHours).toBe(12);
-    expect(booking.fillReminderHours).toBe(36);
-
-    // At H-40h: before reminder. At H-36h (Sun 15 Nov 02:00Z - 36h -> Sat 14 Nov 14:00Z): reminder fires once.
-    const sessionStart = new Date('2026-11-16T02:00:00.000Z').getTime();
-    jest.setSystemTime(new Date(sessionStart - 40 * 3600_000));
-    expect(await schedule.sendFillRiwayatReminders()).toBe(0);
-
-    jest.setSystemTime(new Date(sessionStart - 36 * 3600_000));
-    expect(await schedule.sendFillRiwayatReminders()).toBe(1);
-    expect(mailer.notifyStudentFillReminder).toHaveBeenCalledWith(
-      expect.objectContaining({
-        to: s1.email,
-        fillDeadlineHours: 12,
-      }),
-    );
-    expect(await schedule.sendFillRiwayatReminders()).toBe(0);
-
-    // At H-18h: a second student CAN still self-book because deadline is H-12h (not 24h!).
-    const s2 = await makeStudent(2);
-    const bookedAt18h = new Date(sessionStart - 18 * 3600_000);
-    jest.setSystemTime(bookedAt18h);
     const booking2 = await schedule.selfBook(
       activity.id,
       SESSION_DATE,
       s2.email!,
     );
-    expect(booking2).toBeTruthy();
-    await prisma.scheduleBooking.update({
-      where: { id: booking2.id },
-      data: { createdAt: bookedAt18h },
+    await prisma.scheduleBooking.updateMany({
+      where: { id: { in: [booking1.id, booking2.id] } },
+      data: { createdAt: NOW },
+    });
+    expect(booking1.fillDeadlineHours).toBe(20);
+    expect(booking1.sessionReminderHours).toBe('[12,3,1]');
+
+    // s1 fills riwayat before the 20h deadline; s2 does not.
+    await prisma.thesisProgress.create({
+      data: {
+        thesisStudentId: s1.id,
+        date: new Date('2026-11-16T00:00:00.000Z'),
+        notes: 'Bab 3 selesai',
+      },
     });
 
-    // At H-12h: self-booking is closed with the 12-hour message, and s1/s2 are auto-cancelled.
+    // Pre-deadline unfilled reminders are disabled.
+    const sessionStart = new Date('2026-11-16T02:00:00.000Z').getTime();
+    jest.setSystemTime(new Date(sessionStart - 25 * 3600_000));
+    expect(await schedule.sendFillRiwayatReminders()).toBe(0);
+    expect(mailer.notifyStudentFillReminder).not.toHaveBeenCalled();
+
+    // At H-20h: s2 (unfilled) is auto-cancelled, s1 (filled) stays booked; self-booking closes.
     const s3 = await makeStudent(3);
-    jest.setSystemTime(new Date(sessionStart - 12 * 3600_000));
+    jest.setSystemTime(new Date(sessionStart - 20 * 3600_000));
     await expect(
       schedule.selfBook(activity.id, SESSION_DATE, s3.email!),
-    ).rejects.toThrow('12 jam sebelum jadwal dimulai');
+    ).rejects.toThrow('20 jam sebelum jadwal dimulai');
 
-    expect(await schedule.cancelOverdueNoShowBookings()).toBe(2);
+    expect(await schedule.cancelOverdueNoShowBookings()).toBe(1);
     expect(mailer.notifyStudentBookingCancelled).toHaveBeenCalledWith(
-      expect.objectContaining({ fillDeadlineHours: 12 }),
+      expect.objectContaining({
+        to: s2.email,
+        fillDeadlineHours: 20,
+      }),
     );
+
+    // Post-fill reminders fire for s1 at H-12h, H-3h, and H-1h — never before H-12h and never twice.
+    jest.setSystemTime(new Date(sessionStart - 13 * 3600_000));
+    expect(await schedule.sendSessionReadyReminders()).toBe(0);
+
+    jest.setSystemTime(new Date(sessionStart - 12 * 3600_000));
+    expect(await schedule.sendSessionReadyReminders()).toBe(1);
+    expect(mailer.notifyStudentSessionReminder).toHaveBeenLastCalledWith(
+      expect.objectContaining({ to: s1.email, hoursBefore: 12 }),
+    );
+    expect(await schedule.sendSessionReadyReminders()).toBe(0);
+
+    jest.setSystemTime(new Date(sessionStart - 3 * 3600_000));
+    expect(await schedule.sendSessionReadyReminders()).toBe(1);
+    expect(mailer.notifyStudentSessionReminder).toHaveBeenLastCalledWith(
+      expect.objectContaining({ to: s1.email, hoursBefore: 3 }),
+    );
+
+    jest.setSystemTime(new Date(sessionStart - 1 * 3600_000));
+    expect(await schedule.sendSessionReadyReminders()).toBe(1);
+    expect(mailer.notifyStudentSessionReminder).toHaveBeenLastCalledWith(
+      expect.objectContaining({ to: s1.email, hoursBefore: 1 }),
+    );
+    expect(await schedule.sendSessionReadyReminders()).toBe(0);
+    expect(mailer.notifyStudentSessionReminder).toHaveBeenCalledTimes(3);
   });
 
   it('expands displayed quota automatically when manual students are added (4 -> 6) without opening extra regular slots', async () => {

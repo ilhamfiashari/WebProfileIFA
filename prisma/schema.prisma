@@ -774,11 +774,13 @@ model ScheduleActivity {
   manualNote      String?
   // How many hours before the session starts the student must submit their
   // riwayat/report ("batas kumpul laporan H-X jam"). Defaults to 24.
-  fillDeadlineHours Int    @default(24)
-  // Optional custom reminder timing in hours before the session starts
-  // ("kirim reminder H-Y jam"). Null falls back to automatic reminders
-  // relative to fillDeadlineHours (48h & 27h for a 24h deadline).
-  fillReminderHours Int?
+  fillDeadlineHours    Int     @default(24)
+  // Legacy single reminder column (kept for existing rows).
+  fillReminderHours    Int?
+  // JSON array of reminder timings in hours before session start for students
+  // who HAVE filled their riwayat (e.g. "[12,3,1]" or "[]"). Null on legacy
+  // rows falls back to [1] (H-1 jam).
+  sessionReminderHours String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -802,8 +804,9 @@ model ScheduleException {
   // Per-date override of the hybrid Async seat count; null falls back to the series.
   asyncQuota         Int?
   // Per-date overrides for report deadline / reminder hours; null falls back to the series.
-  fillDeadlineHours  Int?
-  fillReminderHours  Int?
+  fillDeadlineHours    Int?
+  fillReminderHours    Int?
+  sessionReminderHours String?
   createdAt          DateTime @default(now())
 
   scheduleActivity ScheduleActivity @relation(fields: [scheduleActivityId], references: [id], onDelete: Cascade)
@@ -861,6 +864,11 @@ model ScheduleBooking {
   // Optional custom reminder timing (hours before the session starts),
   // snapshotted from the activity/exception at booking time.
   fillReminderHours      Int?
+  // JSON array of post-fill session reminder timings (hours before start),
+  // snapshotted at booking time (e.g. "[12,3,1]" or "[]").
+  sessionReminderHours   String?
+  // JSON array of session reminder hours already sent for this booking.
+  sessionRemindersSent   String?
   // One-shot guards for the "fill your riwayat" reminders: either the
   // configured reminder (`fillReminder48SentAt`) or the automatic two-stage
   // reminders (48h and 27h before a 24h-deadline session).

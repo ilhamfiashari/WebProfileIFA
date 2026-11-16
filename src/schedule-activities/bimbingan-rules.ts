@@ -11,8 +11,99 @@ export const FILL_DEADLINE_HOURS = 24;
 /** Reminders for a student who has not filled it yet, in hours before the session. */
 export const FILL_REMINDER_FIRST_HOURS = 48;
 export const FILL_REMINDER_SECOND_HOURS = 27;
-/** The "you are all set, see you soon" email still goes out this long before the session. */
+/** Default session-ready reminder when an admin schedule has no custom list (or legacy rows). */
 export const SESSION_READY_HOURS = 1;
+
+/** Deduplicates positive whole hours and sorts descending (earliest reminder first, e.g. [12, 3, 1]). */
+export function normalizeSessionReminderHours(hours: readonly number[]): number[] {
+  const unique = new Set<number>();
+  for (const value of hours) {
+    if (Number.isInteger(value) && value >= 1) {
+      unique.add(value);
+    }
+  }
+  return [...unique].sort((a, b) => b - a);
+}
+
+/** Parses a stored JSON array string (or array) of reminder hours. Null means "not specified". */
+export function parseSessionReminderHours(
+  raw: string | readonly number[] | null | undefined,
+): number[] | null {
+  if (raw == null) return null;
+  if (Array.isArray(raw)) {
+    return normalizeSessionReminderHours(raw);
+  }
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    if (!Array.isArray(parsed)) return null;
+    return normalizeSessionReminderHours(
+      parsed.filter((item): item is number => typeof item === 'number'),
+    );
+  } catch {
+    return null;
+  }
+}
+
+export function serializeSessionReminderHours(
+  hours: readonly number[] | null | undefined,
+): string | null {
+  if (hours == null) return null;
+  return JSON.stringify(normalizeSessionReminderHours(hours));
+}
+
+export function resolveBookingSessionReminderHours(booking: {
+  sessionReminderHours?: string | null;
+}): number[] {
+  if (booking.sessionReminderHours != null) {
+    return parseSessionReminderHours(booking.sessionReminderHours) ?? [];
+  }
+  return [SESSION_READY_HOURS];
+}
+
+/**
+ * Which post-fill session reminder, if any, is due now for a booking whose
+ * riwayat has already been filled. Only fires before `sessionStart`.
+ * If multiple stages have already passed (e.g. student filled late or cron
+ * skipped an earlier tick), fires only the closest/latest passed stage and
+ * marks earlier passed stages as handled so stale reminders are never sent.
+ */
+export function dueSessionReminder(
+  booking: {
+    sessionReminderHours?: string | null;
+    sessionRemindersSent?: string | null;
+    filledReminderSentAt?: Date | null;
+  },
+  sessionStart: Date,
+  now: Date,
+): { hoursBefore: number; markSent: number[] } | null {
+  const t = now.getTime();
+  const startMs = sessionStart.getTime();
+  if (t >= startMs) return null;
+
+  const schedule = resolveBookingSessionReminderHours(booking);
+  if (schedule.length === 0) return null;
+
+  const sent =
+    booking.sessionRemindersSent != null
+      ? (parseSessionReminderHours(booking.sessionRemindersSent) ?? [])
+      : booking.filledReminderSentAt
+        ? [SESSION_READY_HOURS]
+        : [];
+
+  const passed = schedule.filter((hours) => t >= startMs - hours * HOUR_MS);
+  if (passed.length === 0) return null;
+
+  const currentHour = Math.min(...passed);
+  if (sent.some((hours) => hours <= currentHour)) return null;
+
+  return {
+    hoursBefore: currentHour,
+    markSent: normalizeSessionReminderHours([...sent, ...passed]),
+  };
+}
 /**
  * A booking the dosen adds by hand inside the last 24 hours cannot meet the
  * deadline, so it gets this long from the moment it was added instead.

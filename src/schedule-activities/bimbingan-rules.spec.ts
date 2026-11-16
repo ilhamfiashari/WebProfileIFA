@@ -5,6 +5,7 @@ import {
   consecutiveMisses,
   decideBlock,
   dueFillReminder,
+  dueSessionReminder,
   fillDeadline,
   HOUR_MS,
   type BookingOutcome,
@@ -282,5 +283,76 @@ describe('block decision', () => {
 
   it('blocks nobody without a miss', () => {
     expect(decideBlock(0, now)).toBeNull();
+  });
+});
+
+describe('post-fill session reminders', () => {
+  it('defaults to H-1 for legacy rows with null sessionReminderHours', () => {
+    expect(dueSessionReminder({}, start, at(2))).toBeNull();
+    expect(dueSessionReminder({}, start, at(1))).toEqual({
+      hoursBefore: 1,
+      markSent: [1],
+    });
+    expect(
+      dueSessionReminder({ filledReminderSentAt: at(0.9) }, start, at(0.5)),
+    ).toBeNull();
+  });
+
+  it('sends multiple configured reminders sequentially and avoids duplicates', () => {
+    const config = { sessionReminderHours: JSON.stringify([12, 3, 1]) };
+    expect(dueSessionReminder(config, start, at(13))).toBeNull();
+
+    expect(dueSessionReminder(config, start, at(12))).toEqual({
+      hoursBefore: 12,
+      markSent: [12],
+    });
+    const after12 = {
+      ...config,
+      sessionRemindersSent: JSON.stringify([12]),
+    };
+    expect(dueSessionReminder(after12, start, at(6))).toBeNull();
+
+    expect(dueSessionReminder(after12, start, at(3))).toEqual({
+      hoursBefore: 3,
+      markSent: [12, 3],
+    });
+    const after3 = {
+      ...config,
+      sessionRemindersSent: JSON.stringify([12, 3]),
+    };
+    expect(dueSessionReminder(after3, start, at(1))).toEqual({
+      hoursBefore: 1,
+      markSent: [12, 3, 1],
+    });
+    const afterAll = {
+      ...config,
+      sessionRemindersSent: JSON.stringify([12, 3, 1]),
+    };
+    expect(dueSessionReminder(afterAll, start, at(0.5))).toBeNull();
+  });
+
+  it('skips missed earlier stages instead of sending stale reminders', () => {
+    const config = { sessionReminderHours: JSON.stringify([12, 3, 1]) };
+    expect(dueSessionReminder(config, start, at(2))).toEqual({
+      hoursBefore: 3,
+      markSent: [12, 3],
+    });
+  });
+
+  it('sends nothing when disabled ([]) or once the session has started', () => {
+    expect(
+      dueSessionReminder(
+        { sessionReminderHours: '[]' },
+        start,
+        at(1),
+      ),
+    ).toBeNull();
+    expect(
+      dueSessionReminder(
+        { sessionReminderHours: '[1]' },
+        start,
+        start,
+      ),
+    ).toBeNull();
   });
 });

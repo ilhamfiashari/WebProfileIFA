@@ -300,9 +300,11 @@ describe('ScheduleActivitiesService', () => {
         scheduleActivityId: 'schedule-bimbingan-senin',
         date: new Date('2026-09-07T00:00:00.000Z'),
         thesisStudentId: 'student-2',
+        originInviteId: undefined,
         seatMode: null,
         fillDeadlineHours: 24,
         fillReminderHours: null,
+        sessionReminderHours: null,
       },
       include: { thesisStudent: true },
     });
@@ -388,9 +390,11 @@ describe('ScheduleActivitiesService', () => {
         scheduleActivityId: 'schedule-bimbingan-senin',
         date: new Date('2026-09-07T00:00:00.000Z'),
         thesisStudentId: 'student-9',
+        originInviteId: undefined,
         seatMode: null,
         fillDeadlineHours: 24,
         fillReminderHours: null,
+        sessionReminderHours: null,
       },
       include: { thesisStudent: true },
     });
@@ -950,6 +954,7 @@ describe('ScheduleActivitiesService', () => {
           seatMode: null,
           fillDeadlineHours: 24,
           fillReminderHours: null,
+          sessionReminderHours: null,
         },
         include: { thesisStudent: true },
       });
@@ -3902,59 +3907,16 @@ describe('ScheduleActivitiesService', () => {
         jest.setSystemTime(new Date('2026-09-01T03:00:00.000Z'));
       });
 
-      const fillCandidate = (seatMode: string | null, activity = act()) => ({
-        ...candidate(seatMode, activity),
-        fillDeadlineHours: 24,
-        fillReminderHours: null,
-        fillReminder48SentAt: null,
-        fillReminder27SentAt: null,
-      });
-      // 26 hours before the 11:00 WIB start -> inside the second reminder window.
-      const BEFORE_DEADLINE = new Date('2026-09-06T02:00:00.000Z');
-
-      it('fill reminder: a hybrid async booking gets async', async () => {
-        jest.setSystemTime(BEFORE_DEADLINE);
+      it('session reminder: a non-hybrid session keeps its own mode', async () => {
         prisma.scheduleBooking.findMany.mockResolvedValue([
-          fillCandidate('async'),
+          candidate(null, act({ bimbinganMode: 'sync_daring' })),
         ]);
-        prisma.thesisProgress.findUnique.mockResolvedValue(null);
+        prisma.thesisProgress.findUnique.mockResolvedValue({ id: 'p1' });
 
-        await reminderService.sendFillRiwayatReminders();
+        await reminderService.sendSessionReadyReminders();
 
         expect(
-          mailerWithReminders.notifyStudentFillReminder,
-        ).toHaveBeenCalledWith(
-          expect.objectContaining({ bimbinganMode: 'async' }),
-        );
-      });
-
-      it('fill reminder: a hybrid luring booking gets sync_luring', async () => {
-        jest.setSystemTime(BEFORE_DEADLINE);
-        prisma.scheduleBooking.findMany.mockResolvedValue([
-          fillCandidate('sync_luring'),
-        ]);
-        prisma.thesisProgress.findUnique.mockResolvedValue(null);
-
-        await reminderService.sendFillRiwayatReminders();
-
-        expect(
-          mailerWithReminders.notifyStudentFillReminder,
-        ).toHaveBeenCalledWith(
-          expect.objectContaining({ bimbinganMode: 'sync_luring' }),
-        );
-      });
-
-      it('fill reminder: a non-hybrid session keeps its own mode', async () => {
-        jest.setSystemTime(BEFORE_DEADLINE);
-        prisma.scheduleBooking.findMany.mockResolvedValue([
-          fillCandidate(null, act({ bimbinganMode: 'sync_daring' })),
-        ]);
-        prisma.thesisProgress.findUnique.mockResolvedValue(null);
-
-        await reminderService.sendFillRiwayatReminders();
-
-        expect(
-          mailerWithReminders.notifyStudentFillReminder,
+          mailerWithReminders.notifyStudentSessionReminder,
         ).toHaveBeenCalledWith(
           expect.objectContaining({ bimbinganMode: 'sync_daring' }),
         );
@@ -4125,8 +4087,9 @@ describe('ScheduleActivitiesService', () => {
     });
   });
 
-  describe('fill-riwayat reminders (48h and 27h)', () => {
-    const SESSION_START = new Date('2026-11-20T02:00:00.000Z'); // 09:00 WIB
+  describe('post-fill session reminders', () => {
+    // 09:00 WIB -> 02:00Z.
+    const SESSION_START = new Date('2026-11-20T02:00:00.000Z');
     const hoursBefore = (hours: number) =>
       new Date(SESSION_START.getTime() - hours * 60 * 60 * 1000);
     const row = (over: Record<string, unknown> = {}) => ({
@@ -4134,10 +4097,10 @@ describe('ScheduleActivitiesService', () => {
       thesisStudentId: 'student-1',
       date: new Date('2026-11-20T00:00:00.000Z'),
       createdAt: hoursBefore(120),
-      fillDeadlineHours: 24,
-      fillReminder48SentAt: null,
-      fillReminder27SentAt: null,
-      unfilledReminderSentAt: null,
+      fillDeadlineHours: 20,
+      sessionReminderHours: JSON.stringify([12, 3, 1]),
+      sessionRemindersSent: null,
+      filledReminderSentAt: null,
       seatMode: null,
       scheduleActivity: {
         startTime: '09:00',
@@ -4156,73 +4119,61 @@ describe('ScheduleActivitiesService', () => {
       ...over,
     });
     const mailerWithReminder = Object.assign(mailer, {
-      notifyStudentFillReminder: jest.fn().mockResolvedValue(undefined),
+      notifyStudentSessionReminder: jest.fn().mockResolvedValue(undefined),
     });
 
     afterEach(() => jest.useRealTimers());
 
-    it('sends the 48-hour reminder, then marks it sent', async () => {
-      jest.useFakeTimers().setSystemTime(hoursBefore(47));
+    it('keeps pre-deadline fill reminders disabled', async () => {
+      jest.useFakeTimers().setSystemTime(hoursBefore(30));
+      expect(await service.sendFillRiwayatReminders()).toBe(0);
+    });
+
+    it('sends nothing if the student has not filled riwayat yet', async () => {
+      jest.useFakeTimers().setSystemTime(hoursBefore(12));
       prisma.scheduleBooking.findMany.mockResolvedValue([row()]);
       prisma.thesisProgress.findUnique.mockResolvedValue(null);
 
-      expect(await service.sendFillRiwayatReminders()).toBe(1);
-
-      expect(mailerWithReminder.notifyStudentFillReminder).toHaveBeenCalledWith(
-        expect.objectContaining({ stage: 'first', deadline: hoursBefore(24) }),
-      );
-      expect(prisma.scheduleBooking.update).toHaveBeenCalledWith({
-        where: { id: 'booking-r' },
-        data: { fillReminder48SentAt: expect.any(Date) },
-      });
+      expect(await service.sendSessionReadyReminders()).toBe(0);
+      expect(
+        mailerWithReminder.notifyStudentSessionReminder,
+      ).not.toHaveBeenCalled();
     });
 
-    it('sends the 27-hour reminder to a student who has still not filled it', async () => {
-      jest.useFakeTimers().setSystemTime(hoursBefore(26));
-      prisma.scheduleBooking.findMany.mockResolvedValue([
-        row({ fillReminder48SentAt: hoursBefore(47) }),
-      ]);
-      prisma.thesisProgress.findUnique.mockResolvedValue(null);
-
-      expect(await service.sendFillRiwayatReminders()).toBe(1);
-
-      expect(mailerWithReminder.notifyStudentFillReminder).toHaveBeenCalledWith(
-        expect.objectContaining({ stage: 'second' }),
-      );
-    });
-
-    it('does not send the 27-hour reminder to a student who filled it after the first', async () => {
-      jest.useFakeTimers().setSystemTime(hoursBefore(26));
-      prisma.scheduleBooking.findMany.mockResolvedValue([
-        row({ fillReminder48SentAt: hoursBefore(47) }),
-      ]);
+    it('sends multiple configured reminders after riwayat is filled and records sent stages', async () => {
+      jest.useFakeTimers().setSystemTime(hoursBefore(12));
+      prisma.scheduleBooking.findMany.mockResolvedValue([row()]);
       prisma.thesisProgress.findUnique.mockResolvedValue({ id: 'progress-1' });
 
-      expect(await service.sendFillRiwayatReminders()).toBe(0);
-
+      expect(await service.sendSessionReadyReminders()).toBe(1);
       expect(
-        mailerWithReminder.notifyStudentFillReminder,
-      ).not.toHaveBeenCalled();
-      expect(prisma.scheduleBooking.update).not.toHaveBeenCalled();
-    });
+        mailerWithReminder.notifyStudentSessionReminder,
+      ).toHaveBeenCalledWith(expect.objectContaining({ hoursBefore: 12 }));
+      expect(prisma.scheduleBooking.update).toHaveBeenCalledWith({
+        where: { id: 'booking-r' },
+        data: {
+          filledReminderSentAt: expect.any(Date),
+          sessionRemindersSent: '[12]',
+        },
+      });
 
-    it('sends nothing before 48 hours or from the deadline on', async () => {
-      prisma.scheduleBooking.findMany.mockResolvedValue([row()]);
-      prisma.thesisProgress.findUnique.mockResolvedValue(null);
-
-      jest.useFakeTimers().setSystemTime(hoursBefore(50));
-      expect(await service.sendFillRiwayatReminders()).toBe(0);
-      jest.setSystemTime(hoursBefore(23));
-      expect(await service.sendFillRiwayatReminders()).toBe(0);
+      jest.setSystemTime(hoursBefore(3));
+      prisma.scheduleBooking.findMany.mockResolvedValue([
+        row({ sessionRemindersSent: '[12]' }),
+      ]);
+      expect(await service.sendSessionReadyReminders()).toBe(1);
+      expect(
+        mailerWithReminder.notifyStudentSessionReminder,
+      ).toHaveBeenLastCalledWith(expect.objectContaining({ hoursBefore: 3 }));
     });
 
     it('respects the reminder preference of the student', async () => {
-      jest.useFakeTimers().setSystemTime(hoursBefore(47));
+      jest.useFakeTimers().setSystemTime(hoursBefore(12));
       const quiet = row();
       quiet.thesisStudent.notifyReminderEnabled = false;
       prisma.scheduleBooking.findMany.mockResolvedValue([quiet]);
 
-      expect(await service.sendFillRiwayatReminders()).toBe(0);
+      expect(await service.sendSessionReadyReminders()).toBe(0);
     });
   });
 });

@@ -368,9 +368,12 @@ export const studentEmailCopy = {
       location: string | null;
       bimbinganMode: string | null;
       nextChapter: string | null;
+      hoursBefore?: number;
       url: Url;
     },
   ): EmailSpec {
+    const hours = p.hoursBefore ?? 1;
+    const enHours = hours === 1 ? '1 hour' : `${hours} hours`;
     const day = formatDayLabel(p.date, locale);
     // A mode row (plus room/Meet link) replaces the old plain "Room" row —
     // Async has neither, so it falls through to the chapter row alone.
@@ -397,11 +400,11 @@ export const studentEmailCopy = {
       p.bimbinganMode === 'async' ? [ASYNC_MODE_NOTE[locale]] : [];
     return locale === 'en'
       ? {
-          subject: 'Reminder: your supervision session starts in 1 hour',
-          heading: 'Your supervision session starts in 1 hour',
+          subject: `Reminder: your supervision session starts in ${enHours}`,
+          heading: `Your supervision session starts in ${enHours}`,
           greeting: `Hello ${escapeMarkdown(p.name)},`,
           paragraphs: [
-            `Your supervision session on **${day}** at **${p.start}-${p.end}** starts in 1 hour.`,
+            `Your supervision session on **${day}** at **${p.start}-${p.end}** starts in ${enHours}.`,
           ],
           details,
           closing: [
@@ -412,11 +415,11 @@ export const studentEmailCopy = {
           textLink: p.url ? `View your schedule: ${p.url}` : undefined,
         }
       : {
-          subject: 'Pengingat: bimbingan kamu dimulai 1 jam lagi',
-          heading: 'Bimbingan kamu dimulai 1 jam lagi',
+          subject: `Pengingat: bimbingan kamu dimulai ${hours} jam lagi`,
+          heading: `Bimbingan kamu dimulai ${hours} jam lagi`,
           greeting: `Halo ${escapeMarkdown(p.name)},`,
           paragraphs: [
-            `Jadwal bimbinganmu **${day}** pukul **${p.start}-${p.end}** akan dimulai dalam 1 jam.`,
+            `Jadwal bimbinganmu **${day}** pukul **${p.start}-${p.end}** akan dimulai dalam ${hours} jam.`,
           ],
           details,
           closing: [

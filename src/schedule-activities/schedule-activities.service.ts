@@ -39,10 +39,13 @@ import {
 import {
   activeBlock,
   bookingClosesAt,
-  dueFillReminder,
+  dueSessionReminder,
   FILL_DEADLINE_HOURS,
   fillDeadline,
-  isLegacyOneHourBooking,
+  normalizeSessionReminderHours,
+  parseSessionReminderHours,
+  resolveBookingSessionReminderHours,
+  serializeSessionReminderHours,
   SESSION_READY_HOURS,
 } from './bimbingan-rules';
 import { isCalendarDate, sessionInstant } from './session-time';
@@ -168,6 +171,7 @@ export type ScheduleOccurrence = {
   bimbinganMode: string | null;
   fillDeadlineHours: number;
   fillReminderHours: number | null;
+  sessionReminderHours: number[];
 };
 
 export function dateAtUtcMidnight(value: string | Date) {
@@ -490,133 +494,11 @@ export class ScheduleActivitiesService {
     return due.length;
   }
 
-  @Cron(CronExpression.EVERY_5_MINUTES)
-  async remindStudentsToFillRiwayat() {
-    try {
-      const sent = await this.sendFillRiwayatReminders();
-      if (sent > 0) {
-        this.logger.log(`Sent ${sent} fill-riwayat reminder(s).`);
-      }
-    } catch (error) {
-      this.logger.error(
-        'Failed to run fill-riwayat reminder sweep',
-        error as Error,
-      );
-    }
-  }
-
-  /** Emails a student who still has no riwayat for a booked session, either at
-   * the session's custom `fillReminderHours` or at the automatic stages
-   * (`fillDeadlineHours + 24` and `fillDeadlineHours + 3` hours before start).
-   * Bookings made before the 24-hour rule keep their single 2h reminder. */
+  /** Pre-deadline "fill your riwayat" reminders are disabled: students receive
+   * the deadline upfront when the schedule is published, and only post-fill
+   * session reminders run for students who have submitted their riwayat. */
   async sendFillRiwayatReminders(): Promise<number> {
-    const now = new Date();
-    const candidates = await this.prisma.scheduleBooking.findMany({
-      where: {
-        noShowAt: null,
-        scheduleActivity: { category: 'Bimbingan' },
-        // A seat the dosen added by hand has its own fill window, after the session.
-        addedByDosenAt: null,
-        extraFillUntil: null,
-        OR: [
-          {
-            fillDeadlineHours: 1,
-            fillReminderHours: null,
-            unfilledReminderSentAt: null,
-          },
-          {
-            fillReminderHours: { not: null },
-            fillReminder48SentAt: null,
-          },
-          {
-            fillReminderHours: null,
-            OR: [
-              { fillReminder48SentAt: null },
-              { fillReminder27SentAt: null },
-            ],
-          },
-        ],
-      },
-      include: {
-        scheduleActivity: { include: { exceptions: true } },
-        thesisStudent: true,
-      },
-    });
-
-    let sentCount = 0;
-    for (const booking of candidates) {
-      const activity = booking.scheduleActivity;
-      const bookingDateKey = dateKey(booking.date);
-      const exception = activity.exceptions.find(
-        (item) => dateKey(item.date) === bookingDateKey,
-      );
-      if (exception?.cancelled) continue;
-
-      const startTime = effectiveStartTime(activity, exception);
-      const sessionStart = occurrenceStartInstant(booking.date, startTime);
-      const legacy = isLegacyOneHourBooking(booking);
-      let stage: 'first' | 'second' | null = null;
-      if (legacy) {
-        const reminderAt = sessionStart.getTime() - 2 * HOUR_MS;
-        if (
-          !booking.unfilledReminderSentAt &&
-          now.getTime() >= reminderAt &&
-          now < sessionStart
-        ) {
-          stage = 'second';
-        }
-      } else {
-        stage = dueFillReminder(booking, sessionStart, now);
-      }
-      if (!stage) continue;
-
-      const student = booking.thesisStudent;
-      if (!student.email || !student.notifyReminderEnabled) continue;
-
-      const progress = await this.prisma.thesisProgress.findUnique({
-        where: {
-          thesisStudentId_date: {
-            thesisStudentId: booking.thesisStudentId,
-            date: booking.date,
-          },
-        },
-      });
-      // Filled already (at 48 hours, say): no nudge now, and none later.
-      if (progress) continue;
-
-      await this.mailer.notifyStudentFillReminder({
-        to: student.email,
-        locale: student.locale,
-        studentName: student.name || student.nim,
-        date: bookingDateKey,
-        startTime,
-        endTime: exception?.endTime ?? activity.endTime,
-        location: exception?.location ?? activity.location,
-        bimbinganMode: effectiveBookingMode(
-          activity.bimbinganMode,
-          booking.seatMode,
-        ),
-        stage,
-        deadline: fillDeadline(booking, sessionStart),
-        fillDeadlineHours: booking.fillDeadlineHours,
-      });
-      await this.prisma.scheduleBooking.update({
-        where: { id: booking.id },
-        data: legacy
-          ? { unfilledReminderSentAt: now }
-          : booking.fillReminderHours != null
-            ? { fillReminder48SentAt: now, fillReminder27SentAt: now }
-            : stage === 'first'
-              ? { fillReminder48SentAt: now }
-              : // The second one also closes the first: it must never follow it.
-                {
-                  fillReminder27SentAt: now,
-                  fillReminder48SentAt: booking.fillReminder48SentAt ?? now,
-                },
-      });
-      sentCount += 1;
-    }
-    return sentCount;
+    return 0;
   }
 
   @Cron(CronExpression.EVERY_5_MINUTES)
@@ -624,7 +506,7 @@ export class ScheduleActivitiesService {
     try {
       const sent = await this.sendSessionReadyReminders();
       if (sent > 0) {
-        this.logger.log(`Sent ${sent} session-ready reminder(s) (H-1).`);
+        this.logger.log(`Sent ${sent} session-ready reminder(s).`);
       }
     } catch (error) {
       this.logger.error(
@@ -634,16 +516,17 @@ export class ScheduleActivitiesService {
     }
   }
 
-  /** Emails a student once their booked session is within
-   * SESSION_READY_HOURS and riwayat for that date is already recorded —
-   * a plain "you're all set, see you soon" heads-up, distinct from the
-   * auto-cancel warning sent to students who haven't filled it in. */
+  /** Emails a student whose riwayat for the booked date is already recorded
+   * at each configured post-fill reminder timing (e.g. [12, 3, 1] hours before
+   * session start, or H-1 by default). */
   async sendSessionReadyReminders(): Promise<number> {
     const now = new Date();
+    const earliestDate = dateAtUtcMidnight(new Date(now.getTime() - 2 * DAY_MS));
     const candidates = await this.prisma.scheduleBooking.findMany({
       where: {
         noShowAt: null,
-        filledReminderSentAt: null,
+        cancelledAt: null,
+        date: { gte: earliestDate },
         scheduleActivity: { category: 'Bimbingan' },
       },
       include: {
@@ -663,10 +546,8 @@ export class ScheduleActivitiesService {
 
       const startTime = effectiveStartTime(activity, exception);
       const sessionStart = occurrenceStartInstant(booking.date, startTime);
-      const reminderAt = new Date(
-        sessionStart.getTime() - SESSION_READY_HOURS * HOUR_MS,
-      );
-      if (now < reminderAt || now >= sessionStart) continue;
+      const due = dueSessionReminder(booking, sessionStart, now);
+      if (!due) continue;
 
       const student = booking.thesisStudent;
       if (!student.email || !student.notifyReminderEnabled) continue;
@@ -699,10 +580,14 @@ export class ScheduleActivitiesService {
           booking.seatMode,
         ),
         nextChapter,
+        hoursBefore: due.hoursBefore,
       });
       await this.prisma.scheduleBooking.update({
         where: { id: booking.id },
-        data: { filledReminderSentAt: now },
+        data: {
+          filledReminderSentAt: now,
+          sessionRemindersSent: serializeSessionReminderHours(due.markSent),
+        },
       });
       sentCount += 1;
     }
@@ -754,18 +639,33 @@ export class ScheduleActivitiesService {
     // An explicit null means "no override", same as leaving it out.
     const asyncQuota = dto.asyncQuota ?? undefined;
     const fillDeadlineHours = dto.fillDeadlineHours ?? undefined;
-    const fillReminderHours = dto.fillReminderHours ?? undefined;
+    const requestedSessionReminders =
+      dto.sessionReminderHours !== undefined
+        ? dto.sessionReminderHours === null
+          ? null
+          : normalizeSessionReminderHours(dto.sessionReminderHours)
+        : dto.fillReminderHours !== undefined
+          ? dto.fillReminderHours === null
+            ? null
+            : normalizeSessionReminderHours([dto.fillReminderHours])
+          : undefined;
+    const fillReminderHours =
+      requestedSessionReminders !== undefined
+        ? requestedSessionReminders === null
+          ? null
+          : (requestedSessionReminders[0] ?? null)
+        : undefined;
     const resultingCategory = dto.category ?? activity.category;
     const resultingDeadline =
       fillDeadlineHours ?? activity.fillDeadlineHours ?? FILL_DEADLINE_HOURS;
-    const resultingReminder =
-      fillReminderHours !== undefined
-        ? fillReminderHours
-        : (activity.fillReminderHours ?? null);
+    const resultingReminderList =
+      requestedSessionReminders !== undefined
+        ? requestedSessionReminders
+        : parseSessionReminderHours(activity.sessionReminderHours);
     this.validateReminderAndDeadline(
       resultingCategory,
       resultingDeadline,
-      resultingReminder,
+      resultingReminderList,
     );
     // Presence of any override field means "change this date only"; with
     // none given it's a plain cancellation of that single occurrence.
@@ -779,8 +679,12 @@ export class ScheduleActivitiesService {
       dto.quota,
       asyncQuota,
       fillDeadlineHours,
-      fillReminderHours,
+      requestedSessionReminders,
     ].some((value) => value !== undefined);
+    const serializedSessionReminders =
+      requestedSessionReminders !== undefined
+        ? serializeSessionReminderHours(requestedSessionReminders)
+        : undefined;
     const overrideFields = {
       title: dto.title,
       category: dto.category,
@@ -792,6 +696,7 @@ export class ScheduleActivitiesService {
       asyncQuota,
       fillDeadlineHours,
       fillReminderHours,
+      sessionReminderHours: serializedSessionReminders,
     };
 
     const exception = await this.prisma.scheduleException.upsert({
@@ -816,6 +721,7 @@ export class ScheduleActivitiesService {
         asyncQuota: overrideFields.asyncQuota ?? null,
         fillDeadlineHours: overrideFields.fillDeadlineHours ?? null,
         fillReminderHours: overrideFields.fillReminderHours ?? null,
+        sessionReminderHours: overrideFields.sessionReminderHours ?? null,
       },
     });
     void this.announceUpcomingAvailability();
@@ -924,6 +830,10 @@ export class ScheduleActivitiesService {
       exception?.fillReminderHours !== undefined
         ? exception.fillReminderHours
         : (activity.fillReminderHours ?? null);
+    const effectiveSessionReminderHours =
+      exception?.sessionReminderHours != null
+        ? exception.sessionReminderHours
+        : (activity.sessionReminderHours ?? null);
 
     const booking = await this.prisma.scheduleBooking
       .create({
@@ -935,6 +845,7 @@ export class ScheduleActivitiesService {
           seatMode,
           fillDeadlineHours: effectiveFillDeadlineHours,
           fillReminderHours: effectiveFillReminderHours,
+          sessionReminderHours: effectiveSessionReminderHours,
         },
         include: { thesisStudent: true },
       })
@@ -1667,6 +1578,7 @@ export class ScheduleActivitiesService {
               note: activity.manualNote,
               fillDeadlineHours: occurrence.fillDeadlineHours,
               fillReminderHours: occurrence.fillReminderHours,
+              sessionReminderHours: occurrence.sessionReminderHours,
             };
           }),
       )
@@ -2349,6 +2261,7 @@ export class ScheduleActivitiesService {
           asyncQuota: mode === null ? null : quotas.async,
           fillDeadlineHours: booking.fillDeadlineHours,
           fillReminderHours: booking.fillReminderHours,
+          sessionReminderHours: resolveBookingSessionReminderHours(booking),
           switchableUntil,
           teammates,
           invitedByName,
@@ -2578,13 +2491,29 @@ export class ScheduleActivitiesService {
   async create(dto: CreateScheduleActivityDto) {
     this.validateTimes(dto.startTime, dto.endTime);
     const fillDeadlineHours = dto.fillDeadlineHours ?? FILL_DEADLINE_HOURS;
-    const fillReminderHours =
-      dto.category === 'Bimbingan' ? (dto.fillReminderHours ?? null) : null;
+    const sessionReminderList =
+      dto.category !== 'Bimbingan'
+        ? null
+        : dto.sessionReminderHours !== undefined
+          ? dto.sessionReminderHours === null
+            ? []
+            : normalizeSessionReminderHours(dto.sessionReminderHours)
+          : dto.fillReminderHours !== undefined
+            ? dto.fillReminderHours === null
+              ? []
+              : normalizeSessionReminderHours([dto.fillReminderHours])
+            : fillDeadlineHours > 1
+              ? [SESSION_READY_HOURS]
+              : [];
     this.validateReminderAndDeadline(
       dto.category,
       fillDeadlineHours,
-      fillReminderHours,
+      sessionReminderList,
     );
+    const fillReminderHours =
+      sessionReminderList && sessionReminderList.length > 0
+        ? sessionReminderList[0]
+        : null;
     const activity = await this.prisma.scheduleActivity.create({
       data: {
         ...dto,
@@ -2594,6 +2523,7 @@ export class ScheduleActivitiesService {
           : null,
         fillDeadlineHours,
         fillReminderHours,
+        sessionReminderHours: serializeSessionReminderHours(sessionReminderList),
         title: dto.title.trim(),
         className: dto.className?.trim() || null,
         location: dto.location?.trim() || null,
@@ -2630,17 +2560,50 @@ export class ScheduleActivitiesService {
     const resultingCategory = dto.category ?? current.category;
     const resultingDeadline =
       dto.fillDeadlineHours ?? current.fillDeadlineHours ?? FILL_DEADLINE_HOURS;
-    const resultingReminder =
-      resultingCategory === 'Bimbingan'
-        ? dto.fillReminderHours !== undefined
-          ? dto.fillReminderHours
-          : (current.fillReminderHours ?? null)
-        : null;
+    const requestedSessionReminders =
+      dto.sessionReminderHours !== undefined
+        ? dto.sessionReminderHours === null
+          ? []
+          : normalizeSessionReminderHours(dto.sessionReminderHours)
+        : dto.fillReminderHours !== undefined
+          ? dto.fillReminderHours === null
+            ? []
+            : normalizeSessionReminderHours([dto.fillReminderHours])
+          : undefined;
+    const resultingReminderList =
+      resultingCategory !== 'Bimbingan'
+        ? null
+        : requestedSessionReminders !== undefined
+          ? requestedSessionReminders
+          : current.sessionReminderHours != null
+            ? (parseSessionReminderHours(current.sessionReminderHours) ?? [])
+            : current.category !== 'Bimbingan'
+              ? resultingDeadline > 1
+                ? [SESSION_READY_HOURS]
+                : []
+              : null;
     this.validateReminderAndDeadline(
       resultingCategory,
       resultingDeadline,
-      resultingReminder,
+      resultingReminderList,
     );
+
+    const serializedSessionReminders =
+      resultingCategory !== 'Bimbingan'
+        ? null
+        : requestedSessionReminders !== undefined
+          ? serializeSessionReminderHours(requestedSessionReminders)
+          : current.category !== 'Bimbingan'
+            ? serializeSessionReminderHours(resultingReminderList)
+            : undefined;
+    const fillReminderHours =
+      resultingCategory !== 'Bimbingan'
+        ? null
+        : requestedSessionReminders !== undefined
+          ? (requestedSessionReminders[0] ?? null)
+          : current.category !== 'Bimbingan'
+            ? (resultingReminderList?.[0] ?? null)
+            : undefined;
 
     const activity = await this.prisma.scheduleActivity.update({
       where: { id },
@@ -2651,12 +2614,8 @@ export class ScheduleActivitiesService {
           dto.fillDeadlineHours !== undefined
             ? dto.fillDeadlineHours
             : undefined,
-        fillReminderHours:
-          resultingCategory !== 'Bimbingan'
-            ? null
-            : dto.fillReminderHours !== undefined
-              ? dto.fillReminderHours
-              : undefined,
+        fillReminderHours,
+        sessionReminderHours: serializedSessionReminders,
         title: dto.title?.trim(),
         className:
           dto.className === undefined
@@ -2685,12 +2644,21 @@ export class ScheduleActivitiesService {
   private validateReminderAndDeadline(
     category: string,
     fillDeadlineHours: number,
-    fillReminderHours: number | null | undefined,
+    sessionReminderHours: number[] | null | undefined,
   ) {
-    if (category !== 'Bimbingan' || fillReminderHours == null) return;
-    if (fillReminderHours <= fillDeadlineHours) {
+    if (
+      category !== 'Bimbingan' ||
+      !sessionReminderHours ||
+      sessionReminderHours.length === 0
+    ) {
+      return;
+    }
+    const invalid = sessionReminderHours.some(
+      (hours) => !Number.isInteger(hours) || hours < 1 || hours >= fillDeadlineHours,
+    );
+    if (invalid) {
       throw new BadRequestException(
-        'Waktu reminder harus lebih besar dari batas pengumpulan laporan (dalam jam sebelum bimbingan).',
+        'Waktu reminder harus lebih kecil dari batas pengumpulan laporan (dalam jam sebelum bimbingan).',
       );
     }
   }
@@ -2873,6 +2841,12 @@ export function expandOccurrences(
         exception?.fillReminderHours !== undefined
           ? exception.fillReminderHours
           : (activity.fillReminderHours ?? null),
+      sessionReminderHours:
+        exception?.sessionReminderHours != null
+          ? (parseSessionReminderHours(exception.sessionReminderHours) ?? [])
+          : activity.sessionReminderHours != null
+            ? (parseSessionReminderHours(activity.sessionReminderHours) ?? [])
+            : [SESSION_READY_HOURS],
     });
   }
 

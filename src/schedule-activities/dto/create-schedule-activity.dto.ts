@@ -1,4 +1,6 @@
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsDateString,
   IsIn,
@@ -104,11 +106,21 @@ export class CreateScheduleActivityDto {
   @Max(168)
   fillDeadlineHours?: number;
 
-  // Optional custom reminder hours before the session starts ("kirim reminder
-  // H-Y jam"). Null clears it so the automatic schedule applies.
+  // Legacy single reminder field (kept optional; prefer sessionReminderHours).
   @IsOptional()
   @IsInt()
   @Min(1)
-  @Max(336)
+  @Max(167)
   fillReminderHours?: number | null;
+
+  // Flexible list of session reminder timings in hours before start
+  // (e.g. [12, 3, 1]) sent to students who have already filled their riwayat.
+  // Empty array disables reminders; omitting defaults to [1] when deadline > 1.
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  @Max(167, { each: true })
+  sessionReminderHours?: number[] | null;
 }

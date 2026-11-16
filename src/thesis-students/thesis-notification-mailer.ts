@@ -378,9 +378,9 @@ export class ThesisNotificationMailer {
     );
   }
 
-  /** H-1: riwayat already filled in — a heads-up that the session is close,
-   * with the day, mode (room or Meet link), and the chapter to bring so
-   * it's actionable rather than just a "see you soon". */
+  /** Post-fill session reminder: riwayat already filled in — a heads-up that
+   * the session is close (at the configured H-N hours), with the day, mode
+   * (room or Meet link), and the chapter to bring so it's actionable. */
   async notifyStudentSessionReminder(params: {
     to: string;
     studentName: string;
@@ -390,6 +390,7 @@ export class ThesisNotificationMailer {
     location: string | null;
     bimbinganMode: string | null;
     nextChapter: string | null;
+    hoursBefore?: number;
     locale?: string | null;
   }): Promise<void> {
     await this.sendStudentEmail(
@@ -405,6 +406,7 @@ export class ThesisNotificationMailer {
             location: params.location,
             bimbinganMode: params.bimbinganMode,
             nextChapter: params.nextChapter,
+            hoursBefore: params.hoursBefore,
             url: dashboardUrl('/dashboard-mahasiswa/jadwal'),
           }),
         ),

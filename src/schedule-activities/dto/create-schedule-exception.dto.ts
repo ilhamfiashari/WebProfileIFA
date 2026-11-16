@@ -1,4 +1,6 @@
 import {
+  ArrayMaxSize,
+  IsArray,
   IsIn,
   IsInt,
   IsOptional,
@@ -61,6 +63,14 @@ export class CreateScheduleExceptionDto {
   @IsOptional()
   @IsInt()
   @Min(1)
-  @Max(336)
+  @Max(167)
   fillReminderHours?: number | null;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  @Max(167, { each: true })
+  sessionReminderHours?: number[] | null;
 }
