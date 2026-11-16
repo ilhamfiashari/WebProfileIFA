@@ -100,6 +100,26 @@ function formatInstantWib(locale: Locale, value: string) {
   }).format(new Date(value));
 }
 
+function formatDeadlineTargetWib(locale: Locale, ms: number) {
+  const date = new Date(ms);
+  const tag = intlTag(locale);
+  return {
+    dateLabel: new Intl.DateTimeFormat(tag, {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "Asia/Jakarta",
+    }).format(date),
+    timeLabel: `${new Intl.DateTimeFormat(tag, {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      timeZone: "Asia/Jakarta",
+    }).format(date)} WIB`,
+  };
+}
+
 function formatDateTile(locale: Locale, value: string) {
   const date = new Date(value);
   return {
@@ -553,6 +573,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                     <tr className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
                       <th className="px-4 py-3">{t("Tanggal")}</th>
                       <th className="px-4 py-3">{t("Waktu")}</th>
+                      <th className="px-4 py-3">{t("Tenggat Riwayat")}</th>
                       <th className="px-4 py-3">{t("Lokasi/Media")}</th>
                       <th className="px-4 py-3">{t("Mode Bimbingan")}</th>
                       <th className="px-4 py-3">{t("Kuota")}</th>
@@ -563,7 +584,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                   <tbody>
                     {filteredEvents.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                        <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
                           {t("Tidak ada jadwal bimbingan bulan ini.")}
                         </td>
                       </tr>
@@ -612,6 +633,10 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                         const startsAtMs = new Date(`${event.start.slice(0, 19)}+07:00`).getTime();
                         const endsAtMs = new Date(`${event.end.slice(0, 19)}+07:00`).getTime();
                         const deadlineHours = resolveFillDeadlineHours(event.fillDeadlineHours);
+                        const deadlineAtMs = startsAtMs - deadlineHours * HOUR_MS;
+                        const deadlineTarget = formatDeadlineTargetWib(locale, deadlineAtMs);
+                        const hasFilledProgress = progressDates.has(dateKey);
+                        const deadlinePassed = nowMs >= deadlineAtMs;
                         // An async session has no meeting time to prepare for, so it stays
                         // open until its window ends; every other mode closes `deadlineHours` ahead.
                         const tooSoon =
@@ -629,9 +654,32 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                               {formatDate(locale, dateKey)}
                             </td>
                             <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                              <div>{timeLabel}</div>
-                              <div className="text-xs">
-                                {t("Batas riwayat: H-{hours} jam", { hours: deadlineHours })}
+                              {timeLabel}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                              <div
+                                className={
+                                  alreadyBooked && !hasFilledProgress && !deadlinePassed
+                                    ? "font-medium text-amber-700 dark:text-amber-300"
+                                    : deadlinePassed
+                                      ? "text-muted-foreground/75"
+                                      : "text-foreground"
+                                }
+                              >
+                                {deadlineTarget.dateLabel} · {deadlineTarget.timeLabel}
+                              </div>
+                              <div className="flex items-center gap-1.5 text-xs">
+                                <span>{t("H-{hours} jam", { hours: deadlineHours })}</span>
+                                {alreadyBooked && hasFilledProgress && (
+                                  <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                                    · {t("Riwayat terisi")}
+                                  </span>
+                                )}
+                                {alreadyBooked && !hasFilledProgress && !deadlinePassed && (
+                                  <span className="font-medium text-amber-700 dark:text-amber-300">
+                                    · {t("Belum diisi")}
+                                  </span>
+                                )}
                               </div>
                             </td>
                             <td className="px-4 py-3 text-muted-foreground">
@@ -741,6 +789,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                       <tr className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
                         <th className="px-4 py-3">{t("Tanggal")}</th>
                         <th className="px-4 py-3">{t("Waktu")}</th>
+                        <th className="px-4 py-3">{t("Tenggat Riwayat")}</th>
                         <th className="px-4 py-3">{t("Lokasi")}</th>
                         <th className="px-4 py-3">{t("Mode")}</th>
                         <th className="px-4 py-3">{t("Aksi")}</th>
@@ -749,74 +798,115 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                     <tbody>
                       {upcomingBookings.length === 0 ? (
                         <tr>
-                          <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
+                          <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
                             {t("Belum ada jadwal terdaftar.")}
                           </td>
                         </tr>
                       ) : (
-                        upcomingBookings.map((booking, index) => (
-                          <tr
-                            key={booking.bookingId}
-                            className={`border-b border-border last:border-0 ${index % 2 === 1 ? "bg-muted/20" : ""}`}
-                          >
-                            <td className="whitespace-nowrap px-4 py-3 font-medium text-foreground">
-                              {formatDate(locale, booking.date)}
-                              {booking.isManual && (
-                                <p className="mt-0.5 text-xs font-normal text-muted-foreground">
-                                  {t("Bimbingan manual, dicatat dosen")}
-                                </p>
-                              )}
-                              {booking.invitedByName && (
-                                <p className="mt-0.5 flex items-center gap-1 text-xs font-normal text-muted-foreground">
-                                  <Users className="h-3 w-3" />
-                                  {t("Diundang oleh {name}", { name: booking.invitedByName })}
-                                </p>
-                              )}
-                              {booking.teammates.length > 0 && (
-                                <p className="mt-0.5 flex items-center gap-1 text-xs font-normal text-muted-foreground">
-                                  <Users className="h-3 w-3" />
-                                  {t("Bersama: {names}", {
-                                    names: booking.teammates.map((mate) => mate.name).join(", "),
-                                  })}
-                                </p>
-                              )}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                              <div>
-                                {booking.startTime} - {booking.endTime}
-                              </div>
-                              {!booking.isManual && (
-                                <div className="text-xs">
-                                  {t("Batas riwayat: H-{hours} jam", {
-                                    hours: resolveFillDeadlineHours(booking.fillDeadlineHours),
-                                  })}
-                                </div>
-                              )}
-                            </td>
-                            <td className="px-4 py-3 text-muted-foreground">
-                              {booking.location || "-"}
-                            </td>
-                            <td className="px-4 py-3">
-                              {booking.bimbinganMode === "hybrid" && booking.seatMode ? (
-                                <SeatModeBadge seatMode={booking.seatMode} t={t} />
-                              ) : (
-                                <BimbinganModeBadge mode={booking.bimbinganMode} t={t} />
-                              )}
-                            </td>
-                            <td className="px-4 py-3">
-                              <div className="flex flex-col items-start gap-2">
-                                <SeatModeSwitch booking={booking} now={nowMs} />
-                                {progressDates.has(booking.date) ? (
-                                  <span className="text-xs text-muted-foreground">
-                                    {t("Progress tercatat")}
-                                  </span>
-                                ) : (
-                                  <CancelBookingButton bookingId={booking.bookingId} />
+                        upcomingBookings.map((booking, index) => {
+                          const deadlineHours = resolveFillDeadlineHours(booking.fillDeadlineHours);
+                          const startsAtMs = new Date(
+                            `${booking.date}T${booking.startTime}:00+07:00`,
+                          ).getTime();
+                          const deadlineAtMs = booking.isManual
+                            ? booking.fillUntil
+                              ? new Date(booking.fillUntil).getTime()
+                              : null
+                            : startsAtMs - deadlineHours * HOUR_MS;
+                          const deadlineTarget =
+                            deadlineAtMs !== null
+                              ? formatDeadlineTargetWib(locale, deadlineAtMs)
+                              : null;
+                          const hasFilledProgress = progressDates.has(booking.date);
+                          const deadlinePassed = deadlineAtMs !== null && nowMs >= deadlineAtMs;
+                          return (
+                            <tr
+                              key={booking.bookingId}
+                              className={`border-b border-border last:border-0 ${index % 2 === 1 ? "bg-muted/20" : ""}`}
+                            >
+                              <td className="whitespace-nowrap px-4 py-3 font-medium text-foreground">
+                                {formatDate(locale, booking.date)}
+                                {booking.isManual && (
+                                  <p className="mt-0.5 text-xs font-normal text-muted-foreground">
+                                    {t("Bimbingan manual, dicatat dosen")}
+                                  </p>
                                 )}
-                              </div>
-                            </td>
-                          </tr>
-                        ))
+                                {booking.invitedByName && (
+                                  <p className="mt-0.5 flex items-center gap-1 text-xs font-normal text-muted-foreground">
+                                    <Users className="h-3 w-3" />
+                                    {t("Diundang oleh {name}", { name: booking.invitedByName })}
+                                  </p>
+                                )}
+                                {booking.teammates.length > 0 && (
+                                  <p className="mt-0.5 flex items-center gap-1 text-xs font-normal text-muted-foreground">
+                                    <Users className="h-3 w-3" />
+                                    {t("Bersama: {names}", {
+                                      names: booking.teammates.map((mate) => mate.name).join(", "),
+                                    })}
+                                  </p>
+                                )}
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                                {booking.startTime} - {booking.endTime}
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                                {deadlineTarget ? (
+                                  <>
+                                    <div
+                                      className={
+                                        !hasFilledProgress && !deadlinePassed
+                                          ? "font-medium text-amber-700 dark:text-amber-300"
+                                          : "text-foreground"
+                                      }
+                                    >
+                                      {deadlineTarget.dateLabel} · {deadlineTarget.timeLabel}
+                                    </div>
+                                    <div className="flex items-center gap-1.5 text-xs">
+                                      {!booking.isManual && (
+                                        <span>{t("H-{hours} jam", { hours: deadlineHours })}</span>
+                                      )}
+                                      {hasFilledProgress ? (
+                                        <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                                          {booking.isManual ? "" : "· "}
+                                          {t("Riwayat terisi")}
+                                        </span>
+                                      ) : !deadlinePassed ? (
+                                        <span className="font-medium text-amber-700 dark:text-amber-300">
+                                          {booking.isManual ? "" : "· "}
+                                          {t("Belum diisi")}
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                  </>
+                                ) : (
+                                  "-"
+                                )}
+                              </td>
+                              <td className="px-4 py-3 text-muted-foreground">
+                                {booking.location || "-"}
+                              </td>
+                              <td className="px-4 py-3">
+                                {booking.bimbinganMode === "hybrid" && booking.seatMode ? (
+                                  <SeatModeBadge seatMode={booking.seatMode} t={t} />
+                                ) : (
+                                  <BimbinganModeBadge mode={booking.bimbinganMode} t={t} />
+                                )}
+                              </td>
+                              <td className="px-4 py-3">
+                                <div className="flex flex-col items-start gap-2">
+                                  <SeatModeSwitch booking={booking} now={nowMs} />
+                                  {progressDates.has(booking.date) ? (
+                                    <span className="text-xs text-muted-foreground">
+                                      {t("Progress tercatat")}
+                                    </span>
+                                  ) : (
+                                    <CancelBookingButton bookingId={booking.bookingId} />
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })
                       )}
                     </tbody>
                   </table>

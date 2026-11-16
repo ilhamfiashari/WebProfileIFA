@@ -144,7 +144,7 @@ export function NotificationBell() {
       <DropdownMenuContent
         align="end"
         alignOffset={alignOffset}
-        className="w-72 max-w-[calc(100vw-2rem)]"
+        className="w-80 max-w-[calc(100vw-2rem)]"
       >
         <DropdownMenuLabel className="font-normal text-muted-foreground">
           {t("Notifikasi terbaru")}
@@ -162,7 +162,7 @@ export function NotificationBell() {
                   {formatDate(item.occurredAt)} · {item.title}
                 </span>
                 {item.message && (
-                  <span className="line-clamp-2 text-xs text-muted-foreground">{item.message}</span>
+                  <span className="line-clamp-3 text-xs text-muted-foreground">{item.message}</span>
                 )}
               </Link>
             </DropdownMenuItem>

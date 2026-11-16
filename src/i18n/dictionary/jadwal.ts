@@ -178,6 +178,10 @@ export const JADWAL: Record<string, string> = {
   "Pendaftaran jadwal juga ditutup sesuai batas tersebut sebelum jadwal dimulai (sesi Async tetap bisa dipilih sampai sesinya selesai).":
     "Booking a slot also closes at that cutoff before the session starts (Async sessions stay open until they end).",
   "Batas riwayat: H-{hours} jam": "History deadline: -{hours}h",
+  "Tenggat Riwayat": "History Deadline",
+  "H-{hours} jam": "-{hours}h",
+  "Riwayat terisi": "History filled",
+  "Belum diisi": "Not filled yet",
   "Dibatalkan otomatis jika riwayat tidak diisi sebelum batas waktu sesi (default 24 jam sebelum jadwal), atau dibatalkan dosen. Sesi yang dibatalkan tidak dihitung sebagai bimbingan.":
     "Automatically cancelled if the history isn't filled in before the session deadline (24 hours before the session by default), or cancelled by your supervisor. Cancelled sessions do not count as supervision.",
   "Isi Riwayat Bimbingan sebelum batas waktu sesi (default 24 jam sebelum jadwal dimulai).":
