@@ -8,11 +8,13 @@ import Button from "@/components/ui/button/Button";
 import { useT } from "@/i18n/client";
 import {
   DEFAULT_FILL_DEADLINE_HOURS,
+  DEFAULT_SESSION_REMINDER_HOURS,
   MAX_FILL_DEADLINE_HOURS,
-  MAX_FILL_REMINDER_HOURS,
   MIN_FILL_DEADLINE_HOURS,
   type BimbinganMode as SharedBimbinganMode,
+  formatSessionReminderInput,
   parseBimbinganTiming,
+  toggleSessionReminderHour,
 } from "@/lib/bimbingan-mode";
 import {
   Bell,
@@ -49,7 +51,7 @@ type Values = {
   asyncQuota: string;
   bimbinganMode: BimbinganMode;
   fillDeadlineHours: string;
-  fillReminderHours: string;
+  sessionReminderHours: string;
 };
 
 const EMPTY: Values = {
@@ -68,7 +70,7 @@ const EMPTY: Values = {
   asyncQuota: "",
   bimbinganMode: "",
   fillDeadlineHours: String(DEFAULT_FILL_DEADLINE_HOURS),
-  fillReminderHours: "",
+  sessionReminderHours: formatSessionReminderInput(DEFAULT_SESSION_REMINDER_HOURS),
 };
 
 export function ScheduleForm({
@@ -112,9 +114,7 @@ export function ScheduleForm({
   const isValidQuota = (raw: string) => /^\d+$/.test(raw.trim());
 
   const timingCheck = isBimbingan
-    ? parseBimbinganTiming(values.fillDeadlineHours, values.fillReminderHours, {
-        emptyReminderAsNull: isEdit,
-      })
+    ? parseBimbinganTiming(values.fillDeadlineHours, values.sessionReminderHours)
     : null;
   const deadlineRaw = values.fillDeadlineHours.trim();
   const parsedDeadline = /^\d+$/.test(deadlineRaw) ? Number(deadlineRaw) : Number.NaN;
@@ -128,16 +128,11 @@ export function ScheduleForm({
     !deadlineInvalid && Number.isInteger(parsedDeadline)
       ? parsedDeadline
       : DEFAULT_FILL_DEADLINE_HOURS;
-  const reminderRaw = values.fillReminderHours.trim();
-  const parsedReminder = /^\d+$/.test(reminderRaw) ? Number(reminderRaw) : Number.NaN;
-  const reminderOutOfRange =
-    isBimbingan &&
-    reminderRaw !== "" &&
-    (!Number.isInteger(parsedReminder) ||
-      parsedReminder < 1 ||
-      parsedReminder > MAX_FILL_REMINDER_HOURS);
-  const reminderNotGreater =
-    isBimbingan && reminderRaw !== "" && !reminderOutOfRange && parsedReminder <= effectiveDeadline;
+  const reminderRaw = values.sessionReminderHours.trim();
+  const reminderInvalid = isBimbingan && Boolean(timingCheck && !timingCheck.ok && reminderRaw !== "");
+  const parsedReminders =
+    isBimbingan && timingCheck?.ok ? timingCheck.sessionReminderHours : [];
+  const quickReminderPresets = [12, 6, 3, 1].filter((h) => h < effectiveDeadline);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -152,7 +147,7 @@ export function ScheduleForm({
     }
 
     if (isBimbingan && timingCheck && !timingCheck.ok) {
-      setError(t(timingCheck.errorKey));
+      setError(t(timingCheck.errorKey, timingCheck.errorParams));
       return;
     }
 
@@ -185,7 +180,8 @@ export function ScheduleForm({
       asyncQuota: isHybrid ? Number(values.asyncQuota) : undefined,
       bimbinganMode: isBimbingan && values.bimbinganMode ? values.bimbinganMode : undefined,
       fillDeadlineHours: isBimbingan && timingCheck?.ok ? timingCheck.fillDeadlineHours : undefined,
-      fillReminderHours: isBimbingan && timingCheck?.ok ? timingCheck.fillReminderHours : undefined,
+      sessionReminderHours:
+        isBimbingan && timingCheck?.ok ? timingCheck.sessionReminderHours : undefined,
     };
 
     try {
@@ -523,7 +519,7 @@ export function ScheduleForm({
                 </h3>
                 <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                   {t(
-                    "Atur batas waktu pengisian riwayat bimbingan dan waktu pengiriman email pengingat sebelum sesi dimulai.",
+                    "Saat jadwal dibuat, email jadwal tersedia langsung dikirim beserta tenggat isi riwayat. Email reminder hanya dikirim ke mahasiswa yang sudah mengisi riwayat.",
                   )}
                 </p>
               </div>
@@ -547,53 +543,84 @@ export function ScheduleForm({
                             "Batas isi riwayat harus bilangan bulat antara 1 sampai 168 jam sebelum jadwal.",
                           )
                         : t(
-                            "Rentang 1–168 jam (default 24 jam). Pendaftaran non-Async dan batas pengisian riwayat menutup pada batas ini.",
+                            "Rentang 1–168 jam (default 24 jam). Jika lewat batas ini mahasiswa belum mengisi riwayat, jadwal otomatis dibatalkan.",
                           )
                     }
                   />
                 </div>
                 <div>
-                  <Label htmlFor="fillReminderHours">
-                    {t("Email reminder otomatis (jam sebelum jadwal, opsional)")}
+                  <Label htmlFor="sessionReminderHours">
+                    {t("Email reminder jadwal (jam sebelum, bisa >1x)")}
                   </Label>
                   <Input
-                    id="fillReminderHours"
-                    type="number"
-                    min={String(effectiveDeadline + 1)}
-                    max={String(MAX_FILL_REMINDER_HOURS)}
-                    step={1}
-                    placeholder={t("Otomatis")}
-                    value={values.fillReminderHours}
-                    error={reminderOutOfRange || reminderNotGreater}
-                    onChange={(event) => set("fillReminderHours", event.target.value)}
+                    id="sessionReminderHours"
+                    type="text"
+                    placeholder={t("Contoh: 12, 3, 1 (kosong = tanpa reminder)")}
+                    value={values.sessionReminderHours}
+                    error={reminderInvalid}
+                    onChange={(event) => set("sessionReminderHours", event.target.value)}
                     hint={
-                      reminderOutOfRange
-                        ? t(
-                            "Waktu email reminder harus bilangan bulat antara 1 sampai 336 jam sebelum jadwal.",
-                          )
-                        : reminderNotGreater
+                      reminderInvalid && timingCheck && !timingCheck.ok
+                        ? t(timingCheck.errorKey, timingCheck.errorParams)
+                        : parsedReminders.length > 0
                           ? t(
-                              "Waktu reminder harus lebih besar dari batas isi riwayat ({hours} jam).",
-                              { hours: effectiveDeadline },
+                              "Dikirim ke mahasiswa yang sudah isi riwayat pada {list} sebelum jadwal dimulai.",
+                              {
+                                list: parsedReminders.map((hours) => `H-${hours}j`).join(", "),
+                              },
                             )
-                          : reminderRaw
-                            ? t("Email reminder dikirim {hours} jam sebelum jadwal dimulai.", {
-                                hours: reminderRaw,
-                              })
+                          : effectiveDeadline === 1
+                            ? t(
+                                "Batas isi riwayat 1 jam tidak menyisakan jeda jam penuh sebelum batas untuk reminder.",
+                              )
                             : t(
-                                "Kosongkan untuk pengiriman otomatis pada H-{h1} jam dan H-{h2} jam sebelum jadwal.",
-                                {
-                                  h1: effectiveDeadline + 24,
-                                  h2: effectiveDeadline + 3,
-                                },
+                                "Kosongkan jika tidak perlu reminder, atau isi beberapa jam dipisah koma (harus lebih kecil dari {hours} jam).",
+                                { hours: effectiveDeadline },
                               )
                     }
                   />
+                  {quickReminderPresets.length > 0 && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      {quickReminderPresets.map((preset) => {
+                        const active = parsedReminders.includes(preset);
+                        return (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() =>
+                              set(
+                                "sessionReminderHours",
+                                toggleSessionReminderHour(values.sessionReminderHours, preset),
+                              )
+                            }
+                            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                              active
+                                ? "border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-400 dark:bg-brand-500/15 dark:text-brand-300"
+                                : "border-gray-300 bg-white text-gray-600 hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-white/5"
+                            }`}
+                          >
+                            {active
+                              ? t("✓ H-{hours}j", { hours: preset })
+                              : t("+ H-{hours}j", { hours: preset })}
+                          </button>
+                        );
+                      })}
+                      {reminderRaw !== "" && (
+                        <button
+                          type="button"
+                          onClick={() => set("sessionReminderHours", "")}
+                          className="rounded-full border border-gray-200 px-2 py-0.5 text-[11px] text-gray-500 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-white/5"
+                        >
+                          {t("Kosongkan")}
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
               <p className="text-xs leading-relaxed text-gray-600 dark:text-gray-300">
                 {t(
-                  "Email jadwal tersedia, email pengingat isi riwayat, dan email pembatalan otomatis mahasiswa langsung menyesuaikan batas {hours} jam ini.",
+                  "Email jadwal tersedia dan email pembatalan otomatis langsung menyesuaikan batas {hours} jam ini. Reminder hanya dikirim jika mahasiswa sudah mengisi riwayat sebelum batas tersebut.",
                   { hours: effectiveDeadline },
                 )}
               </p>
@@ -707,7 +734,7 @@ export function ScheduleForm({
               },
               {
                 text: t(
-                  "Untuk Bimbingan, batas isi riwayat (1–168 jam) dan email reminder (opsional, > batas isi) langsung menyesuaikan notifikasi email mahasiswa.",
+                  "Untuk Bimbingan, batas isi riwayat (1–168 jam) dan email reminder (< batas isi, bisa >1x) mengatur notifikasi mahasiswa yang sudah isi riwayat.",
                 ),
               },
             ]}
@@ -760,12 +787,10 @@ export function ScheduleForm({
                     {
                       icon: Mail,
                       label: t("Email reminder"),
-                      value: reminderRaw
-                        ? t("H-{hours} jam sebelum jadwal", { hours: reminderRaw })
-                        : t("Otomatis (H-{h1}j & H-{h2}j)", {
-                            h1: effectiveDeadline + 24,
-                            h2: effectiveDeadline + 3,
-                          }),
+                      value:
+                        parsedReminders.length > 0
+                          ? parsedReminders.map((hours) => `H-${hours}j`).join(", ")
+                          : t("Tanpa reminder"),
                     },
                   ]
                 : []),

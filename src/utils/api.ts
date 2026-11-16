@@ -185,6 +185,7 @@ type ApiScheduleEvent = {
   bimbinganMode: string | null;
   fillDeadlineHours?: number;
   fillReminderHours?: number | null;
+  sessionReminderHours?: number[];
 };
 
 export type EducationEntry = ApiEducation;
@@ -526,6 +527,7 @@ export async function getScheduleEvents(
       bimbinganMode: event.bimbinganMode,
       fillDeadlineHours: event.fillDeadlineHours,
       fillReminderHours: event.fillReminderHours,
+      sessionReminderHours: event.sessionReminderHours,
       start: event.start,
       end: event.end,
       allDay: event.allDay,

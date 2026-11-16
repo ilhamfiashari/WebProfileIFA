@@ -7,6 +7,10 @@ import { intlTag } from "@/i18n/config";
 import { msg } from "@/i18n/translate";
 import { PencilIcon, TrashBinIcon } from "@/icons";
 import type { AdminScheduleActivity } from "@/lib/adminApi";
+import {
+  DEFAULT_SESSION_REMINDER_HOURS,
+  parseSessionReminderValue,
+} from "@/lib/bimbingan-mode";
 import { Eye } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -185,18 +189,26 @@ export function ScheduleTable({ items }: { items: AdminScheduleActivity[] }) {
                       })}
                     </p>
                   )}
-                  {item.category === "Bimbingan" && (
-                    <p className="text-xs text-gray-500">
-                      {item.fillReminderHours != null
-                        ? t("Batas riwayat H-{deadline}j · Reminder H-{reminder}j", {
-                            deadline: item.fillDeadlineHours ?? 24,
-                            reminder: item.fillReminderHours,
-                          })
-                        : t("Batas riwayat H-{deadline}j · Reminder otomatis", {
-                            deadline: item.fillDeadlineHours ?? 24,
-                          })}
-                    </p>
-                  )}
+                  {item.category === "Bimbingan" &&
+                    (() => {
+                      const deadline = item.fillDeadlineHours ?? 24;
+                      const reminders = parseSessionReminderValue(
+                        item.sessionReminderHours,
+                        deadline > 1 ? DEFAULT_SESSION_REMINDER_HOURS : [],
+                      );
+                      return (
+                        <p className="text-xs text-gray-500">
+                          {reminders.length > 0
+                            ? t("Batas riwayat H-{deadline}j · Reminder {reminders}", {
+                                deadline,
+                                reminders: reminders.map((hours) => `H-${hours}j`).join(", "),
+                              })
+                            : t("Batas riwayat H-{deadline}j · Tanpa reminder", {
+                                deadline,
+                              })}
+                        </p>
+                      );
+                    })()}
                 </TableCell>
                 <TableCell className="px-5 py-4 text-sm text-gray-600 dark:text-gray-300">
                   <p>

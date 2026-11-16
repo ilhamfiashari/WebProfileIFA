@@ -1503,38 +1503,43 @@ export const ADMIN_UI_EN: Record<string, string> = {
   "Mahasiswa mengisi riwayat bimbingan setelah sesi berlangsung, paling lambat 24 jam setelah sesi selesai. Jika belum diisi, sesi ini dibatalkan dan dianggap tidak ada bimbingan.":
     "Students fill in the history after the session, at the latest 24 hours after it ends. If it isn't filled in, the session is cancelled and counts as no supervision.",
   "Batas isi riwayat & penyesuaian email": "History deadline & email adjustments",
-  "Atur batas waktu pengisian riwayat bimbingan dan waktu pengiriman email pengingat sebelum sesi dimulai.":
-    "Set the deadline for filling in the supervision history and when reminder emails are sent before a session starts.",
+  "Saat jadwal dibuat, email jadwal tersedia langsung dikirim beserta tenggat isi riwayat. Email reminder hanya dikirim ke mahasiswa yang sudah mengisi riwayat.":
+    "When a schedule is created, an availability email is sent right away with the history deadline. Reminder emails are sent only to students who have already submitted their history.",
   "Batas isi riwayat (jam sebelum jadwal)": "History deadline (hours before session)",
   "Batas isi riwayat harus bilangan bulat antara 1 sampai 168 jam sebelum jadwal.":
     "The history deadline must be a whole number between 1 and 168 hours before the session.",
-  "Rentang 1–168 jam (default 24 jam). Pendaftaran non-Async dan batas pengisian riwayat menutup pada batas ini.":
-    "Range 1–168 hours (default 24 hours). Non-Async booking and history submission close at this deadline.",
-  "Email reminder otomatis (jam sebelum jadwal, opsional)":
-    "Automatic reminder email (hours before session, optional)",
-  Otomatis: "Automatic",
-  "Waktu email reminder harus bilangan bulat antara 1 sampai 336 jam sebelum jadwal.":
-    "The reminder email time must be a whole number between 1 and 336 hours before the session.",
-  "Waktu reminder harus lebih besar dari batas isi riwayat ({hours} jam).":
-    "Reminder time must be greater than the history deadline ({hours} hours).",
-  "Waktu reminder harus lebih besar dari batas pengumpulan laporan (dalam jam sebelum bimbingan).":
-    "Reminder time must be greater than the history submission deadline (in hours before the session).",
-  "Email reminder dikirim {hours} jam sebelum jadwal dimulai.":
-    "The reminder email is sent {hours} hours before the session starts.",
-  "Kosongkan untuk pengiriman otomatis pada H-{h1} jam dan H-{h2} jam sebelum jadwal.":
-    "Leave empty for automatic reminders at {h1} hours and {h2} hours before the session.",
-  "Email jadwal tersedia, email pengingat isi riwayat, dan email pembatalan otomatis mahasiswa langsung menyesuaikan batas {hours} jam ini.":
-    "Student slot-availability, history reminder, and auto-cancellation emails automatically follow this {hours}-hour deadline.",
-  "Untuk Bimbingan, batas isi riwayat (1–168 jam) dan email reminder (opsional, > batas isi) langsung menyesuaikan notifikasi email mahasiswa.":
-    "For Supervision, the history deadline (1–168h) and optional reminder (> deadline) automatically adjust student notification emails.",
+  "Rentang 1–168 jam (default 24 jam). Jika lewat batas ini mahasiswa belum mengisi riwayat, jadwal otomatis dibatalkan.":
+    "Range 1–168 hours (default 24 hours). If a student has not submitted their history by this deadline, the booking is cancelled automatically.",
+  "Email reminder jadwal (jam sebelum, bisa >1x)":
+    "Session reminder emails (hours before, multiple allowed)",
+  "Contoh: 12, 3, 1 (kosong = tanpa reminder)": "Example: 12, 3, 1 (empty = no reminder)",
+  "Waktu reminder harus berupa daftar bilangan bulat (pisahkan dengan koma, contoh: 12, 3, 1).":
+    "Reminder times must be whole numbers separated by commas (e.g. 12, 3, 1).",
+  "Waktu reminder harus lebih kecil dari batas isi riwayat ({hours} jam).":
+    "Reminder times must be smaller than the history deadline ({hours} hours).",
+  "Waktu reminder harus lebih kecil dari batas pengumpulan laporan (dalam jam sebelum bimbingan).":
+    "Reminder times must be smaller than the history submission deadline (in hours before the session).",
+  "Maksimal 10 jadwal reminder per sesi.": "Maximum 10 reminder timings per session.",
+  "Dikirim ke mahasiswa yang sudah isi riwayat pada {list} sebelum jadwal dimulai.":
+    "Sent to students who have filled in their history at {list} before the session starts.",
+  "Batas isi riwayat 1 jam tidak menyisakan jeda jam penuh sebelum batas untuk reminder.":
+    "A 1-hour history deadline leaves no full hour before the deadline for a reminder.",
+  "Kosongkan jika tidak perlu reminder, atau isi beberapa jam dipisah koma (harus lebih kecil dari {hours} jam).":
+    "Leave empty for no reminders, or enter comma-separated hours (must be smaller than {hours} hours).",
+  Kosongkan: "Clear",
+  "✓ H-{hours}j": "✓ -{hours}h",
+  "+ H-{hours}j": "+ -{hours}h",
+  "Email jadwal tersedia dan email pembatalan otomatis langsung menyesuaikan batas {hours} jam ini. Reminder hanya dikirim jika mahasiswa sudah mengisi riwayat sebelum batas tersebut.":
+    "Availability and auto-cancellation emails follow this {hours}-hour deadline. Reminders are sent only if the student has already submitted their history before the deadline.",
+  "Untuk Bimbingan, batas isi riwayat (1–168 jam) dan email reminder (< batas isi, bisa >1x) mengatur notifikasi mahasiswa yang sudah isi riwayat.":
+    "For Supervision, the history deadline (1–168h) and reminder emails (< deadline, multiple allowed) configure notifications for students who already filled in their history.",
   "Batas isi riwayat": "History deadline",
   "H-{hours} jam sebelum jadwal": "{hours} hours before session",
   "Email reminder": "Reminder email",
-  "Otomatis (H-{h1}j & H-{h2}j)": "Automatic (-{h1}h & -{h2}h)",
-  "Batas riwayat H-{deadline}j · Reminder H-{reminder}j":
-    "History deadline -{deadline}h · Reminder -{reminder}h",
-  "Batas riwayat H-{deadline}j · Reminder otomatis":
-    "History deadline -{deadline}h · Auto reminder",
+  "Tanpa reminder": "No reminder",
+  "Batas riwayat H-{deadline}j · Reminder {reminders}":
+    "History deadline -{deadline}h · Reminder {reminders}",
+  "Batas riwayat H-{deadline}j · Tanpa reminder": "History deadline -{deadline}h · No reminder",
   "2 jadwal berturut-turut dibatalkan otomatis (riwayat tidak diisi sebelum batas waktu sesi). Tidak bisa memilih jadwal sampai dibuka.":
     "2 slots in a row were cancelled automatically (history not filled before the session deadline). Can't book slots until unblocked.",
   "Jadwal dibatalkan otomatis (riwayat tidak diisi sebelum batas waktu sesi). Tidak bisa memilih jadwal sampai {date}.":

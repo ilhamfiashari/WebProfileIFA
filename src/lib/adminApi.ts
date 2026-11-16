@@ -183,6 +183,7 @@ export type AdminScheduleActivity = {
   asyncQuota: number | null;
   fillDeadlineHours?: number;
   fillReminderHours?: number | null;
+  sessionReminderHours?: number[] | string | null;
   createdAt: string;
   updatedAt: string;
   exceptions?: { id: string; date: string }[];

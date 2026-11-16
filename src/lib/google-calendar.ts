@@ -44,8 +44,10 @@ export type PublicCalendarEvent = {
   bimbinganMode?: string | null;
   /** Hours before session start by which Riwayat Bimbingan must be filled (Bimbingan only, default 24). */
   fillDeadlineHours?: number;
-  /** Optional hours before session start to send automatic reminder emails (must exceed fillDeadlineHours). */
+  /** Legacy single reminder hours field. */
   fillReminderHours?: number | null;
+  /** Post-fill session reminder timings (hours before start) for students who filled riwayat. */
+  sessionReminderHours?: number[];
 };
 
 export type PublicCalendarResult = {

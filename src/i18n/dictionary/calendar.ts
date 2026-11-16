@@ -124,13 +124,24 @@ export const CALENDAR: Record<string, string> = {
     "In-person {luringBooked}/{luringQuota} · Async {asyncBooked}/{asyncQuota}",
   "Pilih mode bimbingan": "Choose a supervision mode",
   "Batas riwayat (jam sebelum)": "History deadline (hours before)",
-  "Reminder email (jam sebelum)": "Reminder email (hours before)",
-  "Email pengingat dikirim {reminder} jam sebelum sesi; pendaftaran & batas riwayat menutup {deadline} jam sebelum sesi.":
-    "Reminder email is sent {reminder} hours before the session; booking & history submission close {deadline} hours before the session.",
-  "Kosongkan reminder untuk kirim otomatis pada H-{h1}j & H-{h2}j. Email mahasiswa otomatis mengikuti batas H-{deadline}j.":
-    "Leave reminder empty for automatic sends at -{h1}h & -{h2}h. Student emails automatically follow the -{deadline}h deadline.",
+  "Reminder jadwal (jam sebelum, bisa >1x)": "Session reminders (hours before, >1x allowed)",
+  "Misal: 12, 3, 1": "e.g. 12, 3, 1",
+  Kosongkan: "Clear",
+  "✓ H-{hours}j": "✓ -{hours}h",
+  "+ H-{hours}j": "+ -{hours}h",
+  "Batas isi riwayat menutup {deadline} jam sebelum sesi. Reminder dikirim pada {list} hanya jika mahasiswa sudah mengisi riwayat.":
+    "History submission closes {deadline} hours before the session. Reminders are sent at {list} only if the student has already submitted their history.",
+  "Batas isi riwayat menutup {deadline} jam sebelum sesi (tanpa email reminder tambahan).":
+    "History submission closes {deadline} hours before the session (no extra reminder email).",
   "Batas isi riwayat: H-{hours} jam sebelum sesi": "History deadline: {hours} hours before session",
-  "Batas isi riwayat: H-{hours} jam sebelum sesi · Reminder H-{reminder}j":
-    "History deadline: {hours} hours before session · Reminder -{reminder}h",
+  "Batas isi riwayat: H-{hours} jam sebelum sesi · Reminder {reminders}":
+    "History deadline: {hours} hours before session · Reminder {reminders}",
+  "Batas isi riwayat: H-{hours} jam sebelum sesi · Tanpa reminder":
+    "History deadline: {hours} hours before session · No reminder",
+  "Waktu reminder harus berupa daftar bilangan bulat (pisahkan dengan koma, contoh: 12, 3, 1).":
+    "Reminder times must be whole numbers separated by commas (e.g. 12, 3, 1).",
+  "Waktu reminder harus lebih kecil dari batas isi riwayat ({hours} jam).":
+    "Reminder times must be smaller than the history deadline ({hours} hours).",
+  "Maksimal 10 jadwal reminder per sesi.": "Maximum 10 reminder timings per session.",
   "Pendaftaran sudah ditutup.": "Booking is closed.",
 };

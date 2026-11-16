@@ -2,6 +2,11 @@ import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader
 import { getT } from "@/i18n/server";
 import { getScheduleActivityAny } from "@/lib/adminApi";
 import { getAdminToken } from "@/lib/adminAuth";
+import {
+  DEFAULT_SESSION_REMINDER_HOURS,
+  formatSessionReminderInput,
+  parseSessionReminderValue,
+} from "@/lib/bimbingan-mode";
 import { notFound, redirect } from "next/navigation";
 import { ScheduleForm } from "../../ScheduleForm";
 
@@ -41,10 +46,12 @@ export default async function EditScheduleActivityPage({
               : String(item.asyncQuota),
           bimbinganMode: item.bimbinganMode ?? "",
           fillDeadlineHours: String(item.fillDeadlineHours ?? 24),
-          fillReminderHours:
-            item.fillReminderHours === null || item.fillReminderHours === undefined
-              ? ""
-              : String(item.fillReminderHours),
+          sessionReminderHours: formatSessionReminderInput(
+            parseSessionReminderValue(
+              item.sessionReminderHours,
+              (item.fillDeadlineHours ?? 24) > 1 ? DEFAULT_SESSION_REMINDER_HOURS : [],
+            ),
+          ),
         }}
         exceptionDates={(item.exceptions ?? []).map((exception) => exception.date.slice(0, 10))}
       />
