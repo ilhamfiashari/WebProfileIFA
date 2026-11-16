@@ -214,6 +214,7 @@ export class ThesisNotificationMailer {
       quota: number;
       // Hybrid sessions only: the separate Async quota (null otherwise).
       asyncQuota: number | null;
+      fillDeadlineHours?: number;
     }[];
   }): Promise<void> {
     if (params.recipients.length === 0 || params.activities.length === 0)
@@ -287,7 +288,7 @@ export class ThesisNotificationMailer {
     );
   }
 
-  /** H-2: riwayat not yet filled in for today's booking. */
+  /** Riwayat not yet filled in before the session's configured deadline. */
   async notifyStudentFillReminder(params: {
     to: string;
     studentName: string;
@@ -300,6 +301,7 @@ export class ThesisNotificationMailer {
     stage: 'first' | 'second';
     /** When the riwayat is due. */
     deadline: Date;
+    fillDeadlineHours?: number;
     locale?: string | null;
   }): Promise<void> {
     await this.sendStudentEmail(
@@ -316,6 +318,7 @@ export class ThesisNotificationMailer {
             bimbinganMode: params.bimbinganMode,
             stage: params.stage,
             deadline: params.deadline,
+            fillDeadlineHours: params.fillDeadlineHours,
             url: dashboardUrl('/dashboard-mahasiswa/riwayat'),
           }),
         ),
@@ -332,6 +335,7 @@ export class ThesisNotificationMailer {
     date: string;
     kind: 'temporary' | 'permanent';
     until: Date | null;
+    fillDeadlineHours?: number;
     locale?: string | null;
   }): Promise<void> {
     await this.sendStudentEmail(
@@ -344,6 +348,7 @@ export class ThesisNotificationMailer {
             date: params.date,
             kind: params.kind,
             until: params.until,
+            fillDeadlineHours: params.fillDeadlineHours,
             url: dashboardUrl('/dashboard-mahasiswa/jadwal'),
           }),
         ),
@@ -409,9 +414,8 @@ export class ThesisNotificationMailer {
   }
 
   /** Sent once cancelOverdueNoShowBookings marks a booking as a no-show —
-   * the student never submitted Riwayat Bimbingan by the deadline (24 hours
-   * before the session), so the booking is void and the slot is freed up
-   * for someone else. */
+   * the student never submitted Riwayat Bimbingan by the deadline, so the
+   * booking is void and the slot is freed up for someone else. */
   async notifyStudentBookingCancelled(params: {
     to: string;
     studentName: string;
@@ -419,6 +423,7 @@ export class ThesisNotificationMailer {
     startTime: string;
     endTime: string;
     location: string | null;
+    fillDeadlineHours?: number;
     locale?: string | null;
   }): Promise<void> {
     await this.sendStudentEmail(
@@ -432,6 +437,7 @@ export class ThesisNotificationMailer {
             start: params.startTime,
             end: params.endTime,
             location: params.location,
+            fillDeadlineHours: params.fillDeadlineHours,
             url: dashboardUrl('/dashboard-mahasiswa/jadwal'),
           }),
         ),

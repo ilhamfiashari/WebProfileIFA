@@ -95,4 +95,20 @@ export class CreateScheduleActivityDto {
   @IsOptional()
   @IsIn(BIMBINGAN_MODES)
   bimbinganMode?: string;
+
+  // How many hours before the session starts students must submit their
+  // riwayat/report ("batas kumpul laporan H-X jam"). Defaults to 24.
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(168)
+  fillDeadlineHours?: number;
+
+  // Optional custom reminder hours before the session starts ("kirim reminder
+  // H-Y jam"). Null clears it so the automatic schedule applies.
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(336)
+  fillReminderHours?: number | null;
 }

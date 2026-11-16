@@ -772,6 +772,13 @@ model ScheduleActivity {
   isManual        Boolean  @default(false)
   // Optional note the dosen typed when recording a manual session.
   manualNote      String?
+  // How many hours before the session starts the student must submit their
+  // riwayat/report ("batas kumpul laporan H-X jam"). Defaults to 24.
+  fillDeadlineHours Int    @default(24)
+  // Optional custom reminder timing in hours before the session starts
+  // ("kirim reminder H-Y jam"). Null falls back to automatic reminders
+  // relative to fillDeadlineHours (48h & 27h for a 24h deadline).
+  fillReminderHours Int?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -794,6 +801,9 @@ model ScheduleException {
   quota              Int?
   // Per-date override of the hybrid Async seat count; null falls back to the series.
   asyncQuota         Int?
+  // Per-date overrides for report deadline / reminder hours; null falls back to the series.
+  fillDeadlineHours  Int?
+  fillReminderHours  Int?
   createdAt          DateTime @default(now())
 
   scheduleActivity ScheduleActivity @relation(fields: [scheduleActivityId], references: [id], onDelete: Cascade)
@@ -844,12 +854,16 @@ model ScheduleBooking {
   // to fill the riwayat; otherwise the usual no-show sweep voids it.
   addedByDosenAt         DateTime?
   extraFillUntil         DateTime?
-  // How many hours before the session starts the riwayat must be filled. 24 for
-  // every booking made under the current rule; rows that already existed when
-  // that rule arrived keep their old 1-hour deadline (set by the migration).
+  // How many hours before the session starts the riwayat must be filled.
+  // Snapshotted from the activity/exception at booking time (24 by default;
+  // legacy rows from before the 24-hour rule keep 1).
   fillDeadlineHours      Int       @default(24)
-  // One-shot guards for the two "fill your riwayat" reminders, 48h and 27h
-  // before the session. The 27h one is skipped once the riwayat is filled.
+  // Optional custom reminder timing (hours before the session starts),
+  // snapshotted from the activity/exception at booking time.
+  fillReminderHours      Int?
+  // One-shot guards for the "fill your riwayat" reminders: either the
+  // configured reminder (`fillReminder48SentAt`) or the automatic two-stage
+  // reminders (48h and 27h before a 24h-deadline session).
   fillReminder48SentAt   DateTime?
   fillReminder27SentAt   DateTime?
   // Set only by the no-show sweep: the booking was voided because the riwayat

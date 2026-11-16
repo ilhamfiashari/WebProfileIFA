@@ -207,6 +207,7 @@ const PARAMS: ParamsTable = {
           location: 'Ruang 1',
           quota: 3,
           asyncQuota: null,
+          fillDeadlineHours: 12,
         },
         {
           title: 'Bimbingan Hybrid',

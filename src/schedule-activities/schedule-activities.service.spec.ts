@@ -301,6 +301,8 @@ describe('ScheduleActivitiesService', () => {
         date: new Date('2026-09-07T00:00:00.000Z'),
         thesisStudentId: 'student-2',
         seatMode: null,
+        fillDeadlineHours: 24,
+        fillReminderHours: null,
       },
       include: { thesisStudent: true },
     });
@@ -387,6 +389,8 @@ describe('ScheduleActivitiesService', () => {
         date: new Date('2026-09-07T00:00:00.000Z'),
         thesisStudentId: 'student-9',
         seatMode: null,
+        fillDeadlineHours: 24,
+        fillReminderHours: null,
       },
       include: { thesisStudent: true },
     });
@@ -944,6 +948,8 @@ describe('ScheduleActivitiesService', () => {
           thesisStudentId: 'mate-1',
           originInviteId: 'invite-1',
           seatMode: null,
+          fillDeadlineHours: 24,
+          fillReminderHours: null,
         },
         include: { thesisStudent: true },
       });
@@ -1679,8 +1685,8 @@ describe('ScheduleActivitiesService', () => {
       const past = list.find((item) => item.date === '2026-08-31')!;
       expect(past).toMatchObject({
         ended: true,
-        bookedCount: 1,
-        quota: 1,
+        bookedCount: 2,
+        quota: 2,
         extraCount: 1,
         startTime: '11:00',
         endTime: '13:00',
@@ -3303,10 +3309,10 @@ describe('ScheduleActivitiesService', () => {
       const [first, second] = await range();
       expect(first).toMatchObject({
         quota: 6,
-        asyncQuota: 4,
-        bookedCount: 3,
+        asyncQuota: 5,
+        bookedCount: 4,
         bookedCountLuring: 2,
-        bookedCountAsync: 1,
+        bookedCountAsync: 2,
         bimbinganMode: 'hybrid',
       });
       expect(second).toMatchObject({
@@ -3896,8 +3902,21 @@ describe('ScheduleActivitiesService', () => {
         jest.setSystemTime(new Date('2026-09-01T03:00:00.000Z'));
       });
 
+      const fillCandidate = (seatMode: string | null, activity = act()) => ({
+        ...candidate(seatMode, activity),
+        fillDeadlineHours: 24,
+        fillReminderHours: null,
+        fillReminder48SentAt: null,
+        fillReminder27SentAt: null,
+      });
+      // 26 hours before the 11:00 WIB start -> inside the second reminder window.
+      const BEFORE_DEADLINE = new Date('2026-09-06T02:00:00.000Z');
+
       it('fill reminder: a hybrid async booking gets async', async () => {
-        prisma.scheduleBooking.findMany.mockResolvedValue([candidate('async')]);
+        jest.setSystemTime(BEFORE_DEADLINE);
+        prisma.scheduleBooking.findMany.mockResolvedValue([
+          fillCandidate('async'),
+        ]);
         prisma.thesisProgress.findUnique.mockResolvedValue(null);
 
         await reminderService.sendFillRiwayatReminders();
@@ -3910,8 +3929,9 @@ describe('ScheduleActivitiesService', () => {
       });
 
       it('fill reminder: a hybrid luring booking gets sync_luring', async () => {
+        jest.setSystemTime(BEFORE_DEADLINE);
         prisma.scheduleBooking.findMany.mockResolvedValue([
-          candidate('sync_luring'),
+          fillCandidate('sync_luring'),
         ]);
         prisma.thesisProgress.findUnique.mockResolvedValue(null);
 
@@ -3925,8 +3945,9 @@ describe('ScheduleActivitiesService', () => {
       });
 
       it('fill reminder: a non-hybrid session keeps its own mode', async () => {
+        jest.setSystemTime(BEFORE_DEADLINE);
         prisma.scheduleBooking.findMany.mockResolvedValue([
-          candidate(null, act({ bimbinganMode: 'sync_daring' })),
+          fillCandidate(null, act({ bimbinganMode: 'sync_daring' })),
         ]);
         prisma.thesisProgress.findUnique.mockResolvedValue(null);
 

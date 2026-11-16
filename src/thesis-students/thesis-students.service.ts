@@ -31,12 +31,15 @@ import {
   classifyBooking,
   consecutiveMisses,
   decideBlock,
+  FILL_DEADLINE_HOURS,
   fillDeadline,
 } from '../schedule-activities/bimbingan-rules';
 import {
   bookingSeatMode,
   effectiveQuotas,
+  effectiveQuotasWithExtra,
   isActiveSeat,
+  isLiveExtraSeat,
   seatTakenAt,
   type SeatMode,
 } from '../schedule-activities/hybrid';
@@ -72,6 +75,7 @@ import { ThesisNotificationMailer } from './thesis-notification-mailer';
 import { stripEmphasis } from './student-email';
 import {
   endOfWibDay,
+  isCalendarDate,
   sessionInstant,
 } from '../schedule-activities/session-time';
 import { formatDateTimeWib } from '../common/i18n';
@@ -1374,8 +1378,9 @@ export class ThesisStudentsService {
     // A no-show booking still exists as a row (it's marked, not deleted) —
     // distinguish "you missed the deadline" from "you never booked at all".
     if (bookings.length > 0) {
+      const hours = bookings[0].fillDeadlineHours ?? FILL_DEADLINE_HOURS;
       throw new BadRequestException(
-        'Jadwal bimbingan pada tanggal ini sudah otomatis dibatalkan karena riwayat tidak diisi tepat waktu (maksimal 24 jam sebelum jadwal).',
+        `Jadwal bimbingan pada tanggal ini sudah otomatis dibatalkan karena riwayat tidak diisi tepat waktu (maksimal ${hours} jam sebelum jadwal).`,
       );
     }
     throw new BadRequestException(
@@ -2192,6 +2197,7 @@ export class ThesisStudentsService {
           date: newest.date.toISOString().slice(0, 10),
           kind: decision.kind,
           until: decision.kind === 'temporary' ? decision.until : null,
+          fillDeadlineHours: newest.fillDeadlineHours,
           locale: student.locale,
         })
         .catch(() => {});
@@ -2692,6 +2698,8 @@ export class ThesisStudentsService {
       cancelledReason: string | null;
       addedByDosenAt: Date | null;
       seatMode: string | null;
+      fillDeadlineHours?: number;
+      fillReminderHours?: number | null;
       thesisStudent: {
         name: string | null;
         nim: string;
@@ -2745,13 +2753,17 @@ export class ThesisStudentsService {
     // createdAt), then id.
     const orderByBookingId = new Map<string, number>();
     const slotGroups = new Map<string, typeof bookings>();
+    const extraCountBySlotKey = new Map<string, number>();
     for (const booking of bookings) {
-      if (!isActiveSeat(booking)) continue;
       const mode = bookingSeatMode(
         booking.scheduleActivity.bimbinganMode,
         booking.seatMode,
       );
       const key = `${booking.scheduleActivityId}_${booking.date.getTime()}_${mode}`;
+      if (isLiveExtraSeat(booking)) {
+        extraCountBySlotKey.set(key, (extraCountBySlotKey.get(key) ?? 0) + 1);
+      }
+      if (!isActiveSeat(booking)) continue;
       const list = slotGroups.get(key) ?? [];
       list.push(booking);
       slotGroups.set(key, list);
@@ -2786,7 +2798,17 @@ export class ThesisStudentsService {
           ? documentsByProgressId.get(sessionProgress.id)?.[0]
           : undefined;
         const mode = bookingSeatMode(activity.bimbinganMode, booking.seatMode);
-        const quotas = effectiveQuotas(activity, exception);
+        const baseQuotas = effectiveQuotas(activity, exception);
+        const slotKey = `${booking.scheduleActivityId}_${booking.date.getTime()}_${mode}`;
+        const liveExtraCount = extraCountBySlotKey.get(slotKey) ?? 0;
+        const quotas = effectiveQuotasWithExtra(
+          baseQuotas,
+          {
+            luring: mode === 'async' ? 0 : liveExtraCount,
+            async: mode === 'async' ? liveExtraCount : 0,
+          },
+          activity.bimbinganMode,
+        );
         return {
           bookingId: booking.id,
           activityId: booking.scheduleActivityId,
@@ -2810,6 +2832,8 @@ export class ThesisStudentsService {
           manual: Boolean(activity.isManual),
           cancelledReason: booking.cancelledReason,
           quota: mode === 'async' ? quotas.async : quotas.luring,
+          fillDeadlineHours: booking.fillDeadlineHours ?? 24,
+          fillReminderHours: booking.fillReminderHours ?? null,
         };
       })
       .sort(
@@ -2926,11 +2950,30 @@ export class ThesisStudentsService {
   /**
    * Every bimbingan booking ever made (past and future), for the "Lihat
    * Semua Jadwal Bimbingan" admin page — same row shape as the dashboard's
-   * `weekSchedule`, just without the 7-day window.
+   * `weekSchedule`, just without the 7-day window. Optional `from` / `to`
+   * (YYYY-MM-DD, inclusive) filter `ScheduleBooking.date` when provided.
    */
-  async getAllBookings() {
+  async getAllBookings(from?: string, to?: string) {
+    if (from !== undefined && !isCalendarDate(from)) {
+      throw new BadRequestException('Tanggal awal tidak valid.');
+    }
+    if (to !== undefined && !isCalendarDate(to)) {
+      throw new BadRequestException('Tanggal akhir tidak valid.');
+    }
+    const dateFilter: { gte?: Date; lte?: Date } = {};
+    if (from) dateFilter.gte = new Date(`${from}T00:00:00.000Z`);
+    if (to) dateFilter.lte = new Date(`${to}T00:00:00.000Z`);
+    if (dateFilter.gte && dateFilter.lte && dateFilter.gte > dateFilter.lte) {
+      throw new BadRequestException(
+        'Tanggal akhir harus sama atau setelah tanggal awal.',
+      );
+    }
+
     const [bookings, allProgress, allDocuments] = await Promise.all([
       this.prisma.scheduleBooking.findMany({
+        where: Object.keys(dateFilter).length
+          ? { date: dateFilter }
+          : undefined,
         include: {
           thesisStudent: true,
           scheduleActivity: { include: { exceptions: true } },

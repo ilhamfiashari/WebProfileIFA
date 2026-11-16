@@ -21,14 +21,25 @@ export function effectiveQuotas(
   };
 }
 
-// A seat that counts toward a quota: not auto-cancelled, not cancelled by the
-// dosen, and not added by hand outside the quota.
+// A seat that counts toward the regular self-booking quota: not auto-cancelled,
+// not cancelled by the dosen, and not added by hand outside the regular quota.
 export function isActiveSeat(b: {
   noShowAt: Date | null;
   cancelledAt: Date | null;
   addedByDosenAt: Date | null;
 }): boolean {
   return !b.noShowAt && !b.cancelledAt && !b.addedByDosenAt;
+}
+
+// A live seat added manually by the dosen (outside the regular quota, not
+// cancelled or auto-cancelled). Each live extra seat expands the effective
+// displayed quota of its session without freeing new regular self-booking slots.
+export function isLiveExtraSeat(b: {
+  noShowAt: Date | null;
+  cancelledAt: Date | null;
+  addedByDosenAt: Date | null;
+}): boolean {
+  return !b.noShowAt && !b.cancelledAt && Boolean(b.addedByDosenAt);
 }
 
 // Only a hybrid session has a per-booking mode. A missing or unrecognised
@@ -86,6 +97,46 @@ export function countActiveSeats(
       (seatMode === undefined ||
         bookingSeatMode(activityMode, b.seatMode) === seatMode),
   ).length;
+}
+
+// Live extra seats on one date (YYYY-MM-DD, UTC). With `seatMode`, only seats
+// of that mode count; for a non-hybrid activity that is always 0.
+export function countLiveExtraSeats(
+  bookings: {
+    date: Date;
+    seatMode: string | null;
+    noShowAt: Date | null;
+    cancelledAt: Date | null;
+    addedByDosenAt: Date | null;
+  }[],
+  dayKey: string,
+  activityMode: string | null,
+  seatMode?: SeatMode,
+): number {
+  return bookings.filter(
+    (b) =>
+      b.date.toISOString().slice(0, 10) === dayKey &&
+      isLiveExtraSeat(b) &&
+      (seatMode === undefined ||
+        bookingSeatMode(activityMode, b.seatMode) === seatMode),
+  ).length;
+}
+
+// Effective quotas displayed for an occurrence: base quota plus live manually
+// added students (unlimited/null stays unlimited).
+export function effectiveQuotasWithExtra(
+  base: { luring: number | null; async: number | null },
+  extra: { luring: number; async: number },
+  activityMode: string | null,
+): { luring: number | null; async: number | null } {
+  return {
+    luring: base.luring !== null ? base.luring + extra.luring : null,
+    async: isHybrid(activityMode)
+      ? base.async !== null
+        ? base.async + extra.async
+        : null
+      : null,
+  };
 }
 
 // Open for booking: hybrid needs both quotas set, every other mode only the

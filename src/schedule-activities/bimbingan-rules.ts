@@ -24,69 +24,107 @@ export const TEMPORARY_BLOCK_DAYS = 7;
 export const PERMANENT_BLOCK_STREAK = 2;
 
 /**
- * The instant by which the riwayat must exist. `hours` is the booking's own
- * `fillDeadlineHours`: 24 under the current rule, 1 for a booking that was
- * made under the old one. Only the new rule has the late-added grace.
+ * Legacy bookings created before the flexible/24-hour rule carry
+ * `fillDeadlineHours = 1` and no custom reminder hours (`fillReminderHours == null`).
  */
-export function fillDeadline(
-  booking: { fillDeadlineHours: number; createdAt: Date },
-  sessionStart: Date,
-): Date {
-  const dueBySession =
-    sessionStart.getTime() - booking.fillDeadlineHours * HOUR_MS;
-  if (booking.fillDeadlineHours < FILL_DEADLINE_HOURS)
-    return new Date(dueBySession);
-  return new Date(
-    Math.max(dueBySession, booking.createdAt.getTime() + LATE_ADDED_GRACE_MS),
-  );
+export function isLegacyOneHourBooking(booking: {
+  fillDeadlineHours: number;
+  fillReminderHours?: number | null;
+}): boolean {
+  return booking.fillDeadlineHours === 1 && booking.fillReminderHours == null;
 }
 
 /**
- * Self-booking closes 24 hours before a session: after that, the riwayat could
- * no longer be filled in time. An async session has no meeting time to prepare
- * for, so it stays open until the session window ends (a booking made late
- * gets the usual 3 hours from the moment it was made to fill the riwayat).
+ * The instant by which the riwayat must exist. `hours` is the booking's own
+ * `fillDeadlineHours` (24 by default, or whatever the dosen configured; 1 for
+ * legacy rows from before the 24-hour rule). Non-legacy rows get the 3-hour
+ * late-added grace, capped at the session start so a short deadline never
+ * drifts past the meeting itself.
+ */
+export function fillDeadline(
+  booking: {
+    fillDeadlineHours?: number | null;
+    fillReminderHours?: number | null;
+    createdAt: Date;
+  },
+  sessionStart: Date,
+): Date {
+  const deadlineHours = booking.fillDeadlineHours ?? FILL_DEADLINE_HOURS;
+  const dueBySession = sessionStart.getTime() - deadlineHours * HOUR_MS;
+  if (
+    isLegacyOneHourBooking({ ...booking, fillDeadlineHours: deadlineHours })
+  ) {
+    return new Date(dueBySession);
+  }
+  const graceEnd = Math.min(
+    sessionStart.getTime(),
+    booking.createdAt.getTime() + LATE_ADDED_GRACE_MS,
+  );
+  return new Date(Math.max(dueBySession, graceEnd));
+}
+
+/**
+ * Self-booking closes `fillDeadlineHours` before a session: after that, the
+ * riwayat could no longer be filled in time. An async session has no meeting
+ * time to prepare for, so it stays open until the session window ends.
  */
 export function bookingClosesAt(
   sessionStart: Date,
   sessionEnd: Date,
   activityMode: string | null | undefined,
+  fillDeadlineHours: number = FILL_DEADLINE_HOURS,
 ): Date {
   if (activityMode === 'async') return sessionEnd;
-  return new Date(sessionStart.getTime() - FILL_DEADLINE_HOURS * HOUR_MS);
+  return new Date(sessionStart.getTime() - fillDeadlineHours * HOUR_MS);
 }
 
 export type FillReminderStage = 'first' | 'second';
 
 /**
  * Which reminder, if any, is due now for a booking whose riwayat is not filled.
- * `first` (48h) only goes to a student who already held the booking at that
- * point; `second` (27h) goes to everyone still unfilled until the deadline.
- * Neither fires once its own time has passed into the next stage, or after the
- * deadline, so a late sweep never sends a stale 48h nudge.
+ * - When `fillReminderHours` is set, a single reminder fires at `fillReminderHours`
+ *   before the session (as long as the deadline hasn't passed and the booking
+ *   wasn't just created within the last hour).
+ * - When `fillReminderHours` is null, automatic two-stage reminders fire at
+ *   `fillDeadlineHours + 24` (`first`, 48h for a 24h deadline) and
+ *   `fillDeadlineHours + 3` (`second`, 27h for a 24h deadline).
  */
 export function dueFillReminder(
   booking: {
     createdAt: Date;
-    fillDeadlineHours: number;
+    fillDeadlineHours?: number | null;
+    fillReminderHours?: number | null;
     fillReminder48SentAt: Date | null;
     fillReminder27SentAt: Date | null;
   },
   sessionStart: Date,
   now: Date,
 ): FillReminderStage | null {
-  // Bookings from before the 24-hour rule keep their one old reminder.
-  if (booking.fillDeadlineHours < FILL_DEADLINE_HOURS) return null;
+  const deadlineHours = booking.fillDeadlineHours ?? FILL_DEADLINE_HOURS;
+  if (isLegacyOneHourBooking({ ...booking, fillDeadlineHours: deadlineHours }))
+    return null;
   const at = (hours: number) => sessionStart.getTime() - hours * HOUR_MS;
   const t = now.getTime();
   const deadline = fillDeadline(booking, sessionStart).getTime();
   if (t >= deadline) return null;
-  if (t >= at(FILL_REMINDER_SECOND_HOURS)) {
+
+  if (booking.fillReminderHours != null) {
+    if (booking.fillReminder48SentAt) return null;
+    const triggerAt = at(booking.fillReminderHours);
+    if (t < triggerAt) return null;
+    const heldOrSettled =
+      booking.createdAt.getTime() <= triggerAt + HOUR_MS ||
+      t - booking.createdAt.getTime() >= HOUR_MS;
+    return heldOrSettled ? 'first' : null;
+  }
+
+  const firstHours = deadlineHours + 24;
+  const secondHours = deadlineHours + 3;
+  if (t >= at(secondHours)) {
     return booking.fillReminder27SentAt ? null : 'second';
   }
-  if (t >= at(FILL_REMINDER_FIRST_HOURS)) {
-    const heldThen =
-      booking.createdAt.getTime() <= at(FILL_REMINDER_FIRST_HOURS) + HOUR_MS;
+  if (t >= at(firstHours)) {
+    const heldThen = booking.createdAt.getTime() <= at(firstHours) + HOUR_MS;
     return booking.fillReminder48SentAt || !heldThen ? null : 'first';
   }
   return null;

@@ -594,8 +594,8 @@ export class ThesisStudentsController {
 
   @UseGuards(JwtAuthGuard)
   @Get('dashboard/bookings')
-  getAllBookings() {
-    return this.service.getAllBookings();
+  getAllBookings(@Query('from') from?: string, @Query('to') to?: string) {
+    return this.service.getAllBookings(from, to);
   }
 
   @UseGuards(JwtAuthGuard)

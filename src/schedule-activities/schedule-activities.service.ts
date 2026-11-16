@@ -24,10 +24,13 @@ import {
 import {
   bookingSeatMode,
   countActiveSeats,
+  countLiveExtraSeats,
   effectiveBookingMode,
   effectiveQuotas,
+  effectiveQuotasWithExtra,
   isActiveSeat,
   isHybrid,
+  isLiveExtraSeat,
   isSlotOpen,
   SEAT_MODES,
   seatTakenAt,
@@ -39,6 +42,7 @@ import {
   dueFillReminder,
   FILL_DEADLINE_HOURS,
   fillDeadline,
+  isLegacyOneHourBooking,
   SESSION_READY_HOURS,
 } from './bimbingan-rules';
 import { isCalendarDate, sessionInstant } from './session-time';
@@ -162,6 +166,8 @@ export type ScheduleOccurrence = {
   bookedCountLuring: number;
   bookedCountAsync: number;
   bimbinganMode: string | null;
+  fillDeadlineHours: number;
+  fillReminderHours: number | null;
 };
 
 export function dateAtUtcMidnight(value: string | Date) {
@@ -375,6 +381,7 @@ export class ScheduleActivitiesService {
       startTime: string;
       endTime: string;
       location: string | null;
+      fillDeadlineHours: number;
     }[] = [];
     for (const booking of candidates) {
       const activity = booking.scheduleActivity;
@@ -428,6 +435,7 @@ export class ScheduleActivitiesService {
         startTime,
         endTime: exception?.endTime ?? activity.endTime,
         location: exception?.location ?? activity.location,
+        fillDeadlineHours: booking.fillDeadlineHours,
       });
     }
 
@@ -474,6 +482,7 @@ export class ScheduleActivitiesService {
             startTime: item.startTime,
             endTime: item.endTime,
             location: item.location,
+            fillDeadlineHours: item.fillDeadlineHours,
           })
           .catch(() => {});
       }
@@ -496,11 +505,10 @@ export class ScheduleActivitiesService {
     }
   }
 
-  /** Emails a student who still has no riwayat for a booked session, 48 and
-   * 27 hours before it starts (the deadline is at 24). The second one is
-   * skipped once the riwayat is filled, so a student who filled it after the
-   * first is not nudged again. Bookings made before the 24-hour rule keep
-   * their single reminder 2 hours before the session. */
+  /** Emails a student who still has no riwayat for a booked session, either at
+   * the session's custom `fillReminderHours` or at the automatic stages
+   * (`fillDeadlineHours + 24` and `fillDeadlineHours + 3` hours before start).
+   * Bookings made before the 24-hour rule keep their single 2h reminder. */
   async sendFillRiwayatReminders(): Promise<number> {
     const now = new Date();
     const candidates = await this.prisma.scheduleBooking.findMany({
@@ -511,9 +519,17 @@ export class ScheduleActivitiesService {
         addedByDosenAt: null,
         extraFillUntil: null,
         OR: [
-          { fillDeadlineHours: { lt: 24 }, unfilledReminderSentAt: null },
           {
-            fillDeadlineHours: { gte: 24 },
+            fillDeadlineHours: 1,
+            fillReminderHours: null,
+            unfilledReminderSentAt: null,
+          },
+          {
+            fillReminderHours: { not: null },
+            fillReminder48SentAt: null,
+          },
+          {
+            fillReminderHours: null,
             OR: [
               { fillReminder48SentAt: null },
               { fillReminder27SentAt: null },
@@ -538,10 +554,17 @@ export class ScheduleActivitiesService {
 
       const startTime = effectiveStartTime(activity, exception);
       const sessionStart = occurrenceStartInstant(booking.date, startTime);
+      const legacy = isLegacyOneHourBooking(booking);
       let stage: 'first' | 'second' | null = null;
-      if (booking.fillDeadlineHours < FILL_DEADLINE_HOURS) {
+      if (legacy) {
         const reminderAt = sessionStart.getTime() - 2 * HOUR_MS;
-        if (now.getTime() >= reminderAt && now < sessionStart) stage = 'second';
+        if (
+          !booking.unfilledReminderSentAt &&
+          now.getTime() >= reminderAt &&
+          now < sessionStart
+        ) {
+          stage = 'second';
+        }
       } else {
         stage = dueFillReminder(booking, sessionStart, now);
       }
@@ -575,12 +598,14 @@ export class ScheduleActivitiesService {
         ),
         stage,
         deadline: fillDeadline(booking, sessionStart),
+        fillDeadlineHours: booking.fillDeadlineHours,
       });
       await this.prisma.scheduleBooking.update({
         where: { id: booking.id },
-        data:
-          booking.fillDeadlineHours < FILL_DEADLINE_HOURS
-            ? { unfilledReminderSentAt: now }
+        data: legacy
+          ? { unfilledReminderSentAt: now }
+          : booking.fillReminderHours != null
+            ? { fillReminder48SentAt: now, fillReminder27SentAt: now }
             : stage === 'first'
               ? { fillReminder48SentAt: now }
               : // The second one also closes the first: it must never follow it.
@@ -724,10 +749,24 @@ export class ScheduleActivitiesService {
   }
 
   async addException(activityId: string, dto: CreateScheduleExceptionDto) {
-    await this.findOneAny(activityId);
+    const activity = await this.findOneAny(activityId);
     const day = dateAtUtcMidnight(dto.date);
     // An explicit null means "no override", same as leaving it out.
     const asyncQuota = dto.asyncQuota ?? undefined;
+    const fillDeadlineHours = dto.fillDeadlineHours ?? undefined;
+    const fillReminderHours = dto.fillReminderHours ?? undefined;
+    const resultingCategory = dto.category ?? activity.category;
+    const resultingDeadline =
+      fillDeadlineHours ?? activity.fillDeadlineHours ?? FILL_DEADLINE_HOURS;
+    const resultingReminder =
+      fillReminderHours !== undefined
+        ? fillReminderHours
+        : (activity.fillReminderHours ?? null);
+    this.validateReminderAndDeadline(
+      resultingCategory,
+      resultingDeadline,
+      resultingReminder,
+    );
     // Presence of any override field means "change this date only"; with
     // none given it's a plain cancellation of that single occurrence.
     const hasOverride = [
@@ -739,6 +778,8 @@ export class ScheduleActivitiesService {
       dto.location,
       dto.quota,
       asyncQuota,
+      fillDeadlineHours,
+      fillReminderHours,
     ].some((value) => value !== undefined);
     const overrideFields = {
       title: dto.title,
@@ -749,6 +790,8 @@ export class ScheduleActivitiesService {
       location: dto.location,
       quota: dto.quota,
       asyncQuota,
+      fillDeadlineHours,
+      fillReminderHours,
     };
 
     const exception = await this.prisma.scheduleException.upsert({
@@ -771,6 +814,8 @@ export class ScheduleActivitiesService {
         location: overrideFields.location ?? null,
         quota: overrideFields.quota ?? null,
         asyncQuota: overrideFields.asyncQuota ?? null,
+        fillDeadlineHours: overrideFields.fillDeadlineHours ?? null,
+        fillReminderHours: overrideFields.fillReminderHours ?? null,
       },
     });
     void this.announceUpcomingAvailability();
@@ -871,6 +916,15 @@ export class ScheduleActivitiesService {
       }
     }
 
+    const effectiveFillDeadlineHours =
+      exception?.fillDeadlineHours ??
+      activity.fillDeadlineHours ??
+      FILL_DEADLINE_HOURS;
+    const effectiveFillReminderHours =
+      exception?.fillReminderHours !== undefined
+        ? exception.fillReminderHours
+        : (activity.fillReminderHours ?? null);
+
     const booking = await this.prisma.scheduleBooking
       .create({
         data: {
@@ -879,6 +933,8 @@ export class ScheduleActivitiesService {
           thesisStudentId: dto.thesisStudentId,
           originInviteId: options?.originInviteId,
           seatMode,
+          fillDeadlineHours: effectiveFillDeadlineHours,
+          fillReminderHours: effectiveFillReminderHours,
         },
         include: { thesisStudent: true },
       })
@@ -1609,6 +1665,8 @@ export class ScheduleActivitiesService {
               bookedStudentIds: live.map((booking) => booking.thesisStudentId),
               manual: activity.isManual,
               note: activity.manualNote,
+              fillDeadlineHours: occurrence.fillDeadlineHours,
+              fillReminderHours: occurrence.fillReminderHours,
             };
           }),
       )
@@ -1646,21 +1704,32 @@ export class ScheduleActivitiesService {
       bimbinganMode: string | null;
       startTime: string;
       endTime: string;
+      fillDeadlineHours?: number | null;
     },
     exception:
-      { startTime?: string | null; endTime?: string | null } | undefined,
+      | {
+          startTime?: string | null;
+          endTime?: string | null;
+          fillDeadlineHours?: number | null;
+        }
+      | undefined,
     day: Date,
   ) {
     const startTime = exception?.startTime ?? activity.startTime;
     const endTime = exception?.endTime ?? activity.endTime;
+    const deadlineHours =
+      exception?.fillDeadlineHours ??
+      activity.fillDeadlineHours ??
+      FILL_DEADLINE_HOURS;
     const closesAt = bookingClosesAt(
       occurrenceStartInstant(day, startTime),
       occurrenceStartInstant(day, endTime),
       activity.bimbinganMode,
+      deadlineHours,
     );
     if (Date.now() >= closesAt.getTime()) {
       throw new BadRequestException(
-        'Pendaftaran jadwal ini sudah ditutup karena Riwayat Bimbingan wajib diisi paling lambat 24 jam sebelum jadwal dimulai. Pilih jadwal lain.',
+        `Pendaftaran jadwal ini sudah ditutup karena Riwayat Bimbingan wajib diisi paling lambat ${deadlineHours} jam sebelum jadwal dimulai. Pilih jadwal lain.`,
       );
     }
   }
@@ -2144,7 +2213,34 @@ export class ScheduleActivitiesService {
         );
 
         const mode = bookingSeatMode(activity.bimbinganMode, booking.seatMode);
-        const quotas = effectiveQuotas(activity, exception);
+        const baseQuotas = effectiveQuotas(activity, exception);
+        const hybrid = isHybrid(activity.bimbinganMode);
+        const sameSlot = slotBookings.filter(
+          (other) =>
+            other.scheduleActivityId === activity.id &&
+            dateKey(other.date) === bookingDateKey,
+        );
+        const extraLuring = hybrid
+          ? sameSlot.filter(
+              (other) =>
+                isLiveExtraSeat(other) &&
+                bookingSeatMode(activity.bimbinganMode, other.seatMode) ===
+                  'sync_luring',
+            ).length
+          : sameSlot.filter((other) => isLiveExtraSeat(other)).length;
+        const extraAsync = hybrid
+          ? sameSlot.filter(
+              (other) =>
+                isLiveExtraSeat(other) &&
+                bookingSeatMode(activity.bimbinganMode, other.seatMode) ===
+                  'async',
+            ).length
+          : 0;
+        const quotas = effectiveQuotasWithExtra(
+          baseQuotas,
+          { luring: extraLuring, async: extraAsync },
+          activity.bimbinganMode,
+        );
 
         // Registration order: position among the active seats of the same
         // mode (hybrid) or the same slot (everything else), earliest first
@@ -2251,6 +2347,8 @@ export class ScheduleActivitiesService {
           order,
           quota: mode === 'async' ? quotas.async : quotas.luring,
           asyncQuota: mode === null ? null : quotas.async,
+          fillDeadlineHours: booking.fillDeadlineHours,
+          fillReminderHours: booking.fillReminderHours,
           switchableUntil,
           teammates,
           invitedByName,
@@ -2479,6 +2577,14 @@ export class ScheduleActivitiesService {
 
   async create(dto: CreateScheduleActivityDto) {
     this.validateTimes(dto.startTime, dto.endTime);
+    const fillDeadlineHours = dto.fillDeadlineHours ?? FILL_DEADLINE_HOURS;
+    const fillReminderHours =
+      dto.category === 'Bimbingan' ? (dto.fillReminderHours ?? null) : null;
+    this.validateReminderAndDeadline(
+      dto.category,
+      fillDeadlineHours,
+      fillReminderHours,
+    );
     const activity = await this.prisma.scheduleActivity.create({
       data: {
         ...dto,
@@ -2486,6 +2592,8 @@ export class ScheduleActivitiesService {
         asyncQuota: isHybrid(dto.bimbinganMode)
           ? (dto.asyncQuota ?? null)
           : null,
+        fillDeadlineHours,
+        fillReminderHours,
         title: dto.title.trim(),
         className: dto.className?.trim() || null,
         location: dto.location?.trim() || null,
@@ -2519,12 +2627,36 @@ export class ScheduleActivitiesService {
         ? dto.bimbinganMode
         : current.bimbinganMode;
     const asyncQuota = isHybrid(resultingMode) ? dto.asyncQuota : null;
+    const resultingCategory = dto.category ?? current.category;
+    const resultingDeadline =
+      dto.fillDeadlineHours ?? current.fillDeadlineHours ?? FILL_DEADLINE_HOURS;
+    const resultingReminder =
+      resultingCategory === 'Bimbingan'
+        ? dto.fillReminderHours !== undefined
+          ? dto.fillReminderHours
+          : (current.fillReminderHours ?? null)
+        : null;
+    this.validateReminderAndDeadline(
+      resultingCategory,
+      resultingDeadline,
+      resultingReminder,
+    );
 
     const activity = await this.prisma.scheduleActivity.update({
       where: { id },
       data: {
         ...dto,
         asyncQuota,
+        fillDeadlineHours:
+          dto.fillDeadlineHours !== undefined
+            ? dto.fillDeadlineHours
+            : undefined,
+        fillReminderHours:
+          resultingCategory !== 'Bimbingan'
+            ? null
+            : dto.fillReminderHours !== undefined
+              ? dto.fillReminderHours
+              : undefined,
         title: dto.title?.trim(),
         className:
           dto.className === undefined
@@ -2547,6 +2679,19 @@ export class ScheduleActivitiesService {
   private validateTimes(startTime: string, endTime: string) {
     if (startTime >= endTime) {
       throw new BadRequestException('End time must be after start time');
+    }
+  }
+
+  private validateReminderAndDeadline(
+    category: string,
+    fillDeadlineHours: number,
+    fillReminderHours: number | null | undefined,
+  ) {
+    if (category !== 'Bimbingan' || fillReminderHours == null) return;
+    if (fillReminderHours <= fillDeadlineHours) {
+      throw new BadRequestException(
+        'Waktu reminder harus lebih besar dari batas pengumpulan laporan (dalam jam sebelum bimbingan).',
+      );
     }
   }
 
@@ -2616,6 +2761,7 @@ export class ScheduleActivitiesService {
           location: item.location,
           quota: item.quota!,
           asyncQuota: item.asyncQuota,
+          fillDeadlineHours: item.fillDeadlineHours,
         })),
       });
     } catch (error) {
@@ -2657,8 +2803,52 @@ export function expandOccurrences(
     const exception = exceptionsByDate.get(occurrenceDate);
     if (exception?.cancelled) continue;
 
-    const quotas = effectiveQuotas(activity, exception);
+    const baseQuotas = effectiveQuotas(activity, exception);
     const hybrid = isHybrid(activity.bimbinganMode);
+    const bookings = activity.bookings ?? [];
+    const extraLuring = hybrid
+      ? countLiveExtraSeats(
+          bookings,
+          occurrenceDate,
+          activity.bimbinganMode,
+          'sync_luring',
+        )
+      : countLiveExtraSeats(bookings, occurrenceDate, activity.bimbinganMode);
+    const extraAsync = hybrid
+      ? countLiveExtraSeats(
+          bookings,
+          occurrenceDate,
+          activity.bimbinganMode,
+          'async',
+        )
+      : 0;
+    const quotas = effectiveQuotasWithExtra(
+      baseQuotas,
+      { luring: extraLuring, async: extraAsync },
+      activity.bimbinganMode,
+    );
+    const regularTotal = countActiveSeats(
+      bookings,
+      occurrenceDate,
+      activity.bimbinganMode,
+    );
+    const regularLuring = hybrid
+      ? countActiveSeats(
+          bookings,
+          occurrenceDate,
+          activity.bimbinganMode,
+          'sync_luring',
+        )
+      : 0;
+    const regularAsync = hybrid
+      ? countActiveSeats(
+          bookings,
+          occurrenceDate,
+          activity.bimbinganMode,
+          'async',
+        )
+      : 0;
+
     events.push({
       id: `${activity.id}-${occurrenceDate}`,
       activityId: activity.id,
@@ -2670,29 +2860,19 @@ export function expandOccurrences(
       end: `${occurrenceDate}T${exception?.endTime ?? activity.endTime}:00+07:00`,
       allDay: false,
       quota: quotas.luring,
-      asyncQuota: hybrid ? (quotas.async ?? null) : null,
-      bookedCount: countActiveSeats(
-        activity.bookings,
-        occurrenceDate,
-        activity.bimbinganMode,
-      ),
-      bookedCountLuring: hybrid
-        ? countActiveSeats(
-            activity.bookings,
-            occurrenceDate,
-            activity.bimbinganMode,
-            'sync_luring',
-          )
-        : 0,
-      bookedCountAsync: hybrid
-        ? countActiveSeats(
-            activity.bookings,
-            occurrenceDate,
-            activity.bimbinganMode,
-            'async',
-          )
-        : 0,
+      asyncQuota: quotas.async,
+      bookedCount: regularTotal + extraLuring + extraAsync,
+      bookedCountLuring: hybrid ? regularLuring + extraLuring : 0,
+      bookedCountAsync: hybrid ? regularAsync + extraAsync : 0,
       bimbinganMode: activity.bimbinganMode,
+      fillDeadlineHours:
+        exception?.fillDeadlineHours ??
+        activity.fillDeadlineHours ??
+        FILL_DEADLINE_HOURS,
+      fillReminderHours:
+        exception?.fillReminderHours !== undefined
+          ? exception.fillReminderHours
+          : (activity.fillReminderHours ?? null),
     });
   }
 

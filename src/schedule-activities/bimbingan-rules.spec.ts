@@ -51,6 +51,20 @@ describe('fill deadline', () => {
   it('keeps an async session open until it ends', () => {
     expect(bookingClosesAt(start, end, 'async')).toEqual(end);
   });
+
+  it('supports flexible fillDeadlineHours for deadline and booking close', () => {
+    expect(fillDeadline(booking({ fillDeadlineHours: 12 }), start)).toEqual(
+      at(12),
+    );
+    expect(bookingClosesAt(start, end, 'sync_luring', 12)).toEqual(at(12));
+    // Short deadline: 3h grace is capped at sessionStart so it never drifts past start.
+    expect(
+      fillDeadline(
+        booking({ fillDeadlineHours: 2, createdAt: at(1.5) }),
+        start,
+      ),
+    ).toEqual(start);
+  });
 });
 
 describe('fill reminders', () => {
@@ -104,6 +118,32 @@ describe('fill reminders', () => {
     expect(
       dueFillReminder(booking({ fillDeadlineHours: 1 }), start, at(30)),
     ).toBeNull();
+  });
+
+  it('fires once at custom fillReminderHours when configured', () => {
+    const custom = (over: object = {}) =>
+      booking({ fillDeadlineHours: 12, fillReminderHours: 36, ...over });
+    expect(dueFillReminder(custom(), start, at(37))).toBeNull();
+    expect(dueFillReminder(custom(), start, at(36))).toBe('first');
+    expect(
+      dueFillReminder(custom({ fillReminder48SentAt: at(35) }), start, at(20)),
+    ).toBeNull();
+    expect(dueFillReminder(custom(), start, at(12))).toBeNull();
+    // Booked after H-36 (at H-20): doesn't fire immediately, fires once >1h passes.
+    expect(
+      dueFillReminder(custom({ createdAt: at(20) }), start, at(19.5)),
+    ).toBeNull();
+    expect(dueFillReminder(custom({ createdAt: at(20) }), start, at(18))).toBe(
+      'first',
+    );
+  });
+
+  it('scales automatic reminders relative to a flexible fillDeadlineHours when fillReminderHours is null', () => {
+    const flex = booking({ fillDeadlineHours: 12, fillReminderHours: null });
+    expect(dueFillReminder(flex, start, at(37))).toBeNull();
+    expect(dueFillReminder(flex, start, at(36))).toBe('first'); // 12 + 24
+    expect(dueFillReminder(flex, start, at(15))).toBe('second'); // 12 + 3
+    expect(dueFillReminder(flex, start, at(12))).toBeNull();
   });
 });
 

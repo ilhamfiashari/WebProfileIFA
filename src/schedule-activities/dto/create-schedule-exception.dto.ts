@@ -4,6 +4,7 @@ import {
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -50,4 +51,16 @@ export class CreateScheduleExceptionDto {
   @IsInt()
   @Min(0)
   asyncQuota?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(168)
+  fillDeadlineHours?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(336)
+  fillReminderHours?: number | null;
 }

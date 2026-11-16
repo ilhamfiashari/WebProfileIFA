@@ -300,11 +300,13 @@ export const studentEmailCopy = {
       bimbinganMode: string | null;
       /** `first` goes out 48 hours before the session, `second` 27 hours before. */
       stage: 'first' | 'second';
-      /** When the riwayat is due: 24 hours before the session starts. */
+      /** When the riwayat is due (hours before the session starts). */
       deadline: Date;
+      fillDeadlineHours?: number;
       url: Url;
     },
   ): EmailSpec {
+    const deadlineHours = p.fillDeadlineHours ?? 24;
     const day = formatDayLabel(p.date, locale);
     const due = `${formatDateTimeWib(p.deadline, locale)} WIB`;
     const details = bimbinganModeDetails(locale, p.bimbinganMode, p.location);
@@ -322,7 +324,7 @@ export const studentEmailCopy = {
           greeting: `Hello ${escapeMarkdown(p.name)},`,
           paragraphs: [
             `You booked a supervision session on **${day}** at **${p.start}-${p.end}**, but you haven't filled in the Supervision History for this date yet.`,
-            `It must be filled in **at least 24 hours before the session starts**, which is **${due}**. After that this session is cancelled automatically and your supervision booking is blocked for a while. If it happens twice in a row, the block stays until your supervisor lifts it.`,
+            `It must be filled in **at least ${deadlineHours} hours before the session starts**, which is **${due}**. After that this session is cancelled automatically and your supervision booking is blocked for a while. If it happens twice in a row, the block stays until your supervisor lifts it.`,
           ],
           details,
           closing: asyncNote,
@@ -343,7 +345,7 @@ export const studentEmailCopy = {
           greeting: `Halo ${escapeMarkdown(p.name)},`,
           paragraphs: [
             `Kamu sudah memilih jadwal bimbingan tanggal **${day}** pukul **${p.start}-${p.end}**, tapi belum mengisi Riwayat Bimbingan untuk tanggal ini.`,
-            `Riwayat wajib diisi **paling lambat 24 jam sebelum jadwal dimulai**, yaitu **${due}**. Lewat dari itu, jadwal otomatis dibatalkan dan pendaftaran bimbinganmu diblokir sementara. Kalau terjadi dua kali berturut-turut, blokirnya permanen sampai dosen pembimbing membukanya.`,
+            `Riwayat wajib diisi **paling lambat ${deadlineHours} jam sebelum jadwal dimulai**, yaitu **${due}**. Lewat dari itu, jadwal otomatis dibatalkan dan pendaftaran bimbinganmu diblokir sementara. Kalau terjadi dua kali berturut-turut, blokirnya permanen sampai dosen pembimbing membukanya.`,
           ],
           details,
           closing: asyncNote,
@@ -435,9 +437,11 @@ export const studentEmailCopy = {
       kind: 'temporary' | 'permanent';
       /** Temporary block only: when it ends. */
       until: Date | null;
+      fillDeadlineHours?: number;
       url: Url;
     },
   ): EmailSpec {
+    const deadlineHours = p.fillDeadlineHours ?? 24;
     const day = formatDayLabel(p.date, locale);
     const temporary = p.kind === 'temporary';
     const until = p.until ? `${formatDateTimeWib(p.until, locale)} WIB` : '';
@@ -452,11 +456,11 @@ export const studentEmailCopy = {
           greeting: `Hello ${escapeMarkdown(p.name)},`,
           paragraphs: temporary
             ? [
-                `Your supervision session on **${day}** was cancelled automatically because the Supervision History was not filled in 24 hours before it started. For that reason you **cannot book new supervision sessions** until **${until}**.`,
+                `Your supervision session on **${day}** was cancelled automatically because the Supervision History was not filled in ${deadlineHours} hours before it started. For that reason you **cannot book new supervision sessions** until **${until}**.`,
                 'Sessions you already booked stay as they are. If your next session is also cancelled automatically, the block becomes **permanent** until your supervisor lifts it.',
               ]
             : [
-                `Two of your supervision sessions in a row were cancelled automatically because the Supervision History was not filled in 24 hours before they started (the latest was **${day}**).`,
+                `Two of your supervision sessions in a row were cancelled automatically because the Supervision History was not filled in ${deadlineHours} hours before they started (the latest was **${day}**).`,
                 'You **cannot book new supervision sessions** until your supervisor lifts the block. Please contact your supervisor to talk about it.',
               ],
           cta: p.url ? { label: 'View Schedule', url: p.url } : undefined,
@@ -472,11 +476,11 @@ export const studentEmailCopy = {
           greeting: `Halo ${escapeMarkdown(p.name)},`,
           paragraphs: temporary
             ? [
-                `Jadwal bimbingan tanggal **${day}** dibatalkan otomatis karena Riwayat Bimbingan belum diisi 24 jam sebelum jadwal dimulai. Karena itu kamu **tidak bisa mendaftar jadwal bimbingan baru** sampai **${until}**.`,
+                `Jadwal bimbingan tanggal **${day}** dibatalkan otomatis karena Riwayat Bimbingan belum diisi ${deadlineHours} jam sebelum jadwal dimulai. Karena itu kamu **tidak bisa mendaftar jadwal bimbingan baru** sampai **${until}**.`,
                 'Jadwal yang sudah kamu pilih sebelumnya tetap berlaku. Kalau jadwal berikutnya juga dibatalkan otomatis, blokirnya menjadi **permanen** sampai dosen pembimbing membukanya.',
               ]
             : [
-                `Dua jadwal bimbingan kamu berturut-turut dibatalkan otomatis karena Riwayat Bimbingan tidak diisi 24 jam sebelum jadwal dimulai (yang terakhir tanggal **${day}**).`,
+                `Dua jadwal bimbingan kamu berturut-turut dibatalkan otomatis karena Riwayat Bimbingan tidak diisi ${deadlineHours} jam sebelum jadwal dimulai (yang terakhir tanggal **${day}**).`,
                 'Kamu **tidak bisa mendaftar jadwal bimbingan baru** sampai dosen pembimbing membuka blokir. Silakan hubungi dosen pembimbing untuk membahasnya.',
               ],
           cta: p.url ? { label: 'Lihat Jadwal', url: p.url } : undefined,
@@ -526,9 +530,11 @@ export const studentEmailCopy = {
       start: string;
       end: string;
       location: string | null;
+      fillDeadlineHours?: number;
       url: Url;
     },
   ): EmailSpec {
+    const deadlineHours = p.fillDeadlineHours ?? 24;
     const day = formatDayLabel(p.date, locale);
     return locale === 'en'
       ? {
@@ -536,7 +542,7 @@ export const studentEmailCopy = {
           heading: 'Supervision slot cancelled automatically',
           greeting: `Hello ${escapeMarkdown(p.name)},`,
           paragraphs: [
-            "You didn't submit your Supervision History by the deadline (24 hours before the session starts), so you are **no longer registered** for this slot:",
+            `You didn't submit your Supervision History by the deadline (${deadlineHours} hours before the session starts), so you are **no longer registered** for this slot:`,
           ],
           details: [
             ['Date', day],
@@ -558,7 +564,7 @@ export const studentEmailCopy = {
           heading: 'Jadwal bimbingan dibatalkan otomatis',
           greeting: `Halo ${escapeMarkdown(p.name)},`,
           paragraphs: [
-            'Kamu tidak submit Riwayat Bimbingan sampai batas waktu yang ditentukan (24 jam sebelum jadwal dimulai), jadi kamu **tidak terdaftar lagi** untuk bimbingan di jadwal berikut:',
+            `Kamu tidak submit Riwayat Bimbingan sampai batas waktu yang ditentukan (${deadlineHours} jam sebelum jadwal dimulai), jadi kamu **tidak terdaftar lagi** untuk bimbingan di jadwal berikut:`,
           ],
           details: [
             ['Hari/Tanggal', day],
@@ -591,10 +597,13 @@ export const studentEmailCopy = {
         quota: number;
         // Set only for a hybrid session, which has a separate Async quota.
         asyncQuota: number | null;
+        fillDeadlineHours?: number;
       }[];
       url: Url;
     },
   ): EmailSpec {
+    const deadlineOf = (item: (typeof p.activities)[number]) =>
+      item.fillDeadlineHours ?? 24;
     const quotaText = (item: (typeof p.activities)[number]) => {
       if (item.asyncQuota === null) {
         return locale === 'en' ? `quota ${item.quota}` : `kuota ${item.quota}`;
@@ -603,12 +612,19 @@ export const studentEmailCopy = {
         ? `quota ${item.quota} in person · ${item.asyncQuota} async`
         : `kuota Luring ${item.quota} · Async ${item.asyncQuota}`;
     };
+    const deadlineText = (item: (typeof p.activities)[number]) => {
+      const hours = deadlineOf(item);
+      return locale === 'en'
+        ? `report due H-${hours}h before`
+        : `laporan wajib dikumpulkan H-${hours} jam`;
+    };
     const line = (item: (typeof p.activities)[number]) =>
       [
         formatDayLabel(item.date, locale),
         `${item.startTime}-${item.endTime}`,
         item.location,
         quotaText(item),
+        deadlineText(item),
       ]
         .filter(Boolean)
         .join(' · ');
@@ -616,13 +632,18 @@ export const studentEmailCopy = {
       item.title,
       line(item),
     ]);
+    const uniqueDeadlines = [...new Set(p.activities.map(deadlineOf))];
+    const sharedDeadline =
+      uniqueDeadlines.length === 1 ? uniqueDeadlines[0] : null;
     return locale === 'en'
       ? {
           subject: 'New supervision slots are available',
           heading: 'New supervision slots available',
           greeting: 'Hello,',
           paragraphs: [
-            'Your supervisor has added supervision slots with limited quota that you can book in the next 7 days:',
+            sharedDeadline !== null
+              ? `Your supervisor has added supervision slots with limited quota that you can book in the next 7 days. Supervision History/report must be submitted at least **H-${sharedDeadline} hours** before the session:`
+              : 'Your supervisor has added supervision slots with limited quota that you can book in the next 7 days. Please submit your Supervision History/report by the H-hour deadline shown on each slot:',
           ],
           details,
           cta: p.url
@@ -635,7 +656,9 @@ export const studentEmailCopy = {
           heading: 'Jadwal bimbingan terbaru tersedia',
           greeting: 'Halo,',
           paragraphs: [
-            'Dosen pembimbing telah menambahkan jadwal bimbingan berkuota yang dapat didaftarkan dalam 7 hari ke depan:',
+            sharedDeadline !== null
+              ? `Dosen pembimbing telah menambahkan jadwal bimbingan berkuota yang dapat didaftarkan dalam 7 hari ke depan. Laporan/Riwayat Bimbingan wajib dikumpulkan paling lambat **H-${sharedDeadline} jam** sebelum jadwal dimulai:`
+              : 'Dosen pembimbing telah menambahkan jadwal bimbingan berkuota yang dapat didaftarkan dalam 7 hari ke depan. Laporan/Riwayat Bimbingan wajib dikumpulkan sesuai batas waktu H-jam pada masing-masing jadwal:',
           ],
           details,
           cta: p.url

@@ -236,7 +236,8 @@ describe('adding a student to a session that has already ended', () => {
     expect(session).toMatchObject({
       bimbinganMode: 'hybrid',
       ended: true,
-      bookedCountAsync: 0, // an extra seat takes no quota
+      asyncQuota: 2, // 1 base + 1 live extra async seat
+      bookedCountAsync: 1,
       extraCount: 1,
       bookedStudentIds: [budi.id],
     });

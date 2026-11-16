@@ -1,10 +1,13 @@
 import {
   bookingSeatMode,
   countActiveSeats,
+  countLiveExtraSeats,
   effectiveBookingMode,
   effectiveQuotas,
+  effectiveQuotasWithExtra,
   isActiveSeat,
   isHybrid,
+  isLiveExtraSeat,
   isSlotOpen,
   seatTakenAt,
 } from './hybrid';
@@ -166,6 +169,62 @@ describe('hybrid rules', () => {
       expect(isSlotOpen('sync_luring', { luring: null, async: null })).toBe(
         false,
       );
+    });
+  });
+
+  describe('live extra seats & effectiveQuotasWithExtra', () => {
+    const bookings = [
+      seat({ seatMode: null }),
+      seat({ seatMode: null, addedByDosenAt: new Date() }),
+      seat({ seatMode: null, addedByDosenAt: new Date() }),
+      seat({
+        seatMode: null,
+        addedByDosenAt: new Date(),
+        cancelledAt: new Date(),
+      }),
+      seat({ seatMode: 'async', addedByDosenAt: new Date() }),
+    ];
+
+    it('identifies and counts only non-cancelled live extra seats', () => {
+      expect(isLiveExtraSeat(seat({ addedByDosenAt: new Date() }))).toBe(true);
+      expect(
+        isLiveExtraSeat(
+          seat({ addedByDosenAt: new Date(), noShowAt: new Date() }),
+        ),
+      ).toBe(false);
+      expect(countLiveExtraSeats(bookings, '2026-11-10', 'sync_luring')).toBe(
+        3,
+      );
+      expect(
+        countLiveExtraSeats(bookings, '2026-11-10', 'hybrid', 'sync_luring'),
+      ).toBe(2);
+      expect(
+        countLiveExtraSeats(bookings, '2026-11-10', 'hybrid', 'async'),
+      ).toBe(1);
+    });
+
+    it('expands numeric quotas by live extra count while keeping null unlimited', () => {
+      expect(
+        effectiveQuotasWithExtra(
+          { luring: 4, async: null },
+          { luring: 2, async: 0 },
+          'sync_luring',
+        ),
+      ).toEqual({ luring: 6, async: null });
+      expect(
+        effectiveQuotasWithExtra(
+          { luring: null, async: null },
+          { luring: 2, async: 0 },
+          'sync_luring',
+        ),
+      ).toEqual({ luring: null, async: null });
+      expect(
+        effectiveQuotasWithExtra(
+          { luring: 4, async: 3 },
+          { luring: 2, async: 1 },
+          'hybrid',
+        ),
+      ).toEqual({ luring: 6, async: 4 });
     });
   });
 });
