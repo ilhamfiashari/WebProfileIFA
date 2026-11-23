@@ -13,6 +13,9 @@ const staticAssetCsp = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: "standalone",
+  outputFileTracingIncludes: {
+    "/api/lab-sim/[id]": ["./src/data/simulations/*.html"],
+  },
   poweredByHeader: false,
   images: {
     // Safe here: only ever serves our own trusted files under /public, never
