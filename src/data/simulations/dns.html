@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Simulasi DNS — Iterative dan Recursive Jelas Berbeda</title>
+<style>
+:root{--ink:#17243b;--muted:#617189;--line:#d9e3ef;--blue:#2563eb;--green:#16864a;--orange:#c77c13;--red:#d64545;--purple:#8252d8;--bg:#f3f6fb;--paper:#fff;--shadow:0 12px 36px rgba(25,45,85,.055)}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #89b6ff;outline-offset:2px}
+.shell{max-width:1380px;padding:26px 26px 48px;margin:auto}.hero{position:relative;overflow:hidden;background:linear-gradient(115deg,#101c36,#182f58 65%,#24426f);border-radius:22px;padding:26px 32px;color:white;box-shadow:0 15px 40px #1c31502b}.hero:after{content:"";position:absolute;right:-95px;top:-175px;width:420px;height:420px;border:1px solid #ffffff25;border-radius:50%;box-shadow:0 0 0 60px #ffffff09,0 0 0 122px #ffffff06;pointer-events:none}.eyebrow{font-size:11px;letter-spacing:.16em;color:#9ec3ff;font-weight:850;text-transform:uppercase}.hero h1{font-size:clamp(26px,3.3vw,42px);margin:7px 0 8px;line-height:1.18;letter-spacing:-1.4px}.hero p{margin:0;color:#d0def4;max-width:950px;font-size:15px}.hero-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:17px}.hero-tag{font-size:12px;color:#d8e7ff;border:1px solid #668ac260;border-radius:999px;padding:4px 11px;background:#ffffff0b}
+.tabs{display:flex;gap:9px;overflow-x:auto;padding:18px 0 17px;scrollbar-width:thin}.tab{flex:1;white-space:nowrap;border:1px solid var(--line);border-radius:12px;padding:13px 12px;background:#fff;color:#546782;font-size:13px;font-weight:750;min-width:max-content;transition:.2s}.tab:hover{background:#f2f7ff}.tab[aria-selected="true"]{background:#e8f1ff;border-color:#7fafe9;color:#174eab;box-shadow:inset 0 -3px #2467de}.tab .tabno{opacity:.7;margin-right:5px}.tab[data-tab="iterative"][aria-selected="true"]{background:#ecf7ef;border-color:#72c292;color:#126d42;box-shadow:inset 0 -3px #16864a}.tab[data-tab="recursive"][aria-selected="true"]{background:#f2eefe;border-color:#b6a0e8;color:#6438ab;box-shadow:inset 0 -3px #8752ce}
+.intro{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 15px}.intro h2{font-size:20px;letter-spacing:-.4px;margin:0 0 2px}.intro p{font-size:13px;color:var(--muted);margin:0;max-width:850px}.badge{font-size:12px;white-space:nowrap;background:#ebf2ff;color:#205aba;border:1px solid #ccdcf6;border-radius:99px;font-weight:750;padding:7px 12px}.configuration{background:#fff;border:1px solid var(--line);border-radius:14px;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;gap:14px;margin-bottom:13px;flex-wrap:wrap}.configleft{display:flex;gap:11px;align-items:center;flex-wrap:wrap}.mini-label{font-size:12px;font-weight:750;color:#486079}.select{border:1px solid #cad7e7;background:#f8fbff;border-radius:10px;padding:8px 12px;color:#183357;font-weight:700;font-size:12.5px;min-width:235px;max-width:100%}.note-short{font-size:12px;color:#667991}.grid-main{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(325px,1fr);gap:14px;align-items:stretch}.paper{background:white;border:1px solid var(--line);border-radius:17px;box-shadow:var(--shadow);min-width:0}.stage-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:17px 18px 2px;flex-wrap:wrap}.stage-head strong{font-size:14px}.stage-head small{font-size:12px;color:#7c8da3}.legend{display:flex;gap:12px;flex-wrap:wrap;padding:4px 18px 2px}.legend-item{display:flex;align-items:center;gap:6px;font-size:10.5px;color:#677890;font-weight:650}.legend-line{width:19px;height:4px;border-radius:3px;background:var(--blue)}.diagram-scroll{overflow-x:auto;overflow-y:hidden;padding:0 12px 8px}.canvas{display:block;width:100%;min-width:620px;height:auto;max-height:480px}.diagram-hint{display:none;text-align:center;font-size:11px;color:#8091a6;padding:2px 4px 11px}.step-panel{display:flex;flex-direction:column;padding:18px;gap:12px;min-height:420px}.step-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.step-count{background:#ebf2ff;color:#245cb5;font-size:11px;border-radius:20px;padding:5px 10px;font-weight:850}.step-type{font-size:11px;color:#50647e;font-weight:800;text-transform:uppercase;letter-spacing:.05em}.step-title{font-size:20px;line-height:1.3;letter-spacing:-.4px;margin:0}.step-desc{color:#4d5e77;font-size:14px;margin:0}.wire-label{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:#617188;font-weight:800}.code-card{background:#14243b;border:1px solid #304664;color:#e0f0ff;border-radius:11px;min-height:115px;padding:13px;display:flex;flex-direction:column;gap:9px}.code-header{display:flex;justify-content:space-between;align-items:center;gap:7px;color:#a7c4e4;font-size:11px;font-weight:760}.code-header span:nth-child(2){color:#8ce0b7}.code-card pre{font-size:12px;line-height:1.68;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}.step-why{margin-top:auto;background:#f4f7fb;border:1px solid #e4eaf3;border-radius:10px;padding:12px 13px;font-size:12.5px;color:#506079}.step-why strong{color:#1b3658}
+.controlbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #e5ebf4;padding:14px 17px}.btn-group{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.btn{border:1px solid #d4e0ee;background:#fff;color:#36506e;padding:9px 13px;border-radius:10px;font-size:12px;font-weight:780;display:inline-flex;align-items:center;gap:6px}.btn:hover{background:#ecf4ff}.btn:disabled{opacity:.4;cursor:not-allowed}.btn.primary{background:#2866d7;border-color:#2866d7;color:#fff}.btn.primary:hover{background:#1f58ba}.speed{min-width:90px;border:1px solid #d3deee;background:#fff;border-radius:9px;padding:8px;font-size:12px;color:#334864}.dots{display:flex;flex-wrap:wrap;gap:5px}.dot{width:10px;height:10px;border-radius:99px;border:1px solid #c5d3e6;background:#e6edf5;padding:0;transition:.2s}.dot.active{width:27px;background:#2866d7;border-color:#2866d7}.dot.done{background:#93b3e2;border-color:#93b3e2}
+.bottom{margin-top:14px;display:grid;grid-template-columns:1.05fr 1fr;gap:14px}.block{padding:18px 20px}.block h3{font-size:15px;margin:0 0 10px}.bullets{margin:0;padding-left:19px;color:#4f5e71;font-size:12.8px}.bullets li{margin:6px 0}.fact{background:#f1f6fe;border-left:4px solid #2a6bcc;padding:12px 14px;border-radius:9px;font-size:12.5px;color:#415777;margin-top:11px}.fact strong{color:#1c4d91}.mini-table{width:100%;border-collapse:collapse;font-size:12.2px}.mini-table th,.mini-table td{text-align:left;vertical-align:top;padding:9px;border-bottom:1px solid #e5ebf3}.mini-table th{background:#f4f8fd;color:#33516f;font-size:11px}.glossary{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.pill{font-size:11px;border:1px solid #d8e4f3;background:#f7fbff;padding:4px 8px;border-radius:8px;color:#45617e;font-weight:650}.footer{font-size:11px;color:#71819a;text-align:center;padding:20px 4px 0}
+.svg-label{font-weight:780;fill:#203756;font-size:14px}.svg-sub{font-weight:550;fill:#657a94;font-size:11px}.svg-symbol{font-size:22px}.svg-note{font-size:12px;fill:#395675;font-weight:650}.node{filter:drop-shadow(0 4px 7px rgba(30,55,95,.08))}.edge{fill:none;stroke:#c6d4e4;stroke-width:2.2;stroke-linecap:round}.edge-bg{fill:none;stroke:#dbe5f0;stroke-width:2;stroke-dasharray:6 6}.edge.active{stroke-width:3.5;stroke-dasharray:10 5;animation:travel 1s linear infinite}.packet{filter:drop-shadow(0 2px 5px rgba(0,0,0,.15))}.route-tag{font-size:11px;fill:#253955;font-weight:750}.moving *{animation-play-state:running}.paused .edge.active{animation-play-state:paused}@keyframes travel{to{stroke-dashoffset:-30}}
+@media(max-width:1040px){.grid-main{grid-template-columns:1fr}.step-panel{min-height:0}.bottom{grid-template-columns:1fr}.stage-head{padding-bottom:0}.canvas{max-height:none}.diagram-scroll{padding-bottom:6px}}
+@media(max-width:690px){.shell{padding:11px 10px 28px}.hero{border-radius:15px;padding:19px 17px}.hero h1{font-size:26px;letter-spacing:-.7px}.hero p{font-size:12.5px}.hero-tag{font-size:10px}.tabs{gap:6px;padding:11px 0}.tab{padding:10px;font-size:12px}.intro{align-items:start;flex-direction:column}.intro h2{font-size:19px}.configuration{padding:10px}.diagram-scroll{padding:2px 4px}.canvas{min-width:660px}.diagram-hint{display:block}.stage-head{padding:13px 12px 0}.legend{padding:4px 12px}.step-panel{padding:14px;gap:10px}.step-title{font-size:18px}.step-desc{font-size:12.5px}.controlbar{padding:10px}.btn{padding:8px 10px}.dots{display:none}.block{padding:14px}.configleft{width:100%}.select{width:100%;min-width:0}}
+@media(max-width:690px){.canvas.mobile-recursive{min-width:0!important;max-height:none!important}.diagram-scroll:has(.mobile-recursive){overflow-x:hidden}}
+@media(prefers-reduced-motion:reduce){.edge.active{animation:none}*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<main class="shell">
+ <header class="hero">
+  <div class="eyebrow">Application Layer · Praktikum Jaringan Komputer</div>
+  <h1>DNS: Dari Nama Domain ke Alamat IP</h1>
+  <p>Simulasi visual langkah demi langkah: apa itu DNS, hierarki server, metode iterative, metode recursive, caching, dan keamanan DNSSEC.</p>
+  <div class="hero-tags"><span class="hero-tag">Mode belajar per tahap</span><span class="hero-tag">Animasi arah query & jawaban</span><span class="hero-tag">Contoh pesan DNS</span><span class="hero-tag">Berjalan offline</span></div>
+ </header>
+ <nav class="tabs" role="tablist" aria-label="Topik simulasi DNS">
+  <button class="tab" role="tab" aria-selected="true" data-tab="intro"><span class="tabno">01</span> Apa Itu DNS?</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="hierarchy"><span class="tabno">02</span> Hierarki DNS</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="iterative"><span class="tabno">03</span> Iterative · 6 Pesan</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="recursive"><span class="tabno">04</span> Recursive · 5 Fase</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="cache"><span class="tabno">05</span> DNS Cache</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="security"><span class="tabno">06</span> Ancaman & DNSSEC</button>
+ </nav>
+ <section class="intro" aria-live="polite"><div><h2 id="topicTitle"></h2><p id="topicSubtitle"></p></div><span class="badge" id="topicBadge"></span></section>
+ <section class="configuration"><div class="configleft"><span class="mini-label" id="scenarioLabel">Skenario:</span><select id="scenario" class="select" aria-label="Pilih skenario"></select></div><span class="note-short" id="scenarioHint"></span></section>
+ <div class="grid-main">
+  <section class="paper" aria-label="Diagram jaringan DNS">
+   <div class="stage-head"><strong id="stageTitle">Diagram komunikasi</strong><small id="stageCounter"></small></div>
+   <div class="legend"><span class="legend-item"><span class="legend-line" style="background:#2563eb"></span>Query</span><span class="legend-item"><span class="legend-line" style="background:#16a34a"></span>Jawaban</span><span class="legend-item"><span class="legend-line" style="background:#cf8a17"></span>Rujukan</span><span class="legend-item"><span class="legend-line" style="background:#db4040"></span>Serangan / penolakan</span></div>
+   <div class="diagram-scroll" id="diagramScroll"><svg id="diagram" class="canvas" viewBox="0 0 920 490" role="img" aria-label="Diagram visual komunikasi DNS"></svg></div>
+   <div class="diagram-hint">Geser diagram ke samping untuk melihat seluruh node pada smartphone.</div>
+   <div class="controlbar"><div class="btn-group"><button class="btn" id="prev">← Sebelumnya</button><button class="btn primary" id="play">▶ Putar</button><button class="btn" id="next">Berikutnya →</button><button class="btn" id="reset">↺ Ulang</button><select id="speed" class="speed" aria-label="Kecepatan animasi"><option value="2600">Lambat</option><option value="1750" selected>Normal</option><option value="950">Cepat</option></select></div><div class="dots" id="dots" aria-label="Navigasi tahapan"></div></div>
+  </section>
+  <aside class="paper step-panel" aria-live="polite">
+   <div class="step-head"><span class="step-count" id="stepCount"></span><span class="step-type" id="stepType"></span></div>
+   <h3 class="step-title" id="stepTitle"></h3><p class="step-desc" id="stepDesc"></p>
+   <div class="wire-label">Pesan / Informasi yang sedang diproses</div>
+   <div class="code-card"><div class="code-header"><span id="wireFrom"></span><span id="wireStatus"></span></div><pre id="wire"></pre></div>
+   <div class="step-why" id="stepWhy"></div>
+  </aside>
+ </div>
+ <section class="bottom">
+  <div class="paper block"><h3 id="learnTitle">Inti Materi</h3><ul class="bullets" id="learnPoints"></ul><div class="fact" id="learnNote"></div></div>
+  <div class="paper block"><h3 id="tableTitle">Istilah Penting</h3><div id="miniTable"></div></div>
+ </section>
+ <footer class="footer">Simulasi edukasi · Contoh domain www.example.edu dan IP 203.0.113.10 / 198.51.100.66 merupakan data ilustratif (alamat IP dokumentasi), bukan hasil pencarian DNS sungguhan. Semua proses dijalankan secara lokal di browser.</footer>
+</main>
+<script>
+'use strict';
+const COLORS={query:'#2563eb',answer:'#159a59',referral:'#c77c13',attack:'#d64545',internal:'#8354d8',normal:'#8197af'};
+const host='www.example.edu';
+const N={
+ client:{x:38,y:204,w:164,h:78,title:'Browser / Client',sub:'Pengguna mengetik URL',emoji:'💻',bg:'#ecf3ff',stroke:'#4d8cfa'},
+ resolver:{x:304,y:204,w:180,h:78,title:'Local DNS Resolver',sub:'Cache & pencarian',emoji:'🗄️',bg:'#f3efff',stroke:'#9e74e6'},
+ web:{x:700,y:204,w:176,h:78,title:'Web Server',sub:'203.0.113.10',emoji:'🌐',bg:'#e9f8ee',stroke:'#42aa75'},
+ root:{x:684,y:30,w:190,h:83,title:'Root DNS (.)',sub:'Rujukan TLD',emoji:'🌳',bg:'#fff5e6',stroke:'#ecaa4c'},
+ tld:{x:684,y:203,w:190,h:83,title:'TLD DNS (.edu)',sub:'Rujukan zona',emoji:'🏷️',bg:'#eef5ff',stroke:'#5c91df'},
+ auth:{x:684,y:370,w:190,h:83,title:'Authoritative DNS',sub:'Record resmi zona',emoji:'🛡️',bg:'#ecfaee',stroke:'#47ab75'},
+ cache:{x:664,y:42,w:207,h:80,title:'Cache Resolver',sub:'Salinan record DNS',emoji:'💾',bg:'#edf8f1',stroke:'#47aa77'},
+ upstream:{x:664,y:346,w:207,h:80,title:'Server DNS Eksternal',sub:'Root → TLD → Authoritative',emoji:'🌍',bg:'#f0f6ff',stroke:'#5d8ee0'},
+ attacker:{x:684,y:362,w:190,h:80,title:'Penyerang',sub:'IP palsu / spoofing',emoji:'⚠️',bg:'#fff0f0',stroke:'#dc6969'},
+ anyA:{x:684,y:74,w:190,h:78,title:'Anycast Site A',sub:'Lokasi layanan DNS 1',emoji:'🌎',bg:'#f1f8ff',stroke:'#6c9de4'},
+ anyB:{x:684,y:336,w:190,h:78,title:'Anycast Site B',sub:'Lokasi layanan DNS 2',emoji:'🌏',bg:'#eefaf2',stroke:'#54b17b'},
+ bots:{x:304,y:34,w:180,h:76,title:'Trafik DDoS',sub:'Banyak sumber trafik',emoji:'⚡',bg:'#fff0f0',stroke:'#d96969'}
+};
+// Diagram disusun per posisi, bukan topologi koneksi permanen pada lapisan DNS.
+const P={
+ 'client>resolver':'M202 243 L304 243','resolver>client':'M304 263 L202 263',
+ 'resolver>web':'M484 243 L700 243','web>resolver':'M700 263 L484 263',
+ 'client>web':'M202 226 Q451 112 700 226','web>client':'M700 273 Q451 380 202 273',
+ 'resolver>root':'M484 225 Q574 69 684 71','root>resolver':'M684 95 Q578 167 484 234',
+ 'resolver>tld':'M484 242 L684 242','tld>resolver':'M684 266 L484 266',
+ 'resolver>auth':'M484 265 Q580 426 684 405','auth>resolver':'M684 428 Q565 468 484 279',
+ 'resolver>cache':'M484 222 Q566 98 664 89','cache>resolver':'M664 110 Q563 178 484 232',
+ 'resolver>upstream':'M484 270 Q578 401 664 382','upstream>resolver':'M664 404 Q553 450 484 280',
+ 'resolver>attacker':'M484 279 Q572 427 684 398','attacker>resolver':'M684 419 Q566 465 484 279',
+ 'auth>resolver-sec':'M684 414 Q562 453 484 275',
+ 'resolver>auth-sec':'M484 228 Q575 126 684 132',
+ 'auth>resolver-sec-2':'M684 158 Q561 186 484 230',
+ 'attacker>client':'M684 437 Q462 501 202 283',
+ 'bots>resolver':'M393 110 L393 204',
+ 'bots>anyA':'M484 70 Q586 20 684 112',
+ 'resolver>anyA':'M484 225 Q578 108 684 110','anyA>resolver':'M684 129 Q574 170 484 241',
+ 'resolver>anyB':'M484 263 Q590 397 684 369','anyB>resolver':'M684 390 Q580 437 484 279'
+};
+const S=(title,desc,wire,from,to,kind='query',why='',meta='DNS')=>({title,desc,wire,from,to,kind,why,meta});
+const config={
+ intro:{title:'Apa itu DNS dan mengapa dibutuhkan?',subtitle:'DNS menerjemahkan nama domain yang mudah diingat menjadi informasi alamat IP agar aplikasi dapat terhubung ke layanan tujuan.',badge:'Pengenalan · 6 tahap',scenarios:[['normal','Akses website berhasil'],['missing','Domain tidak ditemukan (NXDOMAIN)']],hint:'Alamat IP contoh, bukan alamat domain nyata.',nodes:['client','resolver','web'],steps:{
+ normal:[
+ S('Pengguna mengetik nama domain','Mahasiswa membuka https://www.example.edu. Browser membutuhkan alamat IP untuk mengetahui server yang dituju.','URL: https://www.example.edu\nHost: www.example.edu','client','client','normal','DNS tidak mengambil isi halaman web; DNS membantu menemukan alamat tujuan.','PENGENALAN'),
+ S('Browser menanyakan alamat IP','Perangkat mengirim DNS query ke resolver yang dikonfigurasi pada jaringan. Biasanya permintaan ini mengharapkan jawaban akhir (recursive).','QNAME: www.example.edu.\nQTYPE: A (IPv4)\nRD: 1 (recursion desired)','client','resolver','query','Komputer pengguna tidak wajib mengetahui alamat root server.','QUERY'),
+ S('Resolver memeriksa cache','Resolver memeriksa apakah A record tersedia dan dapat digunakan dari cache. Untuk contoh ini, diasumsikan cache belum memiliki jawabannya.','Cache lookup:\nwww.example.edu. / A → MISS','resolver','resolver','internal','Pada cache hit, langkah ke server DNS eksternal dapat dilewati.','PEMERIKSAAN'),
+ S('Resolver menemukan alamat IP','Resolver mencari informasi melalui hierarki DNS jika dibutuhkan, lalu mendapatkan A record. Detailnya ada pada Tab 02.','Answer (ilustrasi):\nwww.example.edu. 300 IN A 203.0.113.10','resolver','resolver','answer','Server root biasanya memberi referral, bukan alamat web akhir.','HASIL PENCARIAN'),
+ S('Resolver menjawab browser','Hasil query dikirim kembali ke perangkat pengguna. Browser sekarang mengetahui alamat IP tujuan.','DNS response:\nRCODE: NOERROR\nA: 203.0.113.10','resolver','client','answer','DNS response bukan HTML; respons tersebut berisi record DNS.','JAWABAN'),
+ S('Browser menghubungi web server','Browser membuat koneksi ke IP tujuan, menggunakan HTTPS untuk meminta halaman web. DNS lookup dan HTTP adalah proses yang berbeda.','TCP/TLS atau QUIC → 203.0.113.10\nGET / HTTP/1.1\nHost: www.example.edu','client','web','query','HTTPS melindungi komunikasi web; DNSSEC memiliki fungsi lain, yakni validasi data DNS.','HTTP/HTTPS')
+ ],
+ missing:[
+ S('Pengguna memasukkan domain','Browser mencoba membuka domain contoh yang dalam skenario ini tidak ada.','URL: https://tidak-ada.example.edu','client','client','normal','Domain yang tidak ada bukan selalu berarti koneksi internet terputus.','PENGENALAN'),
+ S('Client meminta A record','Client mengirim query kepada resolver.','QNAME: tidak-ada.example.edu.\nQTYPE: A','client','resolver','query','','QUERY'),
+ S('Resolver menelusuri DNS','Setelah memeriksa cache, resolver mencari informasi yang diperlukan pada server DNS.','Cache: MISS\nCek zona / otoritas','resolver','resolver','internal','','PENCARIAN'),
+ S('Jawaban negatif diperoleh','Sumber otoritatif menyatakan nama domain tidak ada. DNS dapat mengembalikan NXDOMAIN.','RCODE: NXDOMAIN\nNama domain tidak ditemukan','resolver','resolver','answer','NXDOMAIN adalah hasil DNS; HTTP status 404 berbeda dan baru terjadi setelah koneksi ke server web.','JAWABAN NEGATIF'),
+ S('Resolver membalas NXDOMAIN','Client mendapat informasi bahwa nama domain tersebut tidak ada.','DNS response:\nRCODE: NXDOMAIN','resolver','client','answer','','GAGAL RESOLUSI'),
+ S('Browser tidak membuka halaman','Tanpa alamat tujuan yang dapat digunakan, browser tidak dapat melanjutkan request HTTPS ke domain tersebut.','Browser: DNS_PROBE_FINISHED_NXDOMAIN\n(contoh pesan antarmuka)','client','client','normal','Kesalahan DNS berbeda dari website yang membalas HTTP 404.','AKHIR')
+ ]},bullets:['DNS = Domain Name System: sistem pemetaan nama domain dan record terkait.','Record A mengembalikan IPv4; record AAAA mengembalikan IPv6.','Browser membutuhkan hasil resolusi sebelum dapat menghubungi alamat server, kecuali alamat sudah diketahui.','DNS dapat menggunakan UDP/TCP 53, atau protokol transport terenkripsi seperti DoH/DoT.'],note:'DNS bukan pengganti HTTP. DNS membantu menemukan tujuan; HTTP/HTTPS mengirimkan permintaan halaman dan data web.',tableTitle:'Istilah kunci',table:[['Domain','Nama seperti www.example.edu'],['Resolver','Layanan pencari jawaban DNS'],['A / AAAA','Record IPv4 / IPv6'],['NXDOMAIN','Nama domain tidak ditemukan']]},
+  hierarchy:{title:'Hierarki Global Server DNS',subtitle:'Kenali fungsi Local Resolver, Root, TLD, dan Authoritative. Hierarki delegasi tidak berarti paket mengalir langsung dari Root ke TLD.',badge:'6 tahap pengenalan',scenarios:[['levels','Kenali server DNS dari atas ke bawah']],hint:'Pilih Berikutnya untuk menyoroti peran setiap tingkatan.',nodes:['client','resolver','root','tld','auth'],steps:{levels:[
+  S('1. Client membutuhkan alamat IP','Mahasiswa mengetik www.example.edu. Perangkat memerlukan alamat IP sebelum terhubung ke layanan web.','Contoh domain: www.example.edu.\nRecord dicari: A (IPv4)','client','client','normal','Nama domain lebih mudah diingat manusia dibanding angka IP.','CLIENT'),
+  S('2. Local DNS Resolver membantu client','Client menyerahkan permintaan kepada DNS resolver kampus atau ISP. Resolver dapat menggunakan cache atau melakukan pencarian lanjutan.','Client → Resolver\nQNAME: www.example.edu.\nQTYPE: A','client','resolver','query','Resolver adalah pihak yang melakukan penelusuran; bukan salah satu tingkatan otoritas root–TLD–domain.','RESOLVER'),
+  S('3. Root DNS: titik awal delegasi','Root berada di puncak hierarki. Root mengetahui server yang bertanggung jawab untuk TLD seperti .edu, .com, atau .id.','Root zone (.)\nDelegasi: edu. → name server .edu','root','root','normal','13 identitas root A–M dilayani banyak instans fisik melalui anycast. Root tidak menyimpan seluruh IP website.','ROOT DNS'),
+  S('4. TLD DNS: delegasi domain','TLD .edu mengetahui ke mana resolver perlu bertanya untuk zona example.edu. TLD biasanya memberi rujukan, bukan alamat www.example.edu.','TLD .edu\nDelegasi: example.edu. → authoritative NS','tld','tld','normal','TLD dapat berupa generic (.com/.edu) maupun country-code (.id/.jp).','TLD DNS'),
+  S('5. Authoritative DNS: pemilik record zona','Server otoritatif menyimpan record resmi untuk zona yang dikelolanya, misalnya A record hostname www.example.edu.','www.example.edu. IN A 203.0.113.10\n(IP contoh dokumentasi)','auth','auth','answer','Authoritative dapat dioperasikan kampus, perusahaan, atau penyedia DNS eksternal.','AUTHORITATIVE'),
+  S('6. Resolver mengembalikan informasi','Setelah mendapat record yang sesuai, resolver dapat mengirimkan jawaban kepada client dan menyimpan hasilnya di cache.','Resolver → Client\nAnswer: 203.0.113.10','resolver','client','answer','Proses komunikasi detail Query–Referral–Query dijelaskan di tab Iterative berikutnya.','HASIL')
+ ]},bullets:['Root (.) memuat informasi delegasi menuju berbagai TLD.','TLD (.edu) menyediakan rujukan menuju zona yang didelegasikan, misalnya example.edu.','Authoritative DNS memberikan jawaban berdasarkan record zona yang dikelolanya.','Local resolver menerima permintaan client dan melakukan pencarian ke server DNS yang relevan.'],note:'Hierarki menggambarkan pembagian kewenangan DNS, bukan komunikasi langsung Root → TLD → Authoritative. Saat resolusi, Local Resolver menghubungi server-server tersebut.',tableTitle:'Peran server DNS',table:[['Client','Meminta informasi domain'],['Resolver','Mencari jawaban dan menyimpan cache'],['Root (.)','Rujukan TLD'],['TLD (.edu)','Rujukan domain yang didelegasikan'],['Authoritative','Jawaban record otoritatif']]},
+  iterative:{title:'Iterative Query — Ikuti Rujukan DNS',subtitle:'Enam pesan antara penanya (resolver) dan server Root, TLD, serta Authoritative. Setiap referral mengharuskan resolver menghubungi server berikutnya.',badge:'6 pesan · query dan referral',scenarios:[['walk','6 pesan: Root → TLD → Authoritative']],hint:'Fokus: resolver mengikuti rujukan. Client tidak ditampilkan dalam diagram ini.',nodes:['resolver','root','tld','auth'],steps:{walk:[
+  S('1. Resolver bertanya ke Root','Resolver perlu mencari www.example.edu. Karena tidak punya informasi delegasi yang diperlukan, resolver mengirim pertanyaan ke Root.','Resolver → Root (.)\nQ: www.example.edu. IN A','resolver','root','query','Root bukan mesin pencari semua alamat IP. Root menjawab berdasarkan delegasi yang dikelolanya.','QUERY 1'),
+  S('2. Root menjawab dengan rujukan','Root mengembalikan informasi name server untuk TLD .edu, bukan langsung memberikan IP host tujuan.','Root → Resolver\nReferral: edu. IN NS ...','root','resolver','referral','Ini inti iterative: jawaban bisa berupa rujukan, bukan hasil akhir.','REFERRAL 1'),
+  S('3. Resolver bertanya ke TLD .edu','Resolver mengikuti rujukan sebelumnya dan mengirimkan query yang sama ke TLD .edu.','Resolver → TLD .edu\nQ: www.example.edu. IN A','resolver','tld','query','Root tidak menghubungi TLD. Resolver sendirilah yang melakukannya.','QUERY 2'),
+  S('4. TLD memberi rujukan authoritative','TLD memberikan rujukan name server otoritatif untuk zona example.edu.','TLD → Resolver\nReferral: example.edu. IN NS ...','tld','resolver','Penanya kembali memilih server berikutnya berdasarkan referral.','REFERRAL 2'),
+  S('5. Resolver bertanya ke authoritative','Dengan rujukan tadi, resolver menghubungi server yang bertanggung jawab atas record www.example.edu.','Resolver → Authoritative\nQ: www.example.edu. IN A','resolver','auth','query','Kini resolver sudah menemukan server yang mampu memberikan record yang dibutuhkan.','QUERY 3'),
+  S('6. Authoritative memberikan jawaban','Authoritative DNS mengembalikan A record. Tahapan iterative selesai; resolver bisa menjawab client melalui mekanisme recursive terpisah.','Authoritative → Resolver\nwww.example.edu. IN A 203.0.113.10','auth','resolver','answer','Perhatikan: keenam panah selalu melibatkan resolver. Tidak ada Root → TLD → Authoritative secara langsung.','JAWABAN AKHIR')
+ ]},bullets:['Fokus: apa yang dilakukan penanya ketika server DNS memberikan referral.','Root → Resolver mengembalikan rujukan .edu; resolver kemudian bertanya ke TLD.','TLD → Resolver memberikan rujukan authoritative; resolver bertanya lagi.','Setiap query dan response DNS terjadi secara terpisah; contoh memakai cache miss.'],note:'Dalam praktik, penanya iterative umumnya adalah recursive resolver, bukan browser. Alur ini hanya menampilkan pencarian di sisi resolver supaya tidak tertukar dengan permintaan client.',tableTitle:'6 pesan iterative',table:[['1. Query','Resolver → Root'],['2. Referral','Root → Resolver (.edu)'],['3. Query','Resolver → TLD'],['4. Referral','TLD → Resolver (authoritative)'],['5. Query','Resolver → Authoritative'],['6. Answer','Authoritative → Resolver']]},
+  recursive:{title:'Recursive Query — Client Terima Jawaban Akhir',subtitle:'Satu permintaan dari client diselesaikan oleh resolver. Proses Root/TLD/Authoritative disembunyikan sebagai pekerjaan internal resolver, bukan rantai recursive antarserver.',badge:'5 fase · sudut pandang client',scenarios:[['miss','Cache miss — resolver harus mencari'],['hit','Cache hit — resolver langsung menjawab']],hint:'Perhatikan hanya ada komunikasi Client ↔ Resolver; detail iterative ada di tab sebelumnya.',nodes:['client','resolver'],steps:{miss:[
+  S('1. Client meminta jawaban final','Client mengirim DNS query ke recursive resolver (RD=1). Client meminta jawaban akhir, bukan daftar server rujukan.','Client → Recursive Resolver\nQ: www.example.edu. IN A\nRD = 1','client','resolver','query','Dalam recursive query, client menyerahkan tanggung jawab pencarian kepada resolver.','KIRIM PERMINTAAN'),
+  S('2. Resolver memeriksa cache','Resolver mencari record di cache. Skenario ini diasumsikan cache miss, sehingga pencarian perlu dilakukan.','Resolver (internal)\nCache lookup: MISS\nStatus: mencari jawaban','resolver','resolver','internal','Client tidak harus mengulang query ke server lain setelah cache miss.','PERIKSA CACHE'),
+  S('3. Resolver mencari di belakang layar','Resolver melakukan iterative lookup ke Root, TLD, dan Authoritative, seperti enam pesan pada tab Iterative. Diagram menyederhanakannya menjadi satu pekerjaan internal.','Proses di resolver:\nRoot → referral .edu\nTLD → referral authoritative\nAuthoritative → A record','resolver','resolver','internal','Root/TLD tidak secara rekursif meneruskan query satu sama lain; resolver melakukan penelusuran.','PENCARIAN INTERNAL'),
+  S('4. Resolver menyiapkan jawaban','Resolver sudah memperoleh data dan dapat menyimpan salinan DNS sesuai kebijakan caching. Client masih menunggu satu jawaban final.','Hasil internal:\nRCODE: NOERROR\nA: 203.0.113.10','resolver','resolver','answer','Tidak ada referral ke client pada contoh recursive ini.','JAWABAN SIAP'),
+  S('5. Resolver menjawab client','Resolver mengirimkan hasil akhir kepada client. Browser dapat menggunakan alamat IP untuk membuka koneksi web.','Recursive Resolver → Client\nRCODE: NOERROR\nA: 203.0.113.10','resolver','client','answer','Permintaan client selesai: satu permintaan, satu jawaban final.','JAWABAN FINAL')
+ ],hit:[
+  S('1. Client meminta alamat IP','Client melakukan permintaan recursive ke resolver seperti biasa.','Client → Recursive Resolver\nQ: www.example.edu. IN A\nRD = 1','client','resolver','query','Client tidak perlu tahu apakah jawaban berasal dari cache atau hasil pencarian baru.','PERMINTAAN'),
+  S('2. Resolver menemukan cache hit','Resolver menemukan record DNS yang masih dapat digunakan dalam cache lokalnya. Tidak diperlukan iterative query ke Root/TLD/Authoritative.','Resolver (internal)\nCache lookup: HIT\nA: 203.0.113.10','resolver','resolver','internal','Recursive tidak berarti selalu harus menghubungi server DNS lain.','CACHE HIT'),
+  S('3. Resolver langsung membalas client','Resolver mengirimkan jawaban final kepada client menggunakan record dari cache.','Recursive Resolver → Client\nRCODE: NOERROR\nA: 203.0.113.10','resolver','client','answer','Bahkan tanpa lookup eksternal, transaksi ini tetap merupakan layanan recursive bagi client.','JAWABAN FINAL')
+ ]},bullets:['Client mengirim satu permintaan kepada recursive resolver dan menunggu jawaban akhir atau error.','Resolver dapat menjawab dari cache; jika cache miss, ia melakukan pencarian atas nama client.','Root, TLD, dan Authoritative tidak melakukan recursive chaining pada internet publik.','Recursive dan iterative bukan alternatif yang saling meniadakan; keduanya sering bekerja bersama.'],note:'Perbandingan visual sengaja berbeda: di tab ini hanya terlihat Client ↔ Resolver. Penelusuran Root/TLD/Authoritative adalah pekerjaan internal resolver yang telah dijelaskan secara detail di tab Iterative.',tableTitle:'Skenario recursive',table:[['Cache hit','Client → Resolver → Client'],['Cache miss','Client → Resolver → (iterative internal) → Client'],['RD=1','Client meminta layanan rekursif'],['Hasil','Jawaban final atau error, bukan referral']]},
+  cache:{title:'DNS Caching: Cache Hit dan Cache Miss',subtitle:'Resolver menyimpan hasil pencarian agar permintaan berikutnya bisa dijawab lebih cepat. Bandingkan objek yang sudah ada dengan objek yang belum ada.',badge:'2 skenario caching',scenarios:[['hit','Cache Hit: data sudah tersedia'],['miss','Cache Miss: perlu query DNS']],hint:'Tidak ada pengatur waktu. Fokus pada sumber jawaban dan jumlah query.',nodes:['client','resolver','cache','upstream'],steps:{
+  hit:[
+  S('1. Data sudah tersimpan di cache','Resolver telah memiliki salinan A record yang masih dapat digunakan dari pencarian sebelumnya.','Cache: www.example.edu. IN A\n203.0.113.10','cache','cache','internal','Cache DNS menyimpan record, bukan file HTML atau gambar website.','CACHE TERSEDIA'),
+  S('2. Client meminta alamat domain','Client mengirim DNS query seperti biasa kepada resolver.','Client → Resolver\nQ: www.example.edu. IN A','client','resolver','query','','QUERY'),
+  S('3. Resolver membaca cache','Resolver menemukan data yang masih dapat digunakan dan tidak perlu menghubungi server DNS eksternal.','Cache lookup: HIT\nA = 203.0.113.10','resolver','cache','internal','Tidak terjadi query baru menuju Root, TLD, atau authoritative.','CACHE HIT'),
+  S('4. Cache memberikan record','Salinan record dari cache disiapkan untuk jawaban DNS.','Cache → Resolver\nA: 203.0.113.10','cache','resolver','answer','','DATA CACHE'),
+  S('5. Resolver menjawab client','Client langsung menerima IP tujuan dari resolver.','Resolver → Client\nAnswer: 203.0.113.10','resolver','client','answer','Cache hit mengurangi waktu pencarian dan lalu lintas ke server DNS eksternal.','SELESAI')
+  ],miss:[
+  S('1. Client mengirim query','Browser meminta alamat IP www.example.edu kepada resolver.','Client → Resolver\nQ: www.example.edu. IN A','client','resolver','query','','QUERY'),
+  S('2. Record belum ada di cache','Resolver memeriksa cache dan tidak menemukan record yang bisa digunakan.','Resolver → Cache\nLookup: NOT FOUND','resolver','cache','internal','','CACHE MISS'),
+  S('3. Resolver mencari ke DNS eksternal','Resolver melakukan penelusuran melalui server DNS yang relevan. Skema Root/TLD/Authoritative digabung pada node eksternal.','Resolver → DNS eksternal\nQuery: www.example.edu. IN A','resolver','upstream','query','Untuk detail tiap server, lihat tab Iterative Query.','LOOKUP'),
+  S('4. Jawaban otoritatif diterima','Resolver mendapatkan A record yang diminta dari penelusuran DNS.','DNS eksternal → Resolver\nA: 203.0.113.10','upstream','resolver','answer','','JAWABAN'),
+  S('5. Resolver menyimpan salinan','Hasil DNS dapat disimpan sementara sebagai cache sesuai aturan dan kebijakan resolver.','Cache: store A record\nwww.example.edu → 203.0.113.10','resolver','cache','internal','Kunjungan berikutnya dapat menggunakan cache jika record masih layak dipakai.','SIMPAN CACHE'),
+  S('6. Resolver menjawab client','Client memperoleh IP setelah proses pencarian eksternal selesai.','Resolver → Client\nAnswer: 203.0.113.10','resolver','client','answer','Cache miss umumnya membutuhkan lebih banyak komunikasi dibanding cache hit.','SELESAI')
+  ]},bullets:['Cache Hit: jawaban tersedia di resolver → tidak perlu mencari ke DNS eksternal.','Cache Miss: record belum tersedia → resolver melakukan lookup.','Cache mengurangi beban server DNS lain dan dapat mempercepat jawaban.','Yang disimpan adalah informasi DNS seperti A, AAAA, NS, atau MX, bukan konten halaman web.'],note:'Cache tidak sama dengan authoritative DNS. Cache menyimpan salinan sementara, sedangkan authoritative DNS mengelola record resmi pada zona yang didelegasikan.',tableTitle:'Perbandingan cache',table:[['Cache Hit','Resolver menjawab dari salinan lokal'],['Cache Miss','Resolver bertanya ke server DNS relevan'],['Record A','Nama domain → alamat IPv4'],['Record MX','Domain → server penerima e-mail']]},
+ security:{title:'Ancaman DNS dan perlindungan DNSSEC',subtitle:'Bandingkan jawaban DNS palsu yang dapat meracuni cache dengan validasi tanda tangan digital DNSSEC. DDoS merupakan ancaman yang berbeda.',badge:'3 skenario keamanan',scenarios:[['poison','Cache poisoning (tanpa validasi)'],['dnssec','DNSSEC: data palsu ditolak'],['ddos','DDoS & distribusi Anycast']],hint:'Ilustrasi serangan konseptual—tidak mengirim trafik nyata.',nodes:['client','resolver','auth','attacker'],steps:{
+ poison:[
+ S('Client mencari alamat domain','Pengguna meminta alamat IP domain yang dianggap tepercaya.','Q: www.example.edu. IN A','client','resolver','query','','QUERY'),
+ S('Resolver meminta data resmi','Resolver menghubungi server otoritatif untuk memperoleh record.','Resolver → Authoritative\nQ: www.example.edu. IN A','resolver','auth','query','','LOOKUP'),
+ S('Penyerang mencoba jawaban palsu','Penyerang berupaya membuat resolver menerima respons palsu dengan IP yang salah.','Forged answer (ilustrasi):\nwww.example.edu. A 198.51.100.66','attacker','resolver','attack','Serangan hanya berhasil jika pertahanan dan pemeriksaan resolver dapat dilewati.','SPOOFING'),
+ S('Cache menerima data palsu (asumsi berhasil)','Dalam skenario tidak terlindungi ini, resolver keliru menerima record palsu lalu menyimpannya dalam cache.','Cache POISONED:\nA = 198.51.100.66','resolver','resolver','attack','Source port randomization, validasi bailiwick, dan mitigasi lain dapat mengurangi risiko.','CACHE POISONING'),
+ S('Client memperoleh IP yang salah','Resolver mengirim jawaban yang telah diracuni kepada client.','Response: A 198.51.100.66','resolver','client','attack','','BAHAYA'),
+ S('Risiko pengalihan ke server yang salah','Browser berpotensi menghubungi host yang salah. HTTPS dengan sertifikat yang valid dapat membantu mendeteksi impersonasi domain.','Target IP salah: 198.51.100.66\nRisiko: phishing / salah tujuan','client','attacker','attack','DNS spoofing tidak otomatis membuat TLS/HTTPS gagal melindungi identitas server.','DAMPAK')
+ ],dnssec:[
+ S('Client meminta record DNS','Validating resolver menerima query dari browser.','Q: www.example.edu. IN A','client','resolver','query','','QUERY'),
+ S('Resolver meminta data dengan DNSSEC','Resolver menanyakan record dari zona bertanda tangan dan meminta metadata DNSSEC untuk validasi.','Query: www.example.edu. IN A\nEDNS(0): DO=1','resolver','auth','query','DNSSEC memperkenalkan validasi data melalui RRSIG, DNSKEY, dan DS.','DNSSEC LOOKUP'),
+ S('Resolver mengambil record bertanda tangan','Resolver memperoleh RRset serta RRSIG dari zona yang ditandatangani, bersama material kunci dan rantai DS/DNSKEY.','A RRset: 203.0.113.10\nRRSIG: tanda tangan RRset\nDNSKEY/DS: rantai kepercayaan','auth','resolver','answer','DNSSEC memvalidasi RRset dan rantai kepercayaan, bukan menandatangani setiap packet secara terpisah.','SIGNED DNS'),
+ S('Penyerang mengirim data palsu','Penyerang berusaha memalsukan A record tanpa menghasilkan tanda tangan yang sesuai.','Forged A: 198.51.100.66\nSignature: tidak valid','attacker','resolver','attack','','FORGERY'),
+ S('Resolver memverifikasi tanda tangan','Validating resolver memeriksa RRSIG dengan DNSKEY serta rantai kepercayaan dari trust anchor.','Validation:\nRRSIG + DNSKEY + DS\nResult: BOGUS / INVALID','resolver','resolver','internal','Bila hanya tersedia jawaban bogus, resolver normalnya mengembalikan SERVFAIL.','VALIDASI'),
+ S('Jawaban palsu ditolak','Resolver tidak menyimpan jawaban palsu sebagai record tervalidasi.','Forged answer: REJECTED\nNo forged cache entry','resolver','resolver','attack','DNSSEC menjamin autentikasi asal data dan integritas pada zona yang ditandatangani; tidak mengenkripsi DNS.','DITOLAK'),
+ S('Jawaban sah dapat dikirim','Jika jawaban resmi tersedia dan valid, resolver mengirim record yang sah.','Response: 203.0.113.10\nValidation: SECURE','resolver','client','answer','Jika jawaban valid tidak tersedia, hasilnya bisa SERVFAIL; DNSSEC tidak memaksa server menerima data palsu.','AMAN')
+ ],ddos:[
+ S('Layanan DNS menerima query normal','Sistem DNS melayani permintaan dari berbagai pengguna.','DNS traffic: normal','client','resolver','query','','NORMAL'),
+ S('Banyak sumber mengirim trafik','DDoS berusaha memenuhi kapasitas jaringan/server, sehingga query sah dapat terganggu.','Threat: DDoS\nTarget: availability','bots','resolver','attack','DDoS menyerang ketersediaan, bukan secara langsung mengubah alamat IP.','SERANGAN'),
+ S('Anycast menyebarkan layanan','Beberapa site DNS dapat mengumumkan IP layanan yang sama. Routing membawa trafik ke site yang sesuai.','Anycast: same service IP\nLocations: Site A dan Site B','resolver','anyA','query','Anycast menambah ketahanan tetapi bukan jaminan bebas DDoS.','ANYCAST'),
+ S('Permintaan lain dapat menuju site berbeda','Koneksi dari lokasi lain dapat diarahkan ke site Anycast yang berbeda menurut routing.','DNS request → Site B','resolver','anyB','query','','DISTRIBUSI'),
+ S('Mitigasi melengkapi Anycast','Operator menggunakan kapasitas, filtering, rate limiting, dan kontrol lalu lintas.','Defense: anycast + filtering\n+ rate limit + mitigation','anyB','resolver','answer','DNSSEC tidak dirancang untuk menghentikan DDoS.','PERTAHANAN')
+ ]},bullets:['DNS spoofing/cache poisoning mengancam integritas jawaban DNS.','DNSSEC memakai RRSIG, DNSKEY, DS, dan validasi chain of trust.','DNSSEC tidak mengenkripsi query DNS; DoT/DoH menangani privasi kanal DNS.','DDoS mengancam ketersediaan layanan; Anycast dan filtering membantu mitigasinya.'],note:'DNSSEC bukan anti-phishing universal dan tidak memperbaiki semua ancaman DNS. Keamanan HTTPS tetap penting saat browser menghubungi web server.',tableTitle:'Ancaman dan kontrol',table:[['Cache poisoning','Validasi DNSSEC dan hardening resolver'],['DDoS','Anycast, filtering, kapasitas'],['Penyadapan DNS','DoH / DoT (enkripsi kanal)'],['Penipuan situs','HTTPS + verifikasi identitas']]}
+};
+let tab='intro',scenario='normal',pos=0,playing=false,timer=null,speed=1750;
+const $=id=>document.getElementById(id);
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function current(){return config[tab].steps[scenario]||[];}
+function stop(){playing=false;clearInterval(timer);timer=null;$('play').textContent='▶ Putar';$('diagram').classList.add('paused');}
+function start(){if(playing){stop();return;}if(pos>=current().length-1)pos=0;playing=true;$('play').textContent='Ⅱ Jeda';$('diagram').classList.remove('paused');draw();clearInterval(timer);timer=setInterval(()=>{if(pos<current().length-1){pos++;draw()}else{stop();draw()}},speed);}
+function setTab(t){stop();tab=t;scenario=config[t].scenarios[0][0];pos=0;document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab?'true':'false'));const c=config[t];$('topicTitle').textContent=c.title;$('topicSubtitle').textContent=c.subtitle;$('topicBadge').textContent=c.badge;$('scenarioHint').textContent=c.hint;$('scenario').innerHTML=c.scenarios.map(x=>`<option value="${x[0]}">${esc(x[1])}</option>`).join('');$('scenario').value=scenario;$('learnPoints').innerHTML=c.bullets.map(x=>`<li>${esc(x)}</li>`).join('');$('learnNote').innerHTML=`<strong>Catatan dosen:</strong> ${esc(c.note)}`;$('tableTitle').textContent=c.tableTitle;$('miniTable').innerHTML=`<table class="mini-table"><thead><tr><th>Istilah</th><th>Penjelasan</th></tr></thead><tbody>${c.table.map(x=>`<tr><td><strong>${esc(x[0])}</strong></td><td>${esc(x[1])}</td></tr>`).join('')}</tbody></table>`;draw();}
+function changeScenario(){stop();scenario=$('scenario').value;pos=0;draw();}
+function edgePath(key){
+ if(tab==='security'&&scenario!=='ddos'){
+  const overrides={
+   'resolver>auth':'M484 226 Q573 104 684 103',
+   'auth>resolver':'M684 126 Q578 170 484 243',
+   'attacker>resolver':'M684 396 Q574 433 484 273',
+   'client>attacker':'M202 270 Q425 452 684 402'
+  };
+  return overrides[key]||P[key]||null;
+ }
+ return P[key]||null;
+}
+function activePath(st){if(!st.from||!st.to||st.from===st.to)return null;let key=st.from+'>'+st.to;return edgePath(key);}
+function svgNode(key,activeIds){let n=N[key];if(tab==='security'&&scenario!=='ddos'&&key==='auth')n={...n,y:65};let active=activeIds.includes(key);return `<g class="node" aria-label="${esc(n.title)}"><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="12" fill="${n.bg}" stroke="${active?n.stroke:'#c4d5e6'}" stroke-width="${active?2.8:1.8}"/><circle cx="${n.x+29}" cy="${n.y+28}" r="17" fill="white" opacity=".73"/><text x="${n.x+29}" y="${n.y+35}" text-anchor="middle" class="svg-symbol">${n.emoji}</text><text x="${n.x+n.w/2+12}" y="${n.y+31}" text-anchor="middle" class="svg-label" font-size="13">${esc(n.title)}</text><text x="${n.x+n.w/2}" y="${n.y+59}" text-anchor="middle" class="svg-sub">${esc(n.sub)}</text>${active?`<circle cx="${n.x+n.w-9}" cy="${n.y+10}" r="5" fill="${n.stroke}"/>`:''}</g>`;}
+function sceneText(){let s=current()[pos];let b='';if(tab==='intro'){b=`<rect x="76" y="52" width="764" height="76" rx="12" fill="#f3f7fd" stroke="#d7e6f5"/><text x="458" y="78" text-anchor="middle" class="svg-note">${esc(scenario==='missing'?'DNS domain yang tidak ditemukan':'Contoh: https://www.example.edu')}</text><text x="458" y="106" text-anchor="middle" fill="#245ab4" font-family="monospace" font-weight="800" font-size="20">${esc(scenario==='missing'?'tidak-ada.example.edu  →  NXDOMAIN':'www.example.edu  →  203.0.113.10')}</text><text x="460" y="369" text-anchor="middle" class="svg-note">DNS menemukan alamat IP; HTTP/HTTPS mengunduh konten web.</text>`;}
+else if(tab==='hierarchy'){b=`<rect x="35" y="342" width="465" height="74" rx="12" fill="#f4f8fd" stroke="#d7e5f4"/><text x="55" y="366" class="svg-note">Root → TLD → Authoritative: hierarki kewenangan</text><text x="55" y="390" class="svg-note">Resolver-lah yang bertanya ke setiap server.</text>`;} else if(tab==='iterative'){b=`<rect x="35" y="342" width="465" height="74" rx="12" fill="#edf8ef" stroke="#b4ddc1"/><text x="55" y="365" class="svg-note">ITERATIVE: penanya menerima referral, lalu bertanya lagi.</text><text x="55" y="389" class="svg-note">Lihat keenam pesan Resolver ↔ Root/TLD/Authoritative.</text>`;}
+else if(tab==='recursive'){b='';}
+else if(tab==='cache'){b=`<rect x="42" y="331" width="410" height="78" rx="12" fill="#f4f8fd" stroke="#d7e5f4"/><text x="62" y="354" class="svg-note">Cache MISS → cari ke server DNS</text><text x="62" y="378" class="svg-note">Cache HIT → jawab langsung</text>`;}
+else if(tab==='security'){let msg=scenario==='dnssec'?'DNSSEC: validasi autentikasi asal + integritas':scenario==='ddos'?'DDoS: availability • Anycast: distribusi layanan':'Poisoning: menyisipkan record yang tidak sah';b=`<rect x="42" y="342" width="504" height="62" rx="12" fill="#f5f8fd" stroke="#dde8f3"/><text x="60" y="369" class="svg-note">${esc(msg)}</text><text x="60" y="391" font-size="11" fill="#647993">Semua contoh alamat dan serangan hanya ilustrasi lokal.</text>`;}
+return b;}
+function createMobileRecursiveDiagram(st, stage, progress, statustxt, isHit){
+ $('diagram').classList.add('mobile-recursive');
+ $('diagram').setAttribute('viewBox','0 0 400 660');
+ const path=st.from==='client'&&st.to==='resolver'?'M153 168 L153 217':st.from==='resolver'&&st.to==='client'?'M282 217 L282 168':null;
+ const type=COLORS[st.kind]||COLORS.normal;
+ const p=path?`<path class="edge active" d="${path}" stroke="${type}" marker-end="url(#arr-${st.kind})"/><circle class="packet" r="7" fill="${type}" stroke="white" stroke-width="2"><animateMotion dur="1.7s" repeatCount="indefinite" path="${path}"/></circle>`:'';
+ const lookupLabel=isHit?'Tidak perlu pencarian keluar':'Root → TLD → Authoritative';
+ $('diagram').innerHTML=`<defs>${Object.entries(COLORS).map(([k,col])=>`<marker id="arr-${k}" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L6 3 L0 6 z" fill="${col}"/></marker>`).join('')}</defs>
+ <rect width="400" height="660" fill="white"/>
+ <rect x="12" y="14" width="376" height="55" rx="12" fill="#f2edff" stroke="#d6c5f5"/>
+ <text x="200" y="36" text-anchor="middle" font-weight="850" font-size="15" fill="#633aa4">RECURSIVE QUERY</text>
+ <text x="200" y="55" text-anchor="middle" font-size="11" fill="#77569d">Client minta · Resolver mencari</text>
+ <rect x="80" y="93" width="240" height="75" rx="14" fill="#eaf2ff" stroke="#5c92f2" stroke-width="2"/>
+ <text x="200" y="121" text-anchor="middle" font-weight="850" font-size="18" fill="#203756">💻 Client / Browser</text>
+ <text x="200" y="142" text-anchor="middle" font-size="12" fill="#506782">Menunggu jawaban akhir</text>
+ <path d="M153 168 L153 217 M282 217 L282 168" stroke="#d4ddef" stroke-width="2.5" stroke-dasharray="6 5"/>
+ ${p}
+ <text x="114" y="199" text-anchor="middle" font-size="11" font-weight="800" fill="#2563eb">RD=1 ↓</text>
+ <text x="327" y="199" text-anchor="middle" font-size="11" font-weight="800" fill="#16864a">↑ Hasil</text>
+ <rect x="14" y="217" width="372" height="368" rx="18" fill="#f6f2ff" stroke="#9b70dc" stroke-width="2.8"/>
+ <text x="200" y="251" text-anchor="middle" font-size="19" font-weight="850" fill="#60339d">🗄️ Recursive Resolver</text>
+ <text x="200" y="269" text-anchor="middle" font-size="11" fill="#785a9d">Pencarian dikerjakan atas nama client</text>
+ <rect x="32" y="288" width="336" height="69" rx="9" fill="${progress[0]?'#e2f7ea':'#ffffff'}" stroke="${progress[0]?'#5ab57d':'#d8d1e7'}"/>
+ <text x="200" y="312" text-anchor="middle" font-size="14" font-weight="800" fill="#283c55">1 · Periksa Cache</text>
+ <text x="200" y="335" text-anchor="middle" font-size="12" fill="#526781">${stage===0?'Menunggu query':isHit?'CACHE HIT':'CACHE MISS'}</text>
+ <rect x="32" y="368" width="336" height="89" rx="9" fill="${progress[1]?'#e2f1ff':'#ffffff'}" stroke="${progress[1]?'#7dabed':'#d8d1e7'}"/>
+ <text x="200" y="390" text-anchor="middle" font-size="14" font-weight="800" fill="#283c55">2 · Cari Jawaban</text>
+ <text x="200" y="416" text-anchor="middle" font-size="12" fill="#526781">${lookupLabel}</text>
+ <text x="200" y="439" text-anchor="middle" font-size="11" fill="#486a9c">${isHit?'Gunakan record cache':'Iterative secara internal'}</text>
+ <rect x="32" y="468" width="336" height="76" rx="9" fill="${progress[2]?'#e2f7ea':'#ffffff'}" stroke="${progress[2]?'#5ab57d':'#d8d1e7'}"/>
+ <text x="200" y="492" text-anchor="middle" font-size="14" font-weight="800" fill="#283c55">3 · Siapkan Hasil</text>
+ <text x="200" y="521" text-anchor="middle" font-size="12" fill="#526781">${progress[2]?'A = 203.0.113.10':'Menunggu hasil'}</text>
+ <rect x="14" y="599" width="372" height="42" rx="10" fill="#f4f7fb" stroke="#dce6f0"/>
+ <text x="200" y="625" text-anchor="middle" font-weight="800" font-size="12" fill="#48617b">${esc(statustxt)}</text>`;
+ if(!playing)$('diagram').pauseAnimations?.();
+ $('diagramScroll').scrollTo({left:0});
+}
+function createRecursiveDiagram(){
+ const st=current()[pos],last=current().length-1,isHit=scenario==='hit';
+ const stage=pos;
+ const path=st.from==='client'&&st.to==='resolver'?'M225 232 L363 232':st.from==='resolver'&&st.to==='client'?'M363 279 L225 279':null;
+ const type=COLORS[st.kind]||COLORS.normal;
+ const icon=(x,y,t,sub,bg,stroke,w=182)=>`<rect x="${x}" y="${y}" width="${w}" height="90" rx="16" fill="${bg}" stroke="${stroke}" stroke-width="2"/><text x="${x+w/2}" y="${y+34}" text-anchor="middle" font-weight="850" font-size="20" fill="#203756">${t}</text><text x="${x+w/2}" y="${y+58}" text-anchor="middle" font-size="13" fill="#506782">${sub}</text>`;
+ const progress=isHit?[stage>=1,stage>=1,stage>=1]:[stage>=1,stage>=2,stage>=3];
+ const statustxt=isHit?['Menunggu permintaan','Cache HIT ditemukan','Jawaban dikirim'][stage]:['Menunggu permintaan','Cache MISS','Lookup iterative berjalan','Jawaban sudah ditemukan','Jawaban diterima client'][stage];
+ if(window.innerWidth<=690){createMobileRecursiveDiagram(st,stage,progress,statustxt,isHit);return;}
+ $('diagram').classList.remove('mobile-recursive'); $('diagram').setAttribute('viewBox','0 0 920 490');
+ const p=path?`<path class="edge active" d="${path}" stroke="${type}" marker-end="url(#arr-${st.kind})"/><circle class="packet" r="8" fill="${type}" stroke="white" stroke-width="3"><animateMotion dur="1.75s" repeatCount="indefinite" path="${path}"/></circle>`:'';
+ const sublabel=isHit?'Lookup eksternal tidak diperlukan':'Root → TLD → Authoritative';
+ const svg=`<defs>${Object.entries(COLORS).map(([k,col])=>`<marker id="arr-${k}" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L6 3 L0 6 z" fill="${col}"/></marker>`).join('')}</defs>
+ <rect x="0" y="0" width="920" height="490" fill="white"/>
+ <rect x="18" y="18" width="884" height="55" rx="12" fill="#f2edff" stroke="#d6c5f5"/>
+ <text x="460" y="41" text-anchor="middle" font-weight="850" font-size="16" fill="#633aa4">RECURSIVE: CLIENT MEMINTA — RESOLVER MENCARI</text>
+ <text x="460" y="60" text-anchor="middle" font-size="11" fill="#77569d">Pencarian di belakang layar adalah pekerjaan resolver, bukan komunikasi Root → TLD langsung</text>
+ ${icon(42,196,'💻 Client','Penanya DNS','#eaf2ff','#5c92f2',183)}
+ <rect x="363" y="100" width="515" height="318" rx="20" fill="#f6f2ff" stroke="#9b70dc" stroke-width="2.7"/>
+ <text x="620" y="130" text-anchor="middle" font-size="21" font-weight="850" fill="#60339d">🗄️ Recursive DNS Resolver</text>
+ <text x="620" y="153" text-anchor="middle" font-size="12" fill="#785a9d">Selesaikan permintaan atas nama client</text>
+ <path d="M225 232 L363 232 M363 279 L225 279" stroke="#d5ddef" stroke-width="2.5" stroke-dasharray="6 5" fill="none"/>
+ ${p}
+ <text x="291" y="216" text-anchor="middle" font-size="11" fill="#2563eb" font-weight="800">Query RD=1</text>
+ <text x="291" y="301" text-anchor="middle" font-size="11" fill="#16864a" font-weight="800">Hasil final</text>
+ <rect x="392" y="178" width="454" height="54" rx="10" fill="${progress[0]?'#e2f7ea':'#ffffff'}" stroke="${progress[0]?'#5ab57d':'#ddd5eb'}"/>
+ <text x="618" y="199" text-anchor="middle" font-size="13" font-weight="800" fill="#283c55">1 · Periksa cache</text>
+ <text x="618" y="216" text-anchor="middle" font-size="11" fill="#526781">${stage===0?'Menunggu query':isHit?'Record ditemukan (HIT)':'Belum tersedia (MISS)'}</text>
+ <rect x="392" y="242" width="454" height="74" rx="10" fill="${progress[1]?'#e2f1ff':'#ffffff'}" stroke="${progress[1]?'#7dabed':'#ddd5eb'}"/>
+ <text x="618" y="264" text-anchor="middle" font-size="13" font-weight="800" fill="#283c55">2 · Proses pencarian</text>
+ <text x="618" y="284" text-anchor="middle" font-size="11" fill="#526781">${sublabel}</text>
+ <text x="618" y="302" text-anchor="middle" font-size="10.5" fill="${isHit?'#17814a':'#486a9c'}">${isHit?'Jawaban dari cache lokal':'Iterative query — rincian ada di Tab 03'}</text>
+ <rect x="392" y="325" width="454" height="55" rx="10" fill="${progress[2]?'#e2f7ea':'#ffffff'}" stroke="${progress[2]?'#5ab57d':'#ddd5eb'}"/>
+ <text x="618" y="347" text-anchor="middle" font-size="13" font-weight="800" fill="#283c55">3 · Siapkan jawaban final</text>
+ <text x="618" y="364" text-anchor="middle" font-size="11" fill="#526781">${progress[2]?'A: 203.0.113.10':'Resolver mengumpulkan hasil'}</text>
+ <rect x="40" y="427" width="837" height="42" rx="10" fill="#f7f9fc" stroke="#dde6f2"/>
+ <text x="458" y="452" text-anchor="middle" font-weight="800" font-size="13" fill="#49617b">${esc(statustxt)}</text>`;
+ $('diagram').innerHTML=svg;
+ if(!playing)$('diagram').pauseAnimations?.();
+ $('diagramScroll').scrollTo({left:0,behavior:'smooth'});
+}
+function createDiagram(){if(tab==='recursive'){createRecursiveDiagram();return;}$('diagram').classList.remove('mobile-recursive');$('diagram').setAttribute('viewBox','0 0 920 490');let c=config[tab],st=current()[pos],nodes=tab==='security'&&scenario==='ddos'?['client','resolver','bots','anyA','anyB']:c.nodes;let p=activePath(st);let type=COLORS[st.kind]||COLORS.normal;let activeIds=[st.from,st.to].filter(Boolean);let edges=[];
+if(tab==='intro')edges=['client>resolver','resolver>client','client>web'];
+if(tab==='hierarchy'||tab==='iterative')edges=['client>resolver','resolver>client','resolver>root','root>resolver','resolver>tld','tld>resolver','resolver>auth','auth>resolver'];
+if(tab==='cache')edges=['client>resolver','resolver>client','resolver>cache','cache>resolver','resolver>upstream','upstream>resolver'];
+if(tab==='security'&&scenario==='ddos')edges=['client>resolver','resolver>anyA','resolver>anyB','bots>resolver'];
+if(tab==='security'&&scenario!=='ddos')edges=['client>resolver','resolver>client','resolver>auth','auth>resolver','attacker>resolver','client>attacker'];
+let background=edges.map(k=>`<path class="edge-bg" d="${edgePath(k)}"/>`).join('');let foreground=p?`<path class="edge active" d="${p}" stroke="${type}" marker-end="url(#arr-${st.kind})"/><circle class="packet" r="8" fill="${type}" stroke="white" stroke-width="3"><animateMotion dur="1.8s" repeatCount="indefinite" path="${p}"/></circle>`:'';
+let labels='';if(p){let title=st.kind==='attack'?'PESAN BERBAHAYA':st.kind==='referral'?'RUJUKAN DNS':st.kind==='answer'?'JAWABAN':st.kind==='internal'?'PROSES INTERNAL':'DNS QUERY';labels=`<rect x="349" y="443" width="240" height="30" rx="15" fill="${type}" opacity=".10"/><text x="469" y="463" text-anchor="middle" fill="${type}" font-weight="850" font-size="12">${title} · langkah ${pos+1}</text>`;}
+else labels=`<rect x="349" y="443" width="240" height="30" rx="15" fill="#f0f5fb"/><text x="469" y="463" text-anchor="middle" fill="#526981" font-weight="750" font-size="12">Langkah ${pos+1}: ${esc(st.meta)}</text>`;
+let svg=`<defs>${Object.entries(COLORS).map(([k,col])=>`<marker id="arr-${k}" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L6 3 L0 6 z" fill="${col}"/></marker>`).join('')}</defs><rect x="0" y="0" width="920" height="490" fill="white"/><path d="M20 18 H900 M20 475 H900" stroke="#e5ecf5" stroke-width="1.5"/>${sceneText()}${background}${foreground}${nodes.map(id=>svgNode(id,activeIds)).join('')}${labels}`;
+$('diagram').innerHTML=svg;
+if(!playing)$('diagram').pauseAnimations?.();
+// Di layar sempit, ikuti komunikasi aktif agar tujuan pesan terlihat tanpa menggulir manual.
+let sc=$('diagramScroll');
+if(sc.scrollWidth>sc.clientWidth+20){
+  let source=N[st.from],target=N[st.to];
+  if(tab==='security'&&scenario!=='ddos'&&st.to==='auth')target={...target,y:65};
+  let mid=source&&target?((source.x+source.w/2)+(target.x+target.w/2))/2:390;
+  let scale=$('diagram').getBoundingClientRect().width/920;
+  let scrollTo=Math.max(0,Math.min(sc.scrollWidth-sc.clientWidth,mid*scale-sc.clientWidth/2));
+  sc.scrollTo({left:scrollTo,behavior:'smooth'});
+}
+}
+function draw(){let steps=current(),s=steps[pos],isDone=pos===steps.length-1;$('stageTitle').textContent=tab==='security'?'Keamanan: alur pesan dan hasil':tab==='cache'?'Alur query dan DNS caching':tab==='recursive'?'Sudut pandang Client → Recursive Resolver':tab==='iterative'?'Enam pertukaran Iterative':'Alur komunikasi DNS';$('stageCounter').textContent=`Tahap ${pos+1} dari ${steps.length}`;$('stepCount').textContent=`TAHAP ${pos+1} / ${steps.length}`;$('stepType').textContent=s.meta;$('stepTitle').textContent=s.title;$('stepDesc').textContent=s.desc;$('wire').textContent=s.wire;$('wireFrom').textContent=s.from&&s.to?(s.from===s.to?N[s.from].title:`${N[s.from]?.title||s.from} → ${N[s.to]?.title||s.to}`):'Browser / DNS';$('wireStatus').textContent=s.kind==='attack'?'⚠ Anomali':s.kind==='answer'?'✓ Respons':s.kind==='referral'?'↪ Referral':s.kind==='internal'?'◎ Internal':s.kind==='query'?'→ Query':'◎ Info';$('stepWhy').innerHTML=`<strong>Yang perlu dipahami:</strong> ${esc(s.why||'Perhatikan dari perangkat mana pesan berasal dan siapa yang menerima pesan tersebut.')}`;$('prev').disabled=pos===0;$('next').disabled=isDone;$('dots').innerHTML=steps.map((_,i)=>`<button type="button" class="dot ${i===pos?'active':i<pos?'done':''}" title="Tahap ${i+1}" aria-label="Ke tahap ${i+1}" data-i="${i}"></button>`).join('');createDiagram();}
+function stepNext(){stop();pos=Math.min(pos+1,current().length-1);draw()}
+function stepPrev(){stop();pos=Math.max(pos-1,0);draw()}
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
+$('scenario').addEventListener('change',changeScenario);$('play').addEventListener('click',start);$('prev').addEventListener('click',stepPrev);$('next').addEventListener('click',stepNext);$('reset').addEventListener('click',()=>{stop();pos=0;draw()});$('speed').addEventListener('change',e=>{speed=+e.target.value;if(playing){stop();start()}});
+$('dots').addEventListener('click',e=>{let b=e.target.closest('[data-i]');if(b){stop();pos=+b.dataset.i;draw()}});
+window.addEventListener('resize',()=>{if(tab==='recursive')draw()});
+document.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;if(e.key==='ArrowRight')stepNext();if(e.key==='ArrowLeft')stepPrev();});
+setTab('intro');
+</script>
+</body></html>
