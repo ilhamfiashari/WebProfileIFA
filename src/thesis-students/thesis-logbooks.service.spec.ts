@@ -21,16 +21,16 @@ describe('logbookBlockers', () => {
     ]);
   });
 
-  it('needs a thesis title and meaningful session notes', () => {
+  it('accepts short non-empty notes and flags only blank notes or missing title', () => {
     expect(
       logbookBlockers({
         thesisTitle: '  ',
-        notes: [note, 'ok', null],
+        notes: [note, 'ok', '   ', null],
         pending: false,
       }),
     ).toEqual([
       'Lengkapi judul tugas akhir pada profil terlebih dahulu.',
-      'Lengkapi catatan kegiatan (minimal 20 karakter) pada 2 riwayat bimbingan.',
+      'Lengkapi catatan kegiatan pada 2 riwayat bimbingan.',
     ]);
   });
 

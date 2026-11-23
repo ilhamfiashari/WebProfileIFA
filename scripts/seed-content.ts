@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
+import { seedLocalBimbingan } from './seed-bimbingan';
 
 const prisma = new PrismaClient();
 
@@ -387,6 +388,7 @@ async function main() {
   await seedSkills();
   await seedCourses();
   await seedExperience();
+  await seedLocalBimbingan(prisma);
 }
 
 main()

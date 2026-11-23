@@ -19,9 +19,8 @@ import {
 } from './thesis-logbook-pdf.service';
 
 const MINIMUM_SESSIONS = 2;
-// The card's "Kegiatan" column comes from each session's notes; a note this
-// short can't say what was actually discussed in a validated record.
-const MINIMUM_NOTE_LENGTH = 20;
+// Each session in the control card just needs a non-empty activity note.
+const MINIMUM_NOTE_LENGTH = 1;
 
 type EligibilityInput = {
   thesisTitle: string | null;
@@ -45,12 +44,12 @@ export function logbookBlockers({
   if (!thesisTitle?.trim()) {
     blockers.push('Lengkapi judul tugas akhir pada profil terlebih dahulu.');
   }
-  const short = notes.filter(
+  const missingNotes = notes.filter(
     (note) => (note?.trim().length ?? 0) < MINIMUM_NOTE_LENGTH,
   ).length;
-  if (short > 0) {
+  if (missingNotes > 0) {
     blockers.push(
-      `Lengkapi catatan kegiatan (minimal ${MINIMUM_NOTE_LENGTH} karakter) pada ${short} riwayat bimbingan.`,
+      `Lengkapi catatan kegiatan pada ${missingNotes} riwayat bimbingan.`,
     );
   }
   if (pending) {
