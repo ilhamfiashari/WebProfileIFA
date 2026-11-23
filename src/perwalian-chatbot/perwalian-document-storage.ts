@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, unlinkSync } from 'fs';
 import { join } from 'path';
+import { safePathUnder } from '../common/safe-path';
 
 export type UploadedDocumentExtension = 'pdf' | 'pptx';
 
@@ -40,7 +41,7 @@ export function perwalianDocumentDiskPath(
   documentId: string,
   ext: UploadedDocumentExtension,
 ): string {
-  return join(PERWALIAN_DOCUMENTS_UPLOAD_DIR, `${documentId}.${ext}`);
+  return safePathUnder(PERWALIAN_DOCUMENTS_UPLOAD_DIR, `${documentId}.${ext}`);
 }
 
 export function deletePerwalianDocumentFromDisk(

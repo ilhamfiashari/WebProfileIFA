@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, unlinkSync } from 'fs';
 import { join } from 'path';
+import { safePathUnder } from '../common/safe-path';
 
 // Persists outside `dist/` and outside git (see .gitignore), same reasoning
 // as course-material-storage.ts: uploaded files must survive rebuilds and
@@ -30,7 +31,7 @@ export function thesisProgressFilePath(
   progressId: string,
   extension: string,
 ): string {
-  return join(THESIS_PROGRESS_UPLOAD_DIR, `${progressId}${extension}`);
+  return safePathUnder(THESIS_PROGRESS_UPLOAD_DIR, `${progressId}${extension}`);
 }
 
 export function deleteThesisProgressFile(

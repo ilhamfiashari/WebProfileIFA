@@ -20,6 +20,7 @@ import {
 } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
+import { safePathUnder } from '../common/safe-path';
 import {
   BACKUPS_DIR,
   UPLOADS_DIR,
@@ -160,8 +161,7 @@ export class BackupService {
   }
 
   get(id: string): BackupMeta {
-    const dir = backupDir(id);
-    const metaPath = join(dir, 'meta.json');
+    const metaPath = safePathUnder(backupDir(id), 'meta.json');
     if (!existsSync(metaPath)) {
       throw new NotFoundException(`Backup "${id}" not found`);
     }
@@ -180,7 +180,7 @@ export class BackupService {
     if (!meta.includesDatabase || meta.dbSizeBytes === null) {
       throw new NotFoundException('Backup ini tidak memiliki file database.');
     }
-    return join(backupDir(id), 'database.db');
+    return safePathUnder(backupDir(id), 'database.db');
   }
 
   getFilesPath(id: string): string {
@@ -188,7 +188,7 @@ export class BackupService {
     if (!meta.includesFiles || meta.filesSizeBytes === null) {
       throw new NotFoundException('Backup ini tidak memiliki file upload.');
     }
-    return join(backupDir(id), 'files.tar.gz');
+    return safePathUnder(backupDir(id), 'files.tar.gz');
   }
 
   /** Swaps the live database file. Does not restart the process — the
