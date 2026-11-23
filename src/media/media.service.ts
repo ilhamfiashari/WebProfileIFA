@@ -301,7 +301,9 @@ export class MediaService {
       items.push({
         id: `mat:${file.id}`,
         kind: 'document',
-        name: file.originalName || `${file.material.course.name} · ${file.material.title}`,
+        name:
+          file.originalName ||
+          `${file.material.course.name} · ${file.material.title}`,
         ext: 'pdf',
         size: fileSize(courseMaterialFileDiskPath(file.id)),
         url: `/courses/materials/file/${file.materialId}/${file.id}`,

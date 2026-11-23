@@ -25,7 +25,11 @@ export class RolesService {
       orderBy: { createdAt: 'asc' },
       include: {
         _count: {
-          select: { users: true, modulePermissions: true, uploadRuleRoles: true },
+          select: {
+            users: true,
+            modulePermissions: true,
+            uploadRuleRoles: true,
+          },
         },
       },
     });
@@ -85,7 +89,8 @@ export class RolesService {
     }
     if (name && name !== role.name) {
       const existing = await this.prisma.role.findUnique({ where: { name } });
-      if (existing) throw new ConflictException(`Role "${name}" already exists`);
+      if (existing)
+        throw new ConflictException(`Role "${name}" already exists`);
     }
 
     return this.prisma.role.update({
@@ -128,7 +133,9 @@ export class RolesService {
         select: { id: true },
       });
       if (found.length !== uniqueIds.length) {
-        throw new BadRequestException('One or more admin users were not found.');
+        throw new BadRequestException(
+          'One or more admin users were not found.',
+        );
       }
     }
 

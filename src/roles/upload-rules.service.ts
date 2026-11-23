@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateUploadRuleDto } from './dto/update-upload-rule.dto';
 import { UpdateUploadRuleRolesDto } from './dto/update-upload-rule-roles.dto';
@@ -14,7 +18,8 @@ export class UploadRulesService {
 
   private getEndpointOrThrow(key: string) {
     const endpoint = findUploadEndpoint(key);
-    if (!endpoint) throw new NotFoundException(`Upload endpoint "${key}" not found`);
+    if (!endpoint)
+      throw new NotFoundException(`Upload endpoint "${key}" not found`);
     return endpoint;
   }
 
@@ -22,7 +27,11 @@ export class UploadRulesService {
     const [rules, systemRole] = await Promise.all([
       this.prisma.uploadRule.findMany({
         include: {
-          roles: { include: { role: { select: { id: true, name: true, isSystem: true } } } },
+          roles: {
+            include: {
+              role: { select: { id: true, name: true, isSystem: true } },
+            },
+          },
         },
       }),
       this.prisma.role.findFirst({
@@ -60,7 +69,8 @@ export class UploadRulesService {
   async findOne(endpointKey: string) {
     const all = await this.findAll();
     const found = all.find((r) => r.endpointKey === endpointKey);
-    if (!found) throw new NotFoundException(`Upload endpoint "${endpointKey}" not found`);
+    if (!found)
+      throw new NotFoundException(`Upload endpoint "${endpointKey}" not found`);
     return found;
   }
 

@@ -23,7 +23,8 @@ export const UPLOAD_ENDPOINTS: readonly UploadEndpoint[] = [
   {
     key: 'uploads-image',
     name: 'Upload Gambar Umum',
-    description: 'Gambar sampul untuk post, proyek, dan konten lain (uploads.controller.ts).',
+    description:
+      'Gambar sampul untuk post, proyek, dan konten lain (uploads.controller.ts).',
     method: 'POST',
     path: '/uploads/image',
     moduleKey: 'media',
@@ -34,7 +35,8 @@ export const UPLOAD_ENDPOINTS: readonly UploadEndpoint[] = [
   {
     key: 'course-materials-file',
     name: 'Upload Materi Mata Kuliah',
-    description: 'File materi perkuliahan yang dilampirkan pada satu pertemuan.',
+    description:
+      'File materi perkuliahan yang dilampirkan pada satu pertemuan.',
     method: 'POST',
     path: '/course-materials/:id/files',
     moduleKey: 'courses',
@@ -45,7 +47,8 @@ export const UPLOAD_ENDPOINTS: readonly UploadEndpoint[] = [
   {
     key: 'thesis-progress-file',
     name: 'Upload Dokumen Progress Bimbingan',
-    description: 'Dokumen yang dilampirkan mahasiswa pada catatan progress bimbingan tugas akhir.',
+    description:
+      'Dokumen yang dilampirkan mahasiswa pada catatan progress bimbingan tugas akhir.',
     method: 'POST',
     path: '/thesis-students/me/progress',
     moduleKey: 'bimbingan',
@@ -56,7 +59,8 @@ export const UPLOAD_ENDPOINTS: readonly UploadEndpoint[] = [
   {
     key: 'thesis-signature',
     name: 'Upload Tanda Tangan Mahasiswa',
-    description: 'Gambar tanda tangan mahasiswa untuk surat persetujuan tugas akhir.',
+    description:
+      'Gambar tanda tangan mahasiswa untuk surat persetujuan tugas akhir.',
     method: 'POST',
     path: '/thesis-students/me/signature',
     moduleKey: 'bimbingan',
@@ -89,7 +93,8 @@ export const UPLOAD_ENDPOINTS: readonly UploadEndpoint[] = [
   {
     key: 'perwalian-issue-attachment',
     name: 'Upload Lampiran Kendala Perwalian',
-    description: 'Lampiran bukti yang disertakan mahasiswa saat melaporkan kendala perwalian.',
+    description:
+      'Lampiran bukti yang disertakan mahasiswa saat melaporkan kendala perwalian.',
     method: 'POST',
     path: '/perwalian/issues',
     moduleKey: 'chatbot-perwalian',
@@ -111,7 +116,8 @@ export const UPLOAD_ENDPOINTS: readonly UploadEndpoint[] = [
   {
     key: 'feedback-report-screenshot',
     name: 'Upload Screenshot Laporan',
-    description: 'Tangkapan layar yang dilampirkan mahasiswa saat mengirim laporan bug/saran.',
+    description:
+      'Tangkapan layar yang dilampirkan mahasiswa saat mengirim laporan bug/saran.',
     method: 'POST',
     path: '/feedback-reports',
     moduleKey: 'laporan',
@@ -122,7 +128,8 @@ export const UPLOAD_ENDPOINTS: readonly UploadEndpoint[] = [
   {
     key: 'plagiarism-bap-document',
     name: 'Upload Dokumen BAP Plagiarisme',
-    description: 'Berita Acara Pemeriksaan hasil cek plagiarisme yang diunggah mahasiswa.',
+    description:
+      'Berita Acara Pemeriksaan hasil cek plagiarisme yang diunggah mahasiswa.',
     method: 'POST',
     path: '/plagiarism-checks/me',
     moduleKey: 'bimbingan',

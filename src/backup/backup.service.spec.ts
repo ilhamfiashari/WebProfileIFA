@@ -15,7 +15,10 @@ describe('BackupService', () => {
   describe('create', () => {
     it('rejects a request with neither component selected', async () => {
       await expect(
-        service.create({ includeDatabase: false, includeFiles: false }, 'admin'),
+        service.create(
+          { includeDatabase: false, includeFiles: false },
+          'admin',
+        ),
       ).rejects.toBeInstanceOf(BadRequestException);
     });
   });

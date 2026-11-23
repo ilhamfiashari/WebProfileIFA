@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, Patch, Put, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Put,
+  UseGuards,
+} from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { UpdateUploadRuleDto } from './dto/update-upload-rule.dto';
 import { UpdateUploadRuleRolesDto } from './dto/update-upload-rule-roles.dto';
@@ -20,7 +28,10 @@ export class UploadRulesController {
   }
 
   @Put(':key/roles')
-  updateRoles(@Param('key') key: string, @Body() dto: UpdateUploadRuleRolesDto) {
+  updateRoles(
+    @Param('key') key: string,
+    @Body() dto: UpdateUploadRuleRolesDto,
+  ) {
     return this.uploadRulesService.updateRoles(key, dto);
   }
 }

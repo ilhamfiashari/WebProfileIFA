@@ -45,8 +45,13 @@ function verificationEncryptionKey() {
 function encryptVerificationCode(code: string) {
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', verificationEncryptionKey(), iv);
-  const encrypted = Buffer.concat([cipher.update(code, 'utf8'), cipher.final()]);
-  return Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString('base64url');
+  const encrypted = Buffer.concat([
+    cipher.update(code, 'utf8'),
+    cipher.final(),
+  ]);
+  return Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString(
+    'base64url',
+  );
 }
 
 function decryptVerificationCode(value: string) {
@@ -258,27 +263,28 @@ export class PlagiarismChecksService {
     const verificationCode = certificateReady
       ? randomBytes(24).toString('base64url')
       : null;
-    const snapshot: TurnitinCertificateSnapshot | null =
-      !certificateReady
-        ? null
-        : {
-            student: {
-              name: existing.thesisStudent.name?.trim() || existing.thesisStudent.nim,
-              nim: existing.thesisStudent.nim,
-              thesisTitle: existing.thesisStudent.thesisTitle?.trim() || '-',
-            },
-            examDate: existing.examDate.toISOString(),
-            similarityPercent: dto.similarityPercent!,
-            status: dto.status as 'Disetujui' | 'Perlu Revisi',
-            dosenNotes: dto.dosenNotes?.trim() || null,
-            reviewedAt: now.toISOString(),
-            reviewer: signerName(reviewer),
-          };
+    const snapshot: TurnitinCertificateSnapshot | null = !certificateReady
+      ? null
+      : {
+          student: {
+            name:
+              existing.thesisStudent.name?.trim() || existing.thesisStudent.nim,
+            nim: existing.thesisStudent.nim,
+            thesisTitle: existing.thesisStudent.thesisTitle?.trim() || '-',
+          },
+          examDate: existing.examDate.toISOString(),
+          similarityPercent: dto.similarityPercent!,
+          status: dto.status as 'Disetujui' | 'Perlu Revisi',
+          dosenNotes: dto.dosenNotes?.trim() || null,
+          reviewedAt: now.toISOString(),
+          reviewer: signerName(reviewer),
+        };
     const updated = await this.prisma.plagiarismCheckRequest.update({
       where: { id },
       data: {
         status: dto.status,
-        similarityPercent: dto.status === 'Menunggu' ? null : dto.similarityPercent,
+        similarityPercent:
+          dto.status === 'Menunggu' ? null : dto.similarityPercent,
         dosenNotes:
           dto.dosenNotes === undefined
             ? undefined
@@ -403,7 +409,9 @@ export class PlagiarismChecksService {
       where: { verificationCodeHash: hashVerificationCode(code) },
     });
     if (!request?.certificateSnapshot || request.status === 'Menunggu') {
-      throw new NotFoundException('Surat tidak ditemukan atau belum divalidasi.');
+      throw new NotFoundException(
+        'Surat tidak ditemukan atau belum divalidasi.',
+      );
     }
     const snapshot = parseCertificateSnapshot(request.certificateSnapshot);
     return {

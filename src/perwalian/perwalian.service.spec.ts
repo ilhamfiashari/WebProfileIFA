@@ -122,7 +122,9 @@ describe('PerwalianService', () => {
     };
     prisma.perwalianStudent.findUnique.mockResolvedValue(student);
 
-    await expect(service.findMe(' EDI.MULYADI3432@GMAIL.COM ')).resolves.toEqual({
+    await expect(
+      service.findMe(' EDI.MULYADI3432@GMAIL.COM '),
+    ).resolves.toEqual({
       registered: true,
       pending: false,
       nim: student.nim,
@@ -136,9 +138,9 @@ describe('PerwalianService', () => {
 
   it('still rejects an unapproved personal email', async () => {
     const { service } = setup();
-    await expect(service.findMe('other.student@gmail.com')).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+    await expect(
+      service.findMe('other.student@gmail.com'),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   describe('decisions', () => {

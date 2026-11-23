@@ -39,9 +39,9 @@ describe('RolesService', () => {
     it('rejects a duplicate role name', async () => {
       prisma.role.findUnique.mockResolvedValue({ id: 'r1', name: 'Operator' });
 
-      await expect(
-        service.create({ name: 'Operator' }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      await expect(service.create({ name: 'Operator' })).rejects.toBeInstanceOf(
+        ConflictException,
+      );
       expect(prisma.role.create).not.toHaveBeenCalled();
     });
 
@@ -60,7 +60,11 @@ describe('RolesService', () => {
   describe('update', () => {
     it('rejects renaming a system role', async () => {
       prisma.role.findUnique
-        .mockResolvedValueOnce({ id: 'r1', name: 'Super Admin', isSystem: true })
+        .mockResolvedValueOnce({
+          id: 'r1',
+          name: 'Super Admin',
+          isSystem: true,
+        })
         // name-collision lookup must not even be reached
         .mockResolvedValue(null);
 
@@ -130,7 +134,10 @@ describe('RolesService', () => {
 
   describe('updateMembers', () => {
     it('rejects a reassignment that would leave zero admins on a system role', async () => {
-      prisma.role.findUnique.mockResolvedValue({ id: 'r-operator', isSystem: false });
+      prisma.role.findUnique.mockResolvedValue({
+        id: 'r-operator',
+        isSystem: false,
+      });
       prisma.adminUser.findMany.mockResolvedValue([{ id: 'u1' }]);
       // Moving the sole Super Admin's only member into this custom role
       // leaves no AdminUser pointed at any isSystem role.
@@ -142,7 +149,10 @@ describe('RolesService', () => {
     });
 
     it('reassigns members when at least one system-role admin remains', async () => {
-      prisma.role.findUnique.mockResolvedValue({ id: 'r-operator', isSystem: false });
+      prisma.role.findUnique.mockResolvedValue({
+        id: 'r-operator',
+        isSystem: false,
+      });
       prisma.adminUser.findMany.mockResolvedValue([{ id: 'u1' }]);
       prisma.adminUser.count.mockResolvedValue(1);
       jest.spyOn(service, 'findOne').mockResolvedValue({} as never);
@@ -190,7 +200,9 @@ describe('RolesService', () => {
       });
 
       expect(prisma.roleModulePermission.createMany).toHaveBeenCalledWith({
-        data: [{ roleId: 'r1', moduleKey: 'courses', canView: true, canEdit: true }],
+        data: [
+          { roleId: 'r1', moduleKey: 'courses', canView: true, canEdit: true },
+        ],
       });
     });
   });

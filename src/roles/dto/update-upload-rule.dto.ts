@@ -1,4 +1,12 @@
-import { IsArray, IsBoolean, IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
+import {
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  Max,
+  Min,
+} from 'class-validator';
 import { ALLOWED_UPLOAD_EXTENSIONS } from '../upload-extensions';
 
 export class UpdateUploadRuleDto {

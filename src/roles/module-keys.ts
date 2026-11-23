@@ -4,7 +4,8 @@
 // redefined per repo the same way. Bimbingan's sub-pages (mahasiswa, jadwal,
 // logbook, permintaan, persetujuan, plagiarisme, aktivitas, dokumen-bap)
 // collapse into a single "bimbingan" key rather than one each.
-export type ModuleCategory = 'Akademik' | 'Konten Website' | 'SEO & Situs' | 'Pengguna & Sistem';
+export type ModuleCategory =
+  'Akademik' | 'Konten Website' | 'SEO & Situs' | 'Pengguna & Sistem';
 
 export type ModuleDefinition = {
   key: string;

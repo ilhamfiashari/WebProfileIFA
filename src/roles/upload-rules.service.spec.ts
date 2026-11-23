@@ -31,7 +31,10 @@ describe('UploadRulesService', () => {
   describe('findAll', () => {
     it('falls back to the endpoint defaults when no row exists yet, and always includes the system role', async () => {
       prisma.uploadRule.findMany.mockResolvedValue([]);
-      prisma.role.findFirst.mockResolvedValue({ id: 'super', name: 'Super Admin' });
+      prisma.role.findFirst.mockResolvedValue({
+        id: 'super',
+        name: 'Super Admin',
+      });
 
       const all = await service.findAll();
 
@@ -49,10 +52,15 @@ describe('UploadRulesService', () => {
           maxSizeKb: 1024,
           maxFiles: 1,
           isActive: true,
-          roles: [{ role: { id: 'super', name: 'Super Admin', isSystem: true } }],
+          roles: [
+            { role: { id: 'super', name: 'Super Admin', isSystem: true } },
+          ],
         },
       ]);
-      prisma.role.findFirst.mockResolvedValue({ id: 'super', name: 'Super Admin' });
+      prisma.role.findFirst.mockResolvedValue({
+        id: 'super',
+        name: 'Super Admin',
+      });
 
       const all = await service.findAll();
       const image = all.find((r) => r.endpointKey === 'uploads-image');
@@ -112,7 +120,9 @@ describe('UploadRulesService', () => {
       prisma.uploadRule.findMany.mockResolvedValue([]);
       prisma.role.findFirst.mockResolvedValue(null);
 
-      await service.updateRoles('uploads-image', { roleIds: ['super', 'operator'] });
+      await service.updateRoles('uploads-image', {
+        roleIds: ['super', 'operator'],
+      });
 
       expect(prisma.uploadRuleRole.createMany).toHaveBeenCalledWith({
         data: [{ ruleId: 'rule-1', roleId: 'operator' }],

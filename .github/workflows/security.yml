@@ -1,11 +1,9 @@
 name: Security
 
 # Semgrep OSS (SAST), gitleaks (secrets), npm audit (dependencies) and hadolint
-# (Dockerfiles). The container image scan is in image-scan.yml.
-#
-# Both repos are private on a free account, so CodeQL / the Security tab
-# (GitHub Advanced Security) are not available; Semgrep findings are printed in
-# the log and kept as a SARIF artifact instead.
+# (Dockerfiles). The container image scan is in image-scan.yml and CodeQL is in
+# codeql.yml. Semgrep findings are printed in the log, uploaded as a SARIF
+# artifact, and published to GitHub Code Scanning when permissions allow.
 #
 # Each job fails the run on its findings. This workflow is separate from
 # deploy.yml on purpose: a SAST finding never blocks or triggers a deploy.
@@ -34,6 +32,9 @@ jobs:
     name: Semgrep
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install Semgrep
@@ -66,6 +67,12 @@ jobs:
           path: semgrep.sarif
           if-no-files-found: ignore
           retention-days: 30
+      - name: Upload Semgrep SARIF to Code Scanning
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+        if: ${{ always() && hashFiles('semgrep.sarif') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
 
   # Secrets: pushes and PRs scan only the new commits, so an old finding in the
   # history can never keep every later run red; the weekly/manual run scans the

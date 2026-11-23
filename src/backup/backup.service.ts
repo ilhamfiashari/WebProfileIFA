@@ -71,10 +71,7 @@ export class BackupService {
     return new Date().toISOString().replace(/[:.]/g, '-');
   }
 
-  async create(
-    dto: CreateBackupDto,
-    triggeredBy: string,
-  ): Promise<BackupMeta> {
+  async create(dto: CreateBackupDto, triggeredBy: string): Promise<BackupMeta> {
     if (!dto.includeDatabase && !dto.includeFiles) {
       throw new BadRequestException(
         'Pilih setidaknya satu komponen untuk dicadangkan.',
@@ -126,11 +123,8 @@ export class BackupService {
 
     const dbOk = !dto.includeDatabase || dbSizeBytes !== null;
     const filesOk = !dto.includeFiles || filesSizeBytes !== null;
-    const status: BackupMeta['status'] = !dbOk && !filesOk
-      ? 'failed'
-      : dbOk && filesOk
-        ? 'success'
-        : 'partial';
+    const status: BackupMeta['status'] =
+      !dbOk && !filesOk ? 'failed' : dbOk && filesOk ? 'success' : 'partial';
 
     const meta: BackupMeta = {
       id,
@@ -176,7 +170,8 @@ export class BackupService {
 
   remove(id: string): void {
     const dir = backupDir(id);
-    if (!existsSync(dir)) throw new NotFoundException(`Backup "${id}" not found`);
+    if (!existsSync(dir))
+      throw new NotFoundException(`Backup "${id}" not found`);
     rmSync(dir, { recursive: true, force: true });
   }
 
