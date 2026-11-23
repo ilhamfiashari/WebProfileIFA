@@ -12,7 +12,7 @@ async function main() {
   const username = process.env.ADMIN_USERNAME || 'admin';
   const admin = await prisma.adminUser.findUnique({ where: { username } });
   if (!admin) {
-    console.log(`Admin user "${username}" not found. Nothing to do.`);
+    console.log('Target admin user not found. Nothing to do.');
     return;
   }
 
@@ -38,7 +38,7 @@ async function main() {
     },
   });
 
-  console.log(`MFA reset for "${username}".`);
+  console.log('MFA reset for target admin user.');
   console.log(
     `Removed ${passkeys.count} passkey(s) and ${recoveryCodes.count} recovery code(s), ended ${sessions.count} session(s).`,
   );

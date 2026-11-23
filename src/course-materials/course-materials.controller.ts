@@ -129,7 +129,7 @@ export class CourseMaterialsController {
     @Param('id') id: string,
     @UploadedFiles() files?: Express.Multer.File[],
   ) {
-    if (!files || files.length === 0) {
+    if (!Array.isArray(files) || files.length === 0) {
       throw new BadRequestException('No file uploaded');
     }
     for (const file of files) {

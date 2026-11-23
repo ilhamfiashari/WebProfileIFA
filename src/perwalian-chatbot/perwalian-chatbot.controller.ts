@@ -100,9 +100,9 @@ export class PerwalianChatbotController {
   )
   async uploadDocuments(
     @UploadedFiles() files: Express.Multer.File[] | undefined,
-    @Body('title') title?: string,
+    @Body('title') title?: unknown,
   ) {
-    if (!files || files.length === 0) {
+    if (!Array.isArray(files) || files.length === 0) {
       throw new BadRequestException('No file uploaded');
     }
     for (const file of files) {
@@ -114,7 +114,8 @@ export class PerwalianChatbotController {
         'File content does not match its declared type',
       );
     }
-    const sharedTitle = files.length === 1 ? title?.trim() || '' : '';
+    const sharedTitle =
+      files.length === 1 && typeof title === 'string' ? title.trim() : '';
     return this.documents.uploadMany(files, sharedTitle);
   }
 

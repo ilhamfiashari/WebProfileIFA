@@ -114,7 +114,9 @@ function normalizeToken(token: string): string {
 
 /** Content words in order, as written — no expansions. */
 function baseTokens(text: string): string[] {
+  if (typeof text !== 'string') return [];
   return text
+    .slice(0, 4000)
     .toLowerCase()
     .normalize('NFKD')
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
@@ -132,7 +134,8 @@ export function tokenize(text: string): string[] {
 
 function bigrams(tokens: string[]): Set<string> {
   const pairs = new Set<string>();
-  for (let i = 1; i < tokens.length; i++) {
+  const bound = Array.isArray(tokens) ? Math.min(tokens.length, 512) : 0;
+  for (let i = 1; i < bound; i++) {
     pairs.add(`${tokens[i - 1]} ${tokens[i]}`);
   }
   return pairs;
