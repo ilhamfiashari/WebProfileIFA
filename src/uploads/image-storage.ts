@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, statSync } from 'fs';
 import { join } from 'path';
+import { safePathUnder } from '../common/safe-path';
 
 // Persists outside `dist/` and outside git (see .gitignore) so uploaded
 // images survive both rebuilds and `git pull` on the production deploy —
@@ -13,7 +14,7 @@ export function ensureImageUploadDir(): void {
 }
 
 export function imageFilePath(filename: string): string {
-  return join(IMAGE_UPLOAD_DIR, filename);
+  return safePathUnder(IMAGE_UPLOAD_DIR, filename);
 }
 
 const EXTENSION_BY_MIMETYPE: Record<string, string> = {

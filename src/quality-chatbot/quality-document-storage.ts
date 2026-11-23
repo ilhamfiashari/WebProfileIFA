@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, unlinkSync } from 'fs';
 import { join } from 'path';
+import { safePathUnder } from '../common/safe-path';
 
 export type UploadedDocumentExtension = 'pdf' | 'docx' | 'xlsx' | 'md';
 
@@ -63,7 +64,7 @@ export function qualityDocumentDiskPath(
   documentId: string,
   ext: UploadedDocumentExtension,
 ): string {
-  return join(QUALITY_DOCUMENTS_UPLOAD_DIR, `${documentId}.${ext}`);
+  return safePathUnder(QUALITY_DOCUMENTS_UPLOAD_DIR, `${documentId}.${ext}`);
 }
 
 export function deleteQualityDocumentFromDisk(

@@ -1,6 +1,7 @@
 import { mkdirSync } from 'fs';
 import { join } from 'path';
 import { BadRequestException } from '@nestjs/common';
+import { safePathUnder } from '../common/safe-path';
 
 export const BACKUPS_DIR = join(process.cwd(), 'backups');
 export const UPLOADS_DIR = join(process.cwd(), 'uploads');
@@ -35,10 +36,7 @@ export function isSafeBackupId(id: string): boolean {
 
 export function backupDir(id: string): string {
   if (!isSafeBackupId(id)) {
-    // A NestJS exception (not a plain Error) so a path-traversal-shaped id
-    // in a request param surfaces as a clean 400, not a generic 500 that
-    // leaks the fact that an unhandled exception happened.
     throw new BadRequestException(`Invalid backup id: "${id}"`);
   }
-  return join(BACKUPS_DIR, id);
+  return safePathUnder(BACKUPS_DIR, id);
 }
