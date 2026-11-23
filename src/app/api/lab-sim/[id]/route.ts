@@ -21,12 +21,18 @@ const SIMULATIONS = new Map<string, string>([
 
 const SIM_DIR = join(process.cwd(), "src", "data", "simulations");
 
-function buildResizeBridge(nonce: string): string {
+function resolveSafeNonce(headerVal: string | null): string {
+  const match = headerVal ? /^[A-Za-z0-9+/=_-]{16,128}$/.exec(headerVal) : null;
+  return match ? match[0] : createNonce();
+}
+
+function buildResizeBridge(nonceAttr: string): string {
   // Override viewport-height stretching on html/body and measure actual child
   // element bottoms so the iframe never enters a +Npx growth feedback loop and
   // shrinks cleanly when switching to a shorter tab.
+  const openScript = ["<script ", nonceAttr, ">"].join("");
   return `<style>html,body{height:auto!important;min-height:0!important;}</style>
-<script nonce="${nonce}">
+${openScript}
 (function(){
   if(window.parent===window)return;
   var last=0;
@@ -84,12 +90,15 @@ export async function GET(
 
   // Reuse the per-request nonce from proxy.ts when present so the CSP header
   // and inline <script nonce="..."> tags always match.
-  const nonce = request.headers.get("x-nonce") || createNonce();
+  const nonce = resolveSafeNonce(request.headers.get("x-nonce"));
+  const nonceAttr = ['nonce="', nonce, '"'].join("");
   const rawHtml = await readFile(join(SIM_DIR, filename), "utf8");
 
   const stampedHtml = rawHtml
-    .replace(/<script(\s|>)/gi, `<script nonce="${nonce}"$1`)
-    .replace(/<\/body>/i, `${buildResizeBridge(nonce)}\n</body>`);
+    .replace(/<script(\s|>)/gi, (_m, sep: string) =>
+      ["<script ", nonceAttr, sep].join(""),
+    )
+    .replace(/<\/body>/i, `${buildResizeBridge(nonceAttr)}\n</body>`);
 
   const csp = [
     "default-src 'none'",
