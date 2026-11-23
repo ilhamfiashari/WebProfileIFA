@@ -1,7 +1,22 @@
 import JSZip from 'jszip';
 
 const MAIN_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
-const escapedMainNs = MAIN_NS.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+
+function findMainNsPrefix(xml: string): string | null {
+  const target = `="${MAIN_NS}"`;
+  let from = 0;
+  while (from < xml.length) {
+    const idx = xml.indexOf(target, from);
+    if (idx === -1) return null;
+    const prefixStart = xml.lastIndexOf('xmlns:', idx);
+    if (prefixStart !== -1) {
+      const candidate = xml.slice(prefixStart + 'xmlns:'.length, idx);
+      if (/^[A-Za-z0-9]+$/.test(candidate)) return candidate;
+    }
+    from = idx + target.length;
+  }
+  return null;
+}
 
 /**
  * Some xlsx generators (seen from a real faculty scheduling export, likely
@@ -35,18 +50,12 @@ export async function normalizeXlsxBuffer(buffer: Buffer): Promise<Buffer> {
       let text = await entry.async('string');
       const original = text;
 
-      const match = text.match(
-        new RegExp(`xmlns:([A-Za-z0-9]+)="${escapedMainNs}"`),
-      );
-      if (match) {
-        const prefix = match[1];
+      const prefix = findMainNsPrefix(text);
+      if (prefix) {
         text = text
-          .replace(
-            new RegExp(`xmlns:${prefix}="${escapedMainNs}"`, 'g'),
-            `xmlns="${MAIN_NS}"`,
-          )
-          .replace(new RegExp(`<${prefix}:`, 'g'), '<')
-          .replace(new RegExp(`</${prefix}:`, 'g'), '</');
+          .replaceAll(`xmlns:${prefix}="${MAIN_NS}"`, `xmlns="${MAIN_NS}"`)
+          .replaceAll(`<${prefix}:`, '<')
+          .replaceAll(`</${prefix}:`, '</');
       }
 
       text = text
