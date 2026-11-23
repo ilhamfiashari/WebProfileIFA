@@ -114,7 +114,7 @@ export function LogbookSubmitDialog({
   const [submitted, setSubmitted] = useState(false);
 
   const minimumSessions = summary?.minimumSessions ?? 2;
-  const minimumNote = summary?.minimumNoteLength ?? 20;
+  const minimumNote = summary?.minimumNoteLength ?? 1;
   const sessions = [...progress].sort((a, b) => a.date.localeCompare(b.date));
   const canSubmit = Boolean(summary?.canSubmit);
   const blocker = summary?.blockers?.[0];
@@ -334,9 +334,7 @@ export function LogbookSubmitDialog({
                           />
                           <Check
                             state={shortNotes === 0 && sessions.length > 0 ? "ok" : "fail"}
-                            title={t("Catatan kegiatan minimal {count} karakter", {
-                              count: minimumNote,
-                            })}
+                            title={t("Catatan kegiatan terisi")}
                             detail={
                               shortNotes === 0
                                 ? t("Semua sesi terisi lengkap")

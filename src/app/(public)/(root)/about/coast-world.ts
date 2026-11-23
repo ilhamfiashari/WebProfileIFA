@@ -43,10 +43,19 @@ const smooth = (low: number, high: number, value: number) => { const t = saturat
 const across = (delta: number) => delta - Math.round(delta);
 
 // Volcanoes and islets: [u, v, radius (tile units), height (m)].
-const CONES: [number, number, number, number][] = [[0.36, 0.3, 0.13, 2900], [0.67, 0.7, 0.07, 1500], [0.6, 0.14, 0.035, 620]];
+export const COAST_CONES: readonly [number, number, number, number][] = [[0.36, 0.3, 0.13, 2900], [0.67, 0.7, 0.07, 1500], [0.6, 0.14, 0.035, 620]];
 // Lakes in the lowlands: [u, v, radius (tile units), water level (m)].
-const LAKES: [number, number, number, number][] = [[0.372, 0.615, 0.014, 24], [0.378, 0.468, 0.018, 38], [0.335, 0.115, 0.021, 64], [0.366, 0.93, 0.013, 19], [0.29, 0.74, 0.024, 120]];
-const ISLETS: [number, number, number, number][] = [[0.63, 0.42, 0.013, 210], [0.72, 0.31, 0.011, 160], [0.78, 0.9, 0.016, 300], [0.435, 0.86, 0.012, 190], [0.61, 0.55, 0.009, 120], [0.84, 0.52, 0.02, 380], [0.74, 0.08, 0.012, 170]];
+export const COAST_LAKES: readonly [number, number, number, number][] = [[0.372, 0.615, 0.014, 24], [0.378, 0.468, 0.018, 38], [0.335, 0.115, 0.021, 64], [0.366, 0.93, 0.013, 19], [0.29, 0.74, 0.024, 120]];
+export const COAST_ISLETS: readonly [number, number, number, number][] = [
+  [0.545, 0.575, 0.012, 145],
+  [0.63, 0.42, 0.015, 220],
+  [0.72, 0.31, 0.013, 175],
+  [0.78, 0.9, 0.016, 300],
+  [0.435, 0.86, 0.012, 190],
+  [0.61, 0.55, 0.012, 150],
+  [0.84, 0.52, 0.02, 380],
+  [0.74, 0.08, 0.013, 185],
+];
 
 /** Terrain height and water level in metres at tile coordinates (0..1). The sea is level 0; a lake has its own. */
 function elevation(u: number, v: number, out: { height: number; level: number }) {
@@ -65,7 +74,7 @@ function elevation(u: number, v: number, out: { height: number; level: number })
     const offshore = -inland;
     height = -(1.5 + 55 * saturate(offshore / 0.012) + 420 * saturate((offshore - 0.012) / 0.1) ** 0.8);
   }
-  for (const [cu, cv, radius, peak] of CONES) {
+  for (const [cu, cv, radius, peak] of COAST_CONES) {
     const du = across(u - cu), dv = across(v - cv), distance = Math.hypot(du, dv);
     if (distance > radius * 1.6) continue;
     // Concave flanks, gullies that deepen downslope, and a small crater.
@@ -74,12 +83,16 @@ function elevation(u: number, v: number, out: { height: number; level: number })
     height += cone - peak * 0.06 * Math.exp(-((distance / (radius * 0.022)) ** 2));
     height += (medium - 0.5) * 220 * smooth(0, 800, cone) * (1 - smooth(1500, 2600, cone));
   }
-  for (const [cu, cv, radius, peak] of ISLETS) {
+  for (const [cu, cv, radius, peak] of COAST_ISLETS) {
     const distance = Math.hypot(across(u - cu), across(v - cv));
-    if (distance < radius * 3) height += peak * 1.5 * Math.exp(-((distance / radius) ** 2)) * (0.6 + 0.8 * medium);
+    if (distance < radius * 3.2) {
+      // Rise cleanly above the deep strait seabed with a gentle coral-sand apron.
+      const shape = Math.exp(-((distance / radius) ** 2)) * (0.78 + 0.44 * medium);
+      height = Math.max(height, -380 + (peak + 380) * shape);
+    }
   }
   out.level = 0;
-  for (const [cu, cv, radius, level] of LAKES) {
+  for (const [cu, cv, radius, level] of COAST_LAKES) {
     // An uneven shoreline, a shallow bowl, and gentle ground around it that always stands above the water.
     const reach = Math.hypot(across(u - cu), across(v - cv));
     if (reach > radius * 3.4) continue;

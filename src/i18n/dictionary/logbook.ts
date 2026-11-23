@@ -104,6 +104,7 @@ export const LOGBOOK: Record<string, string> = {
   "{count} sesi di luar jadwal yang terdaftar": "{count} sessions outside the registered schedule",
   "Judul tugas akhir terisi": "Thesis title filled in",
   "Lengkapi judul TA di menu Profil": "Fill in your thesis title in the Profile menu",
+  "Catatan kegiatan terisi": "Activity notes filled in",
   "Catatan kegiatan minimal {count} karakter": "Activity notes of at least {count} characters",
   "Semua sesi terisi lengkap": "All sessions are complete",
   "{count} sesi perlu dilengkapi": "{count} sessions need completing",
@@ -130,6 +131,8 @@ export const LOGBOOK: Record<string, string> = {
     "Fill in your thesis title in your profile first.",
   "Masih ada pengajuan logbook yang menunggu validasi admin.":
     "A logbook submission is still awaiting admin validation.",
+  "Lengkapi catatan kegiatan pada {count} riwayat bimbingan.":
+    "Complete the activity notes on {count} supervision sessions.",
   "Lengkapi catatan kegiatan (minimal {min} karakter) pada {count} riwayat bimbingan.":
     "Complete the activity notes (at least {min} characters) on {count} supervision sessions.",
   "Lengkapi catatan minimal {count} karakter pada riwayat bimbingan":

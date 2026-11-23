@@ -123,12 +123,28 @@ void main() {
       land = mix(land, land * (0.5 + (1.0 - smoothstep(0.0, 1.0, nearest))) * (0.8 + 0.4 * tint), canopy);
     }
     land = mix(land, mix(vec3(0.16, 0.14, 0.12), vec3(0.26, 0.23, 0.2), d2), smoothstep(0.3, 0.58, slope));
-    land = mix(land, vec3(0.56, 0.47, 0.33), smoothstep(8.0, 1.5, shore) * smoothstep(0.22, 0.04, slope));
-    // Coastal villages on low, level ground: roofs nearby, a pale patch from far away.
-    float settled = smoothstep(0.55, 0.7, atmoFbm(vWorld / 2700.0 + 3.0, 3)) * smoothstep(150.0, 25.0, h) * smoothstep(3.0, 9.0, shore) * smoothstep(0.16, 0.04, slope);
-    float roof = atmoHash(floor(vWorld / 24.0));
-    float fine = 1.0 - smoothstep(2500.0, 9000.0, dist);
-    land = mix(land, mix(vec3(0.6, 0.57, 0.52), vec3(0.5, 0.24, 0.16), step(0.86, roof)), mix(settled * 0.28, step(0.7, roof) * settled, fine));
+    // Subtle terraced agriculture contours on gentle volcanic foothills.
+    float terraceMask = smoothstep(35.0, 90.0, h) * smoothstep(420.0, 220.0, h) * smoothstep(0.22, 0.07, slope) * smoothstep(0.02, 0.08, slope) * smoothstep(0.45, 0.62, atmoFbm(vWorld / 3800.0 + 17.0, 3));
+    if (terraceMask > 0.01) {
+      float stepBand = sin(h * 0.55 + d2 * 3.0);
+      vec3 paddy = mix(vec3(0.13, 0.27, 0.07), vec3(0.24, 0.33, 0.09), 0.5 + 0.5 * stepBand);
+      land = mix(land, paddy, terraceMask * 0.65);
+    }
+    // Dry pale sand beach, darkening smoothly into wet sand right at the water's edge.
+    float beach = smoothstep(9.0, 1.5, shore) * smoothstep(0.24, 0.04, slope);
+    vec3 sand = mix(vec3(0.58, 0.49, 0.34), vec3(0.32, 0.27, 0.19), smoothstep(2.4, 0.2, shore));
+    land = mix(land, sand, beach);
+    // Coastal villages on low, level ground: roofs & paved lots nearby, pale warm cluster from afar.
+    float settled = smoothstep(0.52, 0.68, atmoFbm(vWorld / 2700.0 + 3.0, 3)) * smoothstep(150.0, 25.0, h) * smoothstep(3.0, 9.0, shore) * smoothstep(0.16, 0.04, slope);
+    float roof = atmoHash(floor(vWorld / 22.0));
+    float fine = 1.0 - smoothstep(2500.0, 11000.0, dist);
+    vec3 townPad = mix(vec3(0.34, 0.33, 0.31), vec3(0.46, 0.44, 0.41), d2);
+    land = mix(land, townPad, settled * 0.35);
+    land = mix(land, mix(vec3(0.62, 0.58, 0.52), vec3(0.52, 0.24, 0.15), step(0.82, roof)), mix(settled * 0.34, step(0.66, roof) * settled, fine));
+    // Winding coastal highway hugging the lowland contour behind the beaches.
+    float roadBand = smoothstep(3.2 + foot * 0.45, 0.0, abs(shore - 19.0 - (d1 - 0.5) * 6.0)) * smoothstep(0.15, 0.05, slope) * (1.0 - lake);
+    float roadFade = 1.0 - smoothstep(4500.0, 22000.0, dist);
+    land = mix(land, vec3(0.18, 0.19, 0.21), roadBand * roadFade * 0.85);
     // Relief shadow: three samples toward the sun, longer when it is low.
     float reach = max(length(sun.xz), 0.05), lit = 1.0;
     vec2 toward = sun.xz / reach;
@@ -139,8 +155,9 @@ void main() {
     }
     color = land * (coastAmbient * (0.55 + 0.45 * n.y) + sunLight * max(dot(n, sun), 0.0) * lit * 0.42);
     color *= 1.0 - atmoWet * 0.22;
-    // After dark the villages are their lamps.
-    color += vec3(1.0, 0.72, 0.38) * atmoPhase.y * mix(settled * 0.05, step(0.82, roof) * settled * 1.6, fine);
+    // After dark the villages and coastal road glow with warm streetlamps.
+    color += vec3(1.0, 0.72, 0.38) * atmoPhase.y * mix(settled * 0.07, step(0.8, roof) * settled * 1.8, fine);
+    color += vec3(1.0, 0.76, 0.44) * atmoPhase.y * roadBand * roadFade * 0.45;
   } else {
     // A lake is sheltered: a fraction of the sea's waves, no surf, no ships.
     float depth = -shore, sea = coastSea.x * mix(1.0, 0.25, lake);

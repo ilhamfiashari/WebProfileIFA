@@ -457,9 +457,7 @@ export function LogbookPanel({
               detail={
                 notesMet
                   ? t("Tidak ada sesi kosong")
-                  : t("Lengkapi catatan minimal {count} karakter pada riwayat bimbingan", {
-                      count: data.minimumNoteLength,
-                    })
+                  : t("Lengkapi catatan pada riwayat bimbingan")
               }
             />
             <Requirement

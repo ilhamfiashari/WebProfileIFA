@@ -15,6 +15,7 @@ import { createLightningBolt, createPrecipitation, PRECIPITATION_LAYER } from ".
 import type { FlightAtmosphere } from "./use-flight-atmosphere";
 import { COAST, createClipmap, createCoastWorld } from "./coast-world";
 import { createCoastSurfaceMaterial, createCoastUniforms } from "./coast-shaders";
+import { createCoastProps } from "./coast-props";
 
 type Props = {
   running: boolean;
@@ -166,6 +167,10 @@ export default function TropicalCoast(props: Props) {
       scene.add(surface);
 
       yield;
+      const coastProps = yield* createCoastProps(world, uniforms, coast);
+      scene.add(coastProps.group);
+
+      yield;
       const shipMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
       patchAtmosphereFog(shipMaterial, uniforms);
       const geometries = Object.fromEntries((Object.keys(HULLS) as Hull[]).map(hull => [hull, shipGeometry(hull)])) as Record<Hull, THREE.BufferGeometry>;
@@ -251,6 +256,7 @@ export default function TropicalCoast(props: Props) {
         coast.coastOrigin.value.copy(origin);
         coast.coastParams.value.z = pilot.elapsed;
         coast.coastSea.value.set(Math.min(1, 0.18 + Math.abs(state.wind) / 18 + look.storm * 0.5), Math.min(1, look.rain + look.storm * 0.5), (2 * Math.tan((camera.fov * Math.PI) / 360)) / (zoom * Math.max(1, height)), 0);
+        coastProps.update(origin, pilot.elapsed, Math.min(1, state.night + state.twilight * 0.65), state.wind);
         // Rain falls from the cloud deck: above its top the air is dry.
         const wetAir = 1 - THREE.MathUtils.smoothstep(pilot.altitude, FLIGHT_CLOUDS.entry, FLIGHT_CLOUDS.top);
         precipitation.update(dt, pilot.elapsed, Math.max(look.rain, look.snow * 0.6) * wetAir, look.snow, forward, state.wind, PRECIPITATION_QUALITY[tier], rainLight);
@@ -313,6 +319,7 @@ export default function TropicalCoast(props: Props) {
         renderer.domElement.removeEventListener("webglcontextrestored", onRestored);
         for (const geometry of [surface.geometry, sky.geometry, lampGeometry, ...Object.values(geometries)]) geometry.dispose();
         for (const material of [surfaceMaterial, skyMaterial, shipMaterial, lampMaterial]) material.dispose();
+        coastProps.dispose();
         world.dispose(); moonTexture.dispose(); precipitation.dispose(); bolt.dispose();
         renderer.forceContextLoss(); renderer.dispose(); renderer.domElement.remove();
       };
