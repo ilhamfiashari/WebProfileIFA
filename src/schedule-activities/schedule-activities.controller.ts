@@ -60,7 +60,8 @@ export class ScheduleActivitiesController {
   }
 
   @Get()
-  findPublishedOccurrences(@Query() range: ScheduleRangeDto) {
+  async findPublishedOccurrences(@Query() range: ScheduleRangeDto) {
+    await this.service.sweepOverdueBookings();
     return this.service.findPublishedOccurrences(range.from, range.to);
   }
 
@@ -87,7 +88,8 @@ export class ScheduleActivitiesController {
   // "add a student to a session" picker. Declared before admin/:id.
   @UseGuards(JwtAuthGuard)
   @Get('admin/sessions')
-  listAdminSessions(@Query() range: AdminSessionsRangeDto) {
+  async listAdminSessions(@Query() range: AdminSessionsRangeDto) {
+    await this.service.sweepOverdueBookings();
     return this.service.listAdminSessions(range.from, range.to);
   }
 
@@ -146,19 +148,25 @@ export class ScheduleActivitiesController {
 
   @UseGuards(JwtAuthGuard)
   @Get(':id/bookings')
-  listBookings(@Param('id') id: string, @Query('date') date: string) {
+  async listBookings(@Param('id') id: string, @Query('date') date: string) {
+    await this.service.sweepOverdueBookings();
     return this.service.listBookings(id, date);
   }
 
   @UseGuards(JwtAuthGuard)
   @Get(':id/bookings/all')
-  listAllBookingsForActivity(@Param('id') id: string) {
+  async listAllBookingsForActivity(@Param('id') id: string) {
+    await this.service.sweepOverdueBookings();
     return this.service.listAllBookingsForActivity(id);
   }
 
   @UseGuards(JwtAuthGuard)
   @Post(':id/bookings')
-  addBooking(@Param('id') id: string, @Body() dto: CreateScheduleBookingDto) {
+  async addBooking(
+    @Param('id') id: string,
+    @Body() dto: CreateScheduleBookingDto,
+  ) {
+    await this.service.sweepOverdueBookings();
     return this.service.addBooking(id, dto);
   }
 
@@ -215,7 +223,8 @@ export class ScheduleActivitiesController {
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @StudentSelfService()
   @Post(':id/self-booking')
-  selfBook(@Param('id') id: string, @Body() dto: SelfBookScheduleDto) {
+  async selfBook(@Param('id') id: string, @Body() dto: SelfBookScheduleDto) {
+    await this.service.sweepOverdueBookings();
     return this.service.selfBook(
       id,
       dto.date,
@@ -236,17 +245,19 @@ export class ScheduleActivitiesController {
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('booking-invites/:token/respond')
-  respondToBookingInvite(
+  async respondToBookingInvite(
     @Param('token') token: string,
     @Body() dto: RespondBookingInviteDto,
   ) {
+    await this.service.sweepOverdueBookings();
     return this.service.respondToBookingInvite(token, dto.action);
   }
 
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @StudentSelfService()
   @Get('self-bookings')
-  listMyBookings(@Query('email') email: string) {
+  async listMyBookings(@Query('email') email: string) {
+    await this.service.sweepOverdueBookings();
     return this.service.listMyBookings(email);
   }
 

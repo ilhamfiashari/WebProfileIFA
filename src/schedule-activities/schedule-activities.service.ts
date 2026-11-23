@@ -263,12 +263,27 @@ function weekRange(day: Date) {
 @Injectable()
 export class ScheduleActivitiesService {
   private readonly logger = new Logger(ScheduleActivitiesService.name);
+  private overdueSweepInFlight: Promise<number> | null = null;
 
   constructor(
     private prisma: PrismaService,
     private mailer: ThesisNotificationMailer,
     private thesisStudentsService: ThesisStudentsService,
   ) {}
+
+  /** Deduplicates concurrent overdue-booking sweeps triggered by incoming
+   * HTTP requests or capacity checks so overdue slots free their quota
+   * immediately without waiting for the 5-minute cron tick. */
+  async sweepOverdueBookings(): Promise<number> {
+    if (!this.overdueSweepInFlight) {
+      this.overdueSweepInFlight = this.cancelOverdueNoShowBookings().finally(
+        () => {
+          this.overdueSweepInFlight = null;
+        },
+      );
+    }
+    return this.overdueSweepInFlight;
+  }
 
   // 09:00 WIB daily (WIB = UTC+7, so 02:00 UTC).
   @Cron('0 2 * * *')
@@ -365,7 +380,11 @@ export class ScheduleActivitiesService {
   async cancelOverdueNoShowBookings(): Promise<number> {
     const now = new Date();
     const candidates = await this.prisma.scheduleBooking.findMany({
-      where: { noShowAt: null, scheduleActivity: { category: 'Bimbingan' } },
+      where: {
+        noShowAt: null,
+        cancelledAt: null,
+        scheduleActivity: { category: 'Bimbingan' },
+      },
       include: {
         scheduleActivity: { include: { exceptions: true } },
         thesisStudent: true,
@@ -820,7 +839,46 @@ export class ScheduleActivitiesService {
         seatMode ?? undefined,
       );
       if (bookedCount >= quota) {
-        throw new BadRequestException(seatQuotaFullMessage(seatMode));
+        const now = new Date();
+        const hasOverdueCandidate =
+          activity.category === 'Bimbingan' &&
+          activity.bookings.some((b) => {
+            if (b.noShowAt || b.cancelledAt) return false;
+            if (dateKey(b.date) !== dayKeyStr) return false;
+            if (!(b.createdAt instanceof Date)) return false;
+            const dosenAdded = Boolean(b.addedByDosenAt || b.extraFillUntil);
+            const deadline = dosenAdded
+              ? dosenAddedFillDeadline(
+                  b,
+                  sessionInstant(
+                    b.date,
+                    exception?.endTime ?? activity.endTime,
+                  ),
+                )
+              : fillDeadline(
+                  b,
+                  occurrenceStartInstant(
+                    b.date,
+                    effectiveStartTime(activity, exception),
+                  ),
+                );
+            return now >= deadline;
+          });
+        if (hasOverdueCandidate && (await this.sweepOverdueBookings()) > 0) {
+          const refreshed = await this.findOneAny(activityId);
+          activity.bookings = refreshed.bookings;
+          const refreshedCount = countActiveSeats(
+            activity.bookings,
+            dayKeyStr,
+            activity.bimbinganMode,
+            seatMode ?? undefined,
+          );
+          if (refreshedCount >= quota) {
+            throw new BadRequestException(seatQuotaFullMessage(seatMode));
+          }
+        } else {
+          throw new BadRequestException(seatQuotaFullMessage(seatMode));
+        }
       }
     }
 

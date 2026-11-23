@@ -74,12 +74,13 @@ function cleanRowTemplate(
 }
 
 /** persetujuan: a single fixed page, not a repeating grid. "Nama:" / "NIM:" /
- * "Judul Tugas Akhir:" / "Pembimbing Tugas Akhir II:" already have nothing
- * after their colon in the supplied template — only the two date
- * placeholders, the student's signature line, and the NIM line next to it
- * carry sample text, each as its own isolated run (verified against the
- * actual document.xml), so each is targeted by its exact, literal markup
- * rather than a structural sweep like the row templates above. */
+ * "Judul Tugas Akhir:" already have nothing after their colon in the supplied
+ * template — only the two date placeholders, the student's signature line,
+ * the NIM line next to it, and the two "Pembimbing Tugas Akhir" lines (cleared
+ * so a wrapped thesis title can push them down dynamically) carry text that
+ * needs clearing. Each placeholder is targeted by its exact literal markup
+ * while retaining the paragraph nodes so LibreOffice preserves the page
+ * geometry below them. */
 function clearApprovalLetterPlaceholders(xml: string): string {
   const replacements: [string, string][] = [
     ['<w:t>tanggal bulan tahun</w:t>', '<w:t></w:t>'],
@@ -96,6 +97,19 @@ function clearApprovalLetterPlaceholders(xml: string): string {
       );
     }
     xml = xml.split(find).join(replace);
+  }
+  let clearedAdvisors = 0;
+  xml = xml.replace(
+    /<w:p\b[^>]*>(?:(?!<\/w:p>)[\s\S])*?Pembimbing Tugas Akhir (?:I|II)<\/w:t>[\s\S]*?<\/w:p>/g,
+    (paragraph) => {
+      clearedAdvisors += 1;
+      return paragraph.replace(/(<w:t\b[^>]*>)[\s\S]*?(<\/w:t>)/g, '$1$2');
+    },
+  );
+  if (clearedAdvisors !== 2) {
+    throw new Error(
+      `Unexpected approval letter template structure (expected 2 advisor rows, found ${clearedAdvisors})`,
+    );
   }
   return xml;
 }

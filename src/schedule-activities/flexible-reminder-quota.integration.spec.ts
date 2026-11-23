@@ -327,4 +327,57 @@ describe('flexible reminder/deadline hours, auto-expanded quota & history range 
     );
     expect(lastOneWeek.map((row) => row.date)).toEqual(['2026-11-09']);
   });
+
+  it('automatically frees quota immediately when an overdue booking missed the fill deadline (even before cron)', async () => {
+    const s1 = await makeStudent(1);
+    const s2 = await makeStudent(2);
+    const activity = await schedule.create({
+      title: 'Bimbingan Async',
+      category: 'Bimbingan',
+      dayOfWeek: 1,
+      startTime: '09:00',
+      endTime: '10:00',
+      startDate: SESSION_DATE,
+      recurrenceWeeks: 1,
+      quota: 1,
+      bimbinganMode: 'async',
+      fillDeadlineHours: 24,
+    });
+
+    const booking1 = await schedule.selfBook(
+      activity.id,
+      SESSION_DATE,
+      s1.email!,
+    );
+    await prisma.scheduleBooking.update({
+      where: { id: booking1.id },
+      data: { createdAt: NOW },
+    });
+
+    const [beforeDeadline] = await schedule.findPublishedOccurrences(
+      SESSION_DATE,
+      '2026-11-17',
+    );
+    expect(beforeDeadline).toMatchObject({ quota: 1, bookedCount: 1 });
+
+    // Move past the 24h fill deadline (async booking itself stays open until session end).
+    const sessionStart = new Date('2026-11-16T02:00:00.000Z').getTime();
+    jest.setSystemTime(new Date(sessionStart - 23 * 3600_000));
+
+    // Even without calling cron manually, selfBook detects the overdue seat,
+    // auto-cancels s1, frees the quota, and lets s2 take the seat.
+    await schedule.selfBook(activity.id, SESSION_DATE, s2.email!);
+
+    const s1Row = await prisma.scheduleBooking.findUniqueOrThrow({
+      where: { id: booking1.id },
+    });
+    expect(s1Row.noShowAt).not.toBeNull();
+    expect(s1Row.autoCancelledAt).not.toBeNull();
+
+    const [afterSwap] = await schedule.findPublishedOccurrences(
+      SESSION_DATE,
+      '2026-11-17',
+    );
+    expect(afterSwap).toMatchObject({ quota: 1, bookedCount: 1 });
+  });
 });

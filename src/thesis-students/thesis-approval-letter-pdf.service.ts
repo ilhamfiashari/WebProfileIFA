@@ -10,20 +10,26 @@ import { loadPdfTemplate } from '../common/pdf-template-loader';
 const BASE_WIDTH = 595.303937;
 const BASE_HEIGHT = 841.889764;
 const FIELD_SIZE = 12;
+const LABEL_X = 72.1;
+const COLON_X = 252.1;
 const FIELD_X = 262;
 // The field column runs from FIELD_X to the page's right margin (~520.33,
-// the same edge "Menyatakan" is set against) — long values must stay inside
-// it rather than running off the page.
-const FIELD_MAX_WIDTH = 248;
-// The right signature column is narrower: it starts around the second
-// "Lampung Selatan," (~360) and shares the same right margin.
-const SIGNATURE_MAX_WIDTH = 150;
+// the same edge "Menyatakan" is set against) — long values wrap inside it
+// rather than running off the page.
+const FIELD_MAX_WIDTH = 258;
+// The right signature column shares the right margin (520.33) and clears
+// the dosen's signature column (~262) cleanly up to ~325.
+const SIGNATURE_MAX_WIDTH = 195;
 const FIELDS = {
   name: 459.8,
   nim: 439.1,
   thesisTitle: 418.4,
-  advisorTwo: 377,
 } as const;
+const ADVISOR_ROW_STEP = 20.7;
+const ADVISOR_ONE_NAME = 'Ilham Firman Ashari, S.Kom., M.T.';
+// Floor above "Lampung Selatan," (baseline 318.4, top ~328.2) so wrapped
+// titles + advisor lines never collide with the footer date row.
+const ADVISOR_TWO_MIN_Y = 342;
 // Both "Lampung Selatan," occurrences already end with the text below; the
 // date is appended right after. pdf-lib's standard (non-embedded) Times-Bold
 // sits a little lower than the template's own embedded bold at the same
@@ -76,27 +82,132 @@ function fit(value: string, max: number): string {
     : `${normalized.slice(0, Math.max(0, max - 1)).trimEnd()}…`;
 }
 
-/** Truncates to the field's actual drawable width rather than a character
- * count — names and thesis titles vary too much in character width for a
- * fixed count to reliably stay inside a single printed line. */
+/** Shrinks to a minimum readable size before truncating with an ellipsis. */
 function fitWidth(
   value: string,
   font: PDFFont,
   fontSize: number,
   maxWidth: number,
-): string {
+): { text: string; fontSize: number } {
   const normalized = value.replace(/\s+/g, ' ').trim();
-  if (font.widthOfTextAtSize(normalized, fontSize) <= maxWidth) {
-    return normalized;
+  for (const size of [fontSize, fontSize - 1, fontSize - 2, fontSize - 3]) {
+    if (size >= 9 && font.widthOfTextAtSize(normalized, size) <= maxWidth) {
+      return { text: normalized, fontSize: size };
+    }
   }
+  const minSize = Math.max(9, fontSize - 3);
   let truncated = normalized;
   while (
     truncated.length > 0 &&
-    font.widthOfTextAtSize(`${truncated}…`, fontSize) > maxWidth
+    font.widthOfTextAtSize(`${truncated}…`, minSize) > maxWidth
   ) {
     truncated = truncated.slice(0, -1).trimEnd();
   }
-  return `${truncated}…`;
+  return { text: `${truncated}…`, fontSize: minSize };
+}
+
+/** Word-wraps `value` to stay inside `maxWidth` at `fontSize`, breaking
+ * ultra-long unbroken tokens by character so nothing overflows the margin. */
+function wrapLines(
+  value: string,
+  font: PDFFont,
+  fontSize: number,
+  maxWidth: number,
+): string[] {
+  const normalized = value.replace(/\s+/g, ' ').trim();
+  if (!normalized) return ['-'];
+  const result: string[] = [];
+  let current = '';
+
+  const pushWord = (word: string) => {
+    const candidate = current ? `${current} ${word}` : word;
+    if (font.widthOfTextAtSize(candidate, fontSize) <= maxWidth) {
+      current = candidate;
+      return;
+    }
+    if (current) {
+      result.push(current);
+      current = '';
+    }
+    if (font.widthOfTextAtSize(word, fontSize) <= maxWidth) {
+      current = word;
+      return;
+    }
+    let slice = '';
+    for (const ch of word) {
+      if (font.widthOfTextAtSize(slice + ch, fontSize) <= maxWidth || !slice) {
+        slice += ch;
+      } else {
+        result.push(slice);
+        slice = ch;
+      }
+    }
+    current = slice;
+  };
+
+  for (const word of normalized.split(' ')) {
+    pushWord(word);
+  }
+  if (current) result.push(current);
+  return result;
+}
+
+/** Lays out the thesis title across wrapped lines and chooses a compact font
+ * size / line step when a title is very long so it + the two advisor rows
+ * fit cleanly above the footer date row without truncation. */
+export function layoutThesisTitle(
+  rawTitle: string,
+  font: PDFFont,
+  maxWidth: number,
+): {
+  lines: string[];
+  fontSize: number;
+  lineHeight: number;
+  advisorStep: number;
+} {
+  const presets = [
+    {
+      fontSize: 12,
+      lineHeight: 14.5,
+      advisorStep: ADVISOR_ROW_STEP,
+      maxLines: 2,
+    },
+    { fontSize: 11, lineHeight: 13.5, advisorStep: 18, maxLines: 3 },
+    { fontSize: 10, lineHeight: 12.2, advisorStep: 16.5, maxLines: 4 },
+    { fontSize: 9.5, lineHeight: 11.2, advisorStep: 15, maxLines: 5 },
+  ];
+  for (const preset of presets) {
+    const lines = wrapLines(rawTitle, font, preset.fontSize, maxWidth);
+    if (lines.length <= preset.maxLines) {
+      return {
+        lines,
+        fontSize: preset.fontSize,
+        lineHeight: preset.lineHeight,
+        advisorStep: preset.advisorStep,
+      };
+    }
+  }
+  const last = presets[presets.length - 1];
+  const lines = wrapLines(rawTitle, font, last.fontSize, maxWidth);
+  const availableForTitle =
+    FIELDS.thesisTitle - ADVISOR_TWO_MIN_Y - last.advisorStep * 2;
+  const maxFitLines = Math.max(
+    1,
+    1 + Math.floor(availableForTitle / last.lineHeight),
+  );
+  if (lines.length <= maxFitLines) {
+    return { lines, ...last };
+  }
+  const visible = lines.slice(0, maxFitLines);
+  let tail = visible[maxFitLines - 1];
+  while (
+    tail.length > 0 &&
+    font.widthOfTextAtSize(`${tail}…`, last.fontSize) > maxWidth
+  ) {
+    tail = tail.slice(0, -1).trimEnd();
+  }
+  visible[maxFitLines - 1] = `${tail}…`;
+  return { lines: visible, ...last };
 }
 
 @Injectable()
@@ -173,42 +284,58 @@ export class ThesisApprovalLetterPdfService {
       draw(text, (x(rightEdge) - textWidth) / scaleX, bottom, fontSize, font);
     };
 
-    draw(
-      fitWidth(
-        snapshot.student.name || '-',
-        regular,
-        FIELD_SIZE,
-        FIELD_MAX_WIDTH,
-      ),
-      FIELD_X,
-      FIELDS.name,
+    const fittedName = fitWidth(
+      snapshot.student.name || '-',
+      regular,
       FIELD_SIZE,
+      FIELD_MAX_WIDTH,
     );
+    draw(fittedName.text, FIELD_X, FIELDS.name, fittedName.fontSize);
     draw(fit(snapshot.student.nim || '-', 30), FIELD_X, FIELDS.nim, FIELD_SIZE);
-    draw(
-      fitWidth(
-        snapshot.student.thesisTitle || '-',
-        regular,
-        FIELD_SIZE,
-        FIELD_MAX_WIDTH,
-      ),
-      FIELD_X,
-      FIELDS.thesisTitle,
-      FIELD_SIZE,
+
+    const titleLayout = layoutThesisTitle(
+      snapshot.student.thesisTitle || '-',
+      regular,
+      FIELD_MAX_WIDTH,
     );
-    // Pembimbing Tugas Akhir II is left blank: this is a single-advisor
-    // system and the field has no backing data to draw.
-    void FIELDS.advisorTwo;
+    titleLayout.lines.forEach((line, index) => {
+      draw(
+        line,
+        FIELD_X,
+        FIELDS.thesisTitle - index * titleLayout.lineHeight,
+        titleLayout.fontSize,
+      );
+    });
+    const lastTitleY =
+      FIELDS.thesisTitle -
+      (titleLayout.lines.length - 1) * titleLayout.lineHeight;
+    const advisorOneY = Math.max(
+      ADVISOR_TWO_MIN_Y + titleLayout.advisorStep,
+      lastTitleY - titleLayout.advisorStep,
+    );
+    const advisorTwoY = advisorOneY - titleLayout.advisorStep;
+
+    draw('Pembimbing Tugas Akhir I', LABEL_X, advisorOneY, FIELD_SIZE);
+    draw(':', COLON_X, advisorOneY, FIELD_SIZE);
+    draw(ADVISOR_ONE_NAME, FIELD_X, advisorOneY, FIELD_SIZE);
+    draw('Pembimbing Tugas Akhir II', LABEL_X, advisorTwoY, FIELD_SIZE);
+    draw(':', COLON_X, advisorTwoY, FIELD_SIZE);
 
     const issuedDate = formatLongDate(snapshot.issuedDate);
     draw(issuedDate, DATE_HEADER.x, DATE_HEADER.y, FIELD_SIZE, bold);
     draw(issuedDate, DATE_FOOTER.x, DATE_FOOTER.y, FIELD_SIZE, bold);
 
+    const fittedSignatureName = fitWidth(
+      `(${(snapshot.student.name || '-').replace(/\s+/g, ' ').trim()})`,
+      bold,
+      FIELD_SIZE,
+      SIGNATURE_MAX_WIDTH,
+    );
     drawRightAligned(
-      `(${fitWidth(snapshot.student.name || '-', bold, FIELD_SIZE, SIGNATURE_MAX_WIDTH - bold.widthOfTextAtSize('()', FIELD_SIZE))})`,
+      fittedSignatureName.text,
       SIGNATURE_NAME.rightEdge,
       SIGNATURE_NAME.y,
-      FIELD_SIZE,
+      fittedSignatureName.fontSize,
       bold,
     );
     drawRightAligned(
