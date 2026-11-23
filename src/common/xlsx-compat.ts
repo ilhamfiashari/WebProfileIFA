@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 
 const MAIN_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
-const escapedMainNs = MAIN_NS.replace(/\//g, '\\/');
+const escapedMainNs = MAIN_NS.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
 /**
  * Some xlsx generators (seen from a real faculty scheduling export, likely

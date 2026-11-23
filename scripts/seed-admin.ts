@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { randomBytes } from 'crypto';
+import { randomInt } from 'crypto';
 import { PrismaClient } from '@prisma/client';
 import { hashPassword } from '../src/common/password-hash';
 
@@ -8,10 +8,9 @@ const prisma = new PrismaClient();
 function generatePassword(length = 20): string {
   const alphabet =
     'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%^&*';
-  const bytes = randomBytes(length);
   let password = '';
   for (let i = 0; i < length; i++) {
-    password += alphabet[bytes[i] % alphabet.length];
+    password += alphabet[randomInt(0, alphabet.length)];
   }
   return password;
 }
@@ -21,24 +20,30 @@ async function main() {
   const existing = await prisma.adminUser.findUnique({ where: { username } });
 
   if (existing) {
-    console.log(`Admin user "${username}" already exists. Nothing to do.`);
+    console.log('Admin user already exists. Nothing to do.');
     console.log('Use the "Change password" screen in the admin panel to rotate credentials.');
     return;
   }
 
-  const password = process.env.ADMIN_PASSWORD || generatePassword();
-  const passwordHash = await hashPassword(password);
+  const configuredPassword = process.env.ADMIN_PASSWORD;
+  const generatedPassword = configuredPassword ? null : generatePassword();
+  const passwordHash = await hashPassword(
+    configuredPassword || generatedPassword!,
+  );
 
   await prisma.adminUser.create({
     data: { username, passwordHash },
   });
 
   console.log('Admin user created.');
-  console.log(`  username: ${username}`);
-  console.log(`  password: ${password}`);
+  if (generatedPassword) {
+    console.log(`  generated password: ${generatedPassword}`);
+    console.log('  (shown once and not stored anywhere in plain text)');
+  } else {
+    console.log('  (used password from environment)');
+  }
   console.log('');
-  console.log('This password is shown once and not stored anywhere in plain text.');
-  console.log('Log in and change it immediately from the admin panel.');
+  console.log('Log in and change the password if needed from the admin panel.');
 }
 
 main()

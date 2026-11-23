@@ -3,7 +3,11 @@ const TABLE_CHUNK_TARGET_CHARS = 900;
 /** A literal "|" or line break inside a cell would otherwise be read as a
  * new table column/row and corrupt the Markdown table syntax. */
 export function escapeCell(value: string): string {
-  return value.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').trim();
+  return value
+    .replace(/\\/g, '\\\\')
+    .replace(/\|/g, '\\|')
+    .replace(/\r?\n/g, ' ')
+    .trim();
 }
 
 /**

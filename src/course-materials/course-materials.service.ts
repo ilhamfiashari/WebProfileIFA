@@ -128,6 +128,9 @@ export class CourseMaterialsService {
   }
 
   async addFiles(materialId: string, files: Express.Multer.File[]) {
+    if (!Array.isArray(files)) {
+      throw new BadRequestException('No file uploaded');
+    }
     const material = await this.findOneAny(materialId);
     if (material.files.length + files.length > MAX_FILES_PER_MATERIAL) {
       throw new BadRequestException(

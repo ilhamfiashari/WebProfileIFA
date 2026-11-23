@@ -55,6 +55,16 @@ export const EMAIL_DEFAULT_FOOTER = emailFooterLine(
  * Wraps the content of an email in the shared card. `heading`, `subheading`, `body` and `footer` are HTML: the caller escapes
  * any value that is data. `heading` is the Indonesian title and `subheading` its English twin.
  */
+function stripHtmlTags(raw: string): string {
+  let prev: string;
+  let current = raw;
+  do {
+    prev = current;
+    current = current.replace(/<[^>]*>/g, '');
+  } while (current !== prev);
+  return current.replace(/[<>]/g, '').trim();
+}
+
 export function emailHtml(parts: {
   title?: string;
   category: EmailCategory;
@@ -64,9 +74,7 @@ export function emailHtml(parts: {
   body: string;
   footer: string;
 }): string {
-  const title = esc(
-    (parts.title ?? parts.heading).replace(/<[^>]*>/g, '').trim(),
-  );
+  const title = esc(stripHtmlTags(parts.title ?? parts.heading));
   const eyebrow = EMAIL_CATEGORIES[parts.category];
   const subheading = parts.subheading
     ? `<div style="margin-top:4px;font-size:15px;color:#64748b;font-style:italic">${parts.subheading}</div>`
