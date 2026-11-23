@@ -16,25 +16,59 @@ const CAMPUS: Coordinates = { latitude: -5.36, longitude: 105.31, source: "campu
 const REFRESH_MS = 5 * 60_000;
 const STALE_MS = 20 * 60_000;
 const PLACE_CACHE_KEY = "ifa-weather-place-v1";
+const PLACE_CACHE_TTL_MS = 24 * 60 * 60_000;
+const memoryPlaceCache = new Map<string, Place>();
 const coordinateKey = (location: Coordinates) => `${location.latitude},${location.longitude}`;
 const numeric = (value: unknown) =>
   typeof value === "number" && Number.isFinite(value) ? value : null;
 
-function cachedPlace(key: string): Place | null {
+async function hashCoordinateKey(key: string): Promise<string | null> {
+  if (typeof crypto === "undefined" || !crypto.subtle) return null;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function cachedMemoryPlace(key: string): Place | null {
+  const cached = memoryPlaceCache.get(key);
+  if (cached && Date.now() - cached.at < PLACE_CACHE_TTL_MS) return cached;
+  memoryPlaceCache.delete(key);
+  return null;
+}
+
+async function cachedSessionPlace(key: string): Promise<Place | null> {
   try {
+    const hash = await hashCoordinateKey(key);
+    if (!hash) return null;
     const cached = JSON.parse(sessionStorage.getItem(PLACE_CACHE_KEY) ?? "null");
     if (
-      cached?.key === key &&
+      cached?.hash === hash &&
       typeof cached.name === "string" &&
       cached.name.trim() &&
       typeof cached.at === "number" &&
-      Date.now() - cached.at < 24 * 60 * 60_000
-    )
-      return cached;
+      Date.now() - cached.at < PLACE_CACHE_TTL_MS
+    ) {
+      const place: Place = { key, name: cached.name, at: cached.at };
+      memoryPlaceCache.set(key, place);
+      return place;
+    }
   } catch {
     /* Private browsing may disable storage. */
   }
   return null;
+}
+
+async function cachePlace(place: Place): Promise<void> {
+  memoryPlaceCache.set(place.key, place);
+  try {
+    const hash = await hashCoordinateKey(place.key);
+    if (!hash) return;
+    sessionStorage.setItem(
+      PLACE_CACHE_KEY,
+      JSON.stringify({ hash, name: place.name, at: place.at }),
+    );
+  } catch {
+    /* Optional cache. */
+  }
 }
 
 /** One weather, location and scene model for the public and authenticated UI. */
@@ -71,7 +105,7 @@ export function useLocalWeather() {
           source: "device",
         };
         const key = coordinateKey(next);
-        const cached = cachedPlace(key);
+        const cached = cachedMemoryPlace(key);
         setLocation(next);
         setPlace(cached);
         setLocating(false);
@@ -90,6 +124,13 @@ export function useLocalWeather() {
         url.searchParams.set("longitude", coords.longitude.toString());
         url.searchParams.set("localityLanguage", "id");
         void (async () => {
+          const sessionCached = await cachedSessionPlace(key);
+          if (sessionCached) {
+            if (!controller.signal.aborted && requestId === locationRequest.current) {
+              setPlace(sessionCached);
+            }
+            return;
+          }
           for (let attempt = 0; attempt < 2 && !controller.signal.aborted; attempt++) {
             try {
               const response = await fetch(url, {
@@ -104,11 +145,7 @@ export function useLocalWeather() {
               if (!controller.signal.aborted && requestId === locationRequest.current) {
                 const resolved = { key, name, at: Date.now() };
                 setPlace(resolved);
-                try {
-                  sessionStorage.setItem(PLACE_CACHE_KEY, JSON.stringify(resolved));
-                } catch {
-                  /* Optional cache. */
-                }
+                await cachePlace(resolved);
               }
               break;
             } catch {

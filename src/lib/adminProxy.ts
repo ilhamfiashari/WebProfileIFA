@@ -48,7 +48,7 @@ export async function proxyAdminRequest(request: NextRequest, backendPath: strin
       cache: "no-store",
     });
   } catch (error) {
-    console.error(`Admin proxy request to ${backendPath} failed:`, error);
+    console.error("Admin proxy request failed:", backendPath, error);
     return NextResponse.json({ message: "Could not reach the server" }, { status: 502 });
   }
 

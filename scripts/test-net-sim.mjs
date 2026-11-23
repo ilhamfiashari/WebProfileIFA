@@ -188,7 +188,7 @@ function routerOnAStick() {
   trunk(sw, GI(1));
   const g = r.ifaces[GI(0)];
   g.shutdown = false;
-  g.subs["10"] = { name: `${GI(0).replace("0/0", "0/0")}.10`, vlan: 10, native: false, ip: "192.168.10.1", mask: "255.255.255.0" };
+  g.subs["10"] = { name: `${GI(0)}.10`, vlan: 10, native: false, ip: "192.168.10.1", mask: "255.255.255.0" };
   g.subs["20"] = { name: `${GI(0)}.20`, vlan: 20, native: false, ip: "192.168.20.1", mask: "255.255.255.0" };
   return { net, sw, r };
 }

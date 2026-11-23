@@ -1216,7 +1216,7 @@ export function help(net: Network, session: CliSession, input: string): string[]
     seen.add(word);
     const ends = d.pattern.split(" ").length === pos + 1;
     const text = isArg(word) ? (ends ? d.help : (KEYWORD_HELP[word] ?? d.help)) : (KEYWORD_HELP[word] ?? d.help);
-    const shown = word.replace("<rest>", "LINE").replace("<", "<").replace(">", ">");
+    const shown = word.replace("<rest>", "LINE");
     lines.push(`  ${pad(shown, 18)}${text}`);
   }
   const done = candidates.some((d) => d.pattern.split(" ").length === pos);
