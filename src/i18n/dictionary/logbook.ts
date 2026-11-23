@@ -132,4 +132,8 @@ export const LOGBOOK: Record<string, string> = {
     "A logbook submission is still awaiting admin validation.",
   "Lengkapi catatan kegiatan (minimal {min} karakter) pada {count} riwayat bimbingan.":
     "Complete the activity notes (at least {min} characters) on {count} supervision sessions.",
+  "Lengkapi catatan minimal {count} karakter pada riwayat bimbingan":
+    "Complete activity notes of at least {count} characters in your supervision history",
+  "Lengkapi semua syarat bertanda silang di atas sebelum mengirim.":
+    "Complete all requirements marked with an X above before submitting.",
 };

@@ -73,7 +73,12 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
     !isAdmin && currentUserEmail
       ? (await getMyThesisProfile(currentUserEmail)).profile !== null
       : false;
-  const myBookings = !isAdmin && currentUserEmail ? await getMyBookings(currentUserEmail) : [];
+  const myBookings =
+    !isAdmin && currentUserEmail
+      ? (await getMyBookings(currentUserEmail)).filter(
+          (booking) => !booking.noShowAt && !booking.cancelledAt,
+        )
+      : [];
   const myProgressDates =
     !isAdmin && currentUserEmail
       ? (await getMyThesisProgress(currentUserEmail)).map((entry) => entry.date.slice(0, 10))

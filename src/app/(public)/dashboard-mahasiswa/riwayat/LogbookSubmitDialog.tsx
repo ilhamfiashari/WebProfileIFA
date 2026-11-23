@@ -175,8 +175,7 @@ export function LogbookSubmitDialog({
           <Dialog.Trigger asChild>
             <button
               type="button"
-              disabled={!canSubmit}
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-3.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-3.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90"
             >
               <Send className="h-4 w-4" />
               {t("Ajukan Logbook Bimbingan")}
@@ -382,6 +381,16 @@ export function LogbookSubmitDialog({
                           "Setelah diajukan, dosen pembimbing akan meninjau catatan dan dokumen. Kamu tidak bisa mengajukan logbook baru sampai dosen memberikan persetujuan atau meminta revisi.",
                         )}
                       </p>
+                      {!canSubmit && (
+                        <p className="flex gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs font-medium leading-5 text-amber-900 dark:border-amber-800 dark:bg-amber-950/35 dark:text-amber-200">
+                          <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                          {blocker
+                            ? t(blocker)
+                            : summary
+                              ? t("Lengkapi semua syarat bertanda silang di atas sebelum mengirim.")
+                              : t("Status logbook belum dapat dimuat.")}
+                        </p>
+                      )}
                     </section>
                   </div>
 

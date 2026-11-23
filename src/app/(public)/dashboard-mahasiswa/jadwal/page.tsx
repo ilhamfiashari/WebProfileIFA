@@ -339,8 +339,16 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
     : bimbinganEvents;
 
   // Keyed by activity + date: two different Bimbingan series can share a date.
+  // Only live (non-cancelled, non-noShow) bookings count as currently "Terdaftar".
   const bookingBySlot = new Map(
-    bookings.map((booking) => [slotKey(booking.activityId, booking.date), booking]),
+    bookings
+      .filter((booking) => !booking.noShowAt && !booking.cancelledAt)
+      .map((booking) => [slotKey(booking.activityId, booking.date), booking]),
+  );
+  const voidedBookingBySlot = new Map(
+    bookings
+      .filter((booking) => Boolean(booking.noShowAt || booking.cancelledAt))
+      .map((booking) => [slotKey(booking.activityId, booking.date), booking]),
   );
   const prev = shiftMonth(selected.year, selected.month, -1);
   const next = shiftMonth(selected.year, selected.month, 1);
@@ -616,7 +624,11 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                         const myBooking = event.activityId
                           ? bookingBySlot.get(slotKey(event.activityId, dateKey))
                           : undefined;
+                        const myVoidedBooking = event.activityId
+                          ? voidedBookingBySlot.get(slotKey(event.activityId, dateKey))
+                          : undefined;
                         const alreadyBooked = !!myBooking;
+                        const wasCancelled = !alreadyBooked && !!myVoidedBooking;
                         const bookingId = myBooking?.bookingId;
                         const bookingOrder = myBooking?.order;
                         // The booking's own quota is per mode on hybrid sessions.
@@ -643,7 +655,8 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                           event.bimbinganMode === "async"
                             ? nowMs >= endsAtMs
                             : !isPast && startsAtMs - nowMs < deadlineHours * HOUR_MS;
-                        const canPick = !full && !isPast && !tooFarAhead && !tooSoon;
+                        const canPick =
+                          !alreadyBooked && !wasCancelled && !full && !isPast && !tooFarAhead && !tooSoon;
 
                         return (
                           <tr
@@ -731,6 +744,12 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                             <td className="px-4 py-3">
                               {alreadyBooked ? (
                                 <StatusPill tone="primary">{t("Terdaftar")}</StatusPill>
+                              ) : wasCancelled ? (
+                                <StatusPill tone="muted">
+                                  {myVoidedBooking?.cancelledAt
+                                    ? t("Dibatalkan dosen")
+                                    : t("Dibatalkan Otomatis")}
+                                </StatusPill>
                               ) : full ? (
                                 <StatusPill tone="danger">{t("Penuh")}</StatusPill>
                               ) : isPast ? (
@@ -754,6 +773,10 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                                 ) : (
                                   <CancelBookingButton bookingId={bookingId} />
                                 )
+                              ) : wasCancelled ? (
+                                <span className="text-xs text-muted-foreground">
+                                  {t("Ditutup")}
+                                </span>
                               ) : (
                                 canPick &&
                                 event.activityId && (

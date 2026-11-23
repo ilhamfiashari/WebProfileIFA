@@ -208,7 +208,8 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
   const todayJakarta = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(
     new Date(),
   );
-  const upcoming = bookings
+  const activeBookings = bookings.filter((booking) => !booking.noShowAt && !booking.cancelledAt);
+  const upcoming = activeBookings
     .filter((booking) => booking.date >= today)
     .sort((a, b) => a.date.localeCompare(b.date));
   const nextBooking = upcoming[0];
@@ -631,7 +632,7 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
           isAdmin={false}
           currentUserEmail={user.email}
           isThesisStudent
-          myBookings={bookings}
+          myBookings={activeBookings}
           myProgressDates={progress.map((entry) => entry.date.slice(0, 10))}
           hideDashboardLink
         />

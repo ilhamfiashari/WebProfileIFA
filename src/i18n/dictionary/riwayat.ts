@@ -120,4 +120,6 @@ export const RIWAYAT: Record<string, string> = {
   "Isi riwayat bimbingan paling lambat sesuai": "Fill in your supervision history at the latest by",
   "Jadwal bimbingan pada tanggal ini sudah otomatis dibatalkan karena riwayat tidak diisi tepat waktu (maksimal {hours} jam sebelum jadwal).":
     "This supervision session was automatically cancelled because the history wasn't filled in on time (at most {hours} hours before the session).",
+  "Minimal 20 karakter untuk syarat pengajuan logbook ({count}/20).":
+    "At least 20 characters required to submit the logbook ({count}/20).",
 };

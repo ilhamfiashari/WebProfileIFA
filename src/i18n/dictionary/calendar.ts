@@ -27,6 +27,8 @@ export const CALENDAR: Record<string, string> = {
   "Kuota bimbingan (opsional, kosongkan = tanpa batas)":
     "Supervision quota (optional, leave empty = unlimited)",
   "Kuota sudah diatur": "Quota has been set",
+  "Dibatalkan dosen": "Cancelled by supervisor",
+  "Dibatalkan Otomatis": "Cancelled Automatically",
   "Jadwal bentrok": "Schedule conflict",
   "Sepanjang hari": "All day",
   "Kegiatan gagal ditambahkan.": "Couldn't add the activity.",

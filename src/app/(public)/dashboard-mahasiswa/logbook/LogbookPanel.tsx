@@ -232,10 +232,13 @@ export function LogbookPanel({
   const remaining = Math.max(0, data.minimumSessions - data.progressCount);
   const latest = data.logbooks[0];
   const minimumMet = data.progressCount >= data.minimumSessions;
-  const notesMet = progress.length > 0 && progress.every((entry) => Boolean(entry.notes?.trim()));
+  const notesMet =
+    progress.length > 0 &&
+    progress.every((entry) => (entry.notes?.trim().length ?? 0) >= data.minimumNoteLength);
   const titleMet = Boolean(profile.thesisTitle?.trim());
   const allApproved =
     progress.length > 0 && progress.every((entry) => entry.status === "Disetujui");
+  const blockerMessage = data.blockers[0];
   const dates = [...progress].map((entry) => entry.date).sort();
   const period = dates.length
     ? `${formatDate(locale, dates[0])} – ${formatDate(locale, dates[dates.length - 1])}`
@@ -452,7 +455,11 @@ export function LogbookPanel({
               ok={notesMet}
               title={t("Semua sesi memiliki catatan")}
               detail={
-                notesMet ? t("Tidak ada sesi kosong") : t("Lengkapi catatan pada riwayat bimbingan")
+                notesMet
+                  ? t("Tidak ada sesi kosong")
+                  : t("Lengkapi catatan minimal {count} karakter pada riwayat bimbingan", {
+                      count: data.minimumNoteLength,
+                    })
               }
             />
             <Requirement
@@ -563,11 +570,13 @@ export function LogbookPanel({
                 ? t(
                     "Setelah diajukan, logbook tidak dapat diedit hingga selesai direview oleh dosen.",
                   )
-                : remaining > 0
-                  ? t("Tombol aktif setelah {count} sesi bimbingan lagi tercatat.", {
-                      count: remaining,
-                    })
-                  : t("Tunggu hasil review pengajuan logbook yang sedang berjalan.")}
+                : blockerMessage
+                  ? t(blockerMessage)
+                  : remaining > 0
+                    ? t("Tombol aktif setelah {count} sesi bimbingan lagi tercatat.", {
+                        count: remaining,
+                      })
+                    : t("Tunggu hasil review pengajuan logbook yang sedang berjalan.")}
             </p>
           </div>
         </div>

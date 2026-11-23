@@ -188,6 +188,11 @@ export function ThesisProgressForm({
           placeholder={t("Apa yang sudah dikerjakan sejak bimbingan terakhir...")}
           className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
         />
+        <p className="mt-1 text-xs text-muted-foreground">
+          {t("Minimal 20 karakter untuk syarat pengajuan logbook ({count}/20).", {
+            count: notes.trim().length,
+          })}
+        </p>
       </div>
       <div>
         <label className="mb-1 block text-xs font-medium text-muted-foreground">

@@ -108,6 +108,10 @@ type CalendarBooking = {
   thesisStudent: CalendarThesisStudent;
   // Non-null only for bookings on a hybrid session.
   seatMode?: SeatMode | null;
+  noShowAt?: string | null;
+  autoCancelledAt?: string | null;
+  cancelledAt?: string | null;
+  addedByDosenAt?: string | null;
 };
 
 function isHybridFields(values: Pick<ActivityFields, "category" | "bimbinganMode">) {
@@ -1664,29 +1668,44 @@ export default function MonthlyCalendar({
                             </p>
                           ) : (
                             <ul className="mt-1 space-y-1">
-                              {(bookingsByEventId[event.id] || []).map((booking) => (
-                                <li
-                                  key={booking.id}
-                                  className="flex items-center justify-between gap-2 text-xs text-foreground"
-                                >
-                                  <span>
-                                    {booking.thesisStudent.name || booking.thesisStudent.nim}
-                                    {isHybridEvent(event) && booking.seatMode && (
-                                      <span className="ml-1 text-muted-foreground">
-                                        · {t(SEAT_MODE_LABELS[booking.seatMode])}
-                                      </span>
-                                    )}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRemoveBooking(event, booking)}
-                                    disabled={bookingActionFor === booking.id}
-                                    className="font-semibold text-red-600 hover:underline disabled:opacity-50"
+                              {(bookingsByEventId[event.id] || []).map((booking) => {
+                                const inactive = Boolean(booking.noShowAt || booking.cancelledAt);
+                                const inactiveLabel = booking.cancelledAt
+                                  ? t("Dibatalkan dosen")
+                                  : booking.noShowAt
+                                    ? t("Dibatalkan Otomatis")
+                                    : null;
+                                return (
+                                  <li
+                                    key={booking.id}
+                                    className={`flex items-center justify-between gap-2 text-xs text-foreground ${inactive ? "opacity-60" : ""}`}
                                   >
-                                    {t("Hapus")}
-                                  </button>
-                                </li>
-                              ))}
+                                    <span>
+                                      <span className={inactive ? "line-through" : ""}>
+                                        {booking.thesisStudent.name || booking.thesisStudent.nim}
+                                      </span>
+                                      {isHybridEvent(event) && booking.seatMode && (
+                                        <span className="ml-1 text-muted-foreground">
+                                          · {t(SEAT_MODE_LABELS[booking.seatMode])}
+                                        </span>
+                                      )}
+                                      {inactiveLabel && (
+                                        <span className="ml-1.5 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                                          {inactiveLabel}
+                                        </span>
+                                      )}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemoveBooking(event, booking)}
+                                      disabled={bookingActionFor === booking.id}
+                                      className="font-semibold text-red-600 hover:underline disabled:opacity-50"
+                                    >
+                                      {t("Hapus")}
+                                    </button>
+                                  </li>
+                                );
+                              })}
                               {(bookingsByEventId[event.id] || []).length === 0 && (
                                 <li className="text-xs text-muted-foreground">
                                   {t("Belum ada mahasiswa terdaftar.")}
