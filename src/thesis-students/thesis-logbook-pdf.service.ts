@@ -3,6 +3,7 @@ import { createHash } from 'crypto';
 import QRCode from 'qrcode';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { loadPdfTemplate } from '../common/pdf-template-loader';
+import { toWinAnsiText } from '../common/pdf-winansi';
 
 // The template's body-row borders, measured from the rendered card (PDF
 // points from the bottom, A4) — its seven rows aren't quite equal in height.
@@ -90,7 +91,8 @@ export class ThesisLogbookPdfService {
     const document = await PDFDocument.load(await this.getTemplatePdf());
     const regular = await document.embedFont(StandardFonts.TimesRoman);
     const bold = await document.embedFont(StandardFonts.TimesRomanBold);
-    const widthOf = (value: string) => regular.widthOfTextAtSize(value, 1);
+    const widthOf = (value: string) =>
+      regular.widthOfTextAtSize(toWinAnsiText(value, regular), 1);
 
     // One card per ROWS_PER_PAGE sessions — the template's own grid, with
     // further cards continuing the numbering.
@@ -128,7 +130,7 @@ export class ThesisLogbookPdfService {
         fontSize: number,
         font = regular,
       ) =>
-        page.drawText(text, {
+        page.drawText(toWinAnsiText(text, font), {
           x: x(left),
           y: y(bottom),
           size: size(fontSize),
@@ -143,9 +145,10 @@ export class ThesisLogbookPdfService {
         fontSize: number,
         font = regular,
       ) => {
-        const textWidth = font.widthOfTextAtSize(text, size(fontSize));
+        const safeText = toWinAnsiText(text, font);
+        const textWidth = font.widthOfTextAtSize(safeText, size(fontSize));
         draw(
-          text,
+          safeText,
           left + Math.max(0, (x(width) - textWidth) / 2) / scaleX,
           bottom,
           fontSize,
@@ -165,11 +168,24 @@ export class ThesisLogbookPdfService {
           draw(label, 84, bottom, 12, bold);
           draw(':', 145, bottom, 12, bold);
         }
-        draw(fit(snapshot.student.name || '-', 60), 160, 674, 12, bold);
-        draw(fit(snapshot.student.nim || '-', 30), 160, 652, 12, bold);
+        draw(
+          fit(toWinAnsiText(snapshot.student.name || '-', bold) || '-', 60),
+          160,
+          674,
+          12,
+          bold,
+        );
+        draw(
+          fit(toWinAnsiText(snapshot.student.nim || '-', bold) || '-', 30),
+          160,
+          652,
+          12,
+          bold,
+        );
         // A long title wraps onto a second, smaller line instead of being
         // cut: the card is an official record of what the thesis is.
-        const title = snapshot.student.thesisTitle || '-';
+        const title =
+          toWinAnsiText(snapshot.student.thesisTitle || '-', bold) || '-';
         const titleWidth = 366;
         if (bold.widthOfTextAtSize(title, 12) <= titleWidth) {
           draw(title, 160, 630, 12, bold);
@@ -178,7 +194,7 @@ export class ThesisLogbookPdfService {
             title,
             9.5,
             titleWidth,
-            (value) => bold.widthOfTextAtSize(value, 1),
+            (value) => bold.widthOfTextAtSize(toWinAnsiText(value, bold), 1),
             2,
           ).forEach((line, lineIndex) =>
             draw(line, 160, 634 - lineIndex * 11, 9.5, bold),
@@ -209,7 +225,8 @@ export class ThesisLogbookPdfService {
           ),
         );
         const activityLines = lines(
-          session.activity || 'Bimbingan tugas akhir',
+          toWinAnsiText(session.activity || 'Bimbingan tugas akhir', regular) ||
+            'Bimbingan tugas akhir',
           10,
           216,
           widthOf,

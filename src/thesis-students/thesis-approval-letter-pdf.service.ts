@@ -3,6 +3,7 @@ import { createHash } from 'crypto';
 import QRCode from 'qrcode';
 import { PDFDocument, PDFFont, StandardFonts, rgb } from 'pdf-lib';
 import { loadPdfTemplate } from '../common/pdf-template-loader';
+import { toWinAnsiText } from '../common/pdf-winansi';
 
 // Measured with `pdftotext -bbox` against the cleaned template (page
 // 595.303937 x 841.889764pt). Each entry is the right-hand edge of the
@@ -266,7 +267,7 @@ export class ThesisApprovalLetterPdfService {
       fontSize: number,
       font = regular,
     ) =>
-      page.drawText(text, {
+      page.drawText(toWinAnsiText(text, font), {
         x: x(left),
         y: y(bottom),
         size: size(fontSize),
@@ -280,21 +281,30 @@ export class ThesisApprovalLetterPdfService {
       fontSize: number,
       font = regular,
     ) => {
-      const textWidth = font.widthOfTextAtSize(text, size(fontSize));
-      draw(text, (x(rightEdge) - textWidth) / scaleX, bottom, fontSize, font);
+      const safeText = toWinAnsiText(text, font);
+      const textWidth = font.widthOfTextAtSize(safeText, size(fontSize));
+      draw(
+        safeText,
+        (x(rightEdge) - textWidth) / scaleX,
+        bottom,
+        fontSize,
+        font,
+      );
     };
 
-    const fittedName = fitWidth(
-      snapshot.student.name || '-',
-      regular,
-      FIELD_SIZE,
-      FIELD_MAX_WIDTH,
-    );
+    const safeName =
+      toWinAnsiText(snapshot.student.name || '-', regular) || '-';
+    const fittedName = fitWidth(safeName, regular, FIELD_SIZE, FIELD_MAX_WIDTH);
     draw(fittedName.text, FIELD_X, FIELDS.name, fittedName.fontSize);
-    draw(fit(snapshot.student.nim || '-', 30), FIELD_X, FIELDS.nim, FIELD_SIZE);
+    draw(
+      fit(toWinAnsiText(snapshot.student.nim || '-', regular) || '-', 30),
+      FIELD_X,
+      FIELDS.nim,
+      FIELD_SIZE,
+    );
 
     const titleLayout = layoutThesisTitle(
-      snapshot.student.thesisTitle || '-',
+      toWinAnsiText(snapshot.student.thesisTitle || '-', regular) || '-',
       regular,
       FIELD_MAX_WIDTH,
     );
