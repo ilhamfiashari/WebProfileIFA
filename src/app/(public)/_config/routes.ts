@@ -36,6 +36,12 @@ export const routesConfig = {
       external: true,
     },
     {
+      title: msg("Virtual Lab"),
+      href: "https://lab.ilhamfirmanashari.my.id/",
+      key: "virtual-lab",
+      external: true,
+    },
+    {
       title: msg("Interest"),
       href: "/skills",
       key: "skills",
