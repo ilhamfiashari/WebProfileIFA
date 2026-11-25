@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { MAIN_MENU_KEYS } from './menu-keys';
 import { SiteSettingsService } from './site-settings.service';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -196,7 +197,8 @@ describe('SiteSettingsService main menu order', () => {
     prisma.siteSetting.findUnique.mockResolvedValue(null);
     const { order } = await service.getMenuOrder();
     expect(order[0]).toBe('about');
-    expect(order).toHaveLength(11);
+    expect(order).toHaveLength(MAIN_MENU_KEYS.length);
+    expect(order).toContain('virtual-lab');
   });
 
   it('keeps the saved order, drops unknown or repeated keys, appends the missing ones', async () => {
@@ -205,7 +207,7 @@ describe('SiteSettingsService main menu order', () => {
     });
     const { order } = await service.getMenuOrder();
     expect(order.slice(0, 2)).toEqual(['blogs', 'about']);
-    expect(new Set(order).size).toBe(11);
+    expect(new Set(order).size).toBe(MAIN_MENU_KEYS.length);
     expect(order).not.toContain('evil');
   });
 
