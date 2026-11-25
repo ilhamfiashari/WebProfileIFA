@@ -16,6 +16,7 @@ const MENU_ITEMS: { key: string; label: string; group: string }[] = [
   { key: "supervision", label: msg("Supervision Monitoring"), group: msg("Menu utama") },
   { key: "perwalian", label: msg("Perwalian"), group: msg("Menu utama") },
   { key: "research", label: msg("Portal Research"), group: msg("Menu utama") },
+  { key: "virtual-lab", label: msg("Virtual Lab"), group: msg("Menu utama") },
   { key: "skills", label: msg("Interest"), group: msg("Menu utama") },
   { key: "projects", label: msg("Projects"), group: msg("Menu utama") },
   { key: "blogs", label: msg("Blogs"), group: msg("Menu utama") },

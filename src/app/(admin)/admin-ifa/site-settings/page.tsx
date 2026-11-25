@@ -30,6 +30,7 @@ const DEFAULT_MENU_ORDER = [
   "supervision",
   "perwalian",
   "research",
+  "virtual-lab",
   "skills",
   "projects",
   "blogs",
