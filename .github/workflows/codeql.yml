@@ -7,8 +7,8 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    # Mondays 02:15 UTC: matches the weekly security cadence.
-    - cron: '15 2 * * 1'
+    # Mondays and Tuesdays 23:15 WIB (16:15 UTC): staggered after security.yml.
+    - cron: '15 16 * * 1,2'
 
 permissions:
   contents: read

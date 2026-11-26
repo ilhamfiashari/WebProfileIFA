@@ -17,8 +17,8 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    # Mondays 02:00 UTC: catches rules published after the last push.
-    - cron: '0 2 * * 1'
+    # Mondays and Tuesdays 23:00 WIB (16:00 UTC): catches rules and advisories published after the last push.
+    - cron: '0 16 * * 1,2'
 
 permissions:
   contents: read
