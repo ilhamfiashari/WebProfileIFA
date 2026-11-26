@@ -17,8 +17,8 @@ name: DAST
 on:
   workflow_dispatch:
   schedule:
-    # Saturdays 02:00 UTC.
-    - cron: '0 2 * * 6'
+    # Mondays and Tuesdays 23:40 WIB (16:40 UTC).
+    - cron: '40 16 * * 1,2'
 
 permissions:
   contents: read
