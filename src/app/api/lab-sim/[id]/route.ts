@@ -17,6 +17,14 @@ const SIMULATIONS = new Map<string, string>([
   ["http-cookies", "http-cookies.html"],
   ["smtp", "smtp.html"],
   ["ftp", "ftp.html"],
+  ["cipher-klasik", "cipher-klasik.html"],
+  ["serangan-kriptografi", "serangan-kriptografi.html"],
+  ["stream-block-cipher", "stream-block-cipher.html"],
+  ["diffie-hellman-rsa", "diffie-hellman-rsa.html"],
+  ["hash-signature-ca", "hash-signature-ca.html"],
+  ["protokol-autentikasi", "protokol-autentikasi.html"],
+  ["keamanan-multilayer", "keamanan-multilayer.html"],
+  ["keamanan-perimeter", "keamanan-perimeter.html"],
 ]);
 
 const SIM_DIR = join(process.cwd(), "src", "data", "simulations");

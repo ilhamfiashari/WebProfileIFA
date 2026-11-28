@@ -1,0 +1,382 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CryptoLab · Stream & Block Cipher</title><style>
+:root{--ink:#14263c;--mut:#607086;--line:#dae2ec;--blue:#2459bb;--teal:#087e78;--bg:#f3f6fa;--orange:#b76a16}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}header{background:#11263d;color:white;padding:25px max(24px,calc((100% - 1280px)/2));}header small{color:#a6c5ec;letter-spacing:2px;font-weight:700}h1{font-size:clamp(24px,3vw,35px);margin:4px 0}header p{margin:0;color:#c9d7e8}main{max-width:1280px;margin:auto;padding:20px}nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}button,select,input,textarea{font:inherit}button{border:1px solid var(--line);background:white;color:var(--ink);border-radius:8px;padding:9px 14px;cursor:pointer;font-weight:650}button:hover{border-color:var(--blue)}button.primary,button.active{background:var(--blue);color:white;border-color:var(--blue)}button:disabled{opacity:.4;cursor:default}nav button{flex:1;text-align:left;min-width:180px;padding:14px}nav small{display:block;font-weight:400;opacity:.85}nav button.active small{color:#e6efff}section.panel{display:none}section.panel.active{display:block}.card{background:white;border:1px solid var(--line);border-radius:13px;padding:18px;margin-bottom:16px;box-shadow:0 2px 5px #152a4510}h2,h3,h4{margin:0 0 10px;line-height:1.25}h2{font-size:23px}h3{font-size:18px}h4{font-size:14px}p{margin:6px 0 12px}.muted,small{color:var(--mut)}.note{background:#edf4ff;border-left:3px solid var(--blue);padding:10px 13px;margin:10px 0;border-radius:5px}.warn{background:#fff5e5;border-left:3px solid #d18b2e;padding:10px 13px;margin:10px 0;border-radius:5px}.error{color:#ae2727;font-weight:600;white-space:pre-wrap}.good{color:var(--teal);font-weight:700}.formgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.wide{grid-column:1/-1}label{display:block;font-size:13px;font-weight:700;margin-bottom:4px}input:not([type=range]),textarea,select{width:100%;padding:9px 10px;border:1px solid #cdd8e5;border-radius:7px;background:#fff;color:var(--ink)}textarea{min-height:65px;resize:vertical;font-family:ui-monospace,monospace;font-size:13px}.actions,.controls,.inline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.actions{margin-top:12px}.controls{padding:10px 0}.controls input[type=range]{flex:1;min-width:100px}.controls select{width:auto;max-width:100%}.progress{height:6px;background:#e6edf6;border-radius:6px;overflow:hidden;margin:3px 0 10px}.progress div{height:100%;background:var(--blue);transition:width .2s}.layout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px}.stage{min-height:320px}.stephead{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.pill{display:inline-block;border-radius:5px;background:#eaf1fb;color:#2459bb;font-size:12px;font-weight:750;padding:4px 8px}.flow{display:flex;align-items:stretch;gap:5px;flex-wrap:wrap;margin:10px 0 18px}.flow span{padding:7px 9px;border-radius:6px;background:#f1f4f8;border:1px solid var(--line);font-size:12px;font-weight:650}.flow span.on{background:#2459bb;color:white;border-color:#2459bb}.flow b{align-self:center;color:#8a99ac}.mono,code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}.result{background:#f4f7fa;border:1px solid var(--line);padding:10px;border-radius:7px;overflow-wrap:anywhere;white-space:pre-wrap;font:13px/1.6 ui-monospace,monospace}.matrow{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;margin:18px 0}.matwrap{text-align:center}.matrix{display:grid;grid-template-columns:repeat(4,42px);gap:4px;justify-content:center}.cell{display:flex;align-items:center;justify-content:center;background:#edf2f9;border:1px solid #dbe4ef;border-radius:5px;min-height:38px;font:700 15px ui-monospace,monospace}.cell.changed{background:#d8ebff;border-color:#75a9eb;color:#174c9a;animation:flash .45s}.cell.hot{background:#ffde9c;border-color:#d99a31;color:#77420a;animation:flash .45s}.cell.hot2{background:#c7f0e8;border-color:#3eaaa0;color:#075c55}.cell.r1{background:#d7ecff}.cell.r2{background:#fce7c8}.cell.r3{background:#dcefe0}.sgrid{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px}.sgrid .cell{font-size:clamp(9px,1.2vw,13px);min-height:25px;border-radius:3px}.arrow{font-size:26px;color:#7590af}.metrics{display:flex;gap:8px;flex-wrap:wrap}.metric{background:#f0f4fa;border-radius:7px;padding:9px 12px;flex:1;min-width:80px}.metric small{display:block}.metric strong{font-size:19px}.bytebar{display:flex;gap:4px;flex-wrap:wrap;margin:8px 0}.bytebar span{font:13px ui-monospace,monospace;padding:7px;background:#edf2f9;border:1px solid var(--line);border-radius:4px}.bytebar span.hot{background:#ffde9c;border-color:#d99a31}.tablebox{overflow:auto;max-height:280px}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}th{background:#edf2f9;position:sticky;top:0}tr.selected{background:#dcecff}.diagram{display:flex;flex-direction:column;gap:7px;align-items:center;margin:12px auto;max-width:580px}.node{background:#edf3fc;border:1px solid #b9cde8;border-radius:8px;padding:8px 13px;text-align:center;width:100%;overflow-wrap:anywhere}.node.crypto{background:#dbeafe;border-color:#6d9bd7}.node.out{background:#e0f4ed;border-color:#82c7b0}.node.xor{background:#fff2d9;border-color:#e4ba6c}.down{color:#7189a4;font-weight:bold;line-height:1}.branches{display:flex;gap:8px;width:100%;align-items:stretch}.branches .node{flex:1;min-width:0}.node code{display:block;font-size:12px;margin-top:3px}.modechoices{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.modechoices button{flex:1}.tiny{font-size:12px}.matrixkey{margin:5px 0 10px}.matrixkey span{display:inline-block;padding:3px 6px;margin-right:3px;border-radius:4px;background:#d7ecff}footer{max-width:1280px;margin:auto;padding:8px 20px 25px;color:var(--mut);font-size:12px}@keyframes flash{from{transform:scale(.91);opacity:.65}to{transform:scale(1);opacity:1}}@media(max-width:820px){.layout,.formgrid{grid-template-columns:1fr}.matrix{grid-template-columns:repeat(4,36px)}.cell{min-height:32px}.sgrid{gap:2px}.card{padding:13px}main{padding:12px}.controls button{padding:7px 9px}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.algogrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:12px 0}.algocard{background:#fbfdff;border:1px solid var(--line);border-radius:12px;padding:14px}.algocard pre{margin:0;white-space:pre-wrap;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#0f1f33;color:#e6f0ff;padding:12px;border-radius:10px;overflow:auto}.algocard h3{margin:0 0 8px}.state-note{background:#eef7ff;border:1px solid #d5e8ff;border-radius:10px;padding:10px 12px;margin-top:10px}.minimatrix{display:grid;grid-template-columns:repeat(4,46px);gap:4px;margin:8px 0}.minimatrix .cell{height:40px}.mapgrid{display:grid;grid-template-columns:120px 1fr;gap:14px;align-items:start}.flowwrap{background:#fbfdff;border:1px solid var(--line);border-radius:12px;padding:12px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{background:#edf3fb;border:1px solid #d8e2f0;border-radius:999px;padding:5px 10px;font-size:12px;font-weight:700}.stackdiag{display:flex;flex-direction:column;gap:10px}.modechain{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:8px 0}.modechain .blk{border:1px solid #cfd9e8;background:white;padding:7px 10px;border-radius:8px;font-weight:700}.modechain .blk.hot{border-color:#2459bb;background:#edf4ff}.modechain .blk.crypto{background:#fff7e9;border-color:#f0cb8f}.modechain .blk.out{background:#eefaf4;border-color:#b6e2c8}.modechain .blk.meta{background:#f7f7fb;color:#4c5e72}.modechain .arrow{color:#617790;font-weight:700}.modebig{display:grid;grid-template-columns:1fr;gap:14px}.banner{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#f8fbff}.legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}.legend span{padding:4px 8px;border-radius:999px;background:#eef3f9;font-size:12px}.tiny{font-size:12px}.
+.simwrap{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,0.9fr);gap:16px}.simcard{background:white;border:1px solid var(--line);border-radius:13px;padding:16px;box-shadow:0 2px 5px #152a4510}.simtitle{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.modebadge{display:inline-block;padding:5px 10px;border-radius:999px;background:#edf4ff;border:1px solid #cfe1ff;font-size:12px;font-weight:700}.proscons{display:grid;grid-template-columns:1fr;gap:12px}.pcbox{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fbfdff}.pcbox.good{border-color:#b6e2c8;background:#eefaf4}.pcbox.bad{border-color:#f2cbc3;background:#fff4f2}.pcbox h4{margin:0 0 8px}.pcbox ul{margin:0;padding-left:18px}.pcbox li{margin:4px 0}.mode-summary{border:1px solid var(--line);border-radius:12px;padding:12px;background:#f8fbff}.svgwrap{overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px}.diagcaption{font-size:13px;color:var(--mut);margin-top:8px}.legend2{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0}.legend2 span{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border-radius:999px;background:#f3f6fa;font-size:12px}.swatch{width:14px;height:14px;border-radius:4px;display:inline-block;border:1px solid #c9d4e2}.swatch.hot{background:#fff2c2}.swatch.box{background:#eef4ff}.swatch.out{background:#eefaf4}.stepbox{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff}.stepbox ol{margin:0;padding-left:20px}.stepbox li{margin:6px 0}.stepbox li.hot{font-weight:700;color:#2459bb}.
+/* HANYA TAB MODE OPERASI: diagram per blok yang tidak menimpa panah/teks */
+.mo-intro{font-size:14px;color:#506780;line-height:1.6}
+.mo-key{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.mo-key span{padding:5px 10px;border-radius:999px;background:#edf4ff;border:1px solid #d8e6fa;font-size:12px;font-weight:650}
+.mo-progressbox{display:flex;align-items:start;justify-content:space-between;gap:12px;margin:0 0 14px;padding:13px 15px;background:#f2f7ff;border:1px solid #c9dcfb;border-radius:12px}
+.mo-progressbox h3{margin:2px 0 4px;font-size:17px;color:#153e87}
+.mo-progressbox p{margin:0;color:#35516e;font-size:14px;line-height:1.5}
+.mo-progressbox .mo-index{flex-shrink:0;background:#dfeeff;color:#2459bb;border-radius:8px;padding:6px 10px;font-weight:800;font-size:12px}
+.mo-scroller{overflow-x:auto;overflow-y:hidden;padding:10px 2px 16px;scrollbar-color:#a5bfdf #f0f4fa}
+.mo-columns{display:flex;gap:10px;width:max-content;align-items:stretch;margin:auto}
+.mo-card{width:288px;flex:0 0 288px;background:#fff;border:1.5px solid #cfdbea;border-radius:14px;padding:11px 9px 12px;transition:border-color .2s,background-color .2s;box-shadow:0 2px 5px #152a4511}
+.mo-card.active{border:2.5px solid #2563eb;background:#f6faff;box-shadow:0 0 0 4px #dbeafe}
+.mo-card.done{border-color:#8fc9aa}
+.mo-card-head{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:37px;padding:0 4px 4px}
+.mo-card-head strong{font-size:14px}
+.mo-card-head span{font-size:11px;color:#46627f;background:#eef3fa;border-radius:999px;padding:4px 7px}
+.mo-plot{width:100%;height:auto;display:block}
+.mo-plot .mo-node-name{font-size:16px;font-weight:750;fill:#1a385f}
+.mo-plot .mo-node-sub{font-size:11px;fill:#566b82}
+.mo-plot .mo-aux-name{font-size:14px;font-weight:750;fill:#234367}
+.mo-plot .mo-xor{font-size:24px;font-weight:700;fill:#1e4a8e}
+.mo-plot .mo-signal{filter:drop-shadow(0 1px 2px #2563eb55)}
+.mo-card-foot{border-top:1px solid #e3eaf3;margin:2px 4px 0;padding-top:9px;color:#46607e;font-size:12px;min-height:48px;line-height:1.4}
+.mo-bus{border:1px solid #c6dbf5;border-radius:12px;padding:12px 13px;margin:14px 0;background:#f6faff}
+.mo-bus strong{font-size:14px;color:#153e87}
+.mo-rail{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:11px 1px 2px;white-space:nowrap;scrollbar-width:thin}
+.mo-rail .node{width:auto;flex:0 0 auto;padding:6px 11px;border-radius:7px;font-size:13px;background:#fff;color:#294b72}
+.mo-rail .node.active{background:#fff1c2;border-color:#ca911b;font-weight:800}
+.mo-rail .arr{font-size:18px;color:#7592b7;flex:0 0 auto}
+.mo-after{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(280px,0.8fr);gap:14px;margin-top:14px}
+.mo-explain,.mo-sidebox,.mo-auth{border:1px solid #d8e2ee;border-radius:12px;background:#fff;padding:15px}
+.mo-explain h3,.mo-sidebox h3,.mo-auth h3{margin:0 0 9px;font-size:17px}
+.mo-sidebox p{font-size:14px;color:#475a74}
+.mo-sidebox ul{padding-left:19px;margin:7px 0;line-height:1.55;font-size:13px}
+.mo-pc{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.mo-pro{background:#eefaf2;border:1px solid #b9dec7;border-radius:10px;padding:10px}
+.mo-con{background:#fff4f1;border:1px solid #eed0c7;border-radius:10px;padding:10px}
+.mo-pro h4,.mo-con h4{margin:0 0 6px;font-size:14px}
+.mo-pro ul,.mo-con ul{padding-left:16px;margin:0;font-size:12px;line-height:1.5}
+.mo-auth{margin:14px 0 0;background:#f8f5ff;border-color:#d6c8f1}
+.mo-authrow{display:grid;grid-template-columns:minmax(0,1.4fr) 28px minmax(0,1fr) 28px minmax(0,1fr) 28px minmax(0,1.05fr);align-items:center;gap:7px;margin-top:11px}
+.mo-authnode{border:1.5px solid #c7b5ea;border-radius:10px;min-height:85px;padding:10px 8px;background:#fff;text-align:center;display:flex;flex-direction:column;justify-content:center;gap:5px}
+.mo-authnode b{font-size:13px;color:#553595}
+.mo-authnode small{font-size:11px;color:#685d7b;line-height:1.35}
+.mo-authnode.active{border-color:#d39714;background:#fff4d0;box-shadow:0 0 0 3px #f7df9e}
+.mo-auth-arrow{text-align:center;font-size:24px;font-weight:800;color:#977dc8}
+.mo-auth-arrow.active{color:#2563eb;animation:mo-arrow-flash 1s ease-in-out infinite alternate}
+.mo-authout{margin-top:10px;padding:9px 12px;border-radius:9px;background:#eefaf2;color:#125f36;font-weight:750;font-size:13px}
+.mo-authout.bad{background:#fff1ef;color:#a62828}
+.mo-note{margin-top:12px;border-left:3px solid #2b66c1;background:#f0f6ff;border-radius:6px;padding:10px 12px;font-size:13px;line-height:1.55}
+.mo-badge{font-size:11px;border-radius:999px;padding:4px 7px;background:#e8f0fc;color:#2459bb}
+.mo-guide{font-size:13px;color:#536d87;margin:7px 0 0}
+@keyframes mo-arrow-flash{from{opacity:.3;transform:translateX(-3px)}to{opacity:1;transform:translateX(3px)}}
+@media(max-width:840px){.mo-after{grid-template-columns:1fr}.mo-authrow{display:flex;flex-direction:column;align-items:stretch}.mo-auth-arrow{transform:rotate(90deg);line-height:1}.mo-pc{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.mo-auth-arrow.active{animation:none}}
+
+/* Tambahan khusus TAB KUIS; style dan konten RC4/AES/MODE tidak diubah. */
+.qz-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.qz-top h2{margin:0 0 5px}
+.qz-progress{height:8px;border-radius:20px;background:#e5edf7;overflow:hidden;margin:15px 0 6px}
+.qz-progress > div{height:100%;width:0;background:#2459bb;transition:width .2s ease}
+.qz-counter{font-size:13px;color:var(--mut)}
+.qz-score{background:#eef4ff;border:1px solid #d1e2fc;border-radius:10px;padding:8px 12px;white-space:nowrap;font-weight:700;color:#205197}
+.qz-main{max-width:860px;margin:0 auto}
+.qz-category{display:inline-flex;background:#e9f1ff;color:#22549e;font-size:12px;font-weight:750;border-radius:100px;padding:5px 11px;margin-bottom:12px}
+.qz-question{font-weight:750;font-size:clamp(18px,2vw,23px);line-height:1.4;margin:0 0 16px}
+.qz-choices{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.qz-option{display:flex;align-items:flex-start;gap:10px;text-align:left;width:100%;min-height:76px;padding:14px;background:#fff;border:1.5px solid #d8e3f1;border-radius:12px;line-height:1.45;font-size:14px;font-weight:550;white-space:normal;color:#14263c;transition:background-color .15s,border-color .15s}
+.qz-option:hover:not(:disabled){border-color:#578bd4;background:#f6faff}
+.qz-option:disabled{opacity:1;cursor:default}
+.qz-letter{width:28px;height:28px;flex:0 0 28px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;background:#edf2f9;color:#315d96;font-weight:800;font-size:13px}
+.qz-option.qz-correct{background:#eaf8f0;border-color:#248d58;color:#155936}
+.qz-option.qz-correct .qz-letter{background:#bfe8cf;color:#155936}
+.qz-option.qz-wrong{background:#fff0ee;border-color:#ce504a;color:#922b26}
+.qz-option.qz-wrong .qz-letter{background:#ffd3cf;color:#922b26}
+.qz-feedback{margin-top:15px;padding:14px 16px;border-radius:12px;background:#f2f7ff;border:1px solid #cfe0f8;line-height:1.55}
+.qz-feedback.is-correct{background:#edf9f1;border-color:#b7dec3}
+.qz-feedback.is-wrong{background:#fff5ee;border-color:#ebcdbc}
+.qz-feedback strong{display:block;margin-bottom:6px}
+.qz-footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:18px}
+.qz-footer .qz-nav{display:flex;gap:8px;flex-wrap:wrap}
+.qz-summary{text-align:center;padding:20px 12px}
+.qz-bigscore{font-size:clamp(36px,6vw,56px);font-weight:850;color:#235abb;line-height:1.2;margin:15px 0 5px}
+.qz-topicgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}
+.qz-topicbox{padding:12px;border:1px solid #dae4f2;border-radius:12px;background:#f8fbff}
+.qz-topicbox strong{display:block;font-size:19px}
+.qz-topicbox span{font-size:12px;color:#607086}
+@media(max-width:700px){.qz-choices{grid-template-columns:1fr}.qz-option{min-height:62px}.qz-topicgrid{grid-template-columns:1fr}.qz-main{max-width:100%}}
+</style></head><body><header><small>LABORATORIUM KRIPTOGRAFI · MODUL 02</small><h1>Stream Cipher & Block Cipher</h1><p>Eksplorasi interaktif RC4, AES dan mode operasi enkripsi blok.</p></header><main><nav id="tabs"><button class="active" data-tab="rc">01 · Stream Cipher<small>RC4 · KSA, PRGA, XOR</small></button><button data-tab="aes">02 · Block Cipher<small>AES-128 / 192 / 256 · setiap ronde</small></button><button data-tab="mode">03 · Mode Operasi<small>ECB, CBC, CTR, GCM</small></button><button data-tab="quiz">04 · Kuis<small>RC4, AES, ECB, CBC, CTR, GCM</small></button></nav>
+<section class="panel active" id="rc"><div class="card"><h2>RC4 — Stream Cipher</h2><p>RC4 membangkitkan <em>keystream</em> byte demi byte. Enkripsi dan dekripsi memakai operasi XOR yang sama.</p><div class="warn">RC4 sudah tidak aman; hanya untuk pembelajaran. Jangan gunakan untuk melindungi data nyata.</div><div class="algogrid"><div class="algocard"><h3>Algoritma RC4</h3><pre>KSA (Key Scheduling Algorithm)
+1. Inisialisasi S = [0,1,2,...,255]
+2. j = 0
+3. untuk i = 0..255:
+      j = (j + S[i] + key[i mod keylen]) mod 256
+      tukar S[i] dan S[j]
+
+PRGA (Pseudo Random Generation Algorithm)
+1. i = 0, j = 0
+2. untuk setiap byte pesan:
+      i = (i + 1) mod 256
+      j = (j + S[i]) mod 256
+      tukar S[i] dan S[j]
+      t = (S[i] + S[j]) mod 256
+      z = S[t]           // 1 byte keystream
+      output = input XOR z</pre></div><div class="algocard"><h3>Yang perlu diamati</h3><div class="chips"><span class="chip">KSA mengacak array S</span><span class="chip">PRGA menghasilkan keystream</span><span class="chip">Ciphertext = Plaintext ⊕ Keystream</span><span class="chip">Dekripsi = Ciphertext ⊕ Keystream</span></div><div class="state-note">Animasi di bawah menyorot indeks <strong>i</strong>, <strong>j</strong>, elemen yang ditukar, byte keystream <strong>Z</strong>, dan operasi XOR pada setiap byte pesan.</div></div></div><div class="formgrid"><div><label>Operasi</label><select id="rc-op"><option value="enc">Enkripsi</option><option value="dec">Dekripsi</option></select></div><div><label>Format input</label><select id="rc-fmt"><option value="text">Teks UTF-8</option><option value="hex">Hexadecimal</option></select></div><div><label>Kunci (teks UTF-8)</label><input id="rc-key" value="Key"></div><div class="wide"><label>Pesan / ciphertext</label><textarea id="rc-input">Plaintext</textarea></div></div><div class="actions"><button class="primary" id="rc-run">Jalankan simulasi</button><button id="rc-example">Contoh RC4</button><button id="rc-reverse">Gunakan hasil untuk operasi balik</button></div><div class="error" id="rc-err"></div></div><div id="rc-player"></div></section>
+<section class="panel" id="aes"><div class="card"><h2>AES — Block Cipher</h2><p>AES selalu menggunakan blok <strong>128 bit (16 byte)</strong>. Panjang kunci 128/192/256 bit menentukan jumlah ronde, bukan ukuran blok.</p><div class="algogrid"><div class="algocard"><h3>Algoritma AES (enkripsi)</h3><pre>Input: 16 byte plaintext, round key hasil key expansion
+
+1. Susun 16 byte ke matriks state 4×4 (diisi per kolom)
+2. AddRoundKey awal
+3. Untuk ronde 1 s.d. Nr-1:
+      SubBytes
+      ShiftRows
+      MixColumns
+      AddRoundKey
+4. Ronde terakhir:
+      SubBytes
+      ShiftRows
+      AddRoundKey
+5. Keluarkan 16 byte ciphertext</pre></div><div class="algocard"><h3>Yang perlu diamati</h3><div class="chips"><span class="chip">State 4×4</span><span class="chip">Key Expansion</span><span class="chip">SubBytes</span><span class="chip">ShiftRows</span><span class="chip">MixColumns</span><span class="chip">AddRoundKey</span></div><div class="state-note">Animasi menampilkan <strong>state awal pesan</strong>, round key, dan perubahan matriks state pada setiap tahap. Ingat: state AES diisi <strong>per kolom</strong>, bukan per baris.</div></div></div><div class="formgrid"><div><label>Varian AES</label><select id="aes-size"><option>128</option><option>192</option><option>256</option></select></div><div><label>Operasi</label><select id="aes-op"><option value="enc">Enkripsi</option><option value="dec">Dekripsi</option></select></div><div><label>Format input</label><select id="aes-fmt"><option value="hex">Hexadecimal (16 byte)</option><option value="text">Teks UTF-8 (tepat 16 byte)</option></select></div><div class="wide"><label>Kunci (hexadecimal)</label><input class="mono" id="aes-key" value="000102030405060708090a0b0c0d0e0f"></div><div class="wide"><label>Blok input</label><textarea id="aes-input">00112233445566778899aabbccddeeff</textarea></div></div><div class="actions"><button class="primary" id="aes-run">Jalankan simulasi</button><button id="aes-example">Vektor uji AES</button><button id="aes-reverse">Gunakan hasil untuk operasi balik</button></div><div class="error" id="aes-err"></div><div class="note">Matriks state diisi per kolom: byte 0–3 = kolom pertama. Ronde terakhir tidak menggunakan MixColumns; inverse cipher mengikuti urutan operasi kebalikan.</div></div><div id="aes-player"></div></section>
+<section class="panel" id="mode"><div class="card">
+<h2>Mode operasi AES — simulasi alur paket/blok</h2>
+<p class="mo-intro">Perhatikan <strong>alur data yang bergerak</strong>, bukan perhitungan byte. Kotak kuning dan titik biru menunjukkan proses aktif. Tiap blok dipisahkan sehingga panah tidak menimpa teks.</p>
+<div class="modechoices" id="modechoices"><button data-mode="ECB" class="active">ECB</button><button data-mode="CBC">CBC</button><button data-mode="CTR">CTR (Counter)</button><button data-mode="GCM">GCM</button></div>
+<div class="formgrid" style="margin-top:10px"><div><label>Arah proses</label><select id="mode-dir"><option value="enc">Enkripsi</option><option value="dec">Dekripsi</option></select></div><div><label>Jumlah blok visual</label><select id="mode-blocks"><option value="3">3 blok</option><option value="4">4 blok</option></select></div><div><label>Fokus penjelasan</label><select id="mode-focus"><option value="flow">Alur proses</option><option value="proscons">Kelebihan & kekurangan</option></select></div></div>
+<div class="actions"><button class="primary" id="mode-run">Mulai dari awal</button><button id="mode-prev">← Sebelumnya</button><button id="mode-play">▶ Putar</button><button id="mode-next">Berikutnya →</button><button id="mode-reset">↺ Reset</button></div>
+<div class="controls"><input aria-label="Posisi animasi" type="range" id="mode-seek" min="0" max="0" value="0"><small id="mode-current" aria-live="polite"></small></div><div class="progress"><div id="mode-progress"></div></div>
+<div id="mo-tamperline" style="display:none;margin-top:11px;font-size:13px"><label style="display:flex;gap:8px;align-items:center;font-size:13px"><input id="mode-tamper" type="checkbox" style="width:auto"> Simulasikan tag salah (hanya GCM dekripsi): plaintext harus ditolak</label></div>
+<div class="mo-key"><span>🟨 Kuning = komponen aktif</span><span>🔵 Titik berjalan = aliran data</span><span>🟩 Hijau = blok selesai</span><span>⊕ = XOR</span><span>AES(K) = proses dengan kunci K</span></div>
+<div class="error" id="mode-err"></div></div><div id="mode-player" aria-label="Simulasi mode operasi"></div></section><section class="panel" id="quiz" aria-labelledby="quiz-title"><div class="card qz-main">
+<div class="qz-top"><div><h2 id="quiz-title">Kuis · Stream & Block Cipher</h2><p class="muted">Pilih satu jawaban. Hasil dan penjelasan langsung muncul setelah Anda menjawab.</p></div><div class="qz-score" id="qz-score">Skor 0 / 0</div></div>
+<div class="qz-progress" aria-hidden="true"><div id="qz-progress-fill"></div></div>
+<div class="qz-counter" id="qz-counter" aria-live="polite"></div>
+<div id="qz-content" aria-live="polite"></div>
+<div class="qz-footer"><div class="qz-nav"><button id="qz-prev" type="button">← Sebelumnya</button><button class="primary" id="qz-next" type="button">Berikutnya →</button></div><button id="qz-reset" type="button">↺ Ulangi kuis</button></div>
+</div></section></main><footer>Modul edukasi offline · Implementasi JavaScript untuk visualisasi, bukan library keamanan produksi. Semua hasil ditampilkan dalam hexadecimal agar byte dapat dibandingkan.</footer>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), enc=new TextEncoder(), dec=new TextDecoder('utf-8',{fatal:true}), hx=n=>n.toString(16).padStart(2,'0').toUpperCase(), hex=a=>Array.from(a,hx).join(' '), compact=a=>Array.from(a,hx).join(''), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), bytes=s=>{let t=s.replace(/\s/g,'');if(t.length%2||!/^[0-9a-f]*$/i.test(t))throw Error('Hex harus berupa pasangan digit 0–9 / A–F.');return Array.from(t.match(/../g)||[],x=>parseInt(x,16))}, text=s=>Array.from(enc.encode(s)), read=(v,fmt)=>fmt==='hex'?bytes(v):text(v), utf=a=>{try{return dec.decode(Uint8Array.from(a))}catch{return '(bukan UTF-8 yang valid)'}}, xor=(a,b)=>a.map((v,i)=>v^b[i]), concat=(...a)=>a.flat(), mod=(x,n)=>((x%n)+n)%n;
+function gf(a,b){let r=0;for(let i=0;i<8;i++){if(b&1)r^=a;a=((a<<1)^((a&128)?0x11b:0))&255;b>>=1}return r}function pow(a,n){let r=1;while(n){if(n&1)r=gf(r,a);a=gf(a,a);n>>=1}return r}const rot8=(v,n)=>((v<<n)|(v>>(8-n)))&255;const S=Array.from({length:256},(_,i)=>{let v=i?pow(i,254):0;return v^rot8(v,1)^rot8(v,2)^rot8(v,3)^rot8(v,4)^99}),IS=Array(256);S.forEach((v,i)=>IS[v]=i);
+function expand(key){let nk=key.length/4,nr=nk+6,w=[],details=[],rcon=1;for(let i=0;i<nk;i++){w.push(key.slice(4*i,4*i+4));details.push({i,initial:true,out:w[i]})}for(let i=nk;i<4*(nr+1);i++){let prev=w[i-1].slice(),temp=prev.slice(),rot=null,sub=null,rc=null,kind='XOR';if(i%nk===0){rot=temp.slice(1).concat(temp[0]);sub=rot.map(v=>S[v]);rc=rcon;temp=sub.slice();temp[0]^=rcon;rcon=gf(rcon,2);kind='RotWord → SubWord → Rcon'}else if(nk>6&&i%nk===4){sub=temp.map(v=>S[v]);temp=sub.slice();kind='SubWord (khusus AES-256)'}let out=xor(w[i-nk],temp);w.push(out);details.push({i,prev,temp,rot,sub,rc,kind,base:w[i-nk],out})}let keys=Array.from({length:nr+1},(_,r)=>w.slice(r*4,r*4+4).flat());return {nk,nr,w,keys,details}}
+const shift=(a,inv=false)=>Array.from({length:16},(_,i)=>{let r=i%4,c=i>>2;return a[4*mod(c+(inv?-r:r),4)+r]});function mix(a,inv=false){let m=inv?[[14,11,13,9],[9,14,11,13],[13,9,14,11],[11,13,9,14]]:[[2,3,1,1],[1,2,3,1],[1,1,2,3],[3,1,1,2]];return Array.from({length:16},(_,i)=>{let r=i%4,c=i>>2;return m[r].reduce((v,k,j)=>v^gf(k,a[c*4+j]),0)})}
+function aesBlock(input,e,reverse=false,trace=false){let a=input.slice(),steps=[];function op(name,r,f,k=null){let before=a.slice();a=f(a);if(trace)steps.push({type:'round',name,r,before,after:a.slice(),key:k})}let {nr,keys}=e;const add=r=>op('AddRoundKey',r,v=>xor(v,keys[r]),keys[r]);if(!reverse){add(0);for(let r=1;r<=nr;r++){op('SubBytes',r,v=>v.map(b=>S[b]));op('ShiftRows',r,v=>shift(v));if(r!==nr)op('MixColumns',r,v=>mix(v));add(r)}}else{add(nr);for(let r=nr-1;r>=0;r--){op('InvShiftRows',r,v=>shift(v,true));op('InvSubBytes',r,v=>v.map(b=>IS[b]));add(r);if(r!==0)op('InvMixColumns',r,v=>mix(v,true))}}return {out:a,steps}}
+function rc4(data,key,trace=false){let s=Array.from({length:256},(_,i)=>i),j=0,steps=[];if(trace)steps.push({type:'rc-init',name:'Inisialisasi S',s:s.slice()});for(let i=0;i<256;i++){let old=j,b=s[i],k=key[i%key.length];j=(j+b+k)%256;let before=[s[i],s[j]];[s[i],s[j]]=[s[j],s[i]];if(trace)steps.push({type:'ksa',name:'KSA',s:s.slice(),i,j,old,b,k,before})}let i=0; j=0;let out=[],ks=[];for(let n=0;n<data.length;n++){i=(i+1)%256;j=(j+s[i])%256;[s[i],s[j]]=[s[j],s[i]];let t=(s[i]+s[j])%256,z=s[t];ks.push(z);out.push(data[n]^z);if(trace)steps.push({type:'prga',name:'PRGA + XOR',s:s.slice(),i,j,t,z,n,input:data[n],output:out[n]})}return {out,ks,steps}}
+function pad(a){let n=16-a.length%16;return a.concat(Array(n).fill(n))}function unpad(a){let n=a.at(-1);if(!n||n>16||a.slice(-n).some(v=>v!==n))throw Error('Padding PKCS#7 tidak valid. Periksa kunci, IV, atau ciphertext.');return a.slice(0,-n)}function blocks(a){let b=[];for(let i=0;i<a.length;i+=16)b.push(a.slice(i,i+16));return b}function inc(a,n=16){let b=a.slice();for(let i=15;i>=16-n;i--){b[i]=(b[i]+1)&255;if(b[i])return b}throw Error('Counter overflow.')}const big=a=>BigInt('0x'+(compact(a)||'0')), fromBig=(x,n=16)=>bytes(x.toString(16).padStart(n*2,'0'));function gmul(x,y){let z=0n,v=y,R=0xe1000000000000000000000000000000n;for(let i=0;i<128;i++){if(x&(1n<<BigInt(127-i)))z^=v;v=(v&1n)?(v>>1n)^R:v>>1n}return z}function gh(a,c,h){let all=[...blocks(a).map(b=>({label:'AAD',b})),...blocks(c).map(b=>({label:'Ciphertext',b})),{label:'Panjang AAD & ciphertext (bit, 64 + 64)',b:concat(fromBig(BigInt(a.length)*8n,8),fromBig(BigInt(c.length)*8n,8))}],y=0n,steps=[];for(let v of all){let b=v.b.concat(Array(16-v.b.length).fill(0)),prev=fromBig(y);y=gmul(y^big(b),big(h));steps.push({type:'ghash',name:'GHASH',label:v.label,b,prev,after:fromBig(y),h})}return {out:fromBig(y),steps}}
+function modes(mode,data,key,iv,aad=[],tag=[],reverse=false){let e=expand(key),f=a=>aesBlock(a,e).out,d=a=>aesBlock(a,e,true).out,steps=[],out=[],input=data.slice(),h,j0,counter,auth=null;if(['ECB','CBC'].includes(mode)){if(reverse&&(!data.length||data.length%16))throw Error('Ciphertext ECB/CBC harus kelipatan 16 byte dan tidak kosong.');if(!reverse){input=pad(data);steps.push({type:'padding',name:'PKCS#7 padding',before:data,after:input})}}if(mode==='GCM'){h=f(Array(16).fill(0));j0=iv.concat([0,0,0,1]);counter=inc(j0,4);steps.push({type:'ginit',name:'GCM setup',h,j0,counter,iv});if(reverse){let g=gh(aad,data,h);steps.push(...g.steps);let expected=xor(f(j0),g.out),ok=tag.length===16&&tag.every((v,i)=>v===expected[i]);steps.push({type:'tag',name:'Verifikasi tag',g:g.out,mask:f(j0),tag:expected,provided:tag,ok});if(!ok)return {out:null,steps,auth:expected,input,error:'TAG TIDAK VALID — plaintext tidak dikeluarkan.'}}}else if(mode==='CTR')counter=iv.slice();let prev=iv;for(let [i,b] of blocks(input).entries()){let step={type:'block',name:mode+' · Blok '+(i+1),mode,i,b,reverse};if(mode==='ECB'){step.result=reverse?d(b):f(b)}else if(mode==='CBC'){step.prev=prev.slice();if(reverse){step.mid=d(b);step.result=xor(step.mid,prev);prev=b}else{step.mid=xor(b,prev);step.result=f(step.mid);prev=step.result}}else{step.counter=counter.slice();step.ks=f(counter);step.result=xor(b,step.ks);if((i+1)*16<input.length)counter=inc(counter,mode==='GCM'?4:16)}out.push(...step.result);steps.push(step)}if(mode==='GCM'&&!reverse){let g=gh(aad,out,h);steps.push(...g.steps);auth=xor(f(j0),g.out);steps.push({type:'tag',name:'Pembentukan tag',g:g.out,mask:f(j0),tag:auth,ok:true})}if(reverse&&['ECB','CBC'].includes(mode)){let raw=out;out=unpad(raw);steps.push({type:'unpad',name:'Hapus padding',before:raw,after:out})}return {out,steps,auth,input}}
+const matrix=(a,title,cls=()=>'',cols=4)=>`<div class="matwrap"><h4>${esc(title)}</h4><div class="matrix" style="grid-template-columns:repeat(${cols},minmax(32px,42px))">${Array.from({length:a.length},(_,i)=>{let idx=cols===4&&a.length===16?(i%4)*4+(i>>2):i;return `<div class="cell ${cls(idx)}" title="Byte ${idx}">${hx(a[idx])}</div>`}).join('')}</div></div>`, bar=(a,active=-1)=>`<div class="bytebar">${a.map((v,i)=>`<span class="${i===active?'hot':''}">${hx(v)}</span>`).join('')}</div>`, result=a=>`<div class="result">${hex(a)}</div>`, field=(title,a)=>`<h4>${esc(title)}</h4>${result(a)}`, metric=(n,v)=>`<div class="metric"><small>${esc(n)}</small><strong>${esc(v)}</strong></div>`, flow=(names,active)=>`<div class="flow">${names.map((n,i)=>`${i?'<b>→</b>':''}<span class="${n===active?'on':''}">${esc(n)}</span>`).join('')}</div>`, node=(label,value,cls='')=>`<div class="node ${cls}">${esc(label)}${value!==undefined?`<code>${esc(Array.isArray(value)?hex(value):value)}</code>`:''}</div>`, down='<div class="down">↓</div>', branch=(...n)=>`<div class="branches">${n.join('')}</div>`, diagram=(...n)=>`<div class="diagram">${n.join(down)}</div>`;
+const players={}, last={};function stop(id){let p=players[id];if(p&&p.timer){clearInterval(p.timer);p.timer=null;let b=$(id+'-play');if(b)b.textContent='▶ Putar'}}function setup(id,steps,summary,render,groups){stop(id);let p=players[id]={steps,index:0,timer:null,render,groups};$(id+'-player').innerHTML=`<div class="card"><div class="stephead"><h3 style="margin:0">Visualisasi langkah</h3><span class="pill" id="${id}-count"></span></div><div class="controls"><button id="${id}-reset">↺ Reset</button><button id="${id}-prev">← Sebelumnya</button><button class="primary" id="${id}-play">▶ Putar</button><button id="${id}-next">Berikutnya →</button><button id="${id}-end">Akhir</button><select id="${id}-speed" aria-label="Kecepatan"><option value="1000">1×</option><option value="450">2×</option><option value="120">Cepat</option><option value="35">Sangat cepat</option></select><select id="${id}-jump" aria-label="Lompat fase"><option value="">Lompat ke fase...</option>${groups.map(g=>`<option value="${g.i}">${esc(g.label)}</option>`).join('')}</select></div><div class="controls"><input aria-label="Posisi langkah" type="range" min="0" max="${steps.length-1}" value="0" id="${id}-seek"><small id="${id}-current"></small></div><div class="progress"><div id="${id}-progress"></div></div><div id="${id}-stage" class="stage"></div></div><div class="card"><h3>Hasil akhir</h3><div id="${id}-summary">${summary}</div></div>`;
+function goto(i){p.index=Math.min(steps.length-1,Math.max(0,i));$(id+'-seek').value=p.index;$(id+'-count').textContent=`${p.index+1} / ${steps.length}`;$(id+'-current').textContent=steps[p.index].name;$(id+'-progress').style.width=((p.index+1)/steps.length*100)+'%';$(id+'-prev').disabled=p.index===0;$(id+'-next').disabled=p.index===steps.length-1;$(id+'-stage').innerHTML=render(steps[p.index],p.index);if(p.index===steps.length-1)stop(id)}p.goto=goto;$(id+'-reset').onclick=()=>{stop(id);goto(0)};$(id+'-prev').onclick=()=>{stop(id);goto(p.index-1)};$(id+'-next').onclick=()=>{stop(id);goto(p.index+1)};$(id+'-end').onclick=()=>{stop(id);goto(steps.length-1)};$(id+'-seek').oninput=e=>{stop(id);goto(+e.target.value)};$(id+'-jump').onchange=e=>{if(e.target.value!==''){stop(id);goto(+e.target.value);e.target.value=''}};function play(){if(p.timer){stop(id);return}if(p.index===steps.length-1)goto(0);$(id+'-play').textContent='⏸ Jeda';p.timer=setInterval(()=>goto(p.index+1),+$(id+'-speed').value)}$(id+'-play').onclick=play;$(id+'-speed').onchange=()=>{if(p.timer){stop(id);play()}};goto(0)}
+function summary(out,reverse,auth){if(out===null)return '<div class="error">Verifikasi gagal. Plaintext tidak dikeluarkan.</div>';return `<div class="metrics">${metric('Output',out.length+' byte')}${metric('Operasi',reverse?'Dekripsi':'Enkripsi')}</div><div style="margin-top:12px">${field(reverse?'Plaintext (hex)':'Ciphertext (hex)',out)}</div>${reverse?`<h4 style="margin-top:12px">Plaintext UTF-8</h4><div class="result">${esc(utf(out))}</div>`:''}${auth?`<h4 style="margin-top:12px">Authentication tag (128 bit)</h4>${result(auth)}`:''}`}
+function rcRender(s,all){if(s.type==='rc-done')return `<h3>Transformasi selesai</h3>${flow(['Inisialisasi','KSA','PRGA + XOR','Selesai'],'Selesai')}${field('Keystream lengkap',all.ks)}${field('Output',all.out)}<p>XOR bersifat reversibel: (P ⊕ K) ⊕ K = P.</p>`;let desc=s.type==='rc-init'?'Isi array S dengan 0 sampai 255.':s.type==='ksa'?`j = (${s.old} + ${s.b} + ${s.k}) mod 256 = ${s.j}. Tukar S[${s.i}] dan S[${s.j}].`:`Naikkan i, perbarui j, tukar S[i] dan S[j]. Ambil Z = S[${s.t}] = ${hx(s.z)}.`;return `<h3>${s.type==='ksa'?'KSA · iterasi '+(s.i+1)+' / 256':s.type==='prga'?'PRGA · byte '+(s.n+1):'Inisialisasi state'}</h3>${flow(['Inisialisasi','KSA','PRGA + XOR','Selesai'],s.type==='ksa'?'KSA':s.type==='prga'?'PRGA + XOR':'Inisialisasi')}<div class="layout"><div><h4>State S[0..255] (hex)</h4><div class="sgrid">${s.s.map((v,i)=>`<div title="S[${i}] = ${v}" class="cell ${i===s.i||i===s.j?'hot':i===s.t?'hot2':''}">${hx(v)}</div>`).join('')}</div><small>Jingga: indeks i/j yang ditukar · Hijau: indeks output t</small></div><div><div class="note">${esc(desc)}</div>${s.type==='ksa'?`<div class="metrics">${metric('i',s.i)}${metric('j',s.j)}${metric('Key byte',hx(s.k))}</div>${field('S[i], S[j] sebelum swap',s.before)}${field('S[i], S[j] setelah swap',[s.s[s.i],s.s[s.j]])}`:s.type==='prga'?`<div class="metrics">${metric('i',s.i)}${metric('j',s.j)}${metric('t',s.t)}</div>${diagram(branch(node('Input byte',[s.input]),node('Keystream Z',[s.z],'crypto')),node('XOR',`${hx(s.input)} ⊕ ${hx(s.z)}`,'xor'),node('Output',[s.output],'out'))}<p class="mono tiny">${s.input.toString(2).padStart(8,'0')} XOR ${s.z.toString(2).padStart(8,'0')} = ${s.output.toString(2).padStart(8,'0')}</p>${field('Output sampai byte ini',all.out.slice(0,s.n+1))}`:'<p>Key Scheduling Algorithm (KSA) akan mengacak permutasi S berdasarkan kunci. Setelah itu PRGA menghasilkan keystream.</p>'}</div></div>`}
+function runRC(){let reverse=$('rc-op').value==='dec',data=read($('rc-input').value,$('rc-fmt').value),key=text($('rc-key').value);if(!key.length||key.length>256)throw Error('Kunci RC4 harus 1–256 byte.');if(!data.length||data.length>256)throw Error('Input demonstrasi harus 1–256 byte.');let a=rc4(data,key,true);last.rc={...a,reverse};let steps=a.steps.concat({type:'rc-done',name:'Selesai'});setup('rc',steps,summary(a.out,reverse),s=>rcRender(s,a),[{i:0,label:'Inisialisasi S'},{i:1,label:'KSA pertama'},{i:256,label:'KSA terakhir'},{i:257,label:'PRGA pertama'},{i:steps.length-1,label:'Hasil akhir'}])}
+function aesRender(s,e,out,reverse=false){let stages=['State awal','Key Expansion','AddRoundKey','SubBytes','ShiftRows','MixColumns','Output'];if(s.type==='aes-input')return `<h3>State awal ${reverse?'ciphertext':'plaintext'}</h3>${flow(stages,'State awal')}<p>Blok masukan terdiri dari 16 byte. Byte ke-0 s.d. ke-3 mengisi kolom pertama, byte ke-4 s.d. ke-7 mengisi kolom kedua, dan seterusnya.</p><div class="mapgrid"><div>${field('Urutan byte input',s.input)}</div><div>${matrix(s.input,'Matriks state awal')}<div class="state-note"><strong>Pemetaan ke state:</strong><br>a₀ → s[0,0], a₁ → s[1,0], a₂ → s[2,0], a₃ → s[3,0], a₄ → s[0,1], ... , a₁₅ → s[3,3].</div></div></div><div class="note">Pada enkripsi AES, langkah berikutnya adalah <strong>AddRoundKey awal</strong>. Sebelum itu, kunci diperluas menjadi round key melalui Key Expansion.</div>`;if(s.type==='expand'){let w=s.detail;return `<h3>Key Expansion · word w[${w.i}]</h3>${flow(stages,'Key Expansion')}<div class="metrics">${metric('Nk',e.nk+' word')}${metric('Nr',e.nr+' ronde')}${metric('Round key',e.nr+1)}${metric('Total word',e.w.length)}</div><div class="layout"><div><div class="note">${w.initial?'Word awal disalin dari kunci asli (4 byte per word).':`w[${w.i}] = w[${w.i-e.nk}] XOR temp. ${esc(w.kind)}.`}</div>${w.initial?field('Word dari key',w.out):`${field('w[i−1]',w.prev)}${w.rot?field('RotWord (rotasi 1 byte)',w.rot):''}${w.sub?field('SubWord (S-box)',w.sub):''}${w.rc!==null?field('Rcon',[w.rc,0,0,0]):''}${field('temp setelah transformasi',w.temp)}${diagram(branch(node('w[i−Nk]',w.base),node('temp',w.temp)),node('XOR',undefined,'xor'),node('w['+w.i+']',w.out,'out'))}`}</div><div><h4>Word kunci yang sudah dibentuk</h4><div class="tablebox" id="wordtable"><table><thead><tr><th>Word</th><th>Hex</th><th>Ronde</th></tr></thead><tbody>${e.w.slice(Math.max(0,w.i-12),w.i+1).map((v,j)=>{let i=Math.max(0,w.i-12)+j;return `<tr class="${i===w.i?'selected':''}"><td>w[${i}]</td><td class="mono">${hex(v)}</td><td>${i>>2}</td></tr>`}).join('')}</tbody></table></div></div></div>`}
+if(s.type==='keys')return `<h3>Semua round key siap</h3>${flow(stages,'Key Expansion')}<p>Kunci asli diperluas menjadi ${e.nr+1} round key, masing-masing 128 bit. AES-${e.nk*32} menjalankan ${e.nr} ronde.</p><div class="tablebox" style="max-height:410px"><table><thead><tr><th>Round</th><th>Round key (hex)</th></tr></thead><tbody>${e.keys.map((k,i)=>`<tr><td>${i}</td><td class="mono">${hex(k)}</td></tr>`).join('')}</tbody></table></div>`;
+if(s.type==='aes-done')return `<h3>Semua ronde selesai</h3>${flow(stages,'Output')}${matrix(out,'Output state')}${field('Output (urutan per kolom)',out)}<div class="note">Ciphertext diambil kembali dari state per kolom: kolom 1 dulu, lalu kolom 2, 3, dan 4.</div>`;
+let n=s.name,inv=n.startsWith('Inv'),base=n.replace('Inv',''),desc='',extra='',cl=i=>s.before[i]!==s.after[i]?'changed':'';if(base==='AddRoundKey'){desc='Setiap byte state di-XOR dengan byte round key pada posisi yang sama.';extra=`<div class="note mono">Contoh byte [0,0]: ${hx(s.before[0])} ⊕ ${hx(s.key[0])} = ${hx(s.after[0])}</div>`}if(base==='SubBytes'){desc=`Setiap byte diganti melalui ${inv?'inverse ':''}S-box (substitusi non-linear).`;let v=s.before[0];extra=`<div class="note mono">Contoh byte [0,0]: ${hx(v)} → ${hx(s.after[0])}; indeks S-box baris ${hx(v>>4).slice(-1)}, kolom ${hx(v&15).slice(-1)}.</div><h4>${inv?'Inverse ':''}S-box (baris / kolom hex)</h4><div class="sgrid">${(inv?IS:S).map((b,i)=>`<div title="${hx(i)} → ${hx(b)}" class="cell ${i===v?'hot':''}">${hx(b)}</div>`).join('')}</div>`}if(base==='ShiftRows'){desc=`Baris 0 tetap, baris 1/2/3 bergeser melingkar ${inv?'ke kanan':'ke kiri'} sebanyak 1/2/3 byte.`;cl=i=>i%4?'r'+i%4:'';extra='<div class="matrixkey"><span>Baris 1</span><span style="background:#fce7c8">Baris 2</span><span style="background:#dcefe0">Baris 3</span></div>'}if(base==='MixColumns'){desc='Setiap kolom dikalikan dengan matriks tetap pada GF(2⁸), bukan aritmetika bilangan bulat biasa.';let m=inv?[14,11,13,9]:[2,3,1,1];extra=`<div class="note mono">Contoh output byte [0,0]: ${m.map((v,i)=>`${hx(v)}·${hx(s.before[i])}`).join(' ⊕ ')} = ${hx(s.after[0])}<br>Operasi perkalian di GF(2⁸), polinomial 0x11B.</div>`;cl=i=>i<4?'hot':''}let route=reverse?['Key Expansion','AddRoundKey','InvShiftRows','InvSubBytes','InvMixColumns','Output']:stages;return `<h3>Ronde ${s.r} · ${esc(n)}</h3>${flow(route,n)}<p>${esc(desc)}</p><div class="matrow">${matrix(s.before,'State sebelum',cl)}${s.key?`<span class="arrow">⊕</span>${matrix(s.key,'Round key '+s.r)}`:''}<span class="arrow">→</span>${matrix(s.after,'State sesudah',cl)}</div>${extra}${s.r===e.nr&&!reverse?'<div class="note">Ronde enkripsi terakhir: SubBytes → ShiftRows → AddRoundKey, tanpa MixColumns.</div>':''}${s.r===0&&reverse?'<div class="note">Ronde inverse terakhir tidak menjalankan InvMixColumns.</div>':''}`}
+function keycheck(id){let k=bytes($(id+'-key').value),n=+$(id+'-size').value/8;if(k.length!==n)throw Error('Kunci harus tepat '+n+' byte ('+n*2+' digit hex).');return k}const defaultkey=n=>compact(Array.from({length:+n/8},(_,i)=>i));function runAES(){let reverse=$('aes-op').value==='dec',key=keycheck('aes'),data=read($('aes-input').value,$('aes-fmt').value);if(data.length!==16)throw Error('AES memerlukan tepat 16 byte input (32 digit hex).');let e=expand(key),a=aesBlock(data,e,reverse,true),steps=[{type:'aes-input',name:'State awal',input:data}].concat(e.details.map(d=>({type:'expand',name:'Key Expansion · w['+d.i+']',detail:d})));steps.push({type:'keys',name:'Daftar round key'});let start=steps.length;steps.push(...a.steps.map(s=>({...s,name:s.name})),{type:'aes-done',name:'Output'});let groups=[{i:0,label:'State awal'},{i:1,label:'Key Expansion'},{i:start-1,label:'Semua round key'}];a.steps.forEach((s,i)=>{if(i===0||s.r!==a.steps[i-1].r)groups.push({i:start+i,label:'Ronde '+s.r+' · '+s.name})});groups.push({i:steps.length-1,label:'Output'});last.aes={...a,reverse};setup('aes',steps,summary(a.out,reverse),s=>aesRender(s,e,a.out,reverse),groups)}
+
+/* 03 MODE OPERASI — renderer mandiri; algoritma RC4/AES di atas TIDAK DIUBAH */
+let mode='ECB';
+const modeMeta={
+ ECB:{name:'Electronic Codebook',summary:'Setiap blok masuk ke AES secara mandiri. Dua blok plaintext sama, dengan kunci sama, menghasilkan ciphertext yang sama.',pros:['Sangat sederhana.','Blok dapat diproses paralel.'],cons:['Pola data terlihat karena blok identik menghasilkan ciphertext identik.','Tidak memberi autentikasi.'],rule:'ECB tidak direkomendasikan untuk mengenkripsi dokumen atau gambar.'},
+ CBC:{name:'Cipher Block Chaining',summary:'Sebelum enkripsi, Pᵢ di-XOR dengan Cᵢ₋₁. Untuk blok pertama digunakan IV. Saat dekripsi, hasil AES⁻¹ di-XOR dengan IV atau Cᵢ₋₁.',pros:['Blok yang sama biasanya tidak menghasilkan ciphertext sama.','Mematahkan pola ECB selama IV digunakan dengan benar.'],cons:['Enkripsi harus berurutan karena menunggu ciphertext sebelumnya.','Membutuhkan IV tak terduga dan padding; tidak ada autentikasi.'],rule:'CBC harus dipadukan dengan proteksi integritas jika dipakai pada sistem riil.'},
+ CTR:{name:'Counter Mode',summary:'AES hanya mengenkripsi nilai counter. Hasil AES menjadi keystream, lalu di-XOR dengan pesan. Enkripsi dan dekripsi memakai AES encryption yang sama.',pros:['Mudah diparalelkan.','Tidak memerlukan padding.','Enkripsi/dekripsi memakai alur sama.'],cons:['Counter/nonce tidak boleh berulang pada kunci yang sama.','Tidak memiliki pemeriksaan keaslian bawaan.'],rule:'Jangan pernah memakai ulang rangkaian counter dengan kunci sama.'},
+ GCM:{name:'Galois/Counter Mode',summary:'GCM menggabungkan CTR untuk kerahasiaan dengan GHASH untuk autentikasi data (AAD dan ciphertext). Tag diverifikasi sebelum plaintext dipercaya.',pros:['Melindungi kerahasiaan dan integritas sekaligus (AEAD).','Efisien dan mendukung pemrosesan paralel.'],cons:['Pengulangan nonce pada kunci sama sangat berbahaya.','Kebenaran tag harus selalu diverifikasi sebelum data diterima.'],rule:'GCM memerlukan nonce unik dan pemeriksaan tag autentikasi.'}
+};
+const moState={steps:[],index:0,timer:null};
+const moEscape=s=>esc(s);
+function moShortNode(x,y,w,h,title,subtitle,active,tone='normal'){
+ const colors={normal:['#f7faff','#9db4d4'],process:['#eaf1fd','#87a9db'],out:['#edf9f2','#82bb9e'],other:['#f2edf9','#b6a4d7']};
+ const [bg,bd]=colors[tone]||colors.normal;
+ return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="${active?'#fff0be':bg}" stroke="${active?'#bd8817':bd}" stroke-width="${active?2.8:1.6}"/>`+
+ `<text class="mo-node-name" x="${x+w/2}" y="${y+(subtitle?h/2-1:h/2+5)}" text-anchor="middle">${moEscape(title)}</text>`+
+ (subtitle?`<text class="mo-node-sub" x="${x+w/2}" y="${y+h/2+17}" text-anchor="middle">${moEscape(subtitle)}</text>`:'');
+}
+function moAux(x,y,w,h,caption,active=false){return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${active?'#fff0be':'#f2f6fd'}" stroke="${active?'#bd8817':'#a6b8d1'}" stroke-width="${active?2.4:1.5}"/><text class="mo-aux-name" x="${x+w/2}" y="${y+h/2+5}" text-anchor="middle">${moEscape(caption)}</text>`;}
+function moXor(x,y,active){return `<circle cx="${x}" cy="${y}" r="22" fill="${active?'#fff0be':'#edf4ff'}" stroke="${active?'#bd8817':'#759bd5'}" stroke-width="${active?3:2}"/><text class="mo-xor" x="${x}" y="${y+8}" text-anchor="middle">⊕</text>`;}
+function moEdge(path,on=false){return `<path d="${path}" fill="none" stroke="${on?'#2563eb':'#90a3b9'}" stroke-width="${on?3.5:2.3}" marker-end="url(#${on?'moArrowOn':'moArrow'})"/>` + (on?`<circle class="mo-signal" r="5.5" fill="#2563eb" stroke="#fff" stroke-width="2"><animateMotion path="${path}" dur="1.35s" repeatCount="indefinite"/></circle>`:'');}
+function moScene(kind,dir,i,phase,active){
+ const enc=dir==='enc',cx=200,X=135,mainW=130;
+ let e=[],n=[]; // lines go beneath nodes so they never pass through text
+ const on=p=>active&&phase===p;
+ const A=(title,sub,y,h,p,tone='normal')=>n.push(moShortNode(X,y,mainW,h,title,sub,on(p),tone));
+ const left=(title,y,p)=>n.push(moAux(14,y,94,40,title,on(p)));
+ if(kind==='ECB'){
+   A((enc?'P':'C')+(i+1),enc?'Plaintext':'Ciphertext',30,52,'input');
+   A(enc?'AES · Eₖ':'AES · Dₖ','Block cipher',164,68,'aes','process');
+   left('Kunci K',178,'aes');
+   A((enc?'C':'P')+(i+1),enc?'Ciphertext':'Plaintext',325,54,'output','out');
+   e.push(moEdge('M200 82 V164',on('input')));e.push(moEdge('M108 198 H135',on('aes')));e.push(moEdge('M200 232 V325',on('aes')||on('output')));
+ } else if(kind==='CBC' && enc){
+   A('P'+(i+1),'Plaintext',20,50,'input');
+   n.push(moXor(cx,136,on('xor')));left(i===0?'IV':'C'+i,116,'xor');
+   A('AES · Eₖ','Enkripsi blok',208,56,'aes','process');left('Kunci K',216,'aes');
+   A('C'+(i+1),'Ciphertext',337,52,'output','out');
+   e.push(moEdge('M200 70 V114',on('input')||on('xor')));e.push(moEdge('M108 136 H178',on('xor')));
+   e.push(moEdge('M200 158 V208',on('aes')));e.push(moEdge('M108 237 H135',on('aes')));e.push(moEdge('M200 264 V337',on('output')));
+ } else if(kind==='CBC' && !enc){
+   A('C'+(i+1),'Ciphertext',20,50,'input');
+   A('AES · Dₖ','Dekripsi blok',121,59,'aes','process');left('Kunci K',131,'aes');
+   n.push(moXor(cx,257,on('xor')));left(i===0?'IV':'C'+i,237,'xor');
+   A('P'+(i+1),'Plaintext',344,52,'output','out');
+   e.push(moEdge('M200 70 V121',on('input')||on('aes')));e.push(moEdge('M108 150 H135',on('aes')));
+   e.push(moEdge('M200 180 V235',on('xor')));e.push(moEdge('M108 257 H178',on('xor')));e.push(moEdge('M200 279 V344',on('output')));
+ } else {
+   A('CTR'+(i+1),'Counter unik',12,50,'counter','other');
+   A('AES · Eₖ','Enkripsi counter',109,58,'aes','process');left('Kunci K',119,'aes');
+   A('Z'+(i+1),'Keystream',197,49,'aes','out');
+   n.push(moXor(cx,299,on('xor')));left((enc?'P':'C')+(i+1),279,'xor');
+   A((enc?'C':'P')+(i+1),enc?'Ciphertext':'Plaintext',356,52,'output','out');
+   e.push(moEdge('M200 62 V109',on('counter')));e.push(moEdge('M108 138 H135',on('aes')));
+   e.push(moEdge('M200 167 V197',on('aes')));e.push(moEdge('M200 246 V277',on('xor')));
+   e.push(moEdge('M108 299 H178',on('xor')));e.push(moEdge('M200 321 V356',on('output')));
+ }
+ const markers=`<defs><marker id="moArrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L9 4.5L0 9" fill="#90a3b9"/></marker><marker id="moArrowOn" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L9 4.5L0 9" fill="#2563eb"/></marker></defs>`;
+ return `<svg class="mo-plot" viewBox="0 0 292 421" role="img" aria-label="${kind}: alur blok ${i+1}, ${enc?'enkripsi':'dekripsi'}"><rect x="1" y="1" width="290" height="419" rx="12" fill="#ffffff" stroke="#ecf0f6"/>${markers}${e.join('')}${n.join('')}</svg>`;
+}
+function moPhases(k,d){return k==='ECB'?['input','aes','output']:k==='CBC'?(d==='enc'?['input','xor','aes','output']:['input','aes','xor','output']):['counter','aes','xor','output'];}
+function moText(k,dir,block,phase){const i=block+1,prev=block?'C'+block:'IV';
+ if(k==='ECB')return {
+  input:[`Blok ${i}: data masuk`,`Blok ${(dir==='enc'?'plaintext P':'ciphertext C')+i} masuk ke AES tanpa menggunakan informasi dari blok lain.`],
+  aes:[`Blok ${i}: proses AES`,`${dir==='enc'?'Enkripsi':'Dekripsi'} dilakukan menggunakan kunci K yang sama pada setiap blok.`],
+  output:[`Blok ${i}: hasil keluar`,`Hasil ${dir==='enc'?'ciphertext C':'plaintext P'}${i} tidak bergantung pada blok yang lain.`]
+ }[phase];
+ if(k==='CBC')return dir==='enc'?{
+  input:[`Blok ${i}: plaintext disiapkan`,`P${i} belum langsung masuk ke AES. Data harus digabung lebih dulu dengan ${prev}.`],
+  xor:[`Blok ${i}: XOR dengan ${prev}`,`P${i} di-XOR dengan ${prev} ${block?'yang berasal dari blok sebelumnya':'(Initialization Vector)'} sebelum AES.`],
+  aes:[`Blok ${i}: enkripsi AES`,`Hasil XOR menjadi masukan AES dengan kunci K sehingga terbentuk C${i}.`],
+  output:[`Blok ${i}: C${i} menjadi rantai`,`C${i} dikeluarkan dan menjadi masukan XOR bagi blok ${i+1} (jika ada).`]
+ }[phase]:{
+  input:[`Blok ${i}: ciphertext disiapkan`,`C${i} masuk ke AES dekripsi menggunakan kunci K.`],
+  aes:[`Blok ${i}: dekripsi AES`,`Hasil AES⁻¹ belum menjadi plaintext; masih perlu di-XOR dengan ${prev}.`],
+  xor:[`Blok ${i}: XOR dengan ${prev}`,`Hasil AES⁻¹(C${i}) di-XOR dengan ${prev} untuk memperoleh P${i}.`],
+  output:[`Blok ${i}: plaintext keluar`,`P${i} keluar. Perhatikan bahwa untuk dekripsi, ${prev} adalah ciphertext sebelumnya, bukan plaintext sebelumnya.`]
+ }[phase];
+ return {
+ counter:[`Blok ${i}: counter disiapkan`,`Nilai CTR${i} harus unik untuk kunci K yang digunakan. Counter masuk ke AES, bukan plaintext.`],
+ aes:[`Blok ${i}: AES menghasilkan keystream`,`AES_K(CTR${i}) menghasilkan keystream Z${i}. Proses ini menggunakan operasi enkripsi AES pada kedua arah.`],
+ xor:[`Blok ${i}: XOR dengan keystream`,`Z${i} di-XOR dengan ${(dir==='enc'?'plaintext P':'ciphertext C')+i}; AES tidak mengenkripsi pesan secara langsung.`],
+ output:[`Blok ${i}: ${dir==='enc'?'ciphertext':'plaintext'} dihasilkan`,`${dir==='enc'?'C':'P'}${i} keluar dari XOR. ${k==='GCM'&&dir==='dec'?'Plaintext hanya dirilis setelah verifikasi tag berhasil.':'Tidak ada padding blok yang diperlukan.'}`]
+ }[phase];
+}
+function moBuildSteps(){
+ const dir=$('mode-dir').value,num=+$('mode-blocks').value, tamper=$('mode-tamper')?.checked;
+ const list=[];
+ if(mode==='GCM'&&dir==='dec'){
+  list.push({phase:'auth-input',block:-1,title:'Data autentikasi masuk',desc:'AAD, semua ciphertext C1…Cn dan informasi panjang disiapkan untuk diverifikasi sebelum plaintext boleh diterima.'});
+  list.push({phase:'auth-ghash',block:-1,title:'Hitung GHASH',desc:'GHASH memproses AAD dan ciphertext (beserta panjangnya) dengan subkey H = AES_K(0¹²⁸).'});
+  list.push({phase:'auth-tag',block:-1,title:'Verifikasi authentication tag',desc:'Hitung tag dari GHASH dan AES_K(J₀). Bandingkan secara aman dengan tag diterima.'});
+  if(tamper){list.push({phase:'auth-reject',block:-1,title:'Tag salah → plaintext ditolak',desc:'Tag tidak cocok: sistem wajib menolak data dan tidak menyerahkan plaintext ke aplikasi.'});return list}
+  list.push({phase:'auth-verify',block:-1,title:'Tag cocok → dekripsi diperbolehkan',desc:'Tag cocok. Sekarang proses CTR boleh dilakukan dan plaintext diterima hanya setelah verifikasi ini.'});
+ }
+ for(let i=0;i<num;i++)for(const phase of moPhases(mode,dir)){
+  const [title,desc]=moText(mode,dir,i,phase);list.push({phase,block:i,title,desc});
+ }
+ if(mode==='GCM'&&dir==='enc'){
+  list.push({phase:'auth-input',block:-1,title:'Siapkan data autentikasi',desc:'Ciphertext hasil CTR, AAD (header yang tidak dienkripsi), serta panjang data menjadi masukan GHASH.'});
+  list.push({phase:'auth-ghash',block:-1,title:'Proses GHASH',desc:'GHASH_H(AAD, C, panjang) menghitung nilai autentikasi menggunakan H = AES_K(0¹²⁸).'});
+  list.push({phase:'auth-tag',block:-1,title:'Hitung authentication tag',desc:'Tag = AES_K(J₀) XOR GHASH. Tag mengikat AAD dan ciphertext untuk mendeteksi perubahan.'});
+  list.push({phase:'auth-verify',block:-1,title:'Kirim ciphertext bersama tag',desc:'Penerima membutuhkan ciphertext, nonce, tag, dan AAD yang sama untuk memverifikasi keaslian data.'});
+ }
+ return list;
+}
+function moRail(steps,act,dir,num){
+ const labels=[];
+ if(mode==='CBC'){
+  labels.push('IV');for(let i=1;i<=num;i++){labels.push(`P${i} ⊕ ${i===1?'IV':'C'+(i-1)}`);labels.push(`C${i}`)}
+ } else if(mode==='ECB'){
+  for(let i=1;i<=num;i++)labels.push(`P${i} → AES → C${i}`)
+ } else {for(let i=1;i<=num;i++)labels.push(`CTR${i} → Z${i} → XOR → C${i}`)}
+ return `<div class="mo-bus"><strong>${mode==='CBC'?'Rantai CBC: ciphertext blok sebelumnya dipakai pada XOR blok berikutnya':mode==='ECB'?'ECB: setiap blok tidak terhubung':'CTR/GCM: counter unik menghasilkan keystream yang berbeda'}</strong><div class="mo-rail">${labels.map((s,i)=>`${i?'<span class="arr">→</span>':''}<span class="node ${mode==='CBC'&&act.block>=0&&i===act.block*2+1?'active':''}">${moEscape(s)}</span>`).join('')}</div></div>`;
+}
+function moAuthPanel(phase,dir,tamper,active){
+ const names=[['auth-input','AAD + ciphertext','AAD, C₁…Cₙ dan panjang'],['auth-ghash','GHASH','H = AESₖ(0¹²⁸)'],['auth-tag','Buat / periksa tag','AESₖ(J₀) ⊕ GHASH'],['auth-verify',dir==='enc'?'Tag dikirim':'Tag diverifikasi',dir==='enc'?'Bersama ciphertext':'Cocok → plaintext diterima']];
+ const at=name=>active&&((phase==='auth-reject'&&name==='auth-verify')||phase===name);
+ const row=names.map(([key,title,desc],i)=>`${i?`<span class="mo-auth-arrow ${at(key)?'active':''}">→</span>`:''}<div class="mo-authnode ${at(key)?'active':''}"><b>${title}</b><small>${desc}</small></div>`).join('');
+ let status=dir==='enc'?'Ciphertext dan tag dikirim bersama. AAD tidak dienkripsi tetapi ikut diautentikasi.':tamper?'Tag salah: plaintext TIDAK diberikan ke aplikasi.':'Tag cocok: plaintext boleh diterima setelah verifikasi.';
+ if(dir==='dec'&&!tamper)status='Tag valid: selanjutnya dekripsi CTR boleh menghasilkan plaintext yang diterima aplikasi.';
+ return `<div class="mo-auth" id="mo-auth"><h3>Jalur kedua GCM — autentikasi dan integritas</h3><p class="tiny muted">Jalur GHASH ini terpisah dari alur CTR di atas. GHASH menerima ciphertext, bukan plaintext asli.</p><div class="mo-authrow">${row}</div><div class="mo-authout ${dir==='dec'&&tamper?'bad':''}">${status}</div></div>`;
+}
+function moFooter(k,dir,i){
+ if(k==='ECB')return `${dir==='enc'?'P':'C'}${i+1} → AES_${dir==='enc'?'E':'D'}(K) → ${dir==='enc'?'C':'P'}${i+1}`;
+ if(k==='CBC')return dir==='enc'?`P${i+1} ⊕ ${i?'C'+i:'IV'} → AES(K) → C${i+1}`:`AES⁻¹(C${i+1}) ⊕ ${i?'C'+i:'IV'} → P${i+1}`;
+ return `CTR${i+1} → AES(K) → Z${i+1}; ${dir==='enc'?'P':'C'}${i+1} ⊕ Z${i+1} → ${dir==='enc'?'C':'P'}${i+1}`;
+}
+function stopMode(){if(moState.timer){clearInterval(moState.timer);moState.timer=null;$('mode-play').textContent='▶ Putar'}}
+function refreshModeStatic(){document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));$('mo-tamperline').style.display=mode==='GCM'&&$('mode-dir').value==='dec'?'block':'none'}
+function renderModeSimulation(){
+ const dir=$('mode-dir').value,num=+$('mode-blocks').value,focus=$('mode-focus').value,tamper=$('mode-tamper')?.checked||false;
+ const steps=moState.steps,st=steps[moState.index];if(!st)return;
+ $('mode-seek').max=steps.length-1;$('mode-seek').value=moState.index;
+ $('mode-current').textContent=`Langkah ${moState.index+1}/${steps.length}`;
+ $('mode-progress').style.width=`${(moState.index+1)/steps.length*100}%`;
+ $('mode-prev').disabled=moState.index===0;$('mode-next').disabled=moState.index===steps.length-1;
+ const header=`<div class="mo-progressbox"><div><span class="mo-badge">${mode} · ${dir==='enc'?'ENKRIPSI':'DEKRIPSI'} ${st.block>=0?'· BLOK '+(st.block+1):'· AUTHENTICATION'}</span><h3>${moEscape(st.title)}</h3><p>${moEscape(st.desc)}</p></div><div class="mo-index">${moState.index+1} / ${steps.length}</div></div>`;
+ const cards=Array.from({length:num},(_,i)=>{
+  const cur=st.block===i,done=steps.slice(0,moState.index).some(x=>x.block===i&&x.phase==='output');
+  return `<div class="mo-card ${cur?'active':done?'done':''}"><div class="mo-card-head"><strong>Blok ${i+1}</strong><span>${cur?'● Sedang diproses':done?'✓ Selesai':'Menunggu'}</span></div>${moScene(mode,dir,i,st.phase,cur)}<div class="mo-card-foot">${moEscape(moFooter(mode,dir,i))}</div></div>`;
+ }).join('');
+ const rail=moRail(steps,st,dir,num);
+ const meta=modeMeta[mode];
+ const pcb=`<div class="mo-pc"><div class="mo-pro"><h4>✓ Kelebihan</h4><ul>${meta.pros.map(t=>`<li>${moEscape(t)}</li>`).join('')}</ul></div><div class="mo-con"><h4>! Kekurangan</h4><ul>${meta.cons.map(t=>`<li>${moEscape(t)}</li>`).join('')}</ul></div></div>`;
+ const auth=mode==='GCM'?moAuthPanel(st.phase,dir,tamper,st.block===-1):'';
+ let message=mode==='CBC'?'Perhatikan jalur IV/C sebelumnya yang masuk ke XOR. Khusus CBC, rantai antarblok ditulis terpisah agar garis tidak memotong kotak.':mode==='CTR'?'Perhatikan counter yang masuk ke AES. Pesan tidak masuk langsung ke AES.':mode==='GCM'?'GCM mempunyai dua jalur: CTR di setiap blok dan GHASH/tag di panel autentikasi.':'Perhatikan bahwa tiap blok hanya memiliki AES dan kunci; tidak ada IV atau ketergantungan antarblok.';
+ const side=`<div class="mo-sidebox" ${focus==='proscons'?'style="outline:3px solid #f9dba4"':''}><h3>${moEscape(meta.name)}</h3><p>${moEscape(meta.summary)}</p>${pcb}<div class="mo-note"><strong>Catatan penting:</strong> ${moEscape(meta.rule)}</div></div>`;
+ $('mode-player').innerHTML=`<div class="card">${header}<h3 style="margin:0 0 5px">Diagram ${mode}: proses per blok</h3><p class="mo-guide">Titik biru bergerak pada jalur aktif. Geser ke kanan bila menggunakan empat blok atau layar kecil.</p><div class="mo-scroller"><div class="mo-columns">${cards}</div></div>${rail}${auth}<div class="mo-after"><div class="mo-explain"><h3>Penjelasan proses</h3><p>${moEscape(st.desc)}</p><div class="mo-note">${message}</div></div>${side}</div></div>`;
+ // Jaga blok yang aktif tetap terlihat, terutama pada layar ponsel.
+ if(st.block>=0){let sc=$('mode-player').querySelector('.mo-scroller');if(sc&&sc.scrollWidth>sc.clientWidth){let card=sc.querySelectorAll('.mo-card')[st.block];if(card)sc.scrollLeft=Math.max(0,card.offsetLeft-sc.querySelector('.mo-columns').offsetLeft-12)}}
+ // Hanya renderer mode yang diperbarui; tab RC4/AES tidak disentuh.
+}
+function runMode(){stopMode();refreshModeStatic();moState.steps=moBuildSteps();moState.index=0;renderModeSimulation()}
+function modeNext(){if(moState.index<moState.steps.length-1)moState.index++;renderModeSimulation();if(moState.index>=moState.steps.length-1)stopMode()}
+function modePrev(){stopMode();moState.index=Math.max(0,moState.index-1);renderModeSimulation()}
+function modePlay(){if(moState.timer){stopMode();return}if(moState.index>=moState.steps.length-1){moState.index=0;renderModeSimulation()}$('mode-play').textContent='⏸ Jeda';moState.timer=setInterval(()=>{modeNext()},1600)}
+function modeReset(){runMode()}
+function safe(id,fn){stop(id);$(id+'-err').textContent='';try{fn()}catch(e){$(id+'-err').textContent=e.message;$(id+'-player').innerHTML='';delete last[id];delete players[id]}}const run={rc:runRC,aes:runAES};function launch(id){safe(id,run[id])}function reverse(id){let a=last[id];if(!a||a.out===null){ $(id+'-err').textContent='Jalankan simulasi yang valid terlebih dahulu.';return}$(id+'-op').value=a.reverse?'enc':'dec';$(id+'-fmt').value='hex';$(id+'-input').value=compact(a.out);if(id==='mode'&&a.auth&&!a.reverse)$('mode-tag').value=compact(a.auth);launch(id)}
+function example(id){$(id+'-op').value='enc';if(id==='rc'){$('rc-key').value='Key';$('rc-input').value='Plaintext';$('rc-fmt').value='text'}else{$(id+'-key').value=defaultkey($(id+'-size').value);$(id+'-fmt').value=id==='aes'?'hex':'text';$(id+'-input').value=id==='aes'?'00112233445566778899AABBCCDDEEFF':'BLOK-RAHASIA-123BLOK-RAHASIA-123';if(id==='mode'){refreshMode(true);$('mode-aad').value='header';$('mode-tag').value=''}}launch(id)}
+$('rc-run').onclick=()=>launch('rc');$('rc-reverse').onclick=()=>reverse('rc');$('rc-example').onclick=()=>example('rc');$('rc-op').onchange=()=>{if($('rc-op').value==='dec')$('rc-fmt').value='hex'};
+$('aes-run').onclick=()=>launch('aes');$('aes-reverse').onclick=()=>reverse('aes');$('aes-example').onclick=()=>example('aes');$('aes-op').onchange=()=>{if($('aes-op').value==='dec')$('aes-fmt').value='hex'};$('aes-size').onchange=()=>{$('aes-key').value=defaultkey($('aes-size').value);launch('aes')};
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;refreshModeStatic();modeReset()});
+$('mode-run').onclick=runMode; $('mode-prev').onclick=modePrev; $('mode-next').onclick=modeNext; $('mode-play').onclick=modePlay; $('mode-reset').onclick=modeReset; $('mode-dir').onchange=modeReset; $('mode-blocks').onchange=modeReset; $('mode-focus').onchange=modeReset; $('mode-seek').oninput=e=>{stopMode();moState.index=+e.target.value; renderModeSimulation()};$('mode-tamper').onchange=modeReset;
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{for(let id of ['rc','aes'])stop(id);stopMode();document.querySelectorAll('[data-tab]').forEach(t=>t.classList.toggle('active',t===b));document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===b.dataset.tab))});
+refreshModeStatic();
+launch('rc');
+launch('aes');
+modeReset();
+</script>
+<script>
+'use strict';
+/* Tambahan khusus Tab 04, tidak mengubah fungsi tab lainnya. */
+const quizQuestions=[{"topic":"RC4","question":"Apa fungsi utama KSA (Key Scheduling Algorithm) pada RC4?","options":["Mengacak permutasi array S berdasarkan kunci","Membuat authentication tag untuk pesan","Mengenkripsi 16 byte dalam satu blok","Memverifikasi tanda tangan digital"],"correct":0,"explanation":"KSA mencampur state S yang berisi 256 nilai menggunakan byte kunci. Sesudahnya, PRGA menggunakan state ini untuk menghasilkan keystream."},{"topic":"RC4","question":"Apa yang dihasilkan PRGA pada RC4 untuk setiap byte pesan?","options":["Round key AES","Satu byte keystream","Sertifikat digital","Initialization vector 128-bit"],"correct":1,"explanation":"PRGA menghasilkan byte keystream Z. Byte input di-XOR dengan Z untuk menghasilkan byte output."},{"topic":"RC4","question":"Bagaimana proses dekripsi RC4 jika keystream yang sama berhasil direproduksi?","options":["Ciphertext ditambah kunci modulo 26","Ciphertext diputar satu byte","Ciphertext di-XOR dengan keystream","Ciphertext di-hash dengan SHA-256"],"correct":2,"explanation":"XOR dapat dibalik: (P ⊕ Z) ⊕ Z = P. RC4 memakai operasi XOR yang sama untuk enkripsi dan dekripsi."},{"topic":"RC4","question":"Manakah pernyataan yang benar tentang keamanan RC4 saat ini?","options":["Direkomendasikan untuk semua protokol baru","Aman jika ukuran pesan tepat 16 byte","Setara dengan AES-GCM bila kuncinya kuat","Tidak aman untuk sistem modern dan hanya dipakai sebagai contoh pembelajaran"],"correct":3,"explanation":"RC4 memiliki kelemahan pada keystream dan telah ditinggalkan dalam protokol modern. Modul ini memakainya hanya untuk demonstrasi."},{"topic":"AES","question":"Berapa ukuran blok data pada AES-128, AES-192, maupun AES-256?","options":["64 bit","128 bit","192 bit","256 bit"],"correct":1,"explanation":"Semua varian AES memakai blok tetap 128 bit = 16 byte. Angka 128/192/256 merujuk pada panjang kunci."},{"topic":"AES","question":"Berapa jumlah ronde utama AES-256?","options":["8 ronde","10 ronde","12 ronde","14 ronde"],"correct":3,"explanation":"AES-128 memakai 10 ronde, AES-192 memakai 12 ronde, dan AES-256 memakai 14 ronde."},{"topic":"AES","question":"Bagaimana 16 byte input disusun dalam matriks state AES 4 × 4?","options":["Per kolom: byte 0–3 masuk kolom pertama","Per baris: byte 0–3 masuk baris pertama","Menurut urutan alfabet isi plaintext","Diurutkan berdasarkan besar nilai byte"],"correct":0,"explanation":"State AES disusun column-major: byte 0–3 di kolom pertama, byte 4–7 di kolom kedua, dan seterusnya."},{"topic":"AES","question":"Apa yang terjadi pada tahap SubBytes?","options":["Setiap baris digeser melingkar","Setiap byte state diganti melalui S-box","Keempat kolom dijumlahkan biasa","Nonce dibangkitkan secara acak"],"correct":1,"explanation":"SubBytes menerapkan substitusi non-linear menggunakan S-box untuk setiap byte pada state."},{"topic":"AES","question":"Apa fungsi ShiftRows pada proses enkripsi AES?","options":["Membalik seluruh byte kunci","Menambahkan padding PKCS#7","Menggeser baris state secara melingkar","Menghapus satu kolom matriks"],"correct":2,"explanation":"Baris ke-0 tetap, sedangkan baris ke-1, 2, dan 3 digeser ke kiri sebanyak 1, 2, dan 3 posisi."},{"topic":"AES","question":"Tahap apa yang tidak dijalankan pada ronde enkripsi AES paling akhir?","options":["SubBytes","ShiftRows","AddRoundKey","MixColumns"],"correct":3,"explanation":"Ronde terakhir hanya mencakup SubBytes, ShiftRows, dan AddRoundKey; MixColumns tidak digunakan."},{"topic":"AES","question":"Apa operasi utama yang dilakukan pada AddRoundKey?","options":["Meng-XOR state dengan round key","Membandingkan digest SHA-256","Memutar ciphertext ke kanan","Mengalikan seluruh state dengan 10"],"correct":0,"explanation":"AddRoundKey melakukan operasi XOR byte demi byte antara state dan round key yang sesuai."},{"topic":"Mode Operasi","question":"Mengapa ECB berisiko untuk data yang mempunyai pola berulang?","options":["ECB selalu membutuhkan dua IV","Blok plaintext identik menghasilkan blok ciphertext identik dengan kunci sama","ECB selalu gagal saat dekripsi","ECB tidak memakai algoritma blok seperti AES"],"correct":1,"explanation":"ECB mengenkripsi tiap blok secara independen; pola blok yang sama dapat terlihat pada ciphertext."},{"topic":"Mode Operasi","question":"Pada CBC enkripsi, apa yang dipakai sebelum AES mengenkripsi plaintext blok kedua (P₂)?","options":["P₂ di-XOR dengan C₁","P₂ di-XOR dengan IV baru acak","P₂ di-XOR dengan hasil GHASH","P₂ langsung masuk AES tanpa XOR"],"correct":0,"explanation":"CBC enkripsi menghitung C₂ = Eₖ(P₂ ⊕ C₁). Hanya blok pertama yang memakai IV."},{"topic":"Mode Operasi","question":"Pada CBC dekripsi, bagaimana plaintext blok kedua dipulihkan?","options":["Eₖ(C₂) ⊕ IV","Dₖ(C₁) ⊕ C₂","Dₖ(C₂) ⊕ C₁","C₂ ⊕ GHASH(AAD)"],"correct":2,"explanation":"CBC dekripsi memakai P₂ = Dₖ(C₂) ⊕ C₁. Blok ciphertext sebelumnya diperlukan untuk memulihkan plaintext."},{"topic":"Mode Operasi","question":"Dalam CTR, masukan apa yang diproses AES untuk menghasilkan keystream?","options":["Plaintext setiap blok","Authentication tag","Counter/nonce yang nilainya meningkat","Ciphertext blok sebelumnya"],"correct":2,"explanation":"CTR menghitung Eₖ(counter) untuk membuat keystream. Keystream itu di-XOR dengan plaintext/ciphertext."},{"topic":"Mode Operasi","question":"Apa fungsi GHASH dalam mode GCM?","options":["Mengganti Key Expansion AES","Mengolah AAD dan ciphertext untuk perhitungan authentication tag","Menambah padding ke setiap blok pesan","Mengubah ukuran blok AES menjadi 256 bit"],"correct":1,"explanation":"GCM menggunakan CTR untuk kerahasiaan dan GHASH (bersama AES) untuk membentuk/mengecek tag autentikasi atas AAD dan ciphertext."},{"topic":"Mode Operasi","question":"Apa yang harus dilakukan ketika verifikasi authentication tag GCM gagal?","options":["Tetap menampilkan plaintext karena CTR bisa mendekripsi","Mengulang XOR sampai tag cocok","Menganggap AAD tidak perlu diperiksa","Menolak plaintext dan tidak mempercayai hasil dekripsi"],"correct":3,"explanation":"Tag GCM yang tidak valid berarti integritas atau keaslian data tidak dapat diterima. Plaintext tidak boleh diberikan sebagai hasil yang terverifikasi."},{"topic":"Mode Operasi","question":"Apa aturan penting saat memakai nonce/counter CTR atau GCM dengan kunci yang sama?","options":["Nonce/counter tidak boleh digunakan ulang dengan kunci yang sama","Nonce harus sama agar ciphertext konsisten","Nonce harus selalu berupa password manusia","Nonce hanya diperlukan ketika dekripsi"],"correct":0,"explanation":"Pengulangan keystream akibat nonce/counter yang sama dapat membocorkan informasi; pada GCM, nonce reuse juga merusak jaminan autentikasi."}];
+let quizIndex=0;
+let quizAnswers=Array(quizQuestions.length).fill(null);
+const quizById=id=>document.getElementById(id);
+const quizEsc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function quizScore(){return quizAnswers.reduce((total,choice,i)=>total+(choice===quizQuestions[i].correct?1:0),0)}
+function quizRender(){
+  const answered=quizAnswers.filter(a=>a!==null).length;
+  const total=quizQuestions.length;
+  quizById('qz-score').textContent=`Skor ${quizScore()} / ${answered}`;
+  quizById('qz-progress-fill').style.width=`${(answered/total)*100}%`;
+  quizById('qz-prev').disabled=quizIndex===0;
+  quizById('qz-next').disabled=quizIndex<total&&quizAnswers[quizIndex]===null;
+  if(quizIndex===total){
+    quizById('qz-counter').textContent=`Selesai · ${answered} dari ${total} soal dijawab`;
+    const topicNames=['RC4','AES','Mode Operasi'];
+    const topicHtml=topicNames.map(name=>{
+      let ids=quizQuestions.map((q,i)=>q.topic===name?i:-1).filter(i=>i>=0);
+      let scored=ids.filter(i=>quizAnswers[i]===quizQuestions[i].correct).length;
+      return `<div class="qz-topicbox"><strong>${scored} / ${ids.length}</strong><span>${name}</span></div>`;
+    }).join('');
+    quizById('qz-content').innerHTML=`<div class="qz-summary"><h3>Hasil Kuis</h3><div class="qz-bigscore">${quizScore()} / ${total}</div><p>${Math.round(100*quizScore()/total)}% jawaban benar</p><div class="qz-topicgrid">${topicHtml}</div><p class="muted">Gunakan Sebelumnya untuk meninjau jawaban dan penjelasan atau Ulangi kuis untuk mencoba kembali.</p></div>`;
+    quizById('qz-next').style.display='none';
+    return;
+  }
+  quizById('qz-next').style.display='';
+  quizById('qz-next').textContent=quizIndex===total-1?'Lihat hasil →':'Berikutnya →';
+  quizById('qz-counter').textContent=`Soal ${quizIndex+1} dari ${total} · ${answered} sudah dijawab`;
+  const q=quizQuestions[quizIndex],a=quizAnswers[quizIndex];
+  const buttons=q.options.map((option,i)=>{
+    const cls=a===null?'':(i===q.correct?'qz-correct':i===a?'qz-wrong':'');
+    return `<button class="qz-option ${cls}" type="button" data-quiz-answer="${i}" ${a!==null?'disabled':''}><span class="qz-letter">${'ABCD'[i]}</span><span>${quizEsc(option)}</span></button>`;
+  }).join('');
+  const feedback=a===null?'':`<div class="qz-feedback ${a===q.correct?'is-correct':'is-wrong'}" role="status"><strong>${a===q.correct?'✓ Benar':'✕ Belum tepat'} · Jawaban: ${'ABCD'[q.correct]}. ${quizEsc(q.options[q.correct])}</strong>${quizEsc(q.explanation)}</div>`;
+  quizById('qz-content').innerHTML=`<div style="padding-top:17px"><span class="qz-category">${quizEsc(q.topic)}</span><div class="qz-question">${quizEsc(q.question)}</div><div class="qz-choices">${buttons}</div>${feedback}</div>`;
+}
+quizById('qz-content').addEventListener('click',e=>{
+  const b=e.target.closest('[data-quiz-answer]');
+  if(!b||quizIndex>=quizQuestions.length||quizAnswers[quizIndex]!==null)return;
+  quizAnswers[quizIndex]=Number(b.dataset.quizAnswer);
+  quizRender();
+});
+quizById('qz-prev').addEventListener('click',()=>{if(quizIndex>0){quizIndex--;quizRender()}});
+quizById('qz-next').addEventListener('click',()=>{if(quizIndex<quizQuestions.length&&quizAnswers[quizIndex]!==null){quizIndex++;quizRender()}});
+quizById('qz-reset').addEventListener('click',()=>{quizIndex=0;quizAnswers=Array(quizQuestions.length).fill(null);quizRender()});
+quizRender();
+</script>
+</body></html>
