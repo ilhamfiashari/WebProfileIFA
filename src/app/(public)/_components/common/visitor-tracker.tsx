@@ -1,7 +1,8 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { COOKIE_CONSENT_EVENT, readCookieConsent } from "./cookie-consent-popup";
 
 const TRACKING_WINDOW_MS = 10_000;
 
@@ -15,11 +16,23 @@ function safeReferrer() {
   }
 }
 
-export function VisitorTracker() {
+export function VisitorTracker({ requireConsent = true }: { requireConsent?: boolean }) {
   const pathname = usePathname();
+  const [consentVersion, setConsentVersion] = useState(0);
+
+  useEffect(() => {
+    const onConsentChange = () => setConsentVersion((v) => v + 1);
+    window.addEventListener(COOKIE_CONSENT_EVENT, onConsentChange);
+    return () => window.removeEventListener(COOKIE_CONSENT_EVENT, onConsentChange);
+  }, []);
 
   useEffect(() => {
     if (!pathname || pathname.startsWith("/admin-ifa") || pathname.startsWith("/api/")) return;
+
+    if (requireConsent) {
+      const consent = readCookieConsent();
+      if (!consent?.analytics) return;
+    }
 
     const storageKey = `visitor-track:${pathname}`;
     const lastTracked = Number(sessionStorage.getItem(storageKey) || 0);
@@ -39,7 +52,7 @@ export function VisitorTracker() {
     }, 400);
 
     return () => window.clearTimeout(timeout);
-  }, [pathname]);
+  }, [pathname, requireConsent, consentVersion]);
 
   return null;
 }

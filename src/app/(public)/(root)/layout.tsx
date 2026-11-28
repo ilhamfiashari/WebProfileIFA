@@ -1,7 +1,13 @@
-import { getAccessibilityEnabledSetting, getMenuOrder, getMenuVisibility } from "@/utils/api";
+import {
+  getAccessibilityEnabledSetting,
+  getCookieConsentSettings,
+  getMenuOrder,
+  getMenuVisibility,
+} from "@/utils/api";
 import { AccessibilityMenu } from "../_components/accessibility/accessibility-menu";
 import { AccessibilityRestore } from "../_components/accessibility/accessibility-restore";
 import { dyslexiaFont } from "../_components/accessibility/dyslexia-font";
+import { CookieConsentPopup } from "../_components/common/cookie-consent-popup";
 import { LocaleSwitcher } from "../_components/common/locale-switcher";
 import { MainNav } from "../_components/common/main-nav";
 import { ModeToggle } from "../_components/common/mode-toggle";
@@ -11,10 +17,11 @@ import { VisitorTracker } from "../_components/common/visitor-tracker";
 import { isMenuVisible, orderMainNav, routesConfig } from "../_config/routes";
 
 export default async function MarketingLayout({ children }: { children: React.ReactNode }) {
-  const [visibility, accessibilityEnabled, menuOrder] = await Promise.all([
+  const [visibility, accessibilityEnabled, menuOrder, cookieConsent] = await Promise.all([
     getMenuVisibility(),
     getAccessibilityEnabledSetting(),
     getMenuOrder(),
+    getCookieConsentSettings(),
   ]);
   const mainNav = orderMainNav(
     routesConfig.mainNav.filter((item) => isMenuVisible(visibility, item.key)),
@@ -24,7 +31,7 @@ export default async function MarketingLayout({ children }: { children: React.Re
 
   return (
     <div className={`flex min-h-screen flex-col ${dyslexiaFont.variable}`}>
-      <VisitorTracker />
+      <VisitorTracker requireConsent={cookieConsent.enabled} />
       {/* The ::before strip covers the gap above a sticky header on iOS Safari,
           where the page still paints behind the status bar — without it, article
           text scrolls through that strip and the header looks like it wobbles. */}
@@ -43,7 +50,12 @@ export default async function MarketingLayout({ children }: { children: React.Re
         </div>
       </header>
       <main className="container flex-1">{children}</main>
-      <SiteFooter />
+      <SiteFooter
+        showCookieSettings={cookieConsent.enabled}
+        privacyUrl={cookieConsent.privacyUrl}
+        impressumUrl={cookieConsent.impressumUrl}
+      />
+      <CookieConsentPopup settings={cookieConsent} />
       {accessibilityEnabled && (
         <>
           <AccessibilityRestore />

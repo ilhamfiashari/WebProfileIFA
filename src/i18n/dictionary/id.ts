@@ -192,4 +192,47 @@ export const ID: Record<string, string> = {
   "Hide accessibility button": "Sembunyikan tombol aksesibilitas",
   "Show accessibility menu": "Tampilkan menu aksesibilitas",
   "Reset all accessibility settings": "Atur Ulang Semua Pengaturan Aksesibilitas",
+  "This site uses cookies": "Situs ini menggunakan cookie",
+  "I use privacy-friendly analytics to understand how visitors use the site. No advertising, no third-party tracking. You can accept, reject, or pick categories.":
+    "Saya menggunakan analitik yang ramah privasi untuk memahami cara pengunjung menggunakan situs. Tanpa iklan dan tanpa pelacakan pihak ketiga. Anda dapat menerima, menolak, atau memilih kategori.",
+  "Accept all": "Terima semua",
+  "Reject all": "Tolak semua",
+  "Manage preferences": "Kelola preferensi",
+  "Privacy settings": "Pengaturan privasi",
+  "Manage cookie preferences": "Kelola preferensi cookie",
+  "Essential cookies": "Cookie esensial",
+  "Required for sign-in sessions, language, security, and core navigation.":
+    "Diperlukan untuk sesi masuk, bahasa, keamanan, dan navigasi utama.",
+  "Privacy-friendly analytics": "Analitik ramah privasi",
+  "Helps measure article reads and page visits without third-party trackers.":
+    "Membantu mengukur pembacaan artikel dan kunjungan halaman tanpa pelacak pihak ketiga.",
+  "Site preferences": "Preferensi situs",
+  "Remembers your chosen visual theme and accessibility adjustments.":
+    "Mengingat tema tampilan dan penyesuaian aksesibilitas pilihan Anda.",
+  "Save preferences": "Simpan preferensi",
+  Privacy: "Privasi",
+  Impressum: "Impressum",
+  "Cookie preferences": "Preferensi cookie",
+  "Privacy Policy": "Kebijakan Privasi",
+  "How visitor data, cookies, and blog subscriptions are handled on this website.":
+    "Bagaimana data pengunjung, cookie, dan langganan blog dikelola di situs web ini.",
+  "1. Essential Cookies & Session Data": "1. Cookie Esensial & Data Sesi",
+  "Essential cookies keep your language selection, security tokens, and optional Google sign-in session working properly. These cannot be switched off because core site features depend on them.":
+    "Cookie esensial menjaga pilihan bahasa, token keamanan, dan sesi masuk Google opsional tetap berfungsi dengan baik. Cookie ini tidak dapat dimatikan karena fitur inti situs bergantung padanya.",
+  "2. Privacy-Friendly Analytics": "2. Analitik Ramah Privasi",
+  "With your consent, this site records first-party page visit counts to understand which articles and educational labs are most helpful. No advertising networks or third-party tracking cookies are used.":
+    "Dengan persetujuan Anda, situs ini mencatat jumlah kunjungan halaman pihak pertama untuk memahami artikel dan lab edukasi mana yang paling bermanfaat. Tidak ada jaringan iklan atau cookie pelacakan pihak ketiga yang digunakan.",
+  "3. Blog Email Subscriptions": "3. Langganan Email Blog",
+  "When you subscribe to blog updates, your email address is used solely to send article notifications. Every email contains a one-click unsubscribe link, and you can also unsubscribe directly from your signed-in account.":
+    "Saat Anda berlangganan pembaruan blog, alamat email Anda hanya digunakan untuk mengirim notifikasi artikel. Setiap email berisi tautan berhenti berlangganan sekali klik, dan Anda juga dapat berhenti langsung melalui akun yang sedang masuk.",
+  "Site ownership, academic affiliation, and contact details.":
+    "Kepemilikan situs, afiliasi akademik, dan informasi kontak.",
+  "Site Maintainer": "Pengelola Situs",
+  "Role & Affiliation": "Peran & Afiliasi",
+  "Informatics Lecturer, Institut Teknologi Sumatera (ITERA), Lampung, Indonesia":
+    "Dosen Informatika, Institut Teknologi Sumatera (ITERA), Lampung, Indonesia",
+  "Contact form": "Formulir kontak",
+  "Purpose of This Website": "Tujuan Situs Web Ini",
+  "This website serves as an academic portfolio, technical blog, interactive cybersecurity & networking lab, and student supervision portal.":
+    "Situs web ini berfungsi sebagai portofolio akademik, blog teknis, lab interaktif keamanan siber & jaringan, serta portal bimbingan mahasiswa.",
 };
