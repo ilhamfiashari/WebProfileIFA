@@ -25,6 +25,9 @@ type ApiPost = {
   likeCount?: number;
   viewCount?: number;
   likedByMe?: boolean;
+  bookmarkCount?: number;
+  bookmarkedByMe?: boolean;
+  subscribedByMe?: boolean;
   commentsEnabled?: boolean;
   references?: PostReference[];
   related?: RelatedPost[];
@@ -37,6 +40,13 @@ export type RelatedPost = {
   summary: string;
   image: string | null;
   publishedAt: string | null;
+  readingTime?: number;
+};
+
+export type UserPostInteractions = {
+  bookmarkedSlugs: string[];
+  likedSlugs: string[];
+  subscribed: boolean;
 };
 
 export type ApiComment = {
@@ -84,6 +94,9 @@ export type Entry = {
     likeCount?: number;
     viewCount?: number;
     likedByMe?: boolean;
+    bookmarkCount?: number;
+    bookmarkedByMe?: boolean;
+    subscribedByMe?: boolean;
     commentsEnabled?: boolean;
     references?: PostReference[];
     related?: RelatedPost[];
@@ -244,6 +257,9 @@ function toPostEntry(post: ApiPost): Entry {
       likeCount: post.likeCount ?? 0,
       viewCount: post.viewCount ?? 0,
       likedByMe: post.likedByMe ?? false,
+      bookmarkCount: post.bookmarkCount ?? 0,
+      bookmarkedByMe: post.bookmarkedByMe ?? false,
+      subscribedByMe: post.subscribedByMe ?? false,
       commentsEnabled: post.commentsEnabled ?? true,
       references: post.references ?? [],
       related: post.related ?? [],
@@ -296,6 +312,11 @@ export async function getBlogPost(slug: string, viewerEmail?: string): Promise<E
   if (!data) return null;
   const [post] = await localizePosts([data]);
   return toPostEntry(post);
+}
+
+export async function getMyPostInteractions(viewerEmail: string): Promise<UserPostInteractions> {
+  const data = await apiFetch<UserPostInteractions>("/posts/me/interactions", viewerEmail);
+  return data ?? { bookmarkedSlugs: [], likedSlugs: [], subscribed: false };
 }
 
 export async function getPostComments(postId: string): Promise<ApiComment[]> {
@@ -462,6 +483,44 @@ export async function getCommentsEnabledSetting(): Promise<boolean> {
 export async function getAccessibilityEnabledSetting(): Promise<boolean> {
   const data = await apiFetch<{ enabled: boolean }>("/site-settings/accessibility-enabled");
   return data?.enabled ?? true;
+}
+
+export type BlogNewsletterSettings = {
+  enabled: boolean;
+  sendWelcomeEmail: boolean;
+  autoNotifyOnPublish: boolean;
+  showOnBlogList: boolean;
+  showOnArticlePage: boolean;
+};
+
+const DEFAULT_BLOG_NEWSLETTER_SETTINGS: BlogNewsletterSettings = {
+  enabled: true,
+  sendWelcomeEmail: true,
+  autoNotifyOnPublish: false,
+  showOnBlogList: true,
+  showOnArticlePage: true,
+};
+
+export async function getBlogNewsletterSettings(): Promise<BlogNewsletterSettings> {
+  const data = await apiFetch<BlogNewsletterSettings>("/site-settings/blog-newsletter");
+  return data ? { ...DEFAULT_BLOG_NEWSLETTER_SETTINGS, ...data } : DEFAULT_BLOG_NEWSLETTER_SETTINGS;
+}
+
+export type CookieConsentSettings = {
+  enabled: boolean;
+  privacyUrl: string;
+  impressumUrl: string;
+};
+
+const DEFAULT_COOKIE_CONSENT_SETTINGS: CookieConsentSettings = {
+  enabled: true,
+  privacyUrl: "/privacy",
+  impressumUrl: "/impressum",
+};
+
+export async function getCookieConsentSettings(): Promise<CookieConsentSettings> {
+  const data = await apiFetch<CookieConsentSettings>("/site-settings/cookie-consent");
+  return data ? { ...DEFAULT_COOKIE_CONSENT_SETTINGS, ...data } : DEFAULT_COOKIE_CONSENT_SETTINGS;
 }
 
 export type GeneralSiteSettings = {

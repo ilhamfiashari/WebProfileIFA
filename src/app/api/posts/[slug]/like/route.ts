@@ -5,6 +5,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { serviceFetch } from "@/lib/serviceFetch";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
+const SLUG_RE = /^[a-z0-9-]{1,180}$/;
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -24,6 +25,9 @@ export async function POST(request: NextRequest, { params }: Params) {
   }
 
   const { slug } = await params;
+  if (!SLUG_RE.test(slug)) {
+    return NextResponse.json({ message: "Invalid post slug" }, { status: 400 });
+  }
 
   let res: Response;
   try {

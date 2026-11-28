@@ -25,6 +25,9 @@ export interface BlogPost extends BlogMeta {
   postId?: string;
   likeCount: number;
   likedByMe: boolean;
+  bookmarkCount: number;
+  bookmarkedByMe: boolean;
+  subscribedByMe: boolean;
   commentsEnabled: boolean;
   references: PostReference[];
   related: RelatedPost[];
@@ -68,6 +71,9 @@ export async function getBlogPost(slug: string, viewerEmail?: string): Promise<B
     postId: entry.metadata.postId,
     likeCount: entry.metadata.likeCount ?? 0,
     likedByMe: entry.metadata.likedByMe ?? false,
+    bookmarkCount: entry.metadata.bookmarkCount ?? 0,
+    bookmarkedByMe: entry.metadata.bookmarkedByMe ?? false,
+    subscribedByMe: entry.metadata.subscribedByMe ?? false,
     commentsEnabled: entry.metadata.commentsEnabled ?? true,
     references: entry.metadata.references ?? [],
     related: entry.metadata.related ?? [],

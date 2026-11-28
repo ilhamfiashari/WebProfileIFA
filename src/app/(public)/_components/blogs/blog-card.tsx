@@ -2,17 +2,29 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { Heart } from "lucide-react";
 
 import { Icons } from "../common/icons";
 import { BlogMeta } from "../../_lib/blogs";
 import { intlTag } from "@/i18n/config";
 import { useLocale, useT } from "@/i18n/client";
+import { BookmarkButton } from "../../(root)/blogs/[slug]/_components/BookmarkButton";
 
 interface BlogCardProps {
   blog: BlogMeta;
+  loggedIn?: boolean;
+  bookmarked?: boolean;
+  liked?: boolean;
+  onBookmarkChange?: (slug: string, bookmarked: boolean) => void;
 }
 
-export default function BlogCard({ blog }: BlogCardProps) {
+export default function BlogCard({
+  blog,
+  loggedIn = false,
+  bookmarked = false,
+  liked = false,
+  onBookmarkChange,
+}: BlogCardProps) {
   const t = useT();
   const locale = useLocale();
   const formattedDate = new Date(blog.date).toLocaleDateString(intlTag(locale), {
@@ -24,74 +36,94 @@ export default function BlogCard({ blog }: BlogCardProps) {
   const isoDate = new Date(blog.date).toISOString();
 
   return (
-    <Link
-      href={`/blogs/${blog.slug}`}
-      className="group relative flex flex-col bg-background border border-border rounded-lg overflow-hidden h-full transition-all duration-300 hover:shadow-lg hover:border-primary/40 hover:-translate-y-0.5"
-    >
-      <article className="flex flex-col h-full">
-        {blog.coverImage && (
-          <div className="relative w-full h-45 shrink-0 overflow-hidden bg-muted">
-            <Image
-              src={blog.coverImage}
-              alt={blog.title}
-              fill
-              className="object-cover transition-transform duration-500 group-hover:scale-105"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-background/60 to-transparent" />
-          </div>
+    <div className="group relative flex h-full flex-col overflow-hidden rounded-lg border border-border bg-background transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg">
+      {/* Floating bookmark button sits outside the Link so there are no nested <a> elements */}
+      <div className="absolute right-3 top-3 z-20 flex items-center gap-1.5">
+        {liked && (
+          <span
+            title={locale === "id" ? "Disukai" : "Liked"}
+            aria-label={locale === "id" ? "Disukai" : "Liked"}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-rose-500/30 bg-background/90 text-rose-500 shadow-xs backdrop-blur-xs"
+          >
+            <Heart className="h-4 w-4 fill-current" />
+          </span>
         )}
+        <BookmarkButton
+          slug={blog.slug}
+          initialBookmarked={bookmarked}
+          loggedIn={loggedIn}
+          variant="icon"
+          showCount={false}
+          onChange={(next) => onBookmarkChange?.(blog.slug, next)}
+        />
+      </div>
 
-        <div className="p-5 flex flex-col grow gap-3">
-          <div className="flex flex-wrap gap-1.5" aria-label={t("Tags")}>
-            {blog.tags.slice(0, 3).map((tag) => (
-              <span
-                key={tag}
-                className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-primary/10 text-primary border border-primary/20"
-              >
-                {tag}
-              </span>
-            ))}
-          </div>
+      <Link href={`/blogs/${blog.slug}`} className="flex h-full flex-col">
+        <article className="flex h-full flex-col">
+          {blog.coverImage && (
+            <div className="relative h-45 w-full shrink-0 overflow-hidden bg-muted">
+              <Image
+                src={blog.coverImage}
+                alt={blog.title}
+                fill
+                className="object-cover transition-transform duration-500 group-hover:scale-105"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-background/60 to-transparent" />
+            </div>
+          )}
 
-          <h3 className="text-lg font-bold text-foreground leading-snug line-clamp-2 group-hover:text-primary transition-colors duration-200">
-            {blog.title}
-          </h3>
-
-          {/* grow sits on a wrapper: on the clamped <p> itself, a card stretched by a
-              taller neighbour revealed a 4th/5th line under the ellipsis. */}
-          <div className="grow">
-            <p className="text-sm text-muted-foreground line-clamp-3 leading-relaxed">
-              {blog.description}
-            </p>
-          </div>
-
-          <div className="flex items-center justify-between pt-2 border-t border-border mt-auto">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              <time dateTime={isoDate} className="flex items-center gap-1">
-                <Icons.calendar className="w-3.5 h-3.5" />
-                {formattedDate}
-              </time>
-              {blog.readingTime && (
-                <span className="flex items-center gap-1">
-                  <Icons.clock className="w-3.5 h-3.5" />
-                  {t("{n} min read", { n: blog.readingTime })}
+          <div className="flex grow flex-col gap-3 p-5">
+            <div className="flex flex-wrap gap-1.5 pr-10" aria-label={t("Tags")}>
+              {blog.tags.slice(0, 3).map((tag) => (
+                <span
+                  key={tag}
+                  className="inline-flex items-center rounded-md border border-primary/20 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"
+                >
+                  {tag}
                 </span>
-              )}
-              <span className="flex items-center gap-1">
-                <Icons.eye className="w-3.5 h-3.5" />
-                {t("{n} views", { n: blog.viewCount.toLocaleString(intlTag(locale)) })}
+              ))}
+            </div>
+
+            <h3 className="line-clamp-2 text-lg font-bold leading-snug text-foreground transition-colors duration-200 group-hover:text-primary">
+              {blog.title}
+            </h3>
+
+            {/* grow sits on a wrapper: on the clamped <p> itself, a card stretched by a
+                taller neighbour revealed a 4th/5th line under the ellipsis. */}
+            <div className="grow">
+              <p className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">
+                {blog.description}
+              </p>
+            </div>
+
+            <div className="mt-auto flex items-center justify-between border-t border-border pt-2">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <time dateTime={isoDate} className="flex items-center gap-1">
+                  <Icons.calendar className="h-3.5 w-3.5" />
+                  {formattedDate}
+                </time>
+                {blog.readingTime && (
+                  <span className="flex items-center gap-1">
+                    <Icons.clock className="h-3.5 w-3.5" />
+                    {t("{n} min read", { n: blog.readingTime })}
+                  </span>
+                )}
+                <span className="flex items-center gap-1">
+                  <Icons.eye className="h-3.5 w-3.5" />
+                  {t("{n} views", { n: blog.viewCount.toLocaleString(intlTag(locale)) })}
+                </span>
+              </div>
+              <span
+                className="inline-flex items-center gap-0.5 text-xs font-medium text-muted-foreground transition-colors duration-200 group-hover:text-primary"
+                aria-hidden="true"
+              >
+                {t("Read")}
+                <Icons.chevronRight className="h-3 w-3 transition-transform duration-200 group-hover:translate-x-0.5" />
               </span>
             </div>
-            <span
-              className="inline-flex items-center gap-0.5 text-xs font-medium text-muted-foreground group-hover:text-primary transition-colors duration-200"
-              aria-hidden="true"
-            >
-              {t("Read")}
-              <Icons.chevronRight className="w-3 h-3 transition-transform duration-200 group-hover:translate-x-0.5" />
-            </span>
           </div>
-        </div>
-      </article>
-    </Link>
+        </article>
+      </Link>
+    </div>
   );
 }

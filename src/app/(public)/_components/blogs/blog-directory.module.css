@@ -31,8 +31,8 @@
 .directory button:focus-visible, .readArticle:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 .card { position: relative; min-width: 0; height: 100%; }
 .cardScan { position: absolute; z-index: 2; top: 0; left: 0; right: 0; height: 2px; background: #22d3ee; opacity: 0; pointer-events: none; }
-.card > a { transition: border-color 250ms ease, transform 400ms var(--blog-ease); }
-.card > a:hover { box-shadow: none; transform: translateY(-4px); }
+.card > a, .card > div { transition: border-color 250ms ease, transform 400ms var(--blog-ease); }
+.card > a:hover, .card > div:hover { box-shadow: none; transform: translateY(-4px); }
 .card img { transition: transform 850ms var(--blog-ease); }
 @media (prefers-reduced-motion: no-preference) {
   .scanSweep { animation: cyber-sweep 850ms cubic-bezier(.22,1,.36,1) both; }
@@ -43,8 +43,8 @@
 @keyframes signal-lock { 0%, 100% { opacity: 0; transform: translateX(0); } 18% { opacity: .24; transform: translateX(3px); } 32% { opacity: .08; transform: translateX(-2px); } 50% { opacity: .18; transform: translateX(1px); } 65% { opacity: 0; transform: translateX(0); } }
 @keyframes card-scan { 0% { opacity: 0; transform: translateY(0); } 20% { opacity: .6; } 100% { opacity: 0; transform: translateY(180px); } }
 @media (hover: hover) and (pointer: fine) {
-  .card > a:hover, .card > a:focus-visible { transform: translateY(-6px); }
-  .card > a:hover img, .card > a:focus-visible img { transform: scale(1.06); }
+  .card > a:hover, .card > a:focus-visible, .card > div:hover, .card > div:focus-within { transform: translateY(-6px); }
+  .card > a:hover img, .card > a:focus-visible img, .card > div:hover img, .card > div:focus-within img { transform: scale(1.06); }
 }
 @media (max-width: 767px) {
   .hero { border-radius: 18px; }
