@@ -55,6 +55,9 @@ const PUBLIC = new Set([
   'GET /site-settings/comments-enabled',
   // Only says whether the public accessibility menu is shown; flipping it (PATCH) is admin-only.
   'GET /site-settings/accessibility-enabled',
+  // Blog newsletter widget visibility & cookie consent popup config: read by public pages.
+  'GET /site-settings/blog-newsletter',
+  'GET /site-settings/cookie-consent',
   // Which themes the home/About pages offer; every visitor needs it to pick one. Saving (PATCH) is admin-only.
   'GET /site-settings/page-themes',
   // The About page's admin-edited copy: public site content, read by every visitor.
@@ -70,6 +73,9 @@ const PUBLIC = new Set([
   // Anonymous, throttled write-only endpoints
   'POST /contact',
   'POST /visitors/track',
+  'POST /posts/newsletter/subscribe',
+  // Token-authenticated one-click email unsubscribe (256-bit SHA-256 hashed token)
+  'POST /posts/newsletter/unsubscribe/:token',
   // Authenticate themselves
   'POST /auth/login',
   'POST /auth/admin-google-login',
@@ -83,6 +89,9 @@ const STUDENT = new Set([
   'POST /site-users/logout',
   'POST /comments',
   'POST /posts/:slug/like',
+  'POST /posts/:slug/bookmark',
+  'GET /posts/me/interactions',
+  'POST /posts/newsletter/unsubscribe',
   'GET /course-materials/:id/release-info',
   'POST /course-materials/:id/verify-access-code',
   'GET /course-materials/:id/files/:fileId',

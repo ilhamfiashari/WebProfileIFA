@@ -79,6 +79,7 @@ const ENTITY_BY_SEGMENT: Record<
   translations: { entity: 'translation', category: 'content' },
   contact: { entity: 'message', category: 'content' },
   'site-users': { entity: 'siteUser', category: 'content' },
+  subscribers: { entity: 'subscriber', category: 'content' },
   courses: { entity: 'course', category: 'academic' },
   'course-materials': { entity: 'courseMaterial', category: 'academic' },
   'schedule-activities': { entity: 'schedule', category: 'academic' },

@@ -78,6 +78,13 @@ export const MODULES: readonly ModuleDefinition[] = [
     category: 'Konten Website',
   },
   {
+    key: 'subscribers',
+    label: 'Subscriber Blog',
+    description:
+      'Kelola daftar subscriber newsletter blog, broadcast, dan pengaturannya.',
+    category: 'Konten Website',
+  },
+  {
     key: 'media',
     label: 'Pustaka Media',
     description: 'Kelola media (gambar, dokumen) yang diunggah.',
