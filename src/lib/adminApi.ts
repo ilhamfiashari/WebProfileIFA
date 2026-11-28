@@ -801,6 +801,111 @@ export function getAccessibilityEnabled(token: string) {
   );
 }
 
+export type AdminBlogNewsletterSettings = {
+  enabled: boolean;
+  sendWelcomeEmail: boolean;
+  autoNotifyOnPublish: boolean;
+  showOnBlogList: boolean;
+  showOnArticlePage: boolean;
+};
+
+export const DEFAULT_BLOG_NEWSLETTER_SETTINGS: AdminBlogNewsletterSettings = {
+  enabled: true,
+  sendWelcomeEmail: true,
+  autoNotifyOnPublish: false,
+  showOnBlogList: true,
+  showOnArticlePage: true,
+};
+
+export function getBlogNewsletterSettingsAdmin(token: string) {
+  return adminGet<AdminBlogNewsletterSettings>(token, "/site-settings/blog-newsletter").then(
+    (r) => (r ? { ...DEFAULT_BLOG_NEWSLETTER_SETTINGS, ...r } : DEFAULT_BLOG_NEWSLETTER_SETTINGS),
+  );
+}
+
+export type AdminCookieConsentSettings = {
+  enabled: boolean;
+  privacyUrl: string;
+  impressumUrl: string;
+};
+
+export const DEFAULT_COOKIE_CONSENT_SETTINGS: AdminCookieConsentSettings = {
+  enabled: true,
+  privacyUrl: "/privacy",
+  impressumUrl: "/impressum",
+};
+
+export function getCookieConsentSettingsAdmin(token: string) {
+  return adminGet<AdminCookieConsentSettings>(token, "/site-settings/cookie-consent").then(
+    (r) => (r ? { ...DEFAULT_COOKIE_CONSENT_SETTINGS, ...r } : DEFAULT_COOKIE_CONSENT_SETTINGS),
+  );
+}
+
+export type AdminBlogSubscriber = {
+  id: string;
+  email: string;
+  status: "Active" | "Unsubscribed";
+  subscribedAt: string;
+  unsubscribedAt: string | null;
+  updatedAt: string;
+  user: {
+    name: string | null;
+    picture: string | null;
+    lastLoginAt: string | null;
+    loginCount: number;
+  } | null;
+  engagement: {
+    likes: number;
+    bookmarks: number;
+    comments: number;
+  };
+};
+
+export type AdminSubscriberPostMetric = {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string;
+  published: boolean;
+  publishedAt: string | null;
+  scheduledAt: string | null;
+  updatedAt: string;
+  categories: { name: string; slug: string }[];
+  viewCount: number;
+  likeCount: number;
+  bookmarkCount: number;
+  commentCount: number;
+};
+
+export type AdminSubscribersOverview = {
+  subscribers: AdminBlogSubscriber[];
+  summary: {
+    totalSubscribers: number;
+    activeSubscribers: number;
+    unsubscribedCount: number;
+    newLast7Days: number;
+    newLast30Days: number;
+    smtpConfigured: boolean;
+  };
+  blogStats: {
+    totalPosts: number;
+    publishedPosts: number;
+    draftPosts: number;
+    scheduledPosts: number;
+    totalViews: number;
+    totalLikes: number;
+    totalBookmarks: number;
+    totalComments: number;
+    pendingComments: number;
+    topPosts: AdminSubscriberPostMetric[];
+    posts: AdminSubscriberPostMetric[];
+  };
+};
+
+export function getBlogSubscribersOverview(token: string) {
+  return adminGet<AdminSubscribersOverview>(token, "/posts/admin/subscribers");
+}
+
 export type AdminPageThemes = {
   home: { enabled: string[]; default: string };
   about: { enabled: string[]; default: string };

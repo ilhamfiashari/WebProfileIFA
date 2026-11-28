@@ -29,7 +29,7 @@ import {
   UserCircleIcon,
   UserIcon,
 } from "@/icons";
-import { Cloud, ShieldCheck } from "lucide-react";
+import { Cloud, MailCheck, ShieldCheck } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -83,6 +83,11 @@ const navGroups: NavGroup[] = [
       { icon: <DocsIcon />, name: msg("Posts"), path: "/admin-ifa/posts" },
       { icon: <TableIcon />, name: msg("Kategori & Tag"), path: "/admin-ifa/taxonomy" },
       { icon: <MailIcon />, name: msg("Comments"), path: "/admin-ifa/comments" },
+      {
+        icon: <MailCheck className="h-5 w-5" />,
+        name: msg("Subscriber Blog"),
+        path: "/admin-ifa/subscribers",
+      },
       { icon: <FileIcon />, name: msg("Media Library"), path: "/admin-ifa/media" },
       { icon: <ChatIcon />, name: msg("Messages"), path: "/admin-ifa/messages" },
       { icon: <BoxCubeIcon />, name: msg("Projects"), path: "/admin-ifa/projects" },

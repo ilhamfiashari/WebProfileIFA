@@ -96,6 +96,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   translation: msg("terjemahan"),
   message: msg("pesan"),
   siteUser: msg("pengguna situs"),
+  subscriber: msg("subscriber blog"),
   course: msg("mata kuliah"),
   courseMaterial: msg("materi kuliah"),
   schedule: msg("jadwal"),

@@ -83,6 +83,12 @@ export const ROLE_MODULES: ModuleDefinition[] = [
     category: "Konten Website",
   },
   {
+    key: "subscribers",
+    label: msg("Subscriber Blog"),
+    description: msg("Kelola daftar subscriber newsletter blog, broadcast, dan pengaturannya."),
+    category: "Konten Website",
+  },
+  {
     key: "media",
     label: msg("Pustaka Media"),
     description: msg("Kelola media (gambar, dokumen) yang diunggah."),

@@ -118,6 +118,15 @@ const sections: Record<string, Section> = {
       "Review and moderate reader discussions on your website.",
     ],
   },
+  subscribers: {
+    label: ["Subscriber Blog", "Blog Subscribers"],
+    category: content,
+    icon: Users,
+    description: [
+      "Pantau daftar subscriber artikel, statistik blog terkait, broadcast, dan pengaturan langganan.",
+      "Manage article subscribers, related blog metrics, broadcasts, and subscription settings.",
+    ],
+  },
   media: {
     label: ["Pustaka Media", "Media Library"],
     category: content,

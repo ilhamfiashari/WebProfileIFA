@@ -3,8 +3,10 @@ import { getT } from "@/i18n/server";
 import {
   DEFAULT_ADMIN_PAGE_THEMES,
   getAccessibilityEnabled,
+  getBlogNewsletterSettingsAdmin,
   getCodeTheme,
   getCommentsEnabled,
+  getCookieConsentSettingsAdmin,
   getGeneralSettings,
   getMaintenanceSettings,
   getMenuVisibility,
@@ -13,8 +15,10 @@ import {
 import { getAdminToken, requireAdminUser } from "@/lib/adminAuth";
 import { getCourses, getFeaturedCourseIds, getMenuOrder } from "@/utils/api";
 import { AccessibilitySettingsCard } from "./AccessibilitySettingsCard";
+import { BlogNewsletterSettingsCard } from "./BlogNewsletterSettingsCard";
 import { CodeThemeCard } from "./CodeThemeCard";
 import { CommentsSettingsCard } from "./CommentsSettingsCard";
+import { CookieConsentSettingsCard } from "./CookieConsentSettingsCard";
 import { FeaturedCoursesCard } from "./FeaturedCoursesCard";
 import { GeneralSettingsCard } from "./GeneralSettingsCard";
 import { MaintenanceModeCard } from "./MaintenanceModeCard";
@@ -52,10 +56,18 @@ export default async function SiteSettingsPage() {
   const maintenanceSettings = token
     ? await getMaintenanceSettings(token)
     : { enabled: false, message: "", endAt: null, adminBypass: true };
-  const [courses, featuredIds, menuOrder] = await Promise.all([
+  const [
+    courses,
+    featuredIds,
+    menuOrder,
+    blogNewsletterSettings,
+    cookieConsentSettings,
+  ] = await Promise.all([
     getCourses(),
     getFeaturedCourseIds(),
     getMenuOrder(),
+    getBlogNewsletterSettingsAdmin(token ?? ""),
+    getCookieConsentSettingsAdmin(token ?? ""),
   ]);
 
   return (
@@ -73,6 +85,8 @@ export default async function SiteSettingsPage() {
       <PageThemesCard initial={pageThemes} />
       <CodeThemeCard initial={codeTheme} />
       <CommentsSettingsCard initial={commentsEnabled} />
+      <BlogNewsletterSettingsCard initial={blogNewsletterSettings} />
+      <CookieConsentSettingsCard initial={cookieConsentSettings} />
       <AccessibilitySettingsCard initial={accessibilityEnabled} />
       <MaintenanceModeCard initial={maintenanceSettings} />
     </div>
