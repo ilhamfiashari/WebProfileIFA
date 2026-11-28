@@ -13,6 +13,8 @@ import {
   pageThemeProblem,
 } from './page-themes';
 import { UpdatePageThemesDto } from './dto/update-page-themes.dto';
+import { UpdateBlogNewsletterDto } from './dto/update-blog-newsletter.dto';
+import { UpdateCookieConsentDto } from './dto/update-cookie-consent.dto';
 
 const CODE_THEME_KEY = 'codeTheme';
 const SEO_DEFAULTS_KEY = 'seoDefaults';
@@ -25,6 +27,47 @@ const MAINTENANCE_MODE_KEY = 'maintenanceMode';
 const ABOUT_PAGE_KEY = 'aboutPage';
 const MENU_ORDER_KEY = 'menuOrder';
 const PAGE_THEMES_KEY = 'pageThemes';
+const BLOG_NEWSLETTER_KEY = 'blogNewsletterSettings';
+const COOKIE_CONSENT_KEY = 'cookieConsentSettings';
+
+export type BlogNewsletterSettings = {
+  enabled: boolean;
+  sendWelcomeEmail: boolean;
+  autoNotifyOnPublish: boolean;
+  showOnBlogList: boolean;
+  showOnArticlePage: boolean;
+};
+
+const DEFAULT_BLOG_NEWSLETTER_SETTINGS: BlogNewsletterSettings = {
+  enabled: true,
+  sendWelcomeEmail: true,
+  autoNotifyOnPublish: false,
+  showOnBlogList: true,
+  showOnArticlePage: true,
+};
+
+export type CookieConsentSettings = {
+  enabled: boolean;
+  privacyUrl: string;
+  impressumUrl: string;
+};
+
+const DEFAULT_COOKIE_CONSENT_SETTINGS: CookieConsentSettings = {
+  enabled: true,
+  privacyUrl: '/privacy',
+  impressumUrl: '/impressum',
+};
+
+function sanitizeLocalPath(
+  value: string | undefined,
+  fallback: string,
+): string {
+  const trimmed = value?.trim();
+  if (!trimmed || !trimmed.startsWith('/') || trimmed.startsWith('//')) {
+    return fallback;
+  }
+  return trimmed;
+}
 
 export type SeoDefaults = {
   siteTitleFormat: string;
@@ -499,5 +542,81 @@ export class SiteSettingsService {
       update: { value },
     });
     return value;
+  }
+
+  async getBlogNewsletterSettings(): Promise<BlogNewsletterSettings> {
+    const row = await this.prisma.siteSetting.findUnique({
+      where: { key: BLOG_NEWSLETTER_KEY },
+    });
+    if (!row) return DEFAULT_BLOG_NEWSLETTER_SETTINGS;
+    try {
+      const stored = JSON.parse(row.value) as Partial<BlogNewsletterSettings>;
+      return { ...DEFAULT_BLOG_NEWSLETTER_SETTINGS, ...stored };
+    } catch {
+      return DEFAULT_BLOG_NEWSLETTER_SETTINGS;
+    }
+  }
+
+  async setBlogNewsletterSettings(
+    dto: UpdateBlogNewsletterDto,
+  ): Promise<BlogNewsletterSettings> {
+    const current = await this.getBlogNewsletterSettings();
+    const next: BlogNewsletterSettings = {
+      enabled: dto.enabled ?? current.enabled,
+      sendWelcomeEmail: dto.sendWelcomeEmail ?? current.sendWelcomeEmail,
+      autoNotifyOnPublish:
+        dto.autoNotifyOnPublish ?? current.autoNotifyOnPublish,
+      showOnBlogList: dto.showOnBlogList ?? current.showOnBlogList,
+      showOnArticlePage: dto.showOnArticlePage ?? current.showOnArticlePage,
+    };
+    await this.prisma.siteSetting.upsert({
+      where: { key: BLOG_NEWSLETTER_KEY },
+      create: { key: BLOG_NEWSLETTER_KEY, value: JSON.stringify(next) },
+      update: { value: JSON.stringify(next) },
+    });
+    return next;
+  }
+
+  async getCookieConsentSettings(): Promise<CookieConsentSettings> {
+    const row = await this.prisma.siteSetting.findUnique({
+      where: { key: COOKIE_CONSENT_KEY },
+    });
+    if (!row) return DEFAULT_COOKIE_CONSENT_SETTINGS;
+    try {
+      const stored = JSON.parse(row.value) as Partial<CookieConsentSettings>;
+      return {
+        enabled:
+          typeof stored.enabled === 'boolean'
+            ? stored.enabled
+            : DEFAULT_COOKIE_CONSENT_SETTINGS.enabled,
+        privacyUrl: sanitizeLocalPath(
+          stored.privacyUrl,
+          DEFAULT_COOKIE_CONSENT_SETTINGS.privacyUrl,
+        ),
+        impressumUrl: sanitizeLocalPath(
+          stored.impressumUrl,
+          DEFAULT_COOKIE_CONSENT_SETTINGS.impressumUrl,
+        ),
+      };
+    } catch {
+      return DEFAULT_COOKIE_CONSENT_SETTINGS;
+    }
+  }
+
+  async setCookieConsentSettings(
+    dto: UpdateCookieConsentDto,
+  ): Promise<CookieConsentSettings> {
+    const current = await this.getCookieConsentSettings();
+    const next: CookieConsentSettings = {
+      enabled: dto.enabled ?? current.enabled,
+      privacyUrl: sanitizeLocalPath(dto.privacyUrl, current.privacyUrl),
+      impressumUrl: sanitizeLocalPath(dto.impressumUrl, current.impressumUrl),
+    };
+    await this.prisma.siteSetting.upsert({
+      where: { key: COOKIE_CONSENT_KEY },
+      create: { key: COOKIE_CONSENT_KEY, value: JSON.stringify(next) },
+      update: { value: JSON.stringify(next) },
+    });
+    return next;
   }
 }

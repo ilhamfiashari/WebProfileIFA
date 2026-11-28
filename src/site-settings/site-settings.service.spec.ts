@@ -367,3 +367,59 @@ describe('SiteSettingsService page themes', () => {
     await expect(service.getPageThemes()).resolves.toEqual(defaults);
   });
 });
+
+describe('SiteSettingsService blog newsletter & cookie consent settings', () => {
+  const prisma = {
+    siteSetting: {
+      findUnique: jest.fn(),
+      upsert: jest.fn(),
+    },
+  };
+  const service = new SiteSettingsService(prisma as never);
+
+  beforeEach(() => jest.resetAllMocks());
+
+  it('returns default blog newsletter settings when none are saved', async () => {
+    prisma.siteSetting.findUnique.mockResolvedValue(null);
+    await expect(service.getBlogNewsletterSettings()).resolves.toEqual({
+      enabled: true,
+      sendWelcomeEmail: true,
+      autoNotifyOnPublish: false,
+      showOnBlogList: true,
+      showOnArticlePage: true,
+    });
+  });
+
+  it('merges partial blog newsletter updates and persists them', async () => {
+    prisma.siteSetting.findUnique.mockResolvedValue({
+      key: 'blogNewsletterSettings',
+      value: JSON.stringify({ enabled: true, autoNotifyOnPublish: false }),
+    });
+    const updated = await service.setBlogNewsletterSettings({
+      autoNotifyOnPublish: true,
+      showOnBlogList: false,
+    });
+    expect(updated).toEqual({
+      enabled: true,
+      sendWelcomeEmail: true,
+      autoNotifyOnPublish: true,
+      showOnBlogList: false,
+      showOnArticlePage: true,
+    });
+    expect(prisma.siteSetting.upsert).toHaveBeenCalled();
+  });
+
+  it('sanitizes cookie consent legal URLs so only local paths are stored', async () => {
+    prisma.siteSetting.findUnique.mockResolvedValue(null);
+    const updated = await service.setCookieConsentSettings({
+      enabled: true,
+      privacyUrl: 'https://evil.example/phish',
+      impressumUrl: '//evil.example/foo',
+    });
+    expect(updated).toEqual({
+      enabled: true,
+      privacyUrl: '/privacy',
+      impressumUrl: '/impressum',
+    });
+  });
+});

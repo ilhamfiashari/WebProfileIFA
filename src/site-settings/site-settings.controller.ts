@@ -12,6 +12,8 @@ import { UpdateMenuVisibilityDto } from './dto/update-menu-visibility.dto';
 import { UpdatePageThemesDto } from './dto/update-page-themes.dto';
 import { UpdateSeoDefaultsDto } from './dto/update-seo-defaults.dto';
 import { UpdateStaticPageSeoDto } from './dto/update-static-page-seo.dto';
+import { UpdateBlogNewsletterDto } from './dto/update-blog-newsletter.dto';
+import { UpdateCookieConsentDto } from './dto/update-cookie-consent.dto';
 import { SiteSettingsService } from './site-settings.service';
 
 @Controller('site-settings')
@@ -188,5 +190,31 @@ export class SiteSettingsController {
   @Patch('about-page')
   updateAboutPage(@Body() dto: UpdateAboutPageDto) {
     return this.service.setAboutPage(dto);
+  }
+
+  // Public: blog list and article pages read this to decide whether the email
+  // subscription widget should be shown and accept signups.
+  @Get('blog-newsletter')
+  getBlogNewsletterSettings() {
+    return this.service.getBlogNewsletterSettings();
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('blog-newsletter')
+  updateBlogNewsletterSettings(@Body() dto: UpdateBlogNewsletterDto) {
+    return this.service.setBlogNewsletterSettings(dto);
+  }
+
+  // Public: the public site layout reads this to decide whether to display the
+  // floating cookie consent popup and where its legal links point.
+  @Get('cookie-consent')
+  getCookieConsentSettings() {
+    return this.service.getCookieConsentSettings();
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('cookie-consent')
+  updateCookieConsentSettings(@Body() dto: UpdateCookieConsentDto) {
+    return this.service.setCookieConsentSettings(dto);
   }
 }
