@@ -6,7 +6,6 @@ import { getAboutPageOverrides, getMenuVisibility, getPageThemes } from "@/utils
 import {
   ArrowRight,
   Binary,
-  BookOpen,
   BrainCircuit,
   Code2,
   Cpu,
@@ -159,34 +158,6 @@ export default async function AboutPage() {
         />
       )}
 
-      <section className={`${styles.card} ${styles.resources}`}>
-        <div className={styles.cardHeading}>
-          <BookOpen aria-hidden="true" />
-          <h2>{c.collaboration}</h2>
-        </div>
-        <div>
-          {[
-            { key: "blogs", href: "/blogs", title: c.writing, description: c.writingDetail },
-            {
-              key: "projects",
-              href: "/projects",
-              title: c.projects,
-              description: c.projectsDetail,
-            },
-            { key: "skills", href: "/skills", title: c.expertise, description: c.expertiseDetail },
-          ]
-            .filter((item) => isMenuVisible(visibility, item.key))
-            .map((item) => (
-              <Link href={item.href} key={item.key}>
-                <span>
-                  <strong>{item.title}</strong>
-                  <small>{item.description}</small>
-                </span>
-                <ArrowRight size={18} aria-hidden="true" />
-              </Link>
-            ))}
-        </div>
-      </section>
     </div>
   );
 }
