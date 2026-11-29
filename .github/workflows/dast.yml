@@ -91,7 +91,7 @@ jobs:
             frontend.env
           export IMAGE_TAG=dast SITE_URL
           docker compose up -d --no-build
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             if curl -fsS -o /dev/null "$SITE_URL/robots.txt"; then echo "stack is up"; exit 0; fi
             sleep 3
           done
