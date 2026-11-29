@@ -78,7 +78,9 @@ export function CockpitAtmosphere({
     let density = densityRef.current;
     let lastFlightTime = flightRef.current.elapsed;
     const wet = ["rain", "drizzle", "storm"].includes(scene);
-    const dense = wet || scene === "overcast" || scene === "fog";
+    const opaqueWeather = wet || scene === "fog" || scene === "snow";
+    const dense = opaqueWeather || scene === "overcast";
+    const coverage = opaqueWeather ? 1 : scene === "overcast" ? 0.62 : scene === "partly-cloudy" ? 0.46 : 0.12;
     const clouds = foreground
       ? createFlightClouds(36, FLIGHT_CLOUD_DEPTH.mistFar).map((cloud, i) => {
           const size = 520 + ((i * 73) % 380);
@@ -104,11 +106,11 @@ export function CockpitAtmosphere({
       // Every cloud keeps its place in the field; the slider and the altitude only
       // decide how many of them are present. The first ones to appear are always the same.
       const mix = flightCloudDensity(density);
-      const present = foreground ? clouds.length : scenery.cloudCover * mix.share * clouds.length;
+      const present = mix.share * (foreground ? 1 : scenery.cloudCover) * clouds.length * coverage;
       const ordered: (ReturnType<typeof advanceFlightCloud> & { variant: number; visibility: number })[] = [];
       for (let i = 0; i < clouds.length; i++) {
         // The last one to arrive fades in rather than popping.
-        const visibility = foreground ? 1 : Math.min(1, Math.max(0, present - i));
+        const visibility = Math.min(1, Math.max(0, present - i));
         if (visibility === 0) continue;
         ordered.push({
           ...advanceFlightCloud(
@@ -150,7 +152,7 @@ export function CockpitAtmosphere({
         // Fade in at far clip and out as billows pass the near camera plane.
         const depthFade = flightCloudFade(cloud.z, foreground);
         const opacity = foreground
-          ? scenery.cloudImmersion * density * (dense ? 0.54 : 0.44)
+          ? scenery.cloudImmersion * density * (opaqueWeather ? 0.54 : dense ? 0.38 : 0.23)
           : (dense ? 0.65 : 0.56) * scenery.cloudPresence * mix.gain;
         context.globalAlpha = cloud.opacity * opacity * depthFade * cloud.visibility;
         context.drawImage(

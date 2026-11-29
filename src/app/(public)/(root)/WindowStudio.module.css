@@ -1,8 +1,44 @@
-.studio { --lamp: .75; position: relative; isolation: isolate; width: 100%; color: hsl(var(--foreground)); background: hsl(var(--background)); }
-.scene { position: relative; width: 100%; aspect-ratio: 1672 / 941; overflow: hidden; container-type: inline-size; background: #202f3c; }
+.studio {
+  --lamp: .75;
+  --studio-padding: clamp(12px, 2vw, 28px);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 27%) minmax(0, 1fr);
+  column-gap: clamp(12px, 1.4vw, 22px);
+  width: 100%;
+  box-sizing: border-box;
+  margin-block-start: clamp(12px, 1.55vw, 24px);
+  padding: var(--studio-padding);
+  border: 1px solid hsl(var(--border)); /* taste-skill-ignore: the frame of the requested studio card. */
+  border-radius: clamp(18px, 2.2vw, 30px);
+  color: hsl(var(--foreground));
+  background: color-mix(in srgb, hsl(var(--card)) 82%, hsl(var(--muted)));
+  box-shadow: 0 10px 28px #142a4515, 0 2px 5px #142a450b; /* taste-skill-ignore: the elevation of the requested studio card. */
+}
+.sceneFrame {
+  --plate-width: 1672;
+  --left-crop: 190;
+  --frame-width: calc(var(--plate-width) - var(--left-crop));
+  --scene-radius: clamp(9px, 1.3vw, 18px);
+  align-self: start;
+  min-width: 0;
+  clip-path: inset(0 round var(--scene-radius));
+}
+/* Every prop and its pointer target use the full plate behind the crop. */
+.scene {
+  position: relative;
+  width: calc(100% * var(--plate-width) / var(--frame-width));
+  margin-inline-start: calc(-100% * var(--left-crop) / var(--frame-width));
+  aspect-ratio: 1672 / 941;
+  container-type: inline-size;
+  background: #202f3c;
+}
 .plates, .plate, .windowMotion, .weatherShade, .lampDarkness, .lampPool, .lampCast, .glassReflection { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.plates { overflow: hidden; }
 .plate { object-fit: cover; opacity: 0; transition: opacity 1.4s ease; }
 .plate[data-active="true"] { opacity: 1; }
+.curtain { position: absolute; pointer-events: none; }
 .windowMotion { z-index: 1; }
 .outdoorObject { position: absolute; z-index: 1; pointer-events: none; }
 /* Everything beyond the glass, clipped to the measured window opening minus the plant and laptop standing in front of it. */
@@ -32,7 +68,7 @@
 .weatherShade { z-index: 1; opacity: 0; background: #172a3d; mix-blend-mode: multiply; transition: opacity 1s ease; }
 .phaseLight { position: absolute; z-index: 2; inset: 0; background: transparent; opacity: 0; mix-blend-mode: soft-light; pointer-events: none; transition: background 1.4s ease, opacity 1.4s ease; }
 .studio[data-phase="dawn"] .phaseLight { background: #db91a8; opacity: .48; }
-.studio[data-phase="dawn"] :is(.plate, .outdoorObject, .deskObject, .windowMotion) { filter: brightness(.69) sepia(.16); }
+.studio[data-phase="dawn"] :is(.plate, .curtain, .outdoorObject, .deskObject, .windowMotion) { filter: brightness(.69) sepia(.16); }
 .studio[data-phase="dawn"] :is(.mugObject, .robot) { filter: brightness(.8) sepia(.12); }
 .studio[data-phase="morning"] .phaseLight { background: #f8ddad; opacity: .13; }
 .studio[data-phase="afternoon"] .phaseLight { background: #eeac65; opacity: .28; }
@@ -56,13 +92,25 @@
 /* The room mirrored faintly in the pane: the lamp and the laptop screen, visible only against a dark sky. */
 .glassReflection { z-index: 1; clip-path: polygon(22.847% 0, 80.144% 0, 80.144% 58.448%, 77.273% 58.448%, 77.273% 47.503%, 59.569% 46.971%, 58.732% 58.129%, 45.215% 57.173%, 41.806% 46.227%, 29.306% 45.271%, 24.222% 52.71%, 22.847% 52.71%); background: radial-gradient(ellipse 7% 6% at 75.5% 39%, color-mix(in srgb, var(--lamp-light) 34%, transparent), transparent 72%), radial-gradient(ellipse 12% 11% at 66% 44%, #7fb2ff1f, transparent 72%), linear-gradient(104deg, #ffffff0b, transparent 34%); mix-blend-mode: screen; opacity: calc(var(--glass-night, 0) * (.3 + var(--lamp) * .7)); } /* taste-skill-ignore: reflection of the interior in the window pane. */
 .lampBulbDim { position: absolute; z-index: 3; top: 42%; left: 82%; width: 9.4%; height: 4.4%; transform: rotate(13deg); clip-path: ellipse(50% 42% at 50% 50%); background: #1b1b20; opacity: calc(1 - var(--lamp)); pointer-events: none; }
-.intro { position: absolute; z-index: 5; inset: 0 auto 0 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; width: 35%; box-sizing: border-box; padding: 4.5%; color: hsl(var(--foreground)); }
-.intro::before { position: absolute; z-index: -1; inset: 0 -40% 0 0; background: linear-gradient(90deg, hsl(var(--background)) 5%, hsl(var(--background) / .97) 47%, hsl(var(--background) / .8) 65%, hsl(var(--background) / 0) 100%); content: ""; pointer-events: none; } /* taste-skill-ignore: theme-aware neutral reading scrim over the reference photograph. */
-.logo { width: 85%; max-width: 280px; height: auto; margin-bottom: 8%; }
-.intro h1 { margin: 0; max-width: 11ch; font-size: clamp(23px, 3cqw, 46px); line-height: 1.08; font-weight: 760; letter-spacing: -.045em; text-wrap: balance; }
-.intro p { margin: 18px 0 24px; font-size: clamp(14px, 1.5cqw, 18px); line-height: 1.65; max-width: 29ch; }
-.intro a { display: inline-flex; align-items: center; justify-content: center; gap: 14px; padding: 14px 18px; min-height: 46px; box-sizing: border-box; border-radius: 6px; color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); font-size: clamp(12px, 1.1cqw, 15px); font-weight: 600; text-decoration: none; transition: opacity .18s; }
+.intro { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; min-width: 0; box-sizing: border-box; padding: 16px clamp(8px, 1.05vw, 16px) 16px clamp(18px, 2.9vw, 45px); }
+.intro::before, .intro::after { position: absolute; z-index: -1; inset-inline: 0; content: ""; pointer-events: none; background: #6887e32b; }
+.intro::before {
+  top: 0;
+  height: 43%;
+  clip-path: polygon(0 42%, 12% 21%, 21% 21%, 27% 10%, 68% 10%, 94% 52%, 99% 67%, 99% 100%, 98.5% 100%, 98.5% 67%, 93.7% 53%, 67.9% 10.9%, 27.1% 10.9%, 21.1% 21.9%, 12.1% 21.9%, 0 43%);
+}
+.intro::after {
+  bottom: 0;
+  height: 32%;
+  clip-path: polygon(0 55%, 13% 82%, 75% 82%, 100% 23%, 100% 24.2%, 75.2% 83%, 12.9% 83%, 0 56%, 0 55%, 33% 96%, 79% 96%, 100% 48%, 100% 49.2%, 79.2% 97%, 33% 97%, 33% 96%);
+}
+.logo { width: min(100%, 218px); height: auto; margin-bottom: clamp(14px, 1.6vw, 22px); }
+.intro h1 { margin: 0; max-width: 13ch; font-size: clamp(27px, 2.7vw, 44px); line-height: 1.08; font-weight: 760; letter-spacing: -.045em; }
+.intro h1::after { display: block; width: clamp(42px, 6vw, 74px); height: 4px; margin-top: clamp(14px, 1.8vw, 27px); border-radius: 4px; content: ""; background: linear-gradient(90deg, #00addd, #7835f4); } /* taste-skill-ignore: the requested IFA brand accent. */
+.intro p { margin: clamp(13px, 1.45vw, 22px) 0 clamp(16px, 1.8vw, 26px); font-size: clamp(14px, 1.1vw, 17px); line-height: 1.5; max-width: 31ch; }
+.intro a { display: inline-flex; align-items: center; justify-content: center; gap: 12px; padding: 10px 14px; min-height: 44px; box-sizing: border-box; border-radius: 8px; color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); font-size: clamp(12px, 1.1vw, 15px); font-weight: 650; text-decoration: none; transition: opacity .18s; }
 .intro a:hover { opacity: .85; }
+.intro a svg { flex: none; }
 .studio button { cursor: pointer; }
 .studio button:focus-visible, .studio a:focus-visible, .studio select:focus-visible, .studio input:focus-visible { outline: 2px solid #098cb2; outline-offset: 4px; }
 .robot { position: absolute; z-index: 3; left: 42.4%; top: 52%; width: 8%; height: 18%; padding: 0; border: 0; background: transparent; transform-origin: 50% 96%; }
@@ -138,16 +186,26 @@
 .clock time { text-shadow: 0 0 .7cqw rgb(249 221 175 / var(--clock-glow, .16)); transition: text-shadow 1.4s ease; display: block; width: 100%; text-align: center; font-size: 1.55cqw; font-weight: 600; line-height: 1.05; letter-spacing: -.06em; }
 .clock small { display: block; max-width: 92%; overflow: hidden; text-overflow: ellipsis; margin-top: .35cqw; color: #b8ad96; font-size: .55cqw; line-height: 1; white-space: nowrap; text-align: center; }
 .lampHotspot { position: absolute; z-index: 4; left: 82.3%; top: 32%; width: 16%; height: 16%; border: 0; background: transparent; }
-.sceneTools { position: absolute; z-index: 6; display: flex; align-items: center; gap: 6px; right: 18px; bottom: 16px; color: #faf1e8; }
-.sceneTools > span { display: flex; align-items: center; gap: 8px; padding: 8px 13px; background: #10232ae6; border-radius: 5px; font-size: 12px; }
-.sceneTools i { width: 3px; height: 3px; border-radius: 50%; background: #e0c7a6; }
-.sceneTools small { font-size: inherit; color: #d8bc91; }
-.sceneTools.inlineTools { position: relative; inset: auto; grid-column: 1 / -1; justify-content: flex-end; flex-wrap: wrap; padding: 14px 24px; color: hsl(var(--foreground)); }
-.inlineTools > span { background: hsl(var(--muted)); }
+.sceneTools { display: flex; align-items: center; gap: 6px; color: hsl(var(--foreground)); }
+.skyStatus { display: flex; align-items: center; gap: 8px; padding: 8px 13px; border-radius: 5px; font-size: 12px; }
+.skyStatus small { font-size: inherit; }
+.sceneTools.inlineTools { position: relative; grid-column: 1 / -1; justify-content: flex-end; flex-wrap: wrap; padding: 14px 24px; }
+.inlineTools .skyStatus { background: hsl(var(--muted)); }
+.inlineTools .toolActions { display: contents; }
 .sceneTools.inlineTools button { background: hsl(var(--muted)); }
 .sceneTools button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 9px 12px; border: 0; border-radius: 5px; background: hsl(var(--card)); color: hsl(var(--foreground)); font-size: 12px; font-weight: 600; }
 .sceneTools button:hover { background: hsl(var(--muted)); }
-.caption { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px; background: hsl(var(--background)); color: hsl(var(--muted-foreground)); font-size: 12px; }
+.footer { grid-column: 1 / -1; margin-top: clamp(12px, 1.3vw, 18px); padding-top: clamp(10px, 1.1vw, 14px); border-top: 1px solid hsl(var(--border)); } /* taste-skill-ignore: the reference divider between the scene and its controls. */
+.panoramaTools { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px clamp(8px, 1vw, 14px); }
+.panoramaTools .toolActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.panoramaTools .skyStatus { min-height: 40px; box-sizing: border-box; border-radius: 8px; color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); font-weight: 600; }
+.panoramaTools .skyStatus small { opacity: .8; }
+.panoramaTools button { min-height: 40px; padding: 8px 12px; border: 1px solid hsl(var(--border)); border-radius: 8px; } /* taste-skill-ignore: outlines of the requested controls. */
+.panoramaTools button[aria-pressed] { min-width: 42px; }
+.location, .hint { display: flex; align-items: center; gap: 8px; margin: 0; color: hsl(var(--muted-foreground)); font-size: 13px; line-height: 1.45; }
+.location svg, .hint svg, .skyStatus svg, .toolActions svg { flex: none; }
+.hint { justify-content: flex-end; margin-top: 12px; }
+@media (hover: none), (pointer: coarse) { .deskHint { display: none; } }
 .settings { position: fixed; inset: 0; margin: auto; box-sizing: border-box; width: min(600px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow-y: auto; padding: 28px; border: 0; border-radius: 12px; color: hsl(var(--foreground)); background: hsl(var(--background)); box-shadow: 0 24px 100px #0005; } /* taste-skill-ignore: native modal floats above the page. */
 .settings::backdrop { background: #071421a6; }
 .settingsHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; }
@@ -165,18 +223,44 @@
 .done { display: flex; width: 100%; align-items: center; justify-content: space-between; min-height: 44px; padding: 12px 16px; border: 0; border-radius: 5px; color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); font-size: 14px; font-weight: 600; }
 .studio[data-running="false"] *, .studio[data-running="false"] *::before, .studio[data-running="false"] *::after { animation-play-state: paused !important; }
 @media (max-width: 999px) {
-  .intro { width: 37%; padding: 3%; }
-  .intro p { margin: 12px 0 18px; font-size: 14px; line-height: 1.5; }
-  .intro h1 { font-size: 4.2cqw; }
-  .intro a { min-height: 38px; padding: 10px; gap: 6px; font-size: 11px; }
-  .sceneTools { right: 10px; bottom: 10px; }
-  .sceneTools > span { display: none; }
-  .sceneTools button { min-height: 36px; font-size: 11px; padding: 8px 10px; }
+  .inlineTools .skyStatus { display: none; }
+  .inlineTools button { min-height: 36px; font-size: 11px; padding: 8px 10px; }
+  .studio { grid-template-columns: minmax(0, 1fr); }
+  .intro { padding: 10px 8px 22px; }
+  .intro::before, .intro::after { display: none; }
+  .intro h1 { max-width: none; }
+  .intro h1::after { margin-top: 11px; }
+  .intro p { max-width: 48ch; }
+}
+@media (min-width: 601px) and (max-width: 999px) {
+  .intro { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; align-items: center; }
+  .logo { width: 150px; margin-bottom: 12px; }
+  .intro :is(.logo, h1, p) { grid-column: 1; }
+  .intro p { margin: 8px 0 0; }
+  .intro a { grid-column: 2; grid-row: 2 / span 2; }
+}
+@media (min-width: 601px) {
+  .objectPanel[data-lamp-panel] { top: 41% !important; right: 10px; left: auto !important; transform: none; }
+}
+@media (min-width: 1000px) {
+  .panoramaTools :is(.skyStatus, button) { min-height: 44px; padding-inline: clamp(12px, 1.2vw, 18px); font-size: clamp(12px, 1vw, 15px); }
+  .panoramaTools .toolActions { gap: clamp(8px, .8vw, 12px); }
+  .location, .hint { font-size: clamp(13px, 1vw, 15px); }
+}
+@media (max-width: 660px) {
+  .panoramaTools { grid-template-columns: minmax(0, 1fr) auto; }
+  .panoramaTools .toolActions { grid-column: 1 / -1; }
+  .hint { justify-content: flex-start; }
 }
 @media (max-width: 600px) {
   .sceneTools.inlineTools { justify-content: center; padding: 10px 12px; }
-  .sceneTools.inlineTools > span { display: flex; width: 100%; justify-content: center; box-sizing: border-box; }
-  .objectPanel { left: 50% !important; top: 100% !important; transform: translate(-50%, 8px); }
+  .inlineTools .skyStatus { display: flex; width: 100%; justify-content: center; box-sizing: border-box; }
+  .objectPanel {
+    left: calc(50% + 50% * var(--left-crop) / var(--plate-width)) !important;
+    top: 100% !important;
+    width: min(calc(100% * var(--frame-width) / var(--plate-width)), 270px);
+    transform: translate(-50%, 8px);
+  }
   .laptopViewerContent { aspect-ratio: auto; height: min(62dvh, 460px); }
   .viewerScreen { object-fit: contain; }
   .demoTerminal { font-size: 13px; padding: 12px; }
@@ -184,22 +268,34 @@
   .miniFiles { max-height: 118px; padding: 10px; }
   .miniFiles ul { flex-flow: row wrap; }
   .miniFiles li { flex: 0 0 auto; }
-  .studio { display: flex; flex-direction: column; background: hsl(var(--background)); }
-  .scene { overflow: visible; margin-top: 272px; }
-  .intro { top: auto; bottom: 100%; width: 100%; height: 272px; padding: 20px 16px; color: hsl(var(--foreground)); background: hsl(var(--background)); }
-  .intro::before { display: none; }
+  .sceneFrame {
+    --scene-panel-space: 0px;
+    --drone-panel-space: 0px;
+    --panel-space: calc(var(--scene-panel-space) + var(--drone-panel-space));
+    margin-bottom: var(--panel-space);
+    clip-path: inset(0 0 calc(0px - var(--panel-space)) 0 round var(--scene-radius));
+  }
+  .sceneFrame:has(.scene > .objectPanel) { --scene-panel-space: calc(var(--object-panel-height, 240px) + 8px); --drone-controls-offset: calc(var(--scene-panel-space) + 6px); }
+  .sceneFrame:has([data-studio-drone][data-selected="true"]) { --drone-panel-space: 80px; }
   .logo { width: 138px; margin: 0 0 15px; }
   .intro h1 { max-width: none; font-size: 28px; }
   .intro p { max-width: 40ch; margin: 10px 0 15px; font-size: 13px; }
   .intro a { padding: 10px 14px; font-size: 12px; }
-  .sceneTools { right: 8px; bottom: 8px; }
-  .sceneTools button { min-height: 32px; padding: 7px; font-size: 10px; gap: 5px; }
-  .sceneTools button svg { width: 14px; height: 14px; }
-  .caption { font-size: 11px; padding: 12px; }
-  .caption span:last-child { display: none; }
+  .inlineTools button { min-height: 32px; padding: 7px; font-size: 10px; gap: 5px; }
+  .sceneTools svg, .hint svg { width: 14px; height: 14px; }
+  .panoramaTools .toolActions { gap: 5px; }
+  .panoramaTools button { padding-inline: 7px; font-size: 11px; gap: 5px; }
+  .panoramaTools button[aria-pressed] { min-width: 36px; }
+  .skyStatus, .location, .hint { font-size: 11px; line-height: 1.4; }
+  .panoramaTools .skyStatus { min-height: 35px; padding: 6px 8px; max-width: 143px; }
   .settings { padding: 22px; }
   .fields { gap: 18px 12px; }
   .fields select, .fields input[type="time"] { font-size: 13px; }
   .robot, .clock { min-height: 0; }
+}
+@media (max-width: 360px) {
+  .panoramaTools .toolActions { flex-wrap: nowrap; }
+  .panoramaTools .toolActions button:not([aria-pressed]) { flex: 1 1 0; min-width: 0; padding-inline: 6px; }
+  .panoramaTools .toolActions button:not([aria-pressed]) svg { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .studio *, .studio *::before, .studio *::after { animation: none !important; transition: none !important; } }

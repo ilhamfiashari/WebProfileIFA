@@ -1,0 +1,27 @@
+.cat,
+.preview {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.preview {
+  background: url("/images/home/panorama-cat.webp") left top / 300% 300% no-repeat;
+}
+
+.cat[data-cat-drawn="true"] + .preview {
+  display: none;
+}
+
+.hit {
+  position: absolute;
+  z-index: 6;
+  width: max(40px, 8%);
+  height: max(30px, var(--cat-height, 8%));
+  padding: 0;
+  border: 0;
+  border-radius: 24%;
+  background: transparent;
+  transform: translate(-50%, -100%);
+  cursor: pointer;
+}

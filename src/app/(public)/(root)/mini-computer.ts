@@ -44,7 +44,7 @@ export function createMachine(english: boolean): Machine {
         "sensors.json": file('{\n  "sensor-1": { "type": "temperature", "unit": "C" },\n  "sensor-2": { "type": "humidity", "unit": "%" }\n}'),
         "mqtt.md": file(t("# MQTT\nPerangkat menerbitkan pesan ke topik; pelanggan menerima yang cocok.\nlab/# berarti semua topik di bawah lab.\nCoba: mqtt sub lab/#   atau   iot status", "# MQTT\nDevices publish messages to topics; subscribers receive the ones that match.\nlab/# means every topic under lab.\nTry: mqtt sub lab/#   or   iot status")),
       }),
-      research: dir({ "topics.md": file(t("# Topik\n- Keamanan siber\n- Internet of Things\n- Kecerdasan buatan\nRincian ada di halaman profil situs ini.", "# Topics\n- Cybersecurity\n- Internet of Things\n- Artificial intelligence\nDetails are on this site's profile pages.")) }),
+      research: dir({ "topics.md": file(t("# Topik\n- Keamanan siber\n- Jaringan komputer\n- Internet of Things\nRincian ada di halaman profil situs ini.", "# Topics\n- Cybersecurity\n- Computer networks\n- Internet of Things\nDetails are on this site's profile pages.")) }),
     }),
   };
 }

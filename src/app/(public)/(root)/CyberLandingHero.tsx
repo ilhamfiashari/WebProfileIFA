@@ -28,13 +28,16 @@ import { ClassicStudioControls } from "./StudioSceneControls";
 import { CrtScreen, CrtTerminalDialog } from "./StudioCrt";
 import { StudioWindow } from "./StudioWindow";
 import { StudioDesk } from "./StudioDesk";
+import { StudioDrone } from "./StudioDrone";
 import { StudioMascots } from "./StudioMascots";
 import { StudioMap } from "./StudioMap";
 import { StudioShelf } from "./StudioShelf";
 import { StudioGlobe } from "./StudioGlobe";
 import { setNetActivity, startStudioNet } from "./studio-net";
 import { setDeskSettings, useDeskSettings } from "./desk-settings";
+import { homeProfileIntro } from "./home-profile";
 import { FrameClock } from "./render-clock";
+import { StudioLeaves } from "./StudioLeaves";
 import { StudioClockContext } from "./studio-scene-layers";
 import { emitStudioEvent, type StudioChannelId, type StudioEventMap } from "./studio-events";
 import { publicMenuPaths, StudioTerminal } from "./studio-terminal";
@@ -271,7 +274,7 @@ type Props = {
 const content = {
   id: {
     lead: "Menghubungkan Riset, Teknologi, dan Inovasi.",
-    description: "Dosen Program Studi Teknik Informatika, Institut Teknologi Sumatera (ITERA), dengan fokus pada penelitian dan pengembangan di bidang Keamanan Siber, Internet of Things (IoT), Teknologi Web/Mobile, dan Kecerdasan Buatan.",
+    description: homeProfileIntro.id,
     explore: "Jelajahi kanal",
     contact: "Hubungi saya",
     channelPrompt: "PILIH KANAL UNTUK MENJELAJAHI",
@@ -342,7 +345,7 @@ const content = {
   },
   en: {
     lead: "Connecting Research, Technology, and Innovation.",
-    description: "Lecturer in the Informatics Engineering Program at Institut Teknologi Sumatera (ITERA), focused on research and development in Cybersecurity, the Internet of Things (IoT), Web/Mobile Technologies, and Artificial Intelligence.",
+    description: homeProfileIntro.en,
     explore: "Explore channels",
     contact: "Get in touch",
     channelPrompt: "CHOOSE A CHANNEL TO EXPLORE",
@@ -779,6 +782,7 @@ export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES
           className={styles.artImage}
         >
           <StudioPlates plate={studioPlate} />
+          <StudioLeaves theme="classic" src={studioPlates[studioPlate]} />
         </div>
           <StudioGlobe clock={clock} />
           <span className={styles.clockContact} aria-hidden="true" />
@@ -856,6 +860,7 @@ export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES
             </button>
           ))}
         </div>
+        <StudioDrone clock={clock} phase={atmosphere.phase} variant="classic" locale={locale} />
       </div>
 
       <WeatherWindowStatus locale={locale} data={outdoorWeather} />

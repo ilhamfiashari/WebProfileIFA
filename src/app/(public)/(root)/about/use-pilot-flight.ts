@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
 import { FrameClock, type FrameInfo } from "../render-clock";
 import {
-  advanceCameraRig, advancePilot, createCameraRig, createPilotState, flightScenery, flightExhaust,
-  leadFromPilot, FLIGHT_CAMERA_FOLLOW, FLIGHT_DEFAULTS, type FlightView,
+  advanceCameraRig, advancePilot, createCameraRig, createPilotState, dampFlight, flightScenery, flightExhaust,
+  leadFromPilot, flightManeuverPose, FLIGHT_CAMERA_FOLLOW, FLIGHT_DEFAULTS, MANEUVER_SECONDS, type FlightManeuver, type FlightView,
 } from "./cockpit-flight";
 import { celestialOverscanScale } from "./flight-cloud-motion";
 import { bindHudInstruments } from "./hud-instruments";
@@ -52,6 +52,8 @@ export function usePilotFlight(
     mach: (initialFlight?.speed ?? FLIGHT_DEFAULTS.speed) / 592.6,
   });
   const inputRef = useRef({ x: 0, y: 0 });
+  const maneuverRef = useRef<{ kind: FlightManeuver; start: number } | null>(null);
+  const [maneuver, setManeuver] = useState<FlightManeuver | null>(null);
   const commandsRef = useRef({ targetSpeed, targetAltitude });
   const terrainRef = useRef<HTMLDivElement>(null);
   const landscapeRef = useRef<HTMLDivElement>(null);
@@ -102,18 +104,31 @@ export function usePilotFlight(
     if (!viewport) return;
     let lastReadout = -1,
       seen = -5,
-      vanish = 0.68,
-      aspect = 2.5;
+      aspect = 2.5,
+      width = 1,
+      height = 1;
     // Reused every frame instead of spreading a new controls object.
-    const controls = { x: 0, y: 0, targetSpeed: 0, targetAltitude: null as number | null, altitudeLimits: limitsRef.current, turbulence: 0 };
+    const controls = { x: 0, y: 0, pitchLimit: 11, targetSpeed: 0, targetAltitude: null as number | null, altitudeLimits: limitsRef.current, turbulence: 0 };
     const advance = ({ dt }: FrameInfo) => {
-      controls.x = inputRef.current.x;
-      controls.y = inputRef.current.y;
+      const pilot = flightRef.current;
+      const active = maneuverRef.current;
+      const maneuverTime = active ? pilot.elapsed - active.start + dt : 0;
+      const pose = active ? flightManeuverPose(active.kind, maneuverTime) : null;
+      const continuing = pilot.elapsed > 0;
+      controls.x = dampFlight(continuing ? controls.x : 0, pose?.x ?? inputRef.current.x, dt * 1.4);
+      controls.y = dampFlight(continuing ? controls.y : 0, pose?.y ?? inputRef.current.y, dt * 1.4);
+      controls.pitchLimit = pose?.pitchLimit ?? 11;
       controls.targetSpeed = commandsRef.current.targetSpeed;
-      controls.targetAltitude = commandsRef.current.targetAltitude;
+      controls.targetAltitude = pose ? null : commandsRef.current.targetAltitude;
       controls.altitudeLimits = limitsRef.current;
       controls.turbulence = turbulenceRef?.current ?? 0;
-      flightRef.current = advancePilot(flightRef.current, controls, dt);
+      flightRef.current = advancePilot(pilot, controls, dt);
+      if (active && maneuverTime >= MANEUVER_SECONDS) {
+        maneuverRef.current = null;
+        setManeuver(null);
+      } else if (pose) {
+        flightRef.current.maneuverRoll = pose.roll;
+      }
       // Paused or reduced-motion static frames land on the chosen view at once.
       advanceCameraRig(cameraRef.current, flightRef.current, viewRef.current, dt, clock.isRunning);
     };
@@ -156,11 +171,12 @@ export function usePilotFlight(
       }
       if (leadRef.current) {
         const plane = leadRef.current;
-        plane.style.left = `${(vanish + 0.018 + lead.offsetX) * 100}%`;
-        plane.style.top = `${(0.32 + lead.offsetY) * 100}%`;
-        plane.style.transform = `translate(-50%, -50%) rotate(${lead.bank.toFixed(3)}deg) scale(${(2.4 / lead.range).toFixed(4)})`;
+        const x = lead.offsetX * width;
+        const y = lead.offsetY * height;
+        plane.style.opacity = lead.visibility.toFixed(3);
+        plane.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) translate(-50%,-50%) rotate(${lead.bank.toFixed(3)}deg) scale(${(2.4 / lead.range).toFixed(4)})`;
         const airframe = plane.firstElementChild as HTMLElement | null;
-        if (airframe) airframe.style.transform = `perspective(600px) rotateX(${lead.pitch.toFixed(3)}deg)`;
+        if (airframe) airframe.style.transform = `perspective(600px) rotateX(${lead.pitch.toFixed(3)}deg) rotateY(${lead.yaw.toFixed(3)}deg)`;
         const jet = plane.querySelector<HTMLElement>("[data-lead-exhaust]");
         const exhaust = flightExhaust(pilot.speed);
         if (jet) jet.style.transform = `scale(${exhaust.width.toFixed(4)}, ${(0.45 + exhaust.length * 0.4).toFixed(4)})`;
@@ -189,6 +205,7 @@ export function usePilotFlight(
       instrumentsRef.current?.(pilot.speed, pilot.altitude, ((pilot.heading % 360) + 360) % 360);
       // Diagnostics only, at most four times per second.
       if (report) {
+        viewport.dataset.maneuverRoll = (pilot.maneuverRoll ?? 0).toFixed(2);
         viewport.dataset.bank = pilot.bank.toFixed(2);
         viewport.dataset.pitch = pilot.pitch.toFixed(2);
         viewport.dataset.flightTime = pilot.elapsed.toFixed(2);
@@ -223,8 +240,9 @@ export function usePilotFlight(
       }
     };
     const resize = () => {
-      aspect = viewport.clientWidth / Math.max(1, viewport.clientHeight);
-      vanish = parseFloat(getComputedStyle(viewport).getPropertyValue("--flight-vanish-x")) || 0.73;
+      width = viewport.clientWidth;
+      height = Math.max(1, viewport.clientHeight);
+      aspect = width / height;
       clock.invalidate();
     };
     const observer = new ResizeObserver(resize);
@@ -250,9 +268,13 @@ export function usePilotFlight(
     const center =
       parseFloat(getComputedStyle(event.currentTarget).getPropertyValue("--flight-vanish-x")) ||
       0.73;
+    const axis = (input: number) => {
+      const amount = Math.max(0, Math.min(1, (Math.abs(input) - 0.055) / 0.945));
+      return Math.sign(input) * amount * (0.67 + 0.33 * amount);
+    };
     inputRef.current = {
-      x: Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width - center) / 0.22)),
-      y: Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height - 0.36) / 0.3)),
+      x: axis(((event.clientX - rect.left) / rect.width - center) / 0.22),
+      y: axis(((event.clientY - rect.top) / rect.height - 0.36) / 0.3),
     };
   };
   const resetInput = () => {
@@ -267,7 +289,15 @@ export function usePilotFlight(
       y: event.key === "ArrowUp" ? -0.7 : event.key === "ArrowDown" ? 0.7 : 0,
     };
   };
+  const startManeuver = (kind: FlightManeuver) => {
+    if (!running || maneuverRef.current) return;
+    resetInput();
+    maneuverRef.current = { kind, start: flightRef.current.elapsed };
+    setManeuver(kind);
+  };
   const resetFlight = (initial: { speed: number; altitude: number }) => {
+    maneuverRef.current = null;
+    setManeuver(null);
     flightRef.current = {
       ...createPilotState(flightRef.current.latitude, flightRef.current.longitude),
       ...initial,
@@ -292,6 +322,8 @@ export function usePilotFlight(
     cameraRef,
     clock,
     resetFlight,
+    startManeuver,
+    maneuver,
     onPointerMove,
     resetInput,
     onKeyDown,

@@ -5,7 +5,7 @@ export type FlightCloud = { x: number; y: number; z: number; width: number; opac
 export const FLIGHT_CLOUD_DEPTH = { near: 100, far: 14000, mistFar: 3000 } as const;
 // Requested visual scenario, not cloud-height measurements from surface weather.
 // Clouds gather from `base` and are fully developed at `baseClearance`, then become a deck whose top is `top`.
-export const FLIGHT_CLOUDS = { base: 6000, baseClearance: 15000, top: 30000, entry: 27000, density: 85, minDensity: 20, maxDensity: 100 } as const;
+export const FLIGHT_CLOUDS = { base: 6000, baseClearance: 15000, top: 30000, entry: 27000, density: 5, minDensity: 0, maxDensity: 100 } as const;
 /**
  * How the cloud slider maps to what is seen. `share` is the fraction of the whole
  * cloud field that is present, so 20 % is a scattering and 100 % a sea of cloud;
@@ -224,17 +224,17 @@ export function flightControlSurfaces(
   pitchRate = 0,
   verticalSpeed = 0,
 ) {
-  const roll = bounded(bank * 0.8 + rollRate * 0.35, -26, 26);
+  const roll = bounded(bank * 0.8 + rollRate * 0.35, -20, 20);
   const climbTrim = bounded(-verticalSpeed / 2500, -6, 6);
-  const elevator = bounded(-pitch * 1.9 - pitchRate * 0.4 + climbTrim, -28, 28);
+  const elevator = bounded(-pitch * 1.9 - pitchRate * 0.4 + climbTrim, -20, 20);
   return {
     leftFlaperon: roll,
     rightFlaperon: -roll,
     // Stabilators move together for pitch and differentially to help the roll.
-    leftStabilator: bounded(elevator + roll * 0.55, -32, 32),
-    rightStabilator: bounded(elevator - roll * 0.55, -32, 32),
+    leftStabilator: bounded(elevator + roll * 0.55, -20, 20),
+    rightStabilator: bounded(elevator - roll * 0.55, -20, 20),
     // Rudders toe into the turn, plus a little with the roll rate.
-    rudder: bounded(bank * 0.55 + rollRate * 0.2, -24, 24),
+    rudder: bounded(bank * 0.55 + rollRate * 0.2, -20, 20),
   };
 }
 
@@ -264,10 +264,25 @@ export function flightScenery(state: Pick<PilotState, "speed" | "altitude" | "di
   };
 }
 
+export type FlightManeuver = "roll-left" | "roll-right" | "climb" | "dive";
+export const MANEUVER_SECONDS = 5;
+
+export function flightManeuverPose(maneuver: FlightManeuver, elapsed: number) {
+  const t = bounded(elapsed / MANEUVER_SECONDS, 0, 1);
+  const envelope = Math.sin(Math.PI * t) ** 2;
+  if (maneuver === "climb" || maneuver === "dive") {
+    return { x: 0, y: (maneuver === "climb" ? -1 : 1) * envelope, roll: 0, pitchLimit: 25 };
+  }
+  const sign = maneuver === "roll-left" ? -1 : 1;
+  const spin = t * t * t * (t * (t * 6 - 15) + 10);
+  return { x: sign * envelope * 0.56, y: -0.38 * envelope, roll: sign * 360 * spin, pitchLimit: 15 };
+}
+
 export type PilotInput = {
   x: number;
   y: number;
   targetSpeed?: number;
+  pitchLimit?: number;
   targetAltitude?: number | null;
   altitudeLimits?: { min: number; max: number };
   /** Weather turbulence, 0 (still air) .. 1 (storm). Deterministic gusts only. */
@@ -292,6 +307,7 @@ export type PilotState = {
   distance: number;
   opticalDistance: number;
   altitudeHold: boolean;
+  maneuverRoll?: number;
 };
 export function createPilotState(latitude: number, longitude: number): PilotState {
   return {
@@ -344,7 +360,7 @@ export function advancePilot(state: PilotState, input: PilotInput, seconds: numb
         -8,
         Math.min(8, Math.atan2(altitudeError * 0.3048 * 0.12, state.speed * 0.514444) / rad),
       )
-    : Math.max(-1, Math.min(1, -input.y)) * 11;
+    : bounded(-input.y, -1, 1) * (input.pitchLimit ?? 11);
   commandedPitch += gustPitch;
   if ((state.altitude >= maxAltitude && commandedPitch > 0) ||
       (state.altitude <= minAltitude && commandedPitch < 0)) commandedPitch = 0;
@@ -405,21 +421,24 @@ export function advancePilot(state: PilotState, input: PilotInput, seconds: numb
 }
 
 export function leadFromPilot(state: PilotState) {
-  // The wingman flies an independent, continuous formation maneuver, not a
-  // pointer-tethered target. Attitude follows path derivatives, not random wobble.
+  // A slow independent formation weave. The projected bank responds to the
+  // path's curvature through the turnaround; pitch follows the climb rate.
   const t = state.elapsed;
-  const pathBearing = 4 + Math.sin(t * 0.23) * 8 + Math.sin(t * 0.51) * 1.2;
-  const bearingRate = Math.cos(t * 0.23) * 8 * 0.23 + Math.cos(t * 0.51) * 1.2 * 0.51;
-  const height = Math.sin(t * 0.19) * 140 + Math.sin(t * 0.37) * 35;
-  const climbRate = Math.cos(t * 0.19) * 140 * 0.19 + Math.cos(t * 0.37) * 35 * 0.37;
-  const headingDelta = ((state.heading - FLIGHT_DEFAULTS.heading + 540) % 360) - 180;
-  const bearing = Math.max(
-    -24,
-    Math.min(24, pathBearing - headingDelta),
-  );
-  const range = 2.4 + Math.sin(t * 0.11) * 0.16;
+  const weave = t * 0.09, correction = t * 0.17;
+  const pathBearing = 4 + Math.sin(weave) * 8 + Math.sin(correction) * 1.2;
+  const bearingRate = Math.cos(weave) * 0.72 + Math.cos(correction) * 0.204;
+  const bearingAccel = -Math.sin(weave) * 0.0648 - Math.sin(correction) * 0.03468;
+  const height = Math.sin(t * 0.14) * 140 + Math.sin(t * 0.27) * 35;
+  const climbRate = Math.cos(t * 0.14) * 19.6 + Math.cos(t * 0.27) * 9.45;
+  const rad = Math.PI / 180;
+  const bearing = ((pathBearing - (state.heading - FLIGHT_DEFAULTS.heading) + 540) % 360) - 180;
+  const screenAngle = bounded(bearing, -50, 50) * rad;
+  const visibility = 1 - smoothBand(28, 50, Math.abs(bearing));
+  const range = 2.4 + Math.sin(t * 0.085) * 0.16;
+  const lateral = range * 1000 * bearingAccel * rad;
+  const forward = state.speed * 0.514444;
   const radius = (range / 5) * 44;
-  const angle = (bearing * Math.PI) / 180;
+  const angle = bearing * rad;
   const sweep = (state.elapsed * 72) % 360;
   const separation = Math.abs(((sweep - bearing + 540) % 360) - 180);
   return {
@@ -427,10 +446,12 @@ export function leadFromPilot(state: PilotState) {
     range,
     sweep,
     detected: separation < 12,
-    offsetX: Math.tan(angle) * 0.35,
+    offsetX: Math.tan(screenAngle) * 0.35,
+    visibility,
     offsetY: -height / (range * 1000) * 0.8 - state.pitch * 0.004,
-    bank: bounded(bearingRate * 5, -15, 15),
-    pitch: Math.atan2(climbRate, 800 * 0.514444) * 180 / Math.PI,
+    bank: Math.atan2(lateral, 9.81) / rad,
+    pitch: Math.atan2(climbRate, forward) / rad,
+    yaw: Math.atan2(range * 1000 * bearingRate * rad, forward) / rad,
     relativeHeight: height,
     radarX: 50 + Math.sin(angle) * radius,
     radarY: 50 - Math.cos(angle) * radius,

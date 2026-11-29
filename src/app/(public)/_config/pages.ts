@@ -25,9 +25,9 @@ export const pagesConfig: PagesConfig = {
     title: msg("Home"),
     description: msg("Welcome to my portfolio website."),
     metadata: {
-      title: msg("Home"),
+      title: msg("Cybersecurity & Computer Networks"),
       description: msg(
-        "Ilham Firman Ashari's portfolio website: research, teaching, projects, and writing in informatics.",
+        "Ilham Firman Ashari, Informatics lecturer at ITERA. Explore cybersecurity, computer networks, Internet of Things (IoT), and interactive labs.",
       ),
     },
   },

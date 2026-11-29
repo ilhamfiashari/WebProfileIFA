@@ -37,6 +37,17 @@ const STREET = 6;
 const RAIL_X = 300;
 const RAIL_Y = 34;
 const LANES = 12;
+const LIT_AVENUES = 4;
+const AVENUE_START = 352.5;
+const AVENUE_WIDTH = 375;
+const CROSS_START = 95;
+const CROSS_WIDTH = 380;
+const CURB_OFFSET = 12.7;
+const LAMP_REACH = 3.1;
+const AVENUE_LAMP_GAP = 76;
+const CROSS_LAMP_GAP = 75;
+const QUAY_LAMP_GAP = 38;
+const QUAY_LAMP_X = CANAL + 14;
 
 function random(seed: number) {
   const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
@@ -574,6 +585,7 @@ const GROUND_VERTEX_PARS = /* glsl */ `
 attribute float aGround;
 varying vec4 vGround;
 varying float vGroundY;
+varying vec2 vGroundRel;
 `;
 const GROUND_VERTEX = /* glsl */ `
 {
@@ -589,12 +601,14 @@ const GROUND_VERTEX = /* glsl */ `
   vGround = vec4(gw.x, gw.z - cityTravel, aGround, 0.0);
   #endif
   vGroundY = gw.y;
+  vGroundRel = gw.xz - cameraPosition.xz;
 }
 `;
 const GROUND_FRAGMENT_PARS = /* glsl */ `
 uniform float cityTime, cityWet, cityNight, cityLit;
 varying vec4 vGround;
 varying float vGroundY;
+varying vec2 vGroundRel;
 float gHash(vec2 p) {
   vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
   q += dot(q, q.yzx + 33.33);
@@ -622,12 +636,14 @@ vec3 gEmit = vec3(0.0);
 float gN = gHash(floor(gp * 0.5)) * 0.08 + gHash(floor(gp * 3.0)) * 0.05;
 if (gKind < 0.5) {
   // Street grid: avenues along z between lanes, cross streets every 380 m.
-  float ax = abs(gp.x) - 352.5;
-  float sx = abs(mod(ax + 187.5, 375.0) - 187.5);
-  float sz = abs(mod(gp.y - 95.0 + 190.0, 380.0) - 190.0);
+  float avenue = ${AVENUE_WIDTH.toFixed(1)}, crossStreet = ${CROSS_WIDTH.toFixed(1)};
+  float ax = abs(gp.x) - ${AVENUE_START.toFixed(1)}, cz = gp.y - ${CROSS_START.toFixed(1)};
+  float avenueOffset = mod(ax + avenue * 0.5, avenue) - avenue * 0.5;
+  float crossOffset = mod(cz + crossStreet * 0.5, crossStreet) - crossStreet * 0.5;
+  float sx = abs(avenueOffset), sz = abs(crossOffset);
   float road = 1.0 - smoothstep(10.0, 11.0, min(sx, sz));
   float walk = (1.0 - smoothstep(14.5, 15.5, min(sx, sz))) * (1.0 - road);
-  vec2 lotId = floor(vec2(ax / 375.0, (gp.y - 95.0) / 380.0));
+  vec2 lotId = floor(vec2(ax / avenue, cz / crossStreet));
   lotId.y = mod(lotId.y, 44.0);
   float grass = step(0.62, gHash(lotId + sign(gp.x) * 3.0)) * smoothstep(20.0, 24.0, min(sx, sz));
   vec3 plaza = mix(vec3(0.34, 0.33, 0.31), vec3(0.1, 0.17, 0.07), grass);
@@ -642,9 +658,9 @@ if (gKind < 0.5) {
   gAlbedo = mix(gAlbedo, vec3(0.62), dash * (1.0 - gFade));
   // Cars: two lanes each way.
   if (road > 0.5 && gFade < 0.98) {
-    float laneSide = sign(alongZ > 0.5 ? (mod(ax + 187.5, 375.0) - 187.5) : (mod(gp.y - 95.0 + 190.0, 380.0) - 190.0));
+    float laneSide = sign(alongZ > 0.5 ? avenueOffset : crossOffset);
     float laneOff = abs(lineD - 5.0) < 2.0 ? 5.0 : 2.0;
-    float laneKey = (alongZ > 0.5 ? floor(ax / 375.0) : mod(floor(gp.y / 380.0), 44.0)) * 4.0 + laneSide * 2.0 + laneOff;
+    float laneKey = (alongZ > 0.5 ? floor(ax / avenue) : mod(floor(gp.y / crossStreet), 44.0)) * 4.0 + laneSide * 2.0 + laneOff;
     vec3 car = gCar(along, laneKey, laneSide * (laneOff > 3.0 ? 9.0 : 13.0), laneOff > 3.0 ? 47.5 : 38.0);
     float inLane = 1.0 - smoothstep(0.85, 1.1, abs(lineD - laneOff));
     float body = car.x * inLane;
@@ -654,21 +670,36 @@ if (gKind < 0.5) {
     float tail = laneSide > 0.0 ? step(0.88, car.z) : step(car.z, 0.12);
     gEmit += (vec3(1.0, 0.92, 0.78) * head * 3.0 + vec3(1.0, 0.05, 0.03) * tail * 2.0) * body * cityNight * (1.0 - gFade);
   }
-  // Street lamps along every street edge (warm pools at night).
-  float lampAlong = abs(fract(along / 38.0) - 0.5) * 38.0;
-  float lamp = exp(-(pow(lampAlong, 2.0) + pow(lineD - 12.5, 2.0)) / 18.0);
-  float glow = mix(lamp, 0.0, gFade);
-  gEmit += vec3(1.0, 0.62, 0.3) * glow * cityNight * 1.6;
-  // Far away the lit city floor reads as a soft orange haze.
-  gEmit += vec3(1.0, 0.6, 0.32) * gFade * cityNight * cityLit * 0.12;
+  // Pools sit under the fixture heads. A wet road stretches the highlights
+  // toward the camera, while dry asphalt only shows the diffuse light.
+  float avGap = ${AVENUE_LAMP_GAP.toFixed(1)}, crossGap = ${CROSS_LAMP_GAP.toFixed(1)};
+  float avAlong = (fract((gp.y - ${CROSS_START.toFixed(1)}) / avGap) - 0.5) * avGap;
+  float crossAlong = (fract(ax / crossGap) - 0.5) * crossGap;
+  float off = ${(CURB_OFFSET - LAMP_REACH).toFixed(1)};
+  vec2 avDelta = vec2(sx - off, avAlong), crossDelta = vec2(crossAlong, sz - off);
+  float edge = ${((LIT_AVENUES - 1) * AVENUE_WIDTH).toFixed(1)};
+  float avMask = 1.0 - smoothstep(edge + 28.0, edge + 64.0, ax);
+  float crossMask = smoothstep(5.0, 21.0, ax) * (1.0 - smoothstep(edge - 21.0, edge - 5.0, ax));
+  float pool = avMask * exp(-dot(avDelta * vec2(0.12, 0.080), avDelta * vec2(0.12, 0.080)))
+             + crossMask * exp(-dot(crossDelta * vec2(0.080, 0.12), crossDelta * vec2(0.080, 0.12)));
+  vec2 eyeDir = normalize(vec2(0.001, 0.0) - vGroundRel);
+  vec2 avView = vec2(sign(avenueOffset) * sign(gp.x) * avDelta.x, avDelta.y);
+  vec2 crossView = vec2(sign(gp.x) * crossDelta.x, sign(crossOffset) * crossDelta.y);
+  float avGlint = dot(avView, vec2(-eyeDir.y, eyeDir.x)) * 0.32;
+  float crossGlint = dot(crossView, vec2(-eyeDir.y, eyeDir.x)) * 0.32;
+  float spec = avMask * exp(-avGlint * avGlint - dot(avView, avView) * 0.003)
+             + crossMask * exp(-crossGlint * crossGlint - dot(crossView, crossView) * 0.003);
+  gEmit += vec3(1.0, 0.76, 0.53) * cityNight * (pool * (0.10 + walk * 0.07) * (1.0 - gFade * 0.8)
+    + spec * cityWet * (road + walk) * (0.09 - 0.07 * gFade));
+  gEmit += vec3(0.39, 0.47, 0.60) * gFade * cityNight * cityLit * 0.021;
 } else if (gKind < 1.5) {
   // Promenade paving with joints and a lamp row along the quay edge.
   vec2 tile = gp / vec2(2.0, 2.0);
   float joint = max(1.0 - smoothstep(0.02, 0.06, abs(fract(tile.x) - 0.5) - 0.44), 1.0 - smoothstep(0.02, 0.06, abs(fract(tile.y) - 0.5) - 0.44));
   gAlbedo = vec3(0.47, 0.45, 0.41) * (0.92 + gN) * (1.0 - joint * 0.25 * (1.0 - gFade));
-  float edge = abs(abs(gp.x) - ${(CANAL + 6).toFixed(1)});
-  float lampAlong = abs(fract(gp.y / (760.0 / 30.0)) - 0.5) * (760.0 / 30.0);
-  gEmit += vec3(1.0, 0.75, 0.48) * exp(-(lampAlong * lampAlong + edge * edge) / 10.0) * cityNight * 2.0;
+  float edge = abs(abs(gp.x) - ${(QUAY_LAMP_X + LAMP_REACH).toFixed(1)});
+  float lampAlong = (fract((gp.y - ${CROSS_START.toFixed(1)}) / ${QUAY_LAMP_GAP.toFixed(1)}) - 0.5) * ${QUAY_LAMP_GAP.toFixed(1)};
+  gEmit += vec3(1.0, 0.78, 0.56) * exp(-lampAlong * lampAlong / 85.0 - edge * edge / 50.0) * cityNight * 0.28;
 } else if (gKind < 2.5) {
   // Quay wall: stone blocks with a dark tide line.
   vec2 blk = vec2(gp.y / 3.2, vGroundY / 1.1);
@@ -721,7 +752,7 @@ function createGroundMaterial(uniforms: DistrictUniforms) {
       .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance = gEmit;");
   };
   const key = material.customProgramCacheKey.bind(material);
-  material.customProgramCacheKey = () => `${key()}|ground1`;
+  material.customProgramCacheKey = () => `${key()}|ground2`;
   return material;
 }
 
@@ -739,6 +770,49 @@ function withKind(geometry: THREE.BufferGeometry, kind: number) {
 }
 
 /** Static ground plane, promenades and quay walls (not wrapped: patterns scroll with travel). */
+/** Paired luminaires on the kerbs, leaving the junctions clear. The ground
+ * shader uses the same spacing and overhang to light the road below them. */
+function streetLights() {
+  const lamps: Item[] = [];
+  for (let block = 0; block < BLOCKS; block++) {
+    for (const bank of [-1, 1]) {
+      for (let z = CROSS_START - BLOCK_DEPTH + QUAY_LAMP_GAP / 2; z < CROSS_START; z += QUAY_LAMP_GAP)
+        lamps.push({ x: bank * QUAY_LAMP_X, y: QUAY, z, ry: bank * Math.PI / 2, sx: 1, sy: 0.82, sz: 1, block });
+
+      for (const side of [-1, 1]) {
+        const addLamp = (x: number, z: number, ry: number) =>
+          lamps.push({ x, y: STREET, z, ry, sx: 1, sy: 1, sz: 1, block });
+        for (let avenue = 0; avenue < LIT_AVENUES; avenue++) {
+          const x = AVENUE_START + avenue * AVENUE_WIDTH;
+          for (let z = CROSS_START - BLOCK_DEPTH + AVENUE_LAMP_GAP / 2; z < CROSS_START; z += AVENUE_LAMP_GAP)
+            addLamp(bank * x + side * CURB_OFFSET, z, -side * Math.PI / 2);
+
+          if (avenue === LIT_AVENUES - 1) continue;
+          for (let xLamp = x + CROSS_LAMP_GAP / 2; xLamp < x + AVENUE_WIDTH; xLamp += CROSS_LAMP_GAP) {
+            for (let z = CROSS_START - BLOCK_DEPTH; z < CROSS_START; z += CROSS_WIDTH)
+              addLamp(bank * xLamp, z + side * CURB_OFFSET, side > 0 ? Math.PI : 0);
+          }
+        }
+      }
+    }
+  }
+  return lamps;
+}
+
+function streetLightHousing() {
+  const armAngle = Math.atan2(LAMP_REACH, 1.2);
+  const parts = [
+    new THREE.CylinderGeometry(0.17, 0.29, 10, 5, 1, true).translate(0, 5, 0),
+    new THREE.CylinderGeometry(0.29, 0.39, 0.68, 4, 1, true).translate(0, 0.34, 0),
+    new THREE.CylinderGeometry(0.10, 0.15, Math.hypot(LAMP_REACH, 1.2), 5, 1, true)
+      .rotateX(armAngle).translate(0, 10.1, LAMP_REACH / 2),
+    new THREE.BoxGeometry(0.60, 0.28, 1.4).translate(0, 10.66, LAMP_REACH),
+  ];
+  const mesh = mergeGeometries(parts)!;
+  parts.forEach(part => part.dispose());
+  return mesh;
+}
+
 function groundGeometry() {
   const length = DISTRICT + 6000,
     zc = -DISTRICT / 2 + 1500;
@@ -861,7 +935,7 @@ function beaconMaterial(uniforms: DistrictUniforms, atmosphere: AtmosphereUnifor
         vec3 centre = instanceMatrix[3].xyz;
         centre.z += cityBlockZ();
         vec4 view = viewMatrix * vec4(centre, 1.0);
-        float size = max(2.2, -view.z * cityPixel * 2.6);
+        float size = max(1.8, -view.z * cityPixel * 1.8);
         view.xy += position.xy * size;
         vUv = position.xy;
         vRel = centre - cameraPosition;
@@ -884,7 +958,7 @@ function beaconMaterial(uniforms: DistrictUniforms, atmosphere: AtmosphereUnifor
         float dist = length(vRel);
         float haze = 1.0 - exp(-atmoOptical(atmoEyeHeight, vRel.y, dist));
         haze = max(haze, smoothstep(atmoFog.z, atmoFog.z * 1.4, dist));
-        vec3 color = vec3(1.0, 0.07, 0.03) * (core + halo * cityNight) * flash * mix(1.4, 4.5, cityNight) * (1.0 - haze);
+        vec3 color = vec3(1.0, 0.14, 0.07) * (core + halo * cityNight) * flash * mix(1.0, 2.4, cityNight) * (1.0 - haze);
         gl_FragColor = vec4(color, 0.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -983,6 +1057,14 @@ export function* createDistrict(uniforms: DistrictUniforms, atmosphere: Atmosphe
     uniforms,
   );
   const ground = createGroundMaterial(uniforms);
+  const lampHousing = patchDistrict(
+    new THREE.MeshStandardMaterial({ color: 0x424c53, roughness: 0.56, metalness: 0.32 }),
+    uniforms,
+  );
+  const lampLens = patchDistrict(
+    new THREE.MeshStandardMaterial({ color: 0xd3c7b5, emissive: 0xffd7ac, emissiveIntensity: 0, roughness: 0.32 }),
+    uniforms,
+  );
   const beacons = beaconMaterial(uniforms, atmosphere);
   const ring = skylineRing(uniforms, atmosphere);
   group.add(ring.mesh);
@@ -1047,6 +1129,15 @@ export function* createDistrict(uniforms: DistrictUniforms, atmosphere: Atmosphe
   groundMesh.receiveShadow = true;
   groundMesh.frustumCulled = false;
   group.add(groundMesh);
+  const lamps = streetLights();
+  const lampPostMesh = instanced(streetLightHousing(), lampHousing, lamps, "street-lamp-posts");
+  const lampLensMesh = instanced(
+    new THREE.BoxGeometry(0.47, 0.09, 1.21).translate(0, 10.49, LAMP_REACH),
+    lampLens, lamps, "street-lamp-lenses",
+  );
+  lampPostMesh.layers.set(DETAIL_LAYER);
+  lampLensMesh.layers.set(DETAIL_LAYER);
+  group.add(lampPostMesh, lampLensMesh);
 
   yield;
   // IFA billboards: two shared textures, one instanced quad set each.
@@ -1081,8 +1172,8 @@ export function* createDistrict(uniforms: DistrictUniforms, atmosphere: Atmosphe
     roughness: 0.5,
   });
   const railLight = new THREE.MeshStandardMaterial({
-    color: 0x38dce7,
-    emissive: 0x38dce7,
+    color: 0x7797a6,
+    emissive: 0x6aa9b4,
     emissiveIntensity: 1.4,
   });
   const railZ = -DISTRICT / 2 + 1000,
@@ -1168,6 +1259,8 @@ export function* createDistrict(uniforms: DistrictUniforms, atmosphere: Atmosphe
     concrete,
     neon,
     ground,
+    lampHousing,
+    lampLens,
     ...signMaterials,
     railMaterial,
     railLight,
@@ -1217,7 +1310,8 @@ export function* createDistrict(uniforms: DistrictUniforms, atmosphere: Atmosphe
   /** Phase-driven material values (called when the atmosphere's lights change). */
   const applyLights = (night: number, skyColor: [number, number, number], hemi: number) => {
     neon.emissiveIntensity = vehicleNeon.emissiveIntensity = 0.5 + night * 1.6;
-    railLight.emissiveIntensity = 0.3 + night * 1.5;
+    railLight.emissiveIntensity = 0.26 + night * 0.9;
+    lampLens.emissiveIntensity = uniforms.cityNight.value * 3.1;
     trainGlass.emissiveIntensity = 0.15 + night * 0.9;
     for (const color of signColor) color.setScalar(0.55 + night * 1.6);
     ring.material.uniforms.ringColor.value
@@ -1239,6 +1333,7 @@ export function* createDistrict(uniforms: DistrictUniforms, atmosphere: Atmosphe
     kits: plan.kitItems.reduce((a, l) => a + l.length, 0),
     beacons: plan.beacons.length,
     trees: plan.trees.length,
+    streetLamps: lamps.length,
   };
   return { group, materials, shadowCasters, update, applyLights, dispose, ring: ring.mesh, counts };
 }

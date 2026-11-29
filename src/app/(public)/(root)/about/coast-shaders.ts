@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { ATMOSPHERE_GLSL, type AtmosphereUniforms } from "./atmosphere-shaders";
-import { COAST } from "./coast-world";
+import { COAST, COAST_FARMS, COAST_RIVER, COAST_ROAD } from "./coast-world";
 
 /** Ships whose wakes the sea shader draws. */
-export const COAST_SHIPS = 18;
+export const COAST_SHIPS = 30;
 
 /**
  * Uniforms of the coast, next to the shared atmosphere ones. Land and sea are
@@ -55,6 +55,19 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
 
+const coastRoadLine = COAST_ROAD.map(([z, x], i) => {
+  if (!i) return "";
+  const [start, a] = COAST_ROAD[i - 1];
+  const [, p] = COAST_ROAD[Math.max(0, i - 2)];
+  const [, q] = COAST_ROAD[Math.min(COAST_ROAD.length - 1, i + 1)];
+  return `if (z < ${z.toFixed(1)}) {
+    float t = (z - ${start.toFixed(1)}) / ${(z - start).toFixed(1)};
+    return ${a.toFixed(1)} + 0.5 * t * (${(x - p).toFixed(1)} + t * (${(2 * p - 5 * a + 4 * x - q).toFixed(1)} + t * ${(3 * (a - x) + q - p).toFixed(1)}));
+  }`;
+}).join("\n");
+
+const farmCentres = COAST_FARMS.map(({ x, z }) => `vec2(${x.toFixed(1)}, ${z.toFixed(1)})`).join(", ");
+
 const SURFACE_FRAGMENT = /* glsl */ `
 ${ATMOSPHERE_GLSL}
 ${COAST_GLSL}
@@ -62,8 +75,14 @@ uniform vec3 coastAmbient;
 uniform vec4 coastShips[${COAST_SHIPS}];
 varying vec3 vRel;
 varying vec2 vWorld;
+float coastRoadX(float z) {
+  ${coastRoadLine}
+  return ${COAST_ROAD[COAST_ROAD.length - 1][1].toFixed(1)};
+}
 void main() {
   float dist = length(vRel);
+  vec2 tile = mod(vWorld + coastParams.x * 0.5, coastParams.x) - coastParams.x * 0.5;
+  vec2 river = tile - vec2(${COAST_RIVER.x.toFixed(1)}, ${COAST_RIVER.lip.toFixed(1)});
   vec3 view = vRel / dist;
   float texel = coastParams.x * coastParams.w, t = coastParams.z;
   vec2 ground = coastGround(vWorld);
@@ -141,10 +160,40 @@ void main() {
     vec3 townPad = mix(vec3(0.34, 0.33, 0.31), vec3(0.46, 0.44, 0.41), d2);
     land = mix(land, townPad, settled * 0.35);
     land = mix(land, mix(vec3(0.62, 0.58, 0.52), vec3(0.52, 0.24, 0.15), step(0.82, roof)), mix(settled * 0.34, step(0.66, roof) * settled, fine));
-    // Winding coastal highway hugging the lowland contour behind the beaches.
-    float roadBand = smoothstep(3.2 + foot * 0.45, 0.0, abs(shore - 19.0 - (d1 - 0.5) * 6.0)) * smoothstep(0.15, 0.05, slope) * (1.0 - lake);
-    float roadFade = 1.0 - smoothstep(4500.0, 22000.0, dist);
-    land = mix(land, vec3(0.18, 0.19, 0.21), roadBand * roadFade * 0.85);
+    // A continuous two-lane road follows the foothills above the bay. Markings
+    // resolve up close; from altitude the asphalt and gravel shoulder read as one.
+    float z = tile.y;
+    if (z > 7350.0 && z < 23200.0 && tile.x > -11400.0 && tile.x < -8230.0) {
+      float roadDist = abs(tile.x - coastRoadX(z));
+      float blur = clamp(foot * 0.46, 0.7, 60.0);
+      float route = smoothstep(7350.0, 7800.0, z) * (1.0 - smoothstep(21800.0, 23200.0, z)) * smoothstep(2.0, 10.0, shore);
+      float roadBand = (1.0 - smoothstep(13.5 - blur, 13.5 + blur, roadDist)) * route * min(1.0, 18.0 / blur);
+      vec3 asphalt = mix(vec3(0.33, 0.28, 0.20), vec3(0.09, 0.102, 0.115), 1.0 - smoothstep(7.0 - blur, 8.5 + blur, roadDist));
+      land = mix(land, asphalt, roadBand);
+      float line = 1.0 - smoothstep(0.10, 0.32 + blur * 0.15, roadDist);
+      land = mix(land, vec3(0.71, 0.62, 0.35), line * roadBand * (1.0 - smoothstep(2.0, 6.0, blur)) * step(0.58, fract(z / 18.0)));
+    }
+    // Grazed paddocks read as shorter grass from the air, with a dirt
+    // service lane and the worn track between field gates.
+    const vec2 farms[${COAST_FARMS.length}] = vec2[${COAST_FARMS.length}](${farmCentres});
+    for (int i = 0; i < ${COAST_FARMS.length}; i++) {
+      vec2 f = tile - farms[i];
+      if (abs(f.x) > 485.0 || abs(f.y) > 450.0) continue;
+      float edge = max(abs(f.x) - 205.0, abs(f.y + 44.0) - 176.0);
+      float field = 1.0 - smoothstep(-2.0, 16.0, edge + (d2 - 0.5) * 6.0);
+      float growth = 0.7 + d1 * 0.37 + d2 * 0.12;
+      vec3 meadow = mix(vec3(0.137, 0.214, 0.067), vec3(0.18, 0.248, 0.086), smoothstep(-20.0, 20.0, f.x)) * growth;
+      float trail = 1.0 - smoothstep(3.0, 11.0, abs(f.x));
+      land = mix(land, mix(meadow, vec3(0.26, 0.22, 0.151), trail * 0.78), field * 0.96);
+      float lane = (1.0 - smoothstep(4.0, 11.0, abs(f.y - 161.0))) * (1.0 - smoothstep(196.0, 249.0, abs(f.x)));
+      float walkX = sin((f.y - 161.0) / 74.0) * 37.0;
+      float path = (1.0 - smoothstep(2.0, 7.0 + min(5.0, foot * 0.16), abs(f.x - walkX)))
+        * smoothstep(155.0, 170.0, f.y) * (1.0 - smoothstep(399.0, 448.0, f.y));
+      float hillsideZ = 161.0 + 28.0 * sin((abs(f.x) - 179.0) / 70.0);
+      float branch = (1.0 - smoothstep(1.8, 6.5 + min(4.0, foot * 0.13), abs(f.y - hillsideZ)))
+        * smoothstep(180.0, 211.0, f.x) * (1.0 - smoothstep(426.0, 480.0, f.x));
+      land = mix(land, vec3(0.30, 0.25, 0.17) * growth, max(lane, max(path, branch) * smoothstep(3.0, 12.0, shore)) * 0.88);
+    }
     // Relief shadow: three samples toward the sun, longer when it is low.
     float reach = max(length(sun.xz), 0.05), lit = 1.0;
     vec2 toward = sun.xz / reach;
@@ -154,10 +203,34 @@ void main() {
       lit = min(lit, 1.0 - smoothstep(0.0, 40.0 + stride * 0.06, coastElevation(vWorld + toward * stride) - h - gain * stride - 12.0));
     }
     color = land * (coastAmbient * (0.55 + 0.45 * n.y) + sunLight * max(dot(n, sun), 0.0) * lit * 0.42);
+    if (h > 2420.0) {
+      // Wind scours steep exposed rock; snow remains in the sheltered high gullies.
+      float snowLine = h + (atmoFbm(vWorld / 1060.0, 4) - 0.5) * 1280.0
+        + (d1 - 0.5) * 260.0 + n.z * 170.0 - slope * 1100.0;
+      float snow = smoothstep(2870.0, 3240.0, snowLine) * (1.0 - smoothstep(0.38, 0.74, slope));
+      vec3 ice = mix(vec3(0.61, 0.73, 0.86), vec3(0.91, 0.95, 0.97), smoothstep(0.16, 0.84, d2));
+      vec3 skySnow = mix(vec3(0.24, 0.29, 0.40), vec3(0.042, 0.065, 0.10), atmoPhase.y);
+      vec3 snowLight = coastAmbient * 0.52 + skySnow + sqrt(max(sunLight, vec3(0.0))) * max(dot(n, sun), 0.0) * lit * 0.46;
+      color = mix(color, ice * snowLight, snow);
+    }
     color *= 1.0 - atmoWet * 0.22;
-    // After dark the villages and coastal road glow with warm streetlamps.
+    // After dark only the settlements emit light.
     color += vec3(1.0, 0.72, 0.38) * atmoPhase.y * mix(settled * 0.07, step(0.8, roof) * settled * 1.8, fine);
-    color += vec3(1.0, 0.76, 0.44) * atmoPhase.y * roadBand * roadFade * 0.45;
+    if (abs(river.x) < 250.0 && river.y > -3150.0 && river.y < 700.0) {
+      // The river narrows over the lip; flow streaks accelerate down the face.
+      float fall = smoothstep(-340.0, -90.0, river.y) * (1.0 - smoothstep(100.0, 340.0, river.y));
+      float flowX = river.x - (sin(river.y / 340.0) * 38.0 + sin(river.y / 136.0) * 15.0) * (1.0 - fall * 0.75);
+      float spread = mix(24.0, 48.0, fall) + smoothstep(60.0, 320.0, river.y) * 22.0;
+      float margin = (d2 - 0.5) * 12.0 + min(foot, 34.0) * 0.7;
+      float channel = (1.0 - smoothstep(spread - margin, spread + 8.0 + margin, abs(flowX))) * smoothstep(-3110.0, -2400.0, river.y);
+      vec2 stream = vec2(flowX / 14.0, h / 110.0 + t * 0.78 - river.y / 90.0);
+      float aerated = mix(atmoNoise(stream), 0.57, smoothstep(9.0, 28.0, foot)) * 0.58 + 0.42;
+      vec3 waterLight = coastAmbient * 1.18 + mix(vec3(0.08, 0.14, 0.20), vec3(0.025, 0.055, 0.09), atmoPhase.y)
+        + sqrt(max(sunLight, vec3(0.0))) * (0.12 + max(dot(n, sun), 0.0) * 0.25);
+      vec3 cascade = mix(vec3(0.14, 0.35, 0.37), vec3(0.78, 0.90, 0.93) * aerated, fall * 0.94 + 0.06);
+      color *= 1.0 - (1.0 - smoothstep(spread, spread + 34.0, abs(flowX))) * 0.29;
+      color = mix(color, cascade * waterLight, channel);
+    }
   } else {
     // A lake is sheltered: a fraction of the sea's waves, no surf, no ships.
     float depth = -shore, sea = coastSea.x * mix(1.0, 0.25, lake);
@@ -212,7 +285,13 @@ void main() {
       wake += smoothstep(ship.w * 0.03 + behind * 0.022, 0.0, abs(abs(side) - behind * 0.354 - ship.w * 0.07)) * fade * fade * 0.3 * (0.4 + 0.6 * breakup);
       wake += exp(-pow(side / (ship.w * 0.07 + behind * 0.03), 2.0)) * fade * fade * 0.6 * (0.45 + 0.55 * breakup);
     }
-    color = mix(color, vec3(0.86, 0.9, 0.92) * (coastAmbient * 1.2 + sunLight * 0.34), clamp(surf + caps + wake, 0.0, 1.0));
+    float plunge = 0.0;
+    if (lake > 0.5 && abs(river.x) < 258.0 && abs(river.y - 620.0) < 382.0) {
+      float radius = length(vec2(river.x - 15.0, (river.y - 354.0) * 0.60));
+      float eddies = 0.55 + 0.45 * sin(radius / 11.0 - t * 2.4 + breakup * 4.0);
+      plunge = exp(-pow(radius / 109.0, 2.0)) * (0.67 + 0.22 * eddies);
+    }
+    color = mix(color, vec3(0.86, 0.9, 0.92) * (coastAmbient * 1.2 + sunLight * 0.34), clamp(surf + caps + wake + plunge, 0.0, 1.0));
   }
   color += vec3(0.5, 0.56, 0.75) * atmoFlash.w * 0.12;
   gl_FragColor = vec4(atmoApplyFog(color, vRel), 1.0);

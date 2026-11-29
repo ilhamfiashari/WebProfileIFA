@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { patchAtmosphereFog, type AtmosphereUniforms } from "./atmosphere-shaders";
 import type { CoastUniforms } from "./coast-shaders";
-import { COAST, COAST_CONES, COAST_ISLETS, type CoastWorld } from "./coast-world";
+import { COAST, COAST_CONES, COAST_FARMS, COAST_ISLETS, type CoastWorld } from "./coast-world";
 
 const CURVE = 12742000;
 const HALF_TILE = COAST.tile / 2;
@@ -261,6 +261,109 @@ class PropBuilder {
   }
 }
 
+/** Cattle face local +X, with separate muzzle, ears, hocks and hooves. */
+function addCow(b: PropBuilder, x: number, y: number, z: number, yaw: number, seed: number) {
+  const size = 0.88 + rand(seed + 4) * 0.25;
+  const brown = rand(seed + 13) < 0.44;
+  const coat = brown ? 0xa78362 : 0xe3e0d5;
+  const marking = brown ? 0x5b4135 : 0x332e2b;
+  const graze = rand(seed + 25) < 0.70;
+  const pose = (geometry: THREE.BufferGeometry, px: number, py: number, pz: number, color: number, tilt = 0) => {
+    geometry.rotateZ(tilt).translate(px, py, pz).scale(size, size, size).rotateY(yaw).translate(x, y, z);
+    b.add(geometry, color);
+  };
+  const oval = (px: number, py: number, pz: number, rx: number, ry: number, rz: number, color: number, tilt = 0) =>
+    pose(new THREE.SphereGeometry(1, 8, 5).scale(rx, ry, rz), px, py, pz, color, tilt);
+
+  oval(-0.08, 1.07, 0, 0.94, 0.46, 0.40, coat);
+  oval(-0.48, 1.29, -0.04, 0.33, 0.24, 0.34, marking, 0.21);
+  oval(0.16, 1.01, 0.29, 0.26, 0.35, 0.124, marking, -0.22);
+  oval(0.64, graze ? 0.94 : 1.23, 0, 0.47, 0.29, 0.246, marking, graze ? -0.67 : 0.30);
+  oval(graze ? 0.98 : 0.99, graze ? 0.57 : 1.36, 0, 0.37, 0.24, 0.205, coat, graze ? -0.80 : -0.32);
+  oval(graze ? 1.15 : 1.20, graze ? 0.36 : 1.26, 0, 0.19, 0.128, 0.183, brown ? 0x73574b : 0x97756e, graze ? -0.80 : -0.32);
+  for (const side of [-1, 1]) {
+    oval(graze ? 0.88 : 0.93, graze ? 0.72 : 1.52, 0.205 * side, 0.142, 0.058, 0.175, marking);
+    for (const leg of [-0.67, 0.53]) {
+      const knee = leg < 0 ? leg + 0.09 : leg;
+      pose(new THREE.CylinderGeometry(0.125, 0.075, 0.51, 5), leg, 0.64, side * 0.245, coat, leg < 0 ? 0.22 : -0.08);
+      pose(new THREE.CylinderGeometry(0.068, 0.058, 0.37, 5), knee, 0.265, side * 0.245, marking);
+      pose(new THREE.BoxGeometry(0.173, 0.104, 0.131), knee + 0.024, 0.055, side * 0.245, 0x322c29);
+    }
+  }
+  pose(new THREE.CylinderGeometry(0.042, 0.028, 0.63, 5), -1.01, 0.88, -0.05, marking, -0.23);
+  oval(-1.08, 0.52, -0.05, 0.078, 0.103, 0.065, marking);
+}
+
+function buildFarm(world: CoastWorld, farm: (typeof COAST_FARMS)[number], index: number) {
+  const b = new PropBuilder();
+  const height = (x: number, z: number) => world.heightAt(farm.x + x, farm.z + z);
+
+  // Two timber paddocks, with gates opening toward the central dirt track.
+  const postColor = 0x6f553b, railColor = 0x897152;
+  for (const [lo, hi] of [[-205, -10], [10, 205]]) {
+    const front = 132, back = -220, gate = (lo + hi) * 0.5;
+    const spans = [
+      [lo, back, hi, back], [lo, back, lo, front], [hi, back, hi, front],
+      [lo, front, gate - 3, front], [gate + 3, front, hi, front],
+    ];
+    for (const [ax, az, bx, bz] of spans) {
+      const length = Math.hypot(bx - ax, bz - az);
+      const sections = Math.ceil(length / 12);
+      for (let i = 0; i <= sections; i++) {
+        const t = i / sections, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+        b.box(0.21, 1.55, 0.21, x, height(x, z) - 0.10, z, postColor);
+      }
+      for (const h of [0.63, 1.14]) {
+        const start = new THREE.Vector3(ax, height(ax, az) + h, az);
+        const end = new THREE.Vector3(bx, height(bx, bz) + h, bz);
+        const axis = new THREE.Vector3().subVectors(end, start);
+        const rail = new THREE.BoxGeometry(0.11, axis.length(), 0.09);
+        rail.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis.normalize()));
+        rail.translate((ax + bx) * 0.5, (start.y + end.y) * 0.5, (az + bz) * 0.5);
+        b.add(rail, railColor);
+      }
+    }
+    const troughY = height(gate, 112);
+    b.box(7.1, 0.68, 1.8, gate, troughY - 0.12, 112, 0x89816d);
+    b.box(6.54, 0.07, 1.24, gate, troughY + 0.49, 112, 0x476056);
+  }
+
+  // Open cattle shed with a ventilated gable and a deep roof overhang.
+  const barnX = -92, barnZ = 195, barnY = height(barnX, barnZ);
+  const barnWidth = 51, halfDepth = 13, eave = 6.2, rise = 4.5;
+  b.box(barnWidth, 2, halfDepth * 2 - 3, barnX, barnY - 1.85, barnZ, 0xa08465);
+  for (const x of [-24, -12, 0, 12, 24]) {
+    for (const z of [-10, 10]) b.box(0.40, eave + 1.1, 0.40, barnX + x, barnY - 1, barnZ + z, 0x72594a);
+  }
+  b.box(barnWidth - 3, 3.0, 0.36, barnX, barnY - 0.6, barnZ - 10, 0xb2a392);
+  const gable = new THREE.Shape();
+  gable.moveTo(-halfDepth, 0);
+  gable.lineTo(0, rise);
+  gable.lineTo(halfDepth, 0);
+  gable.closePath();
+  const roof = new THREE.ExtrudeGeometry(gable, { depth: barnWidth + 3, bevelEnabled: false });
+  roof.rotateY(-Math.PI / 2).translate(barnX + (barnWidth + 3) / 2, barnY + eave, barnZ);
+  b.add(roof, index === 1 ? 0x637272 : 0x884c36);
+
+  for (const [i, x, z] of [[0, 46, 194], [1, 89, 207], [2, 132, 181], [3, 176, 214]]) {
+    const y = height(x, z), w = i === 0 ? 23 : 16, d = i === 0 ? 19 : 13;
+    b.house(w, d, 5, 4.1, x, y, z, i % 2 ? 0xd4be99 : 0xe0d5b8, i % 2 ? 0x687377 : 0x8f4734);
+    b.box(2.0, 2.8, 0.28, x, y, z + d / 2, 0x58473a);
+    for (const side of [-1, 1]) {
+      b.box(2.6, 1.45, 0.32, x + side * 4.5, y + 1.6, z + d / 2, 0x5f7374);
+    }
+  }
+
+  for (let i = 0; i < 24; i++) {
+    const seed = index * 151 + i * 73 + 9;
+    const side = i < 12 ? -1 : 1;
+    const x = side * (35 + rand(seed) * 145);
+    const z = -175 + rand(seed + 1) * 275;
+    addCow(b, x, height(x, z), z, rand(seed + 2) * 2 * Math.PI, seed);
+  }
+  return b;
+}
+
 /** Build a merged volumetric tropical rainforest canopy cluster (centered at y = 0). */
 function createCanopyGeometry(): THREE.BufferGeometry {
   const b = new PropBuilder();
@@ -393,6 +496,8 @@ gl_Position = projectionMatrix * mvPosition;`,
 
 export type CoastProps = {
   group: THREE.Group;
+  farmCount: number;
+  trees: number;
   update(origin: THREE.Vector2, elapsed: number, nightLevel: number, wind: number): void;
   dispose(): void;
 };
@@ -403,7 +508,7 @@ type LandmarkNode = { mesh: THREE.Mesh; x: number; z: number };
  * Builds realistic 3D coastal & island objects across the tropical strait:
  * container port, coastal town & mosque, coastal airbase, overwater beach resorts,
  * fishing villages, ferry terminal, lighthouses, spinning wind farms, telecom radar,
- * island settlements, volcanic crater steam, and ~2,500 GPU-instanced tropical trees & palms.
+ * island settlements, volcanic crater steam, and dense GPU-instanced tropical trees & palms.
  */
 export function* createCoastProps(
   world: CoastWorld,
@@ -431,12 +536,23 @@ export function* createCoastProps(
     group.add(mesh);
     landmarks.push({ mesh, x: cx, z: cz });
     if (clearRadius > 0) exclusions.push({ x: cx, z: cz, r: clearRadius });
+    return mesh;
   };
 
   // Helper: sample terrain elevation relative to a landmark center (cx, cz)
   const groundH = (wx: number, wz: number) => Math.max(0, world.heightAt(wx, wz));
   const isDry = (wx: number, wz: number) =>
     world.heightAt(wx, wz) > 1.5 && world.levelAt(wx, wz) < 0.5;
+
+  for (const [index, farm] of COAST_FARMS.entries()) {
+    const mesh = commitLandmark(farm.x, farm.z, buildFarm(world, farm, index), 340);
+    if (mesh) {
+      mesh.name = `coastal-cattle-farm-${index + 1}`;
+      mesh.frustumCulled = true;
+    }
+    lamps.push({ x: farm.x + 46, y: groundH(farm.x + 46, farm.z + 194) + 3, z: farm.z + 204, color: [0.92, 0.66, 0.37] });
+    yield;
+  }
 
   // ---------------------------------------------------------------------------
   // 1. MAINLAND CONTAINER PORT & INDUSTRIAL HARBOR (z = 8200, in foreground bay)
@@ -951,26 +1067,34 @@ export function* createCoastProps(
 
   const isExcluded = (wx: number, wz: number) => {
     for (const ex of exclusions) {
-      if (Math.hypot(wx - ex.x, wz - ex.z) < ex.r) return true;
+      const dx = wx - ex.x, dz = wz - ex.z;
+      if (dx * dx + dz * dz < ex.r * ex.r) return true;
     }
     return false;
   };
 
   // Scatter dense tropical canopy & coastal palm groves along the mainland coast & foothills
   // Concentrating density along the visible coastal strip (-24km..0km) & around the volcano!
-  const MAINLAND_SAMPLES = 3400;
+  const MAINLAND_SAMPLES = 6700;
+  const groves = [
+    [-10250, 10950, 1100, 1400], [-12900, 13300, 1700, 1050], [-11950, 9800, 1250, 1500],
+    [-10800, 6820, 1050, 920], [-9580, 4500, 1220, 1000], [-11800, 3120, 1900, 1330],
+    [-12700, -16700, 1650, 1720], [-9360, -27100, 1050, 1650],
+  ];
   for (let i = 0; i < MAINLAND_SAMPLES; i++) {
     const r1 = rand(i * 193 + 17);
     const r2 = rand(i * 353 + 43);
     const r3 = rand(i * 607 + 89);
     // Focus 70% near the scenic coastal band & volcano foothills, 30% deeper inland
     const coastalBias = i < MAINLAND_SAMPLES * 0.72;
-    const wz = coastalBias
-      ? -28000 + r2 * 48000 // right through the main camera corridor
-      : (r2 - 0.5) * COAST.tile;
-    const wx = coastalBias
-      ? -22000 + r1 * 17500
-      : -46000 + r1 * 42000;
+    let wz = coastalBias ? -28000 + r2 * 48000 : (r2 - 0.5) * COAST.tile;
+    let wx = coastalBias ? -22000 + r1 * 17500 : -46000 + r1 * 42000;
+    if (i % 11 < 3) {
+      const [x, z, width, length] = groves[Math.floor(i * 0.78) % groves.length];
+      const angle = r1 * Math.PI * 2, distance = Math.sqrt(r2);
+      wx = x + Math.cos(angle) * width * distance;
+      wz = z + Math.sin(angle) * length * distance;
+    }
     const h = world.heightAt(wx, wz);
     if (h < 2.2 || h > 1350 || world.levelAt(wx, wz) > 0.5) continue;
     const slope = slopeAt(world, wx, wz);
@@ -986,7 +1110,7 @@ export function* createCoastProps(
         yaw: r3 * Math.PI * 2,
         color: palmPalette[i % palmPalette.length],
       });
-    } else if (canopyData.length < 1850) {
+    } else if (canopyData.length < 3700) {
       canopyData.push({
         x: wx,
         y: h,
@@ -1178,6 +1302,8 @@ export function* createCoastProps(
 
   return {
     group,
+    farmCount: COAST_FARMS.length,
+    trees: canopyData.length + palmData.length,
     update(origin, elapsed, nightLevel, wind) {
       // Position ~20 merged landmark clusters around the repeating tile with Earth curvature
       for (const node of landmarks) {

@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { StudioCopy } from "@/i18n/dictionary/studio";
+import { ClassicKeyboard } from "./ClassicKeyboard";
 import { CrtReflection } from "./CrtReflection";
 import { DESK_REGION } from "./desk-geometry";
 import type { CableId, NetHitShapes } from "./desk-network";
@@ -50,7 +51,7 @@ export function StudioDesk({
   powerOn: boolean;
   amber: boolean;
   reducedMotion: boolean;
-  labels: { lampOn: string; lampOff: string };
+  labels: StudioCopy["desk"];
   net: StudioCopy["net"];
   mascots: StudioCopy["mascots"];
   locale: "id" | "en";
@@ -217,6 +218,7 @@ export function StudioDesk({
         data-desk-renderer
         aria-hidden="true"
       />
+      <ClassicKeyboard copy={labels} settings={settings} locale={locale} />
       <div
         ref={handle}
         className={styles.mouseHandle}

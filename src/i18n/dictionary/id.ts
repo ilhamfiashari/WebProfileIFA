@@ -119,8 +119,9 @@ export const ID: Record<string, string> = {
   "Select option": "Pilih opsi",
   Breadcrumb: "Breadcrumb",
   "Welcome to my portfolio website.": "Selamat datang di situs portofolio saya.",
-  "Ilham Firman Ashari's portfolio website: research, teaching, projects, and writing in informatics.":
-    "Situs portofolio Ilham Firman Ashari: riset, pengajaran, proyek, dan tulisan di bidang informatika.",
+  "Cybersecurity & Computer Networks": "Keamanan Siber dan Jaringan Komputer",
+  "Ilham Firman Ashari, Informatics lecturer at ITERA. Explore cybersecurity, computer networks, Internet of Things (IoT), and interactive labs.":
+    "Ilham Firman Ashari, dosen Teknik Informatika ITERA. Jelajahi keamanan siber, jaringan komputer, Internet of Things (IoT), dan lab interaktif.",
   Interest: "Minat",
   "Research and teaching expertise in computer science and informatics.":
     "Keahlian riset dan pengajaran di bidang ilmu komputer dan informatika.",

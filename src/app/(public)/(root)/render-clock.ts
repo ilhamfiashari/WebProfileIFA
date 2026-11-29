@@ -1,9 +1,8 @@
 /**
  * One requestAnimationFrame loop per scene. Stages run in a fixed order with a
  * single real, clamped dt, so every layer of a scene presents the same instant.
- * Cadence is counted in vsyncs (never ms thresholds) and quality tiers adapt to
- * measured frame pacing. A later renderer can add a second scene as one more
- * stage of the same clock.
+ * Cadence is counted in vsyncs and quality tiers adapt to measured frame pacing.
+ * An inexpensive stage can opt into the intervening animation frames.
  */
 export type RenderTier = "low" | "medium" | "high";
 /**
@@ -21,7 +20,7 @@ export type FrameInfo = {
   /** True at most four times per second, and on every static redraw. */
   report: boolean;
 };
-type Stage = { order: number; run: (frame: FrameInfo) => void };
+type Stage = { order: number; run: (frame: FrameInfo) => void; everyVsync: boolean };
 type ClockOptions = {
   /** Vsyncs per rendered frame for each tier, e.g. { low: 2 } = exact 30 fps at 60 Hz. */
   cadence?: Partial<Record<RenderTier, number>>;
@@ -97,8 +96,8 @@ export class FrameClock {
   }
 
   /** Register a stage; lower `order` runs first. Returns the unsubscribe function. */
-  add(order: number, run: (frame: FrameInfo) => void) {
-    const stage = { order, run };
+  add(order: number, run: (frame: FrameInfo) => void, { everyVsync = false } = {}) {
+    const stage = { order, run, everyVsync };
     this.stages.push(stage);
     this.stages.sort((a, b) => a.order - b.order);
     return () => {
@@ -164,13 +163,16 @@ export class FrameClock {
     this.handle = this.staticHandle = 0;
   }
 
-  private runStages(dt: number, report: boolean) {
+  private runStages(dt: number, report: boolean, regularFrame = true, vsyncDt = dt) {
     const info = this.info;
-    info.dt = dt;
     info.elapsed = this.elapsed;
     info.tier = this.tier;
     info.report = report;
-    for (const stage of this.stages) stage.run(info);
+    for (const stage of this.stages) {
+      if (!regularFrame && !stage.everyVsync) continue;
+      info.dt = stage.everyVsync ? vsyncDt : dt;
+      stage.run(info);
+    }
   }
 
   private tick = (now: number) => {
@@ -179,16 +181,20 @@ export class FrameClock {
     const delta = this.previous ? now - this.previous : 0;
     this.previous = now;
     if (delta > 0) this.sample(delta);
-    this.pending += delta;
+    const vsyncDt = Math.min(delta / 1000, Math.max(0, .1 - this.pending));
+    this.pending += vsyncDt;
+    this.elapsed += vsyncDt;
     this.vsync++;
-    if (this.vsync % this.cadence[this.tier]) return;
-    const dt = Math.min(0.1, this.pending / 1000);
+    if (this.vsync % this.cadence[this.tier]) {
+      this.runStages(0, false, false, vsyncDt);
+      return;
+    }
+    const dt = this.pending;
     this.pending = 0;
-    this.elapsed += dt;
     const report = now - this.lastReport >= REPORT_MS;
     if (report) this.lastReport = now;
     const start = performance.now();
-    this.runStages(dt, report);
+    this.runStages(dt, report, true, vsyncDt);
     const cost = performance.now() - start;
     this.work = this.work ? this.work + (cost - this.work) * 0.05 : cost;
     if (this.adaptive && this.vsync % 30 === 0) this.adapt(now);

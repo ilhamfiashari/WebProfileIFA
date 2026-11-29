@@ -8,7 +8,7 @@ const solarSource = readFileSync(new URL('../src/lib/solar-phase.ts', import.met
 const solarCompiled = ts.transpileModule(solarSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const solarModule = `data:text/javascript;base64,${Buffer.from(solarCompiled).toString('base64')}`;
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText.replace('"@/lib/solar-phase"', JSON.stringify(solarModule));
-const { advanceFlightCloud, projectFlightCloud, createFlightClouds, cockpitPhase, createPilotState, advancePilot, leadFromPilot, dampFlight, dampAttitude, flightScenery, flightControlSurfaces, flightCloudFade, flightExhaust, flightOpticalSpeed, projectAerialWater, FLIGHT_VIEW_HORIZON, FLIGHT_CLOUD_DEPTH, FLIGHT_CLOUDS, FLIGHT_LIMITS, FLIGHT_DEFAULTS } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
+const { advanceFlightCloud, projectFlightCloud, createFlightClouds, cockpitPhase, createPilotState, advancePilot, leadFromPilot, dampFlight, dampAttitude, flightScenery, flightControlSurfaces, flightCloudFade, flightExhaust, flightOpticalSpeed, flightManeuverPose, MANEUVER_SECONDS, projectAerialWater, FLIGHT_VIEW_HORIZON, FLIGHT_CLOUD_DEPTH, FLIGHT_CLOUDS, FLIGHT_LIMITS, FLIGHT_DEFAULTS } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
 
 for (const x of [-750, -200, 0, 200, 750]) {
  const start = { x, y: 140, z: 1600, width: 500, opacity: .6 };
@@ -169,14 +169,14 @@ for(let altitude=1000;altitude<=50000;altitude+=100){
  assert(cloudHeight>=previousHeight&&cloudHeight-previousHeight<=.601,'Cloud deck moves continuously down as the aircraft climbs');
  previousHeight=cloudHeight;previousImmersion=cloudImmersion;
  if(altitude>=FLIGHT_CLOUDS.top)assert.equal(cloudImmersion,0,'Above the 30000 FT deck, no near-camera cloud wall covers the aircraft');
- if(altitude<=FLIGHT_CLOUDS.base){assert.equal(cloudCover,0);assert.equal(cloudImmersion,0);assert.equal(flightScenery({...defaults,altitude}).cloudPresence,0,'Below 10000 FT even distant/photo clouds disappear');}
+ if(altitude<=FLIGHT_CLOUDS.base){assert.equal(cloudCover,0);assert.equal(cloudImmersion,0);assert.equal(flightScenery({...defaults,altitude}).cloudPresence,0,'Below the cloud base even distant clouds disappear');}
 }
 assert.equal(flightScenery(defaults).cloudImmersion,0);
 assert(flightScenery({...defaults,altitude:27000}).cloudImmersion>.99,'Below the cloud top the aircraft flies through billows, not a vanished deck');
 assert(flightScenery({...defaults,altitude:29900}).cloudImmersion>0,'Entry starts immediately below 30000 FT');
 assert(flightScenery({...defaults,altitude:10100}).cloudImmersion>0,'Cloud exit eases above 10000 FT without popping');
-assert.equal(FLIGHT_CLOUDS.density,85);assert.equal(FLIGHT_CLOUDS.minDensity,20);assert.equal(FLIGHT_CLOUDS.maxDensity,100);
-assert.equal(flightScenery({...defaults,altitude:10000}).cloudImmersion,0,'The aircraft can clear the lower cloud base too');
+assert.equal(FLIGHT_CLOUDS.density,5);assert.equal(FLIGHT_CLOUDS.minDensity,0);assert.equal(FLIGHT_CLOUDS.maxDensity,100);
+assert.equal(flightScenery({...defaults,altitude:FLIGHT_CLOUDS.base}).cloudImmersion,0,'The aircraft can clear the lower cloud base too');
 for(const foreground of [true,false]){
  for(let z=100;z<FLIGHT_CLOUD_DEPTH.far;z++){
   const fade=flightCloudFade(z,foreground);
@@ -196,7 +196,7 @@ for(let speed=181;speed<=1043;speed++){
 assert.deepEqual(flightExhaust(-100),flightExhaust(180));
 assert.deepEqual(flightExhaust(9999),flightExhaust(1043));
 assert(flightExhaust(1043).length>flightExhaust(180).length*7,'Full-speed jet growth is clearly visible');
-console.log('PASS independent formation/radar, 30000/10000 FT cloud band, density defaults, smooth recycling and actual-speed jet growth');
+console.log('PASS independent formation/radar, 30000/6000 FT cloud band, density defaults, smooth recycling and actual-speed jet growth');
 
 for(const speed of [180,400,800,1043]){
  let s={...defaults,speed};
@@ -245,3 +245,26 @@ console.log('PASS metre-scaled aerial ocean distance, altitude continuity and re
 const banks=createFlightClouds(448);
 assert(new Set(banks.map(c=>c.heightScale)).size>30,'Cloud banks have varied billow heights rather than identical repeated profiles');
 assert(Math.max(...banks.map(c=>c.y))-Math.min(...banks.map(c=>c.y))>350,'Textured cloud banks occupy distinct height tiers');
+
+
+for (const kind of ['roll-left', 'roll-right', 'climb', 'dive']) {
+ const start = flightManeuverPose(kind, 0);
+ const middle = flightManeuverPose(kind, MANEUVER_SECONDS / 2);
+ const end = flightManeuverPose(kind, MANEUVER_SECONDS);
+ assert(Math.abs(start.x) < 1e-8 && Math.abs(start.y) < 1e-8);
+ assert(Math.abs(end.x) < 1e-8 && Math.abs(end.y) < 1e-8);
+ if (kind === 'roll-left' || kind === 'roll-right') {
+  const sign = kind === 'roll-left' ? -1 : 1;
+  assert.equal(middle.roll, 180 * sign);
+  assert.equal(end.roll, 360 * sign);
+ } else {
+  assert.equal(end.roll, 0);
+  assert.equal(Math.sign(middle.y), kind === 'climb' ? -1 : 1);
+  let pilot = {...defaults, altitude: 10000, speed: 480};
+  for (let frame = 1; frame <= MANEUVER_SECONDS * 60; frame++) {
+   pilot = advancePilot(pilot, {...flightManeuverPose(kind, frame / 60), targetSpeed: 480}, 1 / 60);
+  }
+  assert(kind === 'climb' ? pilot.altitude > 10000 : pilot.altitude < 10000);
+ }
+}
+console.log('PASS visual rolls, climbs and dives ease in and out');

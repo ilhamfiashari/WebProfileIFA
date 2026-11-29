@@ -1,6 +1,6 @@
 "use client";
 
-import { PanelsTopLeft, Pause, Play, Settings2, X } from "lucide-react";
+import { MapPin, MoonStar, PanelsTopLeft, Pause, Play, Settings2, Sun, X } from "lucide-react";
 import { useRef, useState } from "react";
 import type { SolarMode, SolarPhase } from "@/lib/solar-phase";
 import { weatherLabel, type WeatherScene } from "@/lib/local-weather";
@@ -11,13 +11,22 @@ import { type DeskSettings, resetDeskSettings } from "./desk-settings";
 import { StudioDeskFields, StudioMascotFields, StudioNetFields } from "./StudioDeskControls";
 import deskStyles from "./StudioDeskControls.module.css";
 
-export function StudioToolbar({ locale, phase, scene, preview, paused, onPause, onTheme, onSettings, inline = false }: { locale: "id" | "en"; phase: SolarPhase; scene: WeatherScene; preview: boolean; paused: boolean; onPause: () => void; onTheme?: () => void; onSettings: () => void; inline?: boolean }) {
+export function StudioToolbar({ locale, phase, scene, preview, paused, onPause, onTheme, onSettings, location }: { locale: "id" | "en"; phase: SolarPhase; scene: WeatherScene; preview: boolean; paused: boolean; onPause: () => void; onTheme?: () => void; onSettings: () => void; location?: string }) {
   const en = locale === "en";
-  return <div className={`${styles.sceneTools} ${inline ? styles.inlineTools : ""}`} data-ui data-studio-toolbar>
-    <span title={preview ? en ? "Scenery preview" : "Pratinjau pemandangan" : en ? "Live local time and weather" : "Waktu dan cuaca setempat"}>{preview && <small>{en ? "Preview" : "Pratinjau"}:</small>}{phaseLabels[phase][en ? 1 : 0]}<i />{weatherLabel(scene, locale)}</span>
-    {onTheme && <button type="button" onClick={onTheme}><PanelsTopLeft size={17} />{en ? "Change theme" : "Ganti tema"}</button>}
-    <button type="button" onClick={onPause} aria-label={paused ? en ? "Play animation" : "Putar animasi" : en ? "Pause animation" : "Jeda animasi"} aria-pressed={paused}>{paused ? <Play size={17} /> : <Pause size={17} />}</button>
-    <button type="button" onClick={onSettings} aria-haspopup="dialog"><Settings2 size={17} />{en ? "Studio settings" : "Atur studio"}</button>
+  const panorama = location !== undefined;
+  const skyLabel = `${phaseLabels[phase][en ? 1 : 0]} · ${weatherLabel(scene, locale)}`;
+  const tooltip = preview ? en ? "Scenery preview" : "Pratinjau pemandangan" : en ? "Live local time and weather" : "Waktu dan cuaca setempat";
+  return <div className={`${styles.sceneTools} ${panorama ? styles.panoramaTools : styles.inlineTools}`} data-ui data-studio-toolbar>
+    {panorama && <p className={styles.location}><MapPin size={17} aria-hidden="true" />{location}</p>}
+    <span className={styles.skyStatus} title={tooltip}>
+      {panorama && (phase === "night" ? <MoonStar size={17} aria-hidden="true" /> : <Sun size={17} aria-hidden="true" />)}
+      <span>{preview && <small>{en ? "Preview: " : "Pratinjau: "}</small>}{skyLabel}</span>
+    </span>
+    <div className={styles.toolActions}>
+      {onTheme && <button type="button" onClick={onTheme}><PanelsTopLeft size={17} aria-hidden="true" />{en ? "Change theme" : "Ganti tema"}</button>}
+      <button type="button" onClick={onPause} aria-label={paused ? en ? "Play animation" : "Putar animasi" : en ? "Pause animation" : "Jeda animasi"} aria-pressed={paused}>{paused ? <Play size={17} aria-hidden="true" /> : <Pause size={17} aria-hidden="true" />}</button>
+      <button type="button" onClick={onSettings} aria-haspopup="dialog"><Settings2 size={17} aria-hidden="true" />{en ? "Studio settings" : "Atur studio"}</button>
+    </div>
   </div>;
 }
 
@@ -43,7 +52,7 @@ export function ClassicStudioControls({ locale, atmosphere, paused, onPause, onT
   // Every studio object back to its default, including the live scenery and the CRT.
   const restore = () => { resetDeskSettings(); atmosphere.setMode("auto"); atmosphere.setWeatherMode("auto"); onPower(true); onTone("green"); setRestored(true); };
   return <>
-    <StudioToolbar locale={locale} phase={atmosphere.phase} scene={atmosphere.scene} preview={atmosphere.preview} paused={paused} onPause={onPause} onTheme={onTheme} onSettings={() => { setRestored(false); dialog.current?.showModal(); }} inline />
+    <StudioToolbar locale={locale} phase={atmosphere.phase} scene={atmosphere.scene} preview={atmosphere.preview} paused={paused} onPause={onPause} onTheme={onTheme} onSettings={() => { setRestored(false); dialog.current?.showModal(); }} />
     <dialog ref={dialog} className={styles.settings} data-classic-settings aria-labelledby="classic-studio-settings-title" onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
       <div className={styles.settingsHeader}><div><h2 id="classic-studio-settings-title">{en ? "Classic workspace" : "Studio klasik"}</h2><p>{en ? "Set the view and the objects on your desk." : "Atur pemandangan dan objek di meja Anda."}</p></div><button type="button" onClick={() => dialog.current?.close()} aria-label={en ? "Close settings" : "Tutup pengaturan"}><X size={20} /></button></div>
       <div className={styles.fields}>

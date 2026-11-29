@@ -24,6 +24,7 @@ type Props = {
   camera: "fps" | "tps";
   flightRef: RefObject<PilotState>;
   cameraRef: RefObject<FlightCameraRig>;
+  densityRef: RefObject<number>;
   clock: FrameClock;
   atmosphere: FlightAtmosphere;
 };
@@ -46,6 +47,9 @@ const LANES: [number, 1 | -1, Hull][] = [
   [-2000, -1, "cargo"], [100, 1, "cargo"], [2100, -1, "cargo"], [-900, 1, "tanker"], [1200, -1, "tanker"], [-3100, -1, "cruise"], [2900, 1, "cruise"],
   [-4400, 1, "barge"], [-1500, -1, "barge"], [-5900, -1, "ferry"], [-2700, 1, "ferry"], [-7300, -1, "speedboat"], [-5000, 1, "speedboat"], [-500, -1, "speedboat"],
   [-8100, 1, "fishing"], [-8700, -1, "fishing"], [-6600, 1, "fishing"], [-5500, -1, "yacht"],
+  [-7450, 1, "fishing"], [-6100, 1, "yacht"], [-4800, -1, "ferry"], [-3900, 1, "fishing"],
+  [-3400, -1, "speedboat"], [-1700, 1, "ferry"], [-350, 1, "barge"], [740, -1, "cargo"],
+  [1800, 1, "tanker"], [3300, -1, "cargo"], [4100, 1, "yacht"], [5200, -1, "cruise"],
 ];
 // Spread along the whole tile, so some vessel is always in sight.
 const VOYAGES = LANES.map(([x, direction, hull], index) => ({ x, direction, hull, z: ((index * 7) % LANES.length) / LANES.length * COAST.tile - COAST.tile / 2 + (index % 3) * 900 }));
@@ -113,7 +117,7 @@ export default function TropicalCoast(props: Props) {
   const mountRef = useRef<HTMLDivElement>(null);
   const settings = useRef(props);
   const [fallback, setFallback] = useState(false);
-  const { flightRef, cameraRef, clock, atmosphere } = props;
+  const { flightRef, cameraRef, clock, atmosphere, densityRef } = props;
   useEffect(() => { settings.current = props; clock.invalidate(); }, [props, clock]);
   // The altitude band is published for the fallback pictures and for tests, WebGL or not.
   useEffect(() => clock.add(FLIGHT_STAGE.ocean + 1, ({ report }) => {
@@ -252,6 +256,8 @@ export default function TropicalCoast(props: Props) {
         e[0] *= zoom; e[5] *= zoom; e[8] = 1 - (2 * cx) / width; e[9] = (2 * cy) / height - 1;
         camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
         uniforms.atmoEyeHeight.value = eye; uniforms.atmoSky.value.w = pilot.elapsed;
+        uniforms.atmoCloud.value.x = look.cover * densityRef.current;
+        uniforms.atmoCloud.value.z = Math.max(0, 1 - look.cover * 1.6) * (0.18 + densityRef.current * 0.37);
         uniforms.atmoFlash.value.w = state.flash * 0.2;
         coast.coastOrigin.value.copy(origin);
         coast.coastParams.value.z = pilot.elapsed;
@@ -284,7 +290,8 @@ export default function TropicalCoast(props: Props) {
         if (report) {
           Object.assign(mount.dataset, {
             phase: settings.current.phase, weather: settings.current.scene, altitude: pilot.altitude.toFixed(0), eye: eye.toFixed(0),
-            originX: origin.x.toFixed(0), originZ: origin.y.toFixed(0), heading: (yaw * 57.2958).toFixed(1), ships: String(afloat),
+            originX: origin.x.toFixed(0), originZ: origin.y.toFixed(0), heading: (yaw * 57.2958).toFixed(1), ships: String(afloat), shipRoutes: String(VOYAGES.length),
+            farms: String(coastProps.farmCount), trees: String(coastProps.trees),
             sunElevation: (state.elevation * 57.2958).toFixed(1), night: state.night.toFixed(2), drawCalls: String(renderer.info.render.calls), triangles: String(renderer.info.render.triangles),
           });
         }
@@ -326,7 +333,7 @@ export default function TropicalCoast(props: Props) {
     };
     const cancel = runIdleSteps(build());
     return () => { cancel(); teardown(); };
-  }, [flightRef, cameraRef, clock, atmosphere]);
+  }, [flightRef, cameraRef, clock, atmosphere, densityRef]);
 
   return <div ref={mountRef} className={styles.coastWorld} aria-hidden="true" data-coast-world>
     {/* Without WebGL the three reference views stand in, one per altitude band. */}

@@ -13,7 +13,7 @@ import { WeatherPrecipitation } from "@/components/weather/WeatherPrecipitation"
 import { aboutCopy } from "@/i18n/dictionary/about";
 import { CanopyRain } from "./CanopyRain";
 import { CockpitAtmosphere } from "./CockpitAtmosphere";
-import { cockpitPhase, FLIGHT_CLOUDS, FLIGHT_LIMITS, type CockpitMode } from "./cockpit-flight";
+import { cockpitPhase, FLIGHT_CLOUDS, FLIGHT_LIMITS, type CockpitMode, type FlightManeuver } from "./cockpit-flight";
 import { usePilotFlight } from "./use-pilot-flight";
 import { useFlightAtmosphere } from "./use-flight-atmosphere";
 import { FlightHud, FlightValue } from "./FlightHud";
@@ -23,7 +23,7 @@ const F35ChaseView = lazy(() => import("./F35ChaseView"));
 const CyberpunkCity = lazy(() => import("./CyberpunkCity"));
 const TropicalCoast = lazy(() => import("./TropicalCoast"));
 // The coast opens at an altitude where shoreline, islands and the volcano are all in view.
-const OCEAN_FLIGHT = { speed: 480, altitude: 9000 };
+const OCEAN_FLIGHT = { speed: 480, altitude: 10000 };
 const CITY_FLIGHT = { speed: 400, altitude: 1500 };
 const CITY_ALTITUDE_LIMITS = { min: FLIGHT_LIMITS.minAltitude, max: 3000 };
 type Preview = "live" | "clear" | "overcast" | "drizzle" | "rain" | "storm" | "fog" | "snow";
@@ -166,7 +166,6 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
   const [holdAltitude, setHoldAltitude] = useState(false);
   const [cloudDensity, setCloudDensity] = useState<number>(FLIGHT_CLOUDS.density);
   const densityRef = useRef<number>(FLIGHT_CLOUDS.density / 100);
-  useEffect(() => { densityRef.current = cloudDensity / 100; }, [cloudDensity]);
   const phase = cockpitPhase(
     mode,
     local.hour,
@@ -236,6 +235,8 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
     cameraRef,
     clock,
     resetFlight,
+    startManeuver,
+    maneuver,
     onPointerMove,
     resetInput,
     onKeyDown,
@@ -252,6 +253,10 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
     // Both environments are 3D worlds whose own camera banks and pitches.
     "city",
   );
+  useEffect(() => {
+    densityRef.current = cloudDensity / 100;
+    clock.invalidate();
+  }, [cloudDensity, clock]);
   const hourFormat = useMemo(() => new Intl.DateTimeFormat("en-GB", {
     timeZone: local.timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
   }), [local.timeZone]);
@@ -341,7 +346,7 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
             {environment === "ocean" && (
               <Suspense fallback={<div className={styles.cityFallback} />}>
                 <TropicalCoast running={running} phase={phase} scene={scene} camera={view}
-                  flightRef={flightRef} cameraRef={cameraRef} clock={clock} atmosphere={atmosphere} />
+                  flightRef={flightRef} cameraRef={cameraRef} clock={clock} atmosphere={atmosphere} densityRef={densityRef} />
               </Suspense>
             )}
             <div ref={overlayRef} className={styles.worldOverlay}>
@@ -453,6 +458,19 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
       </button>
       <div id="about-flight-navigation" className={styles.bottomNavigation} hidden={!navigationVisible}>
       <div className={styles.flightControls} data-ui aria-label={c.pilotControls}>
+        <select className={styles.maneuver} aria-label={locale === "id" ? "Manuver pesawat" : "Aircraft maneuver"}
+          value={maneuver ?? ""} disabled={!running || maneuver !== null}
+          onChange={event => {
+            if (!event.target.value) return;
+            setView("tps");
+            startManeuver(event.target.value as FlightManeuver);
+          }}>
+          <option value="">{locale === "id" ? "Pilih manuver" : "Choose maneuver"}</option>
+          <option value="roll-left">{locale === "id" ? "Guling kiri" : "Left roll"}</option>
+          <option value="roll-right">{locale === "id" ? "Guling kanan" : "Right roll"}</option>
+          <option value="climb">{locale === "id" ? "Menanjak" : "Climb"}</option>
+          <option value="dive">{locale === "id" ? "Menukik" : "Dive"}</option>
+        </select>
         {environment === "ocean" && <div className={styles.cloudControl}>
           <label htmlFor="about-cloud-density">{c.cloudDensity}</label>
           <input id="about-cloud-density" type="range" min={FLIGHT_CLOUDS.minDensity}

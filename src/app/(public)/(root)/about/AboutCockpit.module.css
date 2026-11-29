@@ -63,7 +63,7 @@
 .cockpit[data-world="3d"] :is(.fog, .lightning, .stars) { display: none; }
 .cockpit[data-world="3d"][data-view="tps"] .rainGlass { opacity: .2; }
 /* Distant wingman is independent of mouse commands. */
-.leadAircraft { position: absolute; left: 72%; top: 32%; width: clamp(44px, 7cqw, 98px); aspect-ratio: 3 / 2; transform: translate(-50%, -50%); pointer-events: none; }
+.leadAircraft { position: absolute; left: calc(var(--flight-vanish-x) * 100% + 1.8%); top: 32%; width: clamp(44px, 7cqw, 98px); aspect-ratio: 3 / 2; transform: translate(-50%, -50%); pointer-events: none; }
 .airframe { position: absolute; inset: 0; }
 .jetExhaust { position: absolute; inset: 0; transform-origin: 49.9% 68%; }
 .fighterImage { position: absolute; inset: 0; background: url('/images/about/formation-fighter.webp') center / contain no-repeat; filter: brightness(.86) contrast(1.08); transition: filter 1s; }
@@ -124,6 +124,20 @@
 .cloudControl output { flex: none; min-width: 34px; text-align: right; color: #d3ffdc; font-variant-numeric: tabular-nums; }
 .controlReadout { display: flex; align-items: baseline; gap: 5px; min-height: 18px; }.controlReadout > output { color: #d3ffdc; font-size: 12px; font-variant-numeric: tabular-nums; }.controlReadout > span { font-size: 7px; }.controlReadout > small { margin-left: auto; font-size: 6px; color: #91b5a8; }
 .leverRow { display: flex; align-items: center; gap: 4px; height: 20px; }
+.maneuver {
+  grid-column: 1 / -1;
+  min-width: 0;
+  min-height: 24px;
+  width: 100%;
+  padding: 2px 6px;
+  border: 1px solid #53615f;
+  border-radius: 2px;
+  background: #0c1b19;
+  color: #d4ffe7;
+  font: inherit;
+  cursor: pointer;
+}
+.maneuver:disabled { opacity: 0.65; cursor: default; }
 .flightControls button { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border: 1px solid #566861; border-radius: 2px; color: #cff8e0; background: linear-gradient(#3c4a4c, #1a2527); cursor: pointer; transition: border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .1s ease; }.flightControls button:hover { border-color: #8db3a0; color: #effff6; box-shadow: 0 0 6px #7fffc61f; }.flightControls button:active { transform: translateY(1px); box-shadow: inset 0 1px 3px #000c; }
 .controlReadout .altHold { width: auto; height: 17px; padding: 1px 4px; margin-left: auto; font-size: 6px; white-space: nowrap; color: #8ea79a; }.controlReadout .altHold[aria-pressed="true"] { color: #bfffcc; border-color: #87b293; box-shadow: inset 0 0 5px #75fca433; }
 .flightControls input[type="range"] { appearance: none; -webkit-appearance: none; min-width: 0; width: 100%; height: 16px; margin: 0; background: transparent; cursor: ew-resize; }
@@ -131,7 +145,7 @@
 .flightControls input[type="range"]::-moz-range-track { height: 4px; background: #070d10; border: 1px solid #596967; border-radius: 2px; }
 .flightControls input[type="range"]::-webkit-slider-thumb { appearance: none; width: 12px; height: 17px; margin-top: -7px; background: linear-gradient(90deg, #6b7c7b, #d2dcd6 45%, #465b56); border: 1px solid #263d34; border-radius: 2px; box-shadow: 0 1px 2px #0008; transition: box-shadow .16s ease, transform .12s ease; }.flightControls input[type="range"]:hover::-webkit-slider-thumb { box-shadow: 0 1px 2px #0008, 0 0 6px #9dffc84d; }.flightControls input[type="range"]:active::-webkit-slider-thumb { transform: scaleY(.92); }
 .flightControls input[type="range"]::-moz-range-thumb { width: 12px; height: 17px; background: #aebfb6; border: 1px solid #263d34; border-radius: 2px; }
-.flightControls :is(input, button):focus-visible { outline: 2px solid #c5ffd3; outline-offset: 3px; }
+.flightControls :is(input, button, select):focus-visible { outline: 2px solid #c5ffd3; outline-offset: 3px; }
 .controls { transition: opacity .3s ease-out .04s, transform .3s ease-out .04s; position: absolute; z-index: 5; right: 2.6%; bottom: 6px; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; max-width: 65%; padding: 4px 14px; background: linear-gradient(#1d2326, #0a0e10); border: 2px solid #373b3b; border-radius: 3px; box-shadow: 0 2px 4px #0008, inset 0 1px #7775; color: #afc4be; }
 .switches { display: flex; gap: 4px; flex: none; }.phaseIcon { display: grid; place-items: center; width: 17px; }
 .controls button { display: flex; gap: 2px; width: 35px; min-height: 30px; align-items: center; justify-content: center; border: 1px solid #4b5355; border-radius: 2px; color: #b8c7c2; background: linear-gradient(#303a3d, #151c20); box-shadow: 0 2px 0 #020608, inset 0 1px #657174; font: 8px ui-monospace, monospace; cursor: pointer; transition: transform 120ms ease, color 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }
@@ -177,6 +191,7 @@
   .cockpit[data-view="tps"] .hud { left: 28%; width: 46%; top: 15%; height: 46%; }
   .flightControls { position: relative; inset: auto; width: 100%; padding: 8px 12px; border-width: 1px 0; border-radius: 0; background: #172126; gap: 12px; }.flightControl { padding: 3px 5px; }.flightControl legend { font-size: 9px; }.controlReadout { min-height: 23px; }.controlReadout > output { font-size: 15px; }.controlReadout > span { font-size: 8px; }.controlReadout > small { font-size: 7px; }.leverRow { height: 29px; }.flightControls button { width: 28px; height: 28px; }.controlReadout .altHold { height: 22px; font-size: 7px; }
   .cloudControl { min-height: 36px; }.cloudControl label, .cloudControl output { font-size: 11px; }
+  .maneuver { min-height: 36px; font-size: 10px; }
   .controls { position: relative; inset: auto; margin: 0; max-width: none; justify-content: center; padding: 8px 10px; gap: 6px; border-width: 2px 0; }
   .controls button { width: 36px; min-height: 42px; font-size: 9px; }.controls .pause { width: 32px; }.controls select { min-height: 42px; width: 115px; font-size: 11px; }
   .caption { position: relative; inset: auto; max-width: none; padding: 5px 10px; font-size: 10px; text-align: left; }

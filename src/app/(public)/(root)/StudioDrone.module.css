@@ -1,0 +1,193 @@
+.layer {
+  position: absolute;
+  z-index: 10;
+  inset: 0;
+  container-type: size;
+  pointer-events: none;
+}
+
+.aircraft {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: clamp(90px, 16cqw, 205px);
+  aspect-ratio: 1.72;
+  transform-origin: center;
+}
+
+.layer[data-variant="classic"] .aircraft {
+  transform: translate(31.8cqw, 18cqh) translate(-50%, -50%);
+}
+
+.layer[data-variant="panorama"] .aircraft {
+  transform: translate(63.8cqw, 25cqh) translate(-50%, -50%);
+}
+
+.model,
+.sprite {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(1px 3px 3px #04101b58); /* taste-skill-ignore: a shadow cast by a flying prop. */
+}
+
+.model {
+  visibility: hidden;
+}
+
+.aircraft[data-model-ready="true"] .model {
+  visibility: visible;
+}
+
+.aircraft[data-model-ready="true"] .sprite {
+  display: none;
+}
+
+.sprite {
+  background: url("/images/home/studio-drone.webp") center / contain no-repeat;
+  transform: rotate(var(--fallback-roll, 0rad));
+}
+
+.layer[data-phase="night"] .sprite {
+  filter: brightness(.8) saturate(1.12) drop-shadow(1px 3px 3px #04101b66); /* taste-skill-ignore: a shadow cast by a flying prop. */
+}
+
+.fallbackLens,
+.fallbackLights {
+  position: absolute;
+  display: block;
+}
+
+.fallbackLens {
+  left: 42.65%;
+  top: 69.05%;
+  width: 6.5%;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid #286273; /* taste-skill-ignore: camera lens rim. */
+  border-radius: 50%;
+  background: #080f1d;
+}
+
+.fallbackLens::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+  background: radial-gradient(circle at 37% 35%, #78bfe0, #143150 37%, #080f1d 75%); /* taste-skill-ignore: lens reflection. */
+  transform: translate(var(--lens-x, 0%), var(--lens-y, 0%));
+}
+
+.layer[data-lights="true"] .fallbackLens {
+  border-color: #69e9f5;
+}
+
+.layer[data-lights="true"] .fallbackLights {
+  inset: 0;
+  background:
+    radial-gradient(ellipse 4% 6% at 20% 55%, #67f5ffbb, transparent), /* taste-skill-ignore: light from a motor LED. */
+    radial-gradient(ellipse 4% 6% at 75% 60%, #67f5ffbb, transparent); /* taste-skill-ignore: light from a motor LED. */
+}
+
+.body {
+  position: absolute;
+  inset: 22% 26% 18%;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.body[aria-expanded="true"] {
+  cursor: pointer;
+}
+
+.body:focus-visible,
+.controls button:focus-visible {
+  outline: 2px solid #a3f2ff;
+  outline-offset: 2px;
+}
+
+.controls {
+  position: absolute;
+  top: clamp(5px, 1.2cqw, 16px);
+  right: clamp(5px, 1.2cqw, 16px);
+  max-width: min(220px, 54%);
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: #142330;
+  color: #eff8fc;
+  pointer-events: auto;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+}
+
+.controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 3px;
+  background: #203441;
+  color: inherit;
+  white-space: nowrap;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.controls button[aria-pressed="true"] {
+  background: #ace8f2;
+  color: #173645;
+}
+
+.controls button:hover {
+  filter: brightness(1.18);
+}
+
+.controls .close {
+  margin-inline-start: auto;
+  background: transparent;
+}
+
+.controls p {
+  margin: 5px 2px 1px;
+  color: #dbe8ee;
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+@media (min-width: 601px) {
+  .layer[data-variant="classic"] .controls {
+    right: auto;
+    left: clamp(5px, 1.2cqw, 16px);
+    max-width: min(210px, 29%);
+  }
+}
+
+@media (max-width: 600px) {
+  .controls {
+    top: calc(100% + var(--drone-controls-offset, 6px));
+    right: 0;
+    max-width: min(260px, calc(100% - 14px));
+  }
+
+  .controls button {
+    min-width: 34px;
+    min-height: 34px;
+  }
+}

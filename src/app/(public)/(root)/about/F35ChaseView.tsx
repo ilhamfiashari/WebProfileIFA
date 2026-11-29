@@ -14,6 +14,7 @@ import { FLIGHT_STAGE } from "./use-pilot-flight";
 import { FLIGHT_MOON } from "./flight-cloud-motion";
 import { createAtmosphereUniforms, createSkyMaterial, syncAtmosphereUniforms } from "./atmosphere-shaders";
 import { FLASH_LIGHT } from "./flight-atmosphere";
+import { bindFlightAirframe } from "./flight-airframe";
 import type { FlightAtmosphere } from "./use-flight-atmosphere";
 
 /**
@@ -115,6 +116,8 @@ export default function F35ChaseView({
     const rim = new THREE.DirectionalLight(0x9fcfff, 0.7);
     rim.position.set(3, 2, 8);
     scene.add(rim);
+    const panelAngles = { value: new THREE.Vector4() };
+    const rudderAngle = { value: 0 };
     const plane = new THREE.Group();
     plane.rotation.order = "YXZ";
     scene.add(plane);
@@ -220,7 +223,7 @@ export default function F35ChaseView({
     // when dry; with the burner, a hot core with faint shock diamonds.
     const plumeUniforms = {
       time: { value: 0 }, plumeLength: { value: 1 }, heat: { value: 0.3 },
-      burner: { value: 0 }, strength: { value: 1 },
+      burner: { value: 0 }, strength: { value: 1 }, slip: { value: new THREE.Vector2() },
     };
     const plumeGeometry = new THREE.CylinderGeometry(1, 1, 1, 24, 16, true);
     plumeGeometry.translate(0, 0.5, 0);
@@ -230,25 +233,43 @@ export default function F35ChaseView({
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
-      ...GLOW,
-      vertexShader: `uniform float plumeLength,burner;varying float along;varying vec3 viewNormal,viewPosition;varying float angle;
-        void main(){along=position.z;angle=atan(position.y,position.x);
-          float radius=mix(.32,.2+burner*.1,pow(along,.8))*(1.+burner*.25*sin(along*3.1416));
-          vec3 p=vec3(position.xy*radius,position.z*plumeLength);
-          vec4 view=modelViewMatrix*vec4(p,1.);viewPosition=view.xyz;
-          viewNormal=normalize(normalMatrix*vec3(position.xy,0.));gl_Position=projectionMatrix*view;}`,
-      fragmentShader: `uniform float time,heat,burner,strength;varying float along;varying vec3 viewNormal,viewPosition;varying float angle;
+      vertexShader: `
+        uniform float plumeLength,burner,time;
+        uniform vec2 slip;
+        varying float along,angle;
+        varying vec3 viewNormal,viewPosition;
+        void main(){
+          along=position.z;
+          angle=atan(position.y,position.x);
+          float mixing=along*along;
+          vec2 eddy=vec2(sin(along*15.0-time*4.6),sin(along*19.0-time*5.3));
+          float radius=(0.32+0.28*mixing)*(1.0+0.07*mixing*sin(angle*3.0+along*28.0-time*7.2));
+          vec3 p=vec3(position.xy*radius+mixing*(slip+eddy*(0.04+0.05*burner)),along*plumeLength);
+          vec4 view=modelViewMatrix*vec4(p,1.0);
+          viewPosition=view.xyz;
+          viewNormal=normalize(normalMatrix*vec3(position.xy,0.0));
+          gl_Position=projectionMatrix*view;
+        }`,
+      fragmentShader: `
+        uniform float time,heat,burner,strength,plumeLength;
+        varying float along,angle;
+        varying vec3 viewNormal,viewPosition;
         ${NOISE}
-        void main(){float facing=abs(dot(normalize(viewNormal),normalize(-viewPosition)));
-          float body=pow(facing,1.8);
-          float fade=smoothstep(0.,.06,along)*pow(1.-along,1.3+(1.-burner)*.8);
-          float flicker=.82+.18*noise(vec2(along*7.-time*16.,angle*2.));
-          float diamonds=burner*pow(.5+.5*cos(along*40.-1.2),8.)*(1.-along)*.55;
-          vec3 hot=vec3(1.,.9,.72),flame=vec3(1.,.52,.2),cool=vec3(.42,.58,1.);
-          vec3 color=mix(hot,flame,smoothstep(.0,.5,along)*burner+(1.-burner)*.35);
-          color=mix(color,cool,smoothstep(.35,1.,along)*(1.-burner*.6));
-          float glow=(.07+.28*heat+.5*burner)*body*fade*flicker+diamonds*body;
-          gl_FragColor=vec4(color*glow*strength,0.);}`,
+        void main(){
+          float facing=abs(dot(normalize(viewNormal),normalize(-viewPosition)));
+          float body=pow(facing,2.6);
+          float fade=smoothstep(0.0,0.03,along)*pow(1.0-along,1.9+(1.0-burner)*1.4);
+          float flow=along*plumeLength;
+          float swirl=noise(vec2(flow*3.2-time*9.4,cos(angle)*2.5))+noise(vec2(flow*6.6-time*17.8,sin(angle)*3.1))*0.43;
+          float flicker=mix(0.62,1.04,smoothstep(0.21,1.0,swirl));
+          float cells=pow(0.5+0.5*cos(flow*7.3-angle*0.04+swirl*0.74),7.0);
+          float hotCore=burner*cells*pow(1.0-along,2.6)*body;
+          vec3 cool=vec3(0.37,0.49,0.80),warm=vec3(1.0,0.58,0.30),white=vec3(1.0,0.88,0.70);
+          vec3 gas=mix(cool,warm,burner*(1.0-smoothstep(0.18,0.82,along)));
+          vec3 color=mix(gas,white,clamp(hotCore*1.1,0.0,0.83));
+          float alpha=clamp((0.022+0.11*heat+0.58*burner)*body*fade*flicker+hotCore*0.32,0.0,0.66);
+          gl_FragColor=vec4(color,alpha*strength);
+        }`,
     });
     const plumeMesh = add(plumeGeometry, plumeMaterial);
     plumeMesh.position.set(0, 0, NOZZLE_Z - 0.02);
@@ -289,28 +310,42 @@ export default function F35ChaseView({
     const glow = new THREE.PointLight(0xffa45c, 4, 5);
     glow.position.set(0, 0, NOZZLE_Z + 0.2);
     plane.add(glow);
-    const vaporMaterial = new THREE.LineBasicMaterial({
-      color: 0xffffff,
+    const vaporUniforms = { time: { value: 0 }, opacity: { value: 0 }, trailLength: { value: 1 } };
+    const vaporMaterial = new THREE.ShaderMaterial({
+      uniforms: vaporUniforms,
+      side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.06,
       depthWrite: false,
+      vertexShader: `
+        uniform float time,trailLength;
+        varying float trail;
+        void main(){
+          trail=uv.x;
+          vec3 p=position;
+          p.z=(p.z-${TIP.z})*trailLength+${TIP.z};
+          p.x+=sin(trail*13.0-time*2.8)*trail*trail*0.07;
+          p.y+=sin(trail*19.0-time*3.5)*trail*trail*0.08;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);
+        }`,
+      fragmentShader: `
+        uniform float time,opacity;
+        varying float trail;
+        ${NOISE}
+        void main(){
+          float breakup=noise(vec2(trail*25.0-time*4.0,1.0));
+          float alpha=opacity*smoothstep(0.0,0.12,trail)*pow(1.0-trail,1.6)*mix(0.35,1.0,breakup);
+          gl_FragColor=vec4(0.84,0.90,0.95,alpha);
+        }`,
     });
-    const vaporLines = [-1, 1].map((side) => {
+    for (const side of [-1, 1]) {
       const curve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(side * TIP.x, TIP.y, TIP.z),
-        new THREE.Vector3(side * (TIP.x + 0.1), TIP.y - 0.02, TIP.z + 1.1),
-        new THREE.Vector3(side * (TIP.x + 0.2), TIP.y - 0.13, TIP.z + 3.3),
-        new THREE.Vector3(side * (TIP.x + 0.3), TIP.y - 0.33, TIP.z + 5.3),
+        new THREE.Vector3(side * (TIP.x + 0.08), TIP.y - 0.04, TIP.z + 1.4),
+        new THREE.Vector3(side * (TIP.x + 0.21), TIP.y - 0.18, TIP.z + 3.6),
+        new THREE.Vector3(side * (TIP.x + 0.32), TIP.y - 0.38, TIP.z + 6.4),
       ]);
-      const line = new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints(curve.getPoints(20)),
-        vaporMaterial,
-      );
-      plane.add(line);
-      return line;
-    });
-    // Airflow: short streaks that rush past the wings and fuselage from nose to
-    // tail, longer and faster with airspeed. Positions are recomputed every frame.
+      add(new THREE.TubeGeometry(curve, 24, 0.034, 5, false), vaporMaterial);
+    }
     const STREAKS = 7;
     const hashOf = (i: number, n: number) => {
       const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453;
@@ -440,11 +475,12 @@ export default function F35ChaseView({
         state.pitchRate,
         state.verticalSpeed,
       );
-      // The model's control surfaces are not separate meshes; the damped
-      // deflections are still computed and exposed as diagnostics.
       for (const key of Object.keys(targets) as (keyof typeof targets)[]) {
         chase.surfaces[key] = dampFlight(chase.surfaces[key], targets[key], dt * 3);
       }
+      const { leftFlaperon, rightFlaperon, leftStabilator, rightStabilator, rudder } = chase.surfaces;
+      panelAngles.value.set(leftFlaperon * DEG, rightFlaperon * DEG, leftStabilator * DEG, rightStabilator * DEG);
+      rudderAngle.value = rudder * DEG;
       for (const { sprite, pattern } of lights) {
         sprite.material.opacity = pattern(state.elapsed) * lightLevel;
       }
@@ -471,12 +507,12 @@ export default function F35ChaseView({
       const burner = smooth(clamp01((engine - 0.72) / 0.24));
       chase.turbulence = dampFlight(chase.turbulence, weather.look.turbulence, dt * 0.3);
 
-      // Airframe vibration: a faint high-frequency buzz with airspeed, plus slow
-      // gusts with the weather. Deterministic and centred: it never drifts.
+      // Slow airframe drift reads at both render cadences; faster vibration
+      // stays in the exhaust instead of jittering the silhouette.
       const t = state.elapsed, turbulence = chase.turbulence;
-      const buzz = 0.002 + 0.005 * power * power + 0.004 * turbulence;
-      const shakeX = buzz * (Math.sin(t * 33.3) * 0.6 + Math.sin(t * 49.6 + 1.3) * 0.4);
-      const shakeY = buzz * (Math.sin(t * 42.1 + 0.4) * 0.6 + Math.sin(t * 54 + 2.1) * 0.4);
+      const drift = (0.014 + 0.036 * turbulence) * (0.7 + power * 0.3);
+      const shakeX = drift * (Math.sin(t * 1.15) * 0.72 + Math.sin(t * 2.3 + 1.3) * 0.28);
+      const shakeY = drift * (Math.sin(t * 1.55 + 0.4) * 0.7 + Math.sin(t * 2.8 + 2.1) * 0.3);
       const gustRoll = turbulence * 0.9 * (Math.sin(t * 1.9) * 0.6 + Math.sin(t * 3.7 + 1.1) * 0.3 + Math.sin(t * 0.73 + 2) * 0.4);
       const gustPitch = turbulence * 0.35 * (Math.sin(t * 2.3 + 0.7) * 0.6 + Math.sin(t * 4.1 + 2.4) * 0.4);
       const heave = turbulence * 0.07 * (Math.sin(t * 1.6 + 0.3) * 0.7 + Math.sin(t * 3.3 + 1.7) * 0.3);
@@ -487,7 +523,7 @@ export default function F35ChaseView({
         chase.swayY.value * blend + shakeY + heave,
         -chase.surge.value * blend,
       );
-      plane.rotation.set((state.pitch + gustPitch) * DEG, -yaw * DEG, -(state.bank + gustRoll) * DEG);
+      plane.rotation.set((state.pitch + gustPitch) * DEG, -yaw * DEG, -(state.bank + gustRoll + (state.maneuverRoll ?? 0)) * DEG);
       plane.updateMatrixWorld();
 
       // Camera. Chase: behind and above the aim point, rolled and pitched by the
@@ -527,25 +563,31 @@ export default function F35ChaseView({
 
       const visible = fade(blend);
 
-      const plumeLength = exhaust.length * (0.6 + 0.6 * engine) * (1 + 0.5 * burner) * (0.98 + Math.sin(t * 4.2) * 0.02);
+      const plumeLength = (0.7 + exhaust.length * (0.5 + 0.62 * engine) + 1.65 * burner) * (0.98 + Math.sin(t * 4.2) * 0.02);
       plumeUniforms.time.value = t;
       plumeUniforms.plumeLength.value = plumeLength;
       plumeUniforms.heat.value = engine;
       plumeUniforms.burner.value = burner;
-      plumeUniforms.strength.value = night ? 1 : 0.85;
+      plumeUniforms.strength.value = night ? 1 : 0.82;
+      plumeUniforms.slip.value.set(
+        THREE.MathUtils.clamp(yaw * 0.035 + state.bankRate * 0.009, -0.68, 0.68),
+        THREE.MathUtils.clamp(state.pitchRate * 0.018, -0.45, 0.45),
+      );
       plumeMesh.scale.set(exhaust.width, exhaust.width, 1);
-      haloMaterial.opacity = (0.08 + 0.16 * engine + 0.2 * burner) * (night ? 0.75 : 0.5);
+      haloMaterial.opacity = (0.018 + 0.065 * engine + 0.27 * burner) * (night ? 0.95 : 0.52);
       halo.scale.setScalar(0.9 + 0.5 * engine + 0.7 * burner);
       shimmerUniforms.time.value = t;
       shimmerUniforms.strength.value = (0.015 + 0.035 * engine + 0.03 * burner) * (night ? 0.6 : 1);
       shimmer.scale.set(1.6 + 0.8 * engine, 1.3 + 1.2 * engine + burner, 1);
       shimmer.position.z = NOZZLE_Z + 0.9 + 0.5 * engine;
       glow.intensity = exhaust.glow * (0.5 + 0.7 * engine) + 3 * burner;
-      coreMaterial.opacity = 0.75 + 0.25 * engine;
+      coreMaterial.opacity = 0.19 + 0.22 * engine + 0.56 * burner;
       core.scale.setScalar(exhaust.coreScale * (0.85 + 0.3 * engine) * (0.98 + Math.sin(t * 5.3) * 0.02));
-      vaporMaterial.opacity =
-        0.06 + (Math.abs(state.bank) / 28) * 0.28 + (Math.abs(state.pitch) / 11) * 0.22;
-      for (const line of vaporLines) line.scale.z = 0.75 + power * 0.25;
+      const load = Math.max(Math.abs(state.bank) / 32, Math.abs(state.pitchRate) / 24, (state.g - 1) * 1.5);
+      const humidity = 0.38 + 0.44 * weather.look.cover + 0.24 * weather.look.rain;
+      vaporUniforms.time.value = t;
+      vaporUniforms.opacity.value = smooth(clamp01(load)) * humidity * (0.66 + power * 0.34);
+      vaporUniforms.trailLength.value = 0.72 + 0.28 * power;
       const streakLength = 0.35 + power * 0.65;
       const streakSpeed = 3 + power * 5;
       for (let i = 0; i < STREAKS; i++) {
@@ -635,7 +677,8 @@ export default function F35ChaseView({
             object.renderOrder = 1;
           }
         });
-        gltf.scene.updateMatrixWorld(true);
+        const articulated = bindFlightAirframe(gltf.scene, panelAngles, rudderAngle);
+        mount.dataset.airframeMeshes = String(articulated);
         gltf.scene.traverse((object) => { object.matrixAutoUpdate = false; });
         model = gltf.scene;
         applyAtmosphere();

@@ -100,7 +100,7 @@ export default function CyberpunkCity(props: Props) {
       Object.assign(sun.shadow.camera, { left: -1700, right: 1700, top: 1700, bottom: -1700, near: 200, far: 18000 });
       sun.shadow.normalBias = 1.2;
       sun.shadow.camera.layers.enable(DETAIL_LAYER);
-      const rim = new THREE.DirectionalLight(0x21d9ef, 0.65);
+      const rim = new THREE.DirectionalLight(0x90accd, 0.12);
       rim.position.set(3000, 500, 1200);
       scene.add(hemi, sun, sun.target, rim);
 
@@ -265,28 +265,34 @@ export default function CyberpunkCity(props: Props) {
         lastLights = lights.version;
         syncAtmosphereUniforms(uniforms, state, lights);
         const night = state.night, day = state.day;
-        renderer.toneMappingExposure = lights.exposure;
+        // Tame the magenta cast from the sky glow while keeping the horizon warm.
+        const nightAir = night * 0.55;
+        uniforms.atmoCloudShade.value.lerp(neonTint.setRGB(0.036, 0.047, 0.065), nightAir);
+        uniforms.atmoCloudLit.value.lerp(neonTint.setRGB(0.086, 0.094, 0.107), nightAir);
+        renderer.toneMappingExposure = lights.exposure * (1 + night * 0.08);
         sun.color.setRGB(lights.sunColor[0], lights.sunColor[1], lights.sunColor[2]);
         sun.intensity = lights.sunIntensity;
         sun.position.set(state.sun[0], Math.max(0.05, state.sun[1]), state.sun[2]).multiplyScalar(9000).add(sun.target.position);
         sun.shadow.intensity = tier === "high" ? Math.min(1, day * (1 - l.dim * 0.85) * 1.15) : 0;
         hemi.color.setRGB(lights.skyColor[0], lights.skyColor[1], lights.skyColor[2]);
         hemi.groundColor.setRGB(lights.groundColor[0], lights.groundColor[1], lights.groundColor[2]);
-        // At night the towers are dark masses lit by their own windows.
-        hemiBase = lights.hemiIntensity * 0.75 * (1 - night * 0.72);
+        // Blue-grey skylight keeps the unlit silhouettes readable.
+        hemi.color.lerp(neonTint.setRGB(0.21, 0.27, 0.39), night * 0.48);
+        hemiBase = lights.hemiIntensity * 0.75 + night * 0.16;
         hemi.intensity = hemiBase + state.flash * FLASH_LIGHT.cityHemi;
         // Glass reflects the phase's sky; a wet city reflects a little more.
         scene.environmentIntensity = (0.62 * (1 - l.dim * 0.3) + night * 0.15) * (1 + l.wet * 0.25);
-        rim.intensity = 0.12 + night * 0.7;
+        rim.intensity = 0.10 + night * 0.16;
         // Offices light up progressively through dusk (per-window thresholds in
         // the facade shader); overcast days keep a few more lit.
-        district.cityLit.value = Math.min(1, 0.04 + night * 0.2 + state.twilight * 0.16 + l.dim * 0.08);
-        district.cityEmit.value = 0.1 + night * 0.42 + state.twilight * 0.2 + l.dim * 0.08;
+        district.cityLit.value = Math.min(1, 0.04 + night * 0.26 + state.twilight * 0.13 + l.dim * 0.05);
+        district.cityEmit.value = 0.1 + night * 0.36 + state.twilight * 0.17 + l.dim * 0.05;
         district.cityNight.value = Math.min(1, night + state.twilight * 0.5);
         district.cityWet.value = l.wet;
         city.applyLights(night, lights.skyColor, lights.hemiIntensity);
         bloom.enabled = night > 0.25 || state.golden > 0.35 || l.storm > 0.5;
-        bloom.strength = 0.1 + night * 0.18 + state.golden * 0.06;
+        bloom.strength = 0.10 + night * 0.14 + state.golden * 0.06;
+        bloom.radius = 0.35;
         // Water: rougher and duller in rain, lit windows in the Low-tier skyline.
         waterMaterial.uniforms.waterRipple.value = 0.055 + l.wet * 0.07 + l.storm * 0.04;
         waterMaterial.uniforms.waterRain.value = Math.min(1, l.rain + l.storm * 0.5);
@@ -385,6 +391,7 @@ export default function CyberpunkCity(props: Props) {
           mount.dataset.flash = state.flash.toFixed(3);
           mount.dataset.cameraRoll = ((roll * 180) / Math.PI).toFixed(2);
           mount.dataset.drawCalls = String(renderer.info.render.calls);
+          mount.dataset.streetLamps = String(city.counts.streetLamps);
           mount.dataset.triangles = String(renderer.info.render.triangles);
           mount.dataset.activeShips = String(canal.activeShips.value);
           mount.dataset.trafficNearest = traffic.nearest().toFixed(0);

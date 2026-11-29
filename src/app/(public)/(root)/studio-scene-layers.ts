@@ -45,7 +45,7 @@ export const WINDOW_OPENING = "M382 0 L1340 0 L1340 550 L1292 550 L1292 447 L996
 export const StudioClockContext = createContext<FrameClock | null>(null);
 /** 2D layers keep their established sharpness on High/Medium and drop to 1x on Low. */
 const studioPixelRatio = (tier: RenderTier) => Math.min(devicePixelRatio || 1, tier === "low" ? 1 : 1.5);
-type LayerOptions = { animated?: boolean; maxWidth?: number };
+type LayerOptions = { animated?: boolean; maxWidth?: number; everyVsync?: boolean };
 type LayerDraw = (ctx: CanvasRenderingContext2D, elapsed: number, canvas: HTMLCanvasElement, report: boolean) => void;
 
 /**
@@ -53,7 +53,7 @@ type LayerDraw = (ctx: CanvasRenderingContext2D, elapsed: number, canvas: HTMLCa
  * layers paint, so every layer presents the same instant on the same vsync.
  * `redrawKey` lists the inputs that require a fresh static frame while paused.
  */
-export function useStudioLayer(view: LayerView, draw: LayerDraw, redrawKey: string, { animated = true, maxWidth }: LayerOptions = {}) {
+export function useStudioLayer(view: LayerView, draw: LayerDraw, redrawKey: string, { animated = true, maxWidth, everyVsync = false }: LayerOptions = {}) {
   const clock = useContext(StudioClockContext);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawRef = useRef(draw);
@@ -83,9 +83,9 @@ export function useStudioLayer(view: LayerView, draw: LayerDraw, redrawKey: stri
     };
     const sizeObserver = new ResizeObserver(resize); sizeObserver.observe(canvas); resize();
     const removeTier = clock?.onTier(resize);
-    const removeStage = animated ? clock?.add(0, frame => { elapsed = frame.elapsed; paint(frame.report); }) : undefined;
+    const removeStage = animated ? clock?.add(0, frame => { elapsed = frame.elapsed; paint(frame.report); }, { everyVsync }) : undefined;
     return () => { sizeObserver.disconnect(); removeTier?.(); removeStage?.(); redraw.current = null; };
-  }, [x, y, width, height, clock, animated, maxWidth]);
+  }, [x, y, width, height, clock, animated, maxWidth, everyVsync]);
   return { canvasRef, redraw };
 }
 
