@@ -1,22 +1,22 @@
 "use client";
 
-import Label from "@/components/form/Label";
-import Input from "@/components/form/input/InputField";
-import { PasswordField } from "@/components/form/input/PasswordField";
+import styles from "@/components/portal-entry/PortalEntry.module.css";
 import Alert from "@/components/ui/alert/Alert";
-import Button from "@/components/ui/button/Button";
-import { useT } from "@/i18n/client";
+import { useLocale, useT } from "@/i18n/client";
+import { ArrowRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 export function LoginForm({ continueAsAdminEmail }: { continueAsAdminEmail?: string | null }) {
   const t = useT();
+  const en = useLocale() === "en";
   const router = useRouter();
   const searchParams = useSearchParams();
   const googleDenied = searchParams.get("error") === "google_denied";
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [visible, setVisible] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -59,12 +59,6 @@ export function LoginForm({ continueAsAdminEmail }: { continueAsAdminEmail?: str
 
   return (
     <div>
-      <div className="mb-8">
-        <h1 className="mb-2 text-title-sm font-semibold text-gray-800 dark:text-white/90">
-          {t("Admin sign in")}
-        </h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400">{t("Restricted area.")}</p>
-      </div>
       {continueAsAdminEmail && (
         <>
           <div className="mb-5 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 dark:border-brand-800 dark:bg-brand-500/10">
@@ -85,10 +79,10 @@ export function LoginForm({ continueAsAdminEmail }: { continueAsAdminEmail?: str
           </div>
         </>
       )}
-      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <form onSubmit={handleSubmit} className={styles.form} aria-busy={submitting}>
         <div>
-          <Label htmlFor="admin-username">{t("Username")}</Label>
-          <Input
+          <label htmlFor="admin-username">{en ? "Username" : "Nama pengguna"}</label>
+          <input
             id="admin-username"
             name="username"
             autoComplete="username"
@@ -98,47 +92,46 @@ export function LoginForm({ continueAsAdminEmail }: { continueAsAdminEmail?: str
           />
         </div>
         <div>
-          <div className="flex items-center justify-between">
-            <Label htmlFor="admin-password">{t("Password")}</Label>
-            <Link
-              href="/forgot-password"
-              className="mb-1.5 text-xs font-medium text-brand-500 hover:text-brand-600"
-            >
-              {t("Lupa password?")}
-            </Link>
+          <div className={styles.passwordHeader}>
+            <label htmlFor="admin-password">{en ? "Password" : "Kata sandi"}</label>
+            <Link href="/forgot-password">{en ? "Forgot password?" : "Lupa kata sandi?"}</Link>
           </div>
-          <PasswordField
-            id="admin-password"
-            name="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
+          <div className={styles.password}>
+            <input
+              id="admin-password"
+              name="password"
+              type={visible ? "text" : "password"}
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+            <button type="button" onClick={() => setVisible((value) => !value)} aria-controls="admin-password"
+              aria-label={visible ? (en ? "Hide password" : "Sembunyikan kata sandi") : (en ? "Show password" : "Tampilkan kata sandi")}>
+              {visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+            </button>
+          </div>
         </div>
         {googleDenied && !error && (
-          <Alert
-            variant="error"
-            title={t("Akun Google ditolak")}
-            message={t("Akun Google tersebut tidak memiliki akses admin.")}
-          />
+          <div role="alert">
+            <Alert
+              variant="error"
+              title={t("Akun Google ditolak")}
+              message={t("Akun Google tersebut tidak memiliki akses admin.")}
+            />
+          </div>
         )}
-        {error && <Alert variant="error" title={t("Couldn't sign in")} message={error} />}
-        <Button type="submit" className="w-full" size="sm" loading={submitting}>
-          {t("Sign in")}
-        </Button>
+        {error && (
+          <div role="alert">
+            <Alert variant="error" title={t("Couldn't sign in")} message={error} />
+          </div>
+        )}
+        <button type="submit" className={`${styles.action} ${styles.primary}`} disabled={submitting}>
+          <span />
+          <span>{submitting ? (en ? "Signing in…" : "Sedang masuk…") : t("Sign in")}</span>
+          {submitting ? <LoaderCircle aria-hidden="true" className={styles.spinner} /> : <ArrowRight aria-hidden="true" />}
+        </button>
       </form>
-      <div className="mt-5 flex items-center gap-3">
-        <span className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
-        <span className="text-xs text-gray-400">{t("atau")}</span>
-        <span className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
-      </div>
-      <a
-        href="/api/auth/google/login?intent=admin&redirect_to=/admin-ifa"
-        className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-medium text-gray-700 ring-1 ring-inset ring-gray-300 transition hover:bg-gray-50 dark:text-gray-300 dark:ring-gray-700 dark:hover:bg-white/3"
-      >
-        {t("Login dengan Google")}
-      </a>
     </div>
   );
 }

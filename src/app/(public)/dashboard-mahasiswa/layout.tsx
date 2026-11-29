@@ -3,11 +3,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { assertMenuVisible } from "@/lib/menuGuard";
 import { getCurrentUser, getPendingMfaSession } from "@/lib/userSession";
-import { getMyThesisProfile } from "@/utils/api";
+import { getGeneralSiteSettings, getMyThesisProfile } from "@/utils/api";
 import { getT } from "@/i18n/server";
 import { LocaleProvider } from "@/i18n/client";
-import { Icons } from "../_components/common/icons";
-import { buttonVariants } from "../_components/ui/button";
+import { PortalEntry, PortalGoogleLink } from "@/components/portal-entry/PortalEntry";
+import { ModeToggle } from "../_components/common/mode-toggle";
 import { AuthGateShell } from "./_components/AuthGateShell";
 import { DashboardShell } from "./_components/DashboardShell";
 import { RegistrationRequestDialog } from "./_components/RegistrationRequestDialog";
@@ -31,7 +31,7 @@ export default async function DashboardMahasiswaLayout({
 }
 
 async function DashboardMahasiswaLayoutInner({ children }: { children: React.ReactNode }) {
-  const { t } = await getT();
+  const { t, locale } = await getT();
   await assertMenuVisible("supervision");
   const user = await getCurrentUser();
 
@@ -41,28 +41,14 @@ async function DashboardMahasiswaLayoutInner({ children }: { children: React.Rea
     if (await getPendingMfaSession()) {
       redirect(`/verifikasi-login?next=${encodeURIComponent("/dashboard-mahasiswa")}`);
     }
+    const { logoUrl } = await getGeneralSiteSettings();
     return (
-      <AuthGateShell>
-        <div className="mb-8">
-          <h1 className="font-heading text-2xl text-foreground">Monitoring Bimbingan IFA</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {t("Login dengan akun Gmail kamu untuk membuka dashboard bimbingan tugas akhir.")}
-          </p>
-        </div>
-        <a
+      <PortalEntry kind="supervision" locale={locale} logoUrl={logoUrl} themeControl={<ModeToggle />}>
+        <PortalGoogleLink
           href={`/api/auth/google/login?redirect_to=${encodeURIComponent("/dashboard-mahasiswa")}`}
-          className={`flex w-full items-center justify-center gap-2 ${buttonVariants({})}`}
-        >
-          <Icons.gmail className="h-4 w-4" />
-          {t("Login dengan Gmail")}
-        </a>
-        <Link
-          href="/"
-          className="mt-4 inline-block text-sm font-semibold text-primary hover:underline"
-        >
-          {t("← Kembali ke situs")}
-        </Link>
-      </AuthGateShell>
+          locale={locale}
+        />
+      </PortalEntry>
     );
   }
 
