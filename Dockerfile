@@ -3,7 +3,9 @@ FROM node:22-bookworm-slim AS base
 # Same IPv4-first workaround the production deploy script uses: this stack's
 # hosts have flaky IPv6 routes, and Node's happy-eyeballs otherwise hangs.
 ENV NODE_OPTIONS=--dns-result-order=ipv4first
+# hadolint ignore=DL3005
 RUN apt-get update \
+  && apt-get upgrade -y \
   && apt-get install -y --no-install-recommends openssl ca-certificates tini \
   && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
