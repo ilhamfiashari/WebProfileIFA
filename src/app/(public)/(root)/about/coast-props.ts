@@ -699,6 +699,7 @@ export function* createCoastProps(
     lamps.push({ x: cx + 595, y: 19, z: cz - 95, color: [0.3, 1.0, 0.55], blink: "beacon", phase: 0.4 });
     commitLandmark(cx, cz, pb, 760);
   }
+  yield;
 
   // ---------------------------------------------------------------------------
   // 2. COASTAL PORT CITY & WATERFRONT TOWN (z = 9200..6500, behind the harbor)
@@ -848,6 +849,7 @@ export function* createCoastProps(
     }
     commitLandmark(cx, cz, ab, 680);
   }
+  yield;
 
   // ---------------------------------------------------------------------------
   // 4. OVERWATER TROPICAL RESORT & MARINA (z = 2100, sandy turquoise bay)
@@ -894,6 +896,7 @@ export function* createCoastProps(
     rb.mooredBoat(370, 185, 0.8, "yacht");
     commitLandmark(cx, cz, rb, 340);
   }
+  yield;
 
   // ---------------------------------------------------------------------------
   // 5. COASTAL FISHING VILLAGES (Kampung Nelayan) at multiple bays
@@ -929,6 +932,7 @@ export function* createCoastProps(
       }
     }
     commitLandmark(cx, cz, vb, 260);
+    yield;
   }
 
   // ---------------------------------------------------------------------------
@@ -1098,6 +1102,7 @@ export function* createCoastProps(
       }
       commitLandmark(ix, iz, iwb, 0);
     }
+    yield;
   }
 
   // Large Volcanic Island CONES[1] across the strait: Island Harbor + Town + Lighthouse
@@ -1353,10 +1358,12 @@ export function* createCoastProps(
     dummy.updateMatrix();
     canopyMesh.setMatrixAt(i, dummy.matrix);
     canopyMesh.setColorAt(i, colorTmp.setHex(item.color));
+    if (i > 0 && i % 1400 === 0) yield;
   }
   canopyMesh.instanceMatrix.needsUpdate = true;
   if (canopyMesh.instanceColor) canopyMesh.instanceColor.needsUpdate = true;
   group.add(canopyMesh);
+  yield;
 
   const palmGeom = createPalmClusterGeometry();
   const palmMat = createWrappedInstancedMaterial(uniforms, coast, true);
@@ -1373,6 +1380,7 @@ export function* createCoastProps(
     dummy.updateMatrix();
     palmMesh.setMatrixAt(i, dummy.matrix);
     palmMesh.setColorAt(i, colorTmp.setHex(item.color));
+    if (i > 0 && i % 1400 === 0) yield;
   }
   palmMesh.instanceMatrix.needsUpdate = true;
   if (palmMesh.instanceColor) palmMesh.instanceColor.needsUpdate = true;

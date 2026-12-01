@@ -59,6 +59,7 @@ export default function F35ChaseView({
   cameraRef,
   clock,
   atmosphere,
+  onReady,
 }: {
   phase: CockpitPhase;
   scene: WeatherScene;
@@ -69,9 +70,12 @@ export default function F35ChaseView({
   clock: FrameClock;
   /** Shared sky, sun and weather: lighting, reflections and gusts follow it. */
   atmosphere: FlightAtmosphere;
+  onReady?: () => void;
 }) {
   const mountRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
+  const onReadyRef = useRef(onReady);
+  useEffect(() => { onReadyRef.current = onReady; }, [onReady]);
   // Throttle, light and weather are read per frame, so none of them ever
   // rebuilds the WebGL context.
   const throttleRef = useRef(throttle);
@@ -98,6 +102,7 @@ export default function F35ChaseView({
     } catch {
       mount.dataset.fallback = "true";
       mount.dataset.model = "error";
+      onReadyRef.current?.();
       return;
     }
     mount.dataset.fallback = "false";
@@ -688,8 +693,14 @@ export default function F35ChaseView({
         mount.dataset.airframeMeshes = String(articulated);
         gltf.scene.traverse((object) => { object.matrixAutoUpdate = false; });
         model = gltf.scene;
+        // Let the browser present a frame before PMREM baking and shader compilation
+        // so the cockpit loading animation never stutters.
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        if (disposed) { disposeObject(gltf.scene); return; }
         applyAtmosphere();
         bake();
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        if (disposed) { disposeObject(gltf.scene); return; }
         // Nothing has been drawn yet: compile every program of the scene (model,
         // plume, sprites, lines) off the main thread before the first frame.
         plane.add(gltf.scene);
@@ -697,10 +708,14 @@ export default function F35ChaseView({
         if (disposed) return;
         ready = true;
         mount.dataset.model = "ready";
+        onReadyRef.current?.();
         clock.invalidate();
       } catch {
         ready = false;
-        if (!disposed) mount.dataset.model = "error";
+        if (!disposed) {
+          mount.dataset.model = "error";
+          onReadyRef.current?.();
+        }
       }
     };
     const visibility = new IntersectionObserver((entries) => {

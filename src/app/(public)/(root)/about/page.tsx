@@ -26,9 +26,33 @@ import { ProfileCircuit } from "./ProfileCircuit";
 import { StegoShowcase } from "./StegoShowcase";
 
 export async function generateMetadata(): Promise<Metadata> {
+  const seo = await getStaticPageMetadata("about");
+  const canonical = `${siteConfig.url}/about`;
   return {
-    ...(await getStaticPageMetadata("about")),
-    alternates: { canonical: `${siteConfig.url}/about` },
+    ...seo,
+    keywords: [
+      ...siteConfig.keywords,
+      "Dosen Teknik Informatika ITERA",
+      "Keamanan Siber",
+      "Jaringan Komputer",
+      "Cryptography",
+      "Steganography",
+    ],
+    alternates: { canonical },
+    openGraph: {
+      type: "profile",
+      url: canonical,
+      title: seo.title,
+      description: seo.description,
+      firstName: "Ilham Firman",
+      lastName: "Ashari",
+      username: siteConfig.username,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: seo.title,
+      description: seo.description,
+    },
   };
 }
 
@@ -51,8 +75,38 @@ export default async function AboutPage() {
     overrides.stegoEnabled === false ? [] : c.stegoProjects.filter((project) => project.published);
   const icons = [ShieldCheck, Cpu, Network, Code2, Binary, BrainCircuit];
   const researchHref = "/skills";
+  const personJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "ProfilePage",
+    url: `${siteConfig.url}/about`,
+    mainEntity: {
+      "@type": "Person",
+      name: siteConfig.authorName,
+      alternateName: "IFA",
+      url: `${siteConfig.url}/about`,
+      image: `${siteConfig.url}${siteConfig.ogImage}`,
+      jobTitle: locale === "id" ? "Dosen Teknik Informatika" : "Informatics Lecturer",
+      description: `${c.heroLead} ${c.heroAccent}`,
+      worksFor: {
+        "@type": "CollegeOrUniversity",
+        name: "Institut Teknologi Sumatera (ITERA)",
+      },
+      alumniOf: c.educationHistory.map((item) => ({
+        "@type": "CollegeOrUniversity",
+        name: item.institution,
+      })),
+      knowsAbout: c.topics.map((topic) => topic.title),
+      sameAs: Object.values(siteConfig.links),
+    },
+  };
   return (
     <div className={styles.page}>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(personJsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
       <section className={styles.hero} aria-labelledby="about-title">
         <AboutCockpit
           locale={locale}
@@ -61,21 +115,22 @@ export default async function AboutPage() {
         />
         <div className={styles.intro}>
           <ProfileCircuit />
-          <h1 id="about-title" className={styles.profileLogo}>
+          <div className={styles.profileLogo}>
             <Image
               src="/images/logo.png"
               width={965}
               height={400}
               priority
               alt="IFA — Ilham Firman Ashari"
-              sizes="(max-width: 760px) 220px, 280px"
+              sizes="(max-width: 760px) 190px, 230px"
             />
+          </div>
+          <h1 id="about-title" className={styles.profileName}>
+            {siteConfig.authorName}
           </h1>
           <span className={styles.brandStroke} aria-hidden="true" />
           <p className={styles.statement}>
-            {c.heroLead}
-            <br />
-            <span>{c.heroAccent}</span>
+            {c.heroLead} <span>{c.heroAccent}</span>
           </p>
           <div className={styles.actions}>
             <a href="#profile" className={styles.primary}>
@@ -90,7 +145,7 @@ export default async function AboutPage() {
         <section className={`${styles.card} ${styles.aboutCard}`}>
           <div className={styles.educationHeading}>
             <GraduationCap aria-hidden="true" />
-            <h3>{c.education}</h3>
+            <h2>{c.education}</h2>
           </div>
           <ol className={styles.education}>
             {c.educationHistory.map((item) => (

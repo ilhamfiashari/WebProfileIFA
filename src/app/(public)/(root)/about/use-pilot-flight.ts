@@ -197,11 +197,14 @@ export function usePilotFlight(
       }
       if (sweepRef.current) sweepRef.current.style.transform = `rotate(${lead.sweep}deg)`;
       if (readoutRef.current) readoutRef.current.textContent = `01 · ${lead.range.toFixed(1)} KM · ${lead.relativeHeight >= 0 ? "+" : ""}${Math.round(lead.relativeHeight)} M`;
+      const fpsWeight = 1 - rig.blend;
+      const hudBank = pilot.bank + (pilot.maneuverPose?.roll ?? 0) * fpsWeight;
+      const hudPitch = pilot.pitch + (pilot.maneuverPose?.pitch ?? 0) * fpsWeight;
       ladderRef.current?.setAttribute(
         "transform",
-        `translate(180 102) rotate(${-pilot.bank}) translate(-180 ${-102 + pilot.pitch * 2})`,
+        `translate(180 102) rotate(${-hudBank}) translate(-180 ${-102 + hudPitch * 2})`,
       );
-      bankRef.current?.setAttribute("transform", `rotate(${-pilot.bank} 180 102)`);
+      bankRef.current?.setAttribute("transform", `rotate(${-hudBank} 180 102)`);
       instrumentsRef.current?.(pilot.speed, pilot.altitude, ((pilot.heading % 360) + 360) % 360);
       // Diagnostics only, at most four times per second.
       if (report) {

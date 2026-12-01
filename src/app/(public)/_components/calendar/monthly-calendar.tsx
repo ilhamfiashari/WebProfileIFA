@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 
 import { useLocale, useT } from "@/i18n/client";
@@ -647,6 +647,10 @@ type MonthlyCalendarProps = {
   // (dashboard-mahasiswa's own page), a "go to Dashboard Mahasiswa" link
   // is circular — hide it there; the public /calendar page still wants it.
   hideDashboardLink?: boolean;
+  /** Route path used by `<` / `Bulan ini` / `>` links; defaults to current pathname (or /calendar from Home). */
+  basePath?: string;
+  /** Extra query parameters (such as category filters) preserved across month navigation. */
+  extraQuery?: Record<string, string | undefined>;
 };
 
 const SELF_BOOK_WINDOW_DAYS = 7;
@@ -781,10 +785,24 @@ export default function MonthlyCalendar({
   myBookings = [],
   myProgressDates = [],
   hideDashboardLink = false,
+  basePath,
+  extraQuery,
 }: MonthlyCalendarProps) {
   const t = useT();
   const locale = useLocale();
   const router = useRouter();
+  const pathname = usePathname();
+  const targetPath = basePath ?? (pathname === "/" ? "/calendar" : pathname || "/calendar");
+  const monthHref = (targetMonth: string) => {
+    const params = new URLSearchParams();
+    if (extraQuery) {
+      for (const [key, value] of Object.entries(extraQuery)) {
+        if (value) params.set(key, value);
+      }
+    }
+    params.set("month", targetMonth);
+    return `${targetPath}?${params.toString()}`;
+  };
   const myBookingByActivityDate = new Map(
     myBookings.map((booking) => [`${booking.activityId}_${booking.date}`, booking.bookingId]),
   );
@@ -1320,7 +1338,8 @@ export default function MonthlyCalendar({
 
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            href={`/calendar?month=${previousMonth}`}
+            href={monthHref(previousMonth)}
+            scroll={false}
             className={buttonVariants({ variant: "outline", size: "icon" })}
             aria-label={t("Bulan sebelumnya")}
           >
@@ -1328,14 +1347,16 @@ export default function MonthlyCalendar({
           </Link>
           {selectedMonthKey !== currentMonthKey && (
             <Link
-              href={`/calendar?month=${currentMonthKey}`}
+              href={monthHref(currentMonthKey)}
+              scroll={false}
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >
               {t("Bulan ini")}
             </Link>
           )}
           <Link
-            href={`/calendar?month=${nextMonth}`}
+            href={monthHref(nextMonth)}
+            scroll={false}
             className={buttonVariants({ variant: "outline", size: "icon" })}
             aria-label={t("Bulan berikutnya")}
           >
@@ -1830,7 +1851,7 @@ export default function MonthlyCalendar({
                               if (!currentUserEmail) {
                                 return (
                                   <a
-                                    href={`/api/auth/google/login?redirect_to=${encodeURIComponent("/calendar")}`}
+                                    href={`/api/auth/google/login?redirect_to=${encodeURIComponent(targetPath)}`}
                                     className={`mt-2 gap-2 ${buttonVariants({ variant: "outline", size: "sm" })}`}
                                   >
                                     <Icons.gmail className="h-4 w-4" />

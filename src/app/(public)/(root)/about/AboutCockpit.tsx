@@ -1,7 +1,7 @@
 "use client";
 
-import { LocateFixed, Moon, Pause, Play, Sun, Sunrise, Sunset, Minus, Plus, Eye, EyeOff, PanelBottom, SlidersHorizontal, X } from "lucide-react";
-import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { Info, LocateFixed, MapPin, Minus, MoonStar, PanelsTopLeft, Pause, Play, Plus, Settings2, Sun, X } from "lucide-react";
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { useLocalWeather } from "@/lib/use-local-weather";
 import {
   weatherLabel,
@@ -159,9 +159,8 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
   const [mode, setMode] = useState<CockpitMode>(coastalStart ? "morning" : "auto");
   const [environment, setEnvironment] = useState<Environment>(defaultEnvironment);
   const [view, setView] = useState<View>("tps");
-  const [hudVisible, setHudVisible] = useState(!coastalStart);
-  const [navigationVisible, setNavigationVisible] = useState(true);
-  const [leadVisible, setLeadVisible] = useState(!coastalStart);
+  const [hudVisible, setHudVisible] = useState(false);
+  const [leadVisible, setLeadVisible] = useState(false);
   const [labelsVisible, setLabelsVisible] = useState(false);
   const [preview, setPreview] = useState<Preview>(coastalStart ? "clear" : "live");
   const [paused, setPaused] = useState(false);
@@ -172,6 +171,36 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
   const [holdAltitude, setHoldAltitude] = useState(false);
   const [cloudDensity, setCloudDensity] = useState<number>(FLIGHT_CLOUDS.density);
   const densityRef = useRef<number>(FLIGHT_CLOUDS.density / 100);
+  const [worldReady, setWorldReady] = useState(false);
+  const [worldProgress, setWorldProgress] = useState(6);
+  const [jetReady, setJetReady] = useState(false);
+  const [jetTimedOut, setJetTimedOut] = useState(false);
+  const handleWorldProgress = useCallback((value: number) => {
+    setWorldProgress((prev) => (value > prev ? value : prev));
+  }, []);
+  const handleWorldReady = useCallback(() => {
+    setWorldProgress(100);
+    setWorldReady(true);
+  }, []);
+  const handleJetReady = useCallback(() => {
+    setJetReady(true);
+  }, []);
+  useEffect(() => {
+    if (!worldReady || jetReady) return;
+    const timer = window.setTimeout(() => setJetTimedOut(true), 1800);
+    return () => window.clearTimeout(timer);
+  }, [worldReady, jetReady]);
+  const sceneReady = worldReady && (jetReady || jetTimedOut || view === "fps");
+  const loadPercent = sceneReady
+    ? 100
+    : Math.min(99, Math.round(worldProgress * 0.86 + (jetReady ? 14 : 4)));
+  const loadSubtitle = sceneReady
+    ? c.sceneLoading.ready
+    : worldProgress >= 84
+      ? c.sceneLoading.shaders
+      : environment === "ocean"
+        ? c.sceneLoading.ocean
+        : c.sceneLoading.city;
   const phase = cockpitPhase(
     mode,
     local.hour,
@@ -313,7 +342,29 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
       ? `${c.dawn} ${new Intl.DateTimeFormat(locale, { timeZone: local.timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(local.weather.sunrise)} · ${c.dusk} ${new Intl.DateTimeFormat(locale, { timeZone: local.timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(local.weather.sunset)}`
       : c.solarFallback;
 
+  const nextEnvironment: Environment | null =
+    environments.length > 1
+      ? environments[(environments.indexOf(environment) + 1) % environments.length]
+      : null;
+  const switchEnvironment = (next: Environment) => {
+    const profile = next === "city" ? CITY_FLIGHT : OCEAN_FLIGHT;
+    setWorldReady(false);
+    setWorldProgress(10);
+    setEnvironment(next);
+    setTargetSpeed(profile.speed);
+    setTargetAltitude(profile.altitude);
+    setHoldAltitude(false);
+    resetFlight(profile);
+  };
+  const skySummary = `${c[phase]} · ${weatherLabel(scene, locale, intensity)}`;
+  const footerLocation = local.weather
+    ? `${local.locationName || c.unavailable} · ${Math.round(local.weather.temperature)}°C`
+    : local.loading
+      ? c.loading
+      : `${local.locationName || c.unavailable} · ${c.simulationMode}`;
+
   return (
+    <div className={styles.cockpitShell}>
     <div
       ref={root}
       className={styles.cockpit}
@@ -321,7 +372,6 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
       data-environment={environment}
       data-world="3d"
       data-hud={hudVisible}
-      data-navigation={navigationVisible}
       data-lead={leadVisible}
       data-labels={labelsVisible}
       data-phase={phase}
@@ -330,6 +380,7 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
       data-intensity={intensity}
       data-paused={!running}
       data-user-paused={paused}
+      data-scene-ready={sceneReady}
       aria-label={c.flight}
     >
       <div
@@ -348,13 +399,16 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
             {environment === "city" && (
               <Suspense fallback={<div className={styles.cityFallback} />}>
                 <CyberpunkCity running={running} phase={phase} scene={scene}
-                  camera={view} flightRef={flightRef} cameraRef={cameraRef} clock={clock} atmosphere={atmosphere} />
+                  camera={view} flightRef={flightRef} cameraRef={cameraRef} clock={clock} atmosphere={atmosphere}
+                  onProgress={handleWorldProgress} onReady={handleWorldReady} />
               </Suspense>
             )}
             {environment === "ocean" && (
               <Suspense fallback={<div className={styles.cityFallback} />}>
                 <TropicalCoast running={running} phase={phase} scene={scene} camera={view}
-                  flightRef={flightRef} cameraRef={cameraRef} clock={clock} atmosphere={atmosphere} densityRef={densityRef} densityValue={cloudDensity} />
+                  flightRef={flightRef} cameraRef={cameraRef} clock={clock} atmosphere={atmosphere}
+                  densityRef={densityRef} densityValue={cloudDensity}
+                  onProgress={handleWorldProgress} onReady={handleWorldReady} />
               </Suspense>
             )}
             <div ref={overlayRef} className={styles.worldOverlay}>
@@ -398,8 +452,42 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
             }
           >
             <F35ChaseView phase={phase} scene={scene} throttle={targetSpeed}
-              flightRef={flightRef} cameraRef={cameraRef} clock={clock} atmosphere={atmosphere} />
+              flightRef={flightRef} cameraRef={cameraRef} clock={clock} atmosphere={atmosphere}
+              onReady={handleJetReady} />
           </Suspense>
+          <div
+            className={styles.sceneLoader}
+            data-ready={sceneReady}
+            role="status"
+            aria-live="polite"
+            aria-hidden={sceneReady}
+          >
+            <div className={styles.sceneLoaderGrid} aria-hidden="true" />
+            <div className={styles.sceneLoaderCard}>
+              <div className={styles.sceneLoaderRadar} aria-hidden="true">
+                <svg className={styles.sceneLoaderRing} viewBox="0 0 80 80" fill="none">
+                  <circle cx="40" cy="40" r="34" className={styles.sceneLoaderTrack} />
+                  <circle cx="40" cy="40" r="24" className={styles.sceneLoaderInnerTrack} />
+                  <circle cx="40" cy="40" r="34" className={styles.sceneLoaderArc} />
+                </svg>
+                <span className={styles.sceneLoaderSweep} />
+                <svg className={styles.sceneLoaderJet} viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 2.5 14.3 10l6.2 4.2v2L14.3 14l-.7 5.2 2.2 1.5V22L12 20.8 8.2 22v-1.3l2.2-1.5L9.7 14l-6.2 2.2v-2L9.7 10 12 2.5Z" />
+                </svg>
+              </div>
+              <div className={styles.sceneLoaderMeta}>
+                <span className={styles.sceneLoaderTitle}>{c.sceneLoading.title}</span>
+                <span className={styles.sceneLoaderSub}>{loadSubtitle}</span>
+                <div className={styles.sceneLoaderBar} aria-hidden="true">
+                  <span
+                    className={styles.sceneLoaderBarFill}
+                    style={{ transform: `scaleX(${loadPercent / 100})` }}
+                  />
+                </div>
+              </div>
+              <span className={styles.sceneLoaderPct}>{loadPercent}%</span>
+            </div>
+          </div>
           <div key={environment} className={styles.cloudPassage} data-cloud-passage aria-hidden="true" />
           <div className={styles.rainGlass}>
             <Precipitation
@@ -428,24 +516,6 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
           <CockpitDeck scene={scene} leadVisible={leadVisible} sweepRef={sweepRef} contactRef={contactRef} readoutRef={readoutRef} />
         </div>
       </div>
-      <div className={styles.viewActions} data-ui>
-        <button type="button" className={styles.hudToggle} aria-pressed={hudVisible}
-          aria-controls="about-flight-hud" aria-label={hudVisible ? c.hideHud : c.showHud}
-          title={hudVisible ? c.hideHud : c.showHud} onClick={() => setHudVisible(value => !value)}>
-          {hudVisible ? <Eye size={14} /> : <EyeOff size={14} />}<span>HUD</span>
-        </button>
-        <button type="button" className={styles.hudToggle}
-          aria-expanded={navigationVisible} aria-controls="about-flight-navigation"
-          aria-label={navigationVisible ? c.hideNavigation : c.showNavigation}
-          title={navigationVisible ? c.hideNavigation : c.showNavigation}
-          onClick={() => setNavigationVisible(value => !value)}>
-          <PanelBottom size={14} /><span>NAV</span>
-        </button>
-        <button ref={displayTrigger} type="button" className={styles.hudToggle} aria-haspopup="dialog"
-          aria-label={c.flightDisplay.title} onClick={() => displayDialog.current?.showModal()}>
-          <SlidersHorizontal size={14} aria-hidden="true" />{c.flightDisplay.button}
-        </button>
-      </div>
       {labelsVisible && (
         <div className={styles.sceneLabels} data-flight-labels>
           <div className={styles.location}>
@@ -471,44 +541,195 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
           </p>
         </div>
       )}
-      <div id="about-flight-navigation" className={styles.bottomNavigation} hidden={!navigationVisible}>
-      <div className={styles.flightControls} data-ui aria-label={c.pilotControls}>
-        <select className={styles.maneuver} aria-label={locale === "id" ? "Manuver pesawat" : "Aircraft maneuver"}
-          value={maneuver ?? ""} disabled={!running || maneuver !== null}
-          onChange={event => {
-            if (!event.target.value) return;
-            setView("tps");
-            startManeuver(event.target.value as FlightManeuver);
-          }}>
-          <option value="">{locale === "id" ? "Pilih manuver" : "Choose maneuver"}</option>
-          {Object.entries(MANEUVER_LABELS).map(([key, names]) => (
-            <option key={key} value={key}>{names[locale === "id" ? 0 : 1]}</option>
-          ))}
-        </select>
-        {environment === "ocean" && <div className={styles.cloudControl}>
-          <label htmlFor="about-cloud-density">{c.cloudDensity}</label>
-          <input id="about-cloud-density" type="range" min={FLIGHT_CLOUDS.minDensity}
-            max={FLIGHT_CLOUDS.maxDensity} step="1" value={cloudDensity}
-            aria-label={c.cloudDensity} aria-valuetext={`${cloudDensity}%`}
-            onChange={event => setCloudDensity(Number(event.target.value))} />
-          <output htmlFor="about-cloud-density">{cloudDensity}%</output>
-        </div>}
-        <fieldset className={styles.flightControl}>
-          <legend>{c.throttle}</legend>
-          <div className={styles.controlReadout}>
-            <output>{targetSpeed}</output>
-            <span>KTS</span>
-            <small>
-              {c.actualSpeed} <FlightValue name="speed" />
-            </small>
-          </div>
-          <div className={styles.leverRow}>
+    </div>
+    <div className={styles.footer} data-ui>
+      <div className={styles.sceneTools}>
+        <p className={styles.footerLocation} title={solar}>
+          <MapPin size={16} aria-hidden="true" />
+          <span>{footerLocation}</span>
+        </p>
+        <span className={styles.skyStatus} title={solar}>
+          {night ? <MoonStar size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}
+          <span>
+            {preview !== "live" && <small>{c.preview}: </small>}
+            {skySummary}
+          </span>
+        </span>
+        <div className={styles.toolActions}>
+          {nextEnvironment && (
             <button
               type="button"
+              onClick={() => switchEnvironment(nextEnvironment)}
+              title={nextEnvironment === "ocean" ? (locale === "id" ? "Pesisir tropis" : "Tropical coast") : (locale === "id" ? "Kota cyberpunk" : "Cyberpunk city")}
+            >
+              <PanelsTopLeft size={16} aria-hidden="true" />
+              <span>{c.switchTheme}</span>
+            </button>
+          )}
+          <select
+            aria-label={locale === "id" ? "Manuver pesawat" : "Aircraft maneuver"}
+            value={maneuver ?? ""}
+            disabled={!running || maneuver !== null}
+            onChange={(event) => {
+              if (!event.target.value) return;
+              startManeuver(event.target.value as FlightManeuver);
+            }}
+          >
+            <option value="">{locale === "id" ? "Pilih manuver" : "Choose maneuver"}</option>
+            {Object.entries(MANEUVER_LABELS).map(([key, names]) => (
+              <option key={key} value={key}>
+                {names[locale === "id" ? 0 : 1]}
+              </option>
+            ))}
+          </select>
+          <div className={styles.viewSwitchGroup} role="group" aria-label={c.cameraView}>
+            {(["fps", "tps"] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={view === value}
+                title={value === "fps" ? c.firstPerson : c.thirdPerson}
+                aria-label={value === "fps" ? c.firstPerson : c.thirdPerson}
+                onClick={() => {
+                  setView(value);
+                  resetInput();
+                }}
+              >
+                {value.toUpperCase()}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className={styles.pauseBtn}
+            aria-pressed={paused}
+            title={paused ? c.play : c.pause}
+            aria-label={paused ? c.play : c.pause}
+            onClick={() => setPaused((value) => !value)}
+          >
+            {paused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
+          </button>
+          <button
+            ref={displayTrigger}
+            type="button"
+            aria-haspopup="dialog"
+            aria-label={c.controlsButton}
+            onClick={() => displayDialog.current?.showModal()}
+          >
+            <Settings2 size={16} aria-hidden="true" />
+            <span>{c.controlsButton}</span>
+          </button>
+        </div>
+      </div>
+      <p className={styles.footerHint}>
+        <Info size={15} aria-hidden="true" />
+        <span>{c.pilotFooterHint}</span>
+      </p>
+    </div>
+    <dialog
+      ref={displayDialog}
+      className={styles.settingsModal}
+      data-ui
+      aria-labelledby="about-flight-display-title"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) displayDialog.current?.close();
+      }}
+      onClose={() => displayTrigger.current?.focus({ preventScroll: true })}
+    >
+      <div className={styles.settingsHeader}>
+        <div>
+          <h2 id="about-flight-display-title">{c.controlsButton}</h2>
+          <p>{c.flight} · {localTime} · {c[phase]}</p>
+        </div>
+        <button
+          type="button"
+          aria-label={c.flightDisplay.close}
+          onClick={() => displayDialog.current?.close()}
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+      </div>
+      <div className={styles.settingsFields}>
+        {environments.length > 1 && (
+          <label className={styles.settingsField}>
+            <span>{locale === "id" ? "Lingkungan penerbangan" : "Flight environment"}</span>
+            <select
+              value={environment}
+              onChange={(event) => switchEnvironment(event.target.value as Environment)}
+            >
+              {environments.includes("ocean") && (
+                <option value="ocean">{locale === "id" ? "Pesisir tropis" : "Tropical coast"}</option>
+              )}
+              {environments.includes("city") && (
+                <option value="city">{locale === "id" ? "Kota cyberpunk" : "Cyberpunk city"}</option>
+              )}
+            </select>
+          </label>
+        )}
+        <label className={styles.settingsField}>
+          <span>{c.timeMode}</span>
+          <select
+            title={solar}
+            value={mode}
+            onChange={(event) => setMode(event.target.value as CockpitMode)}
+          >
+            {(["auto", "dawn", "morning", "day", "afternoon", "dusk", "night"] as const).map(
+              (value) => (
+                <option key={value} value={value}>
+                  {c[value]}
+                </option>
+              ),
+            )}
+          </select>
+        </label>
+        <label className={styles.settingsField}>
+          <span>{c.preview}</span>
+          <select
+            value={preview}
+            onChange={(event) => setPreview(event.target.value as Preview)}
+          >
+            <option value="live">{c.actual}</option>
+            {PREVIEWS.map((value) => (
+              <option key={value} value={value}>
+                {value === "clear" ? c.sunny : c[value]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {environment === "ocean" && (
+          <div className={styles.settingsField}>
+            <div className={styles.settingsFieldHead}>
+              <label htmlFor="about-cloud-density">{c.cloudDensity}</label>
+              <output htmlFor="about-cloud-density">{cloudDensity}%</output>
+            </div>
+            <div className={styles.settingsRangeRow}>
+              <input
+                id="about-cloud-density"
+                type="range"
+                min={FLIGHT_CLOUDS.minDensity}
+                max={FLIGHT_CLOUDS.maxDensity}
+                step="1"
+                value={cloudDensity}
+                aria-label={c.cloudDensity}
+                aria-valuetext={`${cloudDensity}%`}
+                onChange={(event) => setCloudDensity(Number(event.target.value))}
+              />
+            </div>
+          </div>
+        )}
+        <div className={styles.settingsField}>
+          <div className={styles.settingsFieldHead}>
+            <span>{c.throttle}</span>
+            <output>{targetSpeed} KTS</output>
+          </div>
+          <div className={styles.settingsRangeRow}>
+            <button
+              type="button"
+              className={styles.settingsStepBtn}
               aria-label={c.decreaseSpeed}
               onClick={() => setTargetSpeed((value) => Math.max(FLIGHT_LIMITS.minSpeed, value - 30))}
             >
-              <Minus size={12} />
+              <Minus size={14} />
             </button>
             <input
               type="range"
@@ -522,39 +743,40 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
             />
             <button
               type="button"
+              className={styles.settingsStepBtn}
               aria-label={c.increaseSpeed}
               onClick={() => setTargetSpeed((value) => Math.min(FLIGHT_LIMITS.maxSpeed, value + 30))}
             >
-              <Plus size={12} />
+              <Plus size={14} />
             </button>
           </div>
-        </fieldset>
-        <fieldset className={styles.flightControl}>
-          <legend>{c.selectedAltitude}{environment === "ocean" && " (AGL)"}</legend>
-          <div className={styles.controlReadout}>
-            <output>{targetAltitude.toLocaleString("en-US")}</output>
-            <span>FT</span>
-            <button
-              type="button"
-              className={styles.altHold}
-              aria-pressed={holdAltitude}
-              aria-label={c.altitudeHold}
-              title={holdAltitude ? c.altitudeManual : c.altitudeHold}
-              onClick={() => setHoldAltitude((value) => !value)}
-            >
-              ALT HOLD
-            </button>
+          <div className={styles.settingsSubMeta}>
+            <span>
+              {c.actualSpeed}: <FlightValue name="speed" /> KTS
+            </span>
           </div>
-          <div className={styles.leverRow}>
+        </div>
+        <div className={styles.settingsField}>
+          <div className={styles.settingsFieldHead}>
+            <span>
+              {c.selectedAltitude}
+              {environment === "ocean" && " (AGL)"}
+            </span>
+            <output>{targetAltitude.toLocaleString("en-US")} FT</output>
+          </div>
+          <div className={styles.settingsRangeRow}>
             <button
               type="button"
+              className={styles.settingsStepBtn}
               aria-label={c.decreaseAltitude}
               onClick={() => {
-                setTargetAltitude((value) => Math.max(FLIGHT_LIMITS.minAltitude, value - (environment === "city" ? 500 : 2000)));
+                setTargetAltitude((value) =>
+                  Math.max(FLIGHT_LIMITS.minAltitude, value - (environment === "city" ? 500 : 2000)),
+                );
                 setHoldAltitude(true);
               }}
             >
-              <Minus size={12} />
+              <Minus size={14} />
             </button>
             <input
               type="range"
@@ -571,137 +793,97 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
             />
             <button
               type="button"
+              className={styles.settingsStepBtn}
               aria-label={c.increaseAltitude}
               onClick={() => {
-                setTargetAltitude((value) => Math.min(
-                  environment === "city" ? CITY_ALTITUDE_LIMITS.max : FLIGHT_LIMITS.maxAltitude,
-                  value + (environment === "city" ? 500 : 2000),
-                ));
+                setTargetAltitude((value) =>
+                  Math.min(
+                    environment === "city" ? CITY_ALTITUDE_LIMITS.max : FLIGHT_LIMITS.maxAltitude,
+                    value + (environment === "city" ? 500 : 2000),
+                  ),
+                );
                 setHoldAltitude(true);
               }}
             >
-              <Plus size={12} />
+              <Plus size={14} />
             </button>
           </div>
-        </fieldset>
-      </div>
-      <div className={styles.controls} data-ui>
-        {environments.length > 1 && <select aria-label={locale === "id" ? "Lingkungan penerbangan" : "Flight environment"}
-          value={environment} onChange={event => {
-            const next = event.target.value as Environment;
-            const profile = next === "city" ? CITY_FLIGHT : OCEAN_FLIGHT;
-            setEnvironment(next);
-            setTargetSpeed(profile.speed);
-            setTargetAltitude(profile.altitude);
-            setHoldAltitude(false);
-            resetFlight(profile);
-          }}>
-          {environments.includes("ocean") && <option value="ocean">{locale === "id" ? "Pesisir tropis" : "Tropical coast"}</option>}
-          {environments.includes("city") && <option value="city">{locale === "id" ? "Kota cyberpunk" : "Cyberpunk city"}</option>}
-        </select>}
-        <div className={styles.switches} role="group" aria-label={c.cameraView}>
-          {(["fps", "tps"] as const).map((value) => (
+          <div className={styles.settingsSubMeta}>
+            <span>
+              {c.actualAltitude}: <FlightValue name="altitude" /> FT
+            </span>
             <button
-              key={value}
               type="button"
-              aria-pressed={view === value}
-              title={value === "fps" ? c.firstPerson : c.thirdPerson}
-              aria-label={value === "fps" ? c.firstPerson : c.thirdPerson}
-              onClick={() => {
-                setView(value);
-                resetInput();
-              }}
+              className={styles.altHoldBtn}
+              aria-pressed={holdAltitude}
+              aria-label={c.altitudeHold}
+              title={holdAltitude ? c.altitudeManual : c.altitudeHold}
+              onClick={() => setHoldAltitude((value) => !value)}
             >
-              <span>{value.toUpperCase()}</span>
+              ALT HOLD
             </button>
-          ))}
+          </div>
         </div>
-        <select
-          aria-label={c.timeMode}
-          title={solar}
-          value={mode}
-          onChange={(event) => setMode(event.target.value as CockpitMode)}
-        >
-          {(["auto", "dawn", "morning", "day", "afternoon", "dusk", "night"] as const).map(
-            (value) => (
-              <option key={value} value={value}>
-                {c[value]}
-              </option>
-            ),
-          )}
-        </select>
-        <select
-          aria-label={c.preview}
-          value={preview}
-          onChange={(event) => setPreview(event.target.value as Preview)}
-        >
-          <option value="live">{c.actual}</option>
-          {PREVIEWS.map((value) => (
-            <option key={value} value={value}>
-              {value === "clear" ? c.sunny : c[value]}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          className={styles.pause}
-          aria-pressed={paused}
-          title={paused ? c.play : c.pause}
-          aria-label={paused ? c.play : c.pause}
-          onClick={() => setPaused((value) => !value)}
-        >
-          {paused ? <Play size={16} /> : <Pause size={16} />}
-        </button>
-        <span className={styles.phaseIcon} title={c[phase]} aria-hidden="true">
-          {night ? (
-            <Moon size={13} />
-          ) : phase === "dawn" ? (
-            <Sunrise size={13} />
-          ) : phase === "dusk" ? (
-            <Sunset size={13} />
-          ) : (
-            <Sun size={13} />
-          )}
-        </span>
+        <div className={styles.settingsToggles}>
+          <label className={styles.settingsCheck}>
+            <input
+              type="checkbox"
+              checked={hudVisible}
+              onChange={(event) => setHudVisible(event.target.checked)}
+            />
+            <span>HUD</span>
+          </label>
+          <label className={styles.settingsCheck}>
+            <input
+              type="checkbox"
+              checked={leadVisible}
+              onChange={(event) => setLeadVisible(event.target.checked)}
+            />
+            <span>{c.flightDisplay.lead}</span>
+          </label>
+          <label className={styles.settingsCheck}>
+            <input
+              type="checkbox"
+              checked={labelsVisible}
+              onChange={(event) => setLabelsVisible(event.target.checked)}
+            />
+            <span>{c.flightDisplay.labels}</span>
+          </label>
+        </div>
       </div>
+      <div className={styles.settingsCredits}>
+        <strong>{c.flightDisplay.credits}</strong>
+        <p data-model-credit>
+          {c.modelCredit.lead}{" "}
+          <a href={F35_MODEL.source} target="_blank" rel="noopener noreferrer">
+            &ldquo;F-35 Lightning II&rdquo;
+          </a>{" "}
+          {c.modelCredit.by}{" "}
+          <a href={F35_MODEL.author} target="_blank" rel="noopener noreferrer">
+            andertan
+          </a>
+          {" · "}
+          <a href={F35_MODEL.license} target="_blank" rel="noopener noreferrer">
+            CC BY 4.0
+          </a>
+          {" · "}
+          {c.modelCredit.modified}
+        </p>
+        <p>
+          {c.simulatorNote}{" "}
+          <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+            Open-Meteo
+          </a>
+        </p>
       </div>
-      <dialog ref={displayDialog} className={styles.displayDialog} data-ui aria-labelledby="about-flight-display-title"
-        onClose={() => displayTrigger.current?.focus({ preventScroll: true })}>
-        <div className={styles.displayHeading}>
-          <h2 id="about-flight-display-title">{c.flightDisplay.title}</h2>
-          <button type="button" aria-label={c.flightDisplay.close} onClick={() => displayDialog.current?.close()}>
-            <X size={18} aria-hidden="true" />
-          </button>
-        </div>
-        <label className={styles.displayOption}>
-          <input type="checkbox" checked={leadVisible} onChange={event => setLeadVisible(event.target.checked)} />
-          {c.flightDisplay.lead}
-        </label>
-        <label className={styles.displayOption}>
-          <input type="checkbox" checked={labelsVisible} onChange={event => setLabelsVisible(event.target.checked)} />
-          {c.flightDisplay.labels}
-        </label>
-        <div className={styles.displayCredits}>
-          <strong>{c.flightDisplay.credits}</strong>
-          <p data-model-credit>
-            {c.modelCredit.lead}{" "}
-            <a href={F35_MODEL.source} target="_blank" rel="noopener noreferrer">
-              &ldquo;F-35 Lightning II&rdquo;
-            </a>{" "}
-            {c.modelCredit.by}{" "}
-            <a href={F35_MODEL.author} target="_blank" rel="noopener noreferrer">
-              andertan
-            </a>
-            {" · "}
-            <a href={F35_MODEL.license} target="_blank" rel="noopener noreferrer">
-              CC BY 4.0
-            </a>
-            {" · "}
-            {c.modelCredit.modified}
-          </p>
-          <p>{c.simulatorNote} <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a></p>
-        </div>
-      </dialog>
+      <button
+        type="button"
+        className={styles.settingsDone}
+        onClick={() => displayDialog.current?.close()}
+      >
+        {locale === "id" ? "Nikmati penerbangan" : "Enjoy the flight"}
+      </button>
+    </dialog>
     </div>
   );
 }

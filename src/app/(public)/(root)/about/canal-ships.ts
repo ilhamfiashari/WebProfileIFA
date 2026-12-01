@@ -714,7 +714,8 @@ function tagged(geometry: THREE.BufferGeometry, look: Look, ship: number) {
   return g;
 }
 
-export function createCanalShips() {
+/** Sliced generator version of `createCanalShips` so building the fleet never blocks a frame. */
+export function* createCanalShipsSteps() {
   const textures = [stripedTexture(40, "#ffffff", "#9a9a9a"), windowTexture(true), windowTexture(false)];
   const [corrugated, warmWindows, coolWindows] = textures;
   const fleet: FleetUniforms = {
@@ -754,7 +755,9 @@ export function createCanalShips() {
   const hullUniform = FLEET.map(vessel => new THREE.Vector4(
     vessel.hull.length * SHIP_SCALE, vessel.hull.beam * SHIP_SCALE, vessel.hull.bowClose, vessel.hull.bowPower));
   const lanesTaken = new Map<number, number>();
-  const vessels = FLEET.map((vessel, i) => {
+  const vessels: ((typeof FLEET)[number] & { loop: number; offset: number; index: number })[] = [];
+  for (let i = 0; i < FLEET.length; i++) {
+    const vessel = FLEET[i];
     const builder = new ShipBuilder(vessel.hull);
     shipTypes[vessel.type](builder);
     builder.outfitting(vessel.type === "tug" || vessel.type === "barge" || vessel.type === "fishing" || vessel.type === "junk");
@@ -769,20 +772,22 @@ export function createCanalShips() {
     const shared = lanesTaken.get(vessel.lane) ?? 0;
     lanesTaken.set(vessel.lane, shared + 1);
     const loop = SHIP_LOOP * (1 + rand(Math.abs(vessel.lane) * 0.37 + 11) * 0.7);
-    return { ...vessel, loop, offset: (rand(Math.abs(vessel.lane) * 1.91 + 5) + shared * 0.5) % 1, index: i };
-  });
+    vessels.push({ ...vessel, loop, offset: (rand(Math.abs(vessel.lane) * 1.91 + 5) + shared * 0.5) % 1, index: i });
+    if (i % 2 === 1) yield;
+  }
   const group = new THREE.Group();
   group.name = "canal-fleet";
-  parts.forEach((geometries, key) => {
+  for (const [key, geometries] of parts.entries()) {
     const merged = mergeGeometries(geometries, false);
     geometries.forEach(geometry => geometry.dispose());
-    if (!merged) return;
+    if (!merged) continue;
     const mesh = new THREE.Mesh(merged, materials[key]);
     mesh.frustumCulled = false;
     mesh.receiveShadow = key !== "lamp" && key !== "neon";
     mesh.name = `fleet-${key}`;
     group.add(mesh);
-  });
+    yield;
+  }
 
   // Wakes: the water shader loops only over ships near the camera, packed first.
   const shipUniform = FLEET.map(() => new THREE.Vector4());
@@ -825,65 +830,78 @@ export function createCanalShips() {
   return { group, materials: Object.values(materials), textures, update, shipUniform, hullUniform: wakeHulls, activeShips: active };
 }
 
+export function createCanalShips() {
+  const gen = createCanalShipsSteps();
+  let step = gen.next();
+  while (!step.done) step = gen.next();
+  return step.value;
+}
+
+let cachedWaterNormalData: Uint8Array | null = null;
+
 /**
  * Tiling water normal map (256², 40 m tile in the shader): a sum of wave
  * trains with integer wave numbers, so it repeats exactly. rg = slope,
- * b = foam/aeration noise. Built once at init (~5 ms), nothing downloaded.
+ * b = foam/aeration noise. Built once and cached (~5 ms first time, 0 ms after).
  */
 export function createWaterNormalTexture() {
   const size = 256;
-  const data = new Uint8Array(size * size * 4);
-  const waves: [number, number, number, number][] = [];
-  for (let i = 0; i < 16; i++) {
-    // Wind from roughly ahead-left: directions spread ±70° around it.
-    const angle = -1.1 + (rand(i * 3.1) - 0.5) * 2.4;
-    const k = 2 + Math.floor(Math.pow(rand(i * 5.7), 1.4) * 22);
-    const nx = Math.round(Math.cos(angle) * k), nz = Math.round(Math.sin(angle) * k);
-    if (!nx && !nz) continue;
-    const amp = Math.pow(Math.hypot(nx, nz), -1.5);
-    waves.push([nx, nz, amp, rand(i * 9.3) * Math.PI * 2]);
-  }
-  // Separable evaluation: cos(a + b) = cos a cos b - sin a sin b, per wave.
-  const slopes = new Float32Array(size * size * 2);
-  const cx = new Float32Array(size), sx_ = new Float32Array(size), cy = new Float32Array(size), sy_ = new Float32Array(size);
-  for (const [nx, nz, amp, phase] of waves) {
-    for (let i = 0; i < size; i++) {
-      const ax = (2 * Math.PI * nx * i) / size + phase, ay = (2 * Math.PI * nz * i) / size;
-      cx[i] = Math.cos(ax); sx_[i] = Math.sin(ax); cy[i] = Math.cos(ay); sy_[i] = Math.sin(ay);
+  let data = cachedWaterNormalData;
+  if (!data) {
+    data = new Uint8Array(size * size * 4);
+    const waves: [number, number, number, number][] = [];
+    for (let i = 0; i < 16; i++) {
+      // Wind from roughly ahead-left: directions spread ±70° around it.
+      const angle = -1.1 + (rand(i * 3.1) - 0.5) * 2.4;
+      const k = 2 + Math.floor(Math.pow(rand(i * 5.7), 1.4) * 22);
+      const nx = Math.round(Math.cos(angle) * k), nz = Math.round(Math.sin(angle) * k);
+      if (!nx && !nz) continue;
+      const amp = Math.pow(Math.hypot(nx, nz), -1.5);
+      waves.push([nx, nz, amp, rand(i * 9.3) * Math.PI * 2]);
     }
-    for (let y = 0; y < size; y++) {
-      const c1 = cy[y], s1 = sy_[y], row = y * size * 2;
-      for (let x = 0; x < size; x++) {
-        const c = (cx[x] * c1 - sx_[x] * s1) * amp;
-        slopes[row + x * 2] += c * nx;
-        slopes[row + x * 2 + 1] += c * nz;
+    // Separable evaluation: cos(a + b) = cos a cos b - sin a sin b, per wave.
+    const slopes = new Float32Array(size * size * 2);
+    const cx = new Float32Array(size), sx_ = new Float32Array(size), cy = new Float32Array(size), sy_ = new Float32Array(size);
+    for (const [nx, nz, amp, phase] of waves) {
+      for (let i = 0; i < size; i++) {
+        const ax = (2 * Math.PI * nx * i) / size + phase, ay = (2 * Math.PI * nz * i) / size;
+        cx[i] = Math.cos(ax); sx_[i] = Math.sin(ax); cy[i] = Math.cos(ay); sy_[i] = Math.sin(ay);
+      }
+      for (let y = 0; y < size; y++) {
+        const c1 = cy[y], s1 = sy_[y], row = y * size * 2;
+        for (let x = 0; x < size; x++) {
+          const c = (cx[x] * c1 - sx_[x] * s1) * amp;
+          slopes[row + x * 2] += c * nx;
+          slopes[row + x * 2 + 1] += c * nz;
+        }
       }
     }
-  }
-  let rms = 0;
-  for (let i = 0; i < slopes.length; i++) rms += slopes[i] * slopes[i];
-  rms = Math.sqrt(rms / (size * size * 2));
-  const lattices = new Map<number, Float32Array>();
-  const foam = (x: number, y: number, cell: number) => {
-    const p = size / cell;
-    let lattice = lattices.get(cell);
-    if (!lattice) {
-      lattice = new Float32Array(p * p);
-      for (let i = 0; i < lattice.length; i++) lattice[i] = rand((i % p) * 31.7 + Math.floor(i / p) * 97.3 + cell);
-      lattices.set(cell, lattice);
+    let rms = 0;
+    for (let i = 0; i < slopes.length; i++) rms += slopes[i] * slopes[i];
+    rms = Math.sqrt(rms / (size * size * 2));
+    const lattices = new Map<number, Float32Array>();
+    const foam = (x: number, y: number, cell: number) => {
+      const p = size / cell;
+      let lattice = lattices.get(cell);
+      if (!lattice) {
+        lattice = new Float32Array(p * p);
+        for (let i = 0; i < lattice.length; i++) lattice[i] = rand((i % p) * 31.7 + Math.floor(i / p) * 97.3 + cell);
+        lattices.set(cell, lattice);
+      }
+      const gx = x / cell, gy = y / cell, ix = Math.floor(gx), iy = Math.floor(gy);
+      const fx = gx - ix, fy = gy - iy, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+      const x0 = ix % p, x1 = (ix + 1) % p, y0 = (iy % p) * p, y1 = ((iy + 1) % p) * p;
+      const a = lattice[y0 + x0], b = lattice[y0 + x1], c = lattice[y1 + x0], d = lattice[y1 + x1];
+      return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+    };
+    for (let i = 0; i < size * size; i++) {
+      const x = i % size, y = Math.floor(i / size);
+      data[i * 4] = Math.round(Math.max(0, Math.min(255, (slopes[i * 2] / (rms * 3)) * 127.5 + 127.5)));
+      data[i * 4 + 1] = Math.round(Math.max(0, Math.min(255, (slopes[i * 2 + 1] / (rms * 3)) * 127.5 + 127.5)));
+      data[i * 4 + 2] = Math.round((foam(x, y, 16) * 0.6 + foam(x, y, 4) * 0.4) * 255);
+      data[i * 4 + 3] = 255;
     }
-    const gx = x / cell, gy = y / cell, ix = Math.floor(gx), iy = Math.floor(gy);
-    const fx = gx - ix, fy = gy - iy, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
-    const x0 = ix % p, x1 = (ix + 1) % p, y0 = (iy % p) * p, y1 = ((iy + 1) % p) * p;
-    const a = lattice[y0 + x0], b = lattice[y0 + x1], c = lattice[y1 + x0], d = lattice[y1 + x1];
-    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
-  };
-  for (let i = 0; i < size * size; i++) {
-    const x = i % size, y = Math.floor(i / size);
-    data[i * 4] = Math.round(Math.max(0, Math.min(255, (slopes[i * 2] / (rms * 3)) * 127.5 + 127.5)));
-    data[i * 4 + 1] = Math.round(Math.max(0, Math.min(255, (slopes[i * 2 + 1] / (rms * 3)) * 127.5 + 127.5)));
-    data[i * 4 + 2] = Math.round((foam(x, y, 16) * 0.6 + foam(x, y, 4) * 0.4) * 255);
-    data[i * 4 + 3] = 255;
+    cachedWaterNormalData = data;
   }
   const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat, THREE.UnsignedByteType);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;

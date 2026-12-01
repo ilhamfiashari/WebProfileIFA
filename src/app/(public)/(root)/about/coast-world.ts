@@ -231,20 +231,40 @@ export type CoastWorld = {
   dispose(): void;
 };
 
-/** Build the height map in slices; each `yield` lets the page breathe. */
+let cachedCoastTerrain: { heights: Float32Array; levels: Float32Array; packed: Uint16Array } | null = null;
+const cachedClipmaps = new Map<string, { positions: Float32Array; cellSizes: Float32Array; indices: Uint32Array }>();
+
+/** Build the height map in slices; each `yield` lets the page breathe. Cached after first build. */
 export function* createCoastWorld(): Generator<unknown, CoastWorld, unknown> {
-  const size = COAST.size, heights = new Float32Array(size * size), levels = new Float32Array(size * size), point = { height: 0, level: 0 };
-  for (let row = 0; row < size; row++) {
-    for (let column = 0; column < size; column++) {
-      elevation((column + 0.5) / size, (row + 0.5) / size, point);
-      heights[row * size + column] = point.height; levels[row * size + column] = point.level;
+  const size = COAST.size;
+  let heights: Float32Array;
+  let levels: Float32Array;
+  let packed: Uint16Array;
+  if (cachedCoastTerrain) {
+    ({ heights, levels, packed } = cachedCoastTerrain);
+  } else {
+    heights = new Float32Array(size * size);
+    levels = new Float32Array(size * size);
+    const point = { height: 0, level: 0 };
+    for (let row = 0; row < size; row++) {
+      const v = (row + 0.5) / size;
+      const rowBase = row * size;
+      for (let column = 0; column < size; column++) {
+        elevation((column + 0.5) / size, v, point);
+        heights[rowBase + column] = point.height;
+        levels[rowBase + column] = point.level;
+      }
+      if (row % 4 === 3) yield;
     }
-    if (row % 12 === 11) yield;
+    // Red: terrain height. Green: the level of the water standing there.
+    packed = new Uint16Array(size * size * 2);
+    for (let i = 0; i < heights.length; i++) {
+      packed[i * 2] = THREE.DataUtils.toHalfFloat(heights[i]);
+      packed[i * 2 + 1] = THREE.DataUtils.toHalfFloat(levels[i]);
+      if ((i & 65535) === 65535) yield;
+    }
+    cachedCoastTerrain = { heights, levels, packed };
   }
-  // Red: terrain height. Green: the level of the water standing there.
-  const packed = new Uint16Array(size * size * 2);
-  for (let i = 0; i < heights.length; i++) { packed[i * 2] = THREE.DataUtils.toHalfFloat(heights[i]); packed[i * 2 + 1] = THREE.DataUtils.toHalfFloat(levels[i]); }
-  yield;
   const heightTexture = new THREE.DataTexture(packed, size, size, THREE.RGFormat, THREE.HalfFloatType);
   heightTexture.wrapS = heightTexture.wrapT = THREE.RepeatWrapping;
   heightTexture.minFilter = heightTexture.magFilter = THREE.LinearFilter;
@@ -270,22 +290,56 @@ export function* createCoastWorld(): Generator<unknown, CoastWorld, unknown> {
  * it to world-aligned positions and the surface does not swim as the camera moves.
  */
 export function createClipmap(cell: number, levels: number, span = 96) {
-  const positions: number[] = [], cellSizes: number[] = [], indices: number[] = [];
-  for (let level = 0; level < levels; level++) {
-    const size = cell * 2 ** level, half = span / 2, hole = level ? span / 4 - 1 : -1, start = positions.length / 3;
-    for (let row = 0; row <= span; row++) for (let column = 0; column <= span; column++) {
-      positions.push((column - half) * size, 0, (row - half) * size); cellSizes.push(size);
+  const key = `${cell}:${levels}:${span}`;
+  let buffers = cachedClipmaps.get(key);
+  if (!buffers) {
+    const vertsPerLevel = (span + 1) * (span + 1);
+    const totalVerts = levels * vertsPerLevel;
+    const positions = new Float32Array(totalVerts * 3);
+    const cellSizes = new Float32Array(totalVerts);
+    const half = span / 2;
+    let quadCount = 0;
+    for (let level = 0; level < levels; level++) {
+      const hole = level ? span / 4 - 1 : -1;
+      for (let row = 0; row < span; row++) for (let column = 0; column < span; column++) {
+        if (Math.abs(column + 0.5 - half) < hole && Math.abs(row + 0.5 - half) < hole) continue;
+        quadCount++;
+      }
     }
-    for (let row = 0; row < span; row++) for (let column = 0; column < span; column++) {
-      // The centre of every outer ring is left open (with one cell of overlap) for the finer ring inside.
-      if (Math.abs(column + 0.5 - half) < hole && Math.abs(row + 0.5 - half) < hole) continue;
-      const a = start + row * (span + 1) + column, b = a + 1, c = a + span + 1, d = c + 1;
-      indices.push(a, c, b, b, c, d);
+    const indices = new Uint32Array(quadCount * 6);
+    let vCursor = 0;
+    let iCursor = 0;
+    for (let level = 0; level < levels; level++) {
+      const size = cell * 2 ** level, hole = level ? span / 4 - 1 : -1, start = vCursor;
+      for (let row = 0; row <= span; row++) {
+        const z = (row - half) * size;
+        for (let column = 0; column <= span; column++) {
+          const p = vCursor * 3;
+          positions[p] = (column - half) * size;
+          positions[p + 1] = 0;
+          positions[p + 2] = z;
+          cellSizes[vCursor] = size;
+          vCursor++;
+        }
+      }
+      for (let row = 0; row < span; row++) for (let column = 0; column < span; column++) {
+        // The centre of every outer ring is left open (with one cell of overlap) for the finer ring inside.
+        if (Math.abs(column + 0.5 - half) < hole && Math.abs(row + 0.5 - half) < hole) continue;
+        const a = start + row * (span + 1) + column, b = a + 1, c = a + span + 1, d = c + 1;
+        indices[iCursor++] = a;
+        indices[iCursor++] = c;
+        indices[iCursor++] = b;
+        indices[iCursor++] = b;
+        indices[iCursor++] = c;
+        indices[iCursor++] = d;
+      }
     }
+    buffers = { positions, cellSizes, indices };
+    cachedClipmaps.set(key, buffers);
   }
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("aCell", new THREE.Float32BufferAttribute(cellSizes, 1));
-  geometry.setIndex(indices);
+  geometry.setAttribute("position", new THREE.BufferAttribute(buffers.positions, 3));
+  geometry.setAttribute("aCell", new THREE.BufferAttribute(buffers.cellSizes, 1));
+  geometry.setIndex(new THREE.BufferAttribute(buffers.indices, 1));
   return geometry;
 }

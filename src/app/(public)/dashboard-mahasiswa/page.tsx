@@ -635,6 +635,7 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
           myBookings={activeBookings}
           myProgressDates={progress.map((entry) => entry.date.slice(0, 10))}
           hideDashboardLink
+          basePath="/dashboard-mahasiswa"
         />
       </div>
     </div>

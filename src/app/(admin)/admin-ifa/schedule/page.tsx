@@ -96,6 +96,8 @@ export default async function AdminSchedulePage({ searchParams }: PageProps) {
           connected: false,
           isAdmin: true,
           thesisStudents,
+          basePath: "/admin-ifa/schedule",
+          extraQuery: category ? { category } : undefined,
         }}
         scheduleItems={items}
       />

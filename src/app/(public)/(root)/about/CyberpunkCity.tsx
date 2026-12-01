@@ -13,11 +13,11 @@ import { runIdleSteps, tierPixelRatio, type FrameClock, type FrameInfo, type Ren
 import { FLIGHT_STAGE } from "./use-pilot-flight";
 import { FLIGHT_CAMERA_FOLLOW, FLIGHT_LIMITS, type CockpitPhase, type FlightCameraRig, type PilotState } from "./cockpit-flight";
 import styles from "./AboutCockpit.module.css";
-import { canalWaterShader, createCanalShips, createWaterNormalTexture } from "./canal-ships";
+import { canalWaterShader, createCanalShipsSteps, createWaterNormalTexture } from "./canal-ships";
 import { createAtmosphereUniforms, createSkyMaterial, patchAtmosphereFog, syncAtmosphereUniforms } from "./atmosphere-shaders";
 import { FLASH_LIGHT } from "./flight-atmosphere";
 import { FLIGHT_MOON } from "./flight-cloud-motion";
-import { createCloudLayer } from "./flight-clouds";
+import { createCloudLayerSteps } from "./flight-clouds";
 import { createLightningBolt, createPrecipitation, PRECIPITATION_LAYER } from "./flight-precipitation";
 import type { FlightAtmosphere } from "./use-flight-atmosphere";
 import { DISTRICT, createDistrictUniforms } from "./city-facades";
@@ -36,6 +36,8 @@ type Props = {
   clock: FrameClock;
   /** Continuous sky, sun and weather state (advanced on the same clock). */
   atmosphere: FlightAtmosphere;
+  onProgress?: (progress: number) => void;
+  onReady?: () => void;
 };
 /** Rain/snow density by tier (count only; the field looks the same). */
 const PRECIPITATION_QUALITY: Record<RenderTier, number> = { high: 1, medium: 0.75, low: 0.5 };
@@ -65,12 +67,22 @@ export default function CyberpunkCity(props: Props) {
     // the page stays responsive while the city is assembled. Until the first
     // frame is ready, cleaning up only has to give the context back.
     let teardown = () => {};
+    let readyNotified = false;
+    const notifyProgress = (value: number) => settings.current.onProgress?.(value);
+    const notifyReady = () => {
+      if (readyNotified) return;
+      readyNotified = true;
+      settings.current.onProgress?.(100);
+      settings.current.onReady?.();
+    };
     const build = function* (): Generator<unknown, void, unknown> {
+      notifyProgress(8);
       let renderer: THREE.WebGLRenderer;
       try {
         renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "low-power" });
       } catch {
         mount.dataset.renderer = "fallback";
+        notifyReady();
         return;
       }
       teardown = () => { renderer.forceContextLoss(); renderer.dispose(); };
@@ -90,6 +102,14 @@ export default function CyberpunkCity(props: Props) {
       // height fog / aerial perspective (atmosphere-shaders.ts).
       scene.fog = new THREE.FogExp2(0x000000, 0.0001);
       const camera = new THREE.PerspectiveCamera(48, 1, 3, 45000);
+      camera.rotation.order = "YXZ";
+      const xAxis = new THREE.Vector3(1, 0, 0);
+      const yAxis = new THREE.Vector3(0, 1, 0);
+      const zAxis = new THREE.Vector3(0, 0, 1);
+      const qYaw = new THREE.Quaternion();
+      const qRoll = new THREE.Quaternion();
+      const qPitch = new THREE.Quaternion();
+      const maneuverEuler = new THREE.Euler(0, 0, 0, "YXZ");
       camera.layers.enable(PRECIPITATION_LAYER);
       camera.layers.enable(TRAFFIC_LAYER);
       camera.layers.enable(DETAIL_LAYER);
@@ -131,6 +151,7 @@ export default function CyberpunkCity(props: Props) {
       };
 
       yield;
+      notifyProgress(18);
       // The district: instanced prefab towers with atlas facades, rooftop kit,
       // beacons, greenery, streets, quays, bridges, rail and a few vehicles.
       const district = createDistrictUniforms();
@@ -148,12 +169,14 @@ export default function CyberpunkCity(props: Props) {
       textures.push(moonTexture);
 
       yield;
+      notifyProgress(46);
       // Canal traffic: ten vessels merged per material; their wakes are drawn by the water shader.
-      const canal = createCanalShips();
+      const canal = yield* createCanalShipsSteps();
       scene.add(canal.group);
       materials.push(...canal.materials);
       textures.push(...canal.textures);
       yield;
+      notifyProgress(58);
       const waterNormal = createWaterNormalTexture();
       textures.push(waterNormal);
       // Planar reflection of the real district (High 0.5x / Medium 0.35x of the
@@ -179,15 +202,19 @@ export default function CyberpunkCity(props: Props) {
       water.getReflectionCamera(camera).layers.disable(DETAIL_LAYER);
       for (const material of materials) patchAtmosphereFog(material, uniforms);
       yield;
+      notifyProgress(66);
       // Distant air traffic above the towers (main camera only).
       const traffic = createAirTraffic(uniforms);
       scene.add(traffic.group);
+      yield;
       // Road vehicles, sky lanes, drones, transports and airships within the district.
       const vehicles = createCityTraffic(uniforms);
       scene.add(vehicles.group);
+      yield;
+      notifyProgress(74);
 
       // Volumetric cumulus, GPU rain/snow and the storm's lightning bolt.
-      const clouds = createCloudLayer(uniforms, () => clock.invalidate());
+      const clouds = yield* createCloudLayerSteps(uniforms, () => clock.invalidate());
       scene.add(clouds.mesh, clouds.detailMesh);
       const passage = mount.closest("[data-environment]")?.querySelector<HTMLElement>("[data-cloud-passage]");
       const passageTint = new THREE.Color();
@@ -195,12 +222,14 @@ export default function CyberpunkCity(props: Props) {
       const moonTangent = new THREE.Vector3().crossVectors(moonDirection, new THREE.Vector3(0, 1, 0)).normalize();
       const moonEdge = moonDirection.clone().multiplyScalar(Math.cos(FLIGHT_MOON.radius)).addScaledVector(moonTangent, Math.sin(FLIGHT_MOON.radius));
       const moonCenterScreen = new THREE.Vector3(), moonEdgeScreen = new THREE.Vector3();
+      yield;
       const precipitation = createPrecipitation();
       scene.add(precipitation.mesh);
       const bolt = createLightningBolt();
       scene.add(bolt.mesh);
 
       yield;
+      notifyProgress(84);
       // Quality tiers: High = 4x MSAA HalfFloat targets, Medium = FXAA after the
       // output transform, Low = no composer (the context's own MSAA). One
       // composer and one set of passes serve every tier, so a tier change only
@@ -258,7 +287,7 @@ export default function CyberpunkCity(props: Props) {
       const deep = waterMaterial.uniforms.waterDeep.value as THREE.Color;
       const rainLight = new THREE.Color();
       const neonTint = new THREE.Color(0.2, 0.55, 0.6);
-      let lastLights = -1, lastFlash = -1, travelled = -1, forward = 0, hemiBase = 1;
+      let lastLights = -1, lastFlash = -1, travelled = -1, forward = 0, hemiBase = 1, lastPassageOpacity = "";
       /** Lights, materials and uniforms follow the atmosphere only when it changed. */
       const applyAtmosphere = () => {
         const state = atmosphere.state, lights = atmosphere.lights, l = state.look;
@@ -316,22 +345,47 @@ export default function CyberpunkCity(props: Props) {
         // when the throttle changes, while true distance remains in the HUD.
         const travel = pilot.distance + pilot.opticalDistance * 1.75;
         const speedRatio = Math.max(0, Math.min(1, (pilot.speed - 180) / (1043 - 180)));
-        camera.position.set(Math.sin(pilot.elapsed * 0.07) * 8, pilot.altitude * 0.3048, 0);
+        const fpsWeight = 1 - rig.blend;
+        const pose = pilot.maneuverPose;
+        const sideOffset = pose ? pose.side * 16 * fpsWeight : 0;
+        const liftOffset = pose ? pose.lift * 24 * fpsWeight : 0;
+        camera.position.set(
+          Math.sin(pilot.elapsed * 0.07) * 8 + sideOffset,
+          Math.max(95, pilot.altitude * 0.3048 + liftOffset),
+          0,
+        );
         camera.fov = 47 + speedRatio * 5;
         camera.updateProjectionMatrix();
         // Bank, pitch and lens zoom used to be a CSS transform on the world
         // (a 22%+ upscale of this canvas). Now the camera rolls and the
         // projection carries the same zoom and shift, so the canvas is 1:1.
-        const roll = (-rig.bank * FLIGHT_CAMERA_FOLLOW.roll * Math.PI) / 180;
+        // In FPS (cockpit), the camera is bolted to the airframe so it follows
+        // full bank, pitch and 3D aerobatic maneuvers around the windshield boresight.
+        const deg = Math.PI / 180;
+        const rollFollow = FLIGHT_CAMERA_FOLLOW.roll + (1 - FLIGHT_CAMERA_FOLLOW.roll) * fpsWeight;
+        const roll = -rig.bank * rollFollow * deg;
+        const fpsPitch = rig.pitch * 0.58 * fpsWeight * deg;
         const power = (Math.max(FLIGHT_LIMITS.minSpeed, Math.min(FLIGHT_LIMITS.maxSpeed, pilot.speed)) - FLIGHT_LIMITS.minSpeed) / (FLIGHT_LIMITS.maxSpeed - FLIGHT_LIMITS.minSpeed);
         const zoom = BASE_ZOOM * (1.08 - power * 0.08);
-        const cos = Math.cos(roll), sin = Math.sin(roll);
+        const tpsRoll = -rig.bank * FLIGHT_CAMERA_FOLLOW.roll * deg;
+        const cos = Math.cos(tpsRoll), sin = Math.sin(tpsRoll);
         // Principal point in pixels (y down), moved like the old CSS transform:
-        // p' = O + T + zoom * R(p - O).
+        // p' = O + T + zoom * R(p - O) in TPS; anchored to boresight in FPS.
         const px = vanish * width - originX * width, py = cameraRef.current.horizon * height - originY * height;
-        const cx = originX * width + zoom * (px * cos - py * sin);
-        const cy = originY * height + (rig.pitch * 0.55 * height) / 100 + zoom * (px * sin + py * cos);
-        camera.rotation.set(0, 0, roll);
+        const levelCx = originX * width + zoom * px;
+        const levelCy = originY * height + zoom * py;
+        const tpsCx = originX * width + zoom * (px * cos - py * sin);
+        const tpsCy = originY * height + (rig.pitch * 0.55 * height) / 100 + zoom * (px * sin + py * cos);
+        const cx = tpsCx + (levelCx - tpsCx) * fpsWeight;
+        const cy = tpsCy + (levelCy - tpsCy) * fpsWeight;
+        maneuverEuler.set(fpsPitch, 0, roll, "YXZ");
+        camera.quaternion.setFromEuler(maneuverEuler);
+        if (pose && fpsWeight > 0.001) {
+          qYaw.setFromAxisAngle(yAxis, -pose.yaw * fpsWeight * deg);
+          qRoll.setFromAxisAngle(zAxis, -pose.roll * fpsWeight * deg);
+          qPitch.setFromAxisAngle(xAxis, pose.pitch * fpsWeight * deg);
+          camera.quaternion.multiply(qYaw).multiply(qRoll).multiply(qPitch);
+        }
         const e = camera.projectionMatrix.elements;
         e[0] *= zoom; e[5] *= zoom;
         e[8] = 1 - (2 * cx) / width;
@@ -358,8 +412,14 @@ export default function CyberpunkCity(props: Props) {
         }
         clouds.update(travel, state.drift, state.look.cumulus, state.look.storm, camera.position, tier === "high" ? 32 : tier === "medium" ? 24 : 16);
         if (passage) {
-          passage.style.opacity = (clouds.immersion * .86).toFixed(4);
-          passage.style.backgroundColor = passageTint.copy(uniforms.atmoCloudLit.value).getStyle();
+          const opacity = (clouds.immersion * .86).toFixed(4);
+          if (opacity !== lastPassageOpacity) {
+            lastPassageOpacity = opacity;
+            passage.style.opacity = opacity;
+          }
+          if (clouds.immersion > 0) {
+            passage.style.backgroundColor = passageTint.copy(uniforms.atmoCloudLit.value).getStyle();
+          }
         }
         precipitation.update(dt, pilot.elapsed, Math.max(state.look.rain, state.look.snow * 0.6), state.look.snow,
           forward, state.wind, PRECIPITATION_QUALITY[tier], rainLight);
@@ -368,6 +428,7 @@ export default function CyberpunkCity(props: Props) {
         waterMaterial.uniforms.waterTravel.value = ((travel % WATER_PERIOD) + WATER_PERIOD) % WATER_PERIOD;
         canal.update(pilot.elapsed, travel, night);
         if (tier === "low") renderer.render(scene, camera); else composer.render();
+        notifyReady();
         if (report) {
           moonCenterScreen.copy(moonDirection).multiplyScalar(28000).add(camera.position).project(camera);
           moonEdgeScreen.copy(moonEdge).multiplyScalar(28000).add(camera.position).project(camera);
@@ -421,16 +482,22 @@ export default function CyberpunkCity(props: Props) {
       // program in parallel (KHR_parallel_shader_compile) for the target this
       // tier draws into, so the first frame does not stall on shader linking.
       applyAtmosphere();
+      yield;
+      notifyProgress(88);
       bake();
       yield;
+      notifyProgress(92);
       renderer.setRenderTarget(tier === "low" ? null : composer.readBuffer);
       const compiled = renderer.compileAsync(scene, camera);
       renderer.setRenderTarget(null);
       yield compiled;
+      notifyProgress(97);
       mount.appendChild(renderer.domElement);
       mount.dataset.renderer = "webgl";
+      clock.resetPacing();
       const removeTier = clock.onTier(next => { tier = next; applyTier(); clock.invalidate(); });
       const removeStage = clock.add(FLIGHT_STAGE.city, draw);
+      clock.invalidate();
       const onLost = (event: Event) => {
         event.preventDefault(); lost = true;
         mount.dataset.renderer = "fallback";

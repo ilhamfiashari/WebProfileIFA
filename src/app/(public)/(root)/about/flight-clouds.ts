@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { createCloudDensity, CLOUD_VOLUME_SIZE, CLOUD_VOLUME_VARIANTS } from "./cloud-density";
+import { createCloudDensity, createCloudDensitySteps, CLOUD_VOLUME_SIZE, CLOUD_VOLUME_VARIANTS } from "./cloud-density";
 import { ATMOSPHERE_GLSL, type AtmosphereUniforms } from "./atmosphere-shaders";
 import { CITY_CLOUD_RANGE as RANGE, cityCloudDepth, FLIGHT_MOON } from "./flight-cloud-motion";
 
@@ -145,9 +145,14 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
-export function createCloudLayer(uniforms: AtmosphereUniforms, invalidate?: () => void, coastal = false) {
+function buildCloudLayer(
+  densityData: Uint8Array,
+  uniforms: AtmosphereUniforms,
+  invalidate?: () => void,
+  coastal = false,
+) {
   const texture = new THREE.Data3DTexture(
-    createCloudDensity(),
+    densityData,
     CLOUD_VOLUME_SIZE,
     CLOUD_VOLUME_SIZE,
     CLOUD_VOLUME_SIZE * CLOUD_VOLUME_VARIANTS,
@@ -324,4 +329,18 @@ export function createCloudLayer(uniforms: AtmosphereUniforms, invalidate?: () =
       atlas.dispose();
     },
   };
+}
+
+export function createCloudLayer(uniforms: AtmosphereUniforms, invalidate?: () => void, coastal = false) {
+  return buildCloudLayer(createCloudDensity(), uniforms, invalidate, coastal);
+}
+
+/** Sliced generator version of `createCloudLayer`: builds/reuses the 3D cumulus volume without blocking a frame. */
+export function* createCloudLayerSteps(
+  uniforms: AtmosphereUniforms,
+  invalidate?: () => void,
+  coastal = false,
+): Generator<undefined, ReturnType<typeof buildCloudLayer>, unknown> {
+  const densityData = yield* createCloudDensitySteps();
+  return buildCloudLayer(densityData, uniforms, invalidate, coastal);
 }

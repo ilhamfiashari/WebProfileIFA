@@ -156,6 +156,15 @@ export class FrameClock {
     });
   }
 
+  /** Discard startup/transition frame timings so adaptive quality only judges live frames. */
+  resetPacing() {
+    this.count = 0;
+    this.cursor = 0;
+    this.work = 0;
+    this.goodSince = 0;
+    this.previous = 0;
+  }
+
   dispose() {
     this.running = false;
     cancelAnimationFrame(this.handle);
@@ -244,22 +253,28 @@ export class FrameClock {
 }
 
 /**
- * Runs a scene build written as a generator in slices of at most ~`budget` ms,
- * one slice per idle period (or per frame where `requestIdleCallback` is
- * missing), so building a scene never becomes one long main-thread task.
- * A yielded promise (e.g. `renderer.compileAsync`) is awaited before the next
- * slice. Returns a cancel function; a cancelled build simply stops stepping.
+ * Runs a scene build written as a generator in short frame-paced slices of at
+ * most ~`budget` ms (default 6 ms, leaving ample headroom in a 16.6 ms vsync
+ * for smooth 60 fps loading animations and input), so building a scene never
+ * freezes the main thread yet finishes promptly without waiting on idle
+ * callback timeouts. A yielded promise (e.g. `renderer.compileAsync`) is
+ * awaited before the next slice. Returns a cancel function.
  */
-export function runIdleSteps(steps: Generator<unknown, void, unknown>, budget = 10) {
-  let cancelled = false,
-    handle = 0;
-  const idle = typeof window !== "undefined" && "requestIdleCallback" in window;
+export function runIdleSteps(steps: Generator<unknown, void, unknown>, budget = 6) {
+  let cancelled = false;
+  let rafHandle = 0;
+  let timerHandle = 0;
   const schedule = () => {
-    handle = idle
-      ? window.requestIdleCallback(slice, { timeout: 120 })
-      : window.setTimeout(slice, 16);
+    if (cancelled) return;
+    if (typeof window !== "undefined" && typeof requestAnimationFrame === "function" && !document.hidden) {
+      rafHandle = window.requestAnimationFrame(slice);
+    } else {
+      timerHandle = window.setTimeout(slice, 16);
+    }
   };
   const slice = () => {
+    rafHandle = 0;
+    timerHandle = 0;
     if (cancelled) return;
     const start = performance.now();
     for (;;) {
@@ -269,14 +284,14 @@ export function runIdleSteps(steps: Generator<unknown, void, unknown>, budget = 
         step.value.then(schedule, schedule);
         return;
       }
-      if (performance.now() - start > budget) break;
+      if (performance.now() - start >= budget) break;
     }
     schedule();
   };
   schedule();
   return () => {
     cancelled = true;
-    if (idle) window.cancelIdleCallback(handle);
-    else window.clearTimeout(handle);
+    if (rafHandle) window.cancelAnimationFrame(rafHandle);
+    if (timerHandle) window.clearTimeout(timerHandle);
   };
 }

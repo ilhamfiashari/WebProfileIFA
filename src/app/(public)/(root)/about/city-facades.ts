@@ -479,75 +479,86 @@ function* bakeLayers(): Generator<undefined, Layer[], unknown> {
   return layers;
 }
 
+let cachedFacadeBuffers: { a: Uint8Array; m: Uint8Array; n: Uint8Array } | null = null;
+
 /**
  * Bake the facade arrays (albedo sRGB + glass mask, PBR data, normal). About
  * 16 ms in all; a generator that yields after every layer so the city build
- * never blocks the main thread for long (see `runIdleSteps`).
+ * never blocks the main thread for long (see `runIdleSteps`). Cached after the
+ * first bake so environment switches and revisits reuse the exact pixels.
  */
 export function* bakeFacadeAtlas(): Generator<
   undefined,
   { albedo: THREE.DataArrayTexture; data: THREE.DataArrayTexture; normal: THREE.DataArrayTexture },
   unknown
 > {
-  const layers = yield* bakeLayers();
-  const size = TILE * TILE * 4 * LAYERS;
-  const a = new Uint8Array(size),
-    m = new Uint8Array(size),
+  let a: Uint8Array;
+  let m: Uint8Array;
+  let n: Uint8Array;
+  if (cachedFacadeBuffers) {
+    ({ a, m, n } = cachedFacadeBuffers);
+  } else {
+    const layers = yield* bakeLayers();
+    const size = TILE * TILE * 4 * LAYERS;
+    a = new Uint8Array(size);
+    m = new Uint8Array(size);
     n = new Uint8Array(size);
-  const lut = new Uint8Array(4096);
-  for (let i = 0; i < 4096; i++) {
-    const v = i / 4095;
-    lut[i] = Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055));
-  }
-  const srgb = (v: number) => lut[Math.max(0, Math.min(4095, Math.round(v * 4095)))];
-  for (let k = 0; k < layers.length; k++) {
-    const l = layers[k];
-    const base = k * TILE * TILE * 4;
-    for (let i = 0; i < TILE * TILE; i++) {
-      const o = base + i * 4;
-      a[o] = srgb(l.albedo[i * 3] * l.cavity[i]);
-      a[o + 1] = srgb(l.albedo[i * 3 + 1] * l.cavity[i]);
-      a[o + 2] = srgb(l.albedo[i * 3 + 2] * l.cavity[i]);
-      a[o + 3] = Math.round(l.glass[i] * 255);
-      m[o] = Math.round(l.rough[i] * 255);
-      m[o + 1] = Math.round(l.metal[i] * 255);
-      m[o + 2] = Math.round(l.cavity[i] * 255);
-      m[o + 3] = Math.round(Math.min(1, l.height[i] / 1.2) * 255);
+    const lut = new Uint8Array(4096);
+    for (let i = 0; i < 4096; i++) {
+      const v = i / 4095;
+      lut[i] = Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055));
     }
-    // Sobel of the (wrapping) height field -> tangent-space normal.
-    const hf = l.height,
-      M = TILE - 1;
-    const strength = 2.2 * K;
-    for (let y = 0; y < TILE; y++) {
-      const up = ((y + 1) & M) * TILE,
-        row = y * TILE,
-        down = ((y - 1) & M) * TILE;
-      for (let x = 0; x < TILE; x++) {
-        const r = (x + 1) & M,
-          lft = (x - 1) & M;
-        const dx =
-          hf[down + r] +
-          2 * hf[row + r] +
-          hf[up + r] -
-          (hf[down + lft] + 2 * hf[row + lft] + hf[up + lft]);
-        const dy =
-          hf[up + lft] +
-          2 * hf[up + x] +
-          hf[up + r] -
-          (hf[down + lft] + 2 * hf[down + x] + hf[down + r]);
-        let nx = -dx * strength,
-          ny = -dy * strength;
-        const len = Math.hypot(nx, ny, 1);
-        nx /= len;
-        ny /= len;
-        const o = base + (y * TILE + x) * 4;
-        n[o] = Math.round((nx * 0.5 + 0.5) * 255);
-        n[o + 1] = Math.round((ny * 0.5 + 0.5) * 255);
-        n[o + 2] = Math.round((1 / len) * 255);
-        n[o + 3] = 255;
+    const srgb = (v: number) => lut[Math.max(0, Math.min(4095, Math.round(v * 4095)))];
+    for (let k = 0; k < layers.length; k++) {
+      const l = layers[k];
+      const base = k * TILE * TILE * 4;
+      for (let i = 0; i < TILE * TILE; i++) {
+        const o = base + i * 4;
+        a[o] = srgb(l.albedo[i * 3] * l.cavity[i]);
+        a[o + 1] = srgb(l.albedo[i * 3 + 1] * l.cavity[i]);
+        a[o + 2] = srgb(l.albedo[i * 3 + 2] * l.cavity[i]);
+        a[o + 3] = Math.round(l.glass[i] * 255);
+        m[o] = Math.round(l.rough[i] * 255);
+        m[o + 1] = Math.round(l.metal[i] * 255);
+        m[o + 2] = Math.round(l.cavity[i] * 255);
+        m[o + 3] = Math.round(Math.min(1, l.height[i] / 1.2) * 255);
       }
+      // Sobel of the (wrapping) height field -> tangent-space normal.
+      const hf = l.height,
+        M = TILE - 1;
+      const strength = 2.2 * K;
+      for (let y = 0; y < TILE; y++) {
+        const up = ((y + 1) & M) * TILE,
+          row = y * TILE,
+          down = ((y - 1) & M) * TILE;
+        for (let x = 0; x < TILE; x++) {
+          const r = (x + 1) & M,
+            lft = (x - 1) & M;
+          const dx =
+            hf[down + r] +
+            2 * hf[row + r] +
+            hf[up + r] -
+            (hf[down + lft] + 2 * hf[row + lft] + hf[up + lft]);
+          const dy =
+            hf[up + lft] +
+            2 * hf[up + x] +
+            hf[up + r] -
+            (hf[down + lft] + 2 * hf[down + x] + hf[down + r]);
+          let nx = -dx * strength,
+            ny = -dy * strength;
+          const len = Math.hypot(nx, ny, 1);
+          nx /= len;
+          ny /= len;
+          const o = base + (y * TILE + x) * 4;
+          n[o] = Math.round((nx * 0.5 + 0.5) * 255);
+          n[o + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+          n[o + 2] = Math.round((1 / len) * 255);
+          n[o + 3] = 255;
+        }
+      }
+      yield;
     }
-    yield;
+    cachedFacadeBuffers = { a, m, n };
   }
   const make = (data: Uint8Array, color: boolean) => {
     const texture = new THREE.DataArrayTexture(data, TILE, TILE, LAYERS);
