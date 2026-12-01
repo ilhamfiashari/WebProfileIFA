@@ -35,7 +35,7 @@ describe('Page themes settings over HTTP', () => {
   };
   const defaults = {
     home: { enabled: ['classic', 'window'], default: 'window' },
-    about: { enabled: ['city', 'ocean'], default: 'ocean' },
+    about: { enabled: ['city', 'ocean'], default: 'city' },
   };
 
   beforeAll(async () => {

@@ -18,10 +18,10 @@ export type PageThemeChoice = {
 export type PageThemes = Record<ThemedPage, PageThemeChoice>;
 
 // What the site did before the setting existed: every theme on, the home page
-// opening on "window" and the About page on the tropical coast.
+// opening on "window" and the About page on the cyberpunk city.
 export const DEFAULT_PAGE_THEMES: PageThemes = {
   home: { enabled: ['classic', 'window'], default: 'window' },
-  about: { enabled: ['city', 'ocean'], default: 'ocean' },
+  about: { enabled: ['city', 'ocean'], default: 'city' },
 };
 
 /** Returns a message describing what is wrong with `choice`, or null if valid. */
