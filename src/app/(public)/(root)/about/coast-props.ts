@@ -306,6 +306,70 @@ function addCow(b: PropBuilder, x: number, y: number, z: number, yaw: number, se
   oval(-1.08, 0.52, -0.05, 0.078, 0.103, 0.065, marking);
 }
 
+type CoastalSpecies = "elephant" | "giraffe";
+
+function addCoastalAnimal(builder: PropBuilder, species: CoastalSpecies, x: number, y: number, z: number, seed: number) {
+  const yaw = rand(seed) * Math.PI * 2;
+  const size = 0.72 + rand(seed + 1) * 0.3;
+  const add = (geometry: THREE.BufferGeometry, color: number) => {
+    geometry.scale(size, size, size).rotateY(yaw).translate(x, y, z);
+    builder.add(geometry, color);
+  };
+  const oval = (cx: number, cy: number, cz: number, rx: number, ry: number, rz: number, color: number) =>
+    add(new THREE.SphereGeometry(1, 9, 6).scale(rx, ry, rz).translate(cx, cy, cz), color);
+  type Point = [number, number, number];
+  const limb = (from: Point, to: Point, startRadius: number, endRadius: number, color: number) => {
+    const start = new THREE.Vector3(...from);
+    const axis = new THREE.Vector3(...to).sub(start);
+    const tube = new THREE.CylinderGeometry(endRadius, startRadius, axis.length(), 7);
+    const mid = start.addScaledVector(axis, 0.5);
+    tube.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis.normalize()));
+    add(tube.translate(mid.x, mid.y, mid.z), color);
+  };
+  const elephant = species === "elephant";
+  const coat = elephant ? 0x80796f : 0xd2aa70;
+  const dark = elephant ? 0x5e5954 : 0x825035;
+  const bodyHeight = elephant ? 2.15 : 2.65;
+  oval(0, bodyHeight, 0, elephant ? 1.85 : 1.14, elephant ? 1.08 : 0.62, elephant ? 0.9 : 0.47, coat);
+  for (const side of [-1, 1]) {
+    for (const end of [-1, 1]) {
+      const hip = end * (elephant ? 1.03 : 0.73);
+      const spread = side * (elephant ? 0.54 : 0.32);
+      const foot = hip + 0.16 * side;
+      limb([hip, bodyHeight, spread], [foot, 0.82, spread], elephant ? 0.34 : 0.19, elephant ? 0.24 : 0.095, coat);
+      limb([foot, 0.82, spread], [foot - 0.08, 0.09, spread], elephant ? 0.245 : 0.096, elephant ? 0.23 : 0.068, coat);
+      oval(foot - 0.04, 0.11, spread, elephant ? 0.29 : 0.13, 0.11, elephant ? 0.24 : 0.10, dark);
+    }
+  }
+  if (elephant) {
+    oval(1.55, 2.53, 0, 0.78, 0.85, 0.66, coat);
+    for (const side of [-1, 1]) {
+      oval(1.38, 2.54, side * 0.61, 0.56, 0.68, 0.19, dark);
+      oval(2.02, 2.74, side * 0.45, 0.07, 0.065, 0.05, 0x2f2b25);
+      limb([2.06, 2.1, side * 0.28], [2.68, 1.92, side * 0.35], 0.09, 0.012, 0xdcd1b5);
+    }
+    limb([2.02, 2.48, 0], [2.25, 1.34, 0], 0.30, 0.17, coat);
+    limb([2.25, 1.34, 0], [2.17, 0.52, 0.13], 0.17, 0.105, coat);
+    limb([2.17, 0.52, 0.13], [2.49, 0.47, 0.18], 0.105, 0.08, coat);
+  } else {
+    limb([0.68, 2.78, 0], [1.48, 4.91, 0], 0.39, 0.17, coat);
+    oval(1.68, 4.98, 0, 0.43, 0.22, 0.20, coat);
+    for (const side of [-1, 1]) {
+      limb([1.47, 5.06, side * 0.11], [1.41, 5.39, side * 0.14], 0.068, 0.043, dark);
+      oval(1.43, 5.06, side * 0.23, 0.14, 0.075, 0.13, coat);
+      for (let i = 0; i < 5; i++) {
+        const offset = (i - 2) * 0.34;
+        oval(offset, bodyHeight + (i % 2 ? 0.19 : -0.08), side * 0.45 * Math.sqrt(1 - (offset / 1.14) ** 2),
+          0.16, 0.18, 0.045, dark);
+        oval(0.79 + 0.15 * i, 3.08 + i * 0.38, side * (0.32 - 0.032 * i), 0.12, 0.13, 0.045, dark);
+      }
+    }
+  }
+  const rump = elephant ? -1.65 : -0.96;
+  limb([rump, bodyHeight + 0.22, 0], [rump - 0.17, bodyHeight - 0.92, 0.1], 0.07, 0.035, dark);
+  oval(rump - 0.17, bodyHeight - 1, 0.1, 0.075, 0.17, 0.08, dark);
+}
+
 function buildFarm(world: CoastWorld, farm: (typeof COAST_FARMS)[number], index: number) {
   const b = new PropBuilder();
   const height = (x: number, z: number) => world.heightAt(farm.x + x, farm.z + z);
@@ -1095,6 +1159,27 @@ export function* createCoastProps(
     }
     return false;
   };
+
+  // Each clearing has one merged herd mesh. Individuals stand on sampled terrain.
+  for (const [index, z] of [-19500, -9300, -2200, 7800, 15700, 24100].entries()) {
+    const shore = findMainlandShore(world, z);
+    if (shore === null) continue;
+    const herd = new PropBuilder();
+    const species = index % 2 ? "giraffe" : "elephant";
+    const x = [460, 750, 1100, 1500, 2300].map(distance => shore - distance)
+      .find(wx => isDry(wx, z) && slopeAt(world, wx, z) < 0.25 && !isExcluded(wx, z));
+    if (x === undefined) continue;
+    for (let i = 0; i < 9; i++) {
+      const seed = index * 71 + i * 5;
+      const dx = (rand(seed + 14) - 0.5) * 46, dz = (rand(seed + 31) - 0.5) * 40;
+      if (isDry(x + dx, z + dz) && !isExcluded(x + dx, z + dz)) {
+        addCoastalAnimal(herd, species, dx, groundH(x + dx, z + dz), dz, seed);
+      }
+    }
+    const mesh = commitLandmark(x, z, herd, 37);
+    if (mesh) mesh.name = species;
+    yield;
+  }
 
   // Small coconut cooperatives on gently sloping stretches between the villages.
   for (const z of [-23600, -15400, -6300, 9700, 20600, 30700]) {

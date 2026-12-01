@@ -12,7 +12,7 @@ import {
 import { WeatherPrecipitation } from "@/components/weather/WeatherPrecipitation";
 import { aboutCopy } from "@/i18n/dictionary/about";
 import { CanopyRain } from "./CanopyRain";
-import { cockpitPhase, FLIGHT_CLOUDS, FLIGHT_LIMITS, type CockpitMode, type FlightManeuver } from "./cockpit-flight";
+import { cockpitPhase, FLIGHT_CLOUDS, FLIGHT_LIMITS, MANEUVER_LABELS, type CockpitMode, type FlightManeuver } from "./cockpit-flight";
 import { usePilotFlight } from "./use-pilot-flight";
 import { useFlightAtmosphere } from "./use-flight-atmosphere";
 import { FlightHud, FlightValue } from "./FlightHud";
@@ -143,7 +143,7 @@ const CockpitDeck = memo(function CockpitDeck({
 
 type Environment = "ocean" | "city";
 
-export function AboutCockpit({ locale, environments = ["city", "ocean"], defaultEnvironment = "ocean" }: {
+export function AboutCockpit({ locale, environments = ["city", "ocean"], defaultEnvironment = "city" }: {
   locale: "id" | "en";
   /** Environments the admin left switched on; the select is hidden when only one remains. */
   environments?: Environment[];
@@ -160,7 +160,7 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
   const [environment, setEnvironment] = useState<Environment>(defaultEnvironment);
   const [view, setView] = useState<View>("tps");
   const [hudVisible, setHudVisible] = useState(!coastalStart);
-  const [navigationVisible, setNavigationVisible] = useState(!coastalStart);
+  const [navigationVisible, setNavigationVisible] = useState(true);
   const [leadVisible, setLeadVisible] = useState(!coastalStart);
   const [labelsVisible, setLabelsVisible] = useState(false);
   const [preview, setPreview] = useState<Preview>(coastalStart ? "clear" : "live");
@@ -481,10 +481,9 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
             startManeuver(event.target.value as FlightManeuver);
           }}>
           <option value="">{locale === "id" ? "Pilih manuver" : "Choose maneuver"}</option>
-          <option value="roll-left">{locale === "id" ? "Guling kiri" : "Left roll"}</option>
-          <option value="roll-right">{locale === "id" ? "Guling kanan" : "Right roll"}</option>
-          <option value="climb">{locale === "id" ? "Menanjak" : "Climb"}</option>
-          <option value="dive">{locale === "id" ? "Menukik" : "Dive"}</option>
+          {Object.entries(MANEUVER_LABELS).map(([key, names]) => (
+            <option key={key} value={key}>{names[locale === "id" ? 0 : 1]}</option>
+          ))}
         </select>
         {environment === "ocean" && <div className={styles.cloudControl}>
           <label htmlFor="about-cloud-density">{c.cloudDensity}</label>
@@ -531,7 +530,7 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
           </div>
         </fieldset>
         <fieldset className={styles.flightControl}>
-          <legend>{c.selectedAltitude}</legend>
+          <legend>{c.selectedAltitude}{environment === "ocean" && " (AGL)"}</legend>
           <div className={styles.controlReadout}>
             <output>{targetAltitude.toLocaleString("en-US")}</output>
             <span>FT</span>

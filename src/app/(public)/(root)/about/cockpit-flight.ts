@@ -264,18 +264,69 @@ export function flightScenery(state: Pick<PilotState, "speed" | "altitude" | "di
   };
 }
 
-export type FlightManeuver = "roll-left" | "roll-right" | "climb" | "dive";
+export const MANEUVER_LABELS = {
+  "climb": ["Pitch naik", "Pitch up"],
+  "dive": ["Pitch turun", "Pitch down"],
+  "roll-left": ["Roll kiri", "Left roll"],
+  "roll-right": ["Roll kanan", "Right roll"],
+  "yaw-left": ["Yaw kiri", "Left yaw"],
+  "yaw-right": ["Yaw kanan", "Right yaw"],
+  "high-g": ["High-G Turn", "High-G Turn"],
+  "barrel": ["Barrel Roll", "Barrel Roll"],
+  "split-s": ["Split-S", "Split-S"],
+  "scissors": ["Scissors", "Scissors"],
+  "rolling-scissors": ["Rolling Scissors", "Rolling Scissors"],
+  "spiral": ["Spiral Dive", "Spiral Dive"],
+  "cobra": ["Pugachev’s Cobra", "Pugachev’s Cobra"],
+} as const;
+export type FlightManeuver = keyof typeof MANEUVER_LABELS;
 export const MANEUVER_SECONDS = 5;
 
 export function flightManeuverPose(maneuver: FlightManeuver, elapsed: number) {
   const t = bounded(elapsed / MANEUVER_SECONDS, 0, 1);
   const envelope = Math.sin(Math.PI * t) ** 2;
-  if (maneuver === "climb" || maneuver === "dive") {
-    return { x: 0, y: (maneuver === "climb" ? -1 : 1) * envelope, roll: 0, pitchLimit: 25 };
+  const ease = (v: number) => v ** 3 * (v * (v * 6 - 15) + 10);
+  const spin = ease(t);
+  const phase = 2 * Math.PI * spin;
+  const arc = Math.sin(phase);
+  const lift = (1 - Math.cos(phase)) * 0.5;
+  const pose = { x: 0, y: 0, roll: 0, pitch: 0, yaw: 0, side: 0, lift: 0, pitchLimit: 15 };
+  switch (maneuver) {
+    case "climb":
+    case "dive":
+      return { ...pose, y: (maneuver === "climb" ? -1 : 1) * envelope, pitchLimit: 25 };
+    case "roll-left":
+    case "roll-right": {
+      const sign = maneuver === "roll-left" ? -1 : 1;
+      return { ...pose, x: sign * envelope * 0.56, y: -0.38 * envelope, roll: sign * 360 * spin };
+    }
+    case "yaw-left":
+    case "yaw-right":
+      return { ...pose, yaw: (maneuver === "yaw-left" ? -1 : 1) * 22 * envelope };
+    case "high-g":
+      return { ...pose, x: envelope, roll: 42 * envelope, side: 1.6 * envelope, y: -0.25 * envelope };
+    case "barrel":
+      return { ...pose, roll: 360 * spin, side: 1.6 * arc, lift: 2.5 * lift, pitch: 14 * arc };
+    case "split-s": {
+      const entry = ease(Math.min(1, t / 0.34));
+      const halfLoop = ease(bounded((t - 0.34) / 0.50, 0, 1));
+      const catchUp = ease(bounded((t - 0.62) / 0.38, 0, 1));
+      // At the exit the chase view swings back behind the level aircraft.
+      return { ...pose, roll: 180 * entry, pitch: 180 * halfLoop, yaw: 180 * catchUp,
+        lift: -2 * Math.sin(Math.PI * halfLoop), y: 0.6 * Math.sin(Math.PI * halfLoop) };
+    }
+    case "scissors":
+    case "rolling-scissors": {
+      const weave = Math.sin(phase * 1.5) * envelope;
+      return { ...pose, x: weave, side: 1.5 * weave, yaw: 16 * weave,
+        roll: maneuver === "scissors" ? 34 * weave : 360 * Math.sin(phase) * envelope };
+    }
+    case "spiral":
+      return { ...pose, x: envelope, y: 0.8 * envelope, roll: 40 * envelope, yaw: 18 * arc,
+        side: 1.3 * arc, lift: -1.7 * lift };
+    case "cobra":
+      return { ...pose, pitch: 102 * envelope, lift: 0.9 * envelope };
   }
-  const sign = maneuver === "roll-left" ? -1 : 1;
-  const spin = t * t * t * (t * (t * 6 - 15) + 10);
-  return { x: sign * envelope * 0.56, y: -0.38 * envelope, roll: sign * 360 * spin, pitchLimit: 15 };
 }
 
 export type PilotInput = {
@@ -307,7 +358,7 @@ export type PilotState = {
   distance: number;
   opticalDistance: number;
   altitudeHold: boolean;
-  maneuverRoll?: number;
+  maneuverPose?: ReturnType<typeof flightManeuverPose>;
 };
 export function createPilotState(latitude: number, longitude: number): PilotState {
   return {

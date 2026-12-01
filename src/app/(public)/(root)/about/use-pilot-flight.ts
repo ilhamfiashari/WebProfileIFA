@@ -127,7 +127,7 @@ export function usePilotFlight(
         maneuverRef.current = null;
         setManeuver(null);
       } else if (pose) {
-        flightRef.current.maneuverRoll = pose.roll;
+        flightRef.current.maneuverPose = pose;
       }
       // Paused or reduced-motion static frames land on the chosen view at once.
       advanceCameraRig(cameraRef.current, flightRef.current, viewRef.current, dt, clock.isRunning);
@@ -205,7 +205,7 @@ export function usePilotFlight(
       instrumentsRef.current?.(pilot.speed, pilot.altitude, ((pilot.heading % 360) + 360) % 360);
       // Diagnostics only, at most four times per second.
       if (report) {
-        viewport.dataset.maneuverRoll = (pilot.maneuverRoll ?? 0).toFixed(2);
+        viewport.dataset.maneuverRoll = (pilot.maneuverPose?.roll ?? 0).toFixed(2);
         viewport.dataset.bank = pilot.bank.toFixed(2);
         viewport.dataset.pitch = pilot.pitch.toFixed(2);
         viewport.dataset.flightTime = pilot.elapsed.toFixed(2);

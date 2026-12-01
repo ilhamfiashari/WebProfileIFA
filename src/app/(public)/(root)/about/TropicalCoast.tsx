@@ -40,7 +40,7 @@ const BAND = (altitude: number) => altitude < 5000 ? "low" : altitude < 20000 ? 
 type Hull = "cargo" | "tanker" | "cruise" | "barge" | "ferry" | "speedboat" | "fishing" | "yacht";
 // length (m), speed (m/s), how long a wake it leaves (in hull lengths), masthead light height (m).
 const HULLS: Record<Hull, { length: number; speed: number; wake: number; lamp: number }> = {
-  cargo: { length: 240, speed: 9, wake: 1.3, lamp: 38 }, tanker: { length: 260, speed: 7, wake: 1.1, lamp: 34 }, cruise: { length: 290, speed: 10, wake: 1.4, lamp: 46 },
+  cargo: { length: 348, speed: 9, wake: 1.3, lamp: 47 }, tanker: { length: 260, speed: 7, wake: 1.1, lamp: 34 }, cruise: { length: 290, speed: 10, wake: 1.4, lamp: 46 },
   barge: { length: 90, speed: 4, wake: 0.9, lamp: 12 }, ferry: { length: 130, speed: 13, wake: 1.7, lamp: 24 }, speedboat: { length: 14, speed: 24, wake: 7, lamp: 3 },
   fishing: { length: 22, speed: 3.5, wake: 1.4, lamp: 7 }, yacht: { length: 18, speed: 4.5, wake: 1.6, lamp: 17 },
 };
@@ -53,6 +53,8 @@ const LANES: [number, 1 | -1, Hull][] = [
   [-7450, 1, "fishing"], [-6100, 1, "yacht"], [-4800, -1, "ferry"], [-3900, 1, "fishing"],
   [-3400, -1, "speedboat"], [-1700, 1, "ferry"], [-350, 1, "barge"], [740, -1, "cargo"],
   [1800, 1, "tanker"], [3300, -1, "cargo"], [4100, 1, "yacht"], [5200, -1, "cruise"],
+  [6100, 1, "cargo"], [7000, -1, "cargo"], [8200, 1, "tanker"], [9300, -1, "cargo"],
+  [10600, 1, "cargo"], [11900, -1, "cargo"], [13000, 1, "ferry"], [14400, -1, "cargo"],
 ];
 // Spread along the whole tile, so some vessel is always in sight.
 const VOYAGES = LANES.map(([x, direction, hull], index) => ({ x, direction, hull, z: ((index * 7) % LANES.length) / LANES.length * COAST.tile - COAST.tile / 2 + (index % 3) * 900 }));
@@ -107,6 +109,7 @@ function shipGeometry(hull: Hull) {
     prow(4.6, 18, 1.8, 0.4, 0, 0xf6f6f2); box(2.4, 1.2, 5, 0, 1.8, 2.5, 0xe2e4e6); box(0.3, 17, 0.3, 0, 1.8, -1.5, 0xc9ccd0); box(0.25, 13, 6, 0, 4.4, 2, 0xf4f1e8);
   }
   const merged = mergeGeometries(parts)!;
+  if (hull === "cargo") merged.scale(1.45, 1.23, 1.45);
   for (const part of parts) part.dispose();
   return merged;
 }
@@ -198,6 +201,8 @@ export default function TropicalCoast(props: Props) {
       yield;
       const coastProps = yield* createCoastProps(world, uniforms, coast);
       scene.add(coastProps.group);
+      mount.dataset.elephantHerds = String(coastProps.group.children.filter(mesh => mesh.name === "elephant").length);
+      mount.dataset.giraffeHerds = String(coastProps.group.children.filter(mesh => mesh.name === "giraffe").length);
 
       yield;
       const shipMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.54, metalness: 0.12 });
@@ -264,8 +269,8 @@ export default function TropicalCoast(props: Props) {
         origin.x = ((origin.x + Math.sin(yaw) * step + half) % COAST.tile + COAST.tile) % COAST.tile - half;
         origin.y = ((origin.y - Math.cos(yaw) * step + half) % COAST.tile + COAST.tile) % COAST.tile - half;
         // The camera never goes through a hillside: over high ground it rides above the terrain.
-        const clearance = Math.max(pilot.altitude * 0.3048, Math.max(0, world.heightAt(origin.x, origin.y)) + 140);
-        eye = eye ? eye + (clearance - eye) * (dt > 0 ? Math.min(1, dt * 3) : 1) : clearance;
+        const clearance = pilot.altitude * 0.3048 + Math.max(0, world.heightAt(origin.x, origin.y), world.levelAt(origin.x, origin.y));
+        eye = clearance;
         camera.position.set(0, eye, 0);
         const speedRatio = Math.max(0, Math.min(1, (pilot.speed - 180) / (1043 - 180)));
         camera.fov = 47 + speedRatio * 5;

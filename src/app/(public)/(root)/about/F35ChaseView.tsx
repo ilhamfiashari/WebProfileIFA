@@ -518,12 +518,18 @@ export default function F35ChaseView({
       const heave = turbulence * 0.07 * (Math.sin(t * 1.6 + 0.3) * 0.7 + Math.sin(t * 3.3 + 1.7) * 0.3);
 
       const blend = rig.blend;
+      const pose = state.maneuverPose;
       plane.position.set(
-        chase.swayX.value * blend + shakeX,
-        chase.swayY.value * blend + shakeY + heave,
+        (chase.swayX.value + (pose?.side ?? 0)) * blend + shakeX,
+        (chase.swayY.value + (pose?.lift ?? 0)) * blend + shakeY + heave,
         -chase.surge.value * blend,
       );
-      plane.rotation.set((state.pitch + gustPitch) * DEG, -yaw * DEG, -(state.bank + gustRoll + (state.maneuverRoll ?? 0)) * DEG);
+      plane.rotation.set((state.pitch + gustPitch) * DEG, -yaw * DEG, -(state.bank + gustRoll) * DEG);
+      if (pose) {
+        plane.rotateY(-pose.yaw * DEG);
+        plane.rotateX(pose.pitch * DEG);
+        plane.rotateZ(-pose.roll * DEG);
+      }
       plane.updateMatrixWorld();
 
       // Camera. Chase: behind and above the aim point, rolled and pitched by the

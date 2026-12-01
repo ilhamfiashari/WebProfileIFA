@@ -3,7 +3,7 @@ import { ATMOSPHERE_GLSL, type AtmosphereUniforms } from "./atmosphere-shaders";
 import { COAST, COAST_FARMS, COAST_RIVER, COAST_ROAD } from "./coast-world";
 
 /** Ships whose wakes the sea shader draws. */
-export const COAST_SHIPS = 30;
+export const COAST_SHIPS = 38;
 
 /**
  * Uniforms of the coast, next to the shared atmosphere ones. Land and sea are

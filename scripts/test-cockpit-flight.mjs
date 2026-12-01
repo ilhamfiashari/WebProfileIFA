@@ -8,7 +8,7 @@ const solarSource = readFileSync(new URL('../src/lib/solar-phase.ts', import.met
 const solarCompiled = ts.transpileModule(solarSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const solarModule = `data:text/javascript;base64,${Buffer.from(solarCompiled).toString('base64')}`;
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText.replace('"@/lib/solar-phase"', JSON.stringify(solarModule));
-const { advanceFlightCloud, projectFlightCloud, createFlightClouds, cockpitPhase, createPilotState, advancePilot, leadFromPilot, dampFlight, dampAttitude, flightScenery, flightControlSurfaces, flightCloudFade, flightExhaust, flightOpticalSpeed, flightManeuverPose, MANEUVER_SECONDS, projectAerialWater, FLIGHT_VIEW_HORIZON, FLIGHT_CLOUD_DEPTH, FLIGHT_CLOUDS, FLIGHT_LIMITS, FLIGHT_DEFAULTS } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
+const { advanceFlightCloud, projectFlightCloud, createFlightClouds, cockpitPhase, createPilotState, advancePilot, leadFromPilot, dampFlight, dampAttitude, flightScenery, flightControlSurfaces, flightCloudFade, flightExhaust, flightOpticalSpeed, flightManeuverPose, MANEUVER_LABELS, MANEUVER_SECONDS, projectAerialWater, FLIGHT_VIEW_HORIZON, FLIGHT_CLOUD_DEPTH, FLIGHT_CLOUDS, FLIGHT_LIMITS, FLIGHT_DEFAULTS } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
 
 for (const x of [-750, -200, 0, 200, 750]) {
  const start = { x, y: 140, z: 1600, width: 500, opacity: .6 };
@@ -268,3 +268,19 @@ for (const kind of ['roll-left', 'roll-right', 'climb', 'dive']) {
  }
 }
 console.log('PASS visual rolls, climbs and dives ease in and out');
+
+// Every show pose must join ordinary chase flight without a visible cut.
+for (const kind of Object.keys(MANEUVER_LABELS)) {
+  for (const time of [0, MANEUVER_SECONDS]) {
+    const { roll, pitch, yaw, side, lift } = flightManeuverPose(kind, time);
+    const halfAngle = Math.PI / 360;
+    const [a, b, c] = [-yaw, pitch, -roll].map(angle => angle * halfAngle);
+    const w = Math.cos(a) * Math.cos(b) * Math.cos(c) + Math.sin(a) * Math.sin(b) * Math.sin(c);
+    assert(Math.abs(Math.abs(w) - 1) < 1e-6, kind + ' endpoint rotation');
+    assert(Math.hypot(side, lift) < 1e-6, kind + ' endpoint translation');
+  }
+  const frames = Array.from({length: 151}, (_, i) => flightManeuverPose(kind, i / 30));
+  assert(frames.every(frame => Object.values(frame).every(Number.isFinite)), kind);
+  assert(frames.some(({x, y, yaw, pitch, roll}) => Math.max(...[x,y,yaw,pitch,roll].map(Math.abs)) > 0.5), kind);
+}
+console.log('PASS all show poses return to level chase view');

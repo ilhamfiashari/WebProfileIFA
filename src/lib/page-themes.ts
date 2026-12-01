@@ -4,10 +4,10 @@ export type PageThemes = {
 };
 
 // What the site does when nothing is saved (or the backend can't be reached):
-// every theme on, home opens on "window", About on the tropical coast.
+// every theme on, home opens on "window", About on the cyberpunk city.
 export const DEFAULT_PAGE_THEMES: PageThemes = {
   home: { enabled: ["classic", "window"], default: "window" },
-  about: { enabled: ["city", "ocean"], default: "ocean" },
+  about: { enabled: ["city", "ocean"], default: "city" },
 };
 
 /** Keeps only the ids this page knows, and falls back to the defaults when the
