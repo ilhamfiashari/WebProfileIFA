@@ -18,7 +18,9 @@ ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0 \
     PORT=3001 \
     NODE_OPTIONS=--dns-result-order=ipv4first
+# hadolint ignore=DL3005
 RUN apt-get update \
+  && apt-get upgrade -y \
   && apt-get install -y --no-install-recommends tini \
   && rm -rf /var/lib/apt/lists/*
 # npm is only needed by the build stages; drop it from the shipped image (it
