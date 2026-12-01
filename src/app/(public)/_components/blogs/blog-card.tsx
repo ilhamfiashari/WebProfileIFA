@@ -61,14 +61,14 @@ export default function BlogCard({
       <Link href={`/blogs/${blog.slug}`} className="flex h-full flex-col rounded-lg focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2">
         <article className="flex h-full flex-col">
           {blog.coverImage && (
-            <div className="relative h-45 w-full shrink-0 overflow-hidden bg-muted">
+            <div className="relative aspect-video w-full shrink-0 overflow-hidden bg-muted">
               <Image
                 src={blog.coverImage}
                 alt={blog.title}
                 fill
-                className="object-cover"
+                sizes="(max-width: 767px) 100vw, (max-width: 1279px) 50vw, 33vw"
+                className="object-contain"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-background/60 to-transparent" />
             </div>
           )}
 

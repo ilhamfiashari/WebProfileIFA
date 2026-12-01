@@ -49,7 +49,7 @@ export function RelatedPostsCard({
                       alt={related.title}
                       fill
                       sizes="80px"
-                      className="object-cover"
+                      className="object-contain"
                     />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center text-muted-foreground">
