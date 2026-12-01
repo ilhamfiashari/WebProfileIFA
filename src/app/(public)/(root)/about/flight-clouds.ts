@@ -78,10 +78,9 @@ void main(){
     float shadow=mass(p+lightStep)*.38+mass(p+lightStep*2.4)*.37+mass(p+lightStep*5.6)*.25;
     float skyFill=smoothstep(-.65,.65,p.y);
     float sunlit=.12*skyFill+exp(-shadow*3.7)*(.53+.35*skyFill);
-    vec3 color=mix(atmoCloudShade,atmoCloudLit,sunlit);
-    color+=vec3(.025,.036,.055)*atmoPhase.y*sunlit;
+    vec3 color=mix(atmoCloudShade,atmoCloudLit,clamp(sunlit,0.,1.));
     float forward=pow(max(dot(ray,light),0.),5.);
-    color+=mix(atmoSunColor*.055,vec3(.08,.11,.16),atmoPhase.y)*forward*(1.-density);
+    color+=atmoSunColor*.04*(1.-atmoPhase.y)*forward*(1.-density);
     color+=vec3(.6,.66,.85)*atmoFlash.w*.5;
     float opacity=1.-exp(-density*stepLength*.0024);
     sum+=color*opacity*transmission;

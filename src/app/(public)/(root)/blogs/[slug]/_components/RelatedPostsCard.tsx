@@ -40,7 +40,7 @@ export function RelatedPostsCard({
             <li key={related.slug}>
               <Link
                 href={`/blogs/${related.slug}`}
-                className="group flex items-start gap-3 rounded-xl p-1.5 -m-1.5 transition-colors hover:bg-muted/50"
+                className="group flex items-start gap-3 rounded-xl p-1.5 -m-1.5 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-primary"
               >
                 <div className="relative h-14 w-20 shrink-0 overflow-hidden rounded-lg border border-border bg-muted">
                   {related.image ? (
@@ -49,7 +49,7 @@ export function RelatedPostsCard({
                       alt={related.title}
                       fill
                       sizes="80px"
-                      className="object-cover transition-transform duration-300 group-hover:scale-105"
+                      className="object-cover"
                     />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center text-muted-foreground">
@@ -58,7 +58,7 @@ export function RelatedPostsCard({
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h3 className="line-clamp-2 text-xs font-semibold leading-snug text-foreground transition-colors group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                  <h3 className="wrap-anywhere text-xs font-semibold leading-snug text-foreground transition-colors group-hover:text-blue-600 dark:group-hover:text-blue-400">
                     {related.title}
                   </h3>
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-muted-foreground">

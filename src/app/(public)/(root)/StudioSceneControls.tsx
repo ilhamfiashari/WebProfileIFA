@@ -7,7 +7,8 @@ import { weatherLabel, type WeatherScene } from "@/lib/local-weather";
 import { phaseLabels, previewWeather, type WeatherMode, type useStudioAtmosphere } from "./studio-atmosphere";
 import styles from "./WindowStudio.module.css";
 import type { StudioCopy } from "@/i18n/dictionary/studio";
-import { type DeskSettings, resetDeskSettings } from "./desk-settings";
+import { type DeskSettings, resetDeskSettings, setDeskSettings } from "./desk-settings";
+import { RENDER_QUALITIES, type AnimationQuality } from "./render-clock";
 import { StudioDeskFields, StudioMascotFields, StudioNetFields } from "./StudioDeskControls";
 import deskStyles from "./StudioDeskControls.module.css";
 
@@ -56,6 +57,16 @@ export function ClassicStudioControls({ locale, atmosphere, paused, onPause, onT
     <dialog ref={dialog} className={styles.settings} data-classic-settings aria-labelledby="classic-studio-settings-title" onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
       <div className={styles.settingsHeader}><div><h2 id="classic-studio-settings-title">{en ? "Classic workspace" : "Studio klasik"}</h2><p>{en ? "Set the view and the objects on your desk." : "Atur pemandangan dan objek di meja Anda."}</p></div><button type="button" onClick={() => dialog.current?.close()} aria-label={en ? "Close settings" : "Tutup pengaturan"}><X size={20} /></button></div>
       <div className={styles.fields}>
+        <fieldset className={deskStyles.group} data-desk-quality>
+          <legend>{panelCopy.quality}</legend>
+          <label className={deskStyles.toneRow}>
+            <span className="sr-only">{panelCopy.quality}</span>
+            <select value={desk.quality} onChange={event => setDeskSettings({ quality: event.target.value as AnimationQuality })}>
+              {RENDER_QUALITIES.map(option => <option key={option} value={option}>{panelCopy.qualities[option]}</option>)}
+            </select>
+          </label>
+          <p className={deskStyles.hint}>{panelCopy.qualityNote}</p>
+        </fieldset>
         <fieldset className={deskStyles.group} data-studio-scene><legend>{panelCopy.scene}</legend>
           <StudioAtmosphereFields locale={locale} mode={atmosphere.mode} weatherMode={atmosphere.weatherMode} onMode={atmosphere.setMode} onWeather={atmosphere.setWeatherMode} weatherOptions={classicWeather} weatherNames={classicWeatherLabels} />
         </fieldset>
@@ -66,7 +77,7 @@ export function ClassicStudioControls({ locale, atmosphere, paused, onPause, onT
         </fieldset>
         <StudioDeskFields locale={locale} copy={deskCopy} settings={desk} />
         <StudioNetFields copy={deskCopy} net={netCopy} settings={desk} />
-        <StudioMascotFields copy={deskCopy} mascots={mascotCopy} panel={panelCopy} settings={desk} />
+        <StudioMascotFields copy={deskCopy} mascots={mascotCopy} settings={desk} />
       </div>
       <p className={styles.settingsNote}>{en ? "Automatic scenery follows local sunrise, sunset and current weather. Manual selections preview scenery; the desk clock stays live." : "Mode otomatis mengikuti matahari terbit, terbenam, dan cuaca setempat. Pilihan manual adalah pratinjau pemandangan; jam meja tetap berjalan."}</p>
       <button type="button" className={deskStyles.reset} data-studio-reset onClick={restore}>{panelCopy.reset}</button>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { RENDER_QUALITIES, type AnimationQuality } from "./render-clock";
 import type { SolarPhase } from "@/lib/solar-phase";
 import type { WeatherScene } from "@/lib/local-weather";
 
@@ -9,7 +10,7 @@ import type { WeatherScene } from "@/lib/local-weather";
  * through React; canvases and rigs read `panoramaEnv` or subscribe directly, so
  * no object needs a React render to follow another one.
  */
-export type PanoramaQuality = "high" | "balanced" | "low" | "off";
+export type PanoramaQuality = AnimationQuality;
 export type LampTone = "warm" | "neutral" | "cool";
 export type PanoramaSettings = {
   paused: boolean;
@@ -25,7 +26,7 @@ export type PanoramaSettings = {
   laptop: string;
 };
 
-const DEFAULTS: PanoramaSettings = { paused: false, quality: "balanced", lampLevel: 75, lampOn: true, lampTone: "warm", rgb: "wave", rgbColor: "#22d3ee", rgbLevel: 100, robot: "auto", laptop: "auto" };
+const DEFAULTS: PanoramaSettings = { paused: false, quality: "auto", lampLevel: 75, lampOn: true, lampTone: "warm", rgb: "wave", rgbColor: "#22d3ee", rgbLevel: 100, robot: "auto", laptop: "auto" };
 const KEY = "ifa-panorama-v1";
 const listeners = new Set<() => void>();
 let state = DEFAULTS;
@@ -51,6 +52,7 @@ export function hydratePanorama() {
       const value = (saved as Record<string, unknown>)[key];
       if (typeof value === typeof DEFAULTS[key]) (next as Record<string, unknown>)[key] = value;
     }
+    if (!RENDER_QUALITIES.includes(next.quality)) next.quality = DEFAULTS.quality;
     state = next; emit();
   } catch { /* Corrupt or unavailable storage keeps the defaults. */ }
 }

@@ -11,8 +11,9 @@ export type RgbMode = "static" | "wave" | "breathing" | "reactive" | "off";
 export type LampTone = "warm" | "neutral" | "cool";
 /** Simulated network activity of the router, cables and map (Balanced by default). */
 export type NetActivity = "calm" | "balanced" | "busy";
-/** Animation quality: High / Balanced / Low map to render-clock tiers; Off stops the studio clock. */
-export type StudioQuality = "high" | "balanced" | "low" | "off";
+import { RENDER_QUALITIES, type AnimationQuality } from "./render-clock";
+
+export type StudioQuality = AnimationQuality;
 /**
  * How a shelf light shines: steady, an eased blink, a slow breathing pulse
  * or a subtle neon flicker (all at most ~3 changes a second; steady with
@@ -56,7 +57,6 @@ export type DeskSettings = {
 export const RGB_MODES: readonly RgbMode[] = ["static", "wave", "breathing", "reactive", "off"];
 export const LAMP_TONES: readonly LampTone[] = ["warm", "neutral", "cool"];
 export const NET_ACTIVITY: readonly NetActivity[] = ["calm", "balanced", "busy"];
-export const QUALITIES: readonly StudioQuality[] = ["high", "balanced", "low", "off"];
 export const SHELF_MODES: readonly ShelfMode[] = ["steady", "blink", "pulse", "flicker"];
 export const RGB_PRESETS = [
   "#7b5cff",
@@ -88,7 +88,7 @@ const DEFAULTS: DeskSettings = {
   robotPatrol: true,
   robotFollow: true,
   professorMotion: true,
-  quality: "balanced",
+  quality: "auto",
 };
 
 const clamp = (value: unknown, min: number, max: number, fallback: number) =>
@@ -132,7 +132,7 @@ function sanitize(raw: Partial<DeskSettings> | null): DeskSettings {
     robotFollow: typeof raw.robotFollow === "boolean" ? raw.robotFollow : DEFAULTS.robotFollow,
     professorMotion:
       typeof raw.professorMotion === "boolean" ? raw.professorMotion : DEFAULTS.professorMotion,
-    quality: QUALITIES.includes(raw.quality as StudioQuality)
+    quality: RENDER_QUALITIES.includes(raw.quality as StudioQuality)
       ? (raw.quality as StudioQuality)
       : DEFAULTS.quality,
   };

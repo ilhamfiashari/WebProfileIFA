@@ -1,7 +1,7 @@
 "use client";
 
 import { Info, LocateFixed, MapPin, Minus, MoonStar, PanelsTopLeft, Pause, Play, Plus, Settings2, Sun, X } from "lucide-react";
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from "react";
 import { useLocalWeather } from "@/lib/use-local-weather";
 import {
   weatherLabel,
@@ -10,6 +10,8 @@ import {
   type WeatherScene,
 } from "@/lib/local-weather";
 import { WeatherPrecipitation } from "@/components/weather/WeatherPrecipitation";
+import { RENDER_QUALITIES, type AnimationQuality } from "../render-clock";
+import { studioCopy } from "@/i18n/dictionary/studio";
 import { aboutCopy } from "@/i18n/dictionary/about";
 import { CanopyRain } from "./CanopyRain";
 import { cockpitPhase, FLIGHT_CLOUDS, FLIGHT_LIMITS, MANEUVER_LABELS, type CockpitMode, type FlightManeuver } from "./cockpit-flight";
@@ -27,6 +29,34 @@ const CITY_FLIGHT = { speed: 400, altitude: 1500 };
 const CITY_ALTITUDE_LIMITS = { min: FLIGHT_LIMITS.minAltitude, max: 3000 };
 type Preview = "live" | "clear" | "overcast" | "drizzle" | "rain" | "storm" | "fog" | "snow";
 const PREVIEWS = ["clear", "overcast", "drizzle", "rain", "storm", "fog", "snow"] as const;
+const QUALITY_KEY = "ifa-flight-animation-quality";
+const qualityListeners = new Set<() => void>();
+let temporaryQuality: AnimationQuality = "auto";
+
+function subscribeQuality(listener: () => void) {
+  qualityListeners.add(listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    qualityListeners.delete(listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+
+function readQuality(): AnimationQuality {
+  try {
+    const value = localStorage.getItem(QUALITY_KEY) as AnimationQuality | null;
+    return value && RENDER_QUALITIES.includes(value) ? value : temporaryQuality;
+  } catch {
+    return temporaryQuality;
+  }
+}
+
+function saveQuality(value: AnimationQuality) {
+  temporaryQuality = value;
+  try { localStorage.setItem(QUALITY_KEY, value); } catch { /* Use the in-memory choice. */ }
+  for (const listener of qualityListeners) listener();
+}
+
 type View = "fps" | "tps";
 /** Attribution links for the CC BY 4.0 chase-view model (public/models/f35). */
 const F35_MODEL = {
@@ -250,7 +280,8 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
           : preview === "snow"
             ? "moderate"
             : "none";
-  const running = visible && !paused && !reduced;
+  const quality = useSyncExternalStore(subscribeQuality, readQuality, () => "auto" as const);
+  const running = visible && !paused && !reduced && quality !== "off";
   // Gusts from the weather reach the flight model one frame later (the
   // atmosphere advances after the pilot on the shared clock).
   const turbulenceRef = useRef(0);
@@ -287,6 +318,9 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
     // Both environments are 3D worlds whose own camera banks and pitches.
     "city",
   );
+  useEffect(() => {
+    if (quality !== "off") clock.setQuality(quality);
+  }, [clock, quality]);
   useEffect(() => {
     densityRef.current = cloudDensity / 100;
     clock.invalidate();
@@ -378,6 +412,7 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
       data-night={night}
       data-weather={scene}
       data-intensity={intensity}
+      data-quality={quality}
       data-paused={!running}
       data-user-paused={paused}
       data-scene-ready={sceneReady}
@@ -488,7 +523,6 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
               <span className={styles.sceneLoaderPct}>{loadPercent}%</span>
             </div>
           </div>
-          <div key={environment} className={styles.cloudPassage} data-cloud-passage aria-hidden="true" />
           <div className={styles.rainGlass}>
             <Precipitation
               scene={scene}
@@ -650,6 +684,14 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
         </button>
       </div>
       <div className={styles.settingsFields}>
+        <label className={styles.settingsField}>
+          <span>{studioCopy[locale].panel.quality}</span>
+          <select value={quality} onChange={(event) => saveQuality(event.target.value as AnimationQuality)}>
+            {RENDER_QUALITIES.map(option => (
+              <option key={option} value={option}>{studioCopy[locale].panel.qualities[option]}</option>
+            ))}
+          </select>
+        </label>
         {environments.length > 1 && (
           <label className={styles.settingsField}>
             <span>{locale === "id" ? "Lingkungan penerbangan" : "Flight environment"}</span>

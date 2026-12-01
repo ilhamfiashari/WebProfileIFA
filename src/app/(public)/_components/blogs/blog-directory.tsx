@@ -205,42 +205,17 @@ export default function BlogDirectory({
           animations.push(
             target.animate(
               [
-                { opacity: 0.15, transform: "translateY(32px) scale(.98)" },
-                { opacity: 1, transform: "translateY(0) scale(1)" },
+                { opacity: 0.8, transform: "translateY(8px)" },
+                { opacity: 1, transform: "translateY(0)" },
               ],
               {
-                duration: 700,
-                delay: (index % 3) * 65,
+                duration: 320,
+                delay: (index % 3) * 35,
                 easing: "cubic-bezier(.16,1,.3,1)",
                 fill: "backwards",
               },
             ),
           );
-          const image = target.querySelector("img");
-          if (image)
-            animations.push(
-              image.animate(
-                [
-                  { transform: "scale(1.06) translateX(0)", offset: 0 },
-                  { transform: "scale(1.05) translateX(2px)", offset: 0.12 },
-                  { transform: "scale(1.045) translateX(-1px)", offset: 0.22 },
-                  { transform: "scale(1) translateX(0)", offset: 1 },
-                ],
-                { duration: 1100, delay: (index % 3) * 65, easing: "cubic-bezier(.16,1,.3,1)" },
-              ),
-            );
-          const scanner = target.querySelector("[data-card-scan]");
-          if (scanner)
-            animations.push(
-              scanner.animate(
-                [
-                  { opacity: 0, transform: "translateY(0)" },
-                  { opacity: 0.6, transform: "translateY(45px)", offset: 0.2 },
-                  { opacity: 0, transform: "translateY(180px)" },
-                ],
-                { duration: 850, delay: (index % 3) * 65, easing: "ease-out" },
-              ),
-            );
         });
       },
       { threshold: 0.08 },
@@ -380,13 +355,10 @@ export default function BlogDirectory({
             <motion.div
               key={hero.slug}
               className={styles.heroImage}
-              initial={{ opacity: 0, scale: reducedMotion ? 1 : 1.035 }}
-              animate={{ opacity: 1, scale: 1 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{
-                opacity: { duration: 0.55 },
-                scale: { duration: 1.3, ease: [0.16, 1, 0.3, 1] },
-              }}
+              transition={{ duration: reducedMotion ? 0 : 0.35 }}
             >
               {hero.coverImage && (
                 <Image
@@ -401,19 +373,15 @@ export default function BlogDirectory({
             </motion.div>
           </AnimatePresence>
           <div className={styles.heroShade} />
-          <div key={`signal-${hero.slug}`} className={styles.cyberSignal} aria-hidden="true">
-            <span className={styles.scanSweep} />
-            <span className={styles.signalBands} />
-          </div>
           <div className={styles.heroBody}>
             <AnimatePresence initial={false} mode="wait">
               <motion.div
                 key={hero.slug}
                 className={styles.heroCopy}
-                initial={{ opacity: 0, x: reducedMotion ? 0 : 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: reducedMotion ? 0 : -12 }}
-                transition={{ duration: reducedMotion ? 0.1 : 0.4, ease: [0.22, 1, 0.36, 1] }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
               >
                 <span className={styles.heroLabel}>
                   <ShieldCheck className="size-3.5" aria-hidden="true" />
@@ -587,9 +555,6 @@ export default function BlogDirectory({
                   data-reveal-index={index}
                   className={styles.card}
                 >
-                  {blog.coverImage && (
-                    <span data-card-scan className={styles.cardScan} aria-hidden="true" />
-                  )}
                   <BlogCard
                     blog={blog}
                     loggedIn={loggedIn}

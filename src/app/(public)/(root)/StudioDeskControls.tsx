@@ -6,7 +6,6 @@ import {
   LAMP_TONES,
   type LampTone,
   NET_ACTIVITY,
-  QUALITIES,
   RGB_MODES,
   RGB_PRESETS,
   type RgbMode,
@@ -372,16 +371,14 @@ export function StudioDeskFields({
   );
 }
 
-/** Mascot animation and the studio-wide animation quality of the "Atur studio" dialog. */
+/** Mascot animation settings for the classic studio. */
 export function StudioMascotFields({
   copy,
   mascots,
-  panel,
   settings,
 }: {
   copy: StudioCopy["desk"];
   mascots: StudioCopy["mascots"];
-  panel: StudioCopy["panel"];
   settings: DeskSettings;
 }) {
   return (
@@ -419,26 +416,6 @@ export function StudioMascotFields({
           data="data-professor-motion"
           onChange={(professorMotion) => setDeskSettings({ professorMotion })}
         />
-      </fieldset>
-      <fieldset className={styles.group} data-desk-quality>
-        <legend>{panel.quality}</legend>
-        <div className={styles.toneRow} role="radiogroup" aria-label={panel.quality}>
-          <div className={`${styles.segments} ${styles.four}`}>
-            {QUALITIES.map((quality) => (
-              <button
-                key={quality}
-                type="button"
-                role="radio"
-                aria-checked={settings.quality === quality}
-                data-quality={quality}
-                onClick={() => setDeskSettings({ quality })}
-              >
-                {panel.qualities[quality]}
-              </button>
-            ))}
-          </div>
-          <p className={styles.hint}>{panel.qualityNote}</p>
-        </div>
       </fieldset>
     </>
   );

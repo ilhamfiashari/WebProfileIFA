@@ -30,7 +30,8 @@ import { phasePlate, StudioClockContext, useStudioLayer, WINDOW_OPENING } from "
 import { StudioGlass } from "./StudioGlass";
 import { StudioPlant } from "./StudioPlant";
 import { LAMP_TONES, lampToneLabel, StudioLamp } from "./StudioLamp";
-import { FrameClock } from "./render-clock";
+import { RENDER_QUALITIES, FrameClock } from "./render-clock";
+import { studioCopy } from "@/i18n/dictionary/studio";
 import { hydratePanorama, setPanorama, setPanoramaEnv, usePanorama, type PanoramaQuality } from "./panorama-store";
 
 type Props = { locale: "id" | "en"; weather: ReturnType<typeof useWindowWeather>; onSwitchTheme?: () => void };
@@ -403,7 +404,14 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
           <label>{en ? "Keyboard lighting" : "Lampu keyboard"}<select data-studio-rgb value={rgbMode} onChange={event => setPanorama({ rgb: event.target.value })}>{RGB_MODES.map(option => <option key={option} value={option}>{rgbLabel(option, locale)}</option>)}</select></label>
           <label><span><LampDesk size={16} />{en ? "Desk lamp" : "Lampu meja"} <output>{lamp}%</output></span><input type="range" min="0" max="100" step="5" value={lamp} onChange={event => setLamp(Number(event.target.value))} /></label>
           <label>{en ? "Lamp colour" : "Warna lampu"}<select data-studio-lamp-tone value={lampTone} onChange={event => setPanorama({ lampTone: event.target.value as typeof lampTone })}>{LAMP_TONES.map(tone => <option key={tone} value={tone}>{lampToneLabel(tone, locale)}</option>)}</select></label>
-          <label>{en ? "Animation quality" : "Kualitas animasi"}<select data-studio-quality value={quality} onChange={event => setPanorama({ quality: event.target.value as PanoramaQuality })}><option value="high">{en ? "High" : "Tinggi"}</option><option value="balanced">{en ? "Balanced" : "Seimbang"}</option><option value="low">{en ? "Low" : "Rendah"}</option><option value="off">{en ? "Off (still image)" : "Mati (gambar diam)"}</option></select></label>
+          <label>
+            {studioCopy[en ? "en" : "id"].panel.quality}
+            <select data-studio-quality value={quality} onChange={event => setPanorama({ quality: event.target.value as PanoramaQuality })}>
+              {RENDER_QUALITIES.map(option => (
+                <option key={option} value={option}>{studioCopy[en ? "en" : "id"].panel.qualities[option]}</option>
+              ))}
+            </select>
+          </label>
           <label>{en ? "Clock mode" : "Mode jam"}<select value={clockMode} onChange={event => { setCustomClockStarted(Date.now()); setClockMode(event.target.value); }}><option value="live">{en ? "Live local clock" : "Jam lokal langsung"}</option><option value="custom">{en ? "Set manually" : "Atur manual"}</option></select></label>
           <label>{en ? "Custom clock time" : "Waktu jam manual"}<input type="time" step="1" value={customTime} disabled={clockMode !== "custom"} onChange={event => { setCustomClockStarted(Date.now()); setCustomTime(event.target.value || "00:00:00"); }} /></label>
         </div>

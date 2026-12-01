@@ -215,7 +215,6 @@ export default function TropicalCoast(props: Props) {
       const deck = new THREE.Mesh(new THREE.PlaneGeometry(180000, 180000).rotateX(-Math.PI / 2), deckMaterial);
       deck.renderOrder = 1.8;
       scene.add(deck);
-      const passage = mount.closest("[data-environment]")?.querySelector<HTMLElement>("[data-cloud-passage]");
       yield;
       notifyProgress(32);
       const world = yield* createCoastWorld();
@@ -261,7 +260,7 @@ export default function TropicalCoast(props: Props) {
 
       let tier: RenderTier = clock.tier, disposed = false, lost = false;
       let width = 1, height = 1, vanish = 0.68, originX = 0.68, originY = 0.43;
-      let lastLights = -1, travelled = -1, forward = 0, heading0: number | null = null, eye = 0, lastPassageOpacity = "";
+      let lastLights = -1, travelled = -1, forward = 0, heading0: number | null = null, eye = 0;
       const origin = new THREE.Vector2(COAST.start.x, COAST.start.z);
       const applyTier = () => {
         renderer.setPixelRatio(tierPixelRatio(tier)); renderer.setSize(width, height);
@@ -274,6 +273,8 @@ export default function TropicalCoast(props: Props) {
         syncAtmosphereUniforms(uniforms, state, lights);
         // This world reaches the horizon: no far band hiding a city's edge.
         uniforms.atmoFog.value.z = 6e5;
+        // Keep the distance cues and preserve thick fog when that weather is selected.
+        uniforms.atmoFog.value.x *= THREE.MathUtils.lerp(1, 0.76, THREE.MathUtils.smoothstep(state.look.visibility, 3000, 16000));
         // No city below: the night horizon keeps only a faint, neutral glow.
         uniforms.atmoCityGlow.value.setRGB(0.012, 0.016, 0.026);
         uniforms.atmoGround.value.setRGB(lights.horizon[0], lights.horizon[1], lights.horizon[2]).multiplyScalar(0.5);
@@ -349,16 +350,6 @@ export default function TropicalCoast(props: Props) {
         deck.visible = eye > deck.position.y + 5 && uniforms.atmoCloud.value.x > .05;
         clouds.update(COAST.start.z - origin.y, state.drift, Math.sqrt(densityRef.current) * look.cumulus,
           look.storm, camera.position, tier === "high" ? 32 : tier === "medium" ? 24 : 16, origin.x - COAST.start.x);
-        if (passage) {
-          const opacity = (clouds.immersion * .86).toFixed(4);
-          if (opacity !== lastPassageOpacity) {
-            lastPassageOpacity = opacity;
-            passage.style.opacity = opacity;
-          }
-          if (clouds.immersion > 0) {
-            passage.style.backgroundColor = uniforms.atmoCloudLit.value.getStyle();
-          }
-        }
         uniforms.atmoFlash.value.w = state.flash * 0.2;
         coast.coastOrigin.value.copy(origin);
         coast.coastParams.value.z = pilot.elapsed;
@@ -434,7 +425,7 @@ export default function TropicalCoast(props: Props) {
       const removeTier = clock.onTier(next => { tier = next; applyTier(); clock.invalidate(); });
       const removeStage = clock.add(FLIGHT_STAGE.ocean, draw);
       clock.invalidate();
-      const onLost = (event: Event) => { event.preventDefault(); lost = true; if (passage) passage.style.opacity = "0"; mount.dataset.renderer = "fallback"; setFallback(true); };
+      const onLost = (event: Event) => { event.preventDefault(); lost = true; mount.dataset.renderer = "fallback"; setFallback(true); };
       const onRestored = () => { lost = false; lastLights = -1; clouds.rebake(); mount.dataset.renderer = "webgl"; setFallback(false); resize(); };
       renderer.domElement.addEventListener("webglcontextlost", onLost);
       renderer.domElement.addEventListener("webglcontextrestored", onRestored);

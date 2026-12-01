@@ -5,12 +5,9 @@
  * An inexpensive stage can opt into the intervening animation frames.
  */
 export type RenderTier = "low" | "medium" | "high";
-/**
- * The visitor's quality choice ("Atur studio"): High and Low pin a tier,
- * Balanced adapts between Low and Medium. Off is handled by the scene (the
- * clock simply stops).
- */
-export type RenderQuality = "high" | "balanced" | "low";
+export const RENDER_QUALITIES = ["auto", "high", "balanced", "low", "off"] as const;
+export type AnimationQuality = (typeof RENDER_QUALITIES)[number];
+export type RenderQuality = Exclude<AnimationQuality, "off">;
 export type FrameInfo = {
   /** Seconds since the previous rendered frame, clamped; 0 for a static redraw. */
   dt: number;
@@ -31,17 +28,9 @@ const TIERS: RenderTier[] = ["low", "medium", "high"];
 const WINDOW = 128;
 const REPORT_MS = 250;
 
-/** Coarse pointers, few cores or little memory start at Low; everyone else at Medium. */
+/** Give every device a trial at the highest tier and use frame timings to adapt. */
 export function initialRenderTier(): RenderTier {
-  if (typeof window === "undefined") return "medium";
-  const forced = pinnedRenderTier();
-  if (forced) return forced;
-  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
-  const weak =
-    matchMedia("(pointer: coarse)").matches ||
-    (navigator.hardwareConcurrency || 8) <= 4 ||
-    (memory !== undefined && memory <= 4);
-  return weak ? "low" : "medium";
+  return pinnedRenderTier() ?? "high";
 }
 
 /** `?renderTier=low|medium|high` pins a tier for visual checks and disables adaptation. */
@@ -115,10 +104,11 @@ export class FrameClock {
   /** Apply the visitor's quality choice; `?renderTier=` still wins. */
   setQuality(quality: RenderQuality) {
     if (pinnedRenderTier()) return;
-    if (quality === "balanced") {
+    if (quality === "auto" || quality === "balanced") {
       this.adaptive = this.canAdapt;
-      this.ceiling = "medium";
-      this.setTier(initialRenderTier());
+      this.ceiling = quality === "auto" ? "high" : "medium";
+      this.setTier(this.ceiling);
+      this.resetPacing();
     } else {
       this.adaptive = false;
       this.ceiling = quality === "high" ? "high" : "low";

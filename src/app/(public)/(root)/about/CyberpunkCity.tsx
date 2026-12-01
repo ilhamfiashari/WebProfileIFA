@@ -216,8 +216,6 @@ export default function CyberpunkCity(props: Props) {
       // Volumetric cumulus, GPU rain/snow and the storm's lightning bolt.
       const clouds = yield* createCloudLayerSteps(uniforms, () => clock.invalidate());
       scene.add(clouds.mesh, clouds.detailMesh);
-      const passage = mount.closest("[data-environment]")?.querySelector<HTMLElement>("[data-cloud-passage]");
-      const passageTint = new THREE.Color();
       const moonDirection = new THREE.Vector3(FLIGHT_MOON.x, FLIGHT_MOON.y, FLIGHT_MOON.z).normalize();
       const moonTangent = new THREE.Vector3().crossVectors(moonDirection, new THREE.Vector3(0, 1, 0)).normalize();
       const moonEdge = moonDirection.clone().multiplyScalar(Math.cos(FLIGHT_MOON.radius)).addScaledVector(moonTangent, Math.sin(FLIGHT_MOON.radius));
@@ -287,7 +285,7 @@ export default function CyberpunkCity(props: Props) {
       const deep = waterMaterial.uniforms.waterDeep.value as THREE.Color;
       const rainLight = new THREE.Color();
       const neonTint = new THREE.Color(0.2, 0.55, 0.6);
-      let lastLights = -1, lastFlash = -1, travelled = -1, forward = 0, hemiBase = 1, lastPassageOpacity = "";
+      let lastLights = -1, lastFlash = -1, travelled = -1, forward = 0, hemiBase = 1;
       /** Lights, materials and uniforms follow the atmosphere only when it changed. */
       const applyAtmosphere = () => {
         const state = atmosphere.state, lights = atmosphere.lights, l = state.look;
@@ -411,16 +409,6 @@ export default function CyberpunkCity(props: Props) {
           hemi.intensity = hemiBase + state.flash * FLASH_LIGHT.cityHemi;
         }
         clouds.update(travel, state.drift, state.look.cumulus, state.look.storm, camera.position, tier === "high" ? 32 : tier === "medium" ? 24 : 16);
-        if (passage) {
-          const opacity = (clouds.immersion * .86).toFixed(4);
-          if (opacity !== lastPassageOpacity) {
-            lastPassageOpacity = opacity;
-            passage.style.opacity = opacity;
-          }
-          if (clouds.immersion > 0) {
-            passage.style.backgroundColor = passageTint.copy(uniforms.atmoCloudLit.value).getStyle();
-          }
-        }
         precipitation.update(dt, pilot.elapsed, Math.max(state.look.rain, state.look.snow * 0.6), state.look.snow,
           forward, state.wind, PRECIPITATION_QUALITY[tier], rainLight);
         bolt.update(state.strike, state.flash, state.bolt, state.flashDir);

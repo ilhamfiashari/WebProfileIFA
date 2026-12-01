@@ -130,9 +130,9 @@ const id = {
     scene: "Pemandangan",
     computer: "Komputer CRT",
     quality: "Kualitas animasi",
-    qualities: { high: "Tinggi", balanced: "Seimbang", low: "Rendah", off: "Mati" },
+    qualities: { auto: "Otomatis (mulai Super High)", high: "Super High (tetap)", balanced: "Seimbang", low: "Rendah", off: "Mati" },
     qualityNote:
-      "Seimbang menyesuaikan diri dengan perangkat Anda. Mati menghentikan animasi dekoratif; jam meja tetap berjalan.",
+      "Otomatis mulai dari Super High dan menurunkan kualitas jika animasi tersendat. Mati menghentikan animasi dekoratif; jam meja tetap berjalan.",
     reset: "Kembalikan pengaturan bawaan",
     resetDone: "Pengaturan studio dikembalikan ke bawaan.",
   },
@@ -419,9 +419,9 @@ const en: typeof id = {
     scene: "Scenery",
     computer: "CRT computer",
     quality: "Animation quality",
-    qualities: { high: "High", balanced: "Balanced", low: "Low", off: "Off" },
+    qualities: { auto: "Auto (starts at Super High)", high: "Super High (fixed)", balanced: "Balanced", low: "Low", off: "Off" },
     qualityNote:
-      "Balanced adapts to your device. Off stops the decorative animation; the desk clock keeps running.",
+      "Auto starts at Super High and lowers quality if animation slows down. Off stops the decorative animation; the desk clock keeps running.",
     reset: "Restore default settings",
     resetDone: "Studio settings restored to the defaults.",
   },

@@ -36,7 +36,7 @@ export default function BlogCard({
   const isoDate = new Date(blog.date).toISOString();
 
   return (
-    <div className="group relative flex h-full flex-col overflow-hidden rounded-lg border border-border bg-background transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg">
+    <div className="group relative flex h-full flex-col overflow-hidden rounded-lg border border-border bg-background transition-colors duration-200 hover:border-primary/40 focus-within:border-primary/60">
       {/* Floating bookmark button sits outside the Link so there are no nested <a> elements */}
       <div className="absolute right-3 top-3 z-20 flex items-center gap-1.5">
         {liked && (
@@ -58,7 +58,7 @@ export default function BlogCard({
         />
       </div>
 
-      <Link href={`/blogs/${blog.slug}`} className="flex h-full flex-col">
+      <Link href={`/blogs/${blog.slug}`} className="flex h-full flex-col rounded-lg focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2">
         <article className="flex h-full flex-col">
           {blog.coverImage && (
             <div className="relative h-45 w-full shrink-0 overflow-hidden bg-muted">
@@ -66,7 +66,7 @@ export default function BlogCard({
                 src={blog.coverImage}
                 alt={blog.title}
                 fill
-                className="object-cover transition-transform duration-500 group-hover:scale-105"
+                className="object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-background/60 to-transparent" />
             </div>
@@ -84,19 +84,17 @@ export default function BlogCard({
               ))}
             </div>
 
-            <h3 className="line-clamp-2 text-lg font-bold leading-snug text-foreground transition-colors duration-200 group-hover:text-primary">
+            <h3 className="wrap-anywhere text-lg font-bold leading-snug text-foreground transition-colors duration-200 group-hover:text-primary group-focus-within:text-primary">
               {blog.title}
             </h3>
 
-            {/* grow sits on a wrapper: on the clamped <p> itself, a card stretched by a
-                taller neighbour revealed a 4th/5th line under the ellipsis. */}
             <div className="grow">
-              <p className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">
+              <p className="wrap-anywhere text-sm leading-relaxed text-muted-foreground">
                 {blog.description}
               </p>
             </div>
 
-            <div className="mt-auto flex items-center justify-between border-t border-border pt-2">
+            <div className="mt-auto flex items-center justify-between gap-3 border-t border-border pt-2">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <time dateTime={isoDate} className="flex items-center gap-1">
                   <Icons.calendar className="h-3.5 w-3.5" />
@@ -114,11 +112,11 @@ export default function BlogCard({
                 </span>
               </div>
               <span
-                className="inline-flex items-center gap-0.5 text-xs font-medium text-muted-foreground transition-colors duration-200 group-hover:text-primary"
+                className="inline-flex shrink-0 items-center gap-0.5 text-xs font-medium text-muted-foreground transition-colors duration-200 group-hover:text-primary group-focus-within:text-primary"
                 aria-hidden="true"
               >
                 {t("Read")}
-                <Icons.chevronRight className="h-3 w-3 transition-transform duration-200 group-hover:translate-x-0.5" />
+                <Icons.chevronRight className="h-3 w-3 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:translate-x-0.5 motion-safe:group-focus-within:translate-x-0.5" />
               </span>
             </div>
           </div>

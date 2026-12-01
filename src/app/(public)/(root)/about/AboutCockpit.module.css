@@ -8,7 +8,6 @@
 /* 2D layers that roll with the horizon. In city mode only this overlay is
    transformed; the city canvas is rolled by its own camera (no upscale). */
 .celestial { position: absolute; inset: 0; pointer-events: none; transform-origin: 54.3% 43%; }
-.cloudPassage { position: absolute; z-index: 1; inset: 0; pointer-events: none; opacity: 0; }
 .cockpit[data-world="3d"] .moon { display: none; }
 .worldOverlay { position: absolute; inset: 0; pointer-events: none; transform-origin: 54.3% 43%; }
 .readingScrim { display: none; }
