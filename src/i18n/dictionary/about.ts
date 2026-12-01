@@ -25,7 +25,7 @@ export const aboutCopy = {
     intro:
       "Saya adalah dosen Program Studi Teknik Informatika, Institut Teknologi Sumatera (ITERA). Saya mendalami keamanan siber, jaringan, Internet of Things, kecerdasan buatan, serta pengembangan web dan mobile.",
     heroLead:
-      "Dosen Teknik Informatika di Institut Teknologi Sumatera (ITERA). Mengajar dan meneliti keamanan siber, jaringan komputer,",
+      "Dosen Teknik Informatika di Institut Teknologi Sumatera (ITERA), dengan ketertarikan pada keamanan siber, jaringan komputer,",
     heroAccent: "Internet of Things (IoT), serta pengembangan web dan mobile.",
     profile: "Jelajahi Profil Saya",
     contact: "Mari berkolaborasi",
@@ -233,7 +233,7 @@ export const aboutCopy = {
     intro:
       "I am an Informatics lecturer at Institut Teknologi Sumatera (ITERA), exploring cybersecurity, networks, the Internet of Things, artificial intelligence, and web and mobile development.",
     heroLead:
-      "Informatics lecturer at Institut Teknologi Sumatera (ITERA). I teach and research cybersecurity, computer networks,",
+      "Informatics lecturer at Institut Teknologi Sumatera (ITERA), with interests in cybersecurity, computer networks,",
     heroAccent: "Internet of Things (IoT), and web and mobile development.",
     profile: "Explore My Profile",
     contact: "Let's collaborate",
