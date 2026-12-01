@@ -600,12 +600,13 @@ export default function F35ChaseView({
         streakPositions[at + 5] = head;
       }
       streakGeometry.attributes.position.needsUpdate = true;
-      streakMaterial.opacity = 0.1 + power * 0.12;
+      streakMaterial.opacity = vaporUniforms.opacity.value * (.06 + power * .08);
       // Air motes: integrated distance, so a throttle change never jumps them.
       const airSpeed = 30 + 150 * power;
       chase.air = (chase.air + airSpeed * dt) % 100000;
       const airLength = 1.2 + 5 * power;
-      const airStrength = blend * power ** 1.5 * (night ? 0.5 : 0.35);
+      const airStrength = blend * power ** 1.5 * weather.look.wet * (night ? .16 : .09);
+      air.visible = airStrength > .005;
       for (let i = 0; i < AIR; i++) {
         const seed = airSeed[i];
         const z = -110 + ((seed.z0 + chase.air * seed.rate) % 125);

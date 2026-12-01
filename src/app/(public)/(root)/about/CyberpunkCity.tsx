@@ -247,7 +247,7 @@ export default function CyberpunkCity(props: Props) {
         }
         renderer.shadowMap.autoUpdate = tier === "high";
         renderer.shadowMap.needsUpdate = true;
-        district.cityDetail.value = tier === "low" ? 0 : 1;
+        district.cityDetail.value = tier === "low" ? 0.55 : 1;
         sizePipeline();
         precipitation.resize(width, height, renderer.getPixelRatio());
         lastLights = -1;
@@ -285,8 +285,8 @@ export default function CyberpunkCity(props: Props) {
         rim.intensity = 0.10 + night * 0.16;
         // Offices light up progressively through dusk (per-window thresholds in
         // the facade shader); overcast days keep a few more lit.
-        district.cityLit.value = Math.min(1, 0.04 + night * 0.26 + state.twilight * 0.13 + l.dim * 0.05);
-        district.cityEmit.value = 0.1 + night * 0.36 + state.twilight * 0.17 + l.dim * 0.05;
+        district.cityLit.value = Math.min(1, 0.04 + night * 0.35 + state.twilight * 0.18 + l.dim * 0.05);
+        district.cityEmit.value = 0.1 + night * 0.54 + state.twilight * 0.21 + l.dim * 0.05;
         district.cityNight.value = Math.min(1, night + state.twilight * 0.5);
         district.cityWet.value = l.wet;
         city.applyLights(night, lights.skyColor, lights.hemiIntensity);

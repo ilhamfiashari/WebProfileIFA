@@ -634,6 +634,13 @@ vec3 gAlbedo = vec3(0.3);
 float gRough = 0.85;
 vec3 gEmit = vec3(0.0);
 float gN = gHash(floor(gp * 0.5)) * 0.08 + gHash(floor(gp * 3.0)) * 0.05;
+// Puddles collect in shallow depressions. Use the same wetness for the
+// headlight reflection and material roughness so dry patches stay matte.
+vec2 runoff = gp / vec2(18., 39.);
+vec2 base = floor(runoff), blend = smoothstep(vec2(0.), vec2(1.), fract(runoff));
+float puddle = mix(mix(gHash(base), gHash(base+vec2(1,0)), blend.x),
+                   mix(gHash(base+vec2(0,1)), gHash(base+1.), blend.x), blend.y);
+float film = cityWet * mix(.32, 1., smoothstep(.24,.70,puddle));
 if (gKind < 0.5) {
   // Street grid: avenues along z between lanes, cross streets every 380 m.
   float avenue = ${AVENUE_WIDTH.toFixed(1)}, crossStreet = ${CROSS_WIDTH.toFixed(1)};
@@ -690,7 +697,7 @@ if (gKind < 0.5) {
   float spec = avMask * exp(-avGlint * avGlint - dot(avView, avView) * 0.003)
              + crossMask * exp(-crossGlint * crossGlint - dot(crossView, crossView) * 0.003);
   gEmit += vec3(1.0, 0.76, 0.53) * cityNight * (pool * (0.10 + walk * 0.07) * (1.0 - gFade * 0.8)
-    + spec * cityWet * (road + walk) * (0.09 - 0.07 * gFade));
+    + spec * film * (road + walk) * (0.24 - 0.17 * gFade));
   gEmit += vec3(0.39, 0.47, 0.60) * gFade * cityNight * cityLit * 0.021;
 } else if (gKind < 1.5) {
   // Promenade paving with joints and a lamp row along the quay edge.
@@ -728,8 +735,8 @@ if (gKind < 0.5) {
 } else {
   gAlbedo = vec3(0.46, 0.45, 0.43) * (0.9 + gN);
 }
-gAlbedo *= 1.0 - cityWet * 0.38;
-gRough = mix(gRough, 0.16, cityWet * (gKind < 0.5 || gKind > 2.5 ? 1.0 : 0.6));
+gAlbedo *= 1.0 - film * 0.46;
+gRough = mix(gRough, 0.12, film * (gKind < 0.5 || gKind > 2.5 ? 1.0 : 0.6));
 diffuseColor.rgb *= gAlbedo;
 `;
 

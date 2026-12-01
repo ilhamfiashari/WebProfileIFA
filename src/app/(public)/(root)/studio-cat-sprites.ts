@@ -1,4 +1,5 @@
 import type { SolarPhase } from "@/lib/solar-phase";
+import { canMorphCatPose, morphCatPose } from "./studio-cat-morph";
 
 export const CAT_CELL = { width: 280, height: 260, foot: 247 };
 const POSES = ["asleep", "alert", "meow", "rise", "stand", "yawn", "stepA", "stepB", "doze"] as const;
@@ -33,17 +34,11 @@ export function createCatSprites(atlas: HTMLImageElement) {
   let light: SolarPhase | undefined;
   let painted = false;
 
-  const paint = (pose: CatPose, side: number, weight: number) => {
+  const paint = (pose: CatPose, weight: number) => {
     if (weight <= 0) return;
     const index = POSES.indexOf(pose);
-    ctx.save();
-    if (side < 0) {
-      ctx.translate(width, 0);
-      ctx.scale(-1, 1);
-    }
     ctx.globalAlpha = weight;
     ctx.drawImage(lit.canvas, index % 3 * width, Math.floor(index / 3) * height, width, height, 0, 0, width, height);
-    ctx.restore();
   };
 
   return {
@@ -62,6 +57,7 @@ export function createCatSprites(atlas: HTMLImageElement) {
       }
 
       ctx.clearRect(0, 0, width, height);
+      ctx.save();
       // Add premultiplied pixels in isolation. Two source-over fades make the
       // shared silhouette only 75% opaque halfway through the transition.
       ctx.globalCompositeOperation = "lighter";
@@ -69,10 +65,20 @@ export function createCatSprites(atlas: HTMLImageElement) {
         ctx.globalAlpha = 1 - blend;
         ctx.drawImage(entryBuffer.canvas, 0, 0);
         ctx.globalAlpha = 1;
-      } else {
-        paint(previous, side, 1 - blend);
       }
-      paint(next, side, blend);
+      if (side < 0) {
+        ctx.translate(width, 0);
+        ctx.scale(-1, 1);
+      }
+      if (!fromCapture && previous === next) {
+        paint(next, 1);
+      } else if (!fromCapture && blend > 0 && blend < 1 && canMorphCatPose(previous, next)) {
+        morphCatPose(ctx, previous, next, blend, (target, opacity) => paint(target ? next : previous, opacity));
+      } else {
+        if (!fromCapture) paint(previous, 1 - blend);
+        paint(next, blend);
+      }
+      ctx.restore();
       painted = true;
       return canvas;
     },

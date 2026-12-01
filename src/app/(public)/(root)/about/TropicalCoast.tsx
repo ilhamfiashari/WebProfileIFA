@@ -9,8 +9,10 @@ import { runIdleSteps, tierPixelRatio, type FrameClock, type FrameInfo, type Ren
 import { FLIGHT_STAGE } from "./use-pilot-flight";
 import { FLIGHT_CAMERA_FOLLOW, FLIGHT_CLOUDS, FLIGHT_LIMITS, type CockpitPhase, type FlightCameraRig, type PilotState } from "./cockpit-flight";
 import styles from "./AboutCockpit.module.css";
-import { createAtmosphereUniforms, createSkyMaterial, patchAtmosphereFog, syncAtmosphereUniforms } from "./atmosphere-shaders";
+import { ATMOSPHERE_GLSL, createAtmosphereUniforms, createSkyMaterial, patchAtmosphereFog, syncAtmosphereUniforms } from "./atmosphere-shaders";
 import { FLIGHT_MOON } from "./flight-cloud-motion";
+import { createCloudLayer } from "./flight-clouds";
+import { CockpitAtmosphere } from "./CockpitAtmosphere";
 import { createLightningBolt, createPrecipitation, PRECIPITATION_LAYER } from "./flight-precipitation";
 import type { FlightAtmosphere } from "./use-flight-atmosphere";
 import { COAST, createClipmap, createCoastWorld } from "./coast-world";
@@ -25,6 +27,7 @@ type Props = {
   flightRef: RefObject<PilotState>;
   cameraRef: RefObject<FlightCameraRig>;
   densityRef: RefObject<number>;
+  densityValue: number;
   clock: FrameClock;
   atmosphere: FlightAtmosphere;
 };
@@ -111,7 +114,7 @@ function shipGeometry(hull: Hull) {
 /**
  * The tropical coast in one WebGL scene: land and sea as a single surface that
  * follows the camera through a fixed world, ships with wakes, and the shared
- * sky, sun, moon and weather. The cloud field is the cockpit's own layer above it.
+ * sky, sun, moon and weather.
  */
 export default function TropicalCoast(props: Props) {
   const mountRef = useRef<HTMLDivElement>(null);
@@ -162,6 +165,28 @@ export default function TropicalCoast(props: Props) {
       uniforms.atmoMoonMap.value = moonTexture;
 
       yield;
+      const clouds = createCloudLayer(uniforms, () => clock.invalidate(), true);
+      scene.add(clouds.mesh, clouds.detailMesh);
+      // From above the overcast layer the mountain peaks occlude its top and
+      // the lower valleys disappear underneath it through the normal depth test.
+      const deckMaterial = new THREE.ShaderMaterial({
+        uniforms, transparent: true, depthWrite: false,
+        vertexShader: `varying vec3 vRay;
+          void main(){ vec4 world=modelMatrix*vec4(position,1.); vRay=world.xyz-cameraPosition;
+            gl_Position=projectionMatrix*viewMatrix*world; }`,
+        fragmentShader: `${ATMOSPHERE_GLSL}
+          varying vec3 vRay;
+          void main(){ vec4 deck=atmoDeck(normalize(vRay), 4);
+            gl_FragColor=vec4(deck.rgb, deck.a*smoothstep(5.,180.,atmoEyeHeight-atmoCloud.w));
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }`,
+      });
+      const deck = new THREE.Mesh(new THREE.PlaneGeometry(180000, 180000).rotateX(-Math.PI / 2), deckMaterial);
+      deck.renderOrder = 1.8;
+      scene.add(deck);
+      const passage = mount.closest("[data-environment]")?.querySelector<HTMLElement>("[data-cloud-passage]");
+      yield;
       const world = yield* createCoastWorld();
       const coast = createCoastUniforms(world.heightTexture);
       const surfaceMaterial = createCoastSurfaceMaterial(uniforms, coast);
@@ -175,7 +200,7 @@ export default function TropicalCoast(props: Props) {
       scene.add(coastProps.group);
 
       yield;
-      const shipMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+      const shipMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.54, metalness: 0.12 });
       patchAtmosphereFog(shipMaterial, uniforms);
       const geometries = Object.fromEntries((Object.keys(HULLS) as Hull[]).map(hull => [hull, shipGeometry(hull)])) as Record<Hull, THREE.BufferGeometry>;
       const ships = VOYAGES.map(({ hull }) => { const mesh = new THREE.Mesh(geometries[hull], shipMaterial); mesh.frustumCulled = false; scene.add(mesh); return mesh; });
@@ -229,7 +254,7 @@ export default function TropicalCoast(props: Props) {
         if (atmosphere.lights.version !== lastLights) applyAtmosphere();
         // One flight state drives everything: heading turns the camera, distance moves it through the world.
         heading0 ??= pilot.heading;
-        const yaw = ((pilot.heading - heading0) * Math.PI) / 180;
+        const yaw = ((COAST.start.bearing + pilot.heading - heading0) * Math.PI) / 180;
         const travel = pilot.distance + pilot.opticalDistance * OPTICAL_SHARE;
         const step = travelled >= 0 && Math.abs(travel - travelled) < 5000 ? travel - travelled : 0;
         travelled = travel;
@@ -257,7 +282,16 @@ export default function TropicalCoast(props: Props) {
         camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
         uniforms.atmoEyeHeight.value = eye; uniforms.atmoSky.value.w = pilot.elapsed;
         uniforms.atmoCloud.value.x = look.cover * densityRef.current;
-        uniforms.atmoCloud.value.z = Math.max(0, 1 - look.cover * 1.6) * (0.18 + densityRef.current * 0.37);
+        uniforms.atmoCloud.value.z = Math.max(0, 1 - look.cover * 1.6) * Math.sqrt(densityRef.current);
+        uniforms.atmoDeckOffset.value.set(origin.x - state.drift, -origin.y);
+        deck.position.y = uniforms.atmoCloud.value.w;
+        deck.visible = eye > deck.position.y + 5 && uniforms.atmoCloud.value.x > .05;
+        clouds.update(COAST.start.z - origin.y, state.drift, Math.sqrt(densityRef.current) * look.cumulus,
+          look.storm, camera.position, tier === "high" ? 32 : tier === "medium" ? 24 : 16, origin.x - COAST.start.x);
+        if (passage) {
+          passage.style.opacity = (clouds.immersion * .86).toFixed(4);
+          passage.style.backgroundColor = uniforms.atmoCloudLit.value.getStyle();
+        }
         uniforms.atmoFlash.value.w = state.flash * 0.2;
         coast.coastOrigin.value.copy(origin);
         coast.coastParams.value.z = pilot.elapsed;
@@ -292,6 +326,7 @@ export default function TropicalCoast(props: Props) {
             phase: settings.current.phase, weather: settings.current.scene, altitude: pilot.altitude.toFixed(0), eye: eye.toFixed(0),
             originX: origin.x.toFixed(0), originZ: origin.y.toFixed(0), heading: (yaw * 57.2958).toFixed(1), ships: String(afloat), shipRoutes: String(VOYAGES.length),
             farms: String(coastProps.farmCount), trees: String(coastProps.trees),
+            palms: String(coastProps.palms), canopyClusters: String(coastProps.canopyClusters),
             sunElevation: (state.elevation * 57.2958).toFixed(1), night: state.night.toFixed(2), drawCalls: String(renderer.info.render.calls), triangles: String(renderer.info.render.triangles),
           });
         }
@@ -315,8 +350,8 @@ export default function TropicalCoast(props: Props) {
       mount.dataset.renderer = "webgl";
       const removeTier = clock.onTier(next => { tier = next; applyTier(); clock.invalidate(); });
       const removeStage = clock.add(FLIGHT_STAGE.ocean, draw);
-      const onLost = (event: Event) => { event.preventDefault(); lost = true; mount.dataset.renderer = "fallback"; setFallback(true); };
-      const onRestored = () => { lost = false; lastLights = -1; mount.dataset.renderer = "webgl"; setFallback(false); resize(); };
+      const onLost = (event: Event) => { event.preventDefault(); lost = true; if (passage) passage.style.opacity = "0"; mount.dataset.renderer = "fallback"; setFallback(true); };
+      const onRestored = () => { lost = false; lastLights = -1; clouds.rebake(); mount.dataset.renderer = "webgl"; setFallback(false); resize(); };
       renderer.domElement.addEventListener("webglcontextlost", onLost);
       renderer.domElement.addEventListener("webglcontextrestored", onRestored);
       const observer = new ResizeObserver(resize); observer.observe(mount); resize();
@@ -327,7 +362,7 @@ export default function TropicalCoast(props: Props) {
         for (const geometry of [surface.geometry, sky.geometry, lampGeometry, ...Object.values(geometries)]) geometry.dispose();
         for (const material of [surfaceMaterial, skyMaterial, shipMaterial, lampMaterial]) material.dispose();
         coastProps.dispose();
-        world.dispose(); moonTexture.dispose(); precipitation.dispose(); bolt.dispose();
+        world.dispose(); moonTexture.dispose(); clouds.dispose(); deck.geometry.dispose(); deckMaterial.dispose(); precipitation.dispose(); bolt.dispose();
         renderer.forceContextLoss(); renderer.dispose(); renderer.domElement.remove();
       };
     };
@@ -339,6 +374,7 @@ export default function TropicalCoast(props: Props) {
     {/* Without WebGL the three reference views stand in, one per altitude band. */}
     {fallback && <div className={styles.coastFallback}>
       {(["low", "mid", "high"] as const).map(band => <Image key={band} src={`/images/about/coast-${band}.webp`} alt="" width={1821} height={864} data-band={band} sizes="100vw" />)}
+      <CockpitAtmosphere {...props} night={props.phase === "night"} dusk={props.phase === "dawn" || props.phase === "dusk"} />
     </div>}
   </div>;
 }

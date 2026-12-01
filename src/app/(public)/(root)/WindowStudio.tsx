@@ -18,6 +18,7 @@ import { StudioBridge, StudioBridgeBed } from "./StudioBridge";
 import StudioFacadeVideo from "./StudioFacadeVideo";
 import StudioRobot from "./StudioRobot";
 import { StudioCat } from "./StudioCat";
+import { StudioIot } from "./StudioIot";
 import { StudioLeaves } from "./StudioLeaves";
 import { StudioCurtain } from "./StudioCurtain";
 import { StudioDrone } from "./StudioDrone";
@@ -381,6 +382,7 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
         <StudioLaptop setting={screenSetting} reducedMotion={reduced} locale={locale} />
         <StudioClock locale={locale} timeZone={weather.timeZone} place={weather.locationName ?? weather.timeZone.split("/").pop()?.replaceAll("_", " ")} clockMode={clockMode} customTime={customTime} customClockStarted={customClockStarted} onOpen={openSettings} />
         <StudioLamp locale={locale} />
+        <StudioIot locale={locale} active={active} />
         <StudioCat phase={phase} locale={locale} />
         <StudioDrone clock={clock} phase={phase} variant="panorama" locale={locale} />
       </div>
@@ -389,7 +391,7 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
         <StudioToolbar locale={locale} phase={phase} scene={scene} preview={preview} paused={paused} onPause={() => setPaused(!paused)} onTheme={onSwitchTheme} onSettings={() => setSettingsOpen(true)} location={location} />
         <p className={styles.hint}>
           <Info size={16} aria-hidden="true" />
-          <span><span className={styles.deskHint}>{en ? "Drag the desk mouse. " : "Geser mouse meja. "}</span>{en ? "Select the cat to wake it, the robot to chat, or the laptop to open its screen." : "Pilih kucing untuk membangunkannya, robot untuk menyapa, atau laptop untuk membuka layarnya."}</span>
+          <span><span className={styles.deskHint}>{en ? "Drag the desk mouse. " : "Geser mouse meja. "}</span>{en ? "Select the IoT board for its sensor monitor, the cat or robot to interact, or the laptop to open its screen." : "Pilih modul IoT untuk melihat monitor sensor, kucing atau robot untuk berinteraksi, atau laptop untuk membuka layarnya."}</span>
         </p>
       </div>
       <dialog ref={dialogRef} id={selectId} className={styles.settings} onClose={() => setSettingsOpen(false)} onClick={event => { if (event.target === event.currentTarget) setSettingsOpen(false); }} aria-labelledby="panorama-settings-title">

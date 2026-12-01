@@ -154,11 +154,23 @@ class PropBuilder {
   ) {
     const sink = 12;
     this.box(w, wallH + sink, l, x, y - sink, z, wallColor, rotY);
-    const roof = new THREE.ConeGeometry(Math.hypot(w, l) * 0.54, roofH, 4);
-    roof.rotateY(Math.PI / 4 + rotY);
-    roof.scale(w / Math.max(w, l) * 1.15, 1, l / Math.max(w, l) * 1.15);
-    roof.translate(x, y + wallH + roofH / 2 - 0.3, z);
+    const half = w / 2 + .8, depth = l / 2 + .8, ridge = Math.max(.5, half - depth * .64);
+    const roof = new THREE.BufferGeometry();
+    roof.setAttribute("position", new THREE.Float32BufferAttribute([
+      -half,0,depth, half,0,depth, half,0,-depth, -half,0,-depth,
+      -ridge,roofH,0, ridge,roofH,0,
+    ], 3));
+    roof.setIndex([0,1,5, 0,5,4, 1,2,5, 2,3,4, 2,4,5, 3,0,4]);
+    roof.rotateY(rotY);
+    roof.translate(x, y + wallH, z);
     this.add(roof, roofColor);
+    this.box(w + 1.55, .38, l + 1.55, x, y + wallH - .38, z, 0x51413a, rotY);
+    // Recessed shutters under the side eaves, rotated with the house.
+    for (const along of [-.24, .24]) {
+      const localX = w / 2, localZ = l * along;
+      this.box(.2, wallH * .33, l * .18, x + localX * Math.cos(rotY) + localZ * Math.sin(rotY),
+        y + wallH * .39, z - localX * Math.sin(rotY) + localZ * Math.cos(rotY), 0x50615b, rotY);
+    }
   }
 
   /** A mid-rise coastal hotel or commercial block with dark recessed window bands. */
@@ -369,9 +381,14 @@ function createCanopyGeometry(): THREE.BufferGeometry {
   const b = new PropBuilder();
   // Short dark trunk base embedded slightly below ground
   b.cyl(2.4, 3.4, 9, 0, -4, 0, 0x3b2d22, 5);
-  // Four overlapping smooth-shaded crown lobes for a natural volumetric rainforest clump
+  // Four low-poly crown lobes keep thick stands affordable as instance counts grow.
   const addLobe = (r: number, x: number, y: number, z: number, color: number, sy: number) => {
-    const g = new THREE.SphereGeometry(r, 6, 4);
+    const g = new THREE.IcosahedronGeometry(r, 0);
+    const positions = g.getAttribute("position");
+    const normals = g.getAttribute("normal");
+    for (let i = 0; i < positions.count; i++) {
+      normals.setXYZ(i, positions.getX(i) / r, positions.getY(i) / r, positions.getZ(i) / r);
+    }
     g.scale(1, sy, 1);
     g.translate(x, y, z);
     b.add(g, color);
@@ -387,9 +404,9 @@ function createCanopyGeometry(): THREE.BufferGeometry {
 function createPalmClusterGeometry(): THREE.BufferGeometry {
   const b = new PropBuilder();
   const trunks: [number, number, number, number][] = [
-    [0, 0, 18, 0.08],
-    [7.5, 4.2, 15, -0.14],
-    [-6.8, 5.0, 16.5, 0.12],
+    [0, 0, 21, 0.17],
+    [9.5, 5.2, 16, -0.19],
+    [-8.8, 6.0, 18, 0.15],
   ];
   for (const [ox, oz, h, lean] of trunks) {
     // Trunk
@@ -401,15 +418,19 @@ function createPalmClusterGeometry(): THREE.BufferGeometry {
     // Crown top position
     const topX = ox - Math.sin(lean) * h;
     const topY = Math.cos(lean) * h;
-    // 5 radiating palm fronds
-    for (let f = 0; f < 5; f++) {
-      const a = (f / 5) * Math.PI * 2 + ox;
-      const frond = new THREE.ConeGeometry(2.8, 9.2, 3);
-      frond.scale(1, 1, 0.35);
-      frond.rotateZ(-Math.PI * 0.42);
-      frond.rotateY(a);
-      frond.translate(topX + Math.cos(a) * 3.8, topY - 0.5, oz - Math.sin(a) * 3.8);
-      b.add(frond, f % 2 === 0 ? 0xffffff : 0xdfe6dc);
+    // Bent fronds with broad middles, rising stems and low pointed tips.
+    for (let f = 0; f < 7; f++) {
+      const angle = (f / 7) * Math.PI * 2 + ox;
+      const reach = (f % 2 === 0 ? 8.5 : 7) * h / 20;
+      const frond = new THREE.BufferGeometry();
+      frond.setAttribute("position", new THREE.Float32BufferAttribute([
+        0, 0, 0, reach * .34, 1.5, -1.15, reach * .4, 2, 0, reach * .34, 1.5, 1.15,
+        reach * .73, .1, -1.35, reach * .75, .65, 0, reach * .73, .1, 1.35, reach, -2, 0,
+      ], 3));
+      frond.setIndex([0, 2, 1, 0, 3, 2, 1, 2, 4, 2, 5, 4, 2, 3, 5, 3, 6, 5, 4, 5, 7, 5, 6, 7]);
+      frond.rotateY(angle);
+      frond.translate(topX, topY, oz);
+      b.add(frond, f % 2 === 0 ? 0xffffff : 0xd3deca);
     }
   }
   return b.build()!;
@@ -498,6 +519,8 @@ export type CoastProps = {
   group: THREE.Group;
   farmCount: number;
   trees: number;
+  palms: number;
+  canopyClusters: number;
   update(origin: THREE.Vector2, elapsed: number, nightLevel: number, wind: number): void;
   dispose(): void;
 };
@@ -523,7 +546,7 @@ export function* createCoastProps(
   const disposableGeoms: THREE.BufferGeometry[] = [];
   const disposableMats: THREE.Material[] = [];
 
-  const landmarkMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const landmarkMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 });
   patchAtmosphereFog(landmarkMat, uniforms);
   disposableMats.push(landmarkMat);
 
@@ -1062,7 +1085,7 @@ export function* createCoastProps(
   // ---------------------------------------------------------------------------
   const canopyData: { x: number; y: number; z: number; scale: number; yaw: number; color: number }[] = [];
   const palmData: { x: number; y: number; z: number; scale: number; yaw: number; color: number }[] = [];
-  const canopyPalette = [0x1c451d, 0x245222, 0x2c5c26, 0x183c19, 0x336328, 0x204a1e];
+  const canopyPalette = [0x345334, 0x45633c, 0x546d40, 0x2e5139, 0x627647, 0x385c3a];
   const palmPalette = [0x2a5c24, 0x35692a, 0x235220, 0x3c702d];
 
   const isExcluded = (wx: number, wz: number) => {
@@ -1073,15 +1096,35 @@ export function* createCoastProps(
     return false;
   };
 
+  // Small coconut cooperatives on gently sloping stretches between the villages.
+  for (const z of [-23600, -15400, -6300, 9700, 20600, 30700]) {
+    const shore = findMainlandShore(world, z);
+    if (shore === null) continue;
+    const x = [170, 230, 310].map(offset => shore - offset).find(candidate =>
+      [-22, 22].every(dz => isDry(candidate, z + dz) && slopeAt(world, candidate, z + dz) < 0.15 && !isExcluded(candidate, z + dz)));
+    if (x === undefined) continue;
+    const grove = new PropBuilder();
+    for (const dz of [-22, 22]) {
+      const ground = groundH(x, z + dz);
+      grove.house(18, 13, 5.5, 5.2, 0, ground, dz, 0xc2aa84, dz < 0 ? 0x925c3f : 0x566e66);
+      grove.box(7, 1.4, 4, 12, ground - 1, dz, 0x827255);
+      lamps.push({ x: x + 7, z: z + dz, y: ground + 4, color: [1, 0.76, 0.45], blink: "steady" });
+    }
+    commitLandmark(x, z, grove, 36);
+  }
+  yield;
+
   // Scatter dense tropical canopy & coastal palm groves along the mainland coast & foothills
   // Concentrating density along the visible coastal strip (-24km..0km) & around the volcano!
-  const MAINLAND_SAMPLES = 6700;
+  const MAINLAND_SAMPLES = 10100;
   const groves = [
     [-10250, 10950, 1100, 1400], [-12900, 13300, 1700, 1050], [-11950, 9800, 1250, 1500],
     [-10800, 6820, 1050, 920], [-9580, 4500, 1220, 1000], [-11800, 3120, 1900, 1330],
     [-12700, -16700, 1650, 1720], [-9360, -27100, 1050, 1650],
+    [-17700, 9500, 2600, 3200], [-16700, 4200, 2100, 2200],
   ];
   for (let i = 0; i < MAINLAND_SAMPLES; i++) {
+    if (i > 0 && i % 450 === 0) yield;
     const r1 = rand(i * 193 + 17);
     const r2 = rand(i * 353 + 43);
     const r3 = rand(i * 607 + 89);
@@ -1096,12 +1139,12 @@ export function* createCoastProps(
       wz = z + Math.sin(angle) * length * distance;
     }
     const h = world.heightAt(wx, wz);
-    if (h < 2.2 || h > 1350 || world.levelAt(wx, wz) > 0.5) continue;
+    if (h < 2.2 || h > 1680 || world.levelAt(wx, wz) > 0.5) continue;
     const slope = slopeAt(world, wx, wz);
     if (slope > 0.38) continue;
     if (isExcluded(wx, wz)) continue;
 
-    if (h < 26 && r3 < 0.55) {
+    if (h < 38 && r3 < 0.59) {
       palmData.push({
         x: wx,
         y: h,
@@ -1110,27 +1153,27 @@ export function* createCoastProps(
         yaw: r3 * Math.PI * 2,
         color: palmPalette[i % palmPalette.length],
       });
-    } else if (canopyData.length < 3700) {
+    } else if (canopyData.length < 5400) {
       canopyData.push({
         x: wx,
         y: h,
         z: wz,
-        scale: 1.45 + rand(i * 41 + 9) * 1.85,
+        scale: 1.6 + rand(i * 41 + 9) * 1.9,
         yaw: r3 * Math.PI * 2,
         color: canopyPalette[i % canopyPalette.length],
       });
     }
-    if (i % 600 === 599) yield;
   }
 
   // Scatter dense coastal coconut palm groves right along the sandy mainland shoreline
-  for (let z = -28000; z <= 32000; z += 220) {
+  for (let z = -28000; z <= 32000; z += 165) {
+    if ((z + 28000) % (165 * 36) === 0) yield;
     const shore = findMainlandShore(world, z);
     if (shore === null) continue;
-    for (let s = 0; s < 2; s++) {
+    for (let s = 0; s < 3; s++) {
       const seed = z * 13 + s * 97 + 7;
-      const wx = shore - 35 - rand(seed) * 340;
-      const wz = z + (rand(seed + 1) - 0.5) * 180;
+      const wx = shore - 35 - s * 105 - rand(seed) * 160;
+      const wz = z + (rand(seed + 1) - 0.5) * 135;
       const h = world.heightAt(wx, wz);
       if (h < 1.8 || h > 34 || world.levelAt(wx, wz) > 0.5 || slopeAt(world, wx, wz) > 0.28 || isExcluded(wx, wz)) continue;
       palmData.push({
@@ -1155,9 +1198,10 @@ export function* createCoastProps(
     [(COAST_CONES[2][0] - 0.5) * COAST.tile, (COAST_CONES[2][1] - 0.5) * COAST.tile, COAST_CONES[2][2] * COAST.tile * 1.1],
   ];
   for (let idx = 0; idx < islandCenters.length; idx++) {
+    if (idx % 3 === 0) yield;
     const [cx, cz, spread] = islandCenters[idx];
     // Ring of coastal palms along each island's sandy beaches
-    const beachPalms = idx >= COAST_ISLETS.length ? 32 : 18;
+    const beachPalms = idx >= COAST_ISLETS.length ? 43 : 25;
     for (let bIdx = 0; bIdx < beachPalms; bIdx++) {
       const angle = (bIdx / beachPalms) * Math.PI * 2 + rand(idx * 53 + bIdx) * 0.2;
       const shore = findIslandShore(world, cx, cz, angle, Math.max(3600, spread * 1.2));
@@ -1175,7 +1219,7 @@ export function* createCoastProps(
         color: palmPalette[(idx + bIdx) % palmPalette.length],
       });
     }
-    const perIsland = idx >= COAST_ISLETS.length ? 150 : 65;
+    const perIsland = idx >= COAST_ISLETS.length ? 215 : 90;
     for (let k = 0; k < perIsland; k++) {
       const seed = idx * 1009 + k * 37 + 13;
       const a = rand(seed) * Math.PI * 2;
@@ -1184,7 +1228,7 @@ export function* createCoastProps(
       const wz = cz + Math.sin(a) * rad;
       const h = world.heightAt(wx, wz);
       if (h < 2.0 || h > 950 || slopeAt(world, wx, wz) > 0.42 || isExcluded(wx, wz)) continue;
-      if (h < 22) {
+      if (h < 33) {
         palmData.push({
           x: wx,
           y: h,
@@ -1304,6 +1348,8 @@ export function* createCoastProps(
     group,
     farmCount: COAST_FARMS.length,
     trees: canopyData.length + palmData.length,
+    palms: palmData.length * 3,
+    canopyClusters: canopyData.length,
     update(origin, elapsed, nightLevel, wind) {
       // Position ~20 merged landmark clusters around the repeating tile with Earth curvature
       for (const node of landmarks) {

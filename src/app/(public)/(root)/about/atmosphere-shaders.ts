@@ -186,24 +186,35 @@ float atmoFbm(vec2 p, int octaves) {
 // thinning toward the sun (silver edges) and fading into the haze.
 vec4 atmoDeck(vec3 dir, int octaves) {
   float cover = atmoCloud.x;
-  if (dir.y <= 0.004 || cover < 0.01) return vec4(0.0);
+  if (abs(dir.y) <= 0.004 || cover < 0.01) return vec4(0.0);
   float rise = atmoCloud.w - atmoEyeHeight;
   if (rise * dir.y <= 0.0) return vec4(0.0);
   float dist = rise / dir.y;
   vec2 p = dir.xz * dist + vec2(atmoDeckOffset.x, -atmoDeckOffset.y);
-  vec2 q = p / 2600.0;
+  vec2 q = p / 3800.0;
+  // Shear the broad cloud streets. Smaller lobes erode into gaps along their margins.
+  float shear = atmoNoise(q * .47);
+  q = q * vec2(.87, 1.24) + vec2(shear * 1.26, shear * .48);
   float n = atmoFbm(q, octaves);
   float threshold = 1.0 - cover * 0.92;
   float density = smoothstep(threshold - 0.12, threshold + 0.22, n + cover * 0.16);
   // Self-shadow: denser cloud toward the sun darkens this point's base.
-  float toward = atmoFbm(q + atmoSunDir.xz * 0.16, octaves - 2);
-  float thick = clamp(density * 0.7 + max(toward - n, 0.0) * 1.6 + cover * 0.35, 0.0, 1.0);
+  vec2 lightDir = mix(atmoSunDir.xz, vec2(-.11,-1.), atmoPhase.y);
+  float toward = atmoFbm(q + lightDir * .26, octaves);
+  float thick = clamp(density * .54 + (toward - n) * 2.8 + cover * .29, 0.0, 1.0);
   vec3 color = mix(atmoCloudLit, atmoCloudShade, smoothstep(0.15, 0.95, thick));
+  if (dir.y < 0.) {
+    vec2 cap = p / 370. + vec2(shear*2., n*3.);
+    float billow = atmoFbm(cap, 4);
+    float adjacent = atmoFbm(cap + lightDir*.32, 3);
+    color = mix(atmoCloudShade, atmoCloudLit,
+      clamp(.47 + (n-toward)*2.4 + density*.18 + (billow-adjacent)*1.65, .12, 1.));
+  }
   float s = max(dot(dir, atmoSunDir), 0.0);
   color += atmoSunColor * 0.06 * pow(s, 6.0) * (1.0 - thick) * (1.0 - cover * 0.6);
   color += vec3(0.6, 0.66, 0.85) * atmoFlash.w * pow(max(dot(dir, atmoFlash.xyz), 0.0), 2.5) * (0.35 + thick) * 0.9;
-  float alpha = density * smoothstep(0.004, 0.06, dir.y) * smoothstep(90000.0, 30000.0, dist);
-  alpha = max(alpha, smoothstep(0.75, 1.0, cover) * smoothstep(0.0, 0.05, dir.y));
+  float alpha = max(1.0-exp(-density*2.7), smoothstep(.75, 1., cover)) *
+    smoothstep(.004, .06, abs(dir.y)) * (1.0-smoothstep(30000.0, 90000.0, dist));
   float haze = 1.0 - exp(-atmoOptical(atmoEyeHeight, rise, dist));
   color = mix(color, atmoFogColor(dir), haze);
   return vec4(color, alpha);
@@ -213,7 +224,8 @@ vec4 atmoDeck(vec3 dir, int octaves) {
 float atmoCirrus(vec3 dir) {
   if (atmoCloud.z < 0.01 || dir.y <= 0.02) return 0.0;
   vec2 p = dir.xz / dir.y * 0.7 + vec2(atmoDeckOffset.x * 0.00002, -atmoDeckOffset.y * 0.00001);
-  float n = atmoFbm(p * vec2(1.2, 5.0), 3);
+  p.y += atmoNoise(p * .72) * 1.8;
+  float n = atmoFbm(p * vec2(1.2, 6.4), 4);
   return smoothstep(0.55, 0.85, n) * atmoCloud.z * smoothstep(0.02, 0.25, dir.y) * 0.5;
 }
 
@@ -274,7 +286,7 @@ void main() {
   far = max(far, 1.0 - smoothstep(0.0, 0.03, dir.y));
   vec3 fog = atmoFogColor(dir);
   vec3 color = mix(sky, fog, far);
-  vec4 deck = atmoDeck(dir, ${env ? 3 : 5});
+  vec4 deck = dir.y > 0. ? atmoDeck(dir, ${env ? 3 : 5}) : vec4(0.);
   color = mix(color, deck.rgb, deck.a);
   if (dir.y < -0.01) color = mix(fog, atmoGround, smoothstep(0.0, 0.25, -dir.y));
   gl_FragColor = vec4(color, 1.0);
@@ -312,10 +324,11 @@ export function patchAtmosphereFog(material: THREE.Material, uniforms: Atmospher
         "#include <fog_pars_fragment>",
         `#ifdef USE_FOG\nvarying vec3 vAtmoRel;\n${ATMOSPHERE_GLSL}\n#endif`,
       )
-      .replace(
-        "#include <fog_fragment>",
-        "#ifdef USE_FOG\ngl_FragColor.rgb = atmoApplyFog(gl_FragColor.rgb, vAtmoRel);\n#endif",
-      );
+      // The fog colour is linear radiance, as it is in the terrain and sky.
+      // Apply it before the renderer's exposure and display colour conversion.
+      .replace("#include <fog_fragment>", "")
+      .replace("#include <tonemapping_fragment>",
+        "#ifdef USE_FOG\ngl_FragColor.rgb = atmoApplyFog(gl_FragColor.rgb, vAtmoRel);\n#endif\n#include <tonemapping_fragment>");
   };
   const key = material.customProgramCacheKey.bind(material);
   material.customProgramCacheKey = () => `${key()}|atmo1`;

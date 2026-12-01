@@ -26,15 +26,18 @@ const CONTACTS: Record<Pose, Contact[]> = {
   stepA: [[89, 245, 28, 7], [179, 244, 29, 8]],
   stepB: [[92, 239, 25, 7], [180, 233, 25, 6], [230, 245, 29, 8]],
 };
-type Cue = { time: number; pose: Pose; distance: number };
-const cue = (time: number, pose: Pose, distance = 0): Cue => ({ time, pose, distance });
+type Cue = { time: number; pose: Pose };
+const cue = (time: number, pose: Pose): Cue => ({ time, pose });
 const MEOW = [cue(0, "alert"), cue(.2, "meow"), cue(.6, "alert"), cue(.88, "meow"), cue(1.3, "alert"), cue(2.3, "doze"), cue(3.1, "asleep")];
 const PURR = [cue(0, "alert"), cue(.5, "doze"), cue(1.7, "alert"), cue(2.0, "doze"), cue(3.8, "asleep")];
+const STRIDE_START = 1.94;
+const STRIDE_END = 3.14;
+const STRIDE_DISTANCE = 44;
 const WALK = [
   cue(0, "alert"), cue(.38, "rise"), cue(.85, "stand"), cue(1.25, "yawn"),
-  cue(1.94, "stand"), cue(2.14, "stepA", 4), cue(2.4, "stepB", 15),
-  cue(2.64, "stepA", 25), cue(2.88, "stepB", 36), cue(3.14, "stand", 44),
-  cue(4.3, "rise", 44), cue(4.7, "doze", 44), cue(5.4, "asleep", 44),
+  cue(STRIDE_START, "stand"), cue(2.14, "stepA"), cue(2.4, "stepB"),
+  cue(2.64, "stepA"), cue(2.88, "stepB"), cue(STRIDE_END, "stand"),
+  cue(4.3, "rise"), cue(4.7, "doze"), cue(5.4, "asleep"),
 ];
 const IDLE = [cue(0, "asleep"), cue(12, "doze"), cue(12.25, "alert"), cue(14.6, "doze"), cue(15.3, "alert"), cue(16.6, "doze"), cue(18.5, "asleep")];
 const ACTIONS = [
@@ -52,16 +55,16 @@ function frameAt(track: readonly Cue[], time: number) {
   const next = track.findIndex(mark => mark.time > time);
   const current = next < 0 ? track.length - 1 : Math.max(0, next - 1);
   const frame = track[current];
+  const previous = track[current - 1]?.pose ?? frame.pose;
   const following = track[current + 1];
-  const moving = frame.pose.startsWith("step") || following?.pose.startsWith("step");
-  const mix = current > 0 ? ease((time - frame.time) / (moving ? .16 : .22)) : 1;
-  const fraction = following ? Math.max(0, Math.min(1, (time - frame.time) / (following.time - frame.time))) : 0;
-  const travel = moving ? fraction : ease(fraction);
+  const stride = previous.startsWith("step") || frame.pose.startsWith("step");
+  const rise = previous === "rise" || frame.pose === "rise";
+  const transition = Math.min(stride ? .26 : rise ? .38 : .22, following ? following.time - frame.time : Infinity);
+  const mix = current > 0 ? ease((time - frame.time) / transition) : 1;
   return {
     pose: frame.pose,
-    previous: track[current - 1]?.pose ?? frame.pose,
+    previous,
     mix,
-    distance: frame.distance + (following ? following.distance - frame.distance : 0) * travel,
   };
 }
 
@@ -112,19 +115,24 @@ export function StudioCat({ phase, locale }: { phase: SolarPhase; locale: "id" |
     const time = elapsed - cat.started;
     const last = cat.active?.track.at(-1);
     if (cat.active && last && time >= last.time + .22) {
-      cat.offset = cat.origin + cat.direction * last.distance;
+      cat.offset = cat.position;
       cat.restSince = elapsed;
       cat.active = null;
     }
     if (clock?.isRunning) cat.staticPose = null;
     const frame = cat.staticPose
-      ? { pose: cat.staticPose, previous: cat.staticPose, mix: 1, distance: 0 }
+      ? { pose: cat.staticPose, previous: cat.staticPose, mix: 1 }
       : cat.active
         ? frameAt(cat.active.track, time)
         : frameAt(IDLE, (elapsed - cat.restSince) % 31);
     const entry = !!cat.active && time < .18;
     const mix = entry ? ease(time / .18) : frame.mix;
-    cat.position = cat.active ? cat.origin + cat.direction * frame.distance : cat.offset;
+    const oldPosition = cat.position;
+    const oldPose = cat.pose;
+    const travel = cat.active?.track === WALK
+      ? STRIDE_DISTANCE * ease((time - STRIDE_START) / (STRIDE_END - STRIDE_START))
+      : 0;
+    cat.position = cat.active ? cat.origin + cat.direction * travel : cat.offset;
     cat.pose = frame.pose;
     const x = HOME_X + cat.position;
     const y = HOME_Y + cat.position * .07;
@@ -141,13 +149,15 @@ export function StudioCat({ phase, locale }: { phase: SolarPhase; locale: "id" |
     contactShadows(ctx, frame.pose, x, y, cat.face, changed ? mix : 1);
     const fur = art.draw(phase, previous, frame.pose, cat.face, mix, entry && cat.capturedEntry);
     ctx.drawImage(fur, x - CELL.width * SIZE / 2, y - CELL.foot * SIZE * breath, CELL.width * SIZE, CELL.height * SIZE * breath);
-    canvas.dataset.catDrawn = "true";
-    canvas.dataset.catPose = frame.pose;
+    if (!canvas.dataset.catDrawn) canvas.dataset.catDrawn = "true";
+    if (canvas.dataset.catPose !== frame.pose) canvas.dataset.catPose = frame.pose;
 
     const button = hit.current;
-    if (button) {
+    if (button && oldPosition !== cat.position) {
       button.style.left = `${x / 1672 * 100}%`;
       button.style.top = `${y / 941 * 100}%`;
+    }
+    if (button && oldPose !== frame.pose) {
       button.style.setProperty("--cat-height", raised ? "14%" : frame.pose === "rise" ? "11%" : "8%");
     }
   }, phase, { maxWidth: 380, everyVsync: true });

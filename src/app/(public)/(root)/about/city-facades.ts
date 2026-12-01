@@ -686,8 +686,27 @@ if (kind < 0.5) {
   fEmit += vec3(1.0, 0.7, 0.45) * fGlass * (1.0 - lit) * cityEmit * cityNight * 0.035;
   // Glass reflects its neighbours, not only sky: low floors and patches
   // mirroring other towers reflect less of the environment.
-  float neighbours = cityNoise(vec2(vFacadeUV.x / 28.0 + seed * 17.0, vFacadeUV.y / 46.0));
-  fEnvOcc = mix(1.0, mix(0.3, 1.0, smoothstep(0.0, 240.0, vFacade.w)) * mix(0.5, 1.2, neighbours), fGlass);
+  // Project the reflected ray onto an opposite street frontage. Parallax reveals
+  // sky above its irregular roofline and small reflected offices below it.
+  vec3 up = mat3(viewMatrix) * vec3(0., 1., 0.);
+  vec3 tangent = normalize(vTanV), face = normalize(cross(tangent, up));
+  vec3 sight = normalize(vViewPosition);
+  vec3 bounce = reflect(-sight, face);
+  float acrossStreet = (42.0 + 55.0 * tint) / max(.25, abs(dot(bounce, face)));
+  vec2 mirror = vFacadeUV + acrossStreet * vec2(dot(bounce, tangent), dot(bounce, up));
+  float block = floor(mirror.x / 47.0) + floor(seed * 83.0);
+  float skyline = 30.0 + 240.0 * cityHash(vec2(block, .73));
+  float softness = 3.0 + min(26.0, footprint * 6.0);
+  float opposite = 1.0 - smoothstep(skyline - softness, skyline + softness, mirror.y);
+  float grazing = pow(1.0 - abs(dot(sight, face)), 3.0);
+  fEnvOcc = mix(1.0, mix(1.06, .28, opposite), fGlass);
+  vec2 reflectedBay = mirror / vec2(6.8, 4.0);
+  float occupied = cityHash(floor(reflectedBay) + block);
+  vec2 frame = abs(fract(reflectedBay) - .5);
+  float litPane = step(.75, occupied) * (1.0 - smoothstep(.30, .47, max(frame.x, frame.y)));
+  float blur = smoothstep(.18, .65, max(length(dFdx(reflectedBay)), length(dFdy(reflectedBay))));
+  fEmit += vec3(.59,.40,.23) * mix(litPane, .12, blur) * opposite * fGlass
+    * cityNight * (.20 + .42 * grazing) * (1.0 - blind);
   // Each pane is set at a slightly different angle: reflections break per pane.
   vec2 tilt = (vec2(pane, fract(pane * 7.77)) - 0.5) * 0.05 * fGlass * (1.0 - fade);
   fNormal = (fNormal + tilt) * cityDetail;

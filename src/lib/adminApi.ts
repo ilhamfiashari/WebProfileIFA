@@ -915,7 +915,7 @@ export type AdminPageThemes = {
 // "window", About on "city". Mirrors the backend's DEFAULT_PAGE_THEMES.
 export const DEFAULT_ADMIN_PAGE_THEMES: AdminPageThemes = {
   home: { enabled: ["classic", "window"], default: "window" },
-  about: { enabled: ["city", "ocean"], default: "city" },
+  about: { enabled: ["city", "ocean"], default: "ocean" },
 };
 
 export function getPageThemes(token: string) {

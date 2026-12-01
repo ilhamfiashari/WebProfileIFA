@@ -11,8 +11,8 @@ import * as THREE from "three";
 export const COAST = {
   /** Side of the repeating terrain tile (metres) and of its height map (texels). */
   tile: 96000, size: 1024,
-  /** Where the flight starts on the tile: down the mainland shore, land to the left, the strait to the right, the volcano ahead. */
-  start: { x: -10000, z: 15000 },
+  /** Offshore approach with the snow-covered mainland range to the left of the chase jet. */
+  start: { x: 15700, z: 15300, bearing: -34 },
 } as const;
 
 const TAU = Math.PI * 2;
@@ -135,7 +135,12 @@ function mountainRelief(u: number, v: number, broad: number, medium: number) {
   }
   if (ridge < 130) return ridge + foothill;
   const crags = (fbm(u, v, 64, 3, 42) - 0.5) * 390;
-  return ridge + foothill + ((medium - 0.5) * 650 + crags) * smooth(130, 1250, ridge);
+  // Eroded spurs and branching ravines, baked into the same field the villages sit on.
+  const warpedU = u + (broad - .5) * .035;
+  const warpedV = v + (medium - .5) * .012;
+  const channel = Math.abs(fbm(warpedU, warpedV, 42, 3, 73) * 2 - 1);
+  const drainage = (smooth(.025, .49, channel) - .48) * Math.min(820, ridge * .24);
+  return ridge + foothill + ((medium - 0.5) * 650 + crags + drainage) * smooth(130, 1250, ridge);
 }
 
 /** Terrain height and water level in metres at tile coordinates (0..1). The sea is level 0; a lake has its own. */

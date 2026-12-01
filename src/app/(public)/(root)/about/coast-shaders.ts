@@ -101,13 +101,18 @@ void main() {
     float hx = coastElevation(vWorld + vec2(texel, 0.0)) - coastElevation(vWorld - vec2(texel, 0.0));
     float hz = coastElevation(vWorld + vec2(0.0, texel)) - coastElevation(vWorld - vec2(0.0, texel));
     vec3 n = normalize(vec3(-hx, 2.0 * texel, -hz));
-    n = normalize(n + vec3(atmoNoise(vWorld / 23.0 + 7.0) - 0.5, 0.0, atmoNoise(vWorld / 23.0 + 31.0) - 0.5) * near * 0.5);
+    float micro = near * (1.0 - smoothstep(4.0, 22.0, foot));
+    n = normalize(n + vec3(atmoNoise(vWorld / 23.0 + 7.0) - 0.5, 0.0, atmoNoise(vWorld / 23.0 + 31.0) - 0.5) * micro * 0.38);
     float slope = 1.0 - n.y;
     // Rainforest to the tree line, then bare volcanic scree; rock where it is steep, sand at the water.
     float trees = smoothstep(2350.0, 1450.0, h + (d1 - 0.5) * 520.0);
-    vec3 forest = mix(vec3(0.035, 0.115, 0.028), vec3(0.11, 0.2, 0.045), d1) * (0.75 + 0.5 * d2);
-    vec3 scree = mix(vec3(0.17, 0.12, 0.12), vec3(0.27, 0.21, 0.2), d2);
-    vec3 land = mix(scree, mix(forest, vec3(0.2, 0.27, 0.07), smoothstep(0.56, 0.78, d2) * 0.55), trees);
+    // Broad crown groups remain readable at cruise altitude when individual
+    // trees are smaller than a pixel. The near canopy adds individual detail.
+    float crownGroups = smoothstep(0.3, 0.76, mix(d1, d2, 0.28));
+    vec3 forest = mix(vec3(0.021, 0.09, 0.025), vec3(0.095, 0.177, 0.048), crownGroups) * (0.77 + 0.46 * d2);
+    float strata = mix(d1, atmoFbm(tile / 880. + vec2(h * .0014, d1 * 1.8), 3), .58);
+    vec3 scree = mix(vec3(.148,.137,.124), vec3(.257,.245,.22), smoothstep(.17,.76,strata));
+    vec3 land = mix(scree, mix(forest, vec3(0.16, 0.24, 0.07), smoothstep(0.63, 0.84, d2) * 0.34), trees);
     // Farmland on the plains: plots of maize, rice, bare soil, palm groves and pasture between hedges and tracks.
     float farm = smoothstep(0.46, 0.57, atmoFbm(vWorld / 5200.0 + 9.0, 3)) * smoothstep(240.0, 110.0, shore) * smoothstep(0.1, 0.03, slope) * smoothstep(5.0, 16.0, shore);
     if (farm > 0.01) {
@@ -141,7 +146,7 @@ void main() {
       }
       land = mix(land, land * (0.5 + (1.0 - smoothstep(0.0, 1.0, nearest))) * (0.8 + 0.4 * tint), canopy);
     }
-    land = mix(land, mix(vec3(0.16, 0.14, 0.12), vec3(0.26, 0.23, 0.2), d2), smoothstep(0.3, 0.58, slope));
+    land = mix(land, scree, smoothstep(0.22, 0.51, slope));
     // Subtle terraced agriculture contours on gentle volcanic foothills.
     float terraceMask = smoothstep(35.0, 90.0, h) * smoothstep(420.0, 220.0, h) * smoothstep(0.22, 0.07, slope) * smoothstep(0.02, 0.08, slope) * smoothstep(0.45, 0.62, atmoFbm(vWorld / 3800.0 + 17.0, 3));
     if (terraceMask > 0.01) {
@@ -202,12 +207,16 @@ void main() {
       float stride = 260.0 * pow(3.2, float(i));
       lit = min(lit, 1.0 - smoothstep(0.0, 40.0 + stride * 0.06, coastElevation(vWorld + toward * stride) - h - gain * stride - 12.0));
     }
-    color = land * (coastAmbient * (0.55 + 0.45 * n.y) + sunLight * max(dot(n, sun), 0.0) * lit * 0.42);
+    // Surrounding relief limits the sky visible to a valley floor.
+    float bowl = (coastElevation(vWorld + vec2(580.,320.)) + coastElevation(vWorld - vec2(580.,320.))) * .5 - h;
+    float skylight = 1.0 - .27 * smoothstep(10., 160., bowl);
+    color = land * (coastAmbient * (.7 + .55 * n.y) * skylight + sunLight * max(dot(n, sun), 0.0) * lit * .42);
     if (h > 2420.0) {
       // Wind scours steep exposed rock; snow remains in the sheltered high gullies.
       float snowLine = h + (atmoFbm(vWorld / 1060.0, 4) - 0.5) * 1280.0
         + (d1 - 0.5) * 260.0 + n.z * 170.0 - slope * 1100.0;
-      float snow = smoothstep(2870.0, 3240.0, snowLine) * (1.0 - smoothstep(0.38, 0.74, slope));
+      snowLine += clamp(bowl, -170., 160.) * 2.6 + (strata - .45) * 720.;
+      float snow = smoothstep(2760.0, 3360.0, snowLine) * (1.0 - smoothstep(0.13, 0.5, slope));
       vec3 ice = mix(vec3(0.61, 0.73, 0.86), vec3(0.91, 0.95, 0.97), smoothstep(0.16, 0.84, d2));
       vec3 skySnow = mix(vec3(0.24, 0.29, 0.40), vec3(0.042, 0.065, 0.10), atmoPhase.y);
       vec3 snowLight = coastAmbient * 0.52 + skySnow + sqrt(max(sunLight, vec3(0.0))) * max(dot(n, sun), 0.0) * lit * 0.46;
@@ -234,16 +243,17 @@ void main() {
   } else {
     // A lake is sheltered: a fraction of the sea's waves, no surf, no ships.
     float depth = -shore, sea = coastSea.x * mix(1.0, 0.25, lake);
-    float warp = atmoNoise(vWorld / 900.0) * 6.0, kept = 0.0;
+    vec2 windPatch = vec2(atmoNoise(vWorld / 1730.0), atmoNoise(vWorld / 2130.0 + 8.));
+    float warp = windPatch.x * 6.0, kept = 0.0;
     vec2 tilt = vec2(0.0);
     for (int i = 0; i < 6; i++) {
       float fi = float(i), lambda = 430.0 * pow(0.42, fi), k = 6.2832 / lambda;
-      float angle = 0.9 + sin(fi * 2.4) * 0.75;
+      float angle = 0.9 + sin(fi * 2.4) * 0.94;
       vec2 dir = vec2(cos(angle), sin(angle));
       float fade = 1.0 - smoothstep(lambda * 0.2, lambda * 0.8, foot);
       // Each train is bent by its own slow noise, so crests are short and never line up into stripes;
       // the long swell is the gentlest, the chop the steepest.
-      float bend = warp * (1.0 + fi * 0.3) + atmoNoise(vWorld / (lambda * 1.7) + fi * 17.0) * 5.0;
+      float bend = warp * (1.0 + fi * 0.3) + atmoNoise(vWorld / (lambda * 1.3) + fi * 17.0) * 9.0;
       tilt += dir * cos(dot(dir, vWorld) * k - sqrt(9.81 * k) * t + bend) * (0.022 + sea * 0.075) * mix(0.22, 1.0, fi / 5.0) * fade;
       kept += fade;
     }
@@ -259,6 +269,7 @@ void main() {
     // Turquoise over the sandy shallows, deepening to navy in the strait.
     vec3 glow = coastAmbient * 1.4 + sunLight * 0.28 * max(sun.y, 0.0);
     vec3 body = mix(mix(vec3(0.03, 0.27, 0.26), vec3(0.05, 0.16, 0.11), lake), mix(vec3(0.006, 0.03, 0.062), vec3(0.012, 0.045, 0.04), lake), 1.0 - exp(-depth / 13.0)) * glow;
+    body *= .82 + .42 * windPatch.y;
     // Coral and seagrass darken patches of the shallows.
     body = mix(body, vec3(0.03, 0.1, 0.08) * glow, smoothstep(0.55, 0.75, atmoFbm(vWorld / 260.0, 3)) * smoothstep(14.0, 4.0, depth) * smoothstep(0.6, 2.5, depth) * 0.6 * (1.0 - lake));
     body = mix(vec3(0.56, 0.47, 0.33) * glow * 0.7, body, 1.0 - exp(-depth / 1.7));

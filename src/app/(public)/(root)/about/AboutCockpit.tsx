@@ -1,6 +1,6 @@
 "use client";
 
-import { LocateFixed, Moon, Pause, Play, Sun, Sunrise, Sunset, Minus, Plus, Eye, EyeOff, PanelBottom } from "lucide-react";
+import { LocateFixed, Moon, Pause, Play, Sun, Sunrise, Sunset, Minus, Plus, Eye, EyeOff, PanelBottom, SlidersHorizontal, X } from "lucide-react";
 import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { useLocalWeather } from "@/lib/use-local-weather";
 import {
@@ -12,7 +12,6 @@ import {
 import { WeatherPrecipitation } from "@/components/weather/WeatherPrecipitation";
 import { aboutCopy } from "@/i18n/dictionary/about";
 import { CanopyRain } from "./CanopyRain";
-import { CockpitAtmosphere } from "./CockpitAtmosphere";
 import { cockpitPhase, FLIGHT_CLOUDS, FLIGHT_LIMITS, type CockpitMode, type FlightManeuver } from "./cockpit-flight";
 import { usePilotFlight } from "./use-pilot-flight";
 import { useFlightAtmosphere } from "./use-flight-atmosphere";
@@ -62,11 +61,13 @@ const CockpitStars = memo(function CockpitStars() {
 });
 const CockpitDeck = memo(function CockpitDeck({
   scene,
+  leadVisible,
   sweepRef,
   contactRef,
   readoutRef,
 }: {
   scene: WeatherScene;
+  leadVisible: boolean;
   sweepRef: RefObject<HTMLElement | null>;
   contactRef: RefObject<HTMLElement | null>;
   readoutRef: RefObject<HTMLElement | null>;
@@ -85,14 +86,14 @@ const CockpitDeck = memo(function CockpitDeck({
               <circle cx="50" cy="50" r="15" />
               <path d="M50 4v92M4 50h92m39 0 7-4 7 4-7 4z" />
             </svg>
-            <b ref={contactRef} className={styles.radarContact} data-formation-contact="01">
+            {leadVisible && <b ref={contactRef} className={styles.radarContact} data-formation-contact="01">
               <i />
               <em>01</em>
-            </b>
+            </b>}
           </div>
-          <small ref={readoutRef} className={styles.trackReadout}>
+          {leadVisible && <small ref={readoutRef} className={styles.trackReadout}>
             01 · 2.4 KM
-          </small>
+          </small>}
         </div>
         <div className={styles.navigation}>
           <span>NAV / F-35A</span>
@@ -142,7 +143,7 @@ const CockpitDeck = memo(function CockpitDeck({
 
 type Environment = "ocean" | "city";
 
-export function AboutCockpit({ locale, environments = ["city", "ocean"], defaultEnvironment = "city" }: {
+export function AboutCockpit({ locale, environments = ["city", "ocean"], defaultEnvironment = "ocean" }: {
   locale: "id" | "en";
   /** Environments the admin left switched on; the select is hidden when only one remains. */
   environments?: Environment[];
@@ -152,12 +153,17 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
   const initialFlight = defaultEnvironment === "ocean" ? OCEAN_FLIGHT : CITY_FLIGHT;
   const local = useLocalWeather();
   const root = useRef<HTMLDivElement>(null);
-  const [mode, setMode] = useState<CockpitMode>("auto");
+  const displayTrigger = useRef<HTMLButtonElement>(null);
+  const displayDialog = useRef<HTMLDialogElement>(null);
+  const coastalStart = defaultEnvironment === "ocean";
+  const [mode, setMode] = useState<CockpitMode>(coastalStart ? "morning" : "auto");
   const [environment, setEnvironment] = useState<Environment>(defaultEnvironment);
   const [view, setView] = useState<View>("tps");
-  const [hudVisible, setHudVisible] = useState(true);
-  const [navigationVisible, setNavigationVisible] = useState(true);
-  const [preview, setPreview] = useState<Preview>("live");
+  const [hudVisible, setHudVisible] = useState(!coastalStart);
+  const [navigationVisible, setNavigationVisible] = useState(!coastalStart);
+  const [leadVisible, setLeadVisible] = useState(!coastalStart);
+  const [labelsVisible, setLabelsVisible] = useState(false);
+  const [preview, setPreview] = useState<Preview>(coastalStart ? "clear" : "live");
   const [paused, setPaused] = useState(false);
   const [visible, setVisible] = useState(false);
   const [reduced, setReduced] = useState(false);
@@ -174,7 +180,6 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
     local.weather?.sunset,
   );
   const night = phase === "night";
-  const warm = phase === "dusk" || phase === "dawn";
   const rise = local.weather?.sunrise,
     set = local.weather?.sunset;
   const solarValid =
@@ -257,6 +262,7 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
     densityRef.current = cloudDensity / 100;
     clock.invalidate();
   }, [cloudDensity, clock]);
+  useEffect(() => { clock.invalidate(); }, [leadVisible, clock]);
   const hourFormat = useMemo(() => new Intl.DateTimeFormat("en-GB", {
     timeZone: local.timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
   }), [local.timeZone]);
@@ -316,6 +322,8 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
       data-world="3d"
       data-hud={hudVisible}
       data-navigation={navigationVisible}
+      data-lead={leadVisible}
+      data-labels={labelsVisible}
       data-phase={phase}
       data-night={night}
       data-weather={scene}
@@ -346,7 +354,7 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
             {environment === "ocean" && (
               <Suspense fallback={<div className={styles.cityFallback} />}>
                 <TropicalCoast running={running} phase={phase} scene={scene} camera={view}
-                  flightRef={flightRef} cameraRef={cameraRef} clock={clock} atmosphere={atmosphere} densityRef={densityRef} />
+                  flightRef={flightRef} cameraRef={cameraRef} clock={clock} atmosphere={atmosphere} densityRef={densityRef} densityValue={cloudDensity} />
               </Suspense>
             )}
             <div ref={overlayRef} className={styles.worldOverlay}>
@@ -355,7 +363,7 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
                 <span className={styles.sun} data-sun-up={sunUp} style={sunPosition} />
                 <span className={styles.moon} />
               </div>
-            <div ref={leadRef} className={styles.leadAircraft} data-formation-aircraft="01">
+            {leadVisible && <div ref={leadRef} className={styles.leadAircraft} data-formation-aircraft="01">
               <div className={styles.airframe}>
                 <div className={styles.fighterImage} />
                 <div className={styles.jetExhaust} data-lead-exhaust>
@@ -369,10 +377,7 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
                 <span className={styles.wingVapor} />
                 <span className={styles.wingVaporRight} />
               </div>
-            </div>
-            {/* The cumulus field of the earlier open-ocean scene, unchanged, now over the 3D coast. */}
-            {environment === "ocean" && <CockpitAtmosphere camera={view} running={running} night={night} dusk={warm} scene={scene}
-              flightRef={flightRef} densityRef={densityRef} densityValue={cloudDensity} clock={clock} cameraRef={cameraRef} />}
+            </div>}
             </div>
             <div className={styles.fog} />
             {scene === "storm" && (
@@ -395,10 +400,7 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
             <F35ChaseView phase={phase} scene={scene} throttle={targetSpeed}
               flightRef={flightRef} cameraRef={cameraRef} clock={clock} atmosphere={atmosphere} />
           </Suspense>
-          {environment === "city" && <div className={styles.cloudPassage} data-cloud-passage aria-hidden="true" />}
-          {environment === "ocean" && <CockpitAtmosphere foreground camera={view} running={running}
-            night={night} dusk={warm} scene={scene} flightRef={flightRef} densityRef={densityRef} densityValue={cloudDensity} clock={clock}
-            cameraRef={cameraRef} />}
+          <div key={environment} className={styles.cloudPassage} data-cloud-passage aria-hidden="true" />
           <div className={styles.rainGlass}>
             <Precipitation
               scene={scene}
@@ -423,7 +425,29 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
             <rect width="100%" height="100%" filter="url(#ifa-scene-grain)" />
           </svg>
           <FlightHud ladderRef={ladderRef} bankRef={bankRef} visible={hudVisible} />
-          <CockpitDeck scene={scene} sweepRef={sweepRef} contactRef={contactRef} readoutRef={readoutRef} />
+          <CockpitDeck scene={scene} leadVisible={leadVisible} sweepRef={sweepRef} contactRef={contactRef} readoutRef={readoutRef} />
+        </div>
+      </div>
+      <div className={styles.viewActions} data-ui>
+        <button type="button" className={styles.hudToggle} aria-pressed={hudVisible}
+          aria-controls="about-flight-hud" aria-label={hudVisible ? c.hideHud : c.showHud}
+          title={hudVisible ? c.hideHud : c.showHud} onClick={() => setHudVisible(value => !value)}>
+          {hudVisible ? <Eye size={14} /> : <EyeOff size={14} />}<span>HUD</span>
+        </button>
+        <button type="button" className={styles.hudToggle}
+          aria-expanded={navigationVisible} aria-controls="about-flight-navigation"
+          aria-label={navigationVisible ? c.hideNavigation : c.showNavigation}
+          title={navigationVisible ? c.hideNavigation : c.showNavigation}
+          onClick={() => setNavigationVisible(value => !value)}>
+          <PanelBottom size={14} /><span>NAV</span>
+        </button>
+        <button ref={displayTrigger} type="button" className={styles.hudToggle} aria-haspopup="dialog"
+          aria-label={c.flightDisplay.title} onClick={() => displayDialog.current?.showModal()}>
+          <SlidersHorizontal size={14} aria-hidden="true" />{c.flightDisplay.button}
+        </button>
+      </div>
+      {labelsVisible && (
+        <div className={styles.sceneLabels} data-flight-labels>
           <div className={styles.location}>
             <span className={styles.liveDot} aria-hidden="true" />
             <div>
@@ -442,20 +466,11 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
               <LocateFixed size={15} />
             </button>
           </div>
+          <p className={styles.caption}>
+            {localTime} · {c[phase]} · {solar}
+          </p>
         </div>
-      </div>
-      <button type="button" className={styles.hudToggle} aria-pressed={hudVisible}
-        aria-controls="about-flight-hud" aria-label={hudVisible ? c.hideHud : c.showHud}
-        title={hudVisible ? c.hideHud : c.showHud} onClick={() => setHudVisible(value => !value)}>
-        {hudVisible ? <Eye size={14} /> : <EyeOff size={14} />}<span>HUD</span>
-      </button>
-      <button type="button" className={`${styles.hudToggle} ${styles.navigationToggle}`}
-        aria-expanded={navigationVisible} aria-controls="about-flight-navigation"
-        aria-label={navigationVisible ? c.hideNavigation : c.showNavigation}
-        title={navigationVisible ? c.hideNavigation : c.showNavigation}
-        onClick={() => setNavigationVisible(value => !value)}>
-        <PanelBottom size={14} /><span>NAV</span>
-      </button>
+      )}
       <div id="about-flight-navigation" className={styles.bottomNavigation} hidden={!navigationVisible}>
       <div className={styles.flightControls} data-ui aria-label={c.pilotControls}>
         <select className={styles.maneuver} aria-label={locale === "id" ? "Manuver pesawat" : "Aircraft maneuver"}
@@ -651,35 +666,43 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
         </span>
       </div>
       </div>
-      <p className={styles.caption}>
-        {preview === "live" ? c.simulatorNote : `${c.simulation} · ${c.preview}`}{" "}
-        <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
-          Open-Meteo
-        </a>
-        <span className={styles.solarCaption}>
-          {localTime} · {c[phase]} · {solar}
-        </span>
-      </p>
-      {/* CC BY 4.0 credit for the chase-view model: its own compact line, clear of the HUD and the weather text. */}
-      {view === "tps" && (
-        <p className={styles.modelCredit} data-model-credit>
-          {c.modelCredit.lead}{" "}
-          <a href={F35_MODEL.source} target="_blank" rel="noopener noreferrer"
-            title="Lockheed Martin F35 Lightning II">
-            &ldquo;F-35 Lightning II&rdquo;
-          </a>{" "}
-          {c.modelCredit.by}{" "}
-          <a href={F35_MODEL.author} target="_blank" rel="noopener noreferrer">
-            andertan
-          </a>
-          {" · "}
-          <a href={F35_MODEL.license} target="_blank" rel="noopener noreferrer">
-            CC BY 4.0
-          </a>
-          {" · "}
-          {c.modelCredit.modified}
-        </p>
-      )}
+      <dialog ref={displayDialog} className={styles.displayDialog} data-ui aria-labelledby="about-flight-display-title"
+        onClose={() => displayTrigger.current?.focus({ preventScroll: true })}>
+        <div className={styles.displayHeading}>
+          <h2 id="about-flight-display-title">{c.flightDisplay.title}</h2>
+          <button type="button" aria-label={c.flightDisplay.close} onClick={() => displayDialog.current?.close()}>
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+        <label className={styles.displayOption}>
+          <input type="checkbox" checked={leadVisible} onChange={event => setLeadVisible(event.target.checked)} />
+          {c.flightDisplay.lead}
+        </label>
+        <label className={styles.displayOption}>
+          <input type="checkbox" checked={labelsVisible} onChange={event => setLabelsVisible(event.target.checked)} />
+          {c.flightDisplay.labels}
+        </label>
+        <div className={styles.displayCredits}>
+          <strong>{c.flightDisplay.credits}</strong>
+          <p data-model-credit>
+            {c.modelCredit.lead}{" "}
+            <a href={F35_MODEL.source} target="_blank" rel="noopener noreferrer">
+              &ldquo;F-35 Lightning II&rdquo;
+            </a>{" "}
+            {c.modelCredit.by}{" "}
+            <a href={F35_MODEL.author} target="_blank" rel="noopener noreferrer">
+              andertan
+            </a>
+            {" · "}
+            <a href={F35_MODEL.license} target="_blank" rel="noopener noreferrer">
+              CC BY 4.0
+            </a>
+            {" · "}
+            {c.modelCredit.modified}
+          </p>
+          <p>{c.simulatorNote} <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a></p>
+        </div>
+      </dialog>
     </div>
   );
 }

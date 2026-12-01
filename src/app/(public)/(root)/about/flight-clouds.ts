@@ -5,6 +5,9 @@ import { CITY_CLOUD_RANGE as RANGE, cityCloudDepth, FLIGHT_MOON } from "./flight
 
 /** World-space clouds: a close density volume and distant photographic detail. */
 const COUNT = 38;
+// The coast can be viewed in any direction. Two periods fit its 96 km terrain tile.
+const COAST_SPAN = 48000;
+const wrapCoast = (d: number) => d - Math.round(d / COAST_SPAN) * COAST_SPAN;
 const hash = (n: number) => {
   const x = Math.sin(n * 91.7 + 47.3) * 43758.5453;
   return x - Math.floor(x);
@@ -32,6 +35,12 @@ varying vec3 vWorld, vCenter, vSize;
 varying float vAlpha, vSeed;
 ${ATMOSPHERE_GLSL}
 float mass(vec3 p){
+  // Wind shears the crown more than the condensation base. The light rays
+  // sample the same evolving shape as the viewing ray.
+  float time=atmoSky.w*.038+vSeed;
+  float loft=smoothstep(-.75,.8,p.y);
+  p.x+=loft*(sin(time+p.y*2.8+p.z)*.082+sin(time*.63+p.z*3.)*.034);
+  p.z+=loft*cos(time*.71+p.x*2.-p.y)*.055;
   if(max(max(abs(p.x),abs(p.y)),abs(p.z))>.99)return 0.;
   // Independent morphology per bank; trilinear filtering preserves wispy edges.
   float variant=mod(floor(vSeed),${CLOUD_VOLUME_VARIANTS}.);
@@ -47,7 +56,8 @@ void main(){
   vec3 b=(vCenter+vSize*.5-cameraPosition)*inverse;
   vec3 lo=min(a,b),hi=max(a,b);
   float enter=max(max(lo.x,lo.y),lo.z),leave=min(min(hi.x,hi.y),hi.z);
-  float start=max(enter,3.1);
+  float nearPlane=projectionMatrix[3][2]/(projectionMatrix[2][2]-1.);
+  float start=max(enter,nearPlane/max(-(viewMatrix*vec4(ray,0.)).z,.001));
   if(leave<=start)discard;
   // Back faces also cover the eye while inside a cloud. Test depth at entry,
   // rather than at the far face, so a foreground cloud can veil a distant tower.
@@ -65,8 +75,9 @@ void main(){
     vec3 p=(cameraPosition+ray*range-vCenter)/vSize*2.;
     float density=mass(p);
     if(density<.001)continue;
-    float shadow=mass(p+lightStep)*.5+mass(p+lightStep*2.4)*.32+mass(p+lightStep*4.8)*.18;
-    float sunlit=exp(-shadow*2.5)*(.58+.42*smoothstep(-.6,.65,p.y));
+    float shadow=mass(p+lightStep)*.38+mass(p+lightStep*2.4)*.37+mass(p+lightStep*5.6)*.25;
+    float skyFill=smoothstep(-.65,.65,p.y);
+    float sunlit=.12*skyFill+exp(-shadow*3.7)*(.53+.35*skyFill);
     vec3 color=mix(atmoCloudShade,atmoCloudLit,sunlit);
     color+=vec3(.025,.036,.055)*atmoPhase.y*sunlit;
     float forward=pow(max(dot(ray,light),0.),5.);
@@ -98,7 +109,10 @@ varying vec3 vCenter;
 varying float vAlpha, vSeed;
 void main(){
   vUv=uv;vCenter=iPos;vAlpha=iData.w;vSeed=iData.z;
-  vec3 world=iPos+vec3(position.x*iData.x,position.y*iData.y*1.35,0.);
+  vec3 facing=normalize(cameraPosition-iPos);
+  vec3 right=normalize(vec3(facing.z+1e-6,0.,-facing.x));
+  vec3 up=cross(facing,right);
+  vec3 world=iPos+right*position.x*iData.x+up*position.y*iData.y*1.35;
   gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
 }`;
 const DETAIL_FRAGMENT = /* glsl */ `
@@ -114,7 +128,11 @@ void main(){
   if(detail*vAlpha<.002)discard;
   float variant=mod(floor(vSeed),4.);
   vec2 tile=vec2(mod(variant,2.),1.-floor(variant/2.));
-  vec4 cloud=texture2D(cloudAtlas,(tile+clamp(vUv,.001,.999))*.5);
+  vec2 uv=vUv;
+  float time=atmoSky.w*.038+vSeed;
+  float edge=16.*uv.x*(1.-uv.x)*uv.y*(1.-uv.y);
+  uv+=edge*vec2(.014*sin(time+uv.y*5.),.009*cos(time*.71+uv.x*6.));
+  vec4 cloud=texture2D(cloudAtlas,(tile+clamp(uv,.001,.999))*.5);
   if(cloud.a<.004)discard;
   float luminance=dot(cloud.rgb,vec3(.2126,.7152,.0722));
   vec3 color=mix(atmoCloudShade*.85,atmoCloudLit*1.04,smoothstep(.04,.86,luminance));
@@ -127,7 +145,7 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
-export function createCloudLayer(uniforms: AtmosphereUniforms, invalidate?: () => void) {
+export function createCloudLayer(uniforms: AtmosphereUniforms, invalidate?: () => void, coastal = false) {
   const texture = new THREE.Data3DTexture(
     createCloudDensity(),
     CLOUD_VOLUME_SIZE,
@@ -141,13 +159,13 @@ export function createCloudLayer(uniforms: AtmosphereUniforms, invalidate?: () =
   texture.unpackAlignment = 1;
   texture.needsUpdate = true;
   const clouds = Array.from({ length: COUNT }, (_, i) => ({
-    x: Math.sign(hash(i + 1) - 0.5) * Math.abs(hash(i + 1) * 2 - 1) ** 1.7 * RANGE.x,
-    z: hash(i + 2) * (RANGE.far + RANGE.near),
+    x: coastal ? wrapCoast(6200 + i * 18334 + hash(i + 1) * 1800) : Math.sign(hash(i + 1) - 0.5) * Math.abs(hash(i + 1) * 2 - 1) ** 1.7 * RANGE.x,
+    z: coastal ? wrapCoast(-17200 - i * 9940 + hash(i + 2) * 2100) : hash(i + 2) * (RANGE.far + RANGE.near),
     base: 760 + hash(i + 5) * 1350,
     width: 1350 + hash(i + 3) * 2450,
     depth: 900 + hash(i + 9) * 1800,
-    height: (620 + hash(i + 7) * 1150) * (Math.floor(hash(i + 15) * 37) % 4 === 1 ? 1.75 : 1.15),
-    threshold: hash(i + 13),
+    height: (580 + hash(i + 7) * 870) * (Math.floor(hash(i + 15) * 37) % 4 === 1 ? 1.32 : 1.05),
+    threshold: coastal ? i / COUNT : hash(i + 13),
     seed: hash(i + 15) * 37,
   }));
   const box = new THREE.BoxGeometry(1, 1, 1);
@@ -215,6 +233,7 @@ export function createCloudLayer(uniforms: AtmosphereUniforms, invalidate?: () =
   const order = Int16Array.from({ length: COUNT }, (_, i) => i);
   const z = new Float32Array(COUNT),
     x = new Float32Array(COUNT),
+    rangeSquared = new Float32Array(COUNT),
     alpha = new Float32Array(COUNT);
   let immersion = 0;
   const update = (
@@ -224,9 +243,19 @@ export function createCloudLayer(uniforms: AtmosphereUniforms, invalidate?: () =
     storm: number,
     camera?: THREE.Vector3,
     samples = 16,
+    lateralTravel = 0,
   ) => {
     steps.value = samples;
     for (let i = 0; i < COUNT; i++) {
+      if (coastal) {
+        const c = clouds[i];
+        x[i] = wrapCoast(c.x + drift - lateralTravel);
+        z[i] = wrapCoast(c.z + travel);
+        rangeSquared[i] = x[i] * x[i] + z[i] * z[i];
+        const edge = 1 - THREE.MathUtils.smoothstep(rangeSquared[i], 20500 ** 2, 23800 ** 2);
+        alpha[i] = edge * THREE.MathUtils.smoothstep(cumulus - c.threshold, 0, .025);
+        continue;
+      }
       z[i] = cityCloudDepth(clouds[i].z, travel);
       x[i] =
         ((((clouds[i].x + drift + RANGE.x) % (2 * RANGE.x)) + 2 * RANGE.x) % (2 * RANGE.x)) -
@@ -240,7 +269,7 @@ export function createCloudLayer(uniforms: AtmosphereUniforms, invalidate?: () =
         edge *
         THREE.MathUtils.smoothstep(cumulus - clouds[i].threshold * 0.92, 0, 0.2);
     }
-    order.sort((a, b) => z[a] - z[b]);
+    order.sort(coastal ? (a, b) => rangeSquared[b] - rangeSquared[a] : (a, b) => z[a] - z[b]);
     const ceilingDrop = uniforms.atmoCloud.value.x * 520 + storm * 350;
     let count = 0;
     immersion = 0;
