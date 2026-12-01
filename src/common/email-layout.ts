@@ -55,14 +55,23 @@ export const EMAIL_DEFAULT_FOOTER = emailFooterLine(
  * Wraps the content of an email in the shared card. `heading`, `subheading`, `body` and `footer` are HTML: the caller escapes
  * any value that is data. `heading` is the Indonesian title and `subheading` its English twin.
  */
+/** Strips HTML tags and residual angle brackets in linear O(n) time (no regex backtracking). */
 function stripHtmlTags(raw: string): string {
-  let prev: string;
-  let current = raw;
-  do {
-    prev = current;
-    current = current.replace(/<[^>]*>/g, '');
-  } while (current !== prev);
-  return current.replace(/[<>]/g, '').trim();
+  const out: string[] = [];
+  const openStarts: number[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch === '<') {
+      openStarts.push(out.length);
+    } else if (ch === '>') {
+      if (openStarts.length > 0) {
+        out.length = openStarts.pop()!;
+      }
+    } else {
+      out.push(ch);
+    }
+  }
+  return out.join('').trim();
 }
 
 export function emailHtml(parts: {
