@@ -116,12 +116,9 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
 
   return (
     <ClientPageWrapper>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(articleJsonLd).replace(/</g, "\\u003c"),
-        }}
-      />
+      <script type="application/ld+json">
+        {JSON.stringify(articleJsonLd).replace(/</g, "\\u003c")}
+      </script>
       <div className="w-full py-8">
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_350px] xl:gap-12">
           {/* Main Article Column */}
