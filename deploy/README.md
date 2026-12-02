@@ -140,8 +140,10 @@ The site config lives in [`nginx/webprofile.conf`](nginx/webprofile.conf): HTTP/
 ```bash
 sudo cp -p /etc/nginx/conf.d/webprofile.conf /etc/nginx/conf.d/webprofile.conf.backup-$(date +%Y%m%d%H%M%S)
 sudo install -m 644 nginx/webprofile.conf /etc/nginx/conf.d/webprofile.conf
-sudo nginx -t && sudo systemctl reload nginx     # always test before reloading
+sudo bash nginx/install-error-pages.sh          # installs the fallback files, validates, then reloads
 ```
+
+Use `sudo bash nginx/install-error-pages.sh` on an existing host to add the fallback without replacing site-specific Nginx settings. Nginx serves these pages directly for errors it generates, including 502 when the frontend is unavailable. Requests under `/api` receive a JSON body. Upstream responses pass through so Next.js can render its own error pages and keep the API's response headers.
 
 Provision or replace the TLS certificate with:
 

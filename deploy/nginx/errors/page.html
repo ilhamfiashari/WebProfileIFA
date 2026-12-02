@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>HTTP <!--# echo var="ifa_error_code" --> · IFA</title>
+  <style>
+    :root{color-scheme:light dark;--bg:#e9eefb;--surface:#fbfcff;--ink:#111e39;--muted:#4c607d;--accent:#2447cc;--on-accent:#fff}
+    @media(prefers-color-scheme:dark){:root{--bg:#0b1326;--surface:#15213c;--ink:#f2f7ff;--muted:#b0c2df;--accent:#a6baff;--on-accent:#142247}}
+    *{box-sizing:border-box}
+    body{min-height:100svh;display:flex;flex-direction:column;margin:0;padding:clamp(16px,4vw,48px);
+      background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+    header{width:min(1100px,100%);margin:0 auto 24px}
+    header a{display:inline-flex;border-radius:8px}
+    header img{width:94px;height:auto}
+    main{width:min(1100px,100%);display:grid;grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);
+      margin:auto;overflow:hidden;border-radius:clamp(18px,3vw,34px);background:var(--surface)}
+    .copy{min-width:0;display:flex;flex-direction:column;justify-content:center;padding:clamp(26px,5vw,68px)}
+    .status{margin:0 0 12px;color:var(--muted);font-size:13px;font-weight:650}
+    h1{margin:0 0 16px;font-size:clamp(30px,4vw,51px);font-weight:750;line-height:1.04;letter-spacing:-.035em;text-wrap:balance}
+    p{margin:0;max-width:44ch;color:var(--muted);font-size:clamp(15px,1.4vw,17px);line-height:1.65}
+    nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+    nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;
+      background:var(--bg);color:var(--ink);font-size:14px;font-weight:650;text-decoration:none}
+    nav .primary{background:var(--accent);color:var(--on-accent)}
+    nav a:hover{text-decoration:underline}
+    a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+    .scene{position:relative;isolation:isolate;min-height:360px;display:grid;place-items:center;overflow:hidden;
+      color:#e9f8ff;background:radial-gradient(ellipse at 50% 53%,#173866 0%,#10213e 49%,#0b172c 90%)}
+    .radar{position:absolute;left:50%;top:50%;width:clamp(208px,32vw,330px);aspect-ratio:1;transform:translate(-50%,-50%);
+      border-radius:50%;border:1px solid #78ccfa69;
+      background:repeating-radial-gradient(circle closest-side,transparent 0 24%,#78ccfa40 25%,transparent 25.5%),
+        linear-gradient(90deg,transparent calc(50% - .5px),#78ccfa30 50%,transparent calc(50% + .5px)),
+        linear-gradient(0deg,transparent calc(50% - .5px),#78ccfa30 50%,transparent calc(50% + .5px))}
+    .radar::before{content:"";position:absolute;inset:0;border-radius:50%;
+      background:conic-gradient(from 20deg,transparent 0deg,#58cef15c 70deg,transparent 71deg);animation:sweep 12s linear 2}
+    .radar::after{content:"";position:absolute;width:6px;aspect-ratio:1;top:20%;right:24%;border-radius:50%;background:#99eaff;
+      box-shadow:-147px 141px 0 -1px #8f9fff,17px 133px 0 -1px #99eaff}
+    .code{z-index:1;font-size:clamp(78px,10vw,144px);font-weight:750;line-height:.95;letter-spacing:-.07em;text-shadow:0 3px 24px #0a183a}
+    @keyframes sweep{to{transform:rotate(1turn)}}
+    @media(max-width:720px){
+      header{margin-bottom:18px}
+      main{grid-template-columns:minmax(0,1fr)}
+      .scene{min-height:clamp(180px,52vw,250px);grid-row:1}
+      .radar{width:clamp(160px,46vw,210px)}
+      .radar::after{box-shadow:-90px 86px 0 -1px #8f9fff}
+    }
+    @media(prefers-reduced-motion:reduce){.radar::before{animation:none}}
+  </style>
+</head>
+<body>
+  <header><a href="/" aria-label="Kembali ke Beranda"><img src="/__ifa_error_logo.webp" width="220" height="91" alt="IFA"></a></header>
+  <main>
+    <div class="copy">
+      <p class="status">HTTP <!--# echo var="ifa_error_code" --></p>
+      <!--# if expr="$ifa_error_code = 401" -->
+      <h1>Silakan masuk</h1><p>Halaman ini memerlukan akun yang memiliki akses.</p>
+      <!--# elif expr="$ifa_error_code = 403" -->
+      <h1>Akses ditolak</h1><p>Anda tidak memiliki izin untuk membuka halaman ini.</p>
+      <!--# elif expr="$ifa_error_code = 404" -->
+      <h1>Halaman tidak ditemukan</h1><p>Periksa alamat halaman atau kembali ke beranda.</p>
+      <!--# elif expr="$ifa_error_code = 405" -->
+      <h1>Aksi tidak didukung</h1><p>Halaman ini tidak menerima cara akses yang digunakan.</p>
+      <!--# elif expr="$ifa_error_code = 413" -->
+      <h1>Unggahan terlalu besar</h1><p>Kurangi ukuran file sebelum mengirimkannya kembali.</p>
+      <!--# elif expr="$ifa_error_code = 414" -->
+      <h1>Alamat terlalu panjang</h1><p>Buka halaman dari beranda dan coba gunakan alamat yang lebih pendek.</p>
+      <!--# elif expr="$ifa_error_code = 429" -->
+      <h1>Terlalu banyak permintaan</h1><p>Tunggu beberapa saat sebelum mencoba lagi.</p>
+      <!--# elif expr="$ifa_error_code = 502" -->
+      <h1>Aplikasi belum merespons</h1><p>Sambungan ke aplikasi sedang terganggu. Coba buka ulang halaman dalam beberapa saat.</p>
+      <!--# elif expr="$ifa_error_code = 503" -->
+      <h1>Layanan sementara tidak tersedia</h1><p>Coba buka halaman ini kembali dalam beberapa saat.</p>
+      <!--# elif expr="$ifa_error_code = 504" -->
+      <h1>Waktu tunggu habis</h1><p>Aplikasi membutuhkan waktu lebih lama untuk merespons. Coba buka ulang halaman.</p>
+      <!--# elif expr="$ifa_error_code = /^5/" -->
+      <h1>Terjadi kendala pada layanan</h1><p>Coba buka ulang halaman dalam beberapa saat.</p>
+      <!--# else -->
+      <h1>Permintaan tidak dapat diproses</h1><p>Periksa alamat atau data yang Anda kirim, lalu coba kembali.</p>
+      <!--# endif -->
+      <nav aria-label="Pilihan pemulihan">
+        <!--# if expr="$ifa_error_code = /^[5]/" -->
+        <a class="primary" href="">Coba lagi</a>
+        <a href="/">Kembali ke beranda</a>
+        <!--# else -->
+        <a class="primary" href="/">Kembali ke beranda</a>
+        <!--# endif -->
+      </nav>
+    </div>
+    <div class="scene" aria-hidden="true">
+      <div class="radar"></div>
+      <span class="code"><!--# echo var="ifa_error_code" --></span>
+    </div>
+  </main>
+</body>
+</html>
