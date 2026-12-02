@@ -19,6 +19,8 @@ concurrency:
 
 jobs:
   analyze:
+    # Private repositories need an active GitHub Code Security license.
+    if: ${{ github.event.repository.visibility == 'public' || vars.CODE_SCANNING_ENABLED == 'true' }}
     name: Analyze (${{ matrix.language }})
     runs-on: ubuntu-latest
     timeout-minutes: 30

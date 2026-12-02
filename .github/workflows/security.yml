@@ -69,7 +69,11 @@ jobs:
           retention-days: 30
       - name: Upload Semgrep SARIF to Code Scanning
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-        if: ${{ always() && hashFiles('semgrep.sarif') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        # The scan and artifact are available even without GitHub Code Security.
+        if: >-
+          ${{ always() && hashFiles('semgrep.sarif') != ''
+          && (github.event.repository.visibility == 'public' || vars.CODE_SCANNING_ENABLED == 'true')
+          && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         with:
           sarif_file: semgrep.sarif
           category: semgrep
