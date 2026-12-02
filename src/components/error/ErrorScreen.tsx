@@ -161,11 +161,15 @@ const THEME_CSS =
 
 const STYLES = `${THEME_CSS}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--err-bg)}
-.err-screen{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;
-  padding:72px 16px 24px;overflow:auto;background:var(--err-bg);color:var(--err-fg);box-sizing:border-box;
+.err-screen{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;
+  padding:clamp(16px,4vw,48px);overflow:auto;background:color-mix(in srgb,var(--err-bg) 90%,var(--err-accent));color:var(--err-fg);box-sizing:border-box;
   font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
 .err-screen *{box-sizing:border-box}
-.err-tools{position:fixed;top:16px;right:16px;z-index:1;display:flex;align-items:center;gap:8px}
+.err-header{display:flex;justify-content:space-between;align-items:center;gap:12px;width:min(1100px,100%);margin:0 auto 24px}
+.err-brand{display:inline-flex;align-items:center;border-radius:8px}
+.err-brand img{display:block;width:94px;height:auto}
+.err-tools{z-index:1;display:flex;align-items:center;gap:8px}
+.err-header :focus-visible{outline:2px solid var(--err-accent);outline-offset:3px}
 .err-seg{display:inline-flex;padding:2px;border:1px solid var(--err-border);border-radius:10px;background:var(--err-card)}
 .err-seg button{border:0;border-radius:8px;padding:6px 10px;font:inherit;font-size:12px;font-weight:700;letter-spacing:.04em;
   background:transparent;color:var(--err-muted);cursor:pointer}
@@ -183,15 +187,39 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;overscroll-behavior:non
 .err-menu-item:hover,.err-menu-item:focus-visible{background:color-mix(in srgb,var(--err-fg) 10%,transparent);outline:none}
 .err-menu-item svg{width:16px;height:16px;flex:none}
 .err-menu-item .err-menu-check{margin-left:auto;color:var(--err-accent)}
-.err-body{width:100%;max-width:520px;text-align:center}
-.err-code{margin:0;font-size:clamp(72px,18vw,120px);font-weight:800;line-height:1;letter-spacing:-0.04em}
-.err-bar{margin:14px auto 28px;width:112px;height:6px;border-radius:999px;background:color-mix(in srgb,var(--err-fg) 14%,transparent);overflow:hidden}
-.err-bar::after{content:"";display:block;width:42%;height:100%;border-radius:999px;background:var(--err-accent);animation:err-slide 2.4s ease-in-out infinite alternate}
-@keyframes err-slide{from{transform:translateX(0)}to{transform:translateX(138%)}}
-@media (prefers-reduced-motion:reduce){.err-bar::after{animation:none}}
-.err-title{margin:0 0 12px;font-size:clamp(22px,5vw,30px);font-weight:700;line-height:1.25}
-.err-desc{margin:0 auto;max-width:440px;font-size:15px;line-height:1.65;color:var(--err-muted)}
-.err-actions{margin-top:32px;display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.err-panel{width:min(1100px,100%);display:grid;grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);
+  margin:auto;overflow:hidden;border-radius:clamp(18px,3vw,34px);background:var(--err-card)}
+.err-body{min-width:0;display:flex;flex-direction:column;justify-content:center;padding:clamp(26px,5vw,68px)}
+.err-scene{position:relative;isolation:isolate;overflow:hidden;min-height:360px;display:grid;place-items:center;
+  color:#e9f8ff;background:radial-gradient(ellipse at 50% 53%,#173866 0%,#10213e 49%,#0b172c 90%)}
+.err-radar{position:absolute;left:50%;top:50%;width:clamp(208px,32vw,330px);aspect-ratio:1;transform:translate(-50%,-50%);
+  border-radius:50%;border:1px solid #78ccfa69;
+  background:repeating-radial-gradient(circle closest-side,transparent 0 24%,#78ccfa40 25%,transparent 25.5%),
+    linear-gradient(90deg,transparent calc(50% - .5px),#78ccfa30 50%,transparent calc(50% + .5px)),
+    linear-gradient(0deg,transparent calc(50% - .5px),#78ccfa30 50%,transparent calc(50% + .5px))}
+.err-radar::before{content:"";position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from 20deg,transparent 0deg,#58cef15c 70deg,transparent 71deg);
+  animation:err-sweep 12s linear 2}
+.err-radar::after{content:"";position:absolute;width:6px;aspect-ratio:1;top:20%;right:24%;border-radius:50%;background:#99eaff;
+  box-shadow:-147px 141px 0 -1px #8f9fff,17px 133px 0 -1px #99eaff}
+@keyframes err-sweep{to{transform:rotate(1turn)}}
+.err-code{z-index:1;margin:0;line-height:.95;letter-spacing:-.07em;font-size:clamp(78px,10vw,144px);font-weight:750;
+  text-shadow:0 3px 24px #0a183a}
+.err-status{margin:0 0 12px;font-size:13px;font-weight:650;color:var(--err-muted)}
+.err-title{margin:0 0 16px;font-size:clamp(30px,4vw,51px);font-weight:750;line-height:1.04;letter-spacing:-.035em;text-wrap:balance}
+.err-desc{margin:0;max-width:44ch;font-size:clamp(15px,1.4vw,17px);line-height:1.65;color:var(--err-muted)}
+.err-actions{margin-top:28px;display:flex;flex-wrap:wrap;gap:10px}
+@media(max-width:720px){
+  .err-header{margin-bottom:18px}
+  .err-panel{grid-template-columns:minmax(0,1fr)}
+  .err-scene{min-height:clamp(180px,52vw,250px);grid-row:1}
+  .err-radar{width:clamp(160px,46vw,210px)}
+  .err-radar::after{box-shadow:-90px 86px 0 -1px #8f9fff}
+}
+@media(prefers-reduced-motion:reduce){
+  .err-radar::before{animation:none}
+  .err-screen .err-btn{transition:none;transform:none}
+}
 .err-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;
   border-radius:10px;font:inherit;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer;
   border:1px solid var(--err-border);background:var(--err-card);color:var(--err-fg);
@@ -393,130 +421,132 @@ export default function ErrorScreen({
   );
 
   return (
-    <main className="err-screen">
+    <main className="err-screen" lang={locale}>
       <style>{STYLES}</style>
 
-      <div className="err-tools">
-        <div className="err-seg" role="group" aria-label={t("Bahasa")}>
-          {LOCALES.map((code) => (
+      <header className="err-header">
+        {/* Recover through a full navigation even if the router failed. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a className="err-brand" href="/" aria-label={t("Kembali ke Beranda")}>
+          {/* A static URL keeps the logo independent of Next's image optimizer. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/images/logo.png" width="965" height="400" alt="IFA" />
+        </a>
+        <div className="err-tools">
+          <div className="err-seg" role="group" aria-label={t("Bahasa")}>
+            {LOCALES.map((code) => (
+              <button
+                key={code}
+                type="button"
+                aria-pressed={locale === code}
+                title={LOCALE_LABELS[code]}
+                onClick={() => chooseLocale(code)}
+              >
+                {code.toUpperCase()}
+              </button>
+            ))}
+          </div>
+          <div className="err-menu-wrap" ref={menuRef}>
             <button
-              key={code}
               type="button"
-              aria-pressed={locale === code}
-              title={LOCALE_LABELS[code]}
-              onClick={() => chooseLocale(code)}
+              className="err-icon-btn"
+              onClick={() => setMenuOpen((open) => !open)}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              aria-label={t("Toggle theme")}
+              title={t("Toggle theme")}
             >
-              {code.toUpperCase()}
+              <ActiveIcon aria-hidden="true" />
             </button>
-          ))}
-        </div>
-        <div className="err-menu-wrap" ref={menuRef}>
-          <button
-            type="button"
-            className="err-icon-btn"
-            onClick={() => setMenuOpen((open) => !open)}
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            aria-label={t("Toggle theme")}
-            title={t("Toggle theme")}
-          >
-            <ActiveIcon aria-hidden="true" />
-          </button>
-          {menuOpen && (
-            <div className="err-menu" role="menu">
-              {THEME_MENU.map(({ value, label, icon: Icon, separated }) => (
-                <div key={value} role="none">
-                  {separated && (
-                    <div className="err-menu-sep" role="separator" />
-                  )}
-                  <button
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={choice === value}
-                    className="err-menu-item"
-                    onClick={() => chooseTheme(value)}
-                  >
-                    <Icon aria-hidden="true" />
-                    <span>{t(label)}</span>
-                    {choice === value && (
-                      <Check className="err-menu-check" aria-hidden="true" />
+            {menuOpen && (
+              <div className="err-menu" role="menu">
+                {THEME_MENU.map(({ value, label, icon: Icon, separated }) => (
+                  <div key={value} role="none">
+                    {separated && (
+                      <div className="err-menu-sep" role="separator" />
                     )}
-                  </button>
-                </div>
-              ))}
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={choice === value}
+                      className="err-menu-item"
+                      onClick={() => chooseTheme(value)}
+                    >
+                      <Icon aria-hidden="true" />
+                      <span>{t(label)}</span>
+                      {choice === value && (
+                        <Check className="err-menu-check" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <section className="err-panel" aria-labelledby="err-title">
+        <div className="err-body">
+          {code && <p className="err-status">HTTP {code}</p>}
+          <h1 className="err-title" id="err-title">{title}</h1>
+          <p className="err-desc">{description}</p>
+          {endAtLabel && (
+            <p className="err-desc" style={{ marginTop: 12 }}>
+              {t("Diperkirakan selesai: {date}", { date: endAtLabel })}
+            </p>
+          )}
+
+          {kind !== "maintenance" && (
+            <div className="err-actions">
+              {onRetry ? (
+                <button
+                  type="button"
+                  className="err-btn err-btn--primary"
+                  onClick={onRetry}
+                >
+                  <svg {...iconProps}>
+                    <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
+                    <path d="M21 3v5h-5" />
+                  </svg>
+                  {t("Coba Lagi")}
+                </button>
+              ) : (
+                // A full navigation (not client-side routing): error boundaries can
+                // sit above the router, and it also clears any broken client state.
+                <a href={home.href} className="err-btn err-btn--primary">
+                  {homeIcon}
+                  {t(home.label)}
+                </a>
+              )}
+              {onRetry && (
+                <a href={home.href} className="err-btn">
+                  {t(home.label)}
+                </a>
+              )}
+              {location.back && (
+                <a href={location.back} className="err-btn">
+                  <svg {...iconProps}>
+                    <path d="M19 12H5" />
+                    <path d="m12 19-7-7 7-7" />
+                  </svg>
+                  {t("Halaman Sebelumnya")}
+                </a>
+              )}
             </div>
           )}
+
+          {reference ? (
+            <p className="err-ref">
+              {t("Kode referensi")} <code>{reference}</code>
+            </p>
+          ) : null}
         </div>
-      </div>
-
-      <div className="err-body" role="alert">
-        {code ? (
-          <p className="err-code" aria-label={`Error ${code}`}>
-            {code}
-          </p>
-        ) : (
-          <div
-            className="err-code"
-            aria-hidden="true"
-            style={{ display: "flex", justifyContent: "center" }}
-          >
-            <Wrench size={64} strokeWidth={1.5} />
-          </div>
-        )}
-        <div className="err-bar" aria-hidden="true" />
-        <h1 className="err-title">{title}</h1>
-        <p className="err-desc">{description}</p>
-        {endAtLabel && (
-          <p className="err-desc" style={{ marginTop: 12 }}>
-            {t("Diperkirakan selesai: {date}", { date: endAtLabel })}
-          </p>
-        )}
-
-        {kind !== "maintenance" && (
-          <div className="err-actions">
-            {onRetry ? (
-              <button
-                type="button"
-                className="err-btn err-btn--primary"
-                onClick={onRetry}
-              >
-                <svg {...iconProps}>
-                  <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
-                  <path d="M21 3v5h-5" />
-                </svg>
-                {t("Coba Lagi")}
-              </button>
-            ) : (
-              // A full navigation (not client-side routing): error boundaries can
-              // sit above the router, and it also clears any broken client state.
-              <a href={home.href} className="err-btn err-btn--primary">
-                {homeIcon}
-                {t(home.label)}
-              </a>
-            )}
-            {onRetry && (
-              <a href={home.href} className="err-btn">
-                {t(home.label)}
-              </a>
-            )}
-            {location.back && (
-              <a href={location.back} className="err-btn">
-                <svg {...iconProps}>
-                  <path d="M19 12H5" />
-                  <path d="m12 19-7-7 7-7" />
-                </svg>
-                {t("Halaman Sebelumnya")}
-              </a>
-            )}
-          </div>
-        )}
-
-        {reference ? (
-          <p className="err-ref">
-            {t("Kode referensi")}: <code>{reference}</code>
-          </p>
-        ) : null}
-      </div>
+        <div className="err-scene" aria-hidden="true">
+          <div className="err-radar" />
+          {code ? <span className="err-code">{code}</span> : <Wrench size={64} strokeWidth={1.5} />}
+        </div>
+      </section>
     </main>
   );
 }
