@@ -521,14 +521,12 @@ export default function ShortestPathLab({ embed = false }: { embed?: boolean }) 
 
   return (
     <div ref={root} className={embed ? "p-3" : "mx-auto max-w-[1300px] p-4 md:p-6"}>
-      {!embed && (
-        <header className="mb-4">
-          <h1 className="font-heading text-2xl text-foreground">Simulator Rute Terpendek: Dijkstra, Bellman-Ford, Distance Vector</h1>
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-            Tiga algoritma yang dipakai router untuk memilih jalur. Jalankan otomatis atau maju satu langkah; setiap angka di tabel muncul dari perhitungan di graf.
-          </p>
-        </header>
-      )}
+      <header className="ifa-lab-heading mb-4">
+        <h1>Simulator Rute Terpendek: Dijkstra, Bellman-Ford, Distance Vector</h1>
+        <p>
+          Tiga algoritma yang dipakai router untuk memilih jalur. Jalankan otomatis atau maju satu langkah; setiap angka di tabel muncul dari perhitungan di graf.
+        </p>
+      </header>
 
       <div className="flex flex-wrap items-end gap-x-4 gap-y-3 rounded-md border border-border bg-muted/40 p-3">
         <div role="tablist" aria-label="Algoritma" className="flex overflow-hidden rounded-md border border-border">

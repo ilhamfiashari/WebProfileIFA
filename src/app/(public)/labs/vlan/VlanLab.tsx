@@ -401,14 +401,12 @@ export default function VlanLab({ embed = false }: { embed?: boolean }) {
 
   return (
     <div ref={root} className={embed ? "p-3" : "mx-auto max-w-[1400px] p-4 md:p-6"}>
-      {!embed && (
-        <header className="mb-3">
-          <h1 className="font-heading text-2xl text-foreground">Simulator VLAN, Trunk, dan Inter-VLAN Routing</h1>
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-            Konfigurasi switch dan router lewat terminal IOS, lalu lihat paket ARP dan ICMP berjalan di topologi, lengkap dengan tag 802.1Q di kabel trunk.
-          </p>
-        </header>
-      )}
+      <header className="ifa-lab-heading mb-4">
+        <h1>Simulator VLAN, Trunk, dan Inter-VLAN Routing</h1>
+        <p>
+          Konfigurasi switch dan router lewat terminal IOS, lalu lihat paket ARP dan ICMP berjalan di topologi, lengkap dengan tag 802.1Q di kabel trunk.
+        </p>
+      </header>
 
       <div className="flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label="Lab" className="flex flex-wrap overflow-hidden rounded-md border border-border">

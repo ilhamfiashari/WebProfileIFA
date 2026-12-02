@@ -100,9 +100,13 @@ export async function GET(
   // and inline <script nonce="..."> tags always match.
   const nonce = resolveSafeNonce(request.headers.get("x-nonce"));
   const nonceAttr = ['nonce="', nonce, '"'].join("");
-  const rawHtml = await readFile(join(SIM_DIR, filename), "utf8");
+  const [rawHtml, headingCss] = await Promise.all([
+    readFile(join(SIM_DIR, filename), "utf8"),
+    readFile(join(SIM_DIR, "lab-heading.css"), "utf8"),
+  ]);
 
   const stampedHtml = rawHtml
+    .replace(/<\/head>/i, () => `<style>${headingCss}</style>\n</head>`)
     .replace(/<script(\s|>)/gi, (_m, sep: string) =>
       ["<script ", nonceAttr, sep].join(""),
     )

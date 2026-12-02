@@ -62,7 +62,7 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
       publishedTime: post.date,
       authors: [siteConfig.authorName],
       tags: post.tags,
-      images: [{ url: ogImage, width: 1200, height: 630, alt: title }],
+      images: [{ url: ogImage, alt: title }],
     },
   };
 }
@@ -96,9 +96,32 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
     year: "numeric",
   });
   const isoDate = new Date(post.date).toISOString();
+  const canonical = `${siteConfig.url}/blogs/${post.slug}`;
+  const articleJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    mainEntityOfPage: canonical,
+    headline: post.title,
+    description: post.metaDescription || post.description,
+    datePublished: isoDate,
+    author: {
+      "@type": "Person",
+      name: siteConfig.authorName,
+      url: `${siteConfig.url}/about`,
+    },
+    ...(post.coverImage
+      ? { image: [new URL(post.coverImage, siteConfig.url).href] }
+      : {}),
+  };
 
   return (
     <ClientPageWrapper>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(articleJsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
       <div className="w-full py-8">
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_350px] xl:gap-12">
           {/* Main Article Column */}
@@ -153,7 +176,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
                   ))}
                 </div>
 
-                <h1 className="mb-4 font-heading text-3xl font-extrabold leading-tight tracking-tight text-foreground sm:text-4xl lg:text-[2.65rem]">
+                <h1 className="mb-4 wrap-anywhere text-balance font-heading text-3xl font-extrabold leading-tight tracking-tight text-foreground sm:text-4xl lg:text-[2.65rem]">
                   {post.title}
                 </h1>
 

@@ -23,7 +23,7 @@ export const ID: Record<string, string> = {
   References: "Referensi",
   "Related posts": "Artikel terkait",
   "No posts yet": "Belum ada artikel",
-  "Check back soon — posts are coming.": "Cek lagi nanti — artikel segera hadir.",
+  "Check back soon for new articles.": "Cek lagi nanti — artikel segera hadir.",
   "No certifications yet": "Belum ada sertifikasi",
   "Check back soon.": "Cek lagi nanti.",
   "View credential": "Lihat kredensial",

@@ -14,7 +14,6 @@ import {
   Pause,
   Play,
   Search,
-  ShieldCheck,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -31,7 +30,7 @@ type CollectionFilter = "all" | "saved" | "liked";
 
 const copy = {
   id: {
-    search: "Cari artikel, topik, atau tag…",
+    search: "Cari artikel, topik, atau tag",
     featured: "Artikel unggulan",
     read: "Baca artikel",
     all: "Semua artikel",
@@ -56,7 +55,7 @@ const copy = {
     page: "Halaman",
   },
   en: {
-    search: "Search articles, topics, or tags…",
+    search: "Search articles, topics, or tags",
     featured: "Featured article",
     read: "Read article",
     all: "All articles",
@@ -372,7 +371,8 @@ export default function BlogDirectory({
               )}
             </motion.div>
           </AnimatePresence>
-          <div className={styles.heroShade} />
+          <div className={styles.heroShade} aria-hidden="true" />
+          <div className={styles.heroLight} aria-hidden="true" />
           <div className={styles.heroBody}>
             <AnimatePresence initial={false} mode="wait">
               <motion.div
@@ -383,10 +383,7 @@ export default function BlogDirectory({
                 exit={{ opacity: 0 }}
                 transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
               >
-                <span className={styles.heroLabel}>
-                  <ShieldCheck className="size-3.5" aria-hidden="true" />
-                  {text.featured}
-                </span>
+                <span className={styles.heroLabel}>{text.featured}</span>
                 <h2 className="font-heading text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
                   {hero.title}
                 </h2>

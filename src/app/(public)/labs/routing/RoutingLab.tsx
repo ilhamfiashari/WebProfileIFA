@@ -503,14 +503,12 @@ export default function RoutingLab({ embed = false }: { embed?: boolean }) {
 
   return (
     <div ref={root} className={embed ? "p-3" : "mx-auto max-w-[1400px] p-4 md:p-6"}>
-      {!embed && (
-        <header className="mb-3">
-          <h1 className="font-heading text-2xl text-foreground">Simulator Routing: Static, RIP, OSPF, dan BGP</h1>
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-            Tiga router, tiga switch, dan enam PC (tab BGP menambah router keempat untuk iBGP). Konfigurasikan routing lewat terminal IOS, lihat pesan protokol berjalan di kabel, lalu cabut sebuah kabel untuk melihat jaringan menyesuaikan diri.
-          </p>
-        </header>
-      )}
+      <header className="ifa-lab-heading mb-4">
+        <h1>Simulator Routing: Static, RIP, OSPF, dan BGP</h1>
+        <p>
+          Tiga router, tiga switch, dan enam PC (tab BGP menambah router keempat untuk iBGP). Konfigurasikan routing lewat terminal IOS, lihat pesan protokol berjalan di kabel, lalu cabut sebuah kabel untuk melihat jaringan menyesuaikan diri.
+        </p>
+      </header>
 
       <div className="flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label="Lab" className="flex flex-wrap overflow-hidden rounded-md border border-border">

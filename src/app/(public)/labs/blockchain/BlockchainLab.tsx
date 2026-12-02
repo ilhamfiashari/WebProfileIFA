@@ -36,14 +36,12 @@ export default function BlockchainLab({ embed = false }: { embed?: boolean }) {
 
   return (
     <div ref={root} className={embed ? "p-3" : "mx-auto max-w-[1400px] p-4 md:p-6"}>
-      {!embed && (
-        <header className="mb-3">
-          <h1 className="font-heading text-2xl text-foreground">Simulator Blockchain: dari Hash sampai Konsensus</h1>
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-            Algoritma yang sungguhan, dihitung di browser: SHA-256, pohon Merkle, tanda tangan ECDSA, proof of work, dan jaringan peer-to-peer dengan fork, serangan 51%, dan proof of stake.
-          </p>
-        </header>
-      )}
+      <header className="ifa-lab-heading mb-4">
+        <h1>Simulator Blockchain: dari Hash sampai Konsensus</h1>
+        <p>
+          Algoritma yang sungguhan, dihitung di browser: SHA-256, pohon Merkle, tanda tangan ECDSA, proof of work, dan jaringan peer-to-peer dengan fork, serangan 51%, dan proof of stake.
+        </p>
+      </header>
       <div role="tablist" aria-label="Bagian simulator" className="flex flex-wrap overflow-hidden rounded-md border border-border">
         {TABS.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={`h-9 px-3 text-sm font-medium ${tab === t.id ? "bg-foreground text-background" : "bg-background text-foreground hover:bg-muted"}`}>

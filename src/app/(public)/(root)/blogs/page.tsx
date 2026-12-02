@@ -50,10 +50,9 @@ export default async function BlogsPage({
     <PageContainer title={pagesConfig.blogs.title} description={pagesConfig.blogs.description}>
       {blogs.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-24 text-center">
-          <p className="mb-4 text-4xl">✍️</p>
-          <h3 className="mb-2 text-xl font-semibold text-foreground">{t("No posts yet")}</h3>
+          <h2 className="mb-2 text-xl font-semibold text-foreground">{t("No posts yet")}</h2>
           <p className="text-sm text-muted-foreground">
-            {t("Check back soon — posts are coming.")}
+            {t("Check back soon for new articles.")}
           </p>
         </div>
       ) : (

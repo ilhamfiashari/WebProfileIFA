@@ -301,16 +301,14 @@ export default function SocketSimulator({ embed = false }: { embed?: boolean }) 
 
   return (
     <div ref={root} className={embed ? "p-3" : "mx-auto max-w-[1400px] p-4 md:p-6"}>
-      {!embed && (
-        <header className="mb-4">
-          <h1 className="font-heading text-2xl text-foreground">Simulator Socket Programming</h1>
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-            Menjalankan program Python praktikum Jaringan Komputer (UDP, TCP, dan TCP dengan timeout) terhadap jaringan
-            yang dimodelkan. Paket yang muncul di daftar bawah dibangun dari byte sungguhan, dengan checksum yang
-            dihitung benar.
-          </p>
-        </header>
-      )}
+      <header className="ifa-lab-heading mb-4">
+        <h1>Simulator Socket Programming</h1>
+        <p>
+          Menjalankan program Python praktikum Jaringan Komputer (UDP, TCP, dan TCP dengan timeout) terhadap jaringan
+          yang dimodelkan. Paket yang muncul di daftar bawah dibangun dari byte sungguhan, dengan checksum yang
+          dihitung benar.
+        </p>
+      </header>
 
       <div className="flex flex-wrap items-end gap-x-4 gap-y-3 rounded-md border border-border bg-muted/40 p-3">
         <div role="tablist" aria-label="Protokol" className="flex overflow-hidden rounded-md border border-border">

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Heart } from "lucide-react";
+import styles from "./blog-directory.module.css";
 
 import { Icons } from "../common/icons";
 import { BlogMeta } from "../../_lib/blogs";
@@ -36,7 +37,7 @@ export default function BlogCard({
   const isoDate = new Date(blog.date).toISOString();
 
   return (
-    <div className="group relative flex h-full flex-col overflow-hidden rounded-lg border border-border bg-background transition-colors duration-200 hover:border-primary/40 focus-within:border-primary/60">
+    <div className={`${styles.articleCard} group relative flex h-full flex-col overflow-hidden rounded-lg border border-border bg-background hover:border-primary/40 focus-within:border-primary/60`}>
       {/* Floating bookmark button sits outside the Link so there are no nested <a> elements */}
       <div className="absolute right-3 top-3 z-20 flex items-center gap-1.5">
         {liked && (
@@ -61,7 +62,7 @@ export default function BlogCard({
       <Link href={`/blogs/${blog.slug}`} className="flex h-full flex-col rounded-lg focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2">
         <article className="flex h-full flex-col">
           {blog.coverImage && (
-            <div className="relative aspect-video w-full shrink-0 overflow-hidden bg-muted">
+            <div className={`${styles.articleCover} relative aspect-video w-full shrink-0 overflow-hidden bg-muted`}>
               <Image
                 src={blog.coverImage}
                 alt={blog.title}

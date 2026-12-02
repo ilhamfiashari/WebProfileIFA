@@ -1,3 +1,5 @@
+import "@/data/simulations/lab-heading.css";
+
 import { Suspense, type ReactNode } from "react";
 import { LabStandaloneBar } from "./LabStandaloneBar";
 

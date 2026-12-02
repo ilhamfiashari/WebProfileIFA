@@ -761,12 +761,14 @@ export function PostForm({
           <SeoAnalysisCard
             input={{
               title: values.title,
+              seoTitle: values.seoTitle,
               slug: values.slug,
               summary: values.summary,
               metaDescription: values.metaDescription,
               content: values.content,
               tags: values.tags,
               image: values.image,
+              referenceUrls: toPayloadReferences(values.references).map((reference) => reference.url),
             }}
           />
 

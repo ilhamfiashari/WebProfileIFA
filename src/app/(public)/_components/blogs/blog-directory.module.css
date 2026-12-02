@@ -7,7 +7,6 @@
 .heroCopy { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; width: min(100%, 590px); }
 .heroCopy h2 { text-wrap: balance; overflow-wrap: anywhere; }
 .heroLabel { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: #e5eaf3; }
-.heroLabel svg { color: #67e8f9; }
 .heroDescription { max-width: 520px; color: #e0e6f1; font-size: 15px; line-height: 1.6; }
 .heroMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: #d3dceb; font-size: 12px; }
 .readArticle { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 3px; padding: 10px 18px; border-radius: 12px; color: #0c1424; background: white; font-size: 14px; font-weight: 600; }
@@ -41,4 +40,56 @@
 @media (prefers-reduced-motion: reduce) {
   .autoplayButton { display: none; }
   .directory *, .directory *::before, .directory *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+.articleCard {
+  transition: border-color 220ms ease, box-shadow 220ms ease;
+}
+.articleCover::after,
+.heroLight {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+.articleCover::after {
+  content: "";
+  background: linear-gradient(112deg, transparent 20%, rgb(146 213 255 / .23) 50%, transparent 80%);
+  transform: translateX(-105%);
+}
+.heroLight {
+  z-index: 0;
+  background: radial-gradient(ellipse at 88% 42%, rgb(66 161 224 / .29), transparent 57%);
+}
+.articleCard:focus-within {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 28%, transparent);
+}
+.hero:focus-within .heroLight {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .heroLight {
+    transition: opacity 360ms var(--blog-ease);
+  }
+  .articleCard:has(> a:focus-visible) .articleCover::after {
+    animation: cover-light 560ms cubic-bezier(.22, 1, .36, 1) both;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .articleCard:hover .articleCover::after {
+      animation: cover-light 560ms cubic-bezier(.22, 1, .36, 1) both;
+    }
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .hero:hover .heroLight {
+    opacity: 1;
+  }
+  .articleCard:hover {
+    box-shadow: 0 8px 23px rgb(16 36 63 / .13);
+  }
+}
+@keyframes cover-light {
+  0% { opacity: 0; transform: translateX(-105%); }
+  24% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(105%); }
 }

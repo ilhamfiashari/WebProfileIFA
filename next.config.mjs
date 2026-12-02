@@ -14,7 +14,7 @@ const staticAssetCsp = [
 const nextConfig = {
   output: "standalone",
   outputFileTracingIncludes: {
-    "/api/lab-sim/[id]": ["./src/data/simulations/*.html"],
+    "/api/lab-sim/[id]": ["./src/data/simulations/*.html", "./src/data/simulations/lab-heading.css"],
   },
   poweredByHeader: false,
   images: {

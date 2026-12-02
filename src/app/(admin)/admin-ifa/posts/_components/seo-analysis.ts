@@ -6,12 +6,14 @@ import { msg } from "@/i18n/translate";
  */
 export type SeoInput = {
   title: string;
+  seoTitle?: string;
   slug: string;
   summary: string;
   metaDescription: string;
   content: string;
   tags: string[];
   image: string;
+  referenceUrls?: (string | undefined)[];
 };
 
 export type SeoCheck = {
@@ -34,9 +36,12 @@ export const META_MIN = 70;
 export const META_MAX = 160;
 export const MIN_WORDS = 300;
 
+function removeCodeBlocks(markdown: string): string {
+  return markdown.replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[\t ]*(?=\n|$)|(?![\s\S]))/gm, "");
+}
+
 export function countWords(markdown: string): number {
-  const text = markdown
-    .replace(/```[\s\S]*?```/g, " ")
+  const text = removeCodeBlocks(markdown)
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/[#>*_`|~-]/g, " ");
@@ -49,18 +54,24 @@ export function readingMinutes(words: number): number {
 }
 
 function includesKeyword(haystack: string, keyword: string) {
-  return haystack.toLowerCase().includes(keyword.toLowerCase());
+  return haystack.normalize("NFKC").toLowerCase().includes(keyword.normalize("NFKC").toLowerCase());
 }
 
 export function analyzeSeo(input: SeoInput): { score: number; checks: SeoCheck[] } {
-  const title = input.title.trim();
-  const meta = (input.metaDescription || input.summary).trim();
+  const title = input.seoTitle?.trim() || input.title.trim();
+  const meta = input.metaDescription.trim() || input.summary.trim();
   const words = countWords(input.content);
-  // The first tag stands in for the focus keyword the writer cares about.
-  const keyword = input.tags[0]?.trim() ?? "";
-  const hasH2 = /^##\s+\S/m.test(input.content);
-  const hasH3 = /^###\s+\S/m.test(input.content);
-  const hasLink = /\[[^\]]+\]\((https?:\/\/|\/)[^)]+\)/.test(input.content);
+  const prose = removeCodeBlocks(input.content).replace(/!\[[^\]]*\]\([^)]*\)/g, "");
+  const hasKeyword = input.tags.some((tag) => {
+    const keyword = tag.trim();
+    return keyword && includesKeyword(title, keyword) &&
+      (includesKeyword(meta, keyword) || includesKeyword(prose, keyword));
+  });
+  const hasH2 = /^ {0,3}##[\t ]+\S/m.test(prose);
+  const hasH3 = /^ {0,3}###[\t ]+\S/m.test(prose);
+  const hasLink =
+    /\[[^\]]+\]\((?:https?:\/\/[^\s)]+|\/(?!\/)[^\s)]+)\)/i.test(prose) ||
+    input.referenceUrls?.some((url) => /^https?:\/\/[^\s/]+/i.test(url?.trim() ?? ""));
 
   const checks: SeoCheck[] = [
     {
@@ -83,22 +94,19 @@ export function analyzeSeo(input: SeoInput): { score: number; checks: SeoCheck[]
     },
     {
       id: "keyword",
-      passed:
-        keyword !== "" &&
-        includesKeyword(title, keyword) &&
-        (includesKeyword(meta, keyword) || includesKeyword(input.content, keyword)),
+      passed: hasKeyword,
       bad: msg("Belum memakai keyword utama"),
       ok: msg("Mengandung keyword utama"),
-      fix: msg("Jadikan tag pertama sebagai keyword utama, lalu pakai di judul dan di isi artikel atau meta description."),
+      fix: msg("Gunakan salah satu tag topik di judul SEO dan di isi artikel atau deskripsi pencarian."),
       weight: 15,
     },
     {
       id: "slug",
       passed:
-        input.slug.length > 0 && input.slug.length <= 60 && !/-(dan|yang|di|ke|untuk)-/.test(input.slug),
+        input.slug.length <= 60 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(input.slug),
       bad: msg("Slug kurang ramah SEO"),
       ok: msg("URL ramah SEO (slug)"),
-      fix: msg("Pendekkan slug (maksimal 60 karakter) dan buang kata sambung seperti dan, yang, di, ke."),
+      fix: msg("Gunakan maksimal 60 karakter berupa huruf kecil atau angka dengan tanda hubung sebagai pemisah kata."),
       weight: 10,
     },
     {
@@ -114,7 +122,7 @@ export function analyzeSeo(input: SeoInput): { score: number; checks: SeoCheck[]
       passed: words >= MIN_WORDS,
       bad: msg("Artikel masih pendek ({count} kata)"),
       ok: msg("Panjang artikel cukup ({count} kata)"),
-      fix: msg("Artikel baru {count} kata. Artikel di bawah {min} kata cenderung dianggap tipis."),
+      fix: msg("Artikel berisi {count} kata. Untuk panduan ini, gunakan setidaknya {min} kata bila topiknya memerlukan penjelasan."),
       values: { count: words, min: MIN_WORDS },
       weight: 15,
     },
@@ -128,7 +136,7 @@ export function analyzeSeo(input: SeoInput): { score: number; checks: SeoCheck[]
     },
     {
       id: "links",
-      passed: hasLink,
+      passed: Boolean(hasLink),
       bad: msg("Belum ada tautan"),
       ok: msg("Memuat tautan"),
       fix: msg("Tambahkan minimal satu tautan ke sumber atau artikel terkait."),
