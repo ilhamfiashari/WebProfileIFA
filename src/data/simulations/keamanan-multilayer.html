@@ -10,7 +10,7 @@ button,select,input{font:inherit}button{cursor:pointer}button:focus-visible,sele
 .shell{max-width:1580px;margin:0 auto;padding:20px 22px 40px}
 .hero{background:linear-gradient(125deg,#102e51,#254a7f);color:#fff;border-radius:18px;padding:24px 28px}
 .hero h1{margin:2px 0 8px;font-size:clamp(25px,3vw,36px);line-height:1.2}.hero p{margin:0;max-width:1100px;color:#dbe9fc}
-.topnav{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}.topnav button{border:1px solid var(--line);background:#fff;color:#2e435d;padding:11px 15px;border-radius:11px;font-weight:750;min-width:170px;text-align:left}.topnav button small{display:block;font-weight:450;color:#677992}.topnav button.active{background:#17427b;border-color:#17427b;color:white}.topnav button.active small{color:#dbebff}
+.topnav{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:10px;margin:16px 0}.topnav button{border:1px solid var(--line);background:#fff;color:#2e435d;padding:11px 15px;border-radius:11px;font-weight:750;min-width:0;min-height:60px;text-align:left;overflow-wrap:anywhere}.topnav button:not(.active):hover{border-color:#7ea6de;background:#f5f9ff}.topnav button small{display:block;font-weight:450;color:#677992}.topnav button.active{background:#17427b;border-color:#17427b;color:white}.topnav button.active small{color:#dbebff}
 .panel{display:none}.panel.active{display:block}.workspace{display:grid;grid-template-columns:minmax(315px,390px) minmax(0,1fr);gap:16px;align-items:start}
 .card{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 3px 16px rgba(22,44,74,.055)}
 .sidebar{padding:19px 20px}.eyebrow{display:inline-flex;border-radius:99px;padding:5px 10px;font-size:12px;font-weight:800;background:var(--soft);color:var(--accent)}.sidebar h2{margin:10px 0;font-size:24px;line-height:1.3}.sidebar>p{margin:0 0 14px;color:#435871}.facts{background:#f7faff;border:1px solid #dbe7f9;border-radius:11px;padding:13px}.facts strong{font-size:13px}.facts p{margin:5px 0 0;font-size:14px}
@@ -20,7 +20,7 @@ button,select,input{font:inherit}button{cursor:pointer}button:focus-visible,sele
 .tip{font-size:13px;line-height:1.5;color:#4c6179;margin-top:9px}
 .comparison{padding:22px}.comparison h2{margin:0 0 8px}.comparison .intro{color:var(--muted);margin:0 0 18px}.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.trio article{border:1px solid var(--line);border-top:5px solid var(--accent);border-radius:12px;padding:15px;background:#fdfefe}.trio h3{margin:0 0 8px;font-size:19px}.trio p{margin:0 0 7px}.trio ul{padding-left:20px;margin:7px 0}.trio li{margin:6px 0}.stack{margin:18px 0 8px;display:grid;gap:8px}.stack>div{display:grid;grid-template-columns:190px 1fr;gap:16px;align-items:center;padding:13px 16px;border:1px solid var(--line);border-radius:11px;background:#f8fbff}.stack strong{color:var(--accent)}.summary{background:#eaf7ee;border-left:4px solid #16804c;padding:13px 16px;border-radius:8px;margin-top:12px}.foot{color:#64758a;font-size:12px;padding:13px 2px}
 @media(max-width:1120px){.workspace{grid-template-columns:minmax(0,1fr)}.sidebar{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sidebar .eyebrow,.sidebar h2,.sidebar>p{grid-column:1/-1}.sidebar .facts,.sidebar .stepnow,.sidebar .recap,.sidebar .smallnote{margin-top:0}.mainstage{padding:15px}}
-@media(max-width:720px){.mobilehint{display:block}.shell{padding:12px}.hero{padding:18px}.topnav button{min-width:calc(50% - 5px)}.sidebar{display:block}.sidebar .stepnow,.sidebar .recap,.sidebar .smallnote{margin-top:12px}.trio{grid-template-columns:1fr}.stack>div{grid-template-columns:1fr;gap:3px}.svgviewport svg{min-width:720px}.mainstage{padding:12px}}
+@media(max-width:720px){.mobilehint{display:block}.shell{padding:12px}.hero{padding:18px}.sidebar{display:block}.sidebar .stepnow,.sidebar .recap,.sidebar .smallnote{margin-top:12px}.trio{grid-template-columns:1fr}.stack>div{grid-template-columns:1fr;gap:3px}.svgviewport svg{min-width:720px}.mainstage{padding:12px}}
 
 /* ========== COMPARISON SLIDE 3 PANELS ========== */
 .overview{padding:20px 22px 24px}
@@ -438,7 +438,7 @@ button,select,input{font:inherit}button{cursor:pointer}button:focus-visible,sele
     {label:'4-Way Handshake: M1–M4',dir:'both',title:'Kunci sesi Wi-Fi dipasang',desc:'AP mengirim M1 dan M3; klien membalas M2 dan M4. Nonce dan MIC dipakai untuk menurunkan serta memverifikasi kunci sesi.',example:'AP → M1 (ANonce), klien → M2 (SNonce+MIC); AP → M3; klien → M4.',why:'SAE saja belum mengamankan frame data. 4-Way Handshake memasang kunci untuk komunikasi berikutnya.'},
     {label:'Frame Wi-Fi terenkripsi',dir:'both',title:'Data dikirim melalui link Wi-Fi aman',desc:'Klien dan AP bertukar frame data yang dilindungi dengan CCMP/GCMP. Perlindungan ini berlaku di sambungan radio klien–AP.',example:'Klien ⇄ AP: frame data terenkripsi + authentication tag.',why:'Setelah data melewati AP, TLS/VPN masih diperlukan untuk melindungi komunikasi lebih jauh.'}
   ],recap:['SAE tidak mengirim password terbuka.','SAE Commit dan Confirm berjalan dua arah.','WPA3 tetap memakai 4-Way Handshake.','CCMP/GCMP melindungi frame Wi-Fi.'],note:'Diagram ini khusus WPA3-Personal (SAE). WPA3-Enterprise menggunakan autentikasi berbasis 802.1X/EAP.'}
-};const PANEL_IDS=['tls','ipsec','wpa3'],VALID_TABS=new Set(['compare','tls','ipsec','wpa3','esp','quiz']),appState=new Map();
+};const PANEL_IDS=['tls','ipsec','wpa3'],appState=new Map();
 const resolvePanelId=id=>PANEL_IDS.find(k=>k===id)||null;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function buildPanel(id){const key=resolvePanelId(id);if(!key)return;const c=CONTENT[key];document.getElementById(key).innerHTML=`<div class="workspace">
@@ -1116,8 +1116,28 @@ function installGlossary(){
 }
 
 for(const id of PANEL_IDS)buildPanel(id);
-function switchTab(id){if(!VALID_TABS.has(id))return;if(typeof ovStop==='function')ovStop();for(const k of PANEL_IDS)stop(k);document.querySelectorAll('.topnav button').forEach(b=>{const a=b.dataset.tab===id;b.classList.toggle('active',a);b.setAttribute('aria-selected',a)});document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===id))}
-document.querySelectorAll('.topnav button').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
+const tabButtons = [...document.querySelectorAll('.topnav button[data-tab]')];
+const tabPanels = new Map(tabButtons.map(button => [button.dataset.tab, document.getElementById(button.dataset.tab)]));
+function switchTab(id) {
+  const panel = tabPanels.get(id);
+  if (!panel) return;
+  ovStop();
+  for (const key of PANEL_IDS) stop(key);
+  if (id !== 'espdetails') espStop();
+
+  for (const button of tabButtons) {
+    const selected = button.dataset.tab === id;
+    button.classList.toggle('active', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  }
+  for (const candidate of tabPanels.values()) {
+    candidate?.classList.toggle('active', candidate === panel);
+  }
+}
+for (const button of tabButtons) {
+  button.setAttribute('aria-controls', button.dataset.tab);
+  button.addEventListener('click', () => switchTab(button.dataset.tab));
+}
 
 // Overview diagram: every text label is separated from the arrow on its own row.
 const ovTitles=[
@@ -1148,10 +1168,6 @@ document.getElementById('ov-range').addEventListener('input',e=>ovJump(+e.target
 document.querySelectorAll('[data-open-detail]').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.openDetail)));
 ovRender();
 installGlossary();
-
-// URL parameters allow repeatable visual QA and direct entry to a teaching step.
-const query=new URLSearchParams(location.search),tab=resolvePanelId(query.get('tab')),step=Number(query.get('step'));
-if(tab){switchTab(tab);if(Number.isInteger(step)&&step>=0)jump(tab,step)}else switchTab('compare');
 
 // Kuis mandiri, terpisah dari simulasi protokol.
 const QUIZ_ITEMS=[
@@ -1243,7 +1259,11 @@ document.getElementById('esp-prev').addEventListener('click',()=>espGo(espState.
 document.getElementById('esp-next').addEventListener('click',()=>espGo(espState.index+1));
 document.getElementById('esp-play').addEventListener('click',espToggle);
 document.getElementById('esp-seek').addEventListener('input',e=>espGo(Number(e.target.value)));
-document.getElementById('esp-go-ipsec').addEventListener('click',()=>{espStop();switchTab('ipsec')});
+document.getElementById('esp-go-ipsec').addEventListener('click',()=>switchTab('ipsec'));
 espRender();
+
+// URL parameters allow repeatable visual QA and direct entry to a teaching step.
+const query=new URLSearchParams(location.search),tab=resolvePanelId(query.get('tab')),step=Number(query.get('step'));
+if(tab){switchTab(tab);if(Number.isInteger(step)&&step>=0)jump(tab,step)}else switchTab('compare');
 
 </script></body></html>
