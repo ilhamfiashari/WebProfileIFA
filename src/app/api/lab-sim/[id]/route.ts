@@ -25,6 +25,7 @@ const SIMULATIONS = new Map<string, string>([
   ["protokol-autentikasi", "protokol-autentikasi.html"],
   ["keamanan-multilayer", "keamanan-multilayer.html"],
   ["keamanan-perimeter", "keamanan-perimeter.html"],
+  ["wifi-bss-ess-scanning", "wifi-bss-ess-scanning.html"],
 ]);
 
 const SIM_DIR = join(process.cwd(), "src", "data", "simulations");
