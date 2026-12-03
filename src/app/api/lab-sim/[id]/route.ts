@@ -31,6 +31,7 @@ const SIMULATIONS = new Map<string, string>([
   ["seluler-4g-5g", "seluler-4g-5g.html"],
   ["mobilitas-layer3-mobile-ip", "mobilitas-layer3-mobile-ip.html"],
   ["mobile-ip-indirect-direct-routing", "mobile-ip-indirect-direct-routing.html"],
+  ["desain-konfigurasi-ap", "desain-konfigurasi-ap.html"],
 ]);
 
 const SIM_DIR = join(process.cwd(), "src", "data", "simulations");
