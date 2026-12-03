@@ -35,7 +35,7 @@ import { onStudioEvent, type StudioNode } from "./studio-events";
 
 /**
  * The studio's network corner on the desk, left of the CRT: a Wi-Fi router
- * with three antennas, an IoT dev board and the cables between them, the CRT
+ * with three antennas, a phone, an IoT dev board and the cables to the CRT
  * and the wall. Built from simple solids in the desk renderer's solved camera
  * and lit by the same phase lights. LEDs and cable pulses are driven by studio
  * events (`packet`, `ping`, `transfer`), never by their own timers.
@@ -47,7 +47,9 @@ import { onStudioEvent, type StudioNode } from "./studio-events";
  */
 export const ROUTER = { x: -0.535, z: -2.17, yaw: -0.22, w: 0.19, d: 0.125, h: 0.034 } as const;
 /** Pi 4 sized board, enlarged as a display object with clear space around its cable. */
-export const IOT = { x: -0.58, z: -1.89, yaw: -0.2, w: 0.085, d: 0.056, scale: 1.6 } as const;
+export const IOT = { x: -0.705, z: -1.73, yaw: -0.2, w: 0.085, d: 0.056, scale: 1.78 } as const;
+/** Face-up phone between the embedded board and the front edge of the desk. */
+export const PHONE = { x: -0.655, z: -1.49, yaw: -0.31, w: 0.074, d: 0.148, h: 0.0086 } as const;
 /**
  * The CRT as photographed (invisible depth occluders for the cables): the
  * casing, whose silhouette matches the plate's left edge (x 655), its
@@ -302,10 +304,38 @@ function buildRouter() {
   return merge(parts);
 }
 
+function buildPhone() {
+  const { w, d, h } = PHONE;
+  const frame: [number, number, number] = [0.13, 0.14, 0.16];
+  const black: [number, number, number] = [0.014, 0.017, 0.021];
+  const glass: [number, number, number] = [0.026, 0.034, 0.045];
+  const parts: Part[] = [
+    { geo: roundedSlab(w, d, h, 0.009, 0.00125), albedo: frame, gloss: .7, led: -1 },
+    { geo: at(roundedSlab(w - .0016, d - .0016, .0012, .0084, .00024), T(0, h - .0004, 0)), albedo: black, gloss: .64, led: -1 },
+    { geo: at(roundedSlab(w - .0055, d - .0074, .00065, .0064, .00015), T(0, h + .00065, 0)), albedo: glass, gloss: .94, led: -1 },
+    // Receiver and front camera are subtly recessed into the upper bezel.
+    { geo: at(new BoxGeometry(.011, .00022, .0013), T(0, h + .00132, -d / 2 + .0054)), albedo: black, gloss: .22, led: -1 },
+    { geo: at(new CylinderGeometry(.0014, .0014, .0003, 12), T(.0115, h + .00142, -d / 2 + .0068)), albedo: [0.016, 0.025, 0.037], gloss: .94, led: -1 },
+    // Side buttons, charging slot and speaker holes along the milled edges.
+    ...[-.036, -.018].map((z) => ({
+      geo: at(new BoxGeometry(.0011, .0024, .013), T(w / 2, .0049, z)), albedo: frame, gloss: .74, led: -1,
+    })),
+    { geo: at(new BoxGeometry(.0085, .0022, .00038), T(0, .0041, d / 2)), albedo: black, gloss: .18, led: -1 },
+    ...Array.from({ length: 5 }, (_, index) => ({
+      geo: at(alongZ(.00065, .00065, .0005, d / 2, .012 + index * .0023, .0041, 1), T(0, 0, -.00015)),
+      albedo: black, gloss: .17, led: -1,
+    })),
+  ];
+  return merge(parts);
+}
+
 function buildIot() {
   const pcb: [number, number, number] = [0.03, 0.17, 0.09];
   const metal: [number, number, number] = [0.55, 0.56, 0.58];
   const dark: [number, number, number] = [0.025, 0.026, 0.03];
+  const copper: [number, number, number] = [0.64, 0.43, 0.17];
+  const solder: [number, number, number] = [0.54, 0.56, 0.53];
+  const ceramic: [number, number, number] = [0.47, 0.32, 0.18];
   const parts: Part[] = [
     {
       geo: at(new BoxGeometry(IOT.w, 0.0016, IOT.d), T(0, 0.0038, 0)),
@@ -322,10 +352,18 @@ function buildIot() {
         led: -1,
       })),
     ),
-    // Four dark mounting wells sit inside the PCB perimeter.
+    // Plated mounting holes framed by exposed copper.
     ...[-1, 1].flatMap((sx) =>
       [-1, 1].map((sz) => ({
-        geo: at(new CylinderGeometry(0.002, 0.002, 0.0004, 12), T(sx * 0.037, 0.0048, sz * 0.022)),
+        geo: at(new CylinderGeometry(0.003, 0.003, 0.00024, 14), T(sx * 0.037, 0.0047, sz * 0.022)),
+        albedo: copper,
+        gloss: 0.73,
+        led: -1,
+      })),
+    ),
+    ...[-1, 1].flatMap((sx) =>
+      [-1, 1].map((sz) => ({
+        geo: at(new CylinderGeometry(0.002, 0.002, 0.0004, 12), T(sx * 0.037, 0.00487, sz * 0.022)),
         albedo: dark,
         gloss: 0.15,
         led: -1,
@@ -350,6 +388,54 @@ function buildIot() {
       gloss: 0.8,
       led: -1,
     },
+    // Low-profile heat sink over the SoC, with spaces between the aluminum fins.
+    {
+      geo: at(new BoxGeometry(0.0178, 0.0018, 0.0178), T(-0.004, 0.007, 0.004)),
+      albedo: metal,
+      gloss: 0.7,
+      led: -1,
+    },
+    ...Array.from({ length: 7 }, (_, index) => ({
+      geo: at(new BoxGeometry(0.0014, 0.0044, 0.017), T(-0.0115 + index * 0.0025, 0.0097, 0.004)),
+      albedo: metal,
+      gloss: 0.58,
+      led: -1,
+    })),
+    // Power regulator and adjacent inductor, with ceramic capacitors between them.
+    {
+      geo: at(new BoxGeometry(0.005, 0.0011, 0.005), T(-0.022, 0.0052, -0.0115)),
+      albedo: dark,
+      gloss: 0.48,
+      led: -1,
+    },
+    {
+      geo: at(new BoxGeometry(0.0052, 0.0025, 0.0046), T(-0.03, 0.006, -0.0115)),
+      albedo: [0.18, 0.17, 0.16],
+      gloss: 0.22,
+      led: -1,
+    },
+    ...Array.from({ length: 5 }, (_, index) =>
+      [-0.0158, -0.0127].flatMap((z) => {
+        const x = -0.015 + index * 0.0025;
+        return [
+          { geo: at(new BoxGeometry(0.0012, 0.00055, 0.002), T(x, 0.0049, z)), albedo: ceramic, gloss: 0.36, led: -1 },
+          ...[-1, 1].map((side) => ({
+            geo: at(new BoxGeometry(0.0013, 0.00022, 0.0005), T(x, 0.0048, z + side * 0.001)),
+            albedo: solder,
+            gloss: 0.7,
+            led: -1,
+          })),
+        ];
+      }),
+    ).flat(),
+    // Solder-mask openings and short traces beside the front edge.
+    ...Array.from({ length: 8 }, (_, index) => ({
+      geo: at(new BoxGeometry(0.004 + (index % 3) * 0.001, 0.00014, 0.00038),
+        T(-0.021 + index * 0.0048, 0.00466, 0.016 + (index % 2) * 0.002)),
+      albedo: copper,
+      gloss: 0.44,
+      led: -1,
+    })),
     // Two rows of individually spaced GPIO pins on a black header.
     {
       geo: at(new BoxGeometry(0.051, 0.0026, 0.005), T(-0.004, 0.006, -0.023)),
@@ -384,6 +470,25 @@ function buildIot() {
       gloss: 0.8,
       led: -1,
     },
+    // Dark inserts and connector contacts read as sockets inside the metal shells.
+    ...[
+      { z: 0.014, y: 0.011, h: 0.008, d: 0.0126 },
+      { z: -0.006, y: 0.013, h: 0.0034, d: 0.008 },
+      { z: -0.021, y: 0.013, h: 0.0034, d: 0.008 },
+      { z: -0.006, y: 0.0075, h: 0.0034, d: 0.008 },
+      { z: -0.021, y: 0.0075, h: 0.0034, d: 0.008 },
+    ].map(({ z, y, h, d }) => ({
+      geo: at(new BoxGeometry(0.0003, h, d), T(0.04365, y, z)),
+      albedo: dark,
+      gloss: 0.18,
+      led: -1,
+    })),
+    ...Array.from({ length: 8 }, (_, index) => ({
+      geo: at(new BoxGeometry(0.00042, 0.0012, 0.0005), T(0.0439, 0.0086, 0.0093 + index * 0.0013)),
+      albedo: copper,
+      gloss: 0.72,
+      led: -1,
+    })),
     // Video and audio ports on the front edge have their own gaps beside USB-C.
     ...[-0.032, -0.019].map((x) => ({
       geo: at(new BoxGeometry(0.008, 0.0038, 0.005), T(x, 0.006, 0.0275)),
@@ -516,7 +621,11 @@ function cableCurves(): CableCurves {
       [-0.418, -1.902],
       [-0.458, -1.84],
       [-0.5, -1.806],
-      [-0.533, -1.8],
+      [-0.547, -1.788],
+      [-0.582, -1.72],
+      [-0.617, -1.662],
+      [-0.651, -1.625],
+      [-0.675, -1.616],
     ]),
     ...sag(iotEnd, iotDir, r.iot, 0.03).reverse(),
   ];
@@ -657,6 +766,10 @@ export class NetDevices {
     iot.rotation.y = IOT.yaw;
     iot.scale.setScalar(IOT.scale);
     this.group.add(iot);
+    const phone = new Mesh(buildPhone(), material(netVertex, netFragment));
+    phone.position.set(PHONE.x, 0, PHONE.z);
+    phone.rotation.y = PHONE.yaw;
+    this.group.add(phone);
 
     const lengths = {} as Record<CableId, number>;
     const lay = (

@@ -19,7 +19,8 @@ import { LampLight } from "./lamp-light";
 import type { FrameClock } from "./render-clock";
 import styles from "./StudioDesk.module.css";
 import { StudioPopover } from "./StudioPopover";
-import { getNetStats, subscribeNetStats } from "./studio-net";
+import { getNetStats, requestStudioIotReading, subscribeNetStats } from "./studio-net";
+import { StudioHologram } from "./StudioHologram";
 
 const PLATE_W = 1774;
 const PLATE_H = 887;
@@ -29,7 +30,7 @@ const pct = (value: number, total: number) => `${((value / total) * 100).toFixed
  * Live desk objects of the classic studio: the 3D keyboard and mouse on the
  * photographed mousepad (three.js, loaded lazily once the page is idle) and
  * the brass lamp's light, which follows the desk settings, and the elastic
- * professor figure standing in front of the book stack.
+ * professor figure beside the simulated hardware monitor.
  */
 export function StudioDesk({
   clock,
@@ -264,8 +265,14 @@ export function StudioDesk({
           onPointerEnter={(event) => {
             if (event.pointerType !== "touch") desk.current?.professorHover();
           }}
-          onClick={() => desk.current?.professorPoke()}
+          onClick={() => {
+            desk.current?.professorPoke();
+            requestStudioIotReading();
+          }}
         />
+      )}
+      {figure && ready && (
+        <StudioHologram x={pct(figure[2] + 35, PLATE_W)} y={pct(figure[1] + 28, PLATE_H)} locale={locale} />
       )}
       {shapes && ready && <NetHitLayer shapes={shapes} copy={net} open={open} onOpen={setOpen} />}
       {open && <NetPopover open={open} copy={net} locale={locale} onClose={() => setOpen(null)} />}

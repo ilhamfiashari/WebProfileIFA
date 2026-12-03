@@ -32,7 +32,7 @@ import {
   plateToWorld,
   projectToPlate,
 } from "./desk-geometry";
-import { IOT, NetDevices, type NetHitShapes, ROUTER } from "./desk-network";
+import { IOT, NetDevices, type NetHitShapes, PHONE, ROUTER } from "./desk-network";
 import type { LampTone, NetActivity, RgbMode } from "./desk-settings";
 import {
   capFragment,
@@ -378,6 +378,8 @@ export class DeskController {
       uNetGain: { value: 1 },
       uRouter: { value: new Vector4(ROUTER.x, ROUTER.z, ROUTER.yaw, 0) },
       uIot: { value: new Vector4(IOT.x, IOT.z, IOT.yaw, 0) },
+      uPhone: { value: new Vector4(PHONE.x, PHONE.z, PHONE.yaw, 0) },
+      uPhoneSize: { value: new Vector2(PHONE.w / 2, PHONE.d / 2) },
       uNetSize: {
         value: new Vector4(
           ROUTER.w / 2,

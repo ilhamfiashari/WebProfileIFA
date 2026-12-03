@@ -66,6 +66,17 @@ function packet(
   emitStudioEvent("packet", { from, to, bytes, protocol, channel, ambient: true });
 }
 
+/** Publish a simulated reading when the visitor selects the professor. */
+export function requestStudioIotReading() {
+  emitStudioEvent("packet", {
+    from: "iot-board",
+    to: "router",
+    protocol: "mqtt",
+    bytes: 96,
+    channel,
+  });
+}
+
 const ambient: Ambient[] = [
   // Internet traffic through the WAN port, both directions.
   { every: 2.4, next: 1.2, emit: () => packet("router", "internet", "tcp", 1400) },

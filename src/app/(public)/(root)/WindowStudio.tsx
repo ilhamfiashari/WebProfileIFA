@@ -19,6 +19,7 @@ import StudioFacadeVideo from "./StudioFacadeVideo";
 import StudioRobot from "./StudioRobot";
 import { StudioCat } from "./StudioCat";
 import { StudioIot } from "./StudioIot";
+import { StudioHeadphones } from "./StudioHeadphones";
 import { StudioLeaves } from "./StudioLeaves";
 import { StudioCurtain } from "./StudioCurtain";
 import { StudioDrone } from "./StudioDrone";
@@ -124,7 +125,7 @@ function WindowMotion({ phase, scene, progress, cloudCover, windSpeed }: { phase
     layerContext.fillStyle = night ? "rgba(38,61,102,.42)" : WARM.has(phase) ? "rgba(255,187,151,.2)" : "rgba(244,249,255,.12)";
     layerContext.fillRect(0, 0, 1672, skyHeight);
     layerContext.globalCompositeOperation = "source-over";
-    const aircraft = drawStudioAirTraffic(layerContext, elapsed, phase, scene);
+    const { aircraft, balloons } = drawStudioAirTraffic(layerContext, elapsed, phase, scene, windSpeed);
     layerContext.globalCompositeOperation = "destination-in";
     layerContext.drawImage(skyMask, 0, 0);
     layerContext.globalCompositeOperation = "source-over";
@@ -160,6 +161,7 @@ function WindowMotion({ phase, scene, progress, cloudCover, windSpeed }: { phase
       canvas.dataset.cloudLayers = String(CLOUD_BANDS.length);
       canvas.dataset.cloudCover = String(cloudCover);
       canvas.dataset.aircraft = String(aircraft);
+      canvas.dataset.balloons = String(balloons);
       canvas.dataset.sunVisible = String(sunny);
     }
   }, `${phase}|${scene}|${progress}|${cloudCover}|${windSpeed}`, { maxWidth: 1672 });
@@ -373,7 +375,7 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
         <span className={styles.lampBulb} aria-hidden="true" />
         <span className={styles.lampBulbDim} aria-hidden="true" />
         <StudioPlant phase={phase} />
-        <span className={styles.headphones} aria-hidden="true" />
+        <StudioHeadphones locale={locale} />
         <StudioKeyboard phase={phase} locale={locale} />
         <div className={styles.robotShadow} aria-hidden="true" />
         <StudioRobot mode={robotMode} running={running} locale={locale} />
@@ -392,7 +394,7 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
         <StudioToolbar locale={locale} phase={phase} scene={scene} preview={preview} paused={paused} onPause={() => setPaused(!paused)} onTheme={onSwitchTheme} onSettings={() => setSettingsOpen(true)} location={location} />
         <p className={styles.hint}>
           <Info size={16} aria-hidden="true" />
-          <span><span className={styles.deskHint}>{en ? "Drag the desk mouse. " : "Geser mouse meja. "}</span>{en ? "Select the IoT board for its sensor monitor, the cat or robot to interact, or the laptop to open its screen." : "Pilih modul IoT untuk melihat monitor sensor, kucing atau robot untuk berinteraksi, atau laptop untuk membuka layarnya."}</span>
+          <span><span className={styles.deskHint}>{en ? "Drag the desk mouse. " : "Geser mouse meja. "}</span>{en ? "Select the headphones for music, the IoT board for sensor readings, or the other desk objects to interact." : "Pilih headset untuk memutar musik, modul IoT untuk membaca sensor, atau objek meja lainnya untuk berinteraksi."}</span>
         </p>
       </div>
       <dialog ref={dialogRef} id={selectId} className={styles.settings} onClose={() => setSettingsOpen(false)} onClick={event => { if (event.target === event.currentTarget) setSettingsOpen(false); }} aria-labelledby="panorama-settings-title">

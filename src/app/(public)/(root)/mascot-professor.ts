@@ -1,7 +1,6 @@
 import {
   BufferAttribute,
   BufferGeometry,
-  CanvasTexture,
   CircleGeometry,
   CylinderGeometry,
   Group,
@@ -35,9 +34,8 @@ import { footFragment, footVertex, mascotFragment, mascotVertex } from "./mascot
 import { onStudioEvent } from "./studio-events";
 
 /**
- * The elastic professor: an original IFA collectible figure (blue suit,
- * glasses, an IFA lapel pin) on a round display base labelled "IFA LAB",
- * standing on the desk in front of the book stack. It lives in the desk
+ * The professor is a collectible figure in a blue suit and glasses,
+ * standing on the open desk surface below the book stack. It lives in the desk
  * renderer's scene, so the solved camera, the room lights and the desk
  * shadows are shared.
  *
@@ -47,13 +45,12 @@ import { onStudioEvent } from "./studio-events";
  * is placed on the curve's end, so it can never come off the arm; the sleeve
  * thins as it stretches, keeping roughly its volume.
  */
-export const PROFESSOR = { x: -0.68, z: -1.7, yaw: 0.34, height: 0.145, scale: 1.83 } as const;
-/** The long stretch keeps about the reach it had at the earlier 1.22 scale, inside the desk canvas. */
-const REACH = 1.22 / PROFESSOR.scale;
+// The figure's head and hands stay below the lettering on the lowest book.
+export const PROFESSOR = { x: -0.496, z: -1.447, yaw: 0.34, height: 0.145, scale: 0.8 } as const;
+const REACH = 0.66;
 
 const M = {
   base: { albedo: [0.018, 0.018, 0.02], metal: 0.15, rough: 0.36, coat: 0.6 },
-  label: { albedo: [0.018, 0.018, 0.02], metal: 0.15, rough: 0.36, coat: 0.6, tag: TAG.label },
   gold: { albedo: [0.8, 0.56, 0.24], metal: 1, rough: 0.26, coat: 0 },
   shoe: { albedo: [0.045, 0.022, 0.01], metal: 0, rough: 0.3, coat: 0.5 },
   trousers: { albedo: [0.011, 0.014, 0.032], metal: 0, rough: 0.82, coat: -0.25 },
@@ -65,7 +62,6 @@ const M = {
   eye: { albedo: [0.008, 0.006, 0.005], metal: 0, rough: 0.06, coat: 1 },
   cuff: { albedo: [0.62, 0.64, 0.66], metal: 0, rough: 0.7, coat: -0.15 },
   mouth: { albedo: [0.17, 0.045, 0.04], metal: 0, rough: 0.5, coat: 0 },
-  badge: { albedo: [0.8, 0.56, 0.24], metal: 1, rough: 0.3, coat: 0, tag: TAG.badge },
 } satisfies Record<string, Material>;
 
 /** Light gain per plate: the corner sits close to the blue shelf neon. */
@@ -92,30 +88,12 @@ type Arm = {
   geo: BufferGeometry;
 };
 
-function labelTexture() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 64;
-  const ctx = canvas.getContext("2d");
-  if (ctx) {
-    ctx.fillStyle = "#fff";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.font = '700 34px "Helvetica Neue", Helvetica, Arial, sans-serif';
-    ctx.letterSpacing = "9px";
-    ctx.fillText("IFA LAB", 256, 34);
-  }
-  const texture = new CanvasTexture(canvas);
-  texture.anisotropy = 4;
-  return texture;
-}
-
 function buildBody() {
   const parts: Part[] = [];
   const add = (geo: BufferGeometry, mat: Material) => parts.push({ geo, mat });
-  // Display base: an open side band carries the label; caps and a gold rim.
+  // Plain display base with a dark side band and a thin brass rim.
   const side = new CylinderGeometry(0.033, 0.0335, 0.0078, 64, 1, true, Math.PI, Math.PI * 2);
-  add(place(side, [0, 0.0039, 0]), M.label);
+  add(place(side, [0, 0.0039, 0]), M.base);
   add(
     place(new CircleGeometry(0.033, 64), [0, 0.0078, 0], [1, 1, 1], [-Math.PI / 2, 0, 0]),
     M.base,
@@ -146,7 +124,7 @@ function buildTorso() {
   for (const x of [-1, 1])
     add(ellipsoid([0.0058, 0.0056, 0.0058], [x * 0.0158, 0.0958, 0], 18), M.sleeve);
   add(cylinder(0.0042, 0.008, [0, 0.106, 0]), M.skin);
-  add(cylinder(0.0026, 0.0008, [0.0088, 0.088, 0.0109], [Math.PI / 2, 0, -0.45], 20), M.badge);
+  add(cylinder(0.0026, 0.0008, [0.0088, 0.088, 0.0109], [Math.PI / 2, 0, -0.45], 20), M.gold);
   return mergeParts(parts);
 }
 
@@ -265,7 +243,6 @@ export class Professor {
   private arms: Arm[];
   private material: ShaderMaterial;
   private foot: ShaderMaterial;
-  private label: CanvasTexture;
   private disposers: (() => void)[] = [];
   private time = 0;
   private motion = true;
@@ -289,14 +266,13 @@ export class Professor {
   private n = new Vector3();
   private b = new Vector3();
   private tmp = new Vector3();
+  private readonly pointOrigin = new Vector3();
 
   constructor(
     private uniforms: Record<string, { value: unknown }>,
     private invalidate: () => void,
   ) {
-    this.label = labelTexture();
     uniforms.uMascotGain = { value: 1 };
-    uniforms.uLabel = { value: this.label };
     uniforms.uFoot = { value: new Vector4(PROFESSOR.x, PROFESSOR.z, 0.0333 * PROFESSOR.scale, 0) };
     uniforms.uFootCast = { value: 0.3 };
     this.material = new ShaderMaterial({
@@ -308,7 +284,6 @@ export class Professor {
     const g = this.group;
     g.position.set(PROFESSOR.x, 0, PROFESSOR.z);
     g.rotation.y = PROFESSOR.yaw;
-    // Modelled 14.5 cm tall; shown at about 26.5 cm, taller than the book stack (as in the target).
     g.scale.setScalar(PROFESSOR.scale);
     g.add(new Mesh(buildBody(), this.material));
     this.torso.position.y = HIPS;
@@ -466,7 +441,6 @@ export class Professor {
     });
     this.material.dispose();
     this.foot.dispose();
-    this.label.dispose();
   }
 
   // --- Internals -------------------------------------------------------------
@@ -507,7 +481,7 @@ export class Professor {
     } else if (g.kind === "hello" && side === 1) {
       s.set(0.036 + 0.007 * Math.sin(t * 14), SHOULDER_Y + 0.016, 0.018);
     } else if (g.kind === "stretch" && side === -1) {
-      // The long elastic reach up and out over the books, waving at the far end.
+      // Keep the stretch within the space around the display base.
       s.set(
         (-0.105 + 0.018 * Math.sin(t * 11)) * REACH * 0.8,
         SHOULDER_Y + (0.07 + 0.01 * Math.cos(t * 11)) * REACH,
@@ -515,8 +489,10 @@ export class Professor {
       );
       arc.set(0, 0.55, 0.25).multiplyScalar(e);
     } else if (g.kind === "point" && side === 1) {
-      // Point at the CRT: the arm arcs up over the router.
+      // Aim toward the CRT without dragging the sleeve over the book spines.
+      const shoulderX = side * SHOULDER_X;
       this.group.worldToLocal(s.copy(this.crtTarget));
+      s.sub(this.pointOrigin.set(shoulderX, SHOULDER_Y, 0)).clampLength(0, 0.084).add(this.pointOrigin);
       s.y += 0.004 * Math.sin(t * 9) * smooth(0.3, 0.5, u);
       arc.set(0, 1, 0.1).multiplyScalar(e);
     } else if (g.kind === "reach") {

@@ -1,17 +1,21 @@
 import type { WeatherScene } from "@/lib/local-weather";
 import type { SolarPhase } from "@/lib/solar-phase";
+import { drawStudioBalloon } from "./studio-balloon";
 
 const WINDOW_LEFT = 382;
 const WINDOW_RIGHT = 1340;
 const FRAME_CLEARANCE = 26;
-const LAP_SECONDS = 54;
-
-// Spaced departures keep at least two airliners between the window jambs.
+// Separate altitudes and staggered crossings keep the routes from bunching.
 const ROUTES = [
-  { offset: .16, direction: 1, height: 47, drift: 10, size: 1.12 },
-  { offset: .49, direction: -1, height: 105, drift: 15, size: .88 },
-  { offset: .79, direction: 1, height: 73, drift: -12, size: .73 },
+  { offset: .16, direction: 1, height: 47, drift: 10, size: .96, seconds: 59 },
+  { offset: .49, direction: -1, height: 105, drift: 15, size: .76, seconds: 72 },
+  { offset: .79, direction: 1, height: 73, drift: -12, size: .66, seconds: 61 },
+  { offset: .42, direction: 1, height: 31, drift: 5, size: .51, seconds: 88 },
+  { offset: .16, direction: -1, height: 51, drift: -7, size: .56, seconds: 79 },
+  { offset: .11, direction: 1, height: 127, drift: 8, size: .43, seconds: 94 },
+  { offset: .68, direction: -1, height: 23, drift: 4, size: .4, seconds: 103 },
 ] as const;
+const BALLOON_WEATHER = new Set<WeatherScene>(["clear", "hot", "partly-cloudy", "overcast", "unknown"]);
 
 // Side view of a twin-engine airliner with the nearer wing seen from below.
 let shape: ReturnType<typeof makeAirliner> | undefined;
@@ -37,15 +41,21 @@ function light(ctx: CanvasRenderingContext2D, x: number, y: number, radius: numb
 }
 
 /** Paint the air traffic into the sky buffer so the roofline can occlude it. */
-export function drawStudioAirTraffic(ctx: CanvasRenderingContext2D, time: number, phase: SolarPhase, weather: WeatherScene) {
+export function drawStudioAirTraffic(
+  ctx: CanvasRenderingContext2D,
+  time: number,
+  phase: SolarPhase,
+  weather: WeatherScene,
+  wind: number,
+) {
   const airliner = shape ??= makeAirliner();
   const night = phase === "night" || phase === "dusk";
-  const haze = weather === "fog" || weather === "storm" ? .58 : .92;
+  const haze = weather === "fog" || weather === "storm" ? .54 : .87;
   const span = WINDOW_RIGHT - WINDOW_LEFT + 2 * FRAME_CLEARANCE;
   let visible = 0;
 
   for (const [index, route] of ROUTES.entries()) {
-    const progress = (route.offset + time / LAP_SECONDS) % 1;
+    const progress = (route.offset + time / route.seconds) % 1;
     const bend = Math.sin(progress * Math.PI * 2);
     const distance = span * progress + bend * (index + 1) * 4;
     const x = route.direction === 1 ? WINDOW_LEFT - FRAME_CLEARANCE + distance : WINDOW_RIGHT + FRAME_CLEARANCE - distance;
@@ -85,5 +95,16 @@ export function drawStudioAirTraffic(ctx: CanvasRenderingContext2D, time: number
     }
     ctx.restore();
   }
-  return visible;
+  let balloons = 0;
+  if (BALLOON_WEATHER.has(weather) && wind < 24) {
+    const cycle = (time * (2.25 + Math.max(0, wind) * .12) + 274) % (span + 64);
+    const x = WINDOW_LEFT - FRAME_CLEARANCE - 32 + cycle;
+    const y = 75 + Math.sin(time * .18) * 4 + Math.sin(cycle / 174) * 10;
+    ctx.save();
+    ctx.globalAlpha *= weather === "overcast" ? .8 : .9;
+    drawStudioBalloon(ctx, x, y, .94 + Math.cos(cycle / 330) * .07, time, phase);
+    ctx.restore();
+    balloons = Number(x > WINDOW_LEFT && x < WINDOW_RIGHT);
+  }
+  return { aircraft: visible, balloons };
 }

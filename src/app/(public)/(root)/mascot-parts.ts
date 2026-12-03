@@ -31,9 +31,7 @@ export const TAG = {
   core: 2,
   thruster: 3,
   visor: 4,
-  label: 5,
   jacket: 6,
-  badge: 7,
   skin: 8,
 } as const;
 

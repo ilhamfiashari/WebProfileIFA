@@ -278,6 +278,8 @@ uniform vec4 uPad;
 uniform float uSpill;
 uniform vec4 uRouter;
 uniform vec4 uIot;
+uniform vec4 uPhone;
+uniform vec2 uPhoneSize;
 uniform vec4 uNetSize;
 uniform vec3 uLeds[6];
 uniform vec3 uLedPos[6];
@@ -325,6 +327,10 @@ void main() {
   float di = sdBox(ip, uNetSize.zw, 0.003);
   shadow = max(shadow, 0.6 * exp(-max(di, 0.0) / 0.0016));
   shadow = max(shadow, 0.28 * exp(-max(sdBox(ip - vec2(-0.004, 0.005), uNetSize.zw, 0.006), 0.0) / 0.006));
+  vec2 pp = local(p, uPhone);
+  float dp = sdBox(pp, uPhoneSize, 0.009);
+  shadow = max(shadow, 0.7 * exp(-max(dp, 0.0) / 0.002));
+  shadow = max(shadow, 0.24 * exp(-max(sdBox(pp - vec2(-0.004, 0.006), uPhoneSize, 0.012), 0.0) / 0.008));
   // The router's and the board's LEDs reflect faintly in the varnished wood in front of them.
   vec3 net = vec3(0.0);
   for (int i = 0; i < 6; i++) {

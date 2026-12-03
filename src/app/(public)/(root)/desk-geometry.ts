@@ -32,8 +32,8 @@ export const DESK_PAD = {
 
 /**
  * The plate region covered by the desk canvas (plate pixels): the mousepad,
- * the router's antennas left of the CRT, and the desk in front of the book
- * stack where the professor figure stands (its arms reach up to y 380).
+ * the router's antennas left of the CRT, and the foreground below the
+ * book stack where the professor figure stands.
  */
 export const DESK_REGION = { x: 150, y: 380, width: 1350, height: 507 } as const;
 

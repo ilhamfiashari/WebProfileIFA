@@ -159,3 +159,77 @@
   outline: 2px solid hsl(var(--primary));
   outline-offset: 2px;
 }
+
+.hologram {
+  position: absolute;
+  z-index: 5;
+  isolation: isolate;
+  top: min(var(--hologram-top), calc(100% - 63px));
+  width: max(73px, 11.2cqw);
+  padding: max(4px, .68cqw);
+  border: 1px solid #87dbedab;
+  border-radius: max(4px, .46cqw);
+  background: linear-gradient(145deg, #153745ef, #092733b3);
+  color: #c7edf5;
+  box-shadow: inset 0 0 .95cqw #7bdbf32e, 0 0 .7cqw #57c9ed32;
+  font: 600 clamp(7px, .87cqw, 13px) / 1.2 ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.hologram::before {
+  position: absolute;
+  z-index: -1;
+  top: 100%;
+  left: 12%;
+  width: 76%;
+  height: 2.8cqw;
+  background: linear-gradient(#76d7f522, #91e9ff72);
+  clip-path: polygon(0 0, 100% 0, 47% 100%);
+  content: "";
+}
+
+.hologram::after {
+  position: absolute;
+  top: calc(100% + 2.3cqw);
+  left: 43%;
+  width: 1.1cqw;
+  height: .7cqw;
+  background: radial-gradient(ellipse, #c8f8ff, #73dffc94 31%, transparent 72%);
+  content: "";
+}
+
+.hologramReadings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 0;
+}
+
+.hologramReadings dt { color: #a1c9d5; }
+.hologramReadings dd { margin: .22em 0 0; color: #eefbff; white-space: nowrap; }
+.hologramReadings small { font-size: .78em; }
+.hologramMeter { height: 2px; margin: .45em 0; background: #6bd6ef28; }
+.hologramMeter span {
+  display: block;
+  height: 100%;
+  background: #8eeeff;
+  transform: scaleX(var(--hologram-load));
+  transform-origin: left;
+  transition: transform .35s ease-out;
+}
+
+.hologramStatus {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 3px;
+  font-size: .84em;
+  white-space: nowrap;
+}
+
+.hologramStatus span { display: inline-flex; align-items: center; gap: .25em; }
+.hologramStatus svg { width: 1em; height: 1em; }
+.hologramStatus strong { color: #a4f4ca; }
+
+@media (prefers-reduced-motion: reduce) { .hologramMeter span { transition: none; } }

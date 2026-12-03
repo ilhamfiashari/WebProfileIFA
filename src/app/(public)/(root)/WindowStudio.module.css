@@ -47,9 +47,41 @@
 .deskObject { position: absolute; z-index: 0; pointer-events: none; }
 /* Leaves sit above the view behind the glass and below the room's light and shade. */
 .plantObject { position: absolute; z-index: 1; pointer-events: none; }
-/* The headphones on the pegboard catch a soft highlight under the pointer; they never move. */
-.headphones { position: absolute; z-index: 3; left: 91.6%; top: 15.5%; width: 8%; height: 18%; border-radius: 46% 46% 40% 40%; background: radial-gradient(ellipse 60% 55% at 46% 48%, #fff4dc66, transparent 72%); mix-blend-mode: screen; opacity: 0; transition: opacity .35s ease; } /* taste-skill-ignore: hover highlight on a photographed object. */
-.headphones:hover { opacity: 1; }
+.headphones {
+  position: absolute;
+  z-index: 5;
+  right: .4%;
+  top: 15.5%;
+  width: max(44px, 8%);
+  height: max(44px, 18%);
+  padding: 0;
+  border: 0;
+  border-radius: 46% 46% 40% 40%;
+  background: transparent;
+}
+.headphones::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(ellipse at 46% 56%, #fff2d552, transparent 66%);
+  opacity: 0;
+  transition: opacity .22s ease;
+  content: "";
+}
+.headphones:is(:hover, :focus-visible, [data-playing="true"])::before { opacity: 1; }
+.studio .headphones:focus-visible { outline-offset: -2px; }
+.headphones[data-playing="true"]::after {
+  position: absolute;
+  right: 15%;
+  bottom: 13%;
+  width: 5px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #b7f1de;
+  box-shadow: 0 0 6px #4ddcb8;
+  content: "";
+}
+@media (prefers-reduced-motion: reduce) { .headphones::before { transition: none; } }
 @media (hover: none), (pointer: coarse) { .studio .mouseHitbox { display: none; } }
 .coffeeSteam { position: absolute; z-index: 5; pointer-events: none; filter: blur(.16cqw); }
 .keyboardRgb { display: block; width: 100%; height: 100%; }
@@ -377,3 +409,25 @@
   .panoramaTools .toolActions button:not([aria-pressed]) svg { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .studio *, .studio *::before, .studio *::after { animation: none !important; transition: none !important; } }
+
+.musicPlayer { width: min(420px, calc(100vw - 24px)); }
+.musicPlayer h2 { display: flex; align-items: center; gap: 9px; }
+.musicPlayer h2 svg { flex: none; }
+.musicTrack {
+  display: grid;
+  gap: 6px;
+  margin: 20px 0 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.musicTrack select {
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--background));
+  color: inherit;
+}
+.musicPlayer audio { display: block; width: 100%; }
+.musicError { margin: 12px 0 0; font-size: 13px; }

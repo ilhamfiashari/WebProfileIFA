@@ -40,9 +40,6 @@ uniform float uThrust;
 uniform vec4 uFlameLight[2];
 uniform vec3 uFlameTint;
 #endif
-#ifdef PROFESSOR
-uniform sampler2D uLabel;
-#endif
 varying vec3 vWorld;
 varying vec3 vNormal;
 varying vec3 vLocal;
@@ -70,14 +67,6 @@ void main() {
   float coat = vMat.z;
   int tag = int(vMat.w + 0.5);
 #ifdef PROFESSOR
-  if (tag == 5) {
-    // "IFA LAB" printed in gold around the front of the display base.
-    vec2 uv = vec2((vUv.x - 0.5) * 3.6 + 0.5, vUv.y);
-    float ink = (step(0.0, uv.x) * step(uv.x, 1.0)) * texture2D(uLabel, clamp(uv, 0.0, 1.0)).a;
-    albedo = mix(albedo, vec3(0.78, 0.55, 0.22), ink);
-    metal = mix(metal, 1.0, ink);
-    rough = mix(rough, 0.32, ink);
-  }
   if (tag == 6) {
     // Blazer front: white shirt in the V of the lapels, a tie and two buttons.
     float y = vLocal.y;
@@ -92,13 +81,6 @@ void main() {
     albedo = mix(albedo, vec3(0.16, 0.03, 0.04), tie * vee);
     albedo = mix(albedo, albedo * 0.45, max(lapel, button * 0.8));
     coat = mix(coat, -0.15, vee);
-  }
-  if (tag == 7) {
-    // Lapel pin: gold disc with a blue IFA chevron.
-    vec2 q = (vUv - 0.5) * 2.0;
-    float chevron = step(abs(q.x) * 0.9 - 0.55, q.y) * step(q.y, abs(q.x) * 0.9 - 0.05) * step(abs(q.x), 0.62);
-    albedo = mix(albedo, vec3(0.03, 0.12, 0.55), chevron);
-    metal = mix(metal, 0.2, chevron);
   }
 #endif
   float wrap = tag == 8 ? 0.6 : coat < 0.0 ? 0.42 : 0.2;
