@@ -30,6 +30,7 @@ const SIMULATIONS = new Map<string, string>([
   ["bluetooth-pan-piconet-ble", "bluetooth-pan-piconet-ble.html"],
   ["seluler-4g-5g", "seluler-4g-5g.html"],
   ["mobilitas-layer3-mobile-ip", "mobilitas-layer3-mobile-ip.html"],
+  ["mobile-ip-indirect-direct-routing", "mobile-ip-indirect-direct-routing.html"],
 ]);
 
 const SIM_DIR = join(process.cwd(), "src", "data", "simulations");
