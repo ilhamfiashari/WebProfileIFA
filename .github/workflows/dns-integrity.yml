@@ -1,0 +1,43 @@
+name: DNS & site integrity
+
+# Detects DNS hijacking, wildcard abuse, CAA tampering, TLS downgrade, and
+# search-engine cloaking ("DNS gacor" spam) against the production domain.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/ci/check-dns-integrity.mjs'
+      - '.github/workflows/dns-integrity.yml'
+  workflow_dispatch:
+  schedule:
+    # Every 6 hours UTC.
+    - cron: '17 */6 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dns-integrity
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify DNS, HSTS & content
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Run DNS and content integrity monitor
+        env:
+          DNS_EXPECTED_NS: ${{ vars.DNS_EXPECTED_NS }}
+          DNS_EXPECTED_ROOT_IPS: ${{ vars.DNS_EXPECTED_ROOT_IPS }}
+          DNS_EXPECTED_WWW_IPS: ${{ vars.DNS_EXPECTED_WWW_IPS }}
+          DNS_EXPECTED_RESEARCH_IPS: ${{ vars.DNS_EXPECTED_RESEARCH_IPS }}
+          DNS_EXPECTED_LAB_IPS: ${{ vars.DNS_EXPECTED_LAB_IPS }}
+          DNS_EXPECTED_CAA: ${{ vars.DNS_EXPECTED_CAA }}
+          REQUIRE_DNSSEC: ${{ vars.REQUIRE_DNSSEC }}
+        run: node deploy/ci/check-dns-integrity.mjs

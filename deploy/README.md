@@ -151,6 +151,12 @@ Provision or replace the TLS certificate with:
 certbot --nginx -d ilhamfirmanashari.my.id -d www.ilhamfirmanashari.my.id --redirect
 ```
 
+To also reject direct IP hits and unknown `Host` headers at the host Nginx layer (only if no other file in `/etc/nginx/conf.d/` sets `default_server`), install [`nginx/reject-unknown-hosts.conf`](nginx/reject-unknown-hosts.conf) as `/etc/nginx/conf.d/00-reject-unknown-hosts.conf` before running `nginx -t && systemctl reload nginx`.
+
+### DNS & anti-hijacking monitor
+
+`.github/workflows/dns-integrity.yml` runs `deploy/ci/check-dns-integrity.mjs` every 6 hours to verify authoritative `NS`, `A`, `CAA`, absence of wildcard DNS, HTTP→HTTPS redirects, HSTS headers, and Googlebot/browser content integrity. If you migrate DNS (for example to Cloudflare) or enable DNSSEC, set the corresponding repository variables in GitHub Actions (`DNS_EXPECTED_NS`, `DNS_EXPECTED_ROOT_IPS`, `REQUIRE_DNSSEC=true`, etc.).
+
 ## Setting up a new server (RHEL family)
 
 Notes from the AlmaLinux 10 setup; adapt for other distributions.
