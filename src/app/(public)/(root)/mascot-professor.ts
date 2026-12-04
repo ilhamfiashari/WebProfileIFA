@@ -45,8 +45,8 @@ import { onStudioEvent } from "./studio-events";
  * is placed on the curve's end, so it can never come off the arm; the sleeve
  * thins as it stretches, keeping roughly its volume.
  */
-// The figure's head and hands stay below the lettering on the lowest book.
-export const PROFESSOR = { x: -0.496, z: -1.447, yaw: 0.34, height: 0.145, scale: 0.8 } as const;
+// Large collectible figure standing proudly in front of the left book stack.
+export const PROFESSOR = { x: -0.7, z: -1.64, yaw: 0.32, height: 0.145, scale: 1.45 } as const;
 const REACH = 0.66;
 
 const M = {
@@ -317,7 +317,7 @@ export class Professor {
       transparent: true,
       depthWrite: false,
     });
-    const foot = new Mesh(new PlaneGeometry(0.2, 0.2), this.foot);
+    const foot = new Mesh(new PlaneGeometry(0.28, 0.28), this.foot);
     foot.rotation.x = -Math.PI / 2;
     foot.position.set(PROFESSOR.x - 0.01, 0.0003, PROFESSOR.z + 0.01);
     foot.renderOrder = -0.5;

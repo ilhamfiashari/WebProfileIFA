@@ -28,6 +28,7 @@ import { ClassicStudioControls } from "./StudioSceneControls";
 import { CrtScreen, CrtTerminalDialog } from "./StudioCrt";
 import { StudioWindow } from "./StudioWindow";
 import { StudioDesk } from "./StudioDesk";
+import type { HomeSummary } from "./StudioHologram";
 import { StudioDrone } from "./StudioDrone";
 import { StudioMascots } from "./StudioMascots";
 import { StudioMap } from "./StudioMap";
@@ -257,6 +258,7 @@ const panelLabels: Record<ChannelId, string> = {
 type Props = {
   locale: "id" | "en";
   themes?: HomeThemes;
+  homeSummary?: HomeSummary;
   visible: {
     about?: boolean;
     education: boolean;
@@ -416,7 +418,7 @@ const content = {
   },
 };
 
-export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES }: Props) {
+export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES, homeSummary }: Props) {
   const readTheme = useCallback(() => readDesktopTheme(themes), [themes]);
   const desktopTheme = useSyncExternalStore(subscribeDesktopTheme, readTheme, () => themes.default);
   // With a single theme left on there is nothing to switch to, so the button goes away.
@@ -787,7 +789,7 @@ export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES
           <StudioGlobe clock={clock} />
           <span className={styles.clockContact} aria-hidden="true" />
         <LiveDeskClock locale={locale} reducedMotion={reducedMotion} timeZone={outdoorWeather.timeZone} />
-        <StudioDesk clock={clock} plates={artworkRef} plate={studioPlate} settings={deskSettings} powerOn={powerOn} amber={screenTone === "amber"} reducedMotion={reducedMotion} labels={studioCopyLocale.desk} net={studioCopyLocale.net} mascots={studioCopyLocale.mascots} locale={locale} />
+        <StudioDesk clock={clock} plates={artworkRef} plate={studioPlate} settings={deskSettings} powerOn={powerOn} amber={screenTone === "amber"} reducedMotion={reducedMotion} labels={studioCopyLocale.desk} net={studioCopyLocale.net} mascots={studioCopyLocale.mascots} locale={locale} homeSummary={homeSummary} />
         <StudioMascots clock={clock} plates={artworkRef} plate={studioPlate} settings={deskSettings} powerOn={powerOn} amber={screenTone === "amber"} reducedMotion={reducedMotion} copy={studioCopyLocale.mascots} />
         <StudioShelf clock={clock} plates={artworkRef} plate={studioPlate} amber={{ on: deskSettings.amberOn, level: deskSettings.amberLevel, mode: deskSettings.amberMode }} cloud={{ on: deskSettings.cloudOn, level: deskSettings.cloudLevel, mode: deskSettings.cloudMode }} speed={deskSettings.shelfSpeed} reducedMotion={reducedMotion} copy={studioCopyLocale.net} />
         <StudioMap clock={clock} plates={artworkRef} plate={studioPlate} motion={deskSettings.mapMotion && !reducedMotion} locale={locale} copy={studioCopyLocale.net} />

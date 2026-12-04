@@ -3,14 +3,18 @@ import {
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
+  CanvasTexture,
   CatmullRomCurve3,
   CircleGeometry,
   Curve,
   CylinderGeometry,
   ExtrudeGeometry,
   Group,
+  LinearFilter,
+  LinearMipmapLinearFilter,
   Matrix4,
   Mesh,
+  PlaneGeometry,
   Points,
   Shape,
   ShaderMaterial,
@@ -28,10 +32,13 @@ import {
   ledGlowVertex,
   netFragment,
   netVertex,
+  phoneScreenFragment,
+  phoneScreenVertex,
   pulseFragment,
   pulseVertex,
 } from "./desk-shaders";
 import { onStudioEvent, type StudioNode } from "./studio-events";
+import { getNetStats } from "./studio-net";
 
 /**
  * The studio's network corner on the desk, left of the CRT: a Wi-Fi router
@@ -46,10 +53,10 @@ import { onStudioEvent, type StudioNode } from "./studio-events";
  * which carries the USB, LAN and power ports, is turned toward the camera.
  */
 export const ROUTER = { x: -0.535, z: -2.17, yaw: -0.22, w: 0.19, d: 0.125, h: 0.034 } as const;
-/** Pi 4 sized board, enlarged as a display object with clear space around its cable. */
-export const IOT = { x: -0.705, z: -1.73, yaw: -0.2, w: 0.085, d: 0.056, scale: 1.78 } as const;
-/** Face-up phone between the embedded board and the front edge of the desk. */
-export const PHONE = { x: -0.655, z: -1.49, yaw: -0.31, w: 0.074, d: 0.148, h: 0.0086 } as const;
+/** Pi 4 sized board, shifted right of the book stack and enlarged professor figure. */
+export const IOT = { x: -0.545, z: -1.755, yaw: -0.18, w: 0.085, d: 0.056, scale: 1.78 } as const;
+/** Realistic flagship smartphone on a minimalist angled desk cradle, slightly angled left toward the viewer. */
+export const PHONE = { x: -0.515, z: -1.465, yaw: 0.52, tilt: 0.36, w: 0.084, d: 0.168, h: 0.0086 } as const;
 /**
  * The CRT as photographed (invisible depth occluders for the cables): the
  * casing, whose silhouette matches the plate's left edge (x 655), its
@@ -304,26 +311,156 @@ function buildRouter() {
   return merge(parts);
 }
 
+function buildPhoneStand() {
+  const { w, d, tilt } = PHONE;
+  const alu: [number, number, number] = [0.065, 0.072, 0.084];
+  const aluEdge: [number, number, number] = [0.16, 0.175, 0.2];
+  const pad: [number, number, number] = [0.018, 0.02, 0.024];
+  const pivotZ = d * 0.44;
+  // Minimalist matte-anodized desk cradle so the tilted smartphone sits solidly on the wood.
+  const parts: Part[] = [
+    // Weighted low-profile base plate resting flush on y = 0.
+    {
+      geo: at(roundedSlab(w * 0.78, d * 0.62, 0.0036, 0.009, 0.0007), T(0, 0, pivotZ - d * 0.3)),
+      albedo: alu,
+      gloss: 0.52,
+      led: -1,
+    },
+    // Subtle front lip holding the phone's lower edge.
+    {
+      geo: at(new BoxGeometry(w * 0.56, 0.0052, 0.0042), T(0, 0.0046, pivotZ + 0.0068)),
+      albedo: aluEdge,
+      gloss: 0.68,
+      led: -1,
+    },
+    // Soft silicone cushion along the cradle lip.
+    {
+      geo: at(new BoxGeometry(w * 0.5, 0.0012, 0.008), T(0, 0.0039, pivotZ + 0.001)),
+      albedo: pad,
+      gloss: 0.2,
+      led: -1,
+    },
+    // Rear angled support arm bridging the weighted base up to the phone's back plate.
+    {
+      geo: at(
+        new BoxGeometry(w * 0.44, 0.0036, d * 0.52),
+        T(0, 0.024, pivotZ - d * 0.34).multiply(new Matrix4().makeRotationX(tilt)),
+      ),
+      albedo: alu,
+      gloss: 0.58,
+      led: -1,
+    },
+    // Angled rear spine strut connecting base to the back cradle.
+    {
+      geo: at(
+        new BoxGeometry(w * 0.32, 0.028, 0.0044),
+        T(0, 0.0155, pivotZ - d * 0.46).multiply(new Matrix4().makeRotationX(-0.32)),
+      ),
+      albedo: alu,
+      gloss: 0.48,
+      led: -1,
+    },
+  ];
+  return merge(parts);
+}
+
 function buildPhone() {
   const { w, d, h } = PHONE;
-  const frame: [number, number, number] = [0.13, 0.14, 0.16];
-  const black: [number, number, number] = [0.014, 0.017, 0.021];
-  const glass: [number, number, number] = [0.026, 0.034, 0.045];
+  // Brushed graphite-titanium mid-frame, polished chamfer rim, ceramic black front bezel & hardware.
+  const titanium: [number, number, number] = [0.26, 0.275, 0.305];
+  const titaniumBright: [number, number, number] = [0.42, 0.44, 0.48];
+  const band: [number, number, number] = [0.075, 0.08, 0.092];
+  const black: [number, number, number] = [0.008, 0.01, 0.013];
+  const glass: [number, number, number] = [0.01, 0.014, 0.02];
   const parts: Part[] = [
-    { geo: roundedSlab(w, d, h, 0.009, 0.00125), albedo: frame, gloss: .7, led: -1 },
-    { geo: at(roundedSlab(w - .0016, d - .0016, .0012, .0084, .00024), T(0, h - .0004, 0)), albedo: black, gloss: .64, led: -1 },
-    { geo: at(roundedSlab(w - .0055, d - .0074, .00065, .0064, .00015), T(0, h + .00065, 0)), albedo: glass, gloss: .94, led: -1 },
-    // Receiver and front camera are subtly recessed into the upper bezel.
-    { geo: at(new BoxGeometry(.011, .00022, .0013), T(0, h + .00132, -d / 2 + .0054)), albedo: black, gloss: .22, led: -1 },
-    { geo: at(new CylinderGeometry(.0014, .0014, .0003, 12), T(.0115, h + .00142, -d / 2 + .0068)), albedo: [0.016, 0.025, 0.037], gloss: .94, led: -1 },
-    // Side buttons, charging slot and speaker holes along the milled edges.
-    ...[-.036, -.018].map((z) => ({
-      geo: at(new BoxGeometry(.0011, .0024, .013), T(w / 2, .0049, z)), albedo: frame, gloss: .74, led: -1,
+    // Main titanium unibody rails.
+    { geo: roundedSlab(w, d, h, 0.0115, 0.00145), albedo: titanium, gloss: 0.88, led: -1 },
+    // Crisp bright brushed metallic chamfer around the upper perimeter.
+    {
+      geo: at(roundedSlab(w - 0.0008, d - 0.0008, 0.0009, 0.011, 0.00025), T(0, h - 0.0002, 0)),
+      albedo: titaniumBright,
+      gloss: 0.94,
+      led: -1,
+    },
+    // Flush black ceramic front bezel & glass surface.
+    {
+      geo: at(roundedSlab(w - 0.0024, d - 0.0024, 0.0011, 0.0102, 0.00022), T(0, h + 0.00015, 0)),
+      albedo: black,
+      gloss: 0.96,
+      led: -1,
+    },
+    {
+      geo: at(roundedSlab(w - 0.0056, d - 0.0068, 0.00045, 0.0084, 0.00012), T(0, h + 0.0009, 0)),
+      albedo: glass,
+      gloss: 0.98,
+      led: -1,
+    },
+    // Micro ear-speaker slit at the very top bezel edge.
+    {
+      geo: at(new BoxGeometry(0.013, 0.00022, 0.0012), T(0, h + 0.00136, -d / 2 + 0.0032)),
+      albedo: [0.005, 0.006, 0.008],
+      gloss: 0.16,
+      led: -1,
+    },
+    // Antenna break lines along left and right titanium rails.
+    ...[-1, 1].flatMap((sx) =>
+      [-d / 2 + 0.018, d / 2 - 0.018].map((z) => ({
+        geo: at(new BoxGeometry(0.0005, h * 0.72, 0.0016), T(sx * (w / 2 + 0.00005), h * 0.5, z)),
+        albedo: band,
+        gloss: 0.35,
+        led: -1,
+      })),
+    ),
+    // Right edge: power / side button & lower camera-control button.
+    {
+      geo: at(new BoxGeometry(0.0015, 0.0025, 0.018), T(w / 2 + 0.0003, h * 0.54, -0.02)),
+      albedo: titaniumBright,
+      gloss: 0.9,
+      led: -1,
+    },
+    {
+      geo: at(new BoxGeometry(0.001, 0.0021, 0.013), T(w / 2 + 0.00015, h * 0.54, 0.024)),
+      albedo: titanium,
+      gloss: 0.84,
+      led: -1,
+    },
+    // Left edge: action button + dual volume rockers.
+    {
+      geo: at(new BoxGeometry(0.0014, 0.0023, 0.0076), T(-w / 2 - 0.00025, h * 0.54, -0.053)),
+      albedo: titaniumBright,
+      gloss: 0.9,
+      led: -1,
+    },
+    ...[-0.037, -0.018].map((z) => ({
+      geo: at(new BoxGeometry(0.0015, 0.0025, 0.0135), T(-w / 2 - 0.0003, h * 0.54, z)),
+      albedo: titaniumBright,
+      gloss: 0.9,
+      led: -1,
     })),
-    { geo: at(new BoxGeometry(.0085, .0022, .00038), T(0, .0041, d / 2)), albedo: black, gloss: .18, led: -1 },
+    // Bottom edge: metallic-rimmed USB-C port + speaker grilles on both sides.
+    {
+      geo: at(new BoxGeometry(0.0108, 0.0032, 0.00045), T(0, h * 0.48, d / 2 + 0.00008)),
+      albedo: titaniumBright,
+      gloss: 0.92,
+      led: -1,
+    },
+    {
+      geo: at(new BoxGeometry(0.009, 0.0021, 0.00055), T(0, h * 0.48, d / 2 + 0.00014)),
+      albedo: black,
+      gloss: 0.16,
+      led: -1,
+    },
     ...Array.from({ length: 5 }, (_, index) => ({
-      geo: at(alongZ(.00065, .00065, .0005, d / 2, .012 + index * .0023, .0041, 1), T(0, 0, -.00015)),
-      albedo: black, gloss: .17, led: -1,
+      geo: at(alongZ(0.00075, 0.00075, 0.0005, d / 2, 0.013 + index * 0.0026, h * 0.48, 1), T(0, 0, -0.0001)),
+      albedo: black,
+      gloss: 0.16,
+      led: -1,
+    })),
+    ...Array.from({ length: 3 }, (_, index) => ({
+      geo: at(alongZ(0.00075, 0.00075, 0.0005, d / 2, -0.018 + index * 0.0026, h * 0.48, 1), T(0, 0, -0.0001)),
+      albedo: black,
+      gloss: 0.16,
+      led: -1,
     })),
   ];
   return merge(parts);
@@ -616,16 +753,14 @@ function cableCurves(): CableCurves {
     ...sag(plug(PORT.usb, side, PLUG_OUT.usb), side, r.iot, 0.034),
     ...desk(r.iot, [
       [-0.371, -2.09],
-      [-0.373, -2.04],
-      [-0.388, -1.972],
-      [-0.418, -1.902],
-      [-0.458, -1.84],
-      [-0.5, -1.806],
-      [-0.547, -1.788],
-      [-0.582, -1.72],
-      [-0.617, -1.662],
-      [-0.651, -1.625],
-      [-0.675, -1.616],
+      [-0.374, -2.02],
+      [-0.388, -1.94],
+      [-0.415, -1.86],
+      [-0.445, -1.78],
+      [-0.452, -1.7],
+      [-0.478, -1.64],
+      [-0.514, -1.618],
+      [-0.54, -1.622],
     ]),
     ...sag(iotEnd, iotDir, r.iot, 0.03).reverse(),
   ];
@@ -681,8 +816,39 @@ type Blink = { start: number; until: number };
 export type NetHitShapes = {
   router: [number, number, number, number];
   iot: [number, number, number, number];
+  phone: [number, number, number, number];
   cables: Record<CableId, [number, number][]>;
 };
+
+type PhoneMode = "lock" | "monitor" | "aod";
+type PhoneNotice = { title: string; body: string; accent: string; at: number };
+
+const PHONE_NOTICES: readonly Omit<PhoneNotice, "at">[] = [
+  { title: "IFA Lab Net", body: "TLS 1.3 · Verified OK", accent: "#4be3ff" },
+  { title: "IoT Node", body: "Telemetry synced · 24.8°C", accent: "#52f7a8" },
+  { title: "Firewall", body: "DNS & HSTS active", accent: "#7da8ff" },
+];
+
+function drawRoundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
 
 export class NetDevices {
   readonly group = new Group();
@@ -697,10 +863,25 @@ export class NetDevices {
   private activityGain = 1;
   private motion = true;
   private wasBusy = false;
+  // Animated OLED smartphone state.
+  private phoneCanvas: HTMLCanvasElement;
+  private phoneCtx: CanvasRenderingContext2D | null;
+  private phoneTex: CanvasTexture;
+  private phoneBody: Group;
+  private phoneMode: PhoneMode = "lock";
+  private phoneWake = 0.96;
+  private phoneTime = 0;
+  private phoneLastDraw = -1e9;
+  private phoneFlashUntil = 0;
+  private phoneNotice: PhoneNotice = { ...PHONE_NOTICES[0], at: 0 };
+  private phoneNoticeIdx = 0;
+  private phoneNextNotice = 6.5;
+  private phoneSamples: number[] = Array.from({ length: 18 }, (_, i) => 0.32 + 0.16 * Math.sin(i * 0.55));
 
   constructor(
     private uniforms: Record<string, { value: unknown }>,
     private invalidate: () => void,
+    anisotropy = 8,
   ) {
     const material = (vertexShader: string, fragmentShader: string) =>
       new ShaderMaterial({ vertexShader, fragmentShader, uniforms });
@@ -766,10 +947,42 @@ export class NetDevices {
     iot.rotation.y = IOT.yaw;
     iot.scale.setScalar(IOT.scale);
     this.group.add(iot);
-    const phone = new Mesh(buildPhone(), material(netVertex, netFragment));
-    phone.position.set(PHONE.x, 0, PHONE.z);
-    phone.rotation.y = PHONE.yaw;
-    this.group.add(phone);
+    const phoneGroup = new Group();
+    phoneGroup.position.set(PHONE.x, 0, PHONE.z);
+    phoneGroup.rotation.y = PHONE.yaw;
+    phoneGroup.add(new Mesh(buildPhoneStand(), material(netVertex, netFragment)));
+
+    const pivotZ = PHONE.d * 0.44;
+    const phoneBody = new Group();
+    phoneBody.position.set(0, 0.0042, pivotZ);
+    phoneBody.rotation.x = PHONE.tilt;
+    const bodyMesh = new Mesh(buildPhone(), material(netVertex, netFragment));
+    bodyMesh.position.z = -pivotZ;
+    phoneBody.add(bodyMesh);
+    this.phoneBody = phoneBody;
+
+    // High-DPI 512x1024 OLED display with mipmaps + anisotropy for razor-sharp readability.
+    this.phoneCanvas = document.createElement("canvas");
+    this.phoneCanvas.width = 512;
+    this.phoneCanvas.height = 1024;
+    this.phoneCtx = this.phoneCanvas.getContext("2d");
+    this.phoneTex = new CanvasTexture(this.phoneCanvas);
+    this.phoneTex.minFilter = LinearMipmapLinearFilter;
+    this.phoneTex.magFilter = LinearFilter;
+    this.phoneTex.anisotropy = anisotropy;
+    uniforms.uPhoneTex = { value: this.phoneTex };
+    uniforms.uPhoneWake = { value: this.phoneWake };
+    uniforms.uPhoneTime = { value: 0 };
+
+    const screenGeo = new PlaneGeometry(PHONE.w - 0.0064, PHONE.d - 0.0082);
+    screenGeo.rotateX(-Math.PI / 2);
+    const screenMesh = new Mesh(screenGeo, material(phoneScreenVertex, phoneScreenFragment));
+    screenMesh.position.set(0, PHONE.h + 0.00142, -pivotZ);
+    phoneBody.add(screenMesh);
+    phoneGroup.add(phoneBody);
+    phoneGroup.updateMatrixWorld(true);
+    this.group.add(phoneGroup);
+    this.drawPhoneScreen(0);
 
     const lengths = {} as Record<CableId, number>;
     const lay = (
@@ -893,7 +1106,28 @@ export class NetDevices {
     return this.pulses.length > 0 || this.blinks.some((b) => b.until > now);
   }
 
-  /** Advance pulses and LEDs; returns true when something changed. */
+  /** Wake/pulse the phone screen (called when opening the phone hologram popup). */
+  pulsePhone() {
+    if (this.phoneMode === "aod") this.phoneMode = "lock";
+    this.phoneFlashUntil = performance.now() + 1200;
+    this.phoneNoticeIdx = (this.phoneNoticeIdx + 1) % PHONE_NOTICES.length;
+    this.phoneNotice = { ...PHONE_NOTICES[this.phoneNoticeIdx], at: this.phoneTime };
+    this.drawPhoneScreen(this.phoneTime);
+    this.invalidate();
+  }
+
+  /** Cycle phone screen mode (Lock Screen -> Live Net Monitor -> Always-On Display). */
+  togglePhone() {
+    this.phoneMode =
+      this.phoneMode === "lock" ? "monitor" : this.phoneMode === "monitor" ? "aod" : "lock";
+    this.phoneFlashUntil = performance.now() + 900;
+    this.phoneNoticeIdx = (this.phoneNoticeIdx + 1) % PHONE_NOTICES.length;
+    this.phoneNotice = { ...PHONE_NOTICES[this.phoneNoticeIdx], at: this.phoneTime };
+    this.drawPhoneScreen(this.phoneTime);
+    this.invalidate();
+  }
+
+  /** Advance pulses, LEDs and the live OLED phone display; returns true when something changed. */
   frame(now: number, dt: number) {
     const moving = this.pulses.length > 0;
     for (let i = this.pulses.length - 1; i >= 0; i--) {
@@ -907,8 +1141,9 @@ export class NetDevices {
     }
     this.writePulses();
     const blinking = this.writeLeds(now);
+    const phoneActive = this.updatePhone(now, dt);
     // One more frame after the last blink or pulse, to show the settled state.
-    const changed = moving || blinking || this.wasBusy;
+    const changed = moving || blinking || phoneActive || this.wasBusy;
     this.wasBusy = moving || blinking;
     return changed;
   }
@@ -950,11 +1185,28 @@ export class NetDevices {
     // The antennas make the router's clickable area taller.
     const router = box(onRouter, ROUTER.w, ROUTER.d, ROUTER.h);
     router[1] -= 95;
-    return { router, iot: box(onIot, IOT.w, IOT.d, 0.014), cables };
+    const pivotZ = PHONE.d * 0.44;
+    this.phoneBody.updateMatrixWorld(true);
+    const phonePts: [number, number][] = [];
+    for (const sx of [-0.5, 0.5])
+      for (const sz of [-0.5, 0.5])
+        for (const y of [0, PHONE.h + 0.002]) {
+          const v = this.phoneBody.localToWorld(
+            new Vector3(sx * PHONE.w, y, sz * PHONE.d - pivotZ),
+          );
+          phonePts.push(projectToPlate(v.x, v.y, v.z));
+        }
+    return {
+      router,
+      iot: box(onIot, IOT.w, IOT.d, 0.014),
+      phone: bounds(phonePts),
+      cables,
+    };
   }
 
   dispose() {
     for (const dispose of this.disposers) dispose();
+    this.phoneTex.dispose();
     this.group.traverse((object) => {
       if (object instanceof Mesh || object instanceof Points) {
         object.geometry.dispose();
@@ -981,6 +1233,7 @@ export class NetDevices {
     if (ends.has("iot-board")) {
       lan("iot", "iot-board");
       this.blink(5, 220);
+      this.pulsePhoneNotice();
     }
     if (ends.has("internet") || ends.has("cloud")) {
       // Out to the internet: the WAN pulse leaves after the LAN leg reached the router.
@@ -1017,6 +1270,354 @@ export class NetDevices {
     if (b.until < now) b.start = now;
     b.until = Math.max(b.until, now + ms * this.activityGain);
     this.invalidate();
+  }
+
+  private pulsePhoneNotice() {
+    this.phoneFlashUntil = Math.max(this.phoneFlashUntil, performance.now() + 2200);
+    this.phoneNoticeIdx = (this.phoneNoticeIdx + 1) % PHONE_NOTICES.length;
+    this.phoneNotice = { ...PHONE_NOTICES[this.phoneNoticeIdx], at: this.phoneTime };
+    this.invalidate();
+  }
+
+  private updatePhone(now: number, dt: number): boolean {
+    const live = this.motion && dt > 0;
+    if (live) this.phoneTime += dt;
+    const t = this.phoneTime;
+
+    // Periodically cycle subtle notification toast so the screen feels alive.
+    if (live && t >= this.phoneNextNotice) {
+      this.phoneNoticeIdx = (this.phoneNoticeIdx + 1) % PHONE_NOTICES.length;
+      this.phoneNotice = { ...PHONE_NOTICES[this.phoneNoticeIdx], at: t };
+      this.phoneNextNotice = t + 8.5;
+    }
+
+    const flashing = now < this.phoneFlashUntil;
+    const baseWake = this.phoneMode === "aod" ? (flashing ? 0.88 : 0.34) : 1;
+    const breath = live
+      ? this.phoneMode === "aod"
+        ? 0.06 * Math.sin(t * 1.6)
+        : 0.05 * Math.sin(t * 1.1)
+      : 0;
+    const targetWake = Math.max(0.22, Math.min(1.12, baseWake + breath + (flashing ? 0.1 : 0)));
+    const prevWake = this.phoneWake;
+    this.phoneWake += (targetWake - this.phoneWake) * (live ? Math.min(1, dt * 6.5) : 1);
+
+    this.uniforms.uPhoneWake.value = this.phoneWake;
+    this.uniforms.uPhoneTime.value = t;
+
+    // Redraw the 2D OLED canvas at ~16 fps while animating (or immediately on state change).
+    const needDraw = live ? now - this.phoneLastDraw >= 62 : this.phoneLastDraw < 0;
+    if (needDraw) {
+      this.phoneLastDraw = now;
+      if (live) {
+        const { load } = getNetStats();
+        this.phoneSamples.shift();
+        this.phoneSamples.push(
+          Math.max(0.12, Math.min(0.95, 0.28 + load * 0.48 + 0.18 * Math.sin(t * 3.1) + 0.08 * Math.cos(t * 5.7))),
+        );
+      }
+      this.drawPhoneScreen(t);
+    }
+
+    return live || Math.abs(this.phoneWake - prevWake) > 0.002 || flashing;
+  }
+
+  private drawPhoneScreen(t: number) {
+    const ctx = this.phoneCtx;
+    if (!ctx) return;
+    const W = 256;
+    const H = 512;
+    ctx.save();
+    // Canvas is 512x1024 for crisp high-DPI text/icons; scale 2x so all layout coords stay 256x512.
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    const d = new Date();
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    const stats = getNetStats();
+    const cpu = Math.round(13 + stats.load * 44);
+    const rtt = stats.rtt.toFixed(1);
+
+    ctx.clearRect(0, 0, W, H);
+
+    if (this.phoneMode === "aod") {
+      // Deep black OLED Always-On Display with a softly breathing cyan ring and minimal clock.
+      ctx.fillStyle = "#04070d";
+      ctx.fillRect(0, 0, W, H);
+      const pulse = 0.5 + 0.5 * Math.sin(t * 1.8);
+      const rg = ctx.createRadialGradient(W * 0.5, H * 0.42, 8, W * 0.5, H * 0.42, 118);
+      rg.addColorStop(0, `rgba(64, 184, 255, ${0.22 + 0.12 * pulse})`);
+      rg.addColorStop(0.6, `rgba(42, 92, 220, ${0.09 + 0.06 * pulse})`);
+      rg.addColorStop(1, "rgba(4, 7, 13, 0)");
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(182, 228, 255, 0.88)";
+      ctx.font = '600 66px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(`${hh}:${mm}`, W / 2, 195);
+      ctx.fillStyle = "rgba(128, 178, 224, 0.68)";
+      ctx.font = '500 17px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText("ALWAYS-ON · IFA LAB", W / 2, 232);
+
+      // Subtle breathing notification orb at bottom center.
+      ctx.beginPath();
+      ctx.arc(W / 2, 342, 26 + pulse * 5, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(92, 226, 255, ${0.35 + 0.35 * pulse})`;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(W / 2, 342, 7, 0, Math.PI * 2);
+      ctx.fillStyle = "#7ceeff";
+      ctx.fill();
+    } else if (this.phoneMode === "monitor") {
+      // Live security & network telemetry app screen.
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, "#071525");
+      bg.addColorStop(0.55, "#0a1e33");
+      bg.addColorStop(1, "#071220");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle glowing aurora accent behind header.
+      const ag = ctx.createRadialGradient(
+        W * (0.5 + 0.18 * Math.sin(t * 0.9)),
+        120,
+        10,
+        W * 0.5,
+        140,
+        165,
+      );
+      ag.addColorStop(0, "rgba(42, 224, 198, 0.28)");
+      ag.addColorStop(1, "rgba(7, 21, 37, 0)");
+      ctx.fillStyle = ag;
+      ctx.fillRect(0, 0, W, H);
+
+      // Header title.
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#7cf6df";
+      ctx.font = '700 15px ui-monospace, SFMono-Regular, monospace';
+      ctx.fillText("LIVE NET MONITOR", 22, 92);
+      ctx.fillStyle = "#e8f8ff";
+      ctx.font = '700 28px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(`${rtt} ms`, 22, 128);
+      ctx.fillStyle = "#6ff5b7";
+      ctx.font = '600 14px ui-monospace, SFMono-Regular, monospace';
+      ctx.fillText(`CPU ${cpu}% · SECURE`, 22, 152);
+
+      // Animated real-time waveform card.
+      drawRoundRect(ctx, 18, 174, W - 36, 128, 16);
+      ctx.fillStyle = "rgba(12, 36, 56, 0.82)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(92, 234, 224, 0.4)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.beginPath();
+      const gx0 = 28;
+      const gw = W - 56;
+      const gy0 = 286;
+      const gh = 92;
+      this.phoneSamples.forEach((v, idx) => {
+        const px = gx0 + (idx / (this.phoneSamples.length - 1)) * gw;
+        const py = gy0 - v * gh;
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.strokeStyle = "#5cf5e0";
+      ctx.lineWidth = 3.2;
+      ctx.stroke();
+
+      // Pulsing radar shield at lower half.
+      const cx = W / 2;
+      const cy = 382;
+      const wave = (t * 0.65) % 1;
+      for (const r of [24, 44, 62]) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(86, 224, 240, 0.22)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(cx, cy, 16 + wave * 50, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(104, 248, 214, ${(1 - wave) * 0.85})`;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+      ctx.fillStyle = "#5ff8cc";
+      ctx.fill();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#b9eef4";
+      ctx.font = '600 13px ui-monospace, SFMono-Regular, monospace';
+      ctx.fillText("TLS 1.3 · PACKET OK", W / 2, 468);
+    } else {
+      // Lock screen with animated aurora wallpaper, live clock, and sliding notification card.
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, "#0b1938");
+      bg.addColorStop(0.45, "#153263");
+      bg.addColorStop(0.8, "#0f2247");
+      bg.addColorStop(1, "#091229");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Drifting luminous aurora orbs.
+      const ax1 = W * (0.28 + 0.24 * Math.sin(t * 0.55));
+      const ay1 = H * (0.3 + 0.1 * Math.cos(t * 0.42));
+      const g1 = ctx.createRadialGradient(ax1, ay1, 8, ax1, ay1, 145);
+      g1.addColorStop(0, "rgba(72, 218, 255, 0.72)");
+      g1.addColorStop(0.55, "rgba(54, 130, 255, 0.28)");
+      g1.addColorStop(1, "rgba(11, 25, 56, 0)");
+      ctx.fillStyle = g1;
+      ctx.fillRect(0, 0, W, H);
+
+      const ax2 = W * (0.72 + 0.2 * Math.cos(t * 0.48));
+      const ay2 = H * (0.64 + 0.12 * Math.sin(t * 0.62));
+      const g2 = ctx.createRadialGradient(ax2, ay2, 10, ax2, ay2, 150);
+      g2.addColorStop(0, "rgba(146, 98, 255, 0.65)");
+      g2.addColorStop(0.55, "rgba(42, 198, 224, 0.24)");
+      g2.addColorStop(1, "rgba(9, 18, 41, 0)");
+      ctx.fillStyle = g2;
+      ctx.fillRect(0, 0, W, H);
+
+      // Animated horizon ribbons.
+      ctx.beginPath();
+      ctx.moveTo(0, H * 0.72);
+      for (let x = 0; x <= W; x += 16) {
+        const y = H * 0.68 + Math.sin(x * 0.025 + t * 1.2) * 20 + Math.cos(x * 0.015 - t * 0.8) * 12;
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(W, H);
+      ctx.lineTo(0, H);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(16, 46, 96, 0.45)";
+      ctx.fill();
+
+      // Big crisp lock-screen clock.
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(218, 240, 255, 0.82)";
+      ctx.font = '600 16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      const dayLabel = d.toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short" });
+      ctx.fillText(dayLabel.toUpperCase(), W / 2, 106);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = '700 72px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      const colonAlpha = 0.65 + 0.35 * Math.sin(t * 3.14);
+      ctx.fillText(hh, W / 2 - 44, 178);
+      ctx.fillText(mm, W / 2 + 44, 178);
+      ctx.fillStyle = `rgba(170, 232, 255, ${colonAlpha})`;
+      ctx.fillText(":", W / 2, 174);
+
+      // Live Activity telemetry pill.
+      drawRoundRect(ctx, 24, 206, W - 48, 46, 14);
+      ctx.fillStyle = "rgba(10, 24, 48, 0.68)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(128, 224, 255, 0.38)";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(44, 229, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#52f7b4";
+      ctx.fill();
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#e8f8ff";
+      ctx.font = '600 15px ui-monospace, SFMono-Regular, monospace';
+      ctx.fillText(`NET ${rtt}ms · CPU ${cpu}%`, 58, 234);
+
+      // Animated sliding notification toast card.
+      const age = Math.max(0, t - this.phoneNotice.at);
+      const slideIn = Math.min(1, age / 0.45);
+      const ease = 1 - (1 - slideIn) ** 3;
+      const ny = 274 + (1 - ease) * 28;
+      ctx.save();
+      ctx.globalAlpha = 0.25 + 0.75 * ease;
+      drawRoundRect(ctx, 20, ny, W - 40, 82, 18);
+      ctx.fillStyle = "rgba(12, 28, 56, 0.78)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(155, 220, 255, 0.35)";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // App accent badge.
+      drawRoundRect(ctx, 32, ny + 18, 34, 34, 10);
+      ctx.fillStyle = this.phoneNotice.accent;
+      ctx.fill();
+      ctx.fillStyle = "#081427";
+      ctx.font = '800 16px ui-monospace, SFMono-Regular, monospace';
+      ctx.textAlign = "center";
+      ctx.fillText("IF", 49, ny + 41);
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = '700 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(this.phoneNotice.title, 76, ny + 33);
+      ctx.fillStyle = "#b8dcf7";
+      ctx.font = '500 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(this.phoneNotice.body, 76, ny + 55);
+      ctx.restore();
+
+      // Subtle bottom quick-action icons.
+      for (const bx of [54, W - 54]) {
+        ctx.beginPath();
+        ctx.arc(bx, 434, 18, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(10, 22, 44, 0.56)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(170, 215, 255, 0.32)";
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#d9f0ff";
+      ctx.beginPath();
+      ctx.arc(54, 434, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(W - 54, 434, 5.5, 0, Math.PI * 2);
+      ctx.strokeStyle = "#d9f0ff";
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    }
+
+    // Top Dynamic Island cutout & status bar (drawn on all modes for realism).
+    drawRoundRect(ctx, W / 2 - 42, 16, 84, 24, 12);
+    ctx.fillStyle = "#030508";
+    ctx.fill();
+    // Tiny front camera lens glint + glowing status indicator inside Dynamic Island.
+    ctx.beginPath();
+    ctx.arc(W / 2 + 24, 28, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#162b4d";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(W / 2 + 25.3, 26.8, 1.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#6db6ff";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(W / 2 - 22, 28, 3, 0, Math.PI * 2);
+    ctx.fillStyle = this.phoneMode === "aod" ? "#2d7ab8" : "#4cf59b";
+    ctx.fill();
+
+    // Signal bars & battery indicator at top right.
+    if (this.phoneMode !== "aod") {
+      ctx.fillStyle = "rgba(235, 246, 255, 0.9)";
+      for (let i = 0; i < 4; i++) {
+        ctx.fillRect(184 + i * 5, 31 - i * 2.5, 3, 4 + i * 2.5);
+      }
+      drawRoundRect(ctx, 210, 22, 24, 12, 3);
+      ctx.strokeStyle = "rgba(235, 246, 255, 0.85)";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.fillStyle = "#6cf5ad";
+      ctx.fillRect(212.5, 24.5, 17, 7);
+    }
+
+    // Bottom home swipe bar.
+    drawRoundRect(ctx, W / 2 - 46, H - 18, 92, 5, 2.5);
+    ctx.fillStyle = this.phoneMode === "aod" ? "rgba(180, 215, 255, 0.25)" : "rgba(255, 255, 255, 0.78)";
+    ctx.fill();
+    ctx.restore();
+
+    this.phoneTex.needsUpdate = true;
   }
 
   private writePulses() {

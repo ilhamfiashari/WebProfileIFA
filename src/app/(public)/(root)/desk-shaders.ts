@@ -228,7 +228,11 @@ void main() {
 export const mouseFragment = /* glsl */ `
 ${lighting}
 uniform vec3 uMouseLed;
+uniform vec3 uMouseLogoLedA;
+uniform vec3 uMouseLogoLedB;
 uniform vec3 uMouseColor;
+uniform sampler2D uMouseLogo;
+uniform float uMouseLogoOn;
 uniform float uGlow;
 varying vec3 vWorld;
 varying vec3 vNormal;
@@ -251,10 +255,15 @@ void main() {
   col += (uSky + uGround) * pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.5;
   vec3 rubber = shade(vWorld, N, V, vec3(0.025), 0.3, 0.3, 40.0, 1.0);
   col = mix(col, rubber + uMouseLed * uLedGain * 0.9 * uGlow, wheel * step(0.02, vLocal.y));
-  // A small lit badge on the palm shell.
-  vec2 badge = vec2(vLocal.x / 0.0058, (vLocal.z - 0.03) / 0.0034);
-  float logo = (1.0 - smoothstep(0.75, 1.0, length(badge))) * step(0.02, vLocal.y);
-  col = mix(col, col * 0.4 + uMouseLed * uLedGain * 1.1 * uGlow, logo * 0.85);
+  // Illuminated RGB IFA logo centered on the mouse palm shell.
+  vec2 logoUv = vec2(vLocal.x / 0.030 + 0.5, (vLocal.z - 0.020) / 0.018 + 0.5);
+  float inLogo = step(0.0, logoUv.x) * step(logoUv.x, 1.0) * step(0.0, logoUv.y) * step(logoUv.y, 1.0);
+  vec2 logoMask = texture2D(uMouseLogo, clamp(logoUv, 0.0, 1.0)).rg * inLogo * smoothstep(0.018, 0.025, vLocal.y);
+  float logoLit = uGlow * uMouseLogoOn;
+  vec3 logoRgb = mix(uMouseLogoLedA, uMouseLogoLedB, clamp(logoUv.x, 0.0, 1.0));
+  col = mix(col, col * 0.45, logoMask.r * (1.0 - logoLit));
+  col += logoRgb * uLedGain * logoMask.g * 0.65 * logoLit;
+  col = mix(col, col * 0.14 + logoRgb * uLedGain * (2.35 + 0.35 * logoMask.r), logoMask.r * logoLit);
   // A thin light strip around the base.
   col += uMouseLed * uLedGain * uGlow * (1.0 - smoothstep(0.0004, 0.0016, vLocal.y)) * 0.8;
   gl_FragColor = vec4(toneMap(col), 1.0);
@@ -509,5 +518,54 @@ void main() {
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mv;
   gl_PointSize = (aLed < 3.5 ? 0.011 : 0.006) * uFocalPx / -mv.z;
+}
+`;
+
+export const phoneScreenVertex = /* glsl */ `
+varying vec3 vWorld;
+varying vec3 vNormal;
+varying vec2 vUv;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vWorld = w.xyz;
+  vNormal = normalize(mat3(modelMatrix) * normal);
+  vUv = uv;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}
+`;
+
+/** Realistic smartphone OLED glass surface: rounded corners, live emissive UI + room specular reflections. */
+export const phoneScreenFragment = /* glsl */ `
+${lighting}
+uniform sampler2D uPhoneTex;
+uniform float uPhoneWake;
+uniform float uPhoneTime;
+uniform float uNetGain;
+varying vec3 vWorld;
+varying vec3 vNormal;
+varying vec2 vUv;
+float sdRoundRect(vec2 p, vec2 b, float r) {
+  vec2 q = abs(p) - b + r;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+void main() {
+  vec2 centered = (vUv - 0.5) * vec2(1.0, 2.0);
+  float dist = sdRoundRect(centered, vec2(0.49, 0.985), 0.13);
+  if (dist > 0.0) discard;
+  float edgeMask = 1.0 - smoothstep(-0.025, 0.0, dist);
+  vec3 N = normalize(vNormal);
+  vec3 V = normalize(cameraPosition - vWorld);
+  // Dark OLED glass base with realistic specular highlights from lamp, window and shelf neon.
+  vec3 glass = shade(vWorld, N, V, vec3(0.006, 0.008, 0.011), 0.06, 0.72, 130.0, 1.0) * uNetGain;
+  float fresnel = pow(1.0 - max(dot(N, V), 0.0), 4.5);
+  glass += (uSky + uWinColor * 0.35 + uFillColor * 0.4) * fresnel * 0.38;
+  // Subtle diagonal glass sheen sweep when awake.
+  float sheen = exp(-pow((vUv.x * 0.75 + vUv.y * 0.42 - mod(uPhoneTime * 0.2, 2.8) + 0.5) * 7.5, 2.0));
+  glass += vec3(0.55, 0.78, 1.0) * sheen * 0.06 * uPhoneWake;
+  vec3 tex = texture2D(uPhoneTex, vUv).rgb;
+  // Convert sRGB canvas texture to linear before tone mapping so OLED contrast stays razor-sharp.
+  vec3 emitted = pow(max(tex, vec3(0.0)), vec3(2.2)) * (0.02 + 1.48 * uPhoneWake) * edgeMask;
+  vec3 col = glass + emitted;
+  gl_FragColor = vec4(toneMap(col), 1.0);
 }
 `;

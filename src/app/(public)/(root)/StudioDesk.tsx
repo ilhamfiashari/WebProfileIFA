@@ -20,7 +20,7 @@ import type { FrameClock } from "./render-clock";
 import styles from "./StudioDesk.module.css";
 import { StudioPopover } from "./StudioPopover";
 import { getNetStats, requestStudioIotReading, subscribeNetStats } from "./studio-net";
-import { StudioHologram } from "./StudioHologram";
+import { type HomeSummary, StudioHologram } from "./StudioHologram";
 
 const PLATE_W = 1774;
 const PLATE_H = 887;
@@ -44,6 +44,7 @@ export function StudioDesk({
   net,
   mascots,
   locale,
+  homeSummary,
 }: {
   clock: FrameClock;
   plates: RefObject<HTMLElement | null>;
@@ -56,6 +57,7 @@ export function StudioDesk({
   net: StudioCopy["net"];
   mascots: StudioCopy["mascots"];
   locale: "id" | "en";
+  homeSummary?: HomeSummary;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const handle = useRef<HTMLDivElement>(null);
@@ -66,8 +68,10 @@ export function StudioDesk({
   const lamp = useRef<LampLight | null>(null);
   const [ready, setReady] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const mouseDownAt = useRef<{ x: number; y: number } | null>(null);
   const [shapes, setShapes] = useState<NetHitShapes | null>(null);
   const [open, setOpen] = useState<OpenNet | null>(null);
+  const [phoneOpen, setPhoneOpen] = useState(false);
   const [figure, setFigure] = useState<[number, number, number, number] | null>(null);
   const latest = useRef({ settings, plate, powerOn, amber, reducedMotion });
   useEffect(() => {
@@ -231,6 +235,7 @@ export function StudioDesk({
           if (event.pointerType !== "mouse" || event.button !== 0) return;
           const point = toPlate(event);
           if (!point || !desk.current?.beginDrag(point[0], point[1])) return;
+          mouseDownAt.current = { x: event.clientX, y: event.clientY };
           event.currentTarget.setPointerCapture(event.pointerId);
           event.preventDefault();
           setDragging(true);
@@ -240,11 +245,17 @@ export function StudioDesk({
           const point = toPlate(event);
           if (point) desk.current?.drag(point[0], point[1]);
         }}
-        onPointerUp={() => {
+        onPointerUp={(event) => {
+          const down = mouseDownAt.current;
+          mouseDownAt.current = null;
           desk.current?.endDrag();
           setDragging(false);
+          if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) < 4) {
+            desk.current?.toggleMouseLogo();
+          }
         }}
         onPointerCancel={() => {
+          mouseDownAt.current = null;
           desk.current?.endDrag();
           setDragging(false);
         }}
@@ -271,10 +282,34 @@ export function StudioDesk({
           }}
         />
       )}
-      {figure && ready && (
-        <StudioHologram x={pct(figure[2] + 35, PLATE_W)} y={pct(figure[1] + 28, PLATE_H)} locale={locale} />
+      {shapes && ready && (
+        <NetHitLayer
+          shapes={shapes}
+          copy={net}
+          locale={locale}
+          open={open}
+          phoneOpen={phoneOpen}
+          onOpen={(next) => {
+            setOpen(next);
+            if (next) setPhoneOpen(false);
+          }}
+          onPhoneClick={() => {
+            setOpen(null);
+            setPhoneOpen((prev) => !prev);
+            desk.current?.pulsePhone();
+          }}
+        />
       )}
-      {shapes && ready && <NetHitLayer shapes={shapes} copy={net} open={open} onOpen={setOpen} />}
+      {phoneOpen && shapes && ready && (
+        <StudioHologram
+          x={pct((shapes.phone[0] + shapes.phone[2]) / 2, PLATE_W)}
+          y={pct(shapes.phone[1] + 10, PLATE_H)}
+          locale={locale}
+          summary={homeSummary}
+          onClose={() => setPhoneOpen(false)}
+          onSwitchScreen={() => desk.current?.togglePhone()}
+        />
+      )}
       {open && <NetPopover open={open} copy={net} locale={locale} onClose={() => setOpen(null)} />}
     </>
   );
@@ -285,17 +320,23 @@ type OpenNet =
   | { kind: "iot"; x: number; y: number }
   | { kind: "cable"; id: CableId; x: number; y: number };
 
-/** Transparent, focusable targets over the 3D router, IoT board and cables. */
+/** Transparent, focusable targets over the 3D router, IoT board, smartphone and cables. */
 function NetHitLayer({
   shapes,
   copy,
+  locale,
   open,
+  phoneOpen,
   onOpen,
+  onPhoneClick,
 }: {
   shapes: NetHitShapes;
   copy: StudioCopy["net"];
+  locale: "id" | "en";
   open: OpenNet | null;
+  phoneOpen: boolean;
   onOpen: (value: OpenNet | null) => void;
+  onPhoneClick: () => void;
 }) {
   const box = (
     kind: "router" | "iot",
@@ -327,10 +368,29 @@ function NetHitLayer({
       }
     />
   );
+  const phoneLabel =
+    locale === "id"
+      ? "Ponsel meja — klik untuk melihat ringkasan beranda"
+      : "Desk phone — click to open homepage summary";
   return (
     <>
       {box("router", shapes.router, copy.routerOpen)}
       {box("iot", shapes.iot, copy.iotOpen)}
+      <button
+        type="button"
+        className={styles.netHit}
+        data-net-hit="phone"
+        aria-label={phoneLabel}
+        aria-expanded={phoneOpen}
+        title={phoneLabel}
+        style={{
+          left: pct(shapes.phone[0], PLATE_W),
+          top: pct(shapes.phone[1], PLATE_H),
+          width: pct(shapes.phone[2] - shapes.phone[0], PLATE_W),
+          height: pct(shapes.phone[3] - shapes.phone[1], PLATE_H),
+        }}
+        onClick={onPhoneClick}
+      />
       <svg
         className={styles.cableHits}
         viewBox={`0 0 ${PLATE_W} ${PLATE_H}`}

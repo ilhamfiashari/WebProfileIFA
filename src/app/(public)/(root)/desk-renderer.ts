@@ -197,6 +197,100 @@ function legendAtlas(anisotropy: number) {
   return { texture, cells };
 }
 
+/**
+ * Two-channel RGB logo mask for the mouse palm shell: R = crisp IFA silhouette,
+ * G = soft diffuser halo. Starts with a crisp vector IFA fallback on frame 0
+ * and upgrades automatically to `/images/logo.png` once loaded.
+ */
+function mouseLogoTexture(anisotropy: number, onReady: () => void) {
+  const W = 256;
+  const H = 128;
+  const out = document.createElement("canvas");
+  out.width = W;
+  out.height = H;
+  const outCtx = out.getContext("2d");
+
+  const sharp = document.createElement("canvas");
+  sharp.width = W;
+  sharp.height = H;
+  const sharpCtx = sharp.getContext("2d");
+
+  const small = document.createElement("canvas");
+  small.width = 48;
+  small.height = 24;
+  const smallCtx = small.getContext("2d");
+
+  const halo = document.createElement("canvas");
+  halo.width = W;
+  halo.height = H;
+  const haloCtx = halo.getContext("2d");
+
+  const texture = new CanvasTexture(out);
+  texture.flipY = false;
+  texture.anisotropy = anisotropy;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.magFilter = LinearFilter;
+
+  const bake = (drawSharp: (ctx: CanvasRenderingContext2D) => void) => {
+    if (!outCtx || !sharpCtx || !smallCtx || !haloCtx) return;
+    sharpCtx.clearRect(0, 0, W, H);
+    drawSharp(sharpCtx);
+
+    // Downsample and upsample twice for a browser-consistent soft halo.
+    smallCtx.clearRect(0, 0, small.width, small.height);
+    smallCtx.imageSmoothingEnabled = true;
+    smallCtx.drawImage(sharp, 0, 0, small.width, small.height);
+    haloCtx.clearRect(0, 0, W, H);
+    haloCtx.imageSmoothingEnabled = true;
+    haloCtx.drawImage(small, 0, 0, W, H);
+    smallCtx.clearRect(0, 0, small.width, small.height);
+    smallCtx.drawImage(halo, 0, 0, small.width, small.height);
+    haloCtx.clearRect(0, 0, W, H);
+    haloCtx.drawImage(small, 0, 0, W, H);
+
+    const sharpData = sharpCtx.getImageData(0, 0, W, H).data;
+    const haloData = haloCtx.getImageData(0, 0, W, H).data;
+    const merged = outCtx.createImageData(W, H);
+    for (let i = 0; i < merged.data.length; i += 4) {
+      merged.data[i] = sharpData[i + 3];
+      merged.data[i + 1] = Math.min(255, Math.round(haloData[i + 3] * 1.35));
+      merged.data[i + 2] = 0;
+      merged.data[i + 3] = 255;
+    }
+    outCtx.putImageData(merged, 0, 0);
+    texture.needsUpdate = true;
+  };
+
+  // Synchronous vector fallback for frame 0.
+  bake((ctx) => {
+    ctx.fillStyle = "#fff";
+    ctx.font = '900 76px "Helvetica Neue", Helvetica, Arial, sans-serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("IFA", W / 2, H / 2 + 2);
+  });
+
+  // Upgrade to the exact brand logo asset once loaded.
+  const img = new window.Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    bake((ctx) => {
+      const padX = 24;
+      const padY = 20;
+      const maxW = W - padX * 2;
+      const maxH = H - padY * 2;
+      const scale = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
+      const dw = img.naturalWidth * scale;
+      const dh = img.naturalHeight * scale;
+      ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    });
+    onReady();
+  };
+  img.src = "/images/logo.png";
+
+  return texture;
+}
+
 /** Separable box blur (in place via scratch), `passes` times, radius `r` cells. */
 function boxBlur(src: Float32Array, tmp: Float32Array, r: number, passes: number) {
   const norm = 1 / (2 * r + 1);
@@ -278,6 +372,7 @@ export class DeskController {
   };
   private plate: DeskPlate = "day";
   private rgb = { mode: "wave" as RgbMode, color: [0.48, 0.36, 1] as Rgb, brightness: 0.8 };
+  private mouseLogoOn = true;
   private lamp = { level: 1, tone: "warm" as LampTone };
   private crt = { on: true, amber: false };
   private motion = true;
@@ -335,8 +430,11 @@ export class DeskController {
     this.keyTex = data(this.keyData, KEY_COUNT, 2, NearestFilter);
     this.nearTex = data(this.nearData, GRID_W, GRID_H, LinearFilter);
     this.farTex = data(this.farData, GRID_W, GRID_H, LinearFilter);
-    const atlas = legendAtlas(Math.min(8, this.renderer.capabilities.getMaxAnisotropy()));
+    const maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    const atlas = legendAtlas(maxAniso);
     if (atlas.texture) this.textures.push(atlas.texture);
+    const mouseLogo = mouseLogoTexture(maxAniso, () => this.invalidate());
+    this.textures.push(mouseLogo);
 
     const [lx, ly, lz] = DESK_LANDMARKS.lampBulb;
     const lampTarget = new Vector3(0.3, 0, -1.62);
@@ -369,6 +467,10 @@ export class DeskController {
       uLegendLight: { value: new Vector3(0.8, 0.76, 0.68) },
       uCaseColor: { value: new Vector3(0.028, 0.029, 0.032) },
       uMouseLed: { value: new Vector3() },
+      uMouseLogoLedA: { value: new Vector3() },
+      uMouseLogoLedB: { value: new Vector3() },
+      uMouseLogo: { value: mouseLogo },
+      uMouseLogoOn: { value: 1 },
       uMouseColor: { value: new Vector3(0.035, 0.035, 0.038) },
       uKb: { value: new Vector4(KB_X, KB_Z, CASE.width / 2, CASE.depth / 2) },
       uMouse: { value: new Vector4() },
@@ -390,7 +492,11 @@ export class DeskController {
       },
     };
     // The network corner registers its LED and pulse uniforms before any material compiles.
-    this.net = new NetDevices(this.uniforms, () => this.invalidate());
+    this.net = new NetDevices(
+      this.uniforms,
+      () => this.invalidate(),
+      Math.min(16, this.renderer.capabilities.getMaxAnisotropy()),
+    );
     const material = (
       vertexShader: string,
       fragmentShader: string,
@@ -402,10 +508,10 @@ export class DeskController {
     desk.material.blending = NoBlending;
     desk.material.depthWrite = false;
     desk.rotation.x = -Math.PI / 2;
-    // From the router corner left of the CRT (x -0.72, back to the wall at z -2.41)
+    // From the router/book corner left of the CRT (x -0.82, back to the wall at z -2.41)
     // to the front right of the mousepad.
-    desk.scale.set(1.24, 1.05, 1);
-    desk.position.set(-0.1, 0.0002, -1.89);
+    desk.scale.set(1.36, 1.08, 1);
+    desk.position.set(-0.14, 0.0002, -1.88);
     desk.renderOrder = -1;
     this.scene.add(desk);
 
@@ -529,6 +635,23 @@ export class DeskController {
 
   professorPoke() {
     this.professor.poke();
+  }
+
+  /** Wake/pulse the desk smartphone screen when clicked. */
+  pulsePhone() {
+    this.net.pulsePhone();
+  }
+
+  /** Cycle the desk smartphone's OLED screen (lock screen -> live monitor -> AOD). */
+  togglePhone() {
+    this.net.togglePhone();
+  }
+
+  /** Toggle the glowing RGB IFA logo on the center of the desk mouse. */
+  toggleMouseLogo() {
+    this.mouseLogoOn = !this.mouseLogoOn;
+    this.uniforms.uMouseLogoOn.value = this.mouseLogoOn ? 1 : 0;
+    this.invalidate();
   }
 
   /** Plate-pixel box of the professor (x0, y0, x1, y1) for its click target. */
@@ -853,26 +976,52 @@ export class DeskController {
     this.farTex.needsUpdate = true;
   }
 
-  private mouseLed(t: number) {
+  private mouseLed(t: number, now: number) {
     const { mode, color, brightness } = this.rgb;
     let c: Rgb = [0, 0, 0];
-    if (mode === "static" || mode === "reactive")
-      c = mode === "reactive" ? (color.map((v) => v * 0.25) as Rgb) : color;
-    else if (mode === "breathing") {
+    let logoA: Rgb = [0, 0, 0];
+    let logoB: Rgb = [0, 0, 0];
+    if (mode === "static") {
+      c = color;
+      logoA = color;
+      logoB = color;
+    } else if (mode === "reactive") {
+      let recent = 0;
+      for (let i = 0; i < KEY_COUNT; i++) recent = Math.max(recent, Math.exp(-(now - this.pressAt[i]) / 420));
+      const base = 0.25 + 0.65 * recent;
+      const logoBoost = Math.min(1, 0.5 + 0.5 * recent);
+      c = color.map((v) => v * base) as Rgb;
+      logoA = color.map((v) => v * logoBoost) as Rgb;
+      logoB = logoA;
+    } else if (mode === "breathing") {
       const k = this.motion
-        ? 0.12 + 0.88 * (0.5 - 0.5 * Math.cos((t * Math.PI * 2) / 4.6)) ** 1.5
-        : 0.7;
+        ? 0.16 + 0.84 * (0.5 - 0.5 * Math.cos((t * Math.PI * 2) / 4.6)) ** 1.5
+        : 0.72;
       c = color.map((v) => v * k) as Rgb;
+      logoA = c;
+      logoB = c;
     } else if (mode === "wave") {
       const x = this.mouseState.x - KB_X;
-      c = hsv(((((x / 0.34) * 0.85 - (this.motion ? t * 0.18 : 0)) % 1) + 1) % 1, 1, 1).map(
-        srgbToLinear,
-      ) as Rgb;
+      const baseHue = ((((x / 0.34) * 0.85 - (this.motion ? t * 0.18 : 0)) % 1) + 1) % 1;
+      c = hsv(baseHue, 1, 1).map(srgbToLinear) as Rgb;
+      logoA = hsv((baseHue + 0.92) % 1, 1, 1).map(srgbToLinear) as Rgb;
+      logoB = hsv((baseHue + 0.18) % 1, 1, 1).map(srgbToLinear) as Rgb;
     }
+    const level = Math.max(brightness, mode === "off" ? 0 : 0.2);
     (this.uniforms.uMouseLed.value as Vector3).set(
       c[0] * brightness,
       c[1] * brightness,
       c[2] * brightness,
+    );
+    (this.uniforms.uMouseLogoLedA.value as Vector3).set(
+      logoA[0] * level,
+      logoA[1] * level,
+      logoA[2] * level,
+    );
+    (this.uniforms.uMouseLogoLedB.value as Vector3).set(
+      logoB[0] * level,
+      logoB[1] * level,
+      logoB[2] * level,
     );
   }
 
@@ -923,7 +1072,7 @@ export class DeskController {
       this.computeLeds(t, now);
       this.writeLeds(now);
       this.writeGrid();
-      this.mouseLed(t);
+      this.mouseLed(t, now);
       this.ledsDirty = false;
     }
     this.uniforms.uGlow.value = this.rgb.mode === "off" ? 0 : 1;

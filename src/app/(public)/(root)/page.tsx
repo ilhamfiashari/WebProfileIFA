@@ -16,6 +16,7 @@ import {
   getPageThemes,
   getScheduleEvents,
   getSkills,
+  getWorkProjects,
 } from "@/utils/api";
 import BlogCard from "../_components/blogs/blog-card";
 import MonthlyCalendar from "../_components/calendar/monthly-calendar";
@@ -28,7 +29,7 @@ import { Button } from "../_components/ui/button";
 import { pagesConfig } from "../_config/pages";
 import { isMenuVisible } from "../_config/routes";
 import { siteConfig } from "../_config/site";
-import { getFeaturedBlogs } from "../_lib/blogs";
+import { getAllBlogsMeta } from "../_lib/blogs";
 import { getStaticPageMetadata } from "../_lib/static-page-metadata";
 import { CyberLandingHero } from "./CyberLandingHero";
 
@@ -89,11 +90,12 @@ export default async function IndexPage() {
   const { t, locale } = await getT();
   const calendarMonth = currentJakartaMonth();
   const [
-    featuredBlogs,
+    allBlogs,
     education,
     skills,
     courses,
     certifications,
+    projects,
     calendar,
     scheduleResult,
     adminUser,
@@ -102,11 +104,12 @@ export default async function IndexPage() {
     visibility,
     pageThemes,
   ] = await Promise.all([
-    getFeaturedBlogs(),
+    getAllBlogsMeta(),
     getEducation(),
     getSkills(),
     getCourses(),
     getCertifications(),
+    getWorkProjects(),
     getPublicCalendarEvents(calendarMonth.year, calendarMonth.month),
     getScheduleEvents(calendarMonth.year, calendarMonth.month),
     getAdminUser(),
@@ -115,6 +118,7 @@ export default async function IndexPage() {
     getMenuVisibility(),
     getPageThemes(),
   ]);
+  const featuredBlogs = allBlogs.slice(0, 3);
   const thesisStudents = adminUser && adminToken ? await listAllThesisStudents(adminToken) : [];
   const isThesisStudent =
     !adminUser && currentUser?.email
@@ -156,6 +160,17 @@ export default async function IndexPage() {
       <CyberLandingHero
         locale={locale}
         themes={pageThemes.home as { enabled: ("classic" | "window")[]; default: "classic" | "window" }}
+        homeSummary={{
+          articles: allBlogs.length,
+          courses: courses.length,
+          projects: projects.length,
+          certifications: certifications.length,
+          skills: skills.length,
+          events: calendarEvents.length,
+          latestArticle: allBlogs[0]
+            ? { title: allBlogs[0].title, slug: allBlogs[0].slug }
+            : null,
+        }}
         visible={{
           about: isMenuVisible(visibility, "about"),
           education: isMenuVisible(visibility, "education"),
