@@ -136,6 +136,26 @@
   font-size: 12px;
   line-height: 1.55;
 }
+.toggleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 7px;
+  background: hsl(var(--muted) / 45%);
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.toggleRow input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: hsl(var(--primary));
+  cursor: pointer;
+}
 .group:first-child {
   margin-top: 0;
   padding-top: 0;

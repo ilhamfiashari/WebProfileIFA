@@ -1,10 +1,13 @@
 "use client";
 
-import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSnow, CloudSun, Droplets, LocateFixed, Moon, RefreshCw, Sun, Wind, X } from "lucide-react";
-import { type CSSProperties, useRef } from "react";
+import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSnow, CloudSun, Droplets, LocateFixed, Moon, RefreshCw, Sun, Volume2, VolumeX, Wind, X } from "lucide-react";
+import { type CSSProperties, useRef, useSyncExternalStore } from "react";
 import { useLocalWeather } from "@/lib/use-local-weather";
 import { weatherLabel, type RainIntensity, type WeatherScene as Scene } from "@/lib/local-weather";
 import { WeatherPrecipitation } from "@/components/weather/WeatherPrecipitation";
+import type { SolarMode } from "@/lib/solar-phase";
+import { phaseLabels, type WeatherMode } from "./studio-atmosphere";
+import { studioAudio } from "./studio-audio";
 import styles from "./WeatherWindow.module.css";
 
 export { useLocalWeather as useWindowWeather } from "@/lib/use-local-weather";
@@ -83,12 +86,37 @@ function GlassCard({ data, locale }: { data: WindowWeather; locale: "id" | "en" 
   );
 }
 
-export function WeatherWindow({ locale, data, variant = "window" }: { locale: "id" | "en"; data: WindowWeather; variant?: "window" | "card" }) {
+const WINDOW_WEATHER_CHOICES = ["auto", "clear", "overcast", "drizzle", "rain", "storm", "fog"] as const;
+
+export function WeatherWindow({
+  locale,
+  data,
+  variant = "window",
+  atmosphere,
+}: {
+  locale: "id" | "en";
+  data: WindowWeather;
+  variant?: "window" | "card";
+  atmosphere?: {
+    mode: SolarMode;
+    setMode: (mode: SolarMode) => void;
+    weatherMode: WeatherMode;
+    setWeatherMode: (mode: WeatherMode) => void;
+  };
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const english = locale === "en";
+  const weatherSound = useSyncExternalStore(
+    studioAudio.subscribe,
+    studioAudio.getWeatherEnabled,
+    () => false,
+  );
   const label = weatherLabel(data.scene, locale, data.intensity);
   const location = data.location.source === "device" ? displayLocation(data, locale) : `ITERA, ${displayLocation(data, locale)}`;
-  const open = () => dialog.current?.showModal();
+  const open = () => {
+    studioAudio.unlock();
+    dialog.current?.showModal();
+  };
   return (
     <>
       <button type="button" className={variant === "card" ? styles.glassCard : styles.window} data-room-night={data.isNight} onClick={open} aria-haspopup="dialog" aria-controls={WEATHER_DIALOG_ID} aria-label={`${english ? "Weather window" : "Jendela cuaca"}: ${location}, ${data.weather ? `${Math.round(data.weather.temperature)}°C, ` : ""}${label}. ${english ? "Open details" : "Buka detail"}`} title={english ? "View local weather" : "Lihat cuaca setempat"}>
@@ -113,6 +141,73 @@ export function WeatherWindow({ locale, data, variant = "window" }: { locale: "i
           </dl>}
           <p className={styles.status} role="status">{data.stale ? english ? "The last reading has expired. Refresh to get current weather." : "Data terakhir sudah kedaluwarsa. Perbarui untuk melihat cuaca terkini." : data.failed ? english ? "Weather could not be refreshed. Please try again." : "Cuaca belum bisa diperbarui. Silakan coba lagi." : data.locating ? english ? "Finding your location. Showing ITERA weather for now." : "Mencari lokasi Anda. Sementara menampilkan cuaca ITERA." : data.location.source === "campus" ? english ? "Using ITERA as the reference. Allow location access for weather near you." : "Menggunakan acuan ITERA. Izinkan lokasi untuk cuaca di sekitar Anda." : english ? "Weather for your approximate device location." : "Cuaca berdasarkan perkiraan lokasi perangkat Anda."}</p>
           {data.scene === "dew" && <p className={styles.status}>{english ? "High humidity and a temperature close to the dew point indicate possible condensation." : "Kelembapan tinggi dan suhu mendekati titik embun mengindikasikan potensi embun."}</p>}
+          <div className={styles.soundPanel}>
+            <div className={styles.soundRow}>
+              <button
+                type="button"
+                className={styles.soundToggle}
+                aria-pressed={weatherSound}
+                onClick={() => studioAudio.toggleWeather()}
+              >
+                {weatherSound ? <Volume2 size={15} aria-hidden="true" /> : <VolumeX size={15} aria-hidden="true" />}
+                <span>
+                  {english
+                    ? weatherSound ? "Weather sound: On" : "Weather sound: Muted"
+                    : weatherSound ? "Suara cuaca: Nyala" : "Suara cuaca: Mati"}
+                </span>
+              </button>
+              {data.scene === "storm" && weatherSound && (
+                <button
+                  type="button"
+                  className={styles.thunderBtn}
+                  onClick={() => {
+                    studioAudio.unlock();
+                    studioAudio.playThunder(1.1);
+                  }}
+                >
+                  <CloudLightning size={15} aria-hidden="true" />
+                  <span>{english ? "Thunder" : "Petir"}</span>
+                </button>
+              )}
+            </div>
+            {atmosphere && (
+              <div className={styles.climateRow}>
+                <label>
+                  <span>{english ? "Climate / weather" : "Suasana iklim"}</span>
+                  <select
+                    value={atmosphere.weatherMode}
+                    onChange={(event) => {
+                      studioAudio.unlock();
+                      atmosphere.setWeatherMode(event.target.value as WeatherMode);
+                    }}
+                  >
+                    {WINDOW_WEATHER_CHOICES.map((value) => (
+                      <option key={value} value={value}>
+                        {value === "auto"
+                          ? english ? "Actual weather" : "Cuaca aktual"
+                          : value === "overcast"
+                            ? english ? "Cloudy" : "Berawan"
+                            : weatherLabel(value, locale)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <span>{english ? "Time of day" : "Waktu"}</span>
+                  <select
+                    value={atmosphere.mode}
+                    onChange={(event) => atmosphere.setMode(event.target.value as SolarMode)}
+                  >
+                    {Object.entries(phaseLabels).map(([value, labels]) => (
+                      <option key={value} value={value}>
+                        {labels[english ? 1 : 0]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            )}
+          </div>
           <div className={styles.dialogActions}>
             <button type="button" onClick={data.locate} disabled={data.locating}><LocateFixed size={16} />{data.locating ? english ? "Locating…" : "Mencari lokasi…" : english ? "Use my location" : "Gunakan lokasi saya"}</button>
             <button type="button" onClick={data.refresh} disabled={data.loading}><RefreshCw size={16} className={data.loading ? styles.refreshing : undefined} />{english ? "Refresh" : "Perbarui"}</button>

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, typ
 import { FrameClock, type FrameInfo } from "../render-clock";
 import {
   advanceCameraRig, advancePilot, createCameraRig, createPilotState, dampFlight, flightScenery, flightExhaust,
-  leadFromPilot, flightManeuverPose, FLIGHT_CAMERA_FOLLOW, FLIGHT_DEFAULTS, MANEUVER_SECONDS, type FlightManeuver, type FlightView,
+  leadFromPilot, flightManeuverPose, FLIGHT_CAMERA_FOLLOW, FLIGHT_DEFAULTS, MANEUVER_SECONDS, type FlightManeuver, type FlightView, type LookDirection,
 } from "./cockpit-flight";
 import { celestialOverscanScale } from "./flight-cloud-motion";
 import { bindHudInstruments } from "./hud-instruments";
@@ -34,6 +34,7 @@ export function usePilotFlight(
    * formation aircraft) gets the transform. Ocean mode is 2D: the whole world.
    */
   environment: "city" | "ocean" = "ocean",
+  lookDir: LookDirection = "front",
 ) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
@@ -63,7 +64,8 @@ export function usePilotFlight(
   const limitsRef = useRef(altitudeLimits);
   // Camera rig shared by the world transform, the city, the ocean and the chase jet.
   const viewRef = useRef(view);
-  const [cameraRef] = useState(() => ({ current: createCameraRig(view) }));
+  const lookDirRef = useRef<LookDirection>(lookDir);
+  const [cameraRef] = useState(() => ({ current: createCameraRig(view, lookDir) }));
   // High/Medium present every vsync; Low renders every 2nd vsync (exact 30 fps at 60 Hz).
   const [clock] = useState(() => new FrameClock({ cadence: { high: 1, medium: 1, low: 2 } }));
 
@@ -93,6 +95,11 @@ export function usePilotFlight(
     viewRef.current = view;
     clock.invalidate();
   }, [view, clock]);
+
+  useEffect(() => {
+    lookDirRef.current = lookDir;
+    clock.invalidate();
+  }, [lookDir, clock]);
 
   useEffect(() => {
     environmentRef.current = environment;
@@ -130,7 +137,7 @@ export function usePilotFlight(
         flightRef.current.maneuverPose = pose;
       }
       // Paused or reduced-motion static frames land on the chosen view at once.
-      advanceCameraRig(cameraRef.current, flightRef.current, viewRef.current, dt, clock.isRunning);
+      advanceCameraRig(cameraRef.current, flightRef.current, viewRef.current, dt, clock.isRunning, lookDirRef.current);
     };
     const draw = ({ report }: FrameInfo) => {
       const pilot = flightRef.current;
@@ -152,7 +159,11 @@ export function usePilotFlight(
         const transform = `translateY(${(rig.pitch * 0.55).toFixed(3)}%) rotate(${(-rig.bank * FLIGHT_CAMERA_FOLLOW.roll).toFixed(3)}deg) scale(${(cover * scenery.lensScale).toFixed(4)})`;
         const city = environmentRef.current === "city";
         worldRef.current.style.transform = city ? "none" : transform;
-        if (overlayRef.current) overlayRef.current.style.transform = city ? transform : "none";
+        if (overlayRef.current) {
+          overlayRef.current.style.transform = city ? transform : "none";
+          const forwardness = Math.max(0, 1 - Math.abs(Math.atan2(Math.sin(rig.lookYaw), Math.cos(rig.lookYaw))) / 0.4);
+          overlayRef.current.style.opacity = forwardness.toFixed(3);
+        }
         // Overscan hides rotated frame corners; it is not an actual lens zoom.
         if (celestialRef.current) celestialRef.current.style.transform = `scale(${celestialOverscanScale(cover).toFixed(6)})`;
       }

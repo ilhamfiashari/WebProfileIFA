@@ -125,7 +125,7 @@
 .cockpit[data-view="fps"] .chaseFallback { visibility: hidden; }
 /* FPS <-> TPS (0.6 s, matching FLIGHT_VIEW_TRANSITION): leaving the cockpit, the frame fades out while the camera rises out of the canopy; returning, it fades in as the camera settles into the seat. */
 .deck { transition: opacity .25s ease-in .35s, visibility 0s linear 0s; }.hud { transition: top .6s cubic-bezier(.45, 0, .55, 1), height .6s cubic-bezier(.45, 0, .55, 1), left .6s cubic-bezier(.45, 0, .55, 1), width .6s cubic-bezier(.45, 0, .55, 1), opacity .35s ease-out, transform .35s ease-out; }.rainGlass { transition: opacity .6s ease; }
-.cockpit[data-view="tps"] .deck { opacity: 0; visibility: hidden; transition: opacity .2s ease-out, visibility 0s linear .2s; }.cockpit[data-view="tps"] .hud { left: 28%; width: 46%; top: 12%; height: 46%; }.cockpit[data-view="tps"] .rainGlass { opacity: .35; }
+.cockpit[data-view="tps"] .deck, .cockpit:not([data-look-dir="front"]) .deck { opacity: 0; visibility: hidden; transition: opacity .2s ease-out, visibility 0s linear .2s; }.cockpit[data-view="tps"] .hud { left: 28%; width: 46%; top: 12%; height: 46%; }.cockpit:not([data-look-dir="front"]) .hud { opacity: 0; }.cockpit[data-view="tps"] .rainGlass { opacity: .35; }
 .sceneLabels { position: absolute; z-index: 5; right: 10px; top: 10px; max-width: min(310px, calc(100% - 20px)); padding: 5px 8px; border-radius: 6px; background: #0d171de8; backdrop-filter: blur(8px); border: 1px solid #465757; color: #e2fff0; }
 .location { display: flex; align-items: center; gap: 7px; }.location > div { flex: 1; min-width: 0; }.location strong { display: block; font-size: 12px; font-weight: 600; }.location small { display: block; font-size: 11px; color: #e0f5ed; }.location button { display: grid; place-items: center; flex: 0 0 36px; min-height: 36px; border: 0; background: transparent; color: inherit; cursor: pointer; }.location button:disabled { opacity: .5; cursor: wait; }.liveDot { width: 5px; height: 5px; border-radius: 50%; background: #91f4b0; flex: none; }
 .flightControls { transition: opacity .3s ease-out, transform .3s ease-out; position: absolute; z-index: 5; right: 2.6%; bottom: 47px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(390px, 43%); padding: 4px 8px; background: #11191edb; border: 1px solid #53615f; border-radius: 3px; color: #c5dfd3; font: 8px/1.2 ui-monospace, monospace; }
@@ -241,13 +241,13 @@
 .cockpit[data-world="3d"]:is([data-weather="overcast"], [data-weather="drizzle"], [data-weather="rain"], [data-weather="storm"], [data-weather="fog"], [data-weather="snow"]) .moon { opacity: 0; }
 
 .footer { grid-column: 1 / -1; grid-row: 2; margin-top: clamp(12px, 1.3vw, 18px); padding-top: clamp(10px, 1.1vw, 14px); border-top: 1px solid hsl(var(--border)); color: hsl(var(--foreground)); }
-.sceneTools { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px clamp(8px, 1vw, 14px); }
-.footerLocation { display: flex; align-items: center; gap: 8px; margin: 0; min-width: 0; color: hsl(var(--muted-foreground)); font-size: 13px; line-height: 1.45; }
+.sceneTools { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 14px; }
+.footerLocation { display: flex; align-items: center; gap: 8px; margin: 0; min-width: 0; overflow: hidden; color: hsl(var(--muted-foreground)); font-size: 13px; line-height: 1.45; }
 .footerLocation svg { flex: none; }
 .footerLocation span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.skyStatus { display: flex; align-items: center; gap: 8px; min-height: 40px; box-sizing: border-box; padding: 8px 13px; border-radius: 8px; color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); font-size: 13px; font-weight: 600; }
+.skyStatus { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; box-sizing: border-box; padding: 7px 13px; border-radius: 8px; color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); font-size: 13px; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
 .skyStatus small { font-size: inherit; opacity: .8; }
-.toolActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.toolActions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .toolActions button, .toolActions select { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 8px 12px; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--card)); color: hsl(var(--foreground)); font: 600 13px/1.2 inherit; cursor: pointer; transition: background-color .15s ease, border-color .15s ease; }
 .toolActions button:hover, .toolActions select:hover { background: hsl(var(--muted)); }
 .toolActions button:focus-visible, .toolActions select:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
@@ -292,14 +292,15 @@
 
 @media (max-width: 1100px) {
   .footer { margin-top: 0; padding: 14px 18px; }
-  .sceneTools { grid-template-columns: minmax(0, 1fr) auto; }
-  .toolActions { grid-column: 1 / -1; }
+  .toolActions { justify-content: flex-start; }
   .footerHint { justify-content: flex-start; }
 }
 @media (max-width: 640px) {
   .settingsFields { grid-template-columns: 1fr; }
   .settingsToggles { grid-template-columns: 1fr; }
   .footer { padding: 12px 14px; }
+  .sceneTools { grid-template-columns: 1fr; }
+  .skyStatus { justify-self: start; white-space: normal; }
   .skyStatus, .toolActions button, .toolActions select { min-height: 36px; font-size: 12px; padding: 6px 10px; }
   .viewSwitchGroup button { min-height: 34px; padding: 6px 9px; font-size: 11px; }
   .footerLocation, .footerHint { font-size: 12px; }

@@ -246,26 +246,31 @@ void main() {
   float seam = (1.0 - smoothstep(0.00025, 0.0006, abs(vLocal.x))) * step(vLocal.z, -0.012) * step(0.012, vLocal.y);
   float across = (1.0 - smoothstep(0.0003, 0.0008, abs(vLocal.z + 0.012 - vLocal.x * vLocal.x * 4.0))) * step(0.02, vLocal.y);
   float groove = max(seam, across);
-  // Scroll wheel slot with its RGB ring.
-  vec2 w = vec2(vLocal.x / 0.0042, (vLocal.z + 0.031) / 0.0105);
-  float wheel = 1.0 - smoothstep(0.85, 1.0, length(w));
+  // Scroll wheel slot with a vivid glowing RGB rim.
+  vec2 w = vec2(vLocal.x / 0.0046, (vLocal.z + 0.031) / 0.0112);
+  float wDist = length(w);
+  float wheel = 1.0 - smoothstep(0.84, 1.0, wDist);
+  float wheelRing = smoothstep(0.72, 0.92, wDist) * (1.0 - smoothstep(0.95, 1.18, wDist)) * step(0.018, vLocal.y);
   albedo *= 1.0 - groove * 0.75;
   float ao = mix(0.5, 1.0, smoothstep(0.0, 0.5, 1.0 - vSkirt));
   vec3 col = shade(vWorld, N, V, albedo, 0.3, 0.45, 28.0, ao);
   col += (uSky + uGround) * pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.5;
-  vec3 rubber = shade(vWorld, N, V, vec3(0.025), 0.3, 0.3, 40.0, 1.0);
-  col = mix(col, rubber + uMouseLed * uLedGain * 0.9 * uGlow, wheel * step(0.02, vLocal.y));
-  // Illuminated RGB IFA logo centered on the mouse palm shell.
-  vec2 logoUv = vec2(vLocal.x / 0.030 + 0.5, (vLocal.z - 0.020) / 0.018 + 0.5);
+  vec3 rubber = shade(vWorld, N, V, vec3(0.02), 0.3, 0.3, 40.0, 1.0);
+  col = mix(col, rubber + uMouseLed * uLedGain * 1.35 * uGlow, wheel * step(0.018, vLocal.y));
+  col += mix(uMouseLogoLedA, uMouseLogoLedB, 0.5) * uLedGain * 1.45 * wheelRing * uGlow;
+  // Illuminated RGB IFA logo centered on the mouse palm shell (wide & legible from the studio angle).
+  vec2 logoUv = vec2(vLocal.x / 0.038 + 0.5, (vLocal.z - 0.013) / 0.025 + 0.5);
   float inLogo = step(0.0, logoUv.x) * step(logoUv.x, 1.0) * step(0.0, logoUv.y) * step(logoUv.y, 1.0);
-  vec2 logoMask = texture2D(uMouseLogo, clamp(logoUv, 0.0, 1.0)).rg * inLogo * smoothstep(0.018, 0.025, vLocal.y);
+  vec2 logoMask = texture2D(uMouseLogo, clamp(logoUv, 0.0, 1.0)).rg * inLogo * smoothstep(0.013, 0.021, vLocal.y);
   float logoLit = uGlow * uMouseLogoOn;
   vec3 logoRgb = mix(uMouseLogoLedA, uMouseLogoLedB, clamp(logoUv.x, 0.0, 1.0));
   col = mix(col, col * 0.45, logoMask.r * (1.0 - logoLit));
-  col += logoRgb * uLedGain * logoMask.g * 0.65 * logoLit;
-  col = mix(col, col * 0.14 + logoRgb * uLedGain * (2.35 + 0.35 * logoMask.r), logoMask.r * logoLit);
-  // A thin light strip around the base.
-  col += uMouseLed * uLedGain * uGlow * (1.0 - smoothstep(0.0004, 0.0016, vLocal.y)) * 0.8;
+  col += logoRgb * uLedGain * logoMask.g * 1.15 * logoLit;
+  col = mix(col, col * 0.06 + logoRgb * uLedGain * 1.85, logoMask.r * logoLit);
+  // Crisp RGB underglow light strip around the bottom skirt of the mouse (starts at y = 0.0012).
+  float baseStrip = (1.0 - smoothstep(0.0022, 0.0052, vLocal.y)) * smoothstep(0.0005, 0.0014, vLocal.y);
+  vec3 baseRgb = mix(uMouseLogoLedA, uMouseLogoLedB, clamp(vLocal.x / 0.061 + 0.5, 0.0, 1.0));
+  col = mix(col, baseRgb * uLedGain * 1.75, baseStrip * 0.92 * uGlow);
   gl_FragColor = vec4(toneMap(col), 1.0);
 }
 `;
@@ -322,10 +327,12 @@ void main() {
   vec2 uv = (p - uGrid.xy) / uGrid.zw;
   vec3 led = (texture2D(uLightFar, uv).rgb * 0.75 + texture2D(uLightNear, uv).rgb * 0.35) * uLedGain;
   led *= smoothstep(-0.001, 0.003, dk);
-  led += uMouseLed * uLedGain * 0.3 * exp(-max(dm, 0.0) / 0.009) * smoothstep(-0.001, 0.003, dm);
   // The wooden desk reflects more than the black mat.
   float onPad = 1.0 - smoothstep(-0.002, 0.002, sdBox(p - uPad.xy, uPad.zw, 0.012));
   led *= mix(2.2, 1.0, onPad) * uSpill * (1.0 - shadow * 0.7);
+  // Rich RGB underglow pool around the mouse base.
+  vec3 mousePool = uMouseLed * uLedGain * 0.85 * exp(-max(dm, 0.0) / 0.016) * smoothstep(-0.001, 0.003, dm);
+  led += mousePool * mix(1.4, 0.9, onPad) * max(uSpill, 0.72);
   // Router and IoT board: contact shadows, and a soft cast shadow toward the
   // front left (the lamp and the window light come from the right and behind).
   vec2 rp = local(p, uRouter);

@@ -19,6 +19,8 @@ import * as THREE from "three";
 export const BLOCKS = 22;
 export const BLOCK_DEPTH = 760;
 export const DISTRICT = BLOCKS * BLOCK_DEPTH;
+/** Distance kept behind z = 0 so rear/side racing-style camera views see deep city skyline too. */
+export const DISTRICT_BEHIND = BLOCK_DEPTH * 10;
 
 /** Texels per facade cell (one bay x one floor); a cell is never more than ~20 px on screen. */
 const TILE = 128;
@@ -68,7 +70,7 @@ uniform float cityTravel;
 #ifdef USE_INSTANCING
 attribute float cityBlock;
 float cityBlockZ() {
-  return -mod(cityBlock * ${BLOCK_DEPTH.toFixed(1)} - cityTravel + ${(BLOCK_DEPTH * 2).toFixed(1)}, ${DISTRICT.toFixed(1)}) + ${(BLOCK_DEPTH * 2).toFixed(1)};
+  return -mod(cityBlock * ${BLOCK_DEPTH.toFixed(1)} - cityTravel + ${DISTRICT_BEHIND.toFixed(1)}, ${DISTRICT.toFixed(1)}) + ${DISTRICT_BEHIND.toFixed(1)};
 }
 #else
 float cityBlockZ() { return 0.0; }

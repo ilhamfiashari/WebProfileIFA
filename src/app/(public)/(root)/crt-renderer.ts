@@ -193,7 +193,15 @@ class Compositor {
   draw(
     view: ReturnType<StudioTerminal["view"]>,
     meta: CrtMeta,
-    options: { mono: boolean; tone: CrtTone; cursor: boolean; dot: boolean; compact: boolean },
+    options: {
+      mono: boolean;
+      tone: CrtTone;
+      cursor: boolean;
+      dot: boolean;
+      compact: boolean;
+      time: number;
+      flash: number;
+    },
   ) {
     const { ctx, canvas } = this;
     const L = options.compact ? compact : regular;
@@ -269,6 +277,15 @@ class Compositor {
     ctx.roundRect(bx, by, bw, bh, 4);
     ctx.stroke();
 
+    // Subtle animated phosphor telemetry sweep along the top edge of the terminal box.
+    if (!options.compact) {
+      const sweepPos = ((options.time * 0.28) % 1) * (bw - 44);
+      ctx.fillStyle = paint(0.75);
+      ctx.fillRect(bx + 12 + sweepPos, by - 0.6, 20, 1.4);
+      ctx.fillStyle = paint(0.28);
+      ctx.fillRect(bx + 6 + sweepPos, by - 0.5, 32, 1.1);
+    }
+
     ctx.letterSpacing = "0px";
     ctx.textAlign = "left";
     ctx.font = `500 ${L.mono}px ${MONO}`;
@@ -297,7 +314,9 @@ class Compositor {
     rows.push(...liveRows.slice(-L.rows));
     const textX = bx + 11;
     rows.forEach((row, index) => {
-      ctx.fillStyle = paint(intensity[row.kind]);
+      const isNewest = index === rows.length - 1 && view.live === null;
+      const boost = isNewest ? options.flash * 0.14 : 0;
+      ctx.fillStyle = paint(Math.min(1, intensity[row.kind] + boost));
       ctx.font = `${row.kind === "cmd" || row.kind === "warn" ? 600 : 500} ${L.mono}px ${MONO}`;
       ctx.fillText(row.text, textX, snap(L.rowY + index * L.rowH));
     });
@@ -314,26 +333,173 @@ class Compositor {
       );
     }
 
-    // Status strip with the channel's indicators.
+    // Status strip with the channel's indicators + live phosphor mini-visualizer.
     if (L.statusSize) {
-      ctx.fillStyle = paint(0.2);
+      ctx.fillStyle = paint(0.22);
       ctx.fillRect(bx + 8, L.statusY - 17, bw - 16, 1);
       ctx.font = `600 ${L.statusSize}px ${MONO}`;
-      ctx.fillStyle = paint(0.64);
-      ctx.fillText(view.status, textX, snap(L.statusY));
+      ctx.fillStyle = paint(0.68);
+      const maxStatusW = bw - 116;
+      let statusText = view.status;
+      while (statusText.length > 8 && ctx.measureText(statusText).width > maxStatusW) {
+        statusText = `${statusText.slice(0, -2)}…`;
+      }
+      ctx.fillText(statusText, textX, snap(L.statusY));
+
+      // Live channel-specific telemetry scope on the right side of the status strip.
+      this.drawScope(meta.id, bx + bw - 96, L.statusY - 13, 86, 14, options.time, paint);
     }
 
-    // Footer: caption and signal bars.
+    // Footer: caption and live animated signal bars + TX/RX pulse.
     ctx.font = `700 ${L.footerSize}px ${this.sans}`;
     ctx.letterSpacing = `${L.footerSize * 0.11}px`;
     ctx.fillStyle = paint(0.86);
     ctx.fillText(meta.caption, 26, snap(L.footerY));
     ctx.letterSpacing = "0px";
+    const txGlow = 0.35 + 0.6 * (0.5 + 0.5 * Math.sin(options.time * 5.2));
+    ctx.fillStyle = paint(txGlow);
+    ctx.beginPath();
+    ctx.arc(361, L.footerY - L.footerSize * 0.34, 2.2, 0, Math.PI * 2);
+    ctx.fill();
     for (let i = 0; i < 4; i++) {
-      const h = L.footerSize * (0.35 + i * 0.22);
-      ctx.fillStyle = paint(i < 3 ? 0.9 : 0.45);
+      const wave = 0.82 + 0.22 * Math.sin(options.time * 3.4 + i * 1.15);
+      const h = L.footerSize * (0.34 + i * 0.21) * wave;
+      ctx.fillStyle = paint(i < 3 ? 0.92 : 0.48 + 0.36 * (0.5 + 0.5 * Math.sin(options.time * 2.7)));
       ctx.fillRect(370 + i * 7, L.footerY - h, 3.8, h);
     }
+  }
+
+  private drawScope(
+    id: StudioChannelId,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    t: number,
+    paint: (level: number) => string,
+  ) {
+    const { ctx } = this;
+    ctx.save();
+    ctx.strokeStyle = paint(0.24);
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(x, y, w, h);
+
+    if (id === "cyber") {
+      // Mini IDS radar + live anomaly waveform.
+      const cx = x + 9;
+      const cy = y + h / 2;
+      const r = 5.2;
+      ctx.strokeStyle = paint(0.55);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+      const ang = t * 2.8;
+      ctx.strokeStyle = paint(0.98);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r);
+      ctx.stroke();
+
+      ctx.strokeStyle = paint(0.88);
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      for (let i = 0; i <= 22; i++) {
+        const px = x + 19 + (i / 22) * (w - 22);
+        const spike = Math.sin(i * 0.9 - t * 6.5) * Math.cos(i * 0.35 + t * 2.1);
+        const py = y + h / 2 + spike * (h * 0.36);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    } else if (id === "crypto") {
+      // Live SHA-256 / AES cipher block diffusion matrix (3 × 12 cells).
+      const cols = 12;
+      const rows = 3;
+      const cw = (w - 6) / cols;
+      const ch = (h - 4) / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const hash = Math.sin((c + 1) * 12.9898 + (r + 1) * 78.233 + Math.floor(t * 7) * 0.73);
+          const bit = hash - Math.floor(hash);
+          const sweep = 0.5 + 0.5 * Math.sin(t * 4.2 - c * 0.45);
+          ctx.fillStyle = paint(bit > 0.45 ? 0.28 + sweep * 0.68 : 0.12);
+          ctx.fillRect(x + 3 + c * cw + 0.7, y + 2 + r * ch + 0.6, cw - 1.4, ch - 1.2);
+        }
+      }
+    } else if (id === "network") {
+      // Multi-band live packet throughput spectrum analyzer.
+      const bars = 12;
+      const bw = (w - 8) / bars;
+      for (let i = 0; i < bars; i++) {
+        const mag =
+          0.22 +
+          0.74 *
+            Math.abs(Math.sin(t * 4.4 + i * 0.72) * Math.cos(t * 1.9 - i * 0.41));
+        const bh = Math.max(2, mag * (h - 3));
+        ctx.fillStyle = paint(0.45 + mag * 0.52);
+        ctx.fillRect(x + 4 + i * bw, y + h - 1.5 - bh, bw - 1.8, bh);
+      }
+    } else if (id === "software") {
+      // SAST / CI pipeline scanning blocks.
+      const cells = 10;
+      const cw = (w - 8) / cells;
+      const head = (t * 4.6) % cells;
+      for (let i = 0; i < cells; i++) {
+        const dist = ((head - i) % cells + cells) % cells;
+        const level = dist < 1.3 ? 1 : dist < 4 ? 0.68 : 0.24;
+        ctx.fillStyle = paint(level);
+        ctx.fillRect(x + 4 + i * cw, y + 3, cw - 2, h - 6);
+      }
+    } else if (id === "research") {
+      // Convergence oscilloscope curve with moving cursor.
+      ctx.strokeStyle = paint(0.85);
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      for (let i = 0; i <= 24; i++) {
+        const u = i / 24;
+        const px = x + 3 + u * (w - 6);
+        const env = Math.exp(-u * 1.6);
+        const py = y + h - 2.5 - (1 - env * (0.55 + 0.45 * Math.cos(u * 10 - t * 3.8))) * (h - 5);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      const dotU = (t * 0.35) % 1;
+      ctx.fillStyle = paint(1);
+      ctx.fillRect(x + 2 + dotU * (w - 6), y + 2, 1.5, h - 4);
+    } else if (id === "insights") {
+      // Connected citation graph nodes with traveling pulse.
+      const pts: [number, number][] = [
+        [x + 8, y + h * 0.65],
+        [x + 26, y + h * 0.3],
+        [x + 44, y + h * 0.72],
+        [x + 62, y + h * 0.32],
+        [x + 78, y + h * 0.58],
+      ];
+      ctx.strokeStyle = paint(0.42);
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      pts.forEach(([px, py], idx) => (idx === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+      ctx.stroke();
+      const activeIdx = Math.floor(t * 2.5) % pts.length;
+      pts.forEach(([px, py], idx) => {
+        ctx.fillStyle = paint(idx === activeIdx ? 1 : 0.58);
+        ctx.beginPath();
+        ctx.arc(px, py, idx === activeIdx ? 2.4 : 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    } else {
+      // Interactive shell equalizer.
+      const bars = 10;
+      const bw = (w - 8) / bars;
+      for (let i = 0; i < bars; i++) {
+        const mag = 0.25 + 0.68 * (0.5 + 0.5 * Math.sin(t * 5.1 + i * 0.95));
+        const bh = Math.max(2, mag * (h - 3));
+        ctx.fillStyle = paint(0.45 + mag * 0.5);
+        ctx.fillRect(x + 4 + i * bw, y + h - 1.5 - bh, bw - 2, bh);
+      }
+    }
+    ctx.restore();
   }
 }
 
@@ -550,6 +716,8 @@ export class CrtController {
   private seenVersion = -1;
   private cursorOn = true;
   private dotOn = true;
+  private scopeTick = -1;
+  private flash = 0;
   private switchT = -1;
   private power: "on" | "off" | "turning-on" | "turning-off" = "on";
   private powerT = 0;
@@ -685,14 +853,21 @@ export class CrtController {
     if (powered && animating) terminal.tick(dt * 1000);
     if (terminal.version !== this.seenVersion) {
       this.seenVersion = terminal.version;
+      this.flash = 1;
       this.dirty = true;
       this.opts.onTerminalChange?.();
     }
+    if (animating && this.flash > 0) {
+      this.flash = Math.max(0, this.flash - dt * 2.8);
+    }
     const cursor = !this.motion || Math.floor(this.time * 1.9) % 2 === 0;
     const dot = !this.motion || Math.floor(this.time * 1.1) % 2 === 0;
-    if (cursor !== this.cursorOn || dot !== this.dotOn) {
+    const scopeHz = frame.tier === "low" ? 4 : 10;
+    const nextScopeTick = !this.motion || !powered ? -1 : Math.floor(this.time * scopeHz);
+    if (cursor !== this.cursorOn || dot !== this.dotOn || nextScopeTick !== this.scopeTick) {
       this.cursorOn = cursor;
       this.dotOn = dot;
+      this.scopeTick = nextScopeTick;
       this.dirty = true;
     }
 
@@ -777,6 +952,8 @@ export class CrtController {
         cursor: this.cursorOn,
         dot: this.dotOn,
         compact: this.compact,
+        time: this.time,
+        flash: this.flash,
       });
       if (gl) {
         const g = gl.gl;

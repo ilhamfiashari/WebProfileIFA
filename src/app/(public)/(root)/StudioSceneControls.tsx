@@ -1,10 +1,11 @@
 "use client";
 
-import { MapPin, MoonStar, PanelsTopLeft, Pause, Play, Settings2, Sun, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { MapPin, MoonStar, PanelsTopLeft, Pause, Play, Settings2, Sun, Volume2, VolumeX, X } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { SolarMode, SolarPhase } from "@/lib/solar-phase";
 import { weatherLabel, type WeatherScene } from "@/lib/local-weather";
 import { phaseLabels, previewWeather, type WeatherMode, type useStudioAtmosphere } from "./studio-atmosphere";
+import { studioAudio } from "./studio-audio";
 import styles from "./WindowStudio.module.css";
 import type { StudioCopy } from "@/i18n/dictionary/studio";
 import { type DeskSettings, resetDeskSettings, setDeskSettings } from "./desk-settings";
@@ -15,6 +16,10 @@ import deskStyles from "./StudioDeskControls.module.css";
 export function StudioToolbar({ locale, phase, scene, preview, paused, onPause, onTheme, onSettings, location }: { locale: "id" | "en"; phase: SolarPhase; scene: WeatherScene; preview: boolean; paused: boolean; onPause: () => void; onTheme?: () => void; onSettings: () => void; location?: string }) {
   const en = locale === "en";
   const panorama = location !== undefined;
+  const soundEnabled = useSyncExternalStore(studioAudio.subscribe, studioAudio.getEnabled, () => false);
+  useEffect(() => {
+    studioAudio.ensureGestureUnlock();
+  }, []);
   const skyLabel = `${phaseLabels[phase][en ? 1 : 0]} · ${weatherLabel(scene, locale)}`;
   const tooltip = preview ? en ? "Scenery preview" : "Pratinjau pemandangan" : en ? "Live local time and weather" : "Waktu dan cuaca setempat";
   return <div className={`${styles.sceneTools} ${panorama ? styles.panoramaTools : styles.inlineTools}`} data-ui data-studio-toolbar>
@@ -25,6 +30,7 @@ export function StudioToolbar({ locale, phase, scene, preview, paused, onPause, 
     </span>
     <div className={styles.toolActions}>
       {onTheme && <button type="button" onClick={onTheme}><PanelsTopLeft size={17} aria-hidden="true" />{en ? "Change theme" : "Ganti tema"}</button>}
+      <button type="button" onClick={() => studioAudio.toggle()} aria-label={soundEnabled ? (en ? "Mute studio flight sound" : "Bisukan suara drone & robot") : (en ? "Enable studio flight sound" : "Nyalakan suara drone & robot")} aria-pressed={soundEnabled} title={soundEnabled ? (en ? "Flight sound on" : "Suara drone & robot aktif") : (en ? "Flight sound muted" : "Suara drone & robot mati")}>{soundEnabled ? <Volume2 size={17} aria-hidden="true" /> : <VolumeX size={17} aria-hidden="true" />}</button>
       <button type="button" onClick={onPause} aria-label={paused ? en ? "Play animation" : "Putar animasi" : en ? "Pause animation" : "Jeda animasi"} aria-pressed={paused}>{paused ? <Play size={17} aria-hidden="true" /> : <Pause size={17} aria-hidden="true" />}</button>
       <button type="button" onClick={onSettings} aria-haspopup="dialog"><Settings2 size={17} aria-hidden="true" />{en ? "Studio settings" : "Atur studio"}</button>
     </div>
@@ -41,6 +47,62 @@ export function StudioAtmosphereFields({ locale, mode, weatherMode, onMode, onWe
     <label>{en ? "Time of day" : "Waktu pemandangan"}<select data-studio-time value={mode} onChange={event => onMode(event.target.value as SolarMode)}>{Object.entries(phaseLabels).map(([value, labels]) => <option key={value} value={value}>{labels[en ? 1 : 0]}</option>)}</select></label>
     <label>{en ? "Weather" : "Cuaca"}<select data-studio-weather value={weatherMode} onChange={event => onWeather(event.target.value as WeatherMode)}><option value="auto">{en ? "Actual weather" : "Cuaca aktual"}</option>{weatherOptions.map(value => <option key={value} value={value}>{weatherNames[value]?.[en ? 1 : 0] ?? weatherLabel(value, locale)}</option>)}</select></label>
   </>;
+}
+
+export function StudioSoundFields({ locale, includeRobot = true }: { locale: "id" | "en"; includeRobot?: boolean }) {
+  const en = locale === "en";
+  const master = useSyncExternalStore(studioAudio.subscribe, studioAudio.getEnabled, () => false);
+  const weather = useSyncExternalStore(studioAudio.subscribe, studioAudio.getWeatherEnabled, () => false);
+  const drone = useSyncExternalStore(studioAudio.subscribe, studioAudio.getDroneEnabled, () => false);
+  const robot = useSyncExternalStore(studioAudio.subscribe, studioAudio.getRobotEnabled, () => false);
+  const mascot = useSyncExternalStore(studioAudio.subscribe, studioAudio.getMascotEnabled, () => false);
+  return (
+    <fieldset className={deskStyles.group} data-studio-sound>
+      <legend>{en ? "Sound & ambience" : "Suara & suasana"}</legend>
+      <label className={deskStyles.toggleRow}>
+        <span>{en ? "Studio master sound" : "Suara utama studio"}</span>
+        <input
+          type="checkbox"
+          checked={master}
+          onChange={(event) => studioAudio.setEnabled(event.target.checked)}
+        />
+      </label>
+      <label className={deskStyles.toggleRow}>
+        <span>{en ? "Weather & thunderstorm" : "Suara hujan, badai & angin"}</span>
+        <input
+          type="checkbox"
+          checked={weather}
+          onChange={(event) => studioAudio.setWeatherEnabled(event.target.checked)}
+        />
+      </label>
+      <label className={deskStyles.toggleRow}>
+        <span>{en ? "Drone flight sound" : "Suara terbang drone"}</span>
+        <input
+          type="checkbox"
+          checked={drone}
+          onChange={(event) => studioAudio.setDroneEnabled(event.target.checked)}
+        />
+      </label>
+      {includeRobot && (
+        <label className={deskStyles.toggleRow}>
+          <span>{en ? "Flying robot & missile sound" : "Suara robot terbang & misil"}</span>
+          <input
+            type="checkbox"
+            checked={robot}
+            onChange={(event) => studioAudio.setRobotEnabled(event.target.checked)}
+          />
+        </label>
+      )}
+      <label className={deskStyles.toggleRow}>
+        <span>{en ? "Mascot human voice narration" : "Suara manusia narasi maskot"}</span>
+        <input
+          type="checkbox"
+          checked={mascot}
+          onChange={(event) => studioAudio.setMascotEnabled(event.target.checked)}
+        />
+      </label>
+    </fieldset>
+  );
 }
 
 export function ClassicStudioControls({ locale, atmosphere, paused, onPause, onTheme, desk, deskCopy, netCopy, mascotCopy, panelCopy, powerOn, onPower, tone, onTone, channels, active, onChannel }: {
@@ -70,6 +132,7 @@ export function ClassicStudioControls({ locale, atmosphere, paused, onPause, onT
         <fieldset className={deskStyles.group} data-studio-scene><legend>{panelCopy.scene}</legend>
           <StudioAtmosphereFields locale={locale} mode={atmosphere.mode} weatherMode={atmosphere.weatherMode} onMode={atmosphere.setMode} onWeather={atmosphere.setWeatherMode} weatherOptions={classicWeather} weatherNames={classicWeatherLabels} />
         </fieldset>
+        <StudioSoundFields locale={locale} includeRobot />
         <fieldset className={deskStyles.group} data-studio-computer><legend>{panelCopy.computer}</legend>
           <label>{en ? "Computer power" : "Daya komputer"}<select value={powerOn ? "on" : "off"} onChange={event => onPower(event.target.value === "on")}><option value="on">{en ? "On" : "Nyala"}</option><option value="off">{en ? "Off" : "Mati"}</option></select></label>
           <label>{en ? "Screen color" : "Warna layar"}<select value={tone} onChange={event => onTone(event.target.value as "green" | "amber")}><option value="green">{en ? "Green" : "Hijau"}</option><option value="amber">Amber</option></select></label>

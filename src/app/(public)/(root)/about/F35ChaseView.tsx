@@ -6,7 +6,7 @@ import type { WeatherScene } from "@/lib/local-weather";
 import {
   dampFlight, flightControlSurfaces, flightExhaust, stepSpring,
   FLIGHT_CAMERA_FOLLOW, FLIGHT_DEFAULTS, FLIGHT_LIMITS,
-  type CockpitPhase, type FlightCameraRig, type FlightSpring, type PilotState,
+  type CockpitPhase, type FlightCameraRig, type FlightSpring, type LookDirection, type PilotState,
 } from "./cockpit-flight";
 import styles from "./AboutCockpit.module.css";
 import { tierPixelRatio, type FrameClock, type FrameInfo } from "../render-clock";
@@ -53,6 +53,22 @@ const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 const smooth = (x: number) => x * x * (3 - 2 * x);
 const spring = (value = 0): FlightSpring => ({ value, rate: 0 });
 
+/**
+ * Racing-game style exterior framing per look direction.
+ * The camera azimuth itself comes straight from `rig.lookYaw` so the jet and
+ * the 3D world (city / ocean) always rotate in exact 1:1 lockstep:
+ * - front (0): behind tail looking forward (-Z), world rushes toward you
+ * - back (π): in front of nose looking backward (+Z), world recedes behind the jet
+ * - left (+π/2): starboard side looking left (-X), nose points right, world rushes right-to-left
+ * - right (-π/2): port side looking right (+X), nose points left, world rushes left-to-right
+ */
+const LOOK_FRAMING: Record<LookDirection, { distance: number; elevation: number; side: number }> = {
+  front: { distance: 18, elevation: 14 * DEG, side: 0.15 },
+  back: { distance: 16.5, elevation: 8 * DEG, side: 0 },
+  left: { distance: 20.5, elevation: 7 * DEG, side: 0 },
+  right: { distance: 20.5, elevation: 7 * DEG, side: 0 },
+};
+
 export default function F35ChaseView({
   throttle,
   flightRef,
@@ -76,8 +92,7 @@ export default function F35ChaseView({
   const boxRef = useRef<HTMLDivElement>(null);
   const onReadyRef = useRef(onReady);
   useEffect(() => { onReadyRef.current = onReady; }, [onReady]);
-  // Throttle, light and weather are read per frame, so none of them ever
-  // rebuilds the WebGL context.
+  // Throttle, light and weather are read per frame, so none of them ever rebuilds the WebGL context.
   const throttleRef = useRef(throttle);
   useEffect(() => {
     throttleRef.current = throttle;
@@ -86,6 +101,7 @@ export default function F35ChaseView({
   const chaseRef = useRef({
     heading: spring(FLIGHT_DEFAULTS.heading), swayX: spring(), swayY: spring(), surge: spring(),
     throttle: spring(0.3), turbulence: 0.08, speed: -1, air: 0, time: 0,
+    orbitDistance: CHASE.distance, orbitElevation: CHASE.elevation, orbitSide: CHASE.side,
     surfaces: flightControlSurfaces(0, 0),
   });
   useEffect(() => {
@@ -446,6 +462,7 @@ export default function F35ChaseView({
     const chaseQuaternion = new THREE.Quaternion();
     const eyeQuaternion = new THREE.Quaternion();
     const rollQuaternion = new THREE.Quaternion();
+    const lookQuaternion = new THREE.Quaternion();
     const lookMatrix = new THREE.Matrix4();
     const zAxis = new THREE.Vector3(0, 0, 1);
     const up = new THREE.Vector3(0, 1, 0);
@@ -537,24 +554,36 @@ export default function F35ChaseView({
       }
       plane.updateMatrixWorld();
 
-      // Camera. Chase: behind and above the aim point, rolled and pitched by the
-      // same share of the attitude as the world behind it, so jet and horizon
-      // agree. Cockpit: the pilot's eye. A view switch flies between the two,
-      // rising faster than it backs off. Once the jet is drawn (blend >= 0.12) the
-      // path stays at least 0.8 m from the airframe, far beyond the 0.1 m near plane.
+      // Camera. Chase: orbits in exact lockstep with rig.lookYaw (shared with
+      // the 3D city/ocean world) so front/back/left/right match racing-game views.
+      const targetPreset = LOOK_FRAMING[rig.lookDir];
+      const orbitStep = dt > 0 ? 1 - Math.exp(-dt * 7.2) : 1;
+      chase.orbitDistance += (targetPreset.distance - chase.orbitDistance) * orbitStep;
+      chase.orbitElevation += (targetPreset.elevation - chase.orbitElevation) * orbitStep;
+      chase.orbitSide += (targetPreset.side - chase.orbitSide) * orbitStep;
+
       const roll = FLIGHT_CAMERA_FOLLOW.roll * rig.bank * DEG;
       const pitch = FLIGHT_CAMERA_FOLLOW.pitch * rig.pitch * DEG;
+      const az = rig.lookYaw;
+      const sinAz = Math.sin(az);
+      const cosAz = Math.cos(az);
       aim.set(AIM.x + chase.swayX.value * 0.25 * blend, AIM.y + chase.swayY.value * 0.2 * blend, AIM.z);
-      const elevation = CHASE.elevation - pitch;
+      const elevation = chase.orbitElevation - pitch * cosAz - roll * sinAz;
+      const horiz = Math.cos(elevation) * chase.orbitDistance;
       chasePosition.set(
-        aim.x + CHASE.side,
-        aim.y + Math.sin(elevation) * CHASE.distance,
-        aim.z + Math.cos(elevation) * CHASE.distance,
+        aim.x + sinAz * horiz + cosAz * chase.orbitSide,
+        aim.y + Math.sin(elevation) * chase.orbitDistance,
+        aim.z + cosAz * horiz - sinAz * chase.orbitSide,
       );
       lookMatrix.lookAt(chasePosition, aim, up);
-      chaseQuaternion.setFromRotationMatrix(lookMatrix).multiply(rollQuaternion.setFromAxisAngle(zAxis, -roll));
+      chaseQuaternion
+        .setFromRotationMatrix(lookMatrix)
+        .multiply(rollQuaternion.setFromAxisAngle(zAxis, -roll * cosAz + pitch * sinAz));
       eye.copy(EYE).applyMatrix4(plane.matrixWorld);
-      eyeQuaternion.setFromEuler(euler.set(pitch, 0, -roll));
+      eyeQuaternion.setFromEuler(euler.set(pitch, 0, -roll, "YXZ"));
+      if (Math.abs(az) > 0.0005) {
+        eyeQuaternion.multiply(lookQuaternion.setFromAxisAngle(up, az));
+      }
       camera.position.set(
         eye.x + (chasePosition.x - eye.x) * blend,
         eye.y + (chasePosition.y - eye.y) * (1 - (1 - blend) * (1 - blend)),
@@ -562,7 +591,7 @@ export default function F35ChaseView({
       );
       camera.quaternion.slerpQuaternions(eyeQuaternion, chaseQuaternion, blend);
       // Speed widens the lens a little (the city's lens does the same).
-      const chaseTan = (CHASE.size / (CHASE.distance * anchor.height)) * (1 + 0.07 * power);
+      const chaseTan = (CHASE.size / (chase.orbitDistance * anchor.height)) * (1 + 0.07 * power);
       camera.fov = (2 * Math.atan(FPS_TAN + (chaseTan - FPS_TAN) * blend)) / DEG;
       camera.aspect = anchor.aspect;
       camera.updateProjectionMatrix();

@@ -177,6 +177,7 @@ export default function TropicalCoast(props: Props) {
       const qYaw = new THREE.Quaternion();
       const qRoll = new THREE.Quaternion();
       const qPitch = new THREE.Quaternion();
+      const qLook = new THREE.Quaternion();
       const maneuverEuler = new THREE.Euler(0, 0, 0, "YXZ");
       const hemi = new THREE.HemisphereLight(0x95cadc, 0x16212b, 1.6), sun = new THREE.DirectionalLight(0xffd6a6, 2.4);
       scene.add(hemi, sun, sun.target);
@@ -322,13 +323,14 @@ export default function TropicalCoast(props: Props) {
         const fpsPitch = rig.pitch * 0.58 * fpsWeight * deg;
         const power = (Math.max(FLIGHT_LIMITS.minSpeed, Math.min(FLIGHT_LIMITS.maxSpeed, pilot.speed)) - FLIGHT_LIMITS.minSpeed) / (FLIGHT_LIMITS.maxSpeed - FLIGHT_LIMITS.minSpeed);
         const zoom = BASE_ZOOM * (1.08 - power * 0.08);
-        const tpsRoll = -rig.bank * FLIGHT_CAMERA_FOLLOW.roll * deg;
+        const cosLook = Math.cos(rig.lookYaw);
+        const tpsRoll = -rig.bank * FLIGHT_CAMERA_FOLLOW.roll * deg * cosLook;
         const cos = Math.cos(tpsRoll), sin = Math.sin(tpsRoll);
         const px = vanish * width - originX * width, py = rig.horizon * height - originY * height;
         const levelCx = originX * width + zoom * px;
         const levelCy = originY * height + zoom * py;
         const tpsCx = originX * width + zoom * (px * cos - py * sin);
-        const tpsCy = originY * height + (rig.pitch * 0.55 * height) / 100 + zoom * (px * sin + py * cos);
+        const tpsCy = originY * height + (rig.pitch * 0.55 * cosLook * height) / 100 + zoom * (px * sin + py * cos);
         const cx = tpsCx + (levelCx - tpsCx) * fpsWeight;
         const cy = tpsCy + (levelCy - tpsCy) * fpsWeight;
         maneuverEuler.set(fpsPitch, -yaw, roll, "YXZ");
@@ -338,6 +340,10 @@ export default function TropicalCoast(props: Props) {
           qRoll.setFromAxisAngle(zAxis, -pose.roll * fpsWeight * deg);
           qPitch.setFromAxisAngle(xAxis, pose.pitch * fpsWeight * deg);
           camera.quaternion.multiply(qYaw).multiply(qRoll).multiply(qPitch);
+        }
+        if (Math.abs(rig.lookYaw) > 0.0005) {
+          qLook.setFromAxisAngle(yAxis, rig.lookYaw);
+          camera.quaternion.multiply(qLook);
         }
         const e = camera.projectionMatrix.elements;
         e[0] *= zoom; e[5] *= zoom; e[8] = 1 - (2 * cx) / width; e[9] = (2 * cy) / height - 1;

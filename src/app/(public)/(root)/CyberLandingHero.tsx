@@ -41,6 +41,7 @@ import { FrameClock } from "./render-clock";
 import { StudioLeaves } from "./StudioLeaves";
 import { StudioClockContext } from "./studio-scene-layers";
 import { emitStudioEvent, type StudioChannelId, type StudioEventMap } from "./studio-events";
+import { studioAudio } from "./studio-audio";
 import { publicMenuPaths, StudioTerminal } from "./studio-terminal";
 
 const WindowStudio = dynamic(() => import("./WindowStudio"));
@@ -519,7 +520,18 @@ export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES
     return () => { observer.disconnect(); document.removeEventListener("visibilitychange", sync); };
   }, [classicActive]);
 
-  useEffect(() => { clock.setRunning(clockRunning); }, [clock, clockRunning]);
+  useEffect(() => {
+    clock.setRunning(clockRunning);
+    if (!clockRunning) studioAudio.silenceAll();
+  }, [clock, clockRunning]);
+  useEffect(() => {
+    studioAudio.setWeatherAmbience(
+      clockRunning,
+      atmosphere.scene,
+      outdoorWeather.weather?.windSpeed ?? 12,
+    );
+    return () => studioAudio.silenceWeather();
+  }, [clockRunning, atmosphere.scene, outdoorWeather.weather?.windSpeed]);
   useEffect(() => { if (deskSettings.quality !== "off") clock.setQuality(deskSettings.quality); }, [clock, deskSettings.quality]);
   // The simulated network (ambient packets on the studio bus) runs on the same clock.
   useEffect(() => startStudioNet(clock), [clock]);
@@ -530,7 +542,10 @@ export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES
     show();
     return clock.onTier(show);
   }, [clock, classicActive]);
-  useEffect(() => () => clock.dispose(), [clock]);
+  useEffect(() => () => {
+    studioAudio.silenceAll();
+    clock.dispose();
+  }, [clock]);
 
   useEffect(() => {
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -790,11 +805,11 @@ export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES
           <span className={styles.clockContact} aria-hidden="true" />
         <LiveDeskClock locale={locale} reducedMotion={reducedMotion} timeZone={outdoorWeather.timeZone} />
         <StudioDesk clock={clock} plates={artworkRef} plate={studioPlate} settings={deskSettings} powerOn={powerOn} amber={screenTone === "amber"} reducedMotion={reducedMotion} labels={studioCopyLocale.desk} net={studioCopyLocale.net} mascots={studioCopyLocale.mascots} locale={locale} homeSummary={homeSummary} homeVisible={visible} />
-        <StudioMascots clock={clock} plates={artworkRef} plate={studioPlate} settings={deskSettings} powerOn={powerOn} amber={screenTone === "amber"} reducedMotion={reducedMotion} copy={studioCopyLocale.mascots} />
+        <StudioMascots clock={clock} plates={artworkRef} plate={studioPlate} settings={deskSettings} powerOn={powerOn} amber={screenTone === "amber"} reducedMotion={reducedMotion} copy={studioCopyLocale.mascots} locale={locale} />
         <StudioShelf clock={clock} plates={artworkRef} plate={studioPlate} amber={{ on: deskSettings.amberOn, level: deskSettings.amberLevel, mode: deskSettings.amberMode }} cloud={{ on: deskSettings.cloudOn, level: deskSettings.cloudLevel, mode: deskSettings.cloudMode }} speed={deskSettings.shelfSpeed} reducedMotion={reducedMotion} copy={studioCopyLocale.net} />
         <StudioMap clock={clock} plates={artworkRef} plate={studioPlate} motion={deskSettings.mapMotion && !reducedMotion} locale={locale} copy={studioCopyLocale.net} />
         <StudioWindow clock={clock} plates={artworkRef} plate={studioPlate} scene={atmosphere.scene} intensity={classicWeather.intensity} cloudCover={atmosphere.weatherMode === "auto" ? outdoorWeather.weather?.cloudCover ?? null : null} windSpeed={atmosphere.weatherMode === "auto" ? outdoorWeather.weather?.windSpeed ?? null : null} reducedMotion={reducedMotion} />
-        <WeatherWindow locale={locale} data={classicWeather} variant="card" />
+        <WeatherWindow locale={locale} data={classicWeather} variant="card" atmosphere={atmosphere} />
         {LEGACY_PLATE_PROPS && <>
         <span className={styles.artEdgeLeft} aria-hidden="true" />
         <span className={styles.artEdgeRight} aria-hidden="true" />

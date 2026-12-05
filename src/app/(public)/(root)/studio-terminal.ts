@@ -70,6 +70,10 @@ const commandNames = [
   "ping",
   "scan",
   "audit",
+  "tls",
+  "dnssec",
+  "pq",
+  "netstat",
   "hash",
   "whoami",
   "date",
@@ -113,6 +117,12 @@ const fill = (template: string, values: Record<string, string | number>) =>
     key in values ? String(values[key]) : match,
   );
 const jitter = (base: number, spread: number) => base + (Math.random() - 0.5) * spread;
+const demoHex = (len: number) =>
+  Array.from({ length: len }, () => Math.floor(Math.random() * 16).toString(16)).join("");
+const progressBar = (pct: number, width = 10) => {
+  const filled = Math.round((Math.max(0, Math.min(100, pct)) / 100) * width);
+  return `[${"█".repeat(filled)}${"░".repeat(width - filled)}] ${String(pct).padStart(3, " ")}%`;
+};
 const clockTime = () =>
   new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
@@ -223,6 +233,56 @@ function buildScripts(copy: StudioCopy): Record<StudioChannelId, Step[]> {
         cmd: "status --threat",
         out: () => [{ text: cy.threat, kind: "ok", status: cy.statusIdle }],
       },
+      {
+        cmd: "dig +dnssec +short lab.example A",
+        out: () => [
+          {
+            text: `RRSIG ECDSAP256SHA256 tag=${18400 + Math.floor(Math.random() * 90)}`,
+            kind: "dim",
+            delay: 240,
+            fx: () => packet("cyber", "terminal", "internet", "udp", 128),
+          },
+          { text: `DS chain  ${progressBar(55)} · NSEC3 ok`, kind: "out", delay: 260 },
+          {
+            text: `AD=1 VALIDATED ✓ · 192.0.2.10 (demo)`,
+            kind: "ok",
+            delay: 260,
+            status: "DNSSEC AD=1 · RRSIG OK · NO SPOOF",
+          },
+        ],
+      },
+      {
+        cmd: "openssl s_client -tls1_3 -brief lab0",
+        out: () => [
+          {
+            text: `ECDHE-X25519 · AES_256_GCM_SHA384`,
+            kind: "out",
+            delay: 260,
+            fx: () => packet("cyber", "terminal", "cloud", "tls", 768),
+          },
+          { text: `ALPN h2 · OCSP stapled · HSTS preload`, kind: "dim", delay: 240 },
+          { text: `nonce-csp strict · 0 unsafe-inline ✓`, kind: "ok", delay: 240 },
+        ],
+      },
+      {
+        cmd: "cert-rotator --mtls --ed25519",
+        out: () => [
+          { text: `rotasi cert ${progressBar(35)}`, kind: "dim", delay: 240 },
+          {
+            text: `rotasi cert ${progressBar(78)}`,
+            kind: "out",
+            delay: 260,
+            fx: () => transfer("cyber", "terminal", "router", "mtls-cert", 0.78),
+          },
+          {
+            text: `rotasi cert ${progressBar(100)} · fp ${demoHex(8)} ✓`,
+            kind: "ok",
+            delay: 280,
+            status: cy.statusIdle,
+            fx: () => transfer("cyber", "terminal", "router", "mtls-cert", 1),
+          },
+        ],
+      },
     ],
     software: [
       {
@@ -260,6 +320,31 @@ function buildScripts(copy: StudioCopy): Record<StudioChannelId, Step[]> {
         ],
       },
       { cmd: "review --summary", out: () => [{ text: sw.review, kind: "ok" }] },
+      {
+        cmd: "fuzz-runner --corpus auth --runs 50k",
+        out: () => [
+          { text: `corpus 142 seeds · ${progressBar(40)}`, kind: "dim", delay: 240, status: sw.statusBusy },
+          { text: `edge cov 91.4%   · ${progressBar(82)}`, kind: "out", delay: 260 },
+          {
+            text: `50.000 runs · ${progressBar(100)} · 0 crash ✓`,
+            kind: "ok",
+            delay: 260,
+            status: "FUZZ 50K · COV 94% · 0 CRASH",
+          },
+        ],
+      },
+      {
+        cmd: "sbom-verify --slsa --spdx app.json",
+        out: () => [
+          {
+            text: `attestation sha256:${demoHex(12)}…`,
+            kind: "dim",
+            delay: 240,
+            fx: () => transfer("software", "cloud", "terminal", "sbom", 1),
+          },
+          { text: `SLSA L3 provenance · non-root UID 1001 ✓`, kind: "ok", delay: 260, status: sw.statusIdle },
+        ],
+      },
     ],
     network: [
       {
@@ -316,6 +401,35 @@ function buildScripts(copy: StudioCopy): Record<StudioChannelId, Step[]> {
             },
           })),
       },
+      {
+        cmd: "iw dev wlan0 station dump --brief",
+        out: () => [
+          {
+            text: `BSS 02:00:5e:10:a4:01 · ch 36 (5GHz)`,
+            kind: "dim",
+            delay: 240,
+            fx: () => packet("network", "router", "terminal", "tcp", 512),
+          },
+          {
+            text: `RSSI -${Math.round(jitter(47, 5))} dBm · MCS 9 · RTS/CTS 0.1%`,
+            kind: "out",
+            delay: 260,
+          },
+          { text: `WPA3-SAE · PMF required · roam OK ✓`, kind: "ok", delay: 260, status: netStatus() },
+        ],
+      },
+      {
+        cmd: "ble-mesh --scan --aes-ccm",
+        out: () => [
+          {
+            text: `piconet 3 nodes · RSSI -${Math.round(jitter(54, 6))} dBm`,
+            kind: "out",
+            delay: 240,
+            fx: () => packet("network", "iot-board", "router", "mqtt", 112),
+          },
+          { text: `gNB-01 → gNB-02 HO ${jitter(11.4, 2.2).toFixed(1)} ms · 0 drop ✓`, kind: "ok", delay: 260 },
+        ],
+      },
     ],
     crypto: [
       {
@@ -352,13 +466,57 @@ function buildScripts(copy: StudioCopy): Record<StudioChannelId, Step[]> {
           { text: cr.verifySig, kind: "ok" },
         ],
       },
+      {
+        cmd: "ecdh --curve x25519 --hkdf sha256",
+        out: () => [
+          {
+            text: `ephemeral pub ${demoHex(8)}…${demoHex(6)}`,
+            kind: "dim",
+            delay: 240,
+            fx: () => packet("crypto", "terminal", "cloud", "tls", 256),
+          },
+          { text: `HKDF-Expand ${progressBar(64)}`, kind: "out", delay: 240, status: fill(cr.statusBusy, { block: 12 }) },
+          {
+            text: `session key ${progressBar(100)} · PFS OK ✓`,
+            kind: "ok",
+            delay: 260,
+            status: "X25519 · HKDF-SHA256 · PFS OK",
+          },
+        ],
+      },
+      {
+        cmd: "pq-kem --alg ML-KEM-768 --hybrid",
+        out: () => [
+          { text: `encaps 1088 B · ct ${demoHex(10)}…`, kind: "dim", delay: 250 },
+          {
+            text: `X25519+ML-KEM-768 shared secret OK ✓`,
+            kind: "ok",
+            delay: 270,
+            fx: () => transfer("crypto", "terminal", "cloud", "ml-kem-768", 1),
+          },
+        ],
+      },
+      {
+        cmd: "merkle --prove block#4096 --audit",
+        out: () => [
+          { text: `root ${demoHex(8)}..${demoHex(6)} · depth 12`, kind: "out", delay: 240 },
+          { text: `Argon2id 64MiB · proof VALID ✓`, kind: "ok", delay: 260, status: cr.statusIdle },
+        ],
+      },
     ],
     research: [
       {
         cmd: "git log --oneline -3",
         out: () => [{ text: rs.log1 }, { text: rs.log2 }, { text: rs.log3 }],
       },
-      { cmd: "make test", out: () => [{ text: rs.test, kind: "ok", delay: 700 }] },
+      { cmd: "make test", out: () => [{ text: rs.test, kind: "ok", delay: 480 }] },
+      {
+        cmd: "bench --latency --runs 1000",
+        out: () => [
+          { text: `sampling ${progressBar(48)} · p50 2.1 ms`, kind: "dim", delay: 250 },
+          { text: `sampling ${progressBar(100)} · p99 4.8 ms ✓`, kind: "ok", delay: 260 },
+        ],
+      },
       {
         cmd: "experiment --status",
         out: () => [{ text: rs.experiment, kind: "ok", status: rs.statusIdle }],
@@ -551,7 +709,7 @@ export class StudioTerminal {
           state.queue = script[state.step % script.length].out();
           state.phase = "output";
           state.timer += state.queue[0]?.delay ?? 260;
-        } else state.timer += char === " " ? jitter(95, 60) : jitter(46, 34);
+        } else state.timer += char === " " ? jitter(72, 42) : jitter(34, 24);
         this.version++;
       } else {
         const item = state.queue.shift();
@@ -561,11 +719,11 @@ export class StudioTerminal {
           item.fx?.();
           this.version++;
         }
-        if (state.queue.length) state.timer += state.queue[0].delay ?? jitter(170, 110);
+        if (state.queue.length) state.timer += state.queue[0].delay ?? jitter(150, 90);
         else {
           state.phase = "wait";
           state.step = (state.step + 1) % script.length;
-          state.timer += jitter(1500, 500);
+          state.timer += jitter(980, 360);
         }
       }
     }
@@ -695,6 +853,34 @@ export class StudioTerminal {
         return done(true);
       case "audit":
         print(t.audit, "ok");
+        return done(true);
+      case "tls":
+        print([
+          "TLS 1.3 · ECDHE-X25519 · AES-256-GCM-SHA384 (demo)",
+          "HSTS preload · OCSP stapled · CSP nonce enforced ✓",
+        ], "ok");
+        packet(channel, "terminal", "cloud", "tls", 512);
+        return done(true);
+      case "dnssec":
+        print([
+          "DNSSEC chain: DS → DNSKEY → RRSIG (ECDSAP256SHA256)",
+          "AD=1 VALIDATED · integritas zona aman (simulasi) ✓",
+        ], "ok");
+        packet(channel, "terminal", "internet", "udp", 128);
+        return done(true);
+      case "pq":
+        print([
+          "Hybrid KEM: X25519 + ML-KEM-768 (FIPS 203 demo)",
+          `shared key fp: ${demoHex(12)} · quantum-safe ✓`,
+        ], "ok");
+        return done(true);
+      case "netstat":
+        print([
+          "tcp  192.168.1.20:443   ESTABLISHED  TLS 1.3",
+          "udp  10.10.0.12:8883    ESTABLISHED  MQTT-TLS",
+          "0 port tidak sah · firewall aktif (simulasi) ✓",
+        ], "ok");
+        packet(channel, "terminal", "router", "tcp", 256);
         return done(true);
       case "sudo":
         print([t.sudo], "warn");

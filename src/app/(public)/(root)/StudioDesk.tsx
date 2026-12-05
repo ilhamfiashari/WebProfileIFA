@@ -1,8 +1,11 @@
 "use client";
 
+import { MessageSquareQuote, RefreshCw, Volume2, VolumeX, X } from "lucide-react";
 import {
+  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -17,9 +20,15 @@ import type { DeskController, DeskPlate } from "./desk-renderer";
 import { type DeskSettings, setDeskSettings } from "./desk-settings";
 import { LampLight } from "./lamp-light";
 import type { FrameClock } from "./render-clock";
+import { studioAudio } from "./studio-audio";
 import styles from "./StudioDesk.module.css";
 import { StudioPopover } from "./StudioPopover";
 import { getNetStats, requestStudioIotReading, subscribeNetStats } from "./studio-net";
+import {
+  preferredRobotVoice,
+  PROFESSOR_LINES,
+  professorGreeting,
+} from "./studio-robot-speech";
 import { type HomeSummary, type HomeSummaryVisibility, StudioHologram } from "./StudioHologram";
 
 const PLATE_W = 1774;
@@ -75,10 +84,146 @@ export function StudioDesk({
   const [open, setOpen] = useState<OpenNet | null>(null);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [figure, setFigure] = useState<[number, number, number, number] | null>(null);
+  const [speech, setSpeech] = useState<{ text: string; index: number } | null>(null);
+  const [speaking, setSpeaking] = useState(false);
+  const speechQueue = useRef<number[] | null>(null);
+  const lastSpeechIdx = useRef<number | null>(null);
+  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const speechTimer = useRef<number | null>(null);
+  const mascotVoice = useSyncExternalStore(
+    studioAudio.subscribe,
+    studioAudio.getMascotEnabled,
+    () => false,
+  );
+  const en = locale === "en";
   const latest = useRef({ settings, plate, powerOn, amber, reducedMotion });
   useEffect(() => {
     latest.current = { settings, plate, powerOn, amber, reducedMotion };
   });
+
+  const stopSpeech = useCallback(() => {
+    if (utteranceRef.current) {
+      utteranceRef.current.onstart =
+        utteranceRef.current.onend =
+        utteranceRef.current.onerror =
+          null;
+      utteranceRef.current = null;
+    }
+    if (typeof window !== "undefined") {
+      window.speechSynthesis?.cancel();
+    }
+    setSpeaking(false);
+  }, []);
+
+  const scheduleHideSpeech = useCallback((ms: number) => {
+    if (speechTimer.current) window.clearTimeout(speechTimer.current);
+    speechTimer.current = window.setTimeout(() => {
+      setSpeech(null);
+      setSpeaking(false);
+    }, ms);
+  }, []);
+
+  const speakText = useCallback(
+    (text: string) => {
+      if (
+        typeof window === "undefined" ||
+        !("speechSynthesis" in window) ||
+        !("SpeechSynthesisUtterance" in window)
+      ) {
+        return;
+      }
+      const engine = window.speechSynthesis;
+      stopSpeech();
+      const message = new SpeechSynthesisUtterance(text);
+      message.lang = locale === "en" ? "en-US" : "id-ID";
+      const voice = preferredRobotVoice(engine.getVoices(), locale, true);
+      if (voice) message.voice = voice;
+      message.rate = locale === "en" ? 0.97 : 0.98;
+      message.pitch = 0.98;
+      message.volume = 0.92;
+      message.onstart = () => {
+        setSpeaking(true);
+        scheduleHideSpeech(2600 + text.length * 105);
+      };
+      message.onend = () => {
+        utteranceRef.current = null;
+        setSpeaking(false);
+        scheduleHideSpeech(2400);
+      };
+      message.onerror = () => {
+        utteranceRef.current = null;
+        setSpeaking(false);
+      };
+      utteranceRef.current = message;
+      engine.speak(message);
+    },
+    [locale, scheduleHideSpeech, stopSpeech],
+  );
+
+  const nextNarration = useCallback(
+    (forceSpeak = false) => {
+      let line;
+      let displayIndex: number;
+      if (!speechQueue.current) {
+        speechQueue.current = [];
+        line = professorGreeting(new Date().getHours());
+        displayIndex = 0;
+      } else {
+        if (!speechQueue.current.length) {
+          const order = PROFESSOR_LINES.map((_, idx) => idx);
+          for (let i = order.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [order[i], order[j]] = [order[j], order[i]];
+          }
+          if (order[order.length - 1] === lastSpeechIdx.current && order.length > 1) {
+            order.unshift(order.pop()!);
+          }
+          speechQueue.current = order;
+        }
+        const idx = speechQueue.current.pop()!;
+        lastSpeechIdx.current = idx;
+        line = PROFESSOR_LINES[idx];
+        displayIndex = idx + 1;
+      }
+      const text = line[locale === "en" ? 1 : 0];
+      setSpeech({ text, index: displayIndex });
+      scheduleHideSpeech(5200 + text.length * 62);
+      if (forceSpeak || studioAudio.getMascotEnabled()) {
+        speakText(text);
+      } else {
+        stopSpeech();
+      }
+    },
+    [locale, scheduleHideSpeech, speakText, stopSpeech],
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    window.speechSynthesis?.getVoices();
+    const onVoices = () => window.speechSynthesis?.getVoices();
+    window.speechSynthesis?.addEventListener?.("voiceschanged", onVoices);
+    return () => {
+      window.speechSynthesis?.removeEventListener?.("voiceschanged", onVoices);
+      if (speechTimer.current) window.clearTimeout(speechTimer.current);
+      stopSpeech();
+    };
+  }, [stopSpeech]);
+
+  useEffect(() => {
+    if (!mascotVoice) stopSpeech();
+  }, [mascotVoice, stopSpeech]);
+
+  useEffect(() => {
+    if (!speech) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        stopSpeech();
+        setSpeech(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [speech, stopSpeech]);
 
   // The lamp light layer: cheap 2D canvases, created at once.
   useEffect(() => {
@@ -281,8 +426,108 @@ export function StudioDesk({
           onClick={() => {
             desk.current?.professorPoke();
             requestStudioIotReading();
+            nextNarration();
           }}
         />
+      )}
+      {speech && figure && ready && (
+        <div
+          className={styles.mascotBubble}
+          data-mascot-speech
+          data-speaking={speaking}
+          role="dialog"
+          aria-label={en ? "Desk mascot narration" : "Narasi maskot meja"}
+          style={
+            {
+              "--mascot-x": pct((figure[0] + figure[2]) / 2, PLATE_W),
+              "--mascot-y": pct(figure[1], PLATE_H),
+            } as CSSProperties
+          }
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          <div className={styles.mascotBubbleHead}>
+            <span className={styles.mascotTitle}>
+              <MessageSquareQuote size={13} aria-hidden="true" />
+              <span>{en ? "Mini IFA" : "Mini IFA"}</span>
+              {speaking && (
+                <span className={styles.voiceWave} aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              )}
+            </span>
+            <span className={styles.mascotCounter}>
+              {speech.index === 0
+                ? en
+                  ? "Greeting"
+                  : "Sapaan"
+                : `${speech.index}/${PROFESSOR_LINES.length}`}
+            </span>
+            <button
+              type="button"
+              className={styles.mascotClose}
+              aria-label={en ? "Close narration" : "Tutup narasi"}
+              onClick={() => {
+                stopSpeech();
+                setSpeech(null);
+              }}
+            >
+              <X size={13} aria-hidden="true" />
+            </button>
+          </div>
+          <p className={styles.mascotText} role="status">
+            {speech.text}
+          </p>
+          <div className={styles.mascotActions}>
+            <button
+              type="button"
+              className={styles.mascotBtn}
+              aria-pressed={mascotVoice}
+              title={
+                mascotVoice
+                  ? en
+                    ? "Human voice on (click to mute)"
+                    : "Suara manusia aktif (klik untuk matikan)"
+                  : en
+                    ? "Human voice muted (click to hear narration)"
+                    : "Suara manusia mati (klik untuk dengar narasi)"
+              }
+              onClick={() => {
+                const next = !mascotVoice;
+                studioAudio.setMascotEnabled(next);
+                if (next && speech) speakText(speech.text);
+                else stopSpeech();
+              }}
+            >
+              {mascotVoice ? (
+                <Volume2 size={13} aria-hidden="true" />
+              ) : (
+                <VolumeX size={13} aria-hidden="true" />
+              )}
+              <span>
+                {mascotVoice
+                  ? en
+                    ? "Voice On"
+                    : "Suara Aktif"
+                  : en
+                    ? "Voice Off"
+                    : "Suara Mati"}
+              </span>
+            </button>
+            <button
+              type="button"
+              className={styles.mascotBtn}
+              onClick={() => {
+                desk.current?.professorPoke();
+                nextNarration();
+              }}
+            >
+              <RefreshCw size={12} aria-hidden="true" />
+              <span>{en ? "Next story" : "Cerita lain"}</span>
+            </button>
+          </div>
+        </div>
       )}
       {shapes && ready && (
         <NetHitLayer

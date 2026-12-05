@@ -139,6 +139,15 @@ export function stepSpring(spring: FlightSpring, target: number, omega: number, 
 }
 
 export type FlightView = "fps" | "tps";
+export type LookDirection = "front" | "back" | "left" | "right";
+/** Horizontal camera yaw in radians around +Y from forward (-Z):
+ * front = 0 (-Z forward), back = π (+Z rear), left = +π/2 (-X), right = -π/2 (+X). */
+export const FLIGHT_LOOK_YAW: Record<LookDirection, number> = {
+  front: 0,
+  back: Math.PI,
+  left: Math.PI / 2,
+  right: -Math.PI / 2,
+};
 /** FPS <-> TPS camera move, in seconds. */
 export const FLIGHT_VIEW_TRANSITION = 0.6;
 /** Share of the aircraft's bank and pitch that the camera itself follows. The
@@ -149,6 +158,9 @@ export const FLIGHT_CAMERA_FOLLOW = { roll: 0.35, pitch: 0.2 } as const;
 /** Shared camera state for every layer (world, city, ocean, chase jet). */
 export type FlightCameraRig = {
   view: FlightView;
+  lookDir: LookDirection;
+  /** Smoothly damped look yaw in radians around +Y, shared by world and jet cameras. */
+  lookYaw: number;
   /** Linear transition progress: 0 = cockpit (FPS), 1 = chase (TPS). */
   progress: number;
   /** Eased progress; every blended quantity uses this. */
@@ -162,10 +174,11 @@ export type FlightCameraRig = {
   chasePitch: FlightSpring;
 };
 
-export function createCameraRig(view: FlightView): FlightCameraRig {
+export function createCameraRig(view: FlightView, lookDir: LookDirection = "front"): FlightCameraRig {
   const progress = view === "tps" ? 1 : 0;
   return {
-    view, progress, blend: progress,
+    view, lookDir, lookYaw: FLIGHT_LOOK_YAW[lookDir],
+    progress, blend: progress,
     horizon: FLIGHT_VIEW_HORIZON[view],
     bank: 0, pitch: 0,
     chaseBank: { value: 0, rate: 0 }, chasePitch: { value: 0, rate: 0 },
@@ -182,8 +195,10 @@ export function advanceCameraRig(
   view: FlightView,
   seconds: number,
   animate = true,
+  lookDir: LookDirection = rig.lookDir,
 ) {
   const target = view === "tps" ? 1 : 0;
+  const targetYaw = FLIGHT_LOOK_YAW[lookDir];
   if (!animate) {
     // A pause mid-move freezes it where it is; a switch while paused or under
     // reduced motion lands on the new view at once.
@@ -192,14 +207,21 @@ export function advanceCameraRig(
       rig.chaseBank.value = pilot.bank; rig.chaseBank.rate = 0;
       rig.chasePitch.value = pilot.pitch; rig.chasePitch.rate = 0;
     }
+    if (lookDir !== rig.lookDir) {
+      rig.lookYaw = targetYaw;
+    }
   } else {
-    const step = Math.max(0, seconds) / FLIGHT_VIEW_TRANSITION;
+    const dt = Math.max(0, seconds);
+    const step = dt / FLIGHT_VIEW_TRANSITION;
     rig.progress = target > rig.progress
       ? Math.min(target, rig.progress + step) : Math.max(target, rig.progress - step);
+    const dYaw = Math.atan2(Math.sin(targetYaw - rig.lookYaw), Math.cos(targetYaw - rig.lookYaw));
+    rig.lookYaw += dYaw * (1 - Math.exp(-dt * 7.2));
     stepSpring(rig.chaseBank, pilot.bank, 3.2, seconds);
     stepSpring(rig.chasePitch, pilot.pitch, 2.6, seconds);
   }
   rig.view = view;
+  rig.lookDir = lookDir;
   // Smootherstep: zero velocity and acceleration at both ends, so the move
   // starts and lands without a jolt.
   const p = rig.progress;

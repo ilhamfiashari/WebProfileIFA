@@ -26,7 +26,8 @@ import { StudioDrone } from "./StudioDrone";
 import { StudioCoffeeSteam, StudioMouse } from "./StudioDeskObjects";
 import { RGB_MODES, rgbLabel, StudioKeyboard } from "./StudioKeyboard";
 import { useStudioAtmosphere } from "./studio-atmosphere";
-import { StudioAtmosphereFields, StudioToolbar } from "./StudioSceneControls";
+import { studioAudio } from "./studio-audio";
+import { StudioAtmosphereFields, StudioSoundFields, StudioToolbar } from "./StudioSceneControls";
 import { phasePlate, StudioClockContext, useStudioLayer, WINDOW_OPENING } from "./studio-scene-layers";
 import { StudioGlass } from "./StudioGlass";
 import { StudioPlant } from "./StudioPlant";
@@ -324,12 +325,23 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
   useLayoutEffect(() => { setPanoramaEnv(phase, scene, wind, lamp / 100, clock.elapsed); clock.invalidate(); }, [clock, phase, scene, wind, lamp]);
   useEffect(() => { if (quality !== "off") clock.setQuality(quality); }, [clock, quality]);
   // Reduced motion, Pause and the Off quality leave a single static frame on every layer.
-  useEffect(() => { clock.setRunning(active); }, [clock, active]);
+  useEffect(() => {
+    clock.setRunning(active);
+    if (!active) studioAudio.silenceAll();
+  }, [clock, active]);
+  useEffect(() => {
+    studioAudio.setWeatherAmbience(active, scene, wind);
+    return () => studioAudio.silenceWeather();
+  }, [active, scene, wind]);
   useEffect(() => {
     const root = studioRef.current;
     const show = () => { if (root) root.dataset.renderTier = clock.tier; };
     show(); const removeTier = clock.onTier(show);
-    return () => { removeTier(); clock.dispose(); };
+    return () => {
+      studioAudio.silenceAll();
+      removeTier();
+      clock.dispose();
+    };
   }, [clock]);
   const selectId = "panorama-studio-settings";
   const weatherSummary = weather.weather
@@ -401,6 +413,7 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
         <div className={styles.settingsHeader}><div><h2 id="panorama-settings-title">{en ? "Your workspace" : "Ruang kerja Anda"}</h2><p>{en ? "Set the atmosphere and bring the desk to life." : "Atur suasana dan hidupkan objek di meja."}</p></div><button type="button" onClick={() => setSettingsOpen(false)} aria-label={en ? "Close settings" : "Tutup pengaturan"}><X size={20} /></button></div>
         <div className={styles.fields}>
           <StudioAtmosphereFields locale={locale} mode={mode} weatherMode={weatherMode} onMode={setMode} onWeather={setWeatherMode} />
+          <StudioSoundFields locale={locale} includeRobot={false} />
           <label>{en ? "Robot motion" : "Gerakan robot"}<select data-studio-robot-mode value={robotMode} onChange={event => setPanorama({ robot: event.target.value })}><option value="auto">{en ? "Look around and follow the pointer" : "Melihat sekitar dan mengikuti pointer"}</option><option value="idle">{en ? "Look around only" : "Melihat sekitar saja"}</option><option value="off">{en ? "Still" : "Diam"}</option></select></label>
           <label>{en ? "Laptop screen" : "Layar laptop"}<select data-studio-laptop value={screenSetting} onChange={event => setPanorama({ laptop: event.target.value })}>{LAPTOP_SETTINGS.map(option => <option key={option} value={option}>{laptopLabel(option, locale)}</option>)}</select></label>
           <label>{en ? "Keyboard lighting" : "Lampu keyboard"}<select data-studio-rgb value={rgbMode} onChange={event => setPanorama({ rgb: event.target.value })}>{RGB_MODES.map(option => <option key={option} value={option}>{rgbLabel(option, locale)}</option>)}</select></label>

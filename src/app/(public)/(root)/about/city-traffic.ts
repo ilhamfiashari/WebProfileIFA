@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { patchAtmosphereFog, type AtmosphereUniforms } from "./atmosphere-shaders";
-import { BLOCK_DEPTH, BLOCKS, DISTRICT } from "./city-facades";
+import { BLOCK_DEPTH, BLOCKS, DISTRICT, DISTRICT_BEHIND } from "./city-facades";
 import { DETAIL_LAYER, TRAFFIC_LAYER } from "./city-district";
 
 /**
@@ -21,7 +21,7 @@ const STREET = 6, DECK = 66.2, DECK_HALF = 315, RAMP = 420;
 const seed = (n: number) => { const value = Math.sin(n * 127.1 + 311.7) * 43758.5453; return value - Math.floor(value); };
 const wrap = (value: number, size: number) => ((value % size) + size) % size;
 /** Where a block's cross street sits in view, exactly as the district's vertex shader wraps it. */
-const blockZ = (block: number, travel: number) => -wrap(block * BLOCK_DEPTH - travel + BLOCK_DEPTH * 2, DISTRICT) + BLOCK_DEPTH * 2;
+const blockZ = (block: number, travel: number) => -wrap(block * BLOCK_DEPTH - travel + DISTRICT_BEHIND, DISTRICT) + DISTRICT_BEHIND;
 
 // Envelope profile: radius and height (m) from the mouth to the crown, and where the neon rings sit on it.
 const PROFILE: [number, number][] = [[1.8, 0], [3.2, 2.5], [6.2, 6], [8.6, 10], [9.9, 14], [10.3, 17], [9.9, 20.5], [8.4, 23.5], [5.6, 26], [2.4, 27.6], [0.05, 28]];
@@ -211,11 +211,11 @@ export function createCityTraffic(atmosphere: AtmosphereUniforms) {
     fabricMaterial.emissiveIntensity = night * 0.1;
     for (const lane of AVENUES) for (const slot of lane.slots) {
       const local = wrap(slot.at - travel + lane.speed * elapsed, lane.window);
-      put(slot.kind, lane.x + (slot.kind === "bike" ? lane.direction * 1.2 : 0), STREET, 300 - local, lane.direction > 0 ? 0 : Math.PI, 0, 1, ends(local, lane.window, 500));
+      put(slot.kind, lane.x + (slot.kind === "bike" ? lane.direction * 1.2 : 0), STREET, lane.window * 0.45 - local, lane.direction > 0 ? 0 : Math.PI, 0, 1, ends(local, lane.window, 500));
     }
     // Bridges: up a ramp, across the canal on the high deck, and down again on the far side.
     BRIDGES.forEach((lanes, b) => {
-      const z = blockZ(b * 3, travel) - 285, near = z < 500 && z > -7000 ? 1 : 0;
+      const z = blockZ(b * 3, travel) - 285, near = Math.abs(z) < 7000 ? 1 : 0;
       for (const lane of lanes) for (const slot of lane.slots) {
         const x = wrap(slot.at + lane.speed * elapsed, BRIDGE_SPAN) - BRIDGE_SPAN / 2, over = Math.abs(x) - DECK_HALF;
         const y = over > 0 ? DECK - (over / RAMP) * (DECK - STREET) : DECK, slope = over > 0 ? (-Math.sign(x) * (DECK - STREET)) / RAMP : 0;
@@ -225,7 +225,7 @@ export function createCityTraffic(atmosphere: AtmosphereUniforms) {
     // Hover cars cross the canal above some cross streets, one lane each way, far under the aircraft.
     let hovers = 0;
     for (let block = 0; block < BLOCKS; block++) {
-      const z = blockZ(block, travel) + 95, near = z < 500 && z > -6400 ? 1 : 0;
+      const z = blockZ(block, travel) + 95, near = Math.abs(z) < 6400 ? 1 : 0;
       for (const direction of [-1, 1]) {
         const key = 500 + block * 2 + (direction > 0 ? 1 : 0);
         if (seed(key) < 0.45) continue;
@@ -239,7 +239,7 @@ export function createCityTraffic(atmosphere: AtmosphereUniforms) {
       const kind: Kind = i < COUNTS.hover - hovers ? "hover" : "freighter", side = seed(i + 41) < 0.5 ? 1 : -1, level = Math.floor(seed(i + 61) * 4);
       const speed = (kind === "hover" ? 40 + seed(i + 9) * 48 : 20 + seed(i + 9) * 8) * side, window = 6000 + seed(i + 27) * 4000;
       const local = wrap(seed(i + 3) * window - travel + speed * elapsed, window);
-      put(kind, side * (100 + seed(i + 8) * 140), 95 + level * 62 + Math.sin(elapsed * 0.6 + i) * 2.2, 500 - local, side > 0 ? 0 : Math.PI, 0, 1, ends(local, window, 600));
+      put(kind, side * (100 + seed(i + 8) * 140), 95 + level * 62 + Math.sin(elapsed * 0.6 + i) * 2.2, window * 0.45 - local, side > 0 ? 0 : Math.PI, 0, 1, ends(local, window, 600));
     }
     // Drones: couriers along the banks, crossers over the water, a few hovering on station.
     for (let i = 0; i < COUNTS.drone; i++) {
@@ -247,25 +247,25 @@ export function createCityTraffic(atmosphere: AtmosphereUniforms) {
       if (role < 0.4) {
         const side = seed(i + 1) < 0.5 ? 1 : -1, speed = (14 + seed(i + 21) * 18) * (seed(i + 5) < 0.5 ? 1 : -1), window = 3000 + seed(i + 29) * 2400;
         const local = wrap(seed(i) * window - travel + speed * elapsed, window);
-        put("drone", side * (95 + seed(i + 12) * 150), 42 + seed(i + 30) * 170 + bob, 400 - local, speed > 0 ? 0 : Math.PI, 0, strobe, ends(local, window, 200));
+        put("drone", side * (95 + seed(i + 12) * 150), 42 + seed(i + 30) * 170 + bob, window * 0.45 - local, speed > 0 ? 0 : Math.PI, 0, strobe, ends(local, window, 200));
       } else if (role < 0.75) {
         const z = blockZ(Math.floor(seed(i + 15) * BLOCKS), travel) + 95 + seed(i + 44) * 40;
         const direction = seed(i + 6) < 0.5 ? 1 : -1, speed = (16 + seed(i + 23) * 14) * direction, local = wrap(seed(i + 2) * 700 + speed * elapsed, 700);
-        put("drone", local - 350, 100 + seed(i + 31) * 38 + bob, z, direction > 0 ? -Math.PI / 2 : Math.PI / 2, 0, strobe, (z < 500 && z > -6000 ? 1 : 0) * ends(local, 700, 60));
+        put("drone", local - 350, 100 + seed(i + 31) * 38 + bob, z, direction > 0 ? -Math.PI / 2 : Math.PI / 2, 0, strobe, (Math.abs(z) < 6000 ? 1 : 0) * ends(local, 700, 60));
       } else {
         const z = blockZ(Math.floor(seed(i + 16) * BLOCKS), travel) - 120 - seed(i + 45) * 400;
-        put("drone", (seed(i + 3) < 0.5 ? 1 : -1) * (268 + seed(i + 13) * 60), 70 + seed(i + 32) * 200 + bob * 1.6, z, elapsed * 0.35 + i, 0, strobe, z < 500 && z > -6000 ? 1 : 0);
+        put("drone", (seed(i + 3) < 0.5 ? 1 : -1) * (268 + seed(i + 13) * 60), 70 + seed(i + 32) * 200 + bob * 1.6, z, elapsed * 0.35 + i, 0, strobe, Math.abs(z) < 6000 ? 1 : 0);
       }
     }
     // Tilt-rotor transports high above the sky lanes, and advertising airships drifting down the canal.
     for (let i = 0; i < COUNTS.vtol; i++) {
       const side = i % 2 ? 1 : -1, speed = (52 + seed(i + 83) * 24) * (seed(i + 84) < 0.4 ? -1 : 1), window = 10000 + seed(i + 85) * 4000;
       const local = wrap(seed(i + 82) * window - travel + speed * elapsed, window);
-      put("vtol", side * (150 + seed(i + 80) * 90) + Math.sin(elapsed * 0.11 + i) * 14, 540 + seed(i + 81) * 160, 1200 - local, speed > 0 ? 0 : Math.PI, 0, 1, ends(local, window, 800));
+      put("vtol", side * (150 + seed(i + 80) * 90) + Math.sin(elapsed * 0.11 + i) * 14, 540 + seed(i + 81) * 160, window * 0.45 - local, speed > 0 ? 0 : Math.PI, 0, 1, ends(local, window, 800));
     }
     for (let i = 0; i < COUNTS.airship; i++) {
       const side = i % 2 ? 1 : -1, window = 12000 + seed(i + 91) * 3000, local = wrap(seed(i + 90) * window - travel + 13 * elapsed, window);
-      put("airship", side * (172 + i * 6), 250 + i * 46 + Math.sin(elapsed * 0.2 + i) * 3, 1500 - local, 0, 0, 1, ends(local, window, 900));
+      put("airship", side * (172 + i * 6), 250 + i * 46 + Math.sin(elapsed * 0.2 + i) * 3, window * 0.45 - local, 0, 0, 1, ends(local, window, 900));
     }
     // Hot-air balloons over the canal: carried by the wind, rising and sinking slowly as the burner fires, turning gently.
     for (let i = 0; i < COUNTS.balloon; i++) {
@@ -274,7 +274,7 @@ export function createCityTraffic(atmosphere: AtmosphereUniforms) {
       // The burner fires in irregular bursts; the balloon lifts a little after each one.
       const beat = Math.floor((elapsed + i * 7.3) / 6.5), within = (elapsed + i * 7.3) / 6.5 - beat, firing = seed(beat * 3.1 + i) > 0.45 && within < 0.22 ? 1 : 0;
       const lift = Math.sin(elapsed * (0.09 + seed(i + 105) * 0.05) + i * 2) * 16;
-      put("balloon", side * (122 + i * 19) + Math.sin(elapsed * 0.05 + i) * 3, 340 + seed(i + 106) * 80 + lift, 1200 - local, elapsed * (0.015 + seed(i + 107) * 0.02) + i, 0, 1, ends(local, window, 900));
+      put("balloon", side * (122 + i * 19) + Math.sin(elapsed * 0.05 + i) * 3, 340 + seed(i + 106) * 80 + lift, window * 0.45 - local, elapsed * (0.015 + seed(i + 107) * 0.02) + i, 0, 1, ends(local, window, 900));
       const neon = BALLOON_NEON[i % BALLOON_NEON.length], glow = (0.8 + 0.2 * Math.sin(elapsed * 9 + i * 4)) * (1 + firing * 0.7);
       fleets.balloon.lights.setColorAt(i, balloonTint.setRGB(neon[0] * glow, neon[1] * glow, neon[2] * glow));
     }

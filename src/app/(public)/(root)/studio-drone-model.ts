@@ -154,19 +154,79 @@ export function createDroneView(canvas: HTMLCanvasElement) {
   mesh(tilt, new RoundedBoxGeometry(.378, .304, .26, 4, .075), bezel, 0, 0, .009);
   const barrel = mesh(tilt, new THREE.CylinderGeometry(.124, .138, .053, 32), rubber, 0, 0, .163);
   barrel.rotation.x = Math.PI / 2;
-  const lensRing = new THREE.MeshStandardMaterial({ color: 0x286273, emissive: 0x2ce2ff, emissiveIntensity: 0 });
+  const lensRing = new THREE.MeshStandardMaterial({ color: 0x286273, emissive: 0x9cf4ff, emissiveIntensity: 0 });
   mesh(tilt, new THREE.TorusGeometry(.107, .012, 8, 36), lensRing, 0, 0, .194);
   mesh(tilt, new THREE.CircleGeometry(.095, 32), glass, 0, 0, .195);
 
   const glow = paintedTexture(64, ctx => {
     const halo = ctx.createRadialGradient(32, 32, 1, 32, 32, 32);
-    halo.addColorStop(0, "#ffffffdf");
-    halo.addColorStop(.16, "#ffffff9c");
-    halo.addColorStop(.47, "#ffffff2a");
-    halo.addColorStop(1, "#ffffff00");
+    halo.addColorStop(0, "#ffffffef");
+    halo.addColorStop(.18, "#dcf8ffbf");
+    halo.addColorStop(.48, "#7ce6ff3d");
+    halo.addColorStop(1, "#7ce6ff00");
     ctx.fillStyle = halo;
     ctx.fillRect(0, 0, 64, 64);
   });
+
+  // High-intensity flashlight emitter flare + 3D volumetric cone origin attached to gimbal lens.
+  const lensFlare = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: glow,
+      color: 0xe6fbff,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  lensFlare.position.set(0, 0, 0.212);
+  lensFlare.scale.setScalar(0.58);
+  tilt.add(lensFlare);
+
+  const beamGeo = new THREE.ConeGeometry(0.46, 1.45, 32, 1, true);
+  beamGeo.translate(0, -0.725, 0);
+  beamGeo.rotateX(-Math.PI / 2);
+  const beamMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uStrength: { value: 1 },
+      uColor: { value: new THREE.Color(0xcff6ff) },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewPos;
+      void main() {
+        vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vViewPos = -mv.xyz;
+        vNormalView = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uStrength;
+      uniform vec3 uColor;
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewPos;
+      void main() {
+        float axial = pow(clamp(vUv.y, 0.0, 1.0), 1.45);
+        float tipSoft = smoothstep(1.0, 0.9, vUv.y);
+        vec3 N = normalize(vNormalView);
+        vec3 V = normalize(vViewPos);
+        float edge = pow(abs(dot(N, V)), 1.35);
+        float alpha = axial * tipSoft * edge * 0.52 * uStrength;
+        gl_FragColor = vec4(uColor * (0.9 + 0.5 * axial), alpha);
+      }
+    `,
+  });
+  const searchCone = new THREE.Mesh(beamGeo, beamMat);
+  searchCone.position.set(0, 0, 0.19);
+  tilt.add(searchCone);
   const rotorTexture = paintedTexture(128, ctx => {
     const disc = ctx.createRadialGradient(64, 64, 1, 64, 64, 63);
     disc.addColorStop(0, "#eee2c13b");
@@ -258,7 +318,11 @@ export function createDroneView(canvas: HTMLCanvasElement) {
     aircraft.rotation.set(pose.pitch, pose.yaw, pose.roll);
     pan.rotation.y = pose.cameraPan;
     tilt.rotation.x = pose.cameraTilt;
-    lensRing.emissiveIntensity = pose.lights ? 1.25 : 0;
+    const nightBoost = pose.phase === "night" ? 1.35 : pose.phase === "dusk" || pose.phase === "dawn" ? 1.15 : 0.95;
+    lensRing.emissiveIntensity = pose.lights ? 2.2 : 0;
+    lensFlare.visible = pose.lights;
+    searchCone.visible = pose.lights;
+    beamMat.uniforms.uStrength.value = pose.lights ? nightBoost : 0;
     bulbs.forEach((bulb, index) => { bulb.emissiveIntensity = pose.lights ? (index === 0 ? 2.1 : 1.55) : 0; });
     rotors.forEach(({ hub, blur, blades, aura, side, front }, index) => {
       // The averaged disk carries the shutter blur without reverse-spin aliasing.

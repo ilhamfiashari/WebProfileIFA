@@ -31,3 +31,227 @@
   outline: 2px solid hsl(var(--primary));
   outline-offset: 2px;
 }
+
+/* Dedicated floating control panel for the flying IFA robot (top-right, opposite drone controls). */
+.controls {
+  position: absolute;
+  z-index: 13;
+  top: clamp(5px, 1.2cqw, 16px);
+  right: clamp(5px, 1.2cqw, 16px);
+  max-width: min(300px, 64%);
+  padding: 6px 8px;
+  border: 1px solid rgb(156 218 242 / 28%);
+  border-radius: 7px;
+  background: rgb(16 32 45 / 92%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #eff8fc;
+  box-shadow: 0 8px 22px rgb(3 10 18 / 45%);
+  pointer-events: auto;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.controls[data-evo-level="1"] {
+  border-color: rgb(66 190 255 / 72%);
+  box-shadow: 0 8px 24px rgb(3 10 18 / 50%), 0 0 18px rgb(42 162 255 / 38%);
+}
+
+.controls[data-evo-level="2"] {
+  border-color: rgb(96 184 255 / 82%);
+  box-shadow: 0 8px 24px rgb(3 10 18 / 55%), 0 0 22px rgb(36 144 255 / 48%), inset 0 0 12px rgb(255 56 56 / 18%);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 4px;
+  background: #203441;
+  color: inherit;
+  white-space: nowrap;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: filter 140ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.controls button[aria-pressed="true"] {
+  background: #ace8f2;
+  color: #173645;
+}
+
+.controls .evoLv1Btn[aria-pressed="true"] {
+  background: linear-gradient(135deg, #52d8ff, #1b78ff);
+  color: #031526;
+  box-shadow: 0 0 12px rgb(56 186 255 / 62%);
+}
+
+.controls .evoLv2Btn[aria-pressed="true"] {
+  background: linear-gradient(135deg, #2d8cff, #113ee0);
+  color: #f4fbff;
+  box-shadow: 0 0 14px rgb(48 148 255 / 72%), inset 0 0 0 1px rgb(255 96 96 / 65%);
+}
+
+.controls .aimBtn[aria-pressed="true"] {
+  background: linear-gradient(135deg, #ff6b6b, #ff2e4c);
+  color: #fff6f6;
+  box-shadow: 0 0 12px rgb(255 62 78 / 65%);
+}
+
+.controls .missileBtn {
+  background: linear-gradient(135deg, #ff4747, #b81420);
+  color: #fff6f6;
+  box-shadow: 0 0 12px rgb(255 62 62 / 55%);
+}
+
+.maneuverGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgb(156 218 242 / 18%);
+}
+
+.controls .maneuverChip {
+  justify-content: flex-start;
+  min-height: 26px;
+  padding: 3px 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: rgb(28 50 66 / 86%);
+  border: 1px solid rgb(146 210 240 / 22%);
+  overflow: hidden;
+}
+
+.controls .maneuverChip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.controls[data-evo-level="1"] .maneuverChip {
+  border-color: rgb(66 190 255 / 38%);
+}
+
+.controls[data-evo-level="2"] .maneuverChip {
+  border-color: rgb(255 96 96 / 38%);
+}
+
+.controls .maneuverChip[aria-pressed="true"] {
+  background: linear-gradient(135deg, #62e3ff, #2788ff);
+  border-color: #9beeff;
+  color: #031526;
+}
+
+.controls[data-evo-level="2"] .maneuverChip[aria-pressed="true"] {
+  background: linear-gradient(135deg, #ff5656, #286aff);
+  border-color: #ff9c9c;
+  color: #fff8f8;
+}
+
+.aimOverlay {
+  position: absolute;
+  z-index: 12;
+  inset: 0;
+  cursor: crosshair;
+  pointer-events: auto;
+}
+
+.targetReticle {
+  position: absolute;
+  z-index: 12;
+  width: clamp(28px, 3.2cqw, 46px);
+  height: clamp(28px, 3.2cqw, 46px);
+  transform: translate(-50%, -50%);
+  border: 2px solid rgb(255 72 72 / 92%);
+  border-radius: 50%;
+  box-shadow: 0 0 12px rgb(255 62 62 / 75%), inset 0 0 8px rgb(86 210 255 / 55%);
+  pointer-events: none;
+  animation: reticleLock 980ms cubic-bezier(.16, 1, .3, 1) forwards;
+}
+
+.targetReticle::before,
+.targetReticle::after {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  background: rgb(255 96 96 / 92%);
+  transform: translate(-50%, -50%);
+  content: "";
+}
+
+.targetReticle::before {
+  width: 120%;
+  height: 1.5px;
+}
+
+.targetReticle::after {
+  width: 1.5px;
+  height: 120%;
+}
+
+@keyframes reticleLock {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.8) rotate(-45deg);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+  }
+  75% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) scale(0.88) rotate(35deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.55) rotate(70deg);
+  }
+}
+
+.controls button:hover {
+  filter: brightness(1.14);
+}
+
+.controls button:focus-visible {
+  outline: 2px solid #a3f2ff;
+  outline-offset: 2px;
+}
+
+.controls .close {
+  margin-inline-start: auto;
+  background: transparent;
+}
+
+.controls p {
+  margin: 5px 2px 1px;
+  color: #dbe8ee;
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+@media (max-width: 600px) {
+  .controls {
+    top: auto;
+    bottom: 6px;
+    left: 6px;
+    right: 6px;
+    max-width: none;
+  }
+
+  .controls button {
+    min-width: 34px;
+    min-height: 32px;
+  }
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { Info, LocateFixed, MapPin, Minus, MoonStar, PanelsTopLeft, Pause, Play, Plus, Settings2, Sun, X } from "lucide-react";
+import { Info, LocateFixed, MapPin, Minus, MoonStar, PanelsTopLeft, Pause, Play, Plus, Settings2, Sun, Volume2, VolumeX, X } from "lucide-react";
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from "react";
 import { useLocalWeather } from "@/lib/use-local-weather";
 import {
@@ -11,14 +11,22 @@ import {
 } from "@/lib/local-weather";
 import { WeatherPrecipitation } from "@/components/weather/WeatherPrecipitation";
 import { RENDER_QUALITIES, type AnimationQuality } from "../render-clock";
+import { studioAudio } from "../studio-audio";
 import { studioCopy } from "@/i18n/dictionary/studio";
 import { aboutCopy } from "@/i18n/dictionary/about";
 import { CanopyRain } from "./CanopyRain";
-import { cockpitPhase, FLIGHT_CLOUDS, FLIGHT_LIMITS, MANEUVER_LABELS, type CockpitMode, type FlightManeuver } from "./cockpit-flight";
+import { cockpitPhase, FLIGHT_CLOUDS, FLIGHT_LIMITS, MANEUVER_LABELS, type CockpitMode, type FlightManeuver, type LookDirection } from "./cockpit-flight";
 import { usePilotFlight } from "./use-pilot-flight";
 import { useFlightAtmosphere } from "./use-flight-atmosphere";
 import { FlightHud, FlightValue } from "./FlightHud";
 import styles from "./AboutCockpit.module.css";
+
+const LOOK_DIRECTION_OPTIONS: { id: LookDirection; idLabel: string; enLabel: string; idHint: string; enHint: string }[] = [
+  { id: "front", idLabel: "Depan", enLabel: "Front", idHint: "Pandangan ke depan (arah terbang)", enHint: "Forward view (flight direction)" },
+  { id: "back", idLabel: "Belakang", enLabel: "Back", idHint: "Pandangan ke belakang (spion / arah mundur)", enHint: "Rear view (look behind)" },
+  { id: "left", idLabel: "Kiri", enLabel: "Left", idHint: "Pandangan ke sisi kiri", enHint: "Look left" },
+  { id: "right", idLabel: "Kanan", enLabel: "Right", idHint: "Pandangan ke sisi kanan", enHint: "Look right" },
+];
 
 const F35ChaseView = lazy(() => import("./F35ChaseView"));
 const CyberpunkCity = lazy(() => import("./CyberpunkCity"));
@@ -189,6 +197,7 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
   const [mode, setMode] = useState<CockpitMode>(coastalStart ? "morning" : "auto");
   const [environment, setEnvironment] = useState<Environment>(defaultEnvironment);
   const [view, setView] = useState<View>("tps");
+  const [lookDir, setLookDir] = useState<LookDirection>("front");
   const [hudVisible, setHudVisible] = useState(false);
   const [leadVisible, setLeadVisible] = useState(false);
   const [labelsVisible, setLabelsVisible] = useState(false);
@@ -196,6 +205,8 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
   const [paused, setPaused] = useState(false);
   const [visible, setVisible] = useState(false);
   const [reduced, setReduced] = useState(false);
+  const jetSound = useSyncExternalStore(studioAudio.subscribe, studioAudio.getJetEnabled, () => false);
+  const weatherSound = useSyncExternalStore(studioAudio.subscribe, studioAudio.getWeatherEnabled, () => false);
   const [targetSpeed, setTargetSpeed] = useState<number>(initialFlight.speed);
   const [targetAltitude, setTargetAltitude] = useState<number>(initialFlight.altitude);
   const [holdAltitude, setHoldAltitude] = useState(false);
@@ -317,6 +328,7 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
     turbulenceRef,
     // Both environments are 3D worlds whose own camera banks and pitches.
     "city",
+    lookDir,
   );
   useEffect(() => {
     if (quality !== "off") clock.setQuality(quality);
@@ -340,6 +352,48 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
     cloudCover: preview === "live" ? local.weather?.cloudCover ?? null : null,
   }, turbulenceRef);
 
+  useEffect(() => {
+    studioAudio.ensureGestureUnlock();
+    return () => {
+      studioAudio.silenceJet();
+      studioAudio.silenceWeather();
+    };
+  }, []);
+  useEffect(() => {
+    studioAudio.setWeatherAmbience(running, scene, local.weather?.windSpeed ?? 16);
+    return () => studioAudio.silenceWeather();
+  }, [running, scene, local.weather?.windSpeed]);
+  useEffect(() => {
+    if (!running) {
+      studioAudio.silenceJet();
+      return;
+    }
+    const remove = clock.add(45, () => {
+      const f = flightRef.current;
+      const liveSpeed = f.speed || targetSpeed;
+      const span = Math.max(1, FLIGHT_LIMITS.maxSpeed - FLIGHT_LIMITS.minSpeed);
+      const speedNorm = Math.max(0, Math.min(1, (liveSpeed - FLIGHT_LIMITS.minSpeed) / span));
+      const burner = Math.max(0, Math.min(1, (targetSpeed - 500) / Math.max(1, FLIGHT_LIMITS.maxSpeed - 500)));
+      const pose = f.maneuverPose;
+      studioAudio.updateJet({
+        active: running,
+        speedNorm,
+        burner,
+        view,
+        maneuvering: maneuver !== null,
+        bank: f.bank + (pose?.roll ?? 0) * 0.25,
+        pitch: f.pitch + (pose?.pitch ?? 0) * 0.3,
+        g: f.g + (pose ? Math.abs(pose.side) * 1.4 + Math.abs(pose.pitch) * 0.035 : 0),
+        aoa: f.aoa + (pose ? Math.abs(pose.pitch) * 0.22 : 0),
+        rollRate: f.bankRate + (pose ? pose.roll * 0.2 : 0),
+        pitchRate: f.pitchRate,
+      });
+    });
+    return () => {
+      remove();
+      studioAudio.silenceJet();
+    };
+  }, [clock, flightRef, running, targetSpeed, view, maneuver]);
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     const update = () => setReduced(media.matches);
@@ -403,6 +457,7 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
       ref={root}
       className={styles.cockpit}
       data-view={view}
+      data-look-dir={lookDir}
       data-environment={environment}
       data-world="3d"
       data-hud={hudVisible}
@@ -606,7 +661,9 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
             disabled={!running || maneuver !== null}
             onChange={(event) => {
               if (!event.target.value) return;
-              startManeuver(event.target.value as FlightManeuver);
+              const nextManeuver = event.target.value as FlightManeuver;
+              startManeuver(nextManeuver);
+              studioAudio.playJetManeuver(nextManeuver, view);
             }}
           >
             <option value="">{locale === "id" ? "Pilih manuver" : "Choose maneuver"}</option>
@@ -633,6 +690,48 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
               </button>
             ))}
           </div>
+          <div
+            className={styles.viewSwitchGroup}
+            role="group"
+            aria-label={locale === "id" ? "Arah pandangan kamera" : "Camera look direction"}
+          >
+            {LOOK_DIRECTION_OPTIONS.map((opt) => {
+              const label = locale === "id" ? opt.idLabel : opt.enLabel;
+              const hint = locale === "id" ? opt.idHint : opt.enHint;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={lookDir === opt.id}
+                  title={hint}
+                  onClick={() => {
+                    setLookDir(opt.id);
+                    resetInput();
+                  }}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            className={styles.pauseBtn}
+            aria-pressed={jetSound}
+            title={
+              jetSound
+                ? locale === "id" ? "Suara pesawat F-35 aktif (klik untuk matikan)" : "F-35 flight sound on (click to mute)"
+                : locale === "id" ? "Suara pesawat F-35 mati (klik untuk nyalakan)" : "F-35 flight sound muted (click to enable)"
+            }
+            aria-label={
+              jetSound
+                ? locale === "id" ? "Matikan suara pesawat" : "Mute flight sound"
+                : locale === "id" ? "Nyalakan suara pesawat" : "Enable flight sound"
+            }
+            onClick={() => studioAudio.toggleJet()}
+          >
+            {jetSound ? <Volume2 size={16} aria-hidden="true" /> : <VolumeX size={16} aria-hidden="true" />}
+          </button>
           <button
             type="button"
             className={styles.pauseBtn}
@@ -708,6 +807,22 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
             </select>
           </label>
         )}
+        <label className={styles.settingsField}>
+          <span>{locale === "id" ? "Arah pandangan kamera" : "Camera look direction"}</span>
+          <select
+            value={lookDir}
+            onChange={(event) => {
+              setLookDir(event.target.value as LookDirection);
+              resetInput();
+            }}
+          >
+            {LOOK_DIRECTION_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {locale === "id" ? opt.idHint : opt.enHint}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className={styles.settingsField}>
           <span>{c.timeMode}</span>
           <select
@@ -890,6 +1005,22 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
               onChange={(event) => setLabelsVisible(event.target.checked)}
             />
             <span>{c.flightDisplay.labels}</span>
+          </label>
+          <label className={styles.settingsCheck}>
+            <input
+              type="checkbox"
+              checked={jetSound}
+              onChange={(event) => studioAudio.setJetEnabled(event.target.checked)}
+            />
+            <span>{locale === "id" ? "Suara pesawat F-35" : "F-35 flight sound"}</span>
+          </label>
+          <label className={styles.settingsCheck}>
+            <input
+              type="checkbox"
+              checked={weatherSound}
+              onChange={(event) => studioAudio.setWeatherEnabled(event.target.checked)}
+            />
+            <span>{locale === "id" ? "Suara cuaca & badai" : "Weather & storm sound"}</span>
           </label>
         </div>
       </div>

@@ -71,11 +71,13 @@ export function createDroneFlight(home: FlightPoint) {
       vy = 0;
     },
     step(dt: number, bounds: FlightBounds, aiming: boolean) {
+      let accel = 0;
       if (dt > 0) {
         const x = approach(flight.point.x, vx, flight.target.x, dt);
         const y = approach(flight.point.y, vy, flight.target.y, dt);
         const ax = (x.velocity - vx) / dt;
         const ay = (y.velocity - vy) / dt;
+        accel = Math.hypot(ax, ay);
         flight.point = confineFlight({ x: x.position, y: y.position }, bounds);
         vx = flight.point.x === x.position ? x.velocity : 0;
         vy = flight.point.y === y.position ? y.velocity : 0;
@@ -98,6 +100,8 @@ export function createDroneFlight(home: FlightPoint) {
       return {
         point: flight.point,
         rotorTime,
+        speed: Math.hypot(vx, vy),
+        accel,
         yaw: flight.yaw + (dt ? Math.sin(rotorTime * 1.15) * .045 : 0),
         pitch: flight.pitch + (dt ? Math.sin(rotorTime * 2.12) * .019 : 0),
         roll: flight.roll + (dt ? Math.sin(rotorTime * 1.81 + 1) * .023 : 0),

@@ -39,6 +39,9 @@ uniform vec3 uThrustColor;
 uniform float uThrust;
 uniform vec4 uFlameLight[2];
 uniform vec3 uFlameTint;
+uniform float uEvo;
+uniform float uEvo2;
+uniform float uEvoTime;
 #endif
 varying vec3 vWorld;
 varying vec3 vNormal;
@@ -66,6 +69,19 @@ void main() {
   float rough = vMat.y;
   float coat = vMat.z;
   int tag = int(vMat.w + 0.5);
+#ifdef ROBOT
+  // Blue Evolution (Lv.1 & Lv.2): crimson armor transforms into metallic electric sapphire blue.
+  if (uEvo > 0.001 && tag == 0) {
+    float isRed = smoothstep(0.18, 0.42, albedo.r - albedo.g);
+    float isGold = smoothstep(0.55, 0.85, metal) * smoothstep(0.35, 0.65, albedo.g);
+    vec3 evoBlue = mix(vec3(0.06, 0.36, 0.96), vec3(0.03, 0.22, 1.0), uEvo2);
+    vec3 evoTrim = mix(vec3(0.55, 0.86, 1.0), vec3(0.74, 0.94, 1.0), uEvo2);
+    albedo = mix(albedo, evoBlue, isRed * uEvo);
+    albedo = mix(albedo, evoTrim, isGold * uEvo * 0.82);
+    metal = mix(metal, 0.88, isRed * uEvo * 0.65);
+    rough = mix(rough, 0.17, uEvo * 0.45);
+  }
+#endif
 #ifdef PROFESSOR
   if (tag == 6) {
     // Blazer front: white shirt in the V of the lapels, a tie and two buttons.
@@ -107,13 +123,26 @@ void main() {
     float d2 = dot(q, q);
     col += (albedo + 0.06) * uFlameTint * uFlameLight[i].w * (0.25 + 0.75 * max(dot(N, q * inversesqrt(d2 + 1e-8)), 0.0)) * 0.0005 / (d2 + 0.0005);
   }
-  // Emissive parts stay below the tone curve's shoulder so they keep their cyan.
-  if (tag == 1) col = uGlowColor * uGlowLevel * (0.7 + 0.5 * smoothstep(0.9, 0.2, length(vUv - 0.5) * 2.0));
+  // Emissive parts stay below the tone curve's shoulder so they keep their saturation.
+  if (uEvo > 0.001 && tag == 0) {
+    // Roaring fiery electric-blue plasma ki rim-glow climbing along the armor.
+    float kiSpeed = 17.0 + uEvo2 * 8.0;
+    float kiWave = 0.56 + 0.44 * sin(vLocal.y * 135.0 - uEvoTime * kiSpeed + vLocal.x * 55.0) * cos(vLocal.z * 85.0 - uEvoTime * 12.0);
+    float rim = pow(1.0 - nv, 2.0);
+    vec3 blueRim = mix(vec3(0.05, 0.42, 1.0), vec3(0.58, 0.94, 1.0), rim);
+    col += blueRim * (rim * (1.55 + 0.55 * uEvo2) + 0.16) * kiWave * uEvo;
+  }
+  // Lv.1 eyes glow electric ice-blue; Lv.2 eyes ignite into fierce crimson RED.
+  vec3 lv1Eye = mix(uGlowColor, vec3(0.28, 0.88, 1.0), uEvo);
+  vec3 eyeGlow = mix(lv1Eye, vec3(1.0, 0.07, 0.04), uEvo2);
+  vec3 coreGlow = mix(uGlowColor, mix(vec3(0.24, 0.82, 1.0), vec3(0.52, 0.92, 1.0), uEvo2), uEvo);
+  vec3 thrustGlow = mix(uThrustColor, vec3(0.22, 0.78, 1.0), uEvo);
+  if (tag == 1) col = eyeGlow * uGlowLevel * (1.0 + 0.35 * uEvo + 0.45 * uEvo2) * (0.72 + 0.52 * smoothstep(0.9, 0.2, length(vUv - 0.5) * 2.0));
   if (tag == 2) {
     float r = length(vUv - 0.5) * 2.0;
-    col = mix(col, uGlowColor * uGlowLevel * (0.45 + 0.9 * (1.0 - r * r)), smoothstep(1.0, 0.75, r));
+    col = mix(col, coreGlow * uGlowLevel * (1.0 + 0.45 * uEvo + 0.25 * uEvo2) * (0.45 + 0.9 * (1.0 - r * r)), smoothstep(1.0, 0.75, r));
   }
-  if (tag == 3) col = mix(col, uThrustColor * uThrust * 2.6, 0.92);
+  if (tag == 3) col = mix(col, thrustGlow * uThrust * (2.6 + 0.85 * uEvo), 0.92);
 #endif
   gl_FragColor = vec4(toneMap(col), 1.0);
 }
@@ -321,5 +350,155 @@ void main() {
   a = a * sqrt(a) * vSmoke.y * vEdge;
   vec3 c = uSmokeColor * (0.9 - d.y * 0.12) + uFlameTint * vSmoke.w * 0.6;
   gl_FragColor = vec4(c * a, a);
+}
+`;
+
+/** Fiery energy wing feathers attached to the robot's deployable Evolution wings. */
+export const wingEnergyVertex = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+export const wingEnergyFragment = /* glsl */ `
+uniform float uEvo;
+uniform float uEvo2;
+uniform float uEvoTime;
+varying vec2 vUv;
+void main() {
+  if (uEvo <= 0.005) discard;
+  float span = vUv.x;
+  float across = abs(vUv.y * 2.0 - 1.0);
+  // Flowing electric-blue plasma flame streaks racing from shoulder root toward wing tips.
+  float spd = 15.0 + uEvo2 * 8.0;
+  float flow1 = sin(span * 16.0 - uEvoTime * spd + vUv.y * 5.0);
+  float flow2 = sin(span * 28.0 - uEvoTime * (spd * 1.45) - vUv.y * 9.0);
+  float wave = 0.55 + 0.3 * flow1 + 0.15 * flow2;
+  // Taper smoothly to a fiery pointed feather tip.
+  float width = mix(0.95, 0.12, pow(span, 1.25));
+  float blade = smoothstep(width, width * 0.18, across) * smoothstep(0.0, 0.08, span) * (1.0 - smoothstep(0.74, 1.0, span));
+  float spine = exp(-across * across * 14.0) * (1.0 - span * 0.65);
+  vec3 outerBlue = vec3(0.05, 0.28, 1.0);
+  vec3 midCyan = vec3(0.18, 0.78, 1.0);
+  vec3 hotCore = vec3(0.84, 0.98, 1.0);
+  vec3 col = mix(outerBlue, midCyan, smoothstep(0.85, 0.15, across) * (1.0 - span * 0.45));
+  col = mix(col, hotCore, clamp(spine * 0.95 + (1.0 - span) * 0.35, 0.0, 1.0));
+  float intensity = (blade * (0.78 + 0.52 * wave) + spine * 0.75) * uEvo * (1.0 + 0.25 * uEvo2);
+  gl_FragColor = vec4(col * intensity * 1.2, 0.0);
+}
+`;
+
+/** Camera-facing blazing electric-blue Super Saiyan aura + bio-electric lightning around the robot. */
+export const auraVertex = /* glsl */ `
+uniform vec3 uAuraPos;
+uniform vec2 uAuraSize;
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  vec3 view = normalize(cameraPosition - uAuraPos);
+  vec3 worldUp = vec3(0.0, 1.0, 0.0);
+  vec3 right = normalize(cross(worldUp, view));
+  vec3 up = cross(view, right);
+  vec3 pos = uAuraPos + right * (position.x * uAuraSize.x) + up * (position.y * uAuraSize.y);
+  gl_Position = projectionMatrix * viewMatrix * vec4(pos, 1.0);
+}
+`;
+
+export const auraFragment = /* glsl */ `
+uniform float uEvo;
+uniform float uEvo2;
+uniform float uEvoTime;
+varying vec2 vUv;
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+void main() {
+  if (uEvo <= 0.005) discard;
+  vec2 p = vUv * 2.0 - 1.0;
+  vec2 q = vec2(p.x * 1.15, (p.y - 0.04) * 0.95);
+  float r = length(q);
+  float ang = atan(q.y, q.x);
+  float t = uEvoTime;
+
+  // Roaring upward-licking electric-blue plasma flames (even fiercer at Lv.2).
+  float speed = 1.0 + 0.38 * uEvo2;
+  float n1 = sin(ang * 7.0 - t * 9.0 * speed + q.y * 6.5) * 0.5 + 0.5;
+  float n2 = sin(ang * 13.0 + t * 14.0 * speed - q.y * 11.0) * 0.5 + 0.5;
+  float n3 = sin(q.x * 14.0 + sin(q.y * 9.0 - t * 18.0 * speed) * 2.2) * 0.5 + 0.5;
+  float rise = smoothstep(-0.85, 0.85, q.y);
+  float tongue = (n1 * 0.45 + n2 * 0.35 + n3 * 0.2) * (0.28 + 0.26 * rise) * (1.0 + 0.2 * uEvo2);
+
+  float outerMask = smoothstep(0.96, 0.22 + tongue * 0.55, r - tongue * 0.38);
+  float hollowCenter = smoothstep(0.12, 0.42, r);
+  float flameBody = outerMask * (0.45 + 0.55 * hollowCenter) * smoothstep(-0.95, -0.45, p.y);
+  float coreGlow = exp(-r * r * 5.0) * (0.55 + 0.2 * uEvo2);
+
+  float flicker = 0.84 + 0.16 * sin(t * 31.0) * cos(t * 19.0 + 0.7);
+  vec3 blueOuter = vec3(0.04, 0.24, 1.0);
+  vec3 blueMid = vec3(0.12, 0.72, 1.0);
+  vec3 blueInner = vec3(0.84, 0.98, 1.0);
+  vec3 col = mix(blueOuter, blueMid, smoothstep(0.86, 0.34, r));
+  col = mix(col, blueInner, smoothstep(0.48, 0.15, r));
+  vec3 outCol = col * (flameBody * (0.85 + 0.25 * uEvo2) * flicker + coreGlow);
+
+  // Crisp bio-electric lightning arcs snapping around the aura (more frequent at Lv.2).
+  float sparkSlot = floor(t * (11.0 + 5.0 * uEvo2));
+  float sparkOn = step(0.56 - 0.22 * uEvo2, hash21(vec2(sparkSlot, 3.7)));
+  float sparkAngle = (hash21(vec2(sparkSlot, 9.1)) - 0.5) * 6.283;
+  float dAng = abs(atan(sin(ang - sparkAngle), cos(ang - sparkAngle)));
+  float bolt = exp(-pow((r - (0.48 + 0.13 * sin(ang * 18.0 + sparkSlot))) / 0.028, 2.0)) * smoothstep(0.58, 0.0, dAng);
+  outCol += vec3(0.75, 0.95, 1.0) * bolt * sparkOn * (1.35 + 0.65 * uEvo2);
+
+  float edge = smoothstep(1.0, 0.78, max(abs(p.x), abs(p.y)));
+  gl_FragColor = vec4(outCol * edge * uEvo, 0.0);
+}
+`;
+
+/** Missile rocket trails, muzzle flashes, airburst shockwaves & glowing ember sparks. */
+export const vfxVertex = /* glsl */ `
+attribute vec3 aColor;
+attribute vec3 aVfx;
+uniform float uFocalPx;
+varying vec3 vColor;
+varying float vAlpha;
+varying float vKind;
+void main() {
+  vColor = aColor;
+  vAlpha = aVfx.y;
+  vKind = aVfx.z;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = aVfx.x > 0.0 ? aVfx.x * uFocalPx / -mv.z : 0.0;
+}
+`;
+
+export const vfxFragment = /* glsl */ `
+varying vec3 vColor;
+varying float vAlpha;
+varying float vKind;
+void main() {
+  if (vAlpha <= 0.004) discard;
+  vec2 d = gl_PointCoord * 2.0 - 1.0;
+  float r = length(d);
+  if (r > 1.0) discard;
+  if (vKind > 1.5) {
+    // Crisp expanding airburst shockwave ring (additive).
+    float ring = exp(-pow((r - 0.78) / 0.14, 2.0)) * (1.0 - smoothstep(0.92, 1.0, r));
+    gl_FragColor = vec4(vColor * ring * vAlpha, 0.0);
+  } else if (vKind > 0.5) {
+    // Soft turbulent missile smoke vapor puff (premultiplied alpha).
+    float a = (1.0 - smoothstep(0.12, 1.0, r)) * vAlpha;
+    gl_FragColor = vec4(vColor * a, a * 0.75);
+  } else {
+    // Hot glowing rocket spark / explosion flash core (additive).
+    float g = exp(-r * r * 5.2) * 0.9 + exp(-r * r * 18.0) * 0.7;
+    gl_FragColor = vec4(vColor * g * vAlpha * smoothstep(1.0, 0.65, r), 0.0);
+  }
 }
 `;

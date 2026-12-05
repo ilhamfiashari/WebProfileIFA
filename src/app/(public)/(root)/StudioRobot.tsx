@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
+import { studioAudio } from "./studio-audio";
 import { preferredRobotVoice, robotGreeting, ROBOT_LINES, type RobotLocale } from "./studio-robot-speech";
 import styles from "./WindowStudio.module.css";
 
@@ -121,7 +122,8 @@ export default function StudioRobot({ mode, running, locale }: { mode: string; r
     };
     hideAfter(2900 + text.length * 51);
 
-    // Sound starts from the visitor's own click. Keep captions readable on silent browsers.
+    // Respect default-muted setting: speak aloud only when mascot human voice is enabled.
+    if (!studioAudio.getMascotEnabled()) return;
     if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) return;
     const engine = window.speechSynthesis;
     if (utteranceRef.current) {

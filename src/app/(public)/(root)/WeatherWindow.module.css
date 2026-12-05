@@ -143,6 +143,15 @@
 .facts dt { display: flex; align-items: center; gap: 4px; color: hsl(var(--muted-foreground)); font-size: 11px; }
 .facts dd { margin: 6px 0 0; font-size: 16px; font-weight: 550; }
 .status { margin: 14px 0; color: hsl(var(--muted-foreground)); font-size: 12px; line-height: 1.65; }
+.soundPanel { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 4px; padding: 10px 12px; border: 1px solid hsl(var(--border)); border-radius: 9px; background: hsl(var(--muted) / 55%); }
+.soundRow { display: flex; flex-wrap: wrap; gap: 8px; }
+.soundToggle, .thunderBtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 6px 11px; border: 1px solid hsl(var(--border)); border-radius: 7px; color: hsl(var(--foreground)); background: hsl(var(--background)); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.soundToggle { flex: 1; }
+.soundToggle[aria-pressed="true"] { border-color: hsl(var(--primary) / 55%); color: hsl(var(--primary)); background: hsl(var(--primary) / 10%); }
+.thunderBtn { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-color: transparent; }
+.climateRow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.climateRow label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 600; color: hsl(var(--muted-foreground)); }
+.climateRow select { min-height: 34px; padding: 4px 8px; border: 1px solid hsl(var(--border)); border-radius: 6px; color: hsl(var(--foreground)); background: hsl(var(--background)); font: inherit; font-size: 12px; }
 .dialogActions { display: flex; gap: 8px; margin-top: 16px; }
 .dialogActions button { display: inline-flex; align-items: center; justify-content: center; flex: 1; gap: 7px; min-height: 42px; padding: 9px; border: 0; border-radius: 7px; color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); font: inherit; font-size: 12px; font-weight: 550; cursor: pointer; }
 .dialogActions button:nth-child(2) { flex: 0 1 auto; color: hsl(var(--foreground)); background: hsl(var(--muted)); }

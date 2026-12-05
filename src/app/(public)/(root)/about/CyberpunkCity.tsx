@@ -109,6 +109,7 @@ export default function CyberpunkCity(props: Props) {
       const qYaw = new THREE.Quaternion();
       const qRoll = new THREE.Quaternion();
       const qPitch = new THREE.Quaternion();
+      const qLook = new THREE.Quaternion();
       const maneuverEuler = new THREE.Euler(0, 0, 0, "YXZ");
       camera.layers.enable(PRECIPITATION_LAYER);
       camera.layers.enable(TRAFFIC_LAYER);
@@ -185,7 +186,7 @@ export default function CyberpunkCity(props: Props) {
       const water = new Reflector(waterGeometry, { textureWidth: 1, textureHeight: 1,
         color: 0x526d7b, multisample: 0, clipBias: 0.003,
         shader: canalWaterShader(canal.shipUniform, canal.hullUniform) });
-      water.rotation.x = -Math.PI / 2; water.position.set(0, 0, -14000);
+      water.rotation.x = -Math.PI / 2; water.position.set(0, 0, -2000);
       const waterMaterial = water.material as THREE.ShaderMaterial;
       // The material deep-clones uniforms; rebind the live ones.
       waterMaterial.uniforms.ships.value = canal.shipUniform;
@@ -365,7 +366,8 @@ export default function CyberpunkCity(props: Props) {
         const fpsPitch = rig.pitch * 0.58 * fpsWeight * deg;
         const power = (Math.max(FLIGHT_LIMITS.minSpeed, Math.min(FLIGHT_LIMITS.maxSpeed, pilot.speed)) - FLIGHT_LIMITS.minSpeed) / (FLIGHT_LIMITS.maxSpeed - FLIGHT_LIMITS.minSpeed);
         const zoom = BASE_ZOOM * (1.08 - power * 0.08);
-        const tpsRoll = -rig.bank * FLIGHT_CAMERA_FOLLOW.roll * deg;
+        const cosLook = Math.cos(rig.lookYaw);
+        const tpsRoll = -rig.bank * FLIGHT_CAMERA_FOLLOW.roll * deg * cosLook;
         const cos = Math.cos(tpsRoll), sin = Math.sin(tpsRoll);
         // Principal point in pixels (y down), moved like the old CSS transform:
         // p' = O + T + zoom * R(p - O) in TPS; anchored to boresight in FPS.
@@ -373,7 +375,7 @@ export default function CyberpunkCity(props: Props) {
         const levelCx = originX * width + zoom * px;
         const levelCy = originY * height + zoom * py;
         const tpsCx = originX * width + zoom * (px * cos - py * sin);
-        const tpsCy = originY * height + (rig.pitch * 0.55 * height) / 100 + zoom * (px * sin + py * cos);
+        const tpsCy = originY * height + (rig.pitch * 0.55 * cosLook * height) / 100 + zoom * (px * sin + py * cos);
         const cx = tpsCx + (levelCx - tpsCx) * fpsWeight;
         const cy = tpsCy + (levelCy - tpsCy) * fpsWeight;
         maneuverEuler.set(fpsPitch, 0, roll, "YXZ");
@@ -383,6 +385,10 @@ export default function CyberpunkCity(props: Props) {
           qRoll.setFromAxisAngle(zAxis, -pose.roll * fpsWeight * deg);
           qPitch.setFromAxisAngle(xAxis, pose.pitch * fpsWeight * deg);
           camera.quaternion.multiply(qYaw).multiply(qRoll).multiply(qPitch);
+        }
+        if (Math.abs(rig.lookYaw) > 0.0005) {
+          qLook.setFromAxisAngle(yAxis, rig.lookYaw);
+          camera.quaternion.multiply(qLook);
         }
         const e = camera.projectionMatrix.elements;
         e[0] *= zoom; e[5] *= zoom;

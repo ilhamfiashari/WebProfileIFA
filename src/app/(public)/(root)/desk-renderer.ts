@@ -252,8 +252,8 @@ function mouseLogoTexture(anisotropy: number, onReady: () => void) {
     const haloData = haloCtx.getImageData(0, 0, W, H).data;
     const merged = outCtx.createImageData(W, H);
     for (let i = 0; i < merged.data.length; i += 4) {
-      merged.data[i] = sharpData[i + 3];
-      merged.data[i + 1] = Math.min(255, Math.round(haloData[i + 3] * 1.35));
+      merged.data[i] = Math.min(255, Math.round(sharpData[i + 3] * 1.15));
+      merged.data[i + 1] = Math.min(255, Math.round(haloData[i + 3] * 1.85));
       merged.data[i + 2] = 0;
       merged.data[i + 3] = 255;
     }
@@ -264,7 +264,7 @@ function mouseLogoTexture(anisotropy: number, onReady: () => void) {
   // Synchronous vector fallback for frame 0.
   bake((ctx) => {
     ctx.fillStyle = "#fff";
-    ctx.font = '900 76px "Helvetica Neue", Helvetica, Arial, sans-serif';
+    ctx.font = '900 94px "Helvetica Neue", Helvetica, Arial, sans-serif';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("IFA", W / 2, H / 2 + 2);
@@ -275,8 +275,8 @@ function mouseLogoTexture(anisotropy: number, onReady: () => void) {
   img.crossOrigin = "anonymous";
   img.onload = () => {
     bake((ctx) => {
-      const padX = 24;
-      const padY = 20;
+      const padX = 12;
+      const padY = 10;
       const maxW = W - padX * 2;
       const maxH = H - padY * 2;
       const scale = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
@@ -1007,11 +1007,11 @@ export class DeskController {
       logoA = hsv((baseHue + 0.92) % 1, 1, 1).map(srgbToLinear) as Rgb;
       logoB = hsv((baseHue + 0.18) % 1, 1, 1).map(srgbToLinear) as Rgb;
     }
-    const level = Math.max(brightness, mode === "off" ? 0 : 0.2);
+    const level = Math.max(brightness, mode === "off" ? 0 : 0.45);
     (this.uniforms.uMouseLed.value as Vector3).set(
-      c[0] * brightness,
-      c[1] * brightness,
-      c[2] * brightness,
+      c[0] * level,
+      c[1] * level,
+      c[2] * level,
     );
     (this.uniforms.uMouseLogoLedA.value as Vector3).set(
       logoA[0] * level,

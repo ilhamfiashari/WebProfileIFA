@@ -5,6 +5,7 @@ import {
   BLOCKS,
   BLOCK_DEPTH,
   DISTRICT,
+  DISTRICT_BEHIND,
   FACE,
   PrefabBuilder,
   bakeFacadeAtlas,
@@ -822,7 +823,7 @@ function streetLightHousing() {
 
 function groundGeometry() {
   const length = DISTRICT + 6000,
-    zc = -DISTRICT / 2 + 1500;
+    zc = -DISTRICT / 2 + DISTRICT_BEHIND;
   const parts: THREE.BufferGeometry[] = [];
   // Two halves outside the canal (the water plane covers the middle).
   for (const side of [-1, 1]) {
@@ -936,7 +937,7 @@ function beaconMaterial(uniforms: DistrictUniforms, atmosphere: AtmosphereUnifor
       varying vec3 vRel;
       varying float vPhase;
       float cityBlockZ() {
-        return -mod(cityBlock * ${BLOCK_DEPTH.toFixed(1)} - cityTravel + ${(BLOCK_DEPTH * 2).toFixed(1)}, ${DISTRICT.toFixed(1)}) + ${(BLOCK_DEPTH * 2).toFixed(1)};
+        return -mod(cityBlock * ${BLOCK_DEPTH.toFixed(1)} - cityTravel + ${DISTRICT_BEHIND.toFixed(1)}, ${DISTRICT.toFixed(1)}) + ${DISTRICT_BEHIND.toFixed(1)};
       }
       void main() {
         vec3 centre = instanceMatrix[3].xyz;
@@ -1183,7 +1184,7 @@ export function* createDistrict(uniforms: DistrictUniforms, atmosphere: Atmosphe
     emissive: 0x6aa9b4,
     emissiveIntensity: 1.4,
   });
-  const railZ = -DISTRICT / 2 + 1000,
+  const railZ = -DISTRICT / 2 + DISTRICT_BEHIND,
     railLength = DISTRICT + 4000;
   const deck = new THREE.Mesh(
     mergeGeometries(
@@ -1288,7 +1289,7 @@ export function* createDistrict(uniforms: DistrictUniforms, atmosphere: Atmosphe
     for (let i = 0; i < TRAINS; i++) {
       const side = i % 2 ? 1 : -1;
       const railSpeed = 26 + (i % 3) * 7;
-      const head = -mod(i * 2190 - travel + elapsed * railSpeed * 4, DISTRICT) + 1200;
+      const head = -mod(i * 2190 - travel + elapsed * railSpeed * 4, DISTRICT) + DISTRICT_BEHIND;
       for (let car = 0; car < CARS; car++) {
         const k = i * CARS + car;
         const z = head + car * 46 * (side < 0 ? -1 : 1);
@@ -1303,7 +1304,7 @@ export function* createDistrict(uniforms: DistrictUniforms, atmosphere: Atmosphe
       const opposing = i % 2 === 0;
       const x = (opposing ? -1 : 1) * (95 + random(i + 8) * 140);
       const y = 140 + random(i + 40) * 130 + Math.sin(elapsed * 0.5 + i) * 3;
-      const z = -mod(i * 1410 - travel + elapsed * (opposing ? 120 : -60), DISTRICT) + 1500;
+      const z = -mod(i * 1410 - travel + elapsed * (opposing ? 120 : -60), DISTRICT) + DISTRICT_BEHIND;
       rotY.copy(opposing ? identity : flip);
       matrix.compose(positionV.set(x, y, z), rotY, one);
       vehicleBody.setMatrixAt(i, matrix);

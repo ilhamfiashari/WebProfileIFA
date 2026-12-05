@@ -6,6 +6,103 @@
   pointer-events: none;
 }
 
+/* Volumetric tactical flashlight beam projected from the drone's camera gimbal across the room. */
+.searchlight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: clamp(130px, 24cqw, 360px);
+  height: clamp(160px, 46cqh, 420px);
+  transform-origin: 50% 0%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+  will-change: transform, opacity;
+}
+
+.layer[data-lights="true"] .searchlight {
+  opacity: 0.78;
+}
+
+.layer[data-lights="true"][data-phase="dusk"] .searchlight,
+.layer[data-lights="true"][data-phase="dawn"] .searchlight {
+  opacity: 0.9;
+}
+
+.layer[data-lights="true"][data-phase="night"] .searchlight {
+  opacity: 1;
+}
+
+.beamScatter,
+.beamCore,
+.beamOrigin,
+.beamPool {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+}
+
+.beamOrigin {
+  top: -7px;
+  left: 50%;
+  width: 26px;
+  height: 26px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgb(255 255 255 / 96%) 0%,
+    rgb(198 247 255 / 72%) 28%,
+    rgb(112 224 255 / 24%) 62%,
+    transparent 78%
+  );
+}
+
+.beamScatter {
+  inset: 0;
+  clip-path: polygon(47% 0%, 53% 0%, 100% 100%, 0% 100%);
+  background: linear-gradient(
+    180deg,
+    rgb(225 251 255 / 44%) 0%,
+    rgb(152 234 255 / 24%) 32%,
+    rgb(104 216 255 / 11%) 68%,
+    rgb(82 200 255 / 0%) 100%
+  );
+  filter: blur(4px);
+}
+
+.beamCore {
+  top: 0;
+  bottom: 8%;
+  left: 16%;
+  right: 16%;
+  clip-path: polygon(46% 0%, 54% 0%, 88% 100%, 12% 100%);
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 72%) 0%,
+    rgb(212 249 255 / 38%) 24%,
+    rgb(142 232 255 / 15%) 62%,
+    rgb(110 220 255 / 0%) 100%
+  );
+  filter: blur(2px);
+}
+
+.beamPool {
+  bottom: -10%;
+  left: 10%;
+  right: 10%;
+  height: 26%;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgb(208 248 255 / 26%) 0%,
+    rgb(120 224 255 / 11%) 48%,
+    transparent 76%
+  );
+  filter: blur(6px);
+}
+
 .aircraft {
   position: absolute;
   top: 0;
