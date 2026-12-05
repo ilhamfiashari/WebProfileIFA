@@ -28,6 +28,15 @@ export type HomeSummary = {
   latestArticle?: { title: string; slug: string } | null;
 };
 
+export type HomeSummaryVisibility = {
+  blogs: boolean;
+  courses: boolean;
+  projects: boolean;
+  certifications: boolean;
+  skills: boolean;
+  calendar: boolean;
+};
+
 const copy = {
   id: {
     heading: "RINGKASAN BERANDA",
@@ -64,6 +73,7 @@ export function StudioHologram({
   y,
   locale,
   summary,
+  visible,
   onClose,
   onSwitchScreen,
 }: {
@@ -71,6 +81,7 @@ export function StudioHologram({
   y: string;
   locale: "id" | "en";
   summary?: HomeSummary;
+  visible?: HomeSummaryVisibility;
   onClose: () => void;
   onSwitchScreen: () => void;
 }) {
@@ -96,14 +107,17 @@ export function StudioHologram({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
-  const stats = [
-    { label: t.articles, value: summary?.articles ?? 0, href: "/blogs", icon: FileText },
-    { label: t.courses, value: summary?.courses ?? 0, href: "/courses", icon: BookOpen },
-    { label: t.projects, value: summary?.projects ?? 0, href: "/projects", icon: FolderGit2 },
-    { label: t.certifications, value: summary?.certifications ?? 0, href: "/certifications", icon: Award },
-    { label: t.skills, value: summary?.skills ?? 0, href: "/skills", icon: Cpu },
-    { label: t.events, value: summary?.events ?? 0, href: "/calendar", icon: CalendarDays },
+  const allStats = [
+    { key: "blogs" as const, label: t.articles, value: summary?.articles ?? 0, href: "/blogs", icon: FileText },
+    { key: "courses" as const, label: t.courses, value: summary?.courses ?? 0, href: "/courses", icon: BookOpen },
+    { key: "projects" as const, label: t.projects, value: summary?.projects ?? 0, href: "/projects", icon: FolderGit2 },
+    { key: "certifications" as const, label: t.certifications, value: summary?.certifications ?? 0, href: "/certifications", icon: Award },
+    { key: "skills" as const, label: t.skills, value: summary?.skills ?? 0, href: "/skills", icon: Cpu },
+    { key: "calendar" as const, label: t.events, value: summary?.events ?? 0, href: "/calendar", icon: CalendarDays },
   ];
+  const stats = visible ? allStats.filter((item) => visible[item.key]) : allStats;
+  const gridCols = stats.length <= 1 ? 1 : stats.length === 2 || stats.length === 4 ? 2 : 3;
+  const showLatest = Boolean(summary?.latestArticle) && (visible ? visible.blogs : true);
 
   const card = (
     <section
@@ -142,27 +156,32 @@ export function StudioHologram({
         </span>
       </header>
 
-      <div className={styles.hologramGrid}>
-        {stats.map((item) => {
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={styles.hologramTile}
-              onClick={onClose}
-            >
-              <span className={styles.hologramTileLabel}>
-                <Icon aria-hidden="true" />
-                <span>{item.label}</span>
-              </span>
-              <strong>{number.format(item.value)}</strong>
-            </Link>
-          );
-        })}
-      </div>
+      {stats.length > 0 && (
+        <div
+          className={styles.hologramGrid}
+          style={{ gridTemplateColumns: `repeat(${gridCols}, minmax(0, 1fr))` }}
+        >
+          {stats.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={styles.hologramTile}
+                onClick={onClose}
+              >
+                <span className={styles.hologramTileLabel}>
+                  <Icon aria-hidden="true" />
+                  <span>{item.label}</span>
+                </span>
+                <strong>{number.format(item.value)}</strong>
+              </Link>
+            );
+          })}
+        </div>
+      )}
 
-      {summary?.latestArticle && (
+      {showLatest && summary?.latestArticle && (
         <Link
           href={`/blogs/${summary.latestArticle.slug}`}
           className={styles.hologramLatest}

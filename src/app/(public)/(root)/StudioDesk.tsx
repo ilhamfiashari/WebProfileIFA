@@ -20,7 +20,7 @@ import type { FrameClock } from "./render-clock";
 import styles from "./StudioDesk.module.css";
 import { StudioPopover } from "./StudioPopover";
 import { getNetStats, requestStudioIotReading, subscribeNetStats } from "./studio-net";
-import { type HomeSummary, StudioHologram } from "./StudioHologram";
+import { type HomeSummary, type HomeSummaryVisibility, StudioHologram } from "./StudioHologram";
 
 const PLATE_W = 1774;
 const PLATE_H = 887;
@@ -45,6 +45,7 @@ export function StudioDesk({
   mascots,
   locale,
   homeSummary,
+  homeVisible,
 }: {
   clock: FrameClock;
   plates: RefObject<HTMLElement | null>;
@@ -58,6 +59,7 @@ export function StudioDesk({
   mascots: StudioCopy["mascots"];
   locale: "id" | "en";
   homeSummary?: HomeSummary;
+  homeVisible?: HomeSummaryVisibility;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const handle = useRef<HTMLDivElement>(null);
@@ -306,6 +308,7 @@ export function StudioDesk({
           y={pct(shapes.phone[1] + 10, PLATE_H)}
           locale={locale}
           summary={homeSummary}
+          visible={homeVisible}
           onClose={() => setPhoneOpen(false)}
           onSwitchScreen={() => desk.current?.togglePhone()}
         />
