@@ -786,7 +786,7 @@ export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES
           <StudioPlates plate={studioPlate} />
           <StudioLeaves theme="classic" src={studioPlates[studioPlate]} />
         </div>
-          <StudioGlobe clock={clock} />
+          <StudioGlobe clock={clock} locale={locale} fallbackLocation={outdoorWeather.location} fallbackLocationName={outdoorWeather.locationName} />
           <span className={styles.clockContact} aria-hidden="true" />
         <LiveDeskClock locale={locale} reducedMotion={reducedMotion} timeZone={outdoorWeather.timeZone} />
         <StudioDesk clock={clock} plates={artworkRef} plate={studioPlate} settings={deskSettings} powerOn={powerOn} amber={screenTone === "amber"} reducedMotion={reducedMotion} labels={studioCopyLocale.desk} net={studioCopyLocale.net} mascots={studioCopyLocale.mascots} locale={locale} homeSummary={homeSummary} />

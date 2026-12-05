@@ -14,7 +14,8 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { type CSSProperties, useEffect } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import styles from "./StudioDesk.module.css";
 
 export type HomeSummary = {
@@ -75,6 +76,17 @@ export function StudioHologram({
 }) {
   const t = copy[locale];
   const number = new Intl.NumberFormat(locale === "id" ? "id-ID" : "en-US");
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches,
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 768px)");
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -93,13 +105,15 @@ export function StudioHologram({
     { label: t.events, value: summary?.events ?? 0, href: "/calendar", icon: CalendarDays },
   ];
 
-  return (
+  const card = (
     <section
-      className={styles.hologram}
+      className={isMobile ? `${styles.hologram} ${styles.hologramModal}` : styles.hologram}
       role="dialog"
+      aria-modal={isMobile || undefined}
       aria-label={t.aria}
-      style={{ "--hologram-x": x, "--hologram-y": y } as CSSProperties}
+      style={isMobile ? undefined : ({ "--hologram-x": x, "--hologram-y": y } as CSSProperties)}
       data-studio-hologram
+      onPointerDown={(event) => event.stopPropagation()}
     >
       <header className={styles.hologramHead}>
         <span className={styles.hologramTitle}>
@@ -132,7 +146,12 @@ export function StudioHologram({
         {stats.map((item) => {
           const Icon = item.icon;
           return (
-            <Link key={item.href} href={item.href} className={styles.hologramTile}>
+            <Link
+              key={item.href}
+              href={item.href}
+              className={styles.hologramTile}
+              onClick={onClose}
+            >
               <span className={styles.hologramTileLabel}>
                 <Icon aria-hidden="true" />
                 <span>{item.label}</span>
@@ -148,6 +167,7 @@ export function StudioHologram({
           href={`/blogs/${summary.latestArticle.slug}`}
           className={styles.hologramLatest}
           title={summary.latestArticle.title}
+          onClick={onClose}
         >
           <span className={styles.hologramLatestMeta}>
             <span>{t.latest}</span>
@@ -166,4 +186,20 @@ export function StudioHologram({
       </div>
     </section>
   );
+
+  if (isMobile && typeof document !== "undefined") {
+    return createPortal(
+      <div
+        className={styles.hologramBackdrop}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) onClose();
+        }}
+      >
+        {card}
+      </div>,
+      document.body,
+    );
+  }
+
+  return card;
 }
