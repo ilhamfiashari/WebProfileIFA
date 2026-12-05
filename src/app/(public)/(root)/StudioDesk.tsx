@@ -24,8 +24,9 @@ import { studioAudio } from "./studio-audio";
 import styles from "./StudioDesk.module.css";
 import { StudioPopover } from "./StudioPopover";
 import { getNetStats, requestStudioIotReading, subscribeNetStats } from "./studio-net";
+import { mascotClipUrl } from "./studio-mascot-voice";
 import {
-  preferredRobotVoice,
+  preferredMascotVoice,
   PROFESSOR_LINES,
   professorGreeting,
 } from "./studio-robot-speech";
@@ -89,6 +90,7 @@ export function StudioDesk({
   const speechQueue = useRef<number[] | null>(null);
   const lastSpeechIdx = useRef<number | null>(null);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const clipRef = useRef<HTMLAudioElement | null>(null);
   const speechTimer = useRef<number | null>(null);
   const mascotVoice = useSyncExternalStore(
     studioAudio.subscribe,
@@ -102,6 +104,14 @@ export function StudioDesk({
   });
 
   const stopSpeech = useCallback(() => {
+    if (clipRef.current) {
+      const clip = clipRef.current;
+      clipRef.current = null;
+      clip.onplay = clip.onended = clip.onerror = null;
+      clip.pause();
+      clip.removeAttribute("src");
+      clip.load();
+    }
     if (utteranceRef.current) {
       utteranceRef.current.onstart =
         utteranceRef.current.onend =
@@ -125,22 +135,48 @@ export function StudioDesk({
 
   const speakText = useCallback(
     (text: string) => {
-      if (
-        typeof window === "undefined" ||
-        !("speechSynthesis" in window) ||
-        !("SpeechSynthesisUtterance" in window)
-      ) {
+      if (typeof window === "undefined") return;
+      stopSpeech();
+
+      // Preferred: pre-rendered natural male neural voice (same on every device).
+      const clipUrl = mascotClipUrl(locale, text);
+      if (clipUrl) {
+        const clip = new Audio(clipUrl);
+        clip.volume = 0.95;
+        clipRef.current = clip;
+        clip.onplay = () => {
+          setSpeaking(true);
+          scheduleHideSpeech(2600 + text.length * 105);
+        };
+        clip.onended = () => {
+          if (clipRef.current === clip) clipRef.current = null;
+          setSpeaking(false);
+          scheduleHideSpeech(2400);
+        };
+        clip.onerror = () => {
+          if (clipRef.current === clip) clipRef.current = null;
+          setSpeaking(false);
+        };
+        void clip.play().catch(() => {
+          if (clipRef.current === clip) clipRef.current = null;
+          setSpeaking(false);
+        });
+        return;
+      }
+
+      // Fallback: browser speech synthesis (male voice if the device has one).
+      if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
         return;
       }
       const engine = window.speechSynthesis;
-      stopSpeech();
       const message = new SpeechSynthesisUtterance(text);
       message.lang = locale === "en" ? "en-US" : "id-ID";
-      const voice = preferredRobotVoice(engine.getVoices(), locale, true);
+      const { voice } = preferredMascotVoice(engine.getVoices(), locale);
       if (voice) message.voice = voice;
-      message.rate = locale === "en" ? 0.97 : 0.98;
-      message.pitch = 0.98;
-      message.volume = 0.92;
+      // Keep the voice's own natural timbre: no pitch shifting (it sounds artificial).
+      message.rate = 0.97;
+      message.pitch = 1;
+      message.volume = 0.95;
       message.onstart = () => {
         setSpeaking(true);
         scheduleHideSpeech(2600 + text.length * 105);

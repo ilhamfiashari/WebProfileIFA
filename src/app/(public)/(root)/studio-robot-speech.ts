@@ -380,6 +380,48 @@ function voiceScore(voice: SpeechSynthesisVoice, locale: RobotLocale, preferMale
   );
 }
 
+const FEMALE_VOICE_RE =
+  /female|woman|damayanti|gadis|siti|ayu|samantha|victoria|karen|moira|tessa|fiona|veena|allison|ava|susan|zira|hazel|jenny|aria|emma|libby|sonia|michelle|monica|google bahasa indonesia|google indonesia/i;
+const MALE_VOICE_RE =
+  /\bmale\b|ardi|arief|daniel|alex|aaron|fred|tom|oliver|george|ryan|andrew|guy|david|mark|brian|eric|christopher|roger|steffan|davis|james|thomas|rishi|gordon|lee/i;
+
+export type MascotVoicePick = { voice: SpeechSynthesisVoice | undefined; isMale: boolean };
+
+/**
+ * Picks the most natural *male* voice available on the device (neural / premium /
+ * enhanced voices first). When the device only has female voices for the locale,
+ * `isMale` is false so the caller can lower pitch to keep a masculine timbre.
+ */
+export function preferredMascotVoice(
+  voices: SpeechSynthesisVoice[],
+  locale: RobotLocale,
+): MascotVoicePick {
+  let best: SpeechSynthesisVoice | undefined;
+  let bestScore = -Infinity;
+  let bestMale = false;
+  for (const voice of voices) {
+    const language = voice.lang.toLowerCase().replace("_", "-");
+    if (language.split("-")[0] !== locale) continue;
+    const male = MALE_VOICE_RE.test(voice.name) && !FEMALE_VOICE_RE.test(voice.name);
+    const female = FEMALE_VOICE_RE.test(voice.name);
+    const neural = /neural|natural|premium|enhanced|siri/i.test(voice.name) ? 20 : 0;
+    const online = /online|microsoft|google/i.test(voice.name) ? 6 : 0;
+    const compact = /compact|espeak|robot|novelty|whisper|zarvox|trinoids|bad news|bells|boing|bubbles|cellos|deranged|good news|hysterical|organ|pipe|albert/i.test(
+      voice.name,
+    )
+      ? -40
+      : 0;
+    const accent = language === (locale === "en" ? "en-us" : "id-id") ? 2 : 0;
+    const score = (male ? 60 : 0) - (female ? 25 : 0) + neural + online + compact + accent;
+    if (score > bestScore) {
+      best = voice;
+      bestScore = score;
+      bestMale = male;
+    }
+  }
+  return { voice: best, isMale: bestMale };
+}
+
 export function preferredRobotVoice(
   voices: SpeechSynthesisVoice[],
   locale: RobotLocale,
