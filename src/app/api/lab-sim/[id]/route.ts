@@ -41,12 +41,18 @@ function resolveSafeNonce(headerVal: string | null): string {
   return match ? match[0] : createNonce();
 }
 
+function replaceLastTag(html: string, closingTag: string, replacement: string): string {
+  const index = html.toLowerCase().lastIndexOf(closingTag.toLowerCase());
+  if (index === -1) return html;
+  return html.slice(0, index) + replacement + html.slice(index + closingTag.length);
+}
+
 function buildResizeBridge(nonceAttr: string): string {
   // Override viewport-height stretching on html/body and measure actual child
   // element bottoms so the iframe never enters a +Npx growth feedback loop and
   // shrinks cleanly when switching to a shorter tab.
   const openScript = ["<script ", nonceAttr, ">"].join("");
-  return `<style>html,body{height:auto!important;min-height:0!important;}</style>
+  return `<style>html,body{height:auto!important;min-height:0!important;max-width:100%!important;overflow-x:clip!important;}</style>
 ${openScript}
 (function(){
   if(window.parent===window)return;
@@ -112,12 +118,19 @@ export async function GET(
     readFile(join(SIM_DIR, "lab-heading.css"), "utf8"),
   ]);
 
-  const stampedHtml = rawHtml
-    .replace(/<\/head>/i, () => `<style>${headingCss}</style>\n</head>`)
-    .replace(/<script(\s|>)/gi, (_m, sep: string) =>
-      ["<script ", nonceAttr, sep].join(""),
-    )
-    .replace(/<\/body>/i, `${buildResizeBridge(nonceAttr)}\n</body>`);
+  const noncedHtml = rawHtml.replace(/<script(\s|>)/gi, (_m, sep: string) =>
+    ["<script ", nonceAttr, sep].join(""),
+  );
+  const withHeadingCss = replaceLastTag(
+    noncedHtml,
+    "</head>",
+    `<style>${headingCss}</style>\n</head>`,
+  );
+  const stampedHtml = replaceLastTag(
+    withHeadingCss,
+    "</body>",
+    `${buildResizeBridge(nonceAttr)}\n</body>`,
+  );
 
   const csp = [
     "default-src 'none'",
