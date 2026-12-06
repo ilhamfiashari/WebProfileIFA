@@ -1,7 +1,8 @@
 "use client";
 
 import { Lightbulb, ScanLine, Volume2, VolumeX, X } from "lucide-react";
-import { type KeyboardEvent, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import type { SolarPhase } from "@/lib/solar-phase";
 import { tierPixelRatio, type FrameClock } from "./render-clock";
 import { studioAudio } from "./studio-audio";
@@ -27,6 +28,7 @@ export function StudioDrone({ clock, phase, variant, locale }: Props) {
   const [lights, setLights] = useState(true);
   const [aiming, setAiming] = useState(false);
   const [modelReady, setModelReady] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const [controller] = useState(() => createDroneFlight(HOMES[variant]));
   const soundEnabled = useSyncExternalStore(
     studioAudio.subscribe,
@@ -46,6 +48,14 @@ export function StudioDrone({ clock, phase, variant, locale }: Props) {
 
   useEffect(() => {
     studioAudio.ensureGestureUnlock();
+  }, []);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 768px)");
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
   }, []);
 
   useEffect(() => {
@@ -167,7 +177,7 @@ export function StudioDrone({ clock, phase, variant, locale }: Props) {
     return () => room.removeEventListener("click", navigate);
   }, [aiming, clock, controller, selected]);
 
-  const release = () => {
+  const release = useCallback(() => {
     controller.stop();
     controller.releaseCamera();
     setAiming(false);
@@ -175,7 +185,19 @@ export function StudioDrone({ clock, phase, variant, locale }: Props) {
     studioAudio.playDroneSelect(false);
     body.current?.focus({ preventScroll: true });
     clock.invalidate();
-  };
+  }, [clock, controller]);
+
+  useEffect(() => {
+    if (!selected) return;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        release();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [release, selected]);
 
   const flyWithKeys = (event: KeyboardEvent<HTMLButtonElement>) => {
     const direction = ARROWS[event.key];
@@ -188,6 +210,53 @@ export function StudioDrone({ clock, phase, variant, locale }: Props) {
     } else controller.nudge(x, y, bounds.current, !clock.isRunning);
     clock.invalidate();
   };
+
+  const dronePanel = selected ? (
+    <div
+      className={isMobile ? `${styles.controls} ${styles.controlsMobile}` : styles.controls}
+      id={controlsId}
+      data-drone-controls
+      role="group"
+      aria-label={en ? "Drone controls" : "Kontrol drone"}
+      onPointerDown={(event) => event.stopPropagation()}
+    >
+      <div className={styles.actions}>
+        <button type="button" aria-pressed={lights} onClick={() => setLights(on => {
+          const next = !on;
+          studioAudio.playDroneLight(next);
+          return next;
+        })}>
+          <Lightbulb size={15} aria-hidden="true" />{en ? "Lights" : "Lampu"}
+        </button>
+        <button type="button" aria-pressed={aiming} onClick={() => {
+          if (!aiming) controller.stop();
+          controller.releaseCamera();
+          setAiming(!aiming);
+          body.current?.focus({ preventScroll: true });
+        }}>
+          <ScanLine size={15} aria-hidden="true" />{en ? "Camera" : "Kamera"}
+        </button>
+        <button
+          type="button"
+          aria-pressed={soundEnabled}
+          aria-label={soundEnabled ? (en ? "Mute drone sound" : "Bisukan suara drone") : (en ? "Enable drone sound" : "Nyalakan suara drone")}
+          title={soundEnabled ? (en ? "Drone sound on" : "Suara drone aktif") : (en ? "Drone sound muted" : "Suara drone mati")}
+          onClick={() => studioAudio.toggleDrone()}
+        >
+          {soundEnabled ? <Volume2 size={15} aria-hidden="true" /> : <VolumeX size={15} aria-hidden="true" />}
+          {en ? "Sound" : "Suara"}
+        </button>
+        <button type="button" className={styles.close} onClick={release} aria-label={en ? "Release drone controls" : "Lepas kendali drone"}>
+          <X size={17} aria-hidden="true" />
+        </button>
+      </div>
+      <p id={instructionsId} role="status">
+        {aiming
+          ? en ? "Tap studio or use arrow keys to aim the lens." : "Ketuk area studio atau pakai tombol panah untuk bidik kamera."
+          : en ? "Tap studio or use arrow keys to fly." : "Ketuk area studio atau pakai tombol panah untuk terbang."}
+      </p>
+    </div>
+  ) : null;
 
   return (
     <div ref={layer} className={styles.layer} data-variant={variant} data-phase={phase} data-lights={lights} data-selected={selected} data-studio-drone onKeyDown={event => {
@@ -227,45 +296,10 @@ export function StudioDrone({ clock, phase, variant, locale }: Props) {
           }}
         />
       </div>
-      {selected && (
-        <div className={styles.controls} id={controlsId} data-drone-controls role="group" aria-label={en ? "Drone controls" : "Kontrol drone"}>
-          <div className={styles.actions}>
-            <button type="button" aria-pressed={lights} onClick={() => setLights(on => {
-              const next = !on;
-              studioAudio.playDroneLight(next);
-              return next;
-            })}>
-              <Lightbulb size={15} aria-hidden="true" />{en ? "Lights" : "Lampu"}
-            </button>
-            <button type="button" aria-pressed={aiming} onClick={() => {
-              if (!aiming) controller.stop();
-              controller.releaseCamera();
-              setAiming(!aiming);
-              body.current?.focus({ preventScroll: true });
-            }}>
-              <ScanLine size={15} aria-hidden="true" />{en ? "Camera" : "Kamera"}
-            </button>
-            <button
-              type="button"
-              aria-pressed={soundEnabled}
-              aria-label={soundEnabled ? (en ? "Mute drone sound" : "Bisukan suara drone") : (en ? "Enable drone sound" : "Nyalakan suara drone")}
-              title={soundEnabled ? (en ? "Drone sound on" : "Suara drone aktif") : (en ? "Drone sound muted" : "Suara drone mati")}
-              onClick={() => studioAudio.toggleDrone()}
-            >
-              {soundEnabled ? <Volume2 size={15} aria-hidden="true" /> : <VolumeX size={15} aria-hidden="true" />}
-              {en ? "Sound" : "Suara"}
-            </button>
-            <button type="button" className={styles.close} onClick={release} aria-label={en ? "Release drone controls" : "Lepas kendali drone"}>
-              <X size={17} aria-hidden="true" />
-            </button>
-          </div>
-          <p id={instructionsId} role="status">
-            {aiming
-              ? en ? "Click a spot or use the arrow keys to aim the lens." : "Klik area studio atau pakai tombol panah untuk bidik kamera."
-              : en ? "Click a spot or use the arrow keys to fly." : "Klik area studio atau pakai tombol panah untuk terbang."}
-          </p>
-        </div>
-      )}
+      {dronePanel &&
+        (isMobile && typeof document !== "undefined"
+          ? createPortal(dronePanel, document.body)
+          : dronePanel)}
     </div>
   );
 }

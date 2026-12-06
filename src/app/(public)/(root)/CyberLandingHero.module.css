@@ -1165,12 +1165,6 @@
    artwork. Container units keep lettering and props proportional when the
    complete tableau is reduced to the desktop split layout. */
 .artwork { container-type: inline-size; overflow: hidden; background: #eef2f7; }
-@media (max-width: 600px) {
-  .hero .artwork:has(> [data-studio-drone][data-selected="true"]) {
-    overflow: clip visible;
-    margin-bottom: 80px;
-  }
-}
 .hero[data-night="true"] .artwork { background: #111d32; }
 .artImage {
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 3.5%, #000 96.5%, transparent);

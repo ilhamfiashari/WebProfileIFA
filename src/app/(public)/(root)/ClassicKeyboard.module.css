@@ -104,7 +104,7 @@
   outline-offset: -2px;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 768px) {
   .panel {
     bottom: max(12px, env(safe-area-inset-bottom));
     left: 50%;

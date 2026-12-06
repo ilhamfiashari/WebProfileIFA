@@ -11,6 +11,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { createPortal } from "react-dom";
 import type { StudioCopy } from "@/i18n/dictionary/studio";
 import { ClassicKeyboard } from "./ClassicKeyboard";
 import { CrtReflection } from "./CrtReflection";
@@ -87,6 +88,7 @@ export function StudioDesk({
   const [figure, setFigure] = useState<[number, number, number, number] | null>(null);
   const [speech, setSpeech] = useState<{ text: string; index: number } | null>(null);
   const [speaking, setSpeaking] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const speechQueue = useRef<number[] | null>(null);
   const lastSpeechIdx = useRef<number | null>(null);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
@@ -246,6 +248,14 @@ export function StudioDesk({
   }, [stopSpeech]);
 
   useEffect(() => {
+    const mq = window.matchMedia("(max-width: 768px)");
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
     if (!mascotVoice) stopSpeech();
   }, [mascotVoice, stopSpeech]);
 
@@ -384,6 +394,112 @@ export function StudioDesk({
     ] as const;
   };
 
+  const closeSpeech = () => {
+    stopSpeech();
+    setSpeech(null);
+  };
+
+  const mascotBubble =
+    speech && figure && ready ? (
+      <div
+        className={isMobile ? `${styles.mascotBubble} ${styles.mascotModal}` : styles.mascotBubble}
+        data-mascot-speech
+        data-speaking={speaking}
+        role="dialog"
+        aria-modal={isMobile || undefined}
+        aria-label={en ? "Desk mascot narration" : "Narasi maskot meja"}
+        style={
+          isMobile
+            ? undefined
+            : ({
+                "--mascot-x": pct((figure[0] + figure[2]) / 2, PLATE_W),
+                "--mascot-y": pct(figure[1], PLATE_H),
+              } as CSSProperties)
+        }
+        onPointerDown={(event) => event.stopPropagation()}
+      >
+        <div className={styles.mascotBubbleHead}>
+          <span className={styles.mascotTitle}>
+            <MessageSquareQuote size={isMobile ? 15 : 13} aria-hidden="true" />
+            <span>Mini IFA</span>
+            {speaking && (
+              <span className={styles.voiceWave} aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
+            )}
+          </span>
+          <span className={styles.mascotCounter}>
+            {speech.index === 0
+              ? en
+                ? "Greeting"
+                : "Sapaan"
+              : `${speech.index}/${PROFESSOR_LINES.length}`}
+          </span>
+          <button
+            type="button"
+            className={styles.mascotClose}
+            aria-label={en ? "Close narration" : "Tutup narasi"}
+            onClick={closeSpeech}
+          >
+            <X size={isMobile ? 15 : 13} aria-hidden="true" />
+          </button>
+        </div>
+        <p className={styles.mascotText} role="status">
+          {speech.text}
+        </p>
+        <div className={styles.mascotActions}>
+          <button
+            type="button"
+            className={styles.mascotBtn}
+            aria-pressed={mascotVoice}
+            title={
+              mascotVoice
+                ? en
+                  ? "Human voice on (click to mute)"
+                  : "Suara manusia aktif (klik untuk matikan)"
+                : en
+                  ? "Human voice muted (click to hear narration)"
+                  : "Suara manusia mati (klik untuk dengar narasi)"
+            }
+            onClick={() => {
+              const next = !mascotVoice;
+              studioAudio.setMascotEnabled(next);
+              if (next && speech) speakText(speech.text);
+              else stopSpeech();
+            }}
+          >
+            {mascotVoice ? (
+              <Volume2 size={isMobile ? 15 : 13} aria-hidden="true" />
+            ) : (
+              <VolumeX size={isMobile ? 15 : 13} aria-hidden="true" />
+            )}
+            <span>
+              {mascotVoice
+                ? en
+                  ? "Voice On"
+                  : "Suara Aktif"
+                : en
+                  ? "Voice Off"
+                  : "Suara Mati"}
+            </span>
+          </button>
+          <button
+            type="button"
+            className={styles.mascotBtn}
+            onClick={() => {
+              desk.current?.professorPoke();
+              nextNarration();
+            }}
+          >
+            <RefreshCw size={isMobile ? 14 : 12} aria-hidden="true" />
+            <span>{en ? "Next story" : "Cerita lain"}</span>
+          </button>
+        </div>
+      </div>
+    ) : null;
+
   return (
     <>
       <CrtReflection plates={plates} plate={plate} powerOn={powerOn} amber={amber} />
@@ -466,105 +582,20 @@ export function StudioDesk({
           }}
         />
       )}
-      {speech && figure && ready && (
-        <div
-          className={styles.mascotBubble}
-          data-mascot-speech
-          data-speaking={speaking}
-          role="dialog"
-          aria-label={en ? "Desk mascot narration" : "Narasi maskot meja"}
-          style={
-            {
-              "--mascot-x": pct((figure[0] + figure[2]) / 2, PLATE_W),
-              "--mascot-y": pct(figure[1], PLATE_H),
-            } as CSSProperties
-          }
-          onPointerDown={(event) => event.stopPropagation()}
-        >
-          <div className={styles.mascotBubbleHead}>
-            <span className={styles.mascotTitle}>
-              <MessageSquareQuote size={13} aria-hidden="true" />
-              <span>{en ? "Mini IFA" : "Mini IFA"}</span>
-              {speaking && (
-                <span className={styles.voiceWave} aria-hidden="true">
-                  <i />
-                  <i />
-                  <i />
-                </span>
-              )}
-            </span>
-            <span className={styles.mascotCounter}>
-              {speech.index === 0
-                ? en
-                  ? "Greeting"
-                  : "Sapaan"
-                : `${speech.index}/${PROFESSOR_LINES.length}`}
-            </span>
-            <button
-              type="button"
-              className={styles.mascotClose}
-              aria-label={en ? "Close narration" : "Tutup narasi"}
-              onClick={() => {
-                stopSpeech();
-                setSpeech(null);
-              }}
-            >
-              <X size={13} aria-hidden="true" />
-            </button>
-          </div>
-          <p className={styles.mascotText} role="status">
-            {speech.text}
-          </p>
-          <div className={styles.mascotActions}>
-            <button
-              type="button"
-              className={styles.mascotBtn}
-              aria-pressed={mascotVoice}
-              title={
-                mascotVoice
-                  ? en
-                    ? "Human voice on (click to mute)"
-                    : "Suara manusia aktif (klik untuk matikan)"
-                  : en
-                    ? "Human voice muted (click to hear narration)"
-                    : "Suara manusia mati (klik untuk dengar narasi)"
-              }
-              onClick={() => {
-                const next = !mascotVoice;
-                studioAudio.setMascotEnabled(next);
-                if (next && speech) speakText(speech.text);
-                else stopSpeech();
-              }}
-            >
-              {mascotVoice ? (
-                <Volume2 size={13} aria-hidden="true" />
-              ) : (
-                <VolumeX size={13} aria-hidden="true" />
-              )}
-              <span>
-                {mascotVoice
-                  ? en
-                    ? "Voice On"
-                    : "Suara Aktif"
-                  : en
-                    ? "Voice Off"
-                    : "Suara Mati"}
-              </span>
-            </button>
-            <button
-              type="button"
-              className={styles.mascotBtn}
-              onClick={() => {
-                desk.current?.professorPoke();
-                nextNarration();
-              }}
-            >
-              <RefreshCw size={12} aria-hidden="true" />
-              <span>{en ? "Next story" : "Cerita lain"}</span>
-            </button>
-          </div>
-        </div>
-      )}
+      {mascotBubble &&
+        (isMobile && typeof document !== "undefined"
+          ? createPortal(
+              <div
+                className={styles.mascotBackdrop}
+                onClick={(event) => {
+                  if (event.target === event.currentTarget) closeSpeech();
+                }}
+              >
+                {mascotBubble}
+              </div>,
+              document.body,
+            )
+          : mascotBubble)}
       {shapes && ready && (
         <NetHitLayer
           shapes={shapes}

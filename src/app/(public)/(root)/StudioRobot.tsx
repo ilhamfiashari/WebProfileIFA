@@ -1,6 +1,8 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { gsap } from "gsap";
 import { studioAudio } from "./studio-audio";
 import { preferredRobotVoice, robotGreeting, ROBOT_LINES, type RobotLocale } from "./studio-robot-speech";
@@ -16,11 +18,32 @@ export default function StudioRobot({ mode, running, locale }: { mode: string; r
   const robotRef = useRef<HTMLButtonElement>(null);
   const greet = useRef<(() => void) | null>(null);
   const [speech, setSpeech] = useState<string | null>(null);
+  const [isMobile, setIsMobile] = useState(false);
   const speaking = speech !== null;
   const queue = useRef<number[] | null>(null);
   const lastLine = useRef<number | null>(null);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const voiceTimer = useRef<number | null>(null);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 768px)");
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    if (!speech) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        window.speechSynthesis?.cancel();
+        setSpeech(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [speech]);
+
   useEffect(() => {
     // Some browsers populate the system voice list asynchronously.
     window.speechSynthesis?.getVoices();
@@ -147,13 +170,56 @@ export default function StudioRobot({ mode, running, locale }: { mode: string; r
     utteranceRef.current = message;
     engine.speak(message);
   };
-  return <button ref={robotRef} type="button" className={styles.robot} onClick={hello} data-studio-robot data-speaking={speaking} aria-label={locale === "en" ? "Robot: wave and say hello" : "Robot: melambaikan tangan dan menyapa"}>
-    <span className={styles.robotBody} />
-    <span className={styles.robotHead} data-robot-head>
-      <i className={styles.robotSocket} data-eye="left"><i className={styles.robotEye} data-robot-eye><i className={styles.robotPupil} data-robot-pupil /></i></i>
-      <i className={styles.robotSocket} data-eye="right"><i className={styles.robotEye} data-robot-eye><i className={styles.robotPupil} data-robot-pupil /></i></i>
-    </span>
-    <span className={styles.robotArm} data-robot-arm />
-    {speech && <span className={styles.robotSpeech} role="status">{speech}</span>}
-  </button>;
+  const closeSpeech = () => {
+    if (voiceTimer.current) window.clearTimeout(voiceTimer.current);
+    if (utteranceRef.current) {
+      utteranceRef.current.onstart = utteranceRef.current.onend = utteranceRef.current.onerror = null;
+      window.speechSynthesis?.cancel();
+      utteranceRef.current = null;
+    }
+    setSpeech(null);
+  };
+  return (
+    <>
+      <button ref={robotRef} type="button" className={styles.robot} onClick={hello} data-studio-robot data-speaking={speaking} aria-label={locale === "en" ? "Robot: wave and say hello" : "Robot: melambaikan tangan dan menyapa"}>
+        <span className={styles.robotBody} />
+        <span className={styles.robotHead} data-robot-head>
+          <i className={styles.robotSocket} data-eye="left"><i className={styles.robotEye} data-robot-eye><i className={styles.robotPupil} data-robot-pupil /></i></i>
+          <i className={styles.robotSocket} data-eye="right"><i className={styles.robotEye} data-robot-eye><i className={styles.robotPupil} data-robot-pupil /></i></i>
+        </span>
+        <span className={styles.robotArm} data-robot-arm />
+        {speech && !isMobile && <span className={styles.robotSpeech} role="status">{speech}</span>}
+      </button>
+      {speech && isMobile && typeof document !== "undefined" && createPortal(
+        <div
+          className={styles.robotSpeechBackdrop}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) closeSpeech();
+          }}
+        >
+          <div
+            className={styles.robotSpeechModal}
+            role="dialog"
+            aria-modal="true"
+            aria-label={locale === "en" ? "Robot greeting" : "Sapaan robot"}
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <div className={styles.robotSpeechHead}>
+              <strong>IFA Robot</strong>
+              <button
+                type="button"
+                className={styles.robotSpeechClose}
+                aria-label={locale === "en" ? "Close message" : "Tutup pesan"}
+                onClick={closeSpeech}
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
+            </div>
+            <p role="status">{speech}</p>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
+  );
 }

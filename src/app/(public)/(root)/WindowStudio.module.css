@@ -160,6 +160,59 @@
 .studio[data-phase="night"] { --eye-glow: .55cqw; }
 .robotArm { clip-path: polygon(0 12%, 29% 12%, 34% 36%, 38% 44%, 28% 50%, 0 48%); transform-origin: 35.8% 38.3%; } /* pivot: the shoulder joint */
 .robot .robotSpeech { position: absolute; inset: auto auto 102% 50%; width: max-content; max-width: 230px; text-align: left; height: auto; padding: 7px 10px; border-radius: 5px; background: #102332; color: #e4f4f8; font-size: 12px; font-weight: 500; line-height: 1.3; transform: translateX(-50%); }
+.robotSpeechBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 62;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(4 14 24 / 62%);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+.robotSpeechModal {
+  position: relative;
+  width: min(340px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 14px 16px;
+  border: 1px solid rgb(138 205 255 / 42%);
+  border-radius: 14px;
+  background: linear-gradient(155deg, rgb(14 31 50 / 96%), rgb(9 20 34 / 96%));
+  color: #edf7ff;
+  box-shadow: 0 20px 50px rgb(2 8 18 / 78%), 0 0 22px rgb(56 154 255 / 24%);
+}
+.robotSpeechHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.robotSpeechHead strong {
+  color: #8fd6ff;
+  font-size: 13px;
+  font-weight: 700;
+}
+.robotSpeechClose {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: rgb(255 255 255 / 9%);
+  color: #cbe7ff;
+  cursor: pointer;
+}
+.robotSpeechModal p {
+  margin: 0;
+  color: #f3f9ff;
+  font-size: 14px;
+  line-height: 1.55;
+}
 .robotShadow { position: absolute; z-index: 3; top: 69.4%; left: 44.9%; width: 4.5%; height: 1.2%; border-radius: 50%; background: #1a0e0c66; filter: blur(3px); }
 /* The base rests on the exposed strip of wood between the chair and the cat. */
 .iotNode {
@@ -385,8 +438,7 @@
     margin-bottom: var(--panel-space);
     clip-path: inset(0 0 calc(0px - var(--panel-space)) 0 round var(--scene-radius));
   }
-  .sceneFrame:has(.scene > .objectPanel) { --scene-panel-space: calc(var(--object-panel-height, 240px) + 8px); --drone-controls-offset: calc(var(--scene-panel-space) + 6px); }
-  .sceneFrame:has([data-studio-drone][data-selected="true"]) { --drone-panel-space: 80px; }
+  .sceneFrame:has(.scene > .objectPanel) { --scene-panel-space: calc(var(--object-panel-height, 240px) + 8px); }
   .logo { width: 138px; margin: 0 0 15px; }
   .intro h1 { max-width: none; font-size: 28px; }
   .intro p { max-width: 40ch; margin: 10px 0 15px; font-size: 13px; }

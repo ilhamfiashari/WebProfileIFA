@@ -2,6 +2,7 @@
 
 import { Crosshair, Flame, Rocket, Volume2, VolumeX, X, Zap } from "lucide-react";
 import { type RefObject, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import type { StudioCopy } from "@/i18n/dictionary/studio";
 import type { DeskPlate } from "./desk-renderer";
 import type { DeskSettings } from "./desk-settings";
@@ -80,6 +81,7 @@ export function StudioMascots({
   const [lastManeuver, setLastManeuver] = useState<RobotManeuverId | null>(null);
   const [aimingMissile, setAimingMissile] = useState(false);
   const [lockReticle, setLockReticle] = useState<{ id: number; x: string; y: string } | null>(null);
+  const [isMobile, setIsMobile] = useState(false);
   const reticleTimer = useRef<number>(0);
   const controlsId = useId();
   const en = locale === "en";
@@ -193,6 +195,14 @@ export function StudioMascots({
 
   useEffect(() => () => window.clearTimeout(reticleTimer.current), []);
 
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 768px)");
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
   // The robot turns its head toward a mouse or pen pointer near it.
   useEffect(() => {
     const root = plates.current;
@@ -263,6 +273,183 @@ export function StudioMascots({
     };
   }, [plates, ready, follow]);
 
+  const robotPanel = selected ? (
+    <div
+      id={controlsId}
+      className={isMobile ? `${styles.controls} ${styles.controlsMobile}` : styles.controls}
+      data-robot-controls
+      data-evo-level={evoLevel}
+      role="group"
+      aria-label={en ? "Flying robot controls" : "Kontrol robot terbang"}
+      onPointerDown={(event) => event.stopPropagation()}
+    >
+      <div className={styles.actions}>
+        <button
+          type="button"
+          aria-pressed={evoLevel === 0}
+          onClick={() => {
+            setAimingMissile(false);
+            setEvoLevel(0);
+            setLastManeuver(null);
+          }}
+          title={en ? "Default mode Lv.0 (Scout stunts)" : "Mode Default Lv.0 (Manuver klasik)"}
+        >
+          Lv.0
+        </button>
+        <button
+          type="button"
+          className={styles.evoLv1Btn}
+          aria-pressed={evoLevel === 1}
+          onClick={() => {
+            setAimingMissile(false);
+            setEvoLevel(1);
+            setLastManeuver(null);
+          }}
+          title={en ? "Blue Evolution Lv.1 (Wings & aerial acrobatics)" : "Evolution Lv.1: Biru + Sayap"}
+        >
+          <Flame size={14} aria-hidden="true" />
+          Lv.1
+        </button>
+        <button
+          type="button"
+          className={styles.evoLv2Btn}
+          aria-pressed={evoLevel === 2}
+          onClick={() => {
+            setEvoLevel(2);
+            setLastManeuver(null);
+          }}
+          title={en ? "Blue Evolution Lv.2 (Red Eyes + Combat Missiles)" : "Evolution Lv.2: Mata Merah + Misil"}
+        >
+          <Flame size={14} aria-hidden="true" />
+          Lv.2
+        </button>
+        {evoLevel === 2 && (
+          <>
+            <button
+              type="button"
+              className={styles.aimBtn}
+              aria-pressed={aimingMissile}
+              onClick={() => setAimingMissile((on) => !on)}
+              title={
+                aimingMissile
+                  ? en
+                    ? "Exit missile aiming mode (or press Esc / right-click)"
+                    : "Batalkan mode bidik misil (atau tekan Esc / klik kanan)"
+                  : en
+                    ? "Aim missiles by clicking anywhere in the studio"
+                    : "Bidik arah tembakan misil dengan klik area studio"
+              }
+            >
+              <Crosshair size={14} aria-hidden="true" />
+              {aimingMissile ? (en ? "Cancel" : "Batal Bidik") : en ? "Aim" : "Bidik"}
+            </button>
+            <button
+              type="button"
+              className={styles.missileBtn}
+              onClick={() => robot.current?.fireMissiles()}
+              title={en ? "Fire twin micro-missiles immediately" : "Tembakkan misil kembar sekarang"}
+            >
+              <Rocket size={14} aria-hidden="true" />
+              {en ? "Fire" : "Tembak"}
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            const id = robot.current?.performManeuver(undefined, true);
+            if (id) setLastManeuver(id);
+          }}
+          title={en ? "Cycle unique maneuvers for this level" : "Ganti manuver unik untuk level ini"}
+        >
+          <Zap size={14} aria-hidden="true" />
+          {en ? "Auto" : "Acak"}
+        </button>
+        <button
+          type="button"
+          aria-pressed={robotSound}
+          aria-label={
+            robotSound
+              ? en
+                ? "Mute robot sound"
+                : "Bisukan suara robot"
+              : en
+                ? "Enable robot sound"
+                : "Nyalakan suara robot"
+          }
+          title={
+            robotSound
+              ? en
+                ? "Robot sound on"
+                : "Suara robot aktif"
+              : en
+                ? "Robot sound muted"
+                : "Suara robot mati"
+          }
+          onClick={() => studioAudio.toggleRobot()}
+        >
+          {robotSound ? (
+            <Volume2 size={14} aria-hidden="true" />
+          ) : (
+            <VolumeX size={14} aria-hidden="true" />
+          )}
+          {en ? "Sound" : "Suara"}
+        </button>
+        <button
+          type="button"
+          className={styles.close}
+          onClick={() => {
+            setAimingMissile(false);
+            setSelected(false);
+          }}
+          aria-label={en ? "Close robot controls" : "Tutup kontrol robot"}
+        >
+          <X size={16} aria-hidden="true" />
+        </button>
+      </div>
+      <div
+        className={styles.maneuverGrid}
+        role="group"
+        aria-label={
+          en ? `Level ${evoLevel} signature maneuvers` : `Manuver khusus Level ${evoLevel}`
+        }
+      >
+        {LEVEL_MANEUVERS[evoLevel].map((move) => (
+          <button
+            key={move.id}
+            type="button"
+            className={styles.maneuverChip}
+            aria-pressed={lastManeuver === move.id}
+            onClick={() => {
+              const id = robot.current?.performManeuver(move.id, true);
+              if (id) setLastManeuver(id);
+            }}
+          >
+            <Zap size={11} aria-hidden="true" />
+            <span>{en ? move.enName : move.idName}</span>
+          </button>
+        ))}
+      </div>
+      <p role="status">
+        {evoLevel === 2 && aimingMissile
+          ? en
+            ? "Aiming active: tap studio to fire missiles; tap Cancel or press Esc to exit."
+            : "Mode Bidik aktif: ketuk area studio untuk tembak misil; ketuk Batal Bidik atau Esc untuk keluar."
+          : evoLevel === 2
+            ? en
+              ? "Lv.2 Overdrive: 4 combat maneuvers with live missile salvos + Aim/Fire."
+              : "Lv.2 Overdrive: 4 manuver tempur + salvo misil otomatis, atau klik Bidik/Tembak."
+            : evoLevel === 1
+              ? en
+                ? "Lv.1 Blue Wings: 4 high-speed plasma wing acrobatics unlocked."
+                : "Lv.1 Sayap Biru: 4 manuver akrobat sayap plasma berkecepatan tinggi aktif."
+              : en
+                ? "Lv.0 Default: 4 agile scout stunts. Switch to Lv.1 or Lv.2 for new moves!"
+                : "Lv.0 Default: 4 manuver klasik aktif. Ganti ke Lv.1 / Lv.2 untuk gerakan unik lainnya!"}
+      </p>
+    </div>
+  ) : null;
+
   return (
     <>
       <canvas
@@ -312,182 +499,10 @@ export function StudioMascots({
           aria-hidden="true"
         />
       )}
-      {selected && (
-        <div
-          id={controlsId}
-          className={styles.controls}
-          data-robot-controls
-          data-evo-level={evoLevel}
-          role="group"
-          aria-label={en ? "Flying robot controls" : "Kontrol robot terbang"}
-          onPointerDown={(event) => event.stopPropagation()}
-        >
-          <div className={styles.actions}>
-            <button
-              type="button"
-              aria-pressed={evoLevel === 0}
-              onClick={() => {
-                setAimingMissile(false);
-                setEvoLevel(0);
-                setLastManeuver(null);
-              }}
-              title={en ? "Default mode Lv.0 (Scout stunts)" : "Mode Default Lv.0 (Manuver klasik)"}
-            >
-              Lv.0
-            </button>
-            <button
-              type="button"
-              className={styles.evoLv1Btn}
-              aria-pressed={evoLevel === 1}
-              onClick={() => {
-                setAimingMissile(false);
-                setEvoLevel(1);
-                setLastManeuver(null);
-              }}
-              title={en ? "Blue Evolution Lv.1 (Wings & aerial acrobatics)" : "Evolution Lv.1: Biru + Sayap"}
-            >
-              <Flame size={14} aria-hidden="true" />
-              Lv.1
-            </button>
-            <button
-              type="button"
-              className={styles.evoLv2Btn}
-              aria-pressed={evoLevel === 2}
-              onClick={() => {
-                setEvoLevel(2);
-                setLastManeuver(null);
-              }}
-              title={en ? "Blue Evolution Lv.2 (Red Eyes + Combat Missiles)" : "Evolution Lv.2: Mata Merah + Misil"}
-            >
-              <Flame size={14} aria-hidden="true" />
-              Lv.2
-            </button>
-            {evoLevel === 2 && (
-              <>
-                <button
-                  type="button"
-                  className={styles.aimBtn}
-                  aria-pressed={aimingMissile}
-                  onClick={() => setAimingMissile((on) => !on)}
-                  title={
-                    aimingMissile
-                      ? en
-                        ? "Exit missile aiming mode (or press Esc / right-click)"
-                        : "Batalkan mode bidik misil (atau tekan Esc / klik kanan)"
-                      : en
-                        ? "Aim missiles by clicking anywhere in the studio"
-                        : "Bidik arah tembakan misil dengan klik area studio"
-                  }
-                >
-                  <Crosshair size={14} aria-hidden="true" />
-                  {aimingMissile ? (en ? "Cancel" : "Batal Bidik") : en ? "Aim" : "Bidik"}
-                </button>
-                <button
-                  type="button"
-                  className={styles.missileBtn}
-                  onClick={() => robot.current?.fireMissiles()}
-                  title={en ? "Fire twin micro-missiles immediately" : "Tembakkan misil kembar sekarang"}
-                >
-                  <Rocket size={14} aria-hidden="true" />
-                  {en ? "Fire" : "Tembak"}
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                const id = robot.current?.performManeuver(undefined, true);
-                if (id) setLastManeuver(id);
-              }}
-              title={en ? "Cycle unique maneuvers for this level" : "Ganti manuver unik untuk level ini"}
-            >
-              <Zap size={14} aria-hidden="true" />
-              {en ? "Auto" : "Acak"}
-            </button>
-            <button
-              type="button"
-              aria-pressed={robotSound}
-              aria-label={
-                robotSound
-                  ? en
-                    ? "Mute robot sound"
-                    : "Bisukan suara robot"
-                  : en
-                    ? "Enable robot sound"
-                    : "Nyalakan suara robot"
-              }
-              title={
-                robotSound
-                  ? en
-                    ? "Robot sound on"
-                    : "Suara robot aktif"
-                  : en
-                    ? "Robot sound muted"
-                    : "Suara robot mati"
-              }
-              onClick={() => studioAudio.toggleRobot()}
-            >
-              {robotSound ? (
-                <Volume2 size={14} aria-hidden="true" />
-              ) : (
-                <VolumeX size={14} aria-hidden="true" />
-              )}
-              {en ? "Sound" : "Suara"}
-            </button>
-            <button
-              type="button"
-              className={styles.close}
-              onClick={() => {
-                setAimingMissile(false);
-                setSelected(false);
-              }}
-              aria-label={en ? "Close robot controls" : "Tutup kontrol robot"}
-            >
-              <X size={16} aria-hidden="true" />
-            </button>
-          </div>
-          <div
-            className={styles.maneuverGrid}
-            role="group"
-            aria-label={
-              en ? `Level ${evoLevel} signature maneuvers` : `Manuver khusus Level ${evoLevel}`
-            }
-          >
-            {LEVEL_MANEUVERS[evoLevel].map((move) => (
-              <button
-                key={move.id}
-                type="button"
-                className={styles.maneuverChip}
-                aria-pressed={lastManeuver === move.id}
-                onClick={() => {
-                  const id = robot.current?.performManeuver(move.id, true);
-                  if (id) setLastManeuver(id);
-                }}
-              >
-                <Zap size={11} aria-hidden="true" />
-                <span>{en ? move.enName : move.idName}</span>
-              </button>
-            ))}
-          </div>
-          <p role="status">
-            {evoLevel === 2 && aimingMissile
-              ? en
-                ? "Aiming active: left-click to fire missiles; click Cancel, right-click, or press Esc to exit."
-                : "Mode Bidik aktif: klik kiri untuk tembak misil; klik Batal Bidik, klik kanan, atau Esc untuk keluar."
-              : evoLevel === 2
-                ? en
-                  ? "Lv.2 Overdrive: 4 combat maneuvers with live missile salvos + Aim/Fire."
-                  : "Lv.2 Overdrive: 4 manuver tempur + salvo misil otomatis, atau klik Bidik/Tembak."
-                : evoLevel === 1
-                  ? en
-                    ? "Lv.1 Blue Wings: 4 high-speed plasma wing acrobatics unlocked."
-                    : "Lv.1 Sayap Biru: 4 manuver akrobat sayap plasma berkecepatan tinggi aktif."
-                  : en
-                    ? "Lv.0 Default: 4 agile scout stunts. Switch to Lv.1 or Lv.2 for new moves!"
-                    : "Lv.0 Default: 4 manuver klasik aktif. Ganti ke Lv.1 / Lv.2 untuk gerakan unik lainnya!"}
-          </p>
-        </div>
-      )}
+      {robotPanel &&
+        (isMobile && typeof document !== "undefined"
+          ? createPortal(robotPanel, document.body)
+          : robotPanel)}
     </>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import { X } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import styles from "./StudioPopover.module.css";
 
 const PLATE_W = 1774;
@@ -45,9 +46,19 @@ export function StudioPopover({
 }) {
   const card = useRef<HTMLDivElement>(null);
   const latest = useRef(onClose);
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches,
+  );
   useEffect(() => {
     latest.current = onClose;
   });
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 768px)");
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
   useEffect(() => {
     // Focus the card itself (screen readers announce it; no focus ring on a pointer open).
     card.current?.focus({ preventScroll: true });
@@ -59,20 +70,25 @@ export function StudioPopover({
   }, []);
   const right = side ? side === "left" : x > PLATE_W * 0.55;
   const below = y < PLATE_H * 0.32;
-  return (
+  const content = (
     <div
       ref={card}
       id={id}
       tabIndex={-1}
       role="dialog"
+      aria-modal={isMobile || undefined}
       aria-label={title}
-      className={styles.popover}
-      data-side={right ? "left" : "right"}
-      data-below={below}
-      style={{
-        left: `${((x / PLATE_W) * 100).toFixed(2)}%`,
-        top: `${((y / PLATE_H) * 100).toFixed(2)}%`,
-      }}
+      className={isMobile ? `${styles.popover} ${styles.modal}` : styles.popover}
+      data-side={isMobile ? undefined : right ? "left" : "right"}
+      data-below={isMobile ? undefined : below}
+      style={
+        isMobile
+          ? undefined
+          : {
+              left: `${((x / PLATE_W) * 100).toFixed(2)}%`,
+              top: `${((y / PLATE_H) * 100).toFixed(2)}%`,
+            }
+      }
       data-studio-popover
       onPointerDown={(event) => event.stopPropagation()}
     >
@@ -96,6 +112,22 @@ export function StudioPopover({
       {note && <p className={styles.note}>{note}</p>}
     </div>
   );
+
+  if (isMobile && typeof document !== "undefined") {
+    return createPortal(
+      <div
+        className={styles.backdrop}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) onClose();
+        }}
+      >
+        {content}
+      </div>,
+      document.body,
+    );
+  }
+
+  return content;
 }
 
 /** A one-line hover label (city names on the map). */
