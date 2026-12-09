@@ -106,8 +106,23 @@
 
 @media (max-width: 768px) {
   .panel {
-    bottom: max(12px, env(safe-area-inset-bottom));
+    top: 50%;
+    right: auto;
+    bottom: auto;
     left: 50%;
+    width: min(340px, calc(100vw - 24px));
+    max-height: calc(100dvh - 32px);
+    padding: 14px 16px;
+    border: 1px solid rgb(138 205 255 / 32%);
+    border-radius: 14px;
+    box-shadow: 0 20px 50px rgb(2 8 18 / 78%);
+    transform: translate(-50%, -50%);
+  }
+
+  .panel::backdrop {
+    background: rgb(4 12 22 / 64%);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
   }
 
   .panel button {

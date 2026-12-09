@@ -1,11 +1,12 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { gsap } from "gsap";
 import { studioAudio } from "./studio-audio";
-import { preferredRobotVoice, robotGreeting, ROBOT_LINES, type RobotLocale } from "./studio-robot-speech";
+import { createMascotVoicePlayer } from "./studio-mascot-voice";
+import { robotGreeting, ROBOT_LINES, type RobotLocale } from "./studio-robot-speech";
 import styles from "./WindowStudio.module.css";
 
 /**
@@ -20,10 +21,19 @@ export default function StudioRobot({ mode, running, locale }: { mode: string; r
   const [speech, setSpeech] = useState<string | null>(null);
   const [isMobile, setIsMobile] = useState(false);
   const speaking = speech !== null;
+  const mascotVoice = useSyncExternalStore(
+    studioAudio.subscribe,
+    studioAudio.getMascotEnabled,
+    () => false,
+  );
   const queue = useRef<number[] | null>(null);
   const lastLine = useRef<number | null>(null);
-  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const voicePlayer = useRef<ReturnType<typeof createMascotVoicePlayer> | null>(null);
   const voiceTimer = useRef<number | null>(null);
+  useEffect(() => {
+    if (!mascotVoice) voicePlayer.current?.stop();
+  }, [mascotVoice]);
+
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 768px)");
     const update = () => setIsMobile(mq.matches);
@@ -33,10 +43,14 @@ export default function StudioRobot({ mode, running, locale }: { mode: string; r
   }, []);
 
   useEffect(() => {
+    if (!mascotVoice) voicePlayer.current?.stop();
+  }, [mascotVoice]);
+
+  useEffect(() => {
     if (!speech) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        window.speechSynthesis?.cancel();
+        voicePlayer.current?.stop();
         setSpeech(null);
       }
     };
@@ -45,16 +59,21 @@ export default function StudioRobot({ mode, running, locale }: { mode: string; r
   }, [speech]);
 
   useEffect(() => {
+    if (!mascotVoice) voicePlayer.current?.stop();
+  }, [mascotVoice]);
+
+  useEffect(() => {
     // Some browsers populate the system voice list asynchronously.
     window.speechSynthesis?.getVoices();
     return () => {
       if (voiceTimer.current) window.clearTimeout(voiceTimer.current);
-      if (utteranceRef.current) {
-        utteranceRef.current.onstart = utteranceRef.current.onend = utteranceRef.current.onerror = null;
-        window.speechSynthesis?.cancel();
-      }
+      voicePlayer.current?.stop();
     };
   }, []);
+  useEffect(() => {
+    if (!mascotVoice) voicePlayer.current?.stop();
+  }, [mascotVoice]);
+
   useEffect(() => {
     const robot = robotRef.current, scene = robot?.closest<HTMLElement>("[data-studio-theme]");
     if (!robot || !scene || !running || mode === "off") return;
@@ -143,40 +162,28 @@ export default function StudioRobot({ mode, running, locale }: { mode: string; r
       if (voiceTimer.current) window.clearTimeout(voiceTimer.current);
       voiceTimer.current = window.setTimeout(() => setSpeech(null), ms);
     };
-    hideAfter(2900 + text.length * 51);
 
     // Respect default-muted setting: speak aloud only when mascot human voice is enabled.
-    if (!studioAudio.getMascotEnabled()) return;
-    if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) return;
-    const engine = window.speechSynthesis;
-    if (utteranceRef.current) {
-      utteranceRef.current.onstart = utteranceRef.current.onend = utteranceRef.current.onerror = null;
-      engine.cancel();
+    if (!studioAudio.getMascotEnabled()) {
+      voicePlayer.current?.stop();
+      hideAfter(2900 + text.length * 51);
+      return;
     }
 
-    const message = new SpeechSynthesisUtterance(text);
-    message.lang = locale === "en" ? "en-US" : "id-ID";
-    const voice = preferredRobotVoice(engine.getVoices(), locale);
-    if (voice) message.voice = voice;
-    message.rate = locale === "en" ? .96 : .94;
-    message.pitch = 1;
-    message.volume = .74;
-    message.onstart = () => hideAfter(1700 + text.length * 97);
-    message.onend = () => {
-      utteranceRef.current = null;
-      hideAfter(900);
-    };
-    message.onerror = () => { utteranceRef.current = null; };
-    utteranceRef.current = message;
-    engine.speak(message);
+    if (!voicePlayer.current) voicePlayer.current = createMascotVoicePlayer();
+    hideAfter(22000);
+    voicePlayer.current.play(locale, text, {
+      volume: 0.9,
+      onStart: (durationMs) => hideAfter((durationMs ?? 2400 + text.length * 97) + 2600),
+      onEnd: () => hideAfter(1800),
+    });
+    const nextIdx = queue.current.at(-1);
+    const nextText = nextIdx !== undefined ? ROBOT_LINES[nextIdx]?.[locale === "en" ? 1 : 0] : null;
+    if (nextText) voicePlayer.current.preload(locale, nextText);
   };
   const closeSpeech = () => {
     if (voiceTimer.current) window.clearTimeout(voiceTimer.current);
-    if (utteranceRef.current) {
-      utteranceRef.current.onstart = utteranceRef.current.onend = utteranceRef.current.onerror = null;
-      window.speechSynthesis?.cancel();
-      utteranceRef.current = null;
-    }
+    voicePlayer.current?.stop();
     setSpeech(null);
   };
   return (

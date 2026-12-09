@@ -236,22 +236,22 @@
   }
 }
 
-/* Narrow embedded containers on desktop: dock to bottom edge of the scene. */
+/* Narrow embedded containers: center the popover cleanly inside the scene. */
 @container (max-width: 560px) {
   .popover:not(.modal),
   .popover:not(.modal)[data-side="left"],
   .popover:not(.modal)[data-below="true"],
   .popover:not(.modal)[data-side="left"][data-below="true"] {
-    top: auto !important;
-    right: 6px;
-    bottom: 6px;
-    left: 6px !important;
-    width: auto;
-    max-height: calc(100% - 12px);
+    top: 50% !important;
+    right: auto;
+    bottom: auto;
+    left: 50% !important;
+    width: min(320px, calc(100% - 16px));
+    max-height: calc(100% - 16px);
     overflow: auto;
-    padding: 8px 10px;
-    font-size: 11px;
-    transform: none;
+    padding: 10px 12px;
+    font-size: 11.5px;
+    transform: translate(-50%, -50%);
   }
   .popover:not(.modal) .rows {
     grid-template-columns: 1fr 1fr;

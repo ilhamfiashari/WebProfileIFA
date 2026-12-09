@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Pre-render the desk mascot's narration as natural male neural-TTS MP3 files.
 
-Source of text : src/app/(public)/(root)/studio-robot-speech.ts (PROFESSOR_LINES + professorGreeting)
+Source of text : src/app/(public)/(root)/studio-robot-speech.ts
+                 (PROFESSOR_LINES, professorGreeting, ROBOT_LINES, robotGreeting)
 Output audio   : public/audio/mascot/<locale>-<fnv1a(text)>.mp3
 Output manifest: src/app/(public)/(root)/studio-mascot-voice-manifest.ts
 
@@ -36,7 +37,7 @@ def fnv1a(text: str) -> str:
 def extract_pairs() -> list[tuple[str, str]]:
     src = SPEECH_TS.read_text(encoding="utf-8")
     start = src.index("export const PROFESSOR_LINES")
-    end = src.index("export const ROBOT_LINES")
+    end = src.index("function voiceScore")
     block = src[start:end]
     string = r'"((?:[^"\\]|\\.)*)"'
     pat = re.compile(r"\[\s*" + string + r"\s*,\s*" + string + r"\s*,?\s*\]", re.S)

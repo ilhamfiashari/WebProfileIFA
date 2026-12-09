@@ -25,12 +25,8 @@ import { studioAudio } from "./studio-audio";
 import styles from "./StudioDesk.module.css";
 import { StudioPopover } from "./StudioPopover";
 import { getNetStats, requestStudioIotReading, subscribeNetStats } from "./studio-net";
-import { mascotClipUrl } from "./studio-mascot-voice";
-import {
-  preferredMascotVoice,
-  PROFESSOR_LINES,
-  professorGreeting,
-} from "./studio-robot-speech";
+import { createMascotVoicePlayer } from "./studio-mascot-voice";
+import { PROFESSOR_LINES, professorGreeting } from "./studio-robot-speech";
 import { type HomeSummary, type HomeSummaryVisibility, StudioHologram } from "./StudioHologram";
 
 const PLATE_W = 1774;
@@ -91,8 +87,7 @@ export function StudioDesk({
   const [isMobile, setIsMobile] = useState(false);
   const speechQueue = useRef<number[] | null>(null);
   const lastSpeechIdx = useRef<number | null>(null);
-  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
-  const clipRef = useRef<HTMLAudioElement | null>(null);
+  const voicePlayer = useRef<ReturnType<typeof createMascotVoicePlayer> | null>(null);
   const speechTimer = useRef<number | null>(null);
   const mascotVoice = useSyncExternalStore(
     studioAudio.subscribe,
@@ -106,97 +101,57 @@ export function StudioDesk({
   });
 
   const stopSpeech = useCallback(() => {
-    if (clipRef.current) {
-      const clip = clipRef.current;
-      clipRef.current = null;
-      clip.onplay = clip.onended = clip.onerror = null;
-      clip.pause();
-      clip.removeAttribute("src");
-      clip.load();
-    }
-    if (utteranceRef.current) {
-      utteranceRef.current.onstart =
-        utteranceRef.current.onend =
-        utteranceRef.current.onerror =
-          null;
-      utteranceRef.current = null;
-    }
-    if (typeof window !== "undefined") {
-      window.speechSynthesis?.cancel();
-    }
+    voicePlayer.current?.stop();
     setSpeaking(false);
   }, []);
 
-  const scheduleHideSpeech = useCallback((ms: number) => {
-    if (speechTimer.current) window.clearTimeout(speechTimer.current);
-    speechTimer.current = window.setTimeout(() => {
-      setSpeech(null);
-      setSpeaking(false);
-    }, ms);
+  const clearHideSpeech = useCallback(() => {
+    if (speechTimer.current) {
+      window.clearTimeout(speechTimer.current);
+      speechTimer.current = null;
+    }
   }, []);
+
+  const scheduleHideSpeech = useCallback(
+    (ms: number) => {
+      clearHideSpeech();
+      speechTimer.current = window.setTimeout(() => {
+        speechTimer.current = null;
+        setSpeech(null);
+        setSpeaking(false);
+      }, ms);
+    },
+    [clearHideSpeech],
+  );
 
   const speakText = useCallback(
     (text: string) => {
       if (typeof window === "undefined") return;
-      stopSpeech();
-
-      // Preferred: pre-rendered natural male neural voice (same on every device).
-      const clipUrl = mascotClipUrl(locale, text);
-      if (clipUrl) {
-        const clip = new Audio(clipUrl);
-        clip.volume = 0.95;
-        clipRef.current = clip;
-        clip.onplay = () => {
+      if (!voicePlayer.current) voicePlayer.current = createMascotVoicePlayer();
+      setSpeaking(true);
+      // Safety ceiling while audio buffers; replaced as soon as playback starts or ends.
+      scheduleHideSpeech(22000);
+      voicePlayer.current.play(locale, text, {
+        volume: 0.95,
+        onStart: (durationMs) => {
           setSpeaking(true);
-          scheduleHideSpeech(2600 + text.length * 105);
-        };
-        clip.onended = () => {
-          if (clipRef.current === clip) clipRef.current = null;
+          scheduleHideSpeech((durationMs ?? 2800 + text.length * 105) + 3200);
+        },
+        onEnd: () => {
           setSpeaking(false);
-          scheduleHideSpeech(2400);
-        };
-        clip.onerror = () => {
-          if (clipRef.current === clip) clipRef.current = null;
-          setSpeaking(false);
-        };
-        void clip.play().catch(() => {
-          if (clipRef.current === clip) clipRef.current = null;
-          setSpeaking(false);
-        });
-        return;
-      }
-
-      // Fallback: browser speech synthesis (male voice if the device has one).
-      if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
-        return;
-      }
-      const engine = window.speechSynthesis;
-      const message = new SpeechSynthesisUtterance(text);
-      message.lang = locale === "en" ? "en-US" : "id-ID";
-      const { voice } = preferredMascotVoice(engine.getVoices(), locale);
-      if (voice) message.voice = voice;
-      // Keep the voice's own natural timbre: no pitch shifting (it sounds artificial).
-      message.rate = 0.97;
-      message.pitch = 1;
-      message.volume = 0.95;
-      message.onstart = () => {
-        setSpeaking(true);
-        scheduleHideSpeech(2600 + text.length * 105);
-      };
-      message.onend = () => {
-        utteranceRef.current = null;
-        setSpeaking(false);
-        scheduleHideSpeech(2400);
-      };
-      message.onerror = () => {
-        utteranceRef.current = null;
-        setSpeaking(false);
-      };
-      utteranceRef.current = message;
-      engine.speak(message);
+          scheduleHideSpeech(2600);
+        },
+      });
     },
-    [locale, scheduleHideSpeech, stopSpeech],
+    [locale, scheduleHideSpeech],
   );
+
+  const peekNextLine = useCallback(() => {
+    const queue = speechQueue.current;
+    if (!queue || !queue.length) return null;
+    const nextIdx = queue[queue.length - 1];
+    return PROFESSOR_LINES[nextIdx]?.[locale === "en" ? 1 : 0] ?? null;
+  }, [locale]);
 
   const nextNarration = useCallback(
     (forceSpeak = false) => {
@@ -225,14 +180,16 @@ export function StudioDesk({
       }
       const text = line[locale === "en" ? 1 : 0];
       setSpeech({ text, index: displayIndex });
-      scheduleHideSpeech(5200 + text.length * 62);
       if (forceSpeak || studioAudio.getMascotEnabled()) {
         speakText(text);
+        const upcoming = peekNextLine();
+        if (upcoming) voicePlayer.current?.preload(locale, upcoming);
       } else {
         stopSpeech();
+        scheduleHideSpeech(5600 + text.length * 62);
       }
     },
-    [locale, scheduleHideSpeech, speakText, stopSpeech],
+    [locale, peekNextLine, scheduleHideSpeech, speakText, stopSpeech],
   );
 
   useEffect(() => {
