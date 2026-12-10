@@ -29,6 +29,7 @@ export default function BlogCard({
   const t = useT();
   const locale = useLocale();
   const formattedDate = new Date(blog.date).toLocaleDateString(intlTag(locale), {
+    timeZone: "Asia/Jakarta",
     month: "long",
     day: "numeric",
     year: "numeric",

@@ -213,7 +213,7 @@ function mouseLogoTexture(anisotropy: number, onReady: () => void) {
   const sharp = document.createElement("canvas");
   sharp.width = W;
   sharp.height = H;
-  const sharpCtx = sharp.getContext("2d");
+  const sharpCtx = sharp.getContext("2d", { willReadFrequently: true });
 
   const small = document.createElement("canvas");
   small.width = 48;
@@ -223,7 +223,7 @@ function mouseLogoTexture(anisotropy: number, onReady: () => void) {
   const halo = document.createElement("canvas");
   halo.width = W;
   halo.height = H;
-  const haloCtx = halo.getContext("2d");
+  const haloCtx = halo.getContext("2d", { willReadFrequently: true });
 
   const texture = new CanvasTexture(out);
   texture.flipY = false;

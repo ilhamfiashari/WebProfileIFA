@@ -894,7 +894,7 @@ function capturePlate(
   const { x, y, width, height } = WINDOW_REGION;
   const scale = Math.min(1, maxWidth / (width * k));
   const view = canvas2d(width * k * scale, height * k * scale);
-  const vctx = view.getContext("2d");
+  const vctx = view.getContext("2d", { willReadFrequently: true });
   if (!vctx) return null;
   vctx.drawImage(image, x * k, y * k, width * k, height * k, 0, 0, view.width, view.height);
   // Halving steps keep the haze smooth (a single large downscale aliases).

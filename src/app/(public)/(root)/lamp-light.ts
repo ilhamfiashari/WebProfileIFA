@@ -85,7 +85,7 @@ export class LampLight {
     const canvas = document.createElement("canvas");
     canvas.width = W;
     canvas.height = H;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) return;
     ctx.setTransform(SCALE, 0, 0, SCALE, -REGION.x * SCALE, -REGION.y * SCALE);
     ctx.fillStyle = "white";

@@ -16,7 +16,7 @@ type Mode = "upload" | "draw";
  * on a generated document, since that aligns the image's own edge, not
  * whatever ink happens to be inside it. */
 function trimSignatureCanvas(source: HTMLCanvasElement): HTMLCanvasElement | null {
-  const ctx = source.getContext("2d");
+  const ctx = source.getContext("2d", { willReadFrequently: true });
   if (!ctx) return null;
   const { width, height } = source;
   const { data } = ctx.getImageData(0, 0, width, height);
@@ -65,7 +65,7 @@ function SignaturePad({ onDirtyChange, canvasRef }: {
       const rect = canvas.getBoundingClientRect();
       canvas.width = rect.width * ratio;
       canvas.height = rect.height * ratio;
-      const ctx = canvas.getContext("2d");
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
       ctx?.scale(ratio, ratio);
       if (ctx) {
         ctx.lineCap = "round";
@@ -93,7 +93,7 @@ function SignaturePad({ onDirtyChange, canvasRef }: {
   const handlePointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
     if (!drawingRef.current) return;
     const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
+    const ctx = canvas?.getContext("2d", { willReadFrequently: true });
     const last = lastPointRef.current;
     if (!ctx || !last) return;
     const point = pointFromEvent(event);
@@ -173,7 +173,7 @@ export function SignatureUpload({ hasSignature }: { hasSignature: boolean }) {
 
   const clearCanvas = () => {
     const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
+    const ctx = canvas?.getContext("2d", { willReadFrequently: true });
     if (canvas && ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
     setCanvasDirty(false);
   };

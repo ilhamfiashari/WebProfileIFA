@@ -391,6 +391,7 @@ export default function BlogDirectory({
                 <div className={styles.heroMeta}>
                   <span>
                     {new Date(hero.date).toLocaleDateString(locale === "id" ? "id-ID" : "en-US", {
+                      timeZone: "Asia/Jakarta",
                       day: "numeric",
                       month: "long",
                       year: "numeric",

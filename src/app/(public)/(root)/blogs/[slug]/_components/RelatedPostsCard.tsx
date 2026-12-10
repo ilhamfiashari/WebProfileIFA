@@ -30,6 +30,7 @@ export function RelatedPostsCard({
         {posts.slice(0, 4).map((related) => {
           const formattedDate = related.publishedAt
             ? new Date(related.publishedAt).toLocaleDateString(intlTag(locale), {
+                timeZone: "Asia/Jakarta",
                 day: "numeric",
                 month: "long",
                 year: "numeric",

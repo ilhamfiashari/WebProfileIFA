@@ -12,6 +12,7 @@ const MAX_INLINE_REPLIES = 2;
 
 function formatDate(value: string, locale: Locale) {
   return new Date(value).toLocaleDateString(intlTag(locale), {
+    timeZone: "Asia/Jakarta",
     day: "numeric",
     month: "long",
     year: "numeric",

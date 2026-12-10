@@ -91,6 +91,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const uniqueTags = post.tags.filter((tag) => !categorySet.has(tag.trim().toLowerCase()));
 
   const formattedDate = new Date(post.date).toLocaleDateString(intlTag(locale), {
+    timeZone: "Asia/Jakarta",
     month: "long",
     day: "numeric",
     year: "numeric",
