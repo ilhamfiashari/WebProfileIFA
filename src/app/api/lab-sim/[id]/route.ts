@@ -32,6 +32,9 @@ const SIMULATIONS = new Map<string, string>([
   ["mobilitas-layer3-mobile-ip", "mobilitas-layer3-mobile-ip.html"],
   ["mobile-ip-indirect-direct-routing", "mobile-ip-indirect-direct-routing.html"],
   ["desain-konfigurasi-ap", "desain-konfigurasi-ap.html"],
+  ["nat-pat-vpn", "nat-pat-vpn.html"],
+  ["sdn-openflow-nfv", "sdn-openflow-nfv.html"],
+  ["mqtt-coap-edge", "mqtt-coap-edge.html"],
 ]);
 
 const SIM_DIR = join(process.cwd(), "src", "data", "simulations");
