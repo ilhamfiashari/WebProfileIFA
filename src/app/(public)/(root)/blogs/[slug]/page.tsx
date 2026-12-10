@@ -224,7 +224,8 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
                     width={1200}
                     height={630}
                     className="h-auto w-full rounded-2xl border border-border object-cover shadow-xs"
-                    priority
+                    loading="eager"
+                    fetchPriority="high"
                   />
                 </figure>
               </AnimatedSection>

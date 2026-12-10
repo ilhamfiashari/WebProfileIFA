@@ -136,7 +136,8 @@ function StudioPlates({ plate }: { plate: StudioPlate }) {
           alt=""
           fill
           sizes="(max-width: 999px) 100vw, 72vw"
-          priority={index === 0}
+          loading="eager"
+          fetchPriority={index === 0 ? "high" : undefined}
           className={styles.studioPlate}
           data-plate-name={name}
           data-active={name === shown}
@@ -773,7 +774,7 @@ export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES
     >
       <div className={styles.ambient} aria-hidden="true" />
       <div className={styles.intro}>
-        <Image className={styles.brandLogo} src="/images/logo.png" width={965} height={400} priority alt="IFA" />
+        <Image className={styles.brandLogo} src="/images/logo.png" width={965} height={400} loading="eager" fetchPriority="high" alt="IFA" />
         <h1 className={styles.lead}>
           <span className={styles.srOnly}>{copy.lead}</span>
           <span aria-hidden="true">{copy.lead.slice(0, leadChars)}</span>

@@ -120,7 +120,8 @@ export function MobileNav({ items, onClose }: MobileNavProps) {
               // way an explicit CSS aspect-ratio would, so the logo rendered
               // squashed/stretched instead of at its real proportions.
               className="h-7 w-auto self-start"
-              priority
+              loading="eager"
+              fetchPriority="high"
             />
             <span className="min-w-0">
               <span className="block truncate text-base font-bold text-foreground">

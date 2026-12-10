@@ -120,7 +120,8 @@ export default async function AboutPage() {
               src="/images/logo.png"
               width={965}
               height={400}
-              priority
+              loading="eager"
+              fetchPriority="high"
               alt="IFA — Ilham Firman Ashari"
               sizes="(max-width: 760px) 190px, 230px"
             />
