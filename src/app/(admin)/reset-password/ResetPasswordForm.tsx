@@ -1,19 +1,21 @@
 "use client";
 
-import Label from "@/components/form/Label";
-import { PasswordField } from "@/components/form/input/PasswordField";
+import { useLocale, useT } from "@/i18n/client";
+import styles from "@/components/portal-entry/PortalEntry.module.css";
 import Alert from "@/components/ui/alert/Alert";
-import Button from "@/components/ui/button/Button";
-import { useT } from "@/i18n/client";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export function ResetPasswordForm() {
   const t = useT();
+  const en = useLocale() === "en";
   const router = useRouter();
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -50,45 +52,80 @@ export function ResetPasswordForm() {
 
   return (
     <div>
-      <div className="mb-8">
-        <h1 className="mb-2 text-title-sm font-semibold text-gray-800 dark:text-white/90">
-          {t("Reset password")}
-        </h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400">{t("Choose a new password.")}</p>
-      </div>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <form onSubmit={handleSubmit} className={styles.form} aria-busy={submitting}>
         <div>
-          <Label htmlFor="new-password">{t("New password")}</Label>
-          <PasswordField
-            id="new-password"
-            name="newPassword"
-            autoComplete="new-password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            required
-          />
+          <label htmlFor="new-password">{t("New password")}</label>
+          <div className={styles.password}>
+            <input
+              id="new-password"
+              name="newPassword"
+              type={showNew ? "text" : "password"}
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              required
+            />
+            <button
+              type="button"
+              onClick={() => setShowNew((v) => !v)}
+              aria-controls="new-password"
+              aria-label={
+                showNew
+                  ? (en ? "Hide password" : "Sembunyikan kata sandi")
+                  : (en ? "Show password" : "Tampilkan kata sandi")
+              }
+            >
+              {showNew ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+            </button>
+          </div>
         </div>
         <div>
-          <Label htmlFor="confirm-password">{t("Confirm new password")}</Label>
-          <PasswordField
-            id="confirm-password"
-            name="confirmPassword"
-            autoComplete="new-password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            required
-          />
+          <label htmlFor="confirm-password">{t("Confirm new password")}</label>
+          <div className={styles.password}>
+            <input
+              id="confirm-password"
+              name="confirmPassword"
+              type={showConfirm ? "text" : "password"}
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              required
+            />
+            <button
+              type="button"
+              onClick={() => setShowConfirm((v) => !v)}
+              aria-controls="confirm-password"
+              aria-label={
+                showConfirm
+                  ? (en ? "Hide password" : "Sembunyikan kata sandi")
+                  : (en ? "Show password" : "Tampilkan kata sandi")
+              }
+            >
+              {showConfirm ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+            </button>
+          </div>
         </div>
-        {error && <Alert variant="error" title={t("Couldn't reset password")} message={error} />}
-        <Button type="submit" className="w-full" size="sm" loading={submitting}>
-          {t("Reset password")}
-        </Button>
+        {error && (
+          <div role="alert">
+            <Alert variant="error" title={t("Couldn't reset password")} message={error} />
+          </div>
+        )}
+        <button type="submit" className={`${styles.action} ${styles.primary}`} disabled={submitting}>
+          <span />
+          <span>{t("Reset password")}</span>
+          {submitting ? (
+            <LoaderCircle aria-hidden="true" className={styles.spinner} />
+          ) : (
+            <ArrowRight aria-hidden="true" />
+          )}
+        </button>
       </form>
-      <p className="mt-5 text-center text-sm text-gray-500 dark:text-gray-400">
-        <Link href="/login-admin-ifa" className="font-medium text-brand-500 hover:text-brand-600">
-          {t("Back to sign in")}
-        </Link>
-      </p>
+      <div className={styles.divider}>{t("atau")}</div>
+      <Link href="/login-admin-ifa" className={`${styles.action} ${styles.secondary}`}>
+        <ArrowLeft aria-hidden="true" />
+        <span>{t("Back to sign in")}</span>
+        <span />
+      </Link>
     </div>
   );
 }

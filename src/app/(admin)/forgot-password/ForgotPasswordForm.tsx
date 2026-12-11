@@ -1,10 +1,9 @@
 "use client";
 
-import Label from "@/components/form/Label";
-import Input from "@/components/form/input/InputField";
+import styles from "@/components/portal-entry/PortalEntry.module.css";
 import Alert from "@/components/ui/alert/Alert";
-import Button from "@/components/ui/button/Button";
 import { useT } from "@/i18n/client";
+import { ArrowLeft, ArrowRight, LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -43,21 +42,13 @@ export function ForgotPasswordForm() {
 
   return (
     <div>
-      <div className="mb-8">
-        <h1 className="mb-2 text-title-sm font-semibold text-gray-800 dark:text-white/90">
-          {t("Forgot password")}
-        </h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          {t("Enter the admin account email and we'll send a reset link.")}
-        </p>
-      </div>
       {message ? (
         <Alert variant="success" title={t("Check your email")} message={message} />
       ) : (
-        <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+        <form onSubmit={handleSubmit} className={styles.form} aria-busy={submitting}>
           <div>
-            <Label htmlFor="forgot-email">{t("Email")}</Label>
-            <Input
+            <label htmlFor="forgot-email">{t("Email")}</label>
+            <input
               id="forgot-email"
               type="email"
               name="email"
@@ -67,17 +58,28 @@ export function ForgotPasswordForm() {
               required
             />
           </div>
-          {error && <Alert variant="error" title={t("Couldn't send reset link")} message={error} />}
-          <Button type="submit" className="w-full" size="sm" loading={submitting}>
-            {t("Send reset link")}
-          </Button>
+          {error && (
+            <div role="alert">
+              <Alert variant="error" title={t("Couldn't send reset link")} message={error} />
+            </div>
+          )}
+          <button type="submit" className={`${styles.action} ${styles.primary}`} disabled={submitting}>
+            <span />
+            <span>{t("Send reset link")}</span>
+            {submitting ? (
+              <LoaderCircle aria-hidden="true" className={styles.spinner} />
+            ) : (
+              <ArrowRight aria-hidden="true" />
+            )}
+          </button>
         </form>
       )}
-      <p className="mt-5 text-center text-sm text-gray-500 dark:text-gray-400">
-        <Link href="/login-admin-ifa" className="font-medium text-brand-500 hover:text-brand-600">
-          {t("Back to sign in")}
-        </Link>
-      </p>
+      <div className={styles.divider}>{t("atau")}</div>
+      <Link href="/login-admin-ifa" className={`${styles.action} ${styles.secondary}`}>
+        <ArrowLeft aria-hidden="true" />
+        <span>{t("Back to sign in")}</span>
+        <span />
+      </Link>
     </div>
   );
 }

@@ -1,6 +1,8 @@
 "use client";
 
+import styles from "@/components/portal-entry/PortalEntry.module.css";
 import { useT } from "@/i18n/client";
+import { LogOut } from "lucide-react";
 import { useState } from "react";
 import { AdminMfaChallenge } from "../../_components/AdminMfaChallenge";
 
@@ -26,7 +28,7 @@ export function VerifyForm({
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <AdminMfaChallenge
         method={method}
         maskedEmail={maskedEmail}
@@ -34,13 +36,16 @@ export function VerifyForm({
         // freshly promoted admin session cookie.
         onVerified={() => window.location.assign(destination)}
       />
+      <div className={styles.divider}>{t("atau")}</div>
       <button
         type="button"
         onClick={cancel}
         disabled={leaving}
-        className="text-sm text-gray-500 hover:text-gray-700 hover:underline dark:text-gray-400"
+        className={`${styles.action} ${styles.secondary}`}
       >
-        {leaving ? t("Cancelling…") : t("Cancel and sign out")}
+        <LogOut aria-hidden="true" />
+        <span>{leaving ? t("Cancelling…") : t("Cancel and sign out")}</span>
+        <span />
       </button>
     </div>
   );

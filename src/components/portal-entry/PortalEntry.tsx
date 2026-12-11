@@ -11,7 +11,7 @@ import styles from "./PortalEntry.module.css";
 const inter = Inter({ subsets: ["latin"], display: "swap" });
 
 export function PortalEntry({
-  kind, locale, logoUrl, themeControl, children, footerAction,
+  kind, locale, logoUrl, themeControl, children, footerAction, title: titleOverride, description: descriptionOverride,
 }: {
   kind: PortalKind;
   locale: Locale;
@@ -19,6 +19,8 @@ export function PortalEntry({
   themeControl: ReactNode;
   children: ReactNode;
   footerAction?: ReactNode;
+  title?: string;
+  description?: string;
 }) {
   const en = locale === "en";
   const copy = {
@@ -32,7 +34,9 @@ export function PortalEntry({
       ? ["Admin sign in", "Manage content and settings for WebProfileIFA."]
       : ["Masuk admin", "Kelola konten dan pengaturan situs WebProfileIFA."],
   };
-  const [title, description] = copy[kind];
+  const [defaultTitle, defaultDescription] = copy[kind];
+  const title = titleOverride ?? defaultTitle;
+  const description = descriptionOverride ?? defaultDescription;
 
   return (
     <main className={`${inter.className} ${styles.frame}`} data-portal={kind} lang={locale}>
