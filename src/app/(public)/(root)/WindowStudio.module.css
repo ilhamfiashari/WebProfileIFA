@@ -214,13 +214,13 @@
   line-height: 1.55;
 }
 .robotShadow { position: absolute; z-index: 3; top: 69.4%; left: 44.9%; width: 4.5%; height: 1.2%; border-radius: 50%; background: #1a0e0c66; filter: blur(3px); }
-/* The base rests on the exposed strip of wood between the chair and the cat. */
+/* The base rests cleanly inside the left frame, with clear desk space before the 3D cat. */
 .iotNode {
   position: absolute;
   z-index: 4;
-  left: 13%;
-  top: 62.7%;
-  width: 10.5%;
+  left: 11.4%;
+  top: 63.4%;
+  width: 9.2%;
   aspect-ratio: 576 / 399;
   isolation: isolate;
   pointer-events: none;
