@@ -62,7 +62,10 @@ jobs:
       - name: Compute the image tag
         id: tag
         run: |
-          TAG="$(git rev-parse --short=7 HEAD)"
+          BE_SHA="$(git log -1 --abbrev=7 --format=%h -- WebProfileIFA-Backend)"
+          FE_SHA="$(git log -1 --abbrev=7 --format=%h -- WebProfileIFA-FrontEnd)"
+          HEAD_SHA="$(git rev-parse --short=7 HEAD)"
+          TAG="${BE_SHA:-$HEAD_SHA}-${FE_SHA:-$HEAD_SHA}"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "Deploying $TAG"
 
