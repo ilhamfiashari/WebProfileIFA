@@ -542,6 +542,72 @@ export async function getGeneralSiteSettings(): Promise<GeneralSiteSettings> {
   return data || DEFAULT_GENERAL_SITE_SETTINGS;
 }
 
+export type SocialPlatform =
+  | "github"
+  | "threads"
+  | "linkedin"
+  | "instagram"
+  | "email"
+  | "x"
+  | "youtube"
+  | "scholar"
+  | "sinta"
+  | "orcid"
+  | "tiktok"
+  | "website";
+
+export type SocialLinkEntry = {
+  platform: SocialPlatform;
+  label: string;
+  username: string;
+  url: string;
+  enabled: boolean;
+};
+
+export const DEFAULT_SOCIAL_LINKS: SocialLinkEntry[] = [
+  {
+    platform: "github",
+    label: "GitHub",
+    username: "@ilhamfiashari",
+    url: "https://github.com/ilhamfiashari",
+    enabled: true,
+  },
+  {
+    platform: "linkedin",
+    label: "LinkedIn",
+    username: "Ilham Firman Ashari",
+    url: "https://www.linkedin.com/in/ilham-firman-ashari-7057761ab/",
+    enabled: true,
+  },
+  {
+    platform: "instagram",
+    label: "Instagram",
+    username: "@ilhamfirmanashari",
+    url: "https://www.instagram.com/ilhamfirmanashari",
+    enabled: true,
+  },
+  {
+    platform: "threads",
+    label: "Threads",
+    username: "@ilhamfirmanashari",
+    url: "https://www.threads.net/@ilhamfirmanashari",
+    enabled: true,
+  },
+  {
+    platform: "email",
+    label: "Email",
+    username: "firman.ashari@if.itera.ac.id",
+    url: "mailto:firman.ashari@if.itera.ac.id",
+    enabled: true,
+  },
+];
+
+export async function getSocialLinks(): Promise<SocialLinkEntry[]> {
+  const data = await apiFetch<{ links?: SocialLinkEntry[] }>("/site-settings/social-links");
+  if (!data || !Array.isArray(data.links)) return DEFAULT_SOCIAL_LINKS;
+  return data.links;
+}
+
 /** The About page's admin-edited copy per language; empty means "use the built-in text". */
 export async function getAboutPageOverrides(): Promise<AboutOverrides> {
   const data = await apiFetch<AboutOverrides>("/site-settings/about-page");

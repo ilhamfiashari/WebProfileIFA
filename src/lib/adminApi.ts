@@ -946,6 +946,72 @@ export function getGeneralSettings(token: string) {
   );
 }
 
+export type AdminSocialPlatform =
+  | "github"
+  | "threads"
+  | "linkedin"
+  | "instagram"
+  | "email"
+  | "x"
+  | "youtube"
+  | "scholar"
+  | "sinta"
+  | "orcid"
+  | "tiktok"
+  | "website";
+
+export type AdminSocialLink = {
+  platform: AdminSocialPlatform;
+  label: string;
+  username: string;
+  url: string;
+  enabled: boolean;
+};
+
+const DEFAULT_ADMIN_SOCIAL_LINKS: AdminSocialLink[] = [
+  {
+    platform: "github",
+    label: "GitHub",
+    username: "@ilhamfiashari",
+    url: "https://github.com/ilhamfiashari",
+    enabled: true,
+  },
+  {
+    platform: "linkedin",
+    label: "LinkedIn",
+    username: "Ilham Firman Ashari",
+    url: "https://www.linkedin.com/in/ilham-firman-ashari-7057761ab/",
+    enabled: true,
+  },
+  {
+    platform: "instagram",
+    label: "Instagram",
+    username: "@ilhamfirmanashari",
+    url: "https://www.instagram.com/ilhamfirmanashari",
+    enabled: true,
+  },
+  {
+    platform: "threads",
+    label: "Threads",
+    username: "@ilhamfirmanashari",
+    url: "https://www.threads.net/@ilhamfirmanashari",
+    enabled: true,
+  },
+  {
+    platform: "email",
+    label: "Email",
+    username: "firman.ashari@if.itera.ac.id",
+    url: "mailto:firman.ashari@if.itera.ac.id",
+    enabled: true,
+  },
+];
+
+export function getSocialLinksAdmin(token: string) {
+  return adminGet<{ links?: AdminSocialLink[] }>(token, "/site-settings/social-links").then(
+    (r) => (Array.isArray(r?.links) ? r.links : DEFAULT_ADMIN_SOCIAL_LINKS),
+  );
+}
+
 export type MaintenanceSettings = {
   enabled: boolean;
   message: string;

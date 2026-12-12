@@ -3,6 +3,7 @@ import {
   getCookieConsentSettings,
   getMenuOrder,
   getMenuVisibility,
+  getSocialLinks,
 } from "@/utils/api";
 import { AccessibilityMenu } from "../_components/accessibility/accessibility-menu";
 import { AccessibilityRestore } from "../_components/accessibility/accessibility-restore";
@@ -17,11 +18,12 @@ import { VisitorTracker } from "../_components/common/visitor-tracker";
 import { isMenuVisible, orderMainNav, routesConfig } from "../_config/routes";
 
 export default async function MarketingLayout({ children }: { children: React.ReactNode }) {
-  const [visibility, accessibilityEnabled, menuOrder, cookieConsent] = await Promise.all([
+  const [visibility, accessibilityEnabled, menuOrder, cookieConsent, socialLinks] = await Promise.all([
     getMenuVisibility(),
     getAccessibilityEnabledSetting(),
     getMenuOrder(),
     getCookieConsentSettings(),
+    getSocialLinks(),
   ]);
   const mainNav = orderMainNav(
     routesConfig.mainNav.filter((item) => isMenuVisible(visibility, item.key)),
@@ -54,6 +56,7 @@ export default async function MarketingLayout({ children }: { children: React.Re
         showCookieSettings={cookieConsent.enabled}
         privacyUrl={cookieConsent.privacyUrl}
         impressumUrl={cookieConsent.impressumUrl}
+        socialLinks={socialLinks}
       />
       <CookieConsentPopup settings={cookieConsent} />
       {accessibilityEnabled && (

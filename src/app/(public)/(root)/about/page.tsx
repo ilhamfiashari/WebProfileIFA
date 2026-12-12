@@ -2,7 +2,7 @@ import { aboutCopy } from "@/i18n/dictionary/about";
 import { getT } from "@/i18n/server";
 import { defaultAboutContent, mergeAboutContent } from "@/lib/about-content";
 import { assertMenuVisible } from "@/lib/menuGuard";
-import { getAboutPageOverrides, getMenuVisibility, getPageThemes } from "@/utils/api";
+import { getAboutPageOverrides, getMenuVisibility, getPageThemes, getSocialLinks } from "@/utils/api";
 import {
   ArrowRight,
   Binary,
@@ -59,10 +59,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AboutPage() {
   await assertMenuVisible("about");
   const { locale } = await getT();
-  const [visibility, overrides, pageThemes] = await Promise.all([
+  const [visibility, overrides, pageThemes, socialLinks] = await Promise.all([
     getMenuVisibility(),
     getAboutPageOverrides(),
     getPageThemes(),
+    getSocialLinks(),
   ]);
   const aboutThemes = pageThemes.about;
   // Built-in copy, with whatever the admin edited in "Tentang Saya" applied on top.
@@ -96,7 +97,9 @@ export default async function AboutPage() {
         name: item.institution,
       })),
       knowsAbout: c.topics.map((topic) => topic.title),
-      sameAs: Object.values(siteConfig.links),
+      sameAs: socialLinks
+        .filter((s) => s.enabled && /^https?:\/\//i.test(s.url))
+        .map((s) => s.url),
     },
   };
   return (

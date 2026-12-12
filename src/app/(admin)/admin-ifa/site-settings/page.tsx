@@ -11,6 +11,7 @@ import {
   getMaintenanceSettings,
   getMenuVisibility,
   getPageThemes,
+  getSocialLinksAdmin,
 } from "@/lib/adminApi";
 import { getAdminToken, requireAdminUser } from "@/lib/adminAuth";
 import { getCourses, getFeaturedCourseIds, getMenuOrder } from "@/utils/api";
@@ -25,6 +26,7 @@ import { MaintenanceModeCard } from "./MaintenanceModeCard";
 import { MenuOrderCard } from "./MenuOrderCard";
 import { MenuVisibilityCard } from "./MenuVisibilityCard";
 import { PageThemesCard } from "./PageThemesCard";
+import { SocialLinksCard } from "./SocialLinksCard";
 
 const DEFAULT_MENU_ORDER = [
   "about",
@@ -62,12 +64,14 @@ export default async function SiteSettingsPage() {
     menuOrder,
     blogNewsletterSettings,
     cookieConsentSettings,
+    socialLinks,
   ] = await Promise.all([
     getCourses(),
     getFeaturedCourseIds(),
     getMenuOrder(),
     getBlogNewsletterSettingsAdmin(token ?? ""),
     getCookieConsentSettingsAdmin(token ?? ""),
+    getSocialLinksAdmin(token ?? ""),
   ]);
 
   return (
@@ -75,6 +79,7 @@ export default async function SiteSettingsPage() {
       <AdminPageHeader title={<>{t("Site Settings")}</>} />
 
       <GeneralSettingsCard initial={generalSettings} />
+      <SocialLinksCard initial={socialLinks} />
 
       <MenuVisibilityCard initial={visibility} />
       <MenuOrderCard initial={menuOrder.length ? menuOrder : DEFAULT_MENU_ORDER} />
