@@ -18,7 +18,7 @@ export default async function SkillsPage() {
 
   return (
     <PageContainer title={pagesConfig.skills.title} description={pagesConfig.skills.description}>
-      <SkillsCard skills={sorted} />
+      <SkillsCard skills={sorted} showFilters />
     </PageContainer>
   );
 }
