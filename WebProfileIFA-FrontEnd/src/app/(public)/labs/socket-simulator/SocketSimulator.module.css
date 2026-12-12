@@ -1,0 +1,45 @@
+/* A packet crossing the wire. The duration is set inline from the speed slider. */
+.packet {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+.toRight {
+  animation-name: toRight;
+}
+.toLeft {
+  animation-name: toLeft;
+}
+.toRight.lost {
+  animation-name: toRightLost;
+}
+.toLeft.lost {
+  animation-name: toLeftLost;
+}
+@keyframes toRight {
+  from { left: 0; opacity: 1; }
+  to { left: calc(100% - var(--packet-width, 5.5rem)); opacity: 1; }
+}
+@keyframes toLeft {
+  from { left: calc(100% - var(--packet-width, 5.5rem)); opacity: 1; }
+  to { left: 0; opacity: 1; }
+}
+@keyframes toRightLost {
+  0% { left: 0; opacity: 1; }
+  60% { left: calc((100% - var(--packet-width, 5.5rem)) * 0.55); opacity: 1; }
+  100% { left: calc((100% - var(--packet-width, 5.5rem)) * 0.6); opacity: 0; }
+}
+@keyframes toLeftLost {
+  0% { left: calc(100% - var(--packet-width, 5.5rem)); opacity: 1; }
+  60% { left: calc((100% - var(--packet-width, 5.5rem)) * 0.45); opacity: 1; }
+  100% { left: calc((100% - var(--packet-width, 5.5rem)) * 0.4); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .packet {
+    animation-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab Virtual Keamanan Multi-Layer — TLS 1.3, IPsec, WPA3</title>
+<style>
+:root{--ink:#17273a;--muted:#607086;--line:#dbe4ef;--bg:#f4f7fb;--blue:#2762c9;--purple:#7439cc;--orange:#d76b1c;--green:#16804c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+button,select,input{font:inherit}button{cursor:pointer}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #82b6fa;outline-offset:2px}
+.shell{max-width:1580px;margin:0 auto;padding:20px 22px 40px}
+.hero{background:linear-gradient(125deg,#102e51,#254a7f);color:#fff;border-radius:18px;padding:24px 28px}
+.hero h1{margin:2px 0 8px;font-size:clamp(25px,3vw,36px);line-height:1.2}.hero p{margin:0;max-width:1100px;color:#dbe9fc}
+.topnav{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:10px;margin:16px 0}.topnav button{border:1px solid var(--line);background:#fff;color:#2e435d;padding:11px 15px;border-radius:11px;font-weight:750;min-width:0;min-height:60px;text-align:left;overflow-wrap:anywhere}.topnav button:not(.active):hover{border-color:#7ea6de;background:#f5f9ff}.topnav button small{display:block;font-weight:450;color:#677992}.topnav button.active{background:#17427b;border-color:#17427b;color:white}.topnav button.active small{color:#dbebff}
+.panel{display:none}.panel.active{display:block}.workspace{display:grid;grid-template-columns:minmax(315px,390px) minmax(0,1fr);gap:16px;align-items:start}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 3px 16px rgba(22,44,74,.055)}
+.sidebar{padding:19px 20px}.eyebrow{display:inline-flex;border-radius:99px;padding:5px 10px;font-size:12px;font-weight:800;background:var(--soft);color:var(--accent)}.sidebar h2{margin:10px 0;font-size:24px;line-height:1.3}.sidebar>p{margin:0 0 14px;color:#435871}.facts{background:#f7faff;border:1px solid #dbe7f9;border-radius:11px;padding:13px}.facts strong{font-size:13px}.facts p{margin:5px 0 0;font-size:14px}
+.stepnow{border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:12px;padding:14px;margin-top:14px;background:#fff}.stepnum{font-size:12px;font-weight:800;color:var(--accent)}.stepnow h3{font-size:19px;margin:5px 0 8px;line-height:1.3}.stepnow p{margin:0;color:#31485f}.recap{margin-top:14px;background:#f7fafc;border-radius:11px;padding:13px}.recap h3{font-size:14px;margin:0 0 8px}.recap ul{margin:0;padding-left:21px;font-size:13.5px}.recap li{margin-bottom:7px}.smallnote{margin-top:14px;padding:12px;border-radius:10px;background:#fff7e8;color:#765019;font-size:13px;border-left:3px solid #e7a53d}
+.sidebar,.mainstage{min-width:0}.mainstage{padding:17px}.mainstage h2{font-size:21px;margin:0 0 4px;line-height:1.3}.sub{color:var(--muted);margin:0 0 13px;font-size:13px}.mobilehint{display:none;color:#7b4c14;background:#fff7e9;padding:8px 10px;border-radius:8px;font-size:12px;margin:0 0 10px}.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0 10px}.controls button{border:1px solid #d3deeb;background:#f7f9fc;color:#243c59;font-weight:700;border-radius:9px;padding:8px 11px}.controls button.primary{background:#20569e;color:white;border-color:#20569e}.controls button:disabled{opacity:.4;cursor:default}.controls select{width:auto;max-width:100%;border:1px solid #d3deeb;padding:8px;border-radius:9px;background:white}.grow{flex:1}.stepmeter{width:100%;accent-color:var(--accent)}.progressline{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:3px 0 9px;font-size:13px;color:#526681}.svgviewport{border:1px solid #dce5ef;border-radius:13px;overflow-x:auto;background:#fbfdff}.svgviewport svg{display:block;width:100%;height:auto;min-width:720px}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.legend span{font-size:12px;color:#425a74;border-radius:99px;padding:5px 10px;background:#f1f5fb}.key{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:middle;background:#ffe9a7}.key.line{background:#2762c9}.key.local{background:#dbefe4}.packetbox{border:1px solid var(--line);border-radius:12px;padding:13px;margin-top:15px}.packetbox h3{font-size:15px;margin:0 0 6px}.packetbox p{margin:0 0 9px;color:#5b6e83;font-size:13px}.packet{display:flex;gap:3px;flex-wrap:wrap}.part{padding:10px 11px;border-radius:7px;text-align:center;font-size:12px;font-weight:750;min-width:95px;flex:1;border:1px solid #cbd7e6;background:#f4f7fb}.part.crypt{background:#e7f6ed;border-color:#92cfac;color:#146a3b}.part.head{background:#e6f0ff;border-color:#95b8ef;color:#2455a8}.part.tag{background:#f2eaff;border-color:#c4aae5;color:#6631a4}
+.tip{font-size:13px;line-height:1.5;color:#4c6179;margin-top:9px}
+.comparison{padding:22px}.comparison h2{margin:0 0 8px}.comparison .intro{color:var(--muted);margin:0 0 18px}.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.trio article{border:1px solid var(--line);border-top:5px solid var(--accent);border-radius:12px;padding:15px;background:#fdfefe}.trio h3{margin:0 0 8px;font-size:19px}.trio p{margin:0 0 7px}.trio ul{padding-left:20px;margin:7px 0}.trio li{margin:6px 0}.stack{margin:18px 0 8px;display:grid;gap:8px}.stack>div{display:grid;grid-template-columns:190px 1fr;gap:16px;align-items:center;padding:13px 16px;border:1px solid var(--line);border-radius:11px;background:#f8fbff}.stack strong{color:var(--accent)}.summary{background:#eaf7ee;border-left:4px solid #16804c;padding:13px 16px;border-radius:8px;margin-top:12px}.foot{color:#64758a;font-size:12px;padding:13px 2px}
+@media(max-width:1120px){.workspace{grid-template-columns:minmax(0,1fr)}.sidebar{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sidebar .eyebrow,.sidebar h2,.sidebar>p{grid-column:1/-1}.sidebar .facts,.sidebar .stepnow,.sidebar .recap,.sidebar .smallnote{margin-top:0}.mainstage{padding:15px}}
+@media(max-width:720px){.mobilehint{display:block}.shell{padding:12px}.hero{padding:18px}.sidebar{display:block}.sidebar .stepnow,.sidebar .recap,.sidebar .smallnote{margin-top:12px}.trio{grid-template-columns:1fr}.stack>div{grid-template-columns:1fr;gap:3px}.svgviewport svg{min-width:720px}.mainstage{padding:12px}}
+
+/* ========== COMPARISON SLIDE 3 PANELS ========== */
+.overview{padding:20px 22px 24px}
+.overview h2{margin:0 0 5px;font-size:clamp(21px,2.2vw,27px);line-height:1.25}
+.overview .intro{color:var(--muted);font-size:14px;margin:0 0 15px}
+.ov-tools{display:flex;gap:9px;flex-wrap:wrap;align-items:center;border:1px solid #dce6f2;background:#f7faff;border-radius:12px;padding:9px 12px;margin-bottom:16px}
+.ov-tools button{padding:8px 13px;border-radius:8px;background:#fff;border:1px solid #cfdded;color:#294360;font-weight:700}
+.ov-tools button.primary{background:#1c4d8d;color:#fff;border-color:#1c4d8d}
+.ov-tools .ov-counter{margin-left:auto;min-width:145px;text-align:right;color:#466079;font-weight:750;font-size:13px}
+.ov-tools input{flex:1;min-width:130px;accent-color:#2563eb}
+.ov-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;align-items:stretch}
+.ov-card{--ov:#2563eb;--ovsoft:#eef5ff;display:flex;flex-direction:column;min-width:0;padding:14px;border:2px solid var(--ovborder,#a9cdfd);border-radius:15px;background:var(--ovsoft)}
+.ov-card.purple{--ov:#753cda;--ovsoft:#f7f2ff;--ovborder:#d5bfff}
+.ov-card.orange{--ov:#bb5107;--ovsoft:#fff7ef;--ovborder:#ffcb9a}
+.ov-card .ov-header{min-height:43px;background:var(--ov);color:white;border-radius:8px;display:flex;justify-content:center;align-items:center;text-align:center;padding:8px;font-size:14px;font-weight:800;line-height:1.3;margin-bottom:12px}
+.ov-card .ov-section{border-radius:10px;background:#fff;border:1px solid #d8e2ed;padding:11px;margin:0 0 11px;min-width:0}
+.ov-card h3{font-size:14px;margin:0 0 6px;color:#243b54;line-height:1.35}
+.ov-card h4{font-size:13px;margin:0 0 5px;color:#344763}
+.ov-card p,.ov-card li{font-size:12.5px;line-height:1.48;color:#33485e}
+.ov-card ul{padding-left:18px;margin:4px 0}
+.ov-card li{margin:4px 0}
+.ov-card .endpoints{display:grid;grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr);gap:5px;align-items:center;margin-bottom:11px}
+.ov-card .endpt{background:#fff;border:1px solid var(--ov);border-radius:8px;text-align:center;padding:8px 4px;min-width:0}
+.ov-card .endpoints.active .endpt{background:#fff4d4;border-color:#db9b27;box-shadow:0 0 0 2px #ffebaf inset}
+.ov-card .endpt strong{display:block;color:#1b3c66;font-size:13px;line-height:1.25}
+.ov-card .endpt small{display:block;margin-top:4px;color:#52657c;font-size:11px;line-height:1.3}
+.ov-card .endpt-icon{text-align:center;color:var(--ov);font-size:21px}
+.ov-stage{border:1px solid #dde5ef;border-radius:10px;padding:8px 10px 9px;background:#fff;margin-bottom:7px;transition:background .2s,border-color .2s,box-shadow .2s}
+.ov-stage.active{background:#fff6d7;border-color:#e8bc54;box-shadow:0 0 0 2px #ffe7a3 inset}
+.ov-stage .ov-step-label{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:750;line-height:1.35;color:#274362;min-height:21px}
+.ov-stage .stage-num{flex:0 0 21px;height:21px;border-radius:50%;background:#e3ecf7;color:#355372;display:inline-grid;place-items:center;font-size:11px;font-weight:850}
+.ov-stage.active .stage-num{background:#c8860f;color:white}
+.ov-stage .ov-arrow{height:15px;position:relative;margin:5px 10px 0}
+.ov-stage .ov-arrow:before{content:'';position:absolute;left:0;right:8px;top:7px;height:2px;background:var(--ov)}
+.ov-stage .ov-arrow:after{content:'';position:absolute;right:0;top:2px;border-left:9px solid var(--ov);border-top:6px solid transparent;border-bottom:6px solid transparent}
+.ov-stage .ov-arrow.reverse{transform:scaleX(-1)}
+.ov-stage.active .ov-arrow:before{height:3px;background:#b86d12}
+.ov-stage.active .ov-arrow:after{border-left-color:#b86d12}
+.ov-stage p{margin:3px 0 0;font-size:11.5px}
+.ov-caption{color:#52657b!important;font-size:11.5px!important;margin:7px 0 0!important}
+.ov-packet{display:flex;flex-wrap:nowrap;gap:3px;min-width:0;margin:8px 0 0}
+.ov-packet span{flex:1 1 0;min-width:0;overflow-wrap:anywhere;text-align:center;padding:7px 3px;border:1px solid #d4e0f2;background:#edf3fb;border-radius:6px;font-size:11px;font-weight:750;color:#284568;line-height:1.25}
+.ov-packet span.encrypted{background:#e4f5eb;border-color:#80c59e;color:#176338;flex:1.8 1 0}
+.ov-packet span.auth{background:#f4eafe;border-color:#c6abea;color:#7138aa}
+.ov-evolution{display:grid;gap:7px}
+.ov-evolution .epoch{padding:9px 10px;border:1px solid #d7e2ed;border-radius:9px;background:white}
+.ov-evolution .epoch strong{font-size:13px;display:block}
+.ov-evolution .epoch p{font-size:12px;margin:4px 0 0}
+.ov-evolution .epoch.legacy{background:#fff2f2;border-color:#f1a6a6}
+.ov-evolution .epoch.legacy strong{color:#a72a29}
+.ov-evolution .epoch.mid{background:#fff8e9;border-color:#f0d18c}
+.ov-evolution .epoch.mid strong{color:#985d09}
+.ov-evolution .epoch.modern{background:#eefaef;border-color:#98d3a7}
+.ov-evolution .epoch.modern strong{color:#16783c}
+.ov-evolution .epoch.active{box-shadow:0 0 0 3px #ffd67c inset}
+.ov-alert{margin-top:auto;padding:10px;border-radius:9px;background:#fff;border:1px solid #dce4ef}
+.ov-alert strong{font-size:12px;color:#223d5a}
+.ov-alert p{font-size:12px;margin:4px 0 0}
+.ov-card .ov-more{width:100%;border:1px solid var(--ov);color:var(--ov);background:white;border-radius:8px;padding:9px 12px;text-align:center;font-size:12.5px;font-weight:800;margin-top:10px;cursor:pointer}
+.ov-card .ov-more:hover{background:#fffce9}
+.ov-foot{margin-top:14px;padding:11px 14px;background:#edf7f1;border-left:4px solid #16804c;border-radius:8px;font-size:13px;line-height:1.55}
+.ov-foot strong{color:#12643a}
+.ov-state{font-size:13px;line-height:1.5;color:#3e5772;margin:0 0 12px;padding:9px 13px;border-radius:9px;background:#eaf1fa}
+@media (max-width:1180px){.ov-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ov-grid>.ov-card:last-child{grid-column:1/-1}}
+@media (max-width:790px){.ov-grid{grid-template-columns:1fr}.ov-grid>.ov-card:last-child{grid-column:auto}.ov-tools .ov-counter{margin-left:0;text-align:left}.ov-tools input{flex-basis:100%}.overview{padding:12px}.ov-card{padding:12px}}
+
+/* Glossary: plain language definitions, contextual help, desktop/mobile accessible */
+.gl-guide{font-size:13px;color:#38536f;background:#edf5ff;border:1px solid #cfe0f5;border-radius:9px;padding:9px 12px;margin:0 0 14px}
+.gl-term{display:inline!important;vertical-align:baseline;background:transparent;border:0;border-bottom:1.5px dotted #4279c3;border-radius:0;color:#1555a1;padding:0 1px;font:inherit;font-weight:750;cursor:pointer;text-decoration:none;white-space:normal;line-height:inherit;text-align:inherit}
+.gl-term:after{content:' ⓘ';font-size:.72em;font-weight:600;white-space:nowrap;color:#3f78b5}
+.gl-term:hover,.gl-term:focus-visible{background:#e9f3ff;color:#083b80;outline:none;border-bottom-style:solid}
+.gl-quick{margin-top:13px;border-radius:11px;background:#eff7ff;border:1px solid #d3e5f6;padding:11px 12px}
+.gl-quick strong{font-size:13px;display:block;margin-bottom:5px;color:#244865}
+.gl-quick .gl-term{margin:3px 8px 3px 0;display:inline-block!important;font-size:12.5px}
+.gl-panel{padding:22px}
+.gl-panel h2{margin:0 0 7px;font-size:clamp(22px,2.5vw,28px)}
+.gl-panel>.subcopy{color:#536b84;margin:0 0 13px;max-width:950px}
+.gl-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-radius:12px;background:#f4f8ff;border:1px solid #dce7f5;padding:12px;margin:10px 0 15px}
+.gl-toolbar input{font:inherit;min-width:220px;max-width:100%;flex:1;padding:10px 12px;border:1px solid #bfcfe2;border-radius:9px}
+.gl-filters{display:flex;flex-wrap:wrap;gap:7px}
+.gl-filters button{font:inherit;border:1px solid #cbd9eb;color:#274561;background:#fff;border-radius:8px;padding:8px 11px;font-weight:720;font-size:13px}
+.gl-filters button.selected{background:#194e92;color:#fff;border-color:#194e92}
+.gl-status{font-size:13px;color:#536b84;margin:6px 0 11px}
+.gl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.gl-card{min-width:0;border:1px solid #d8e3f1;border-radius:13px;background:#fff;padding:14px 16px;scroll-margin-top:16px}
+.gl-card.gl-focus{outline:3px solid #e9b33b;background:#fffbea}
+.gl-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.gl-card h3{font-size:19px;line-height:1.2;margin:0 0 5px;color:#123c71;overflow-wrap:anywhere}
+.gl-category{display:inline-block;white-space:nowrap;border-radius:999px;background:#eef4ff;color:#2b5e98;padding:4px 9px;font-size:11px;font-weight:800}
+.gl-exp{font-size:13.5px;color:#465f7c;margin:0 0 9px}
+.gl-main{color:#293e56;font-size:14px;line-height:1.52;margin:6px 0}
+.gl-usage{border-left:3px solid #7eafda;padding:4px 10px;background:#f6faff;font-size:13px;margin-top:9px;line-height:1.5}
+.gl-reference{font-size:12px;color:#566c82;margin-top:16px;border-top:1px solid #dce6f2;padding-top:12px}
+.gl-reference a{color:#2255aa}
+.gl-overlay{position:fixed;inset:0;z-index:10000;background:rgba(18,34,55,.62);display:flex;align-items:center;justify-content:center;padding:18px}
+.gl-overlay[hidden]{display:none}
+.gl-dialog{position:relative;max-width:580px;width:100%;background:#fff;border-radius:17px;padding:23px;box-shadow:0 18px 60px #08152855;max-height:90vh;overflow:auto}
+.gl-dialog h2{font-size:27px;color:#163e73;margin:3px 0 6px}
+.gl-dialog .gl-english{font-size:15px;color:#4b627e;margin:0 0 16px}
+.gl-dialog .gl-detail{font-size:15px;line-height:1.62;background:#f4f8ff;border-radius:11px;padding:12px 14px;margin-bottom:10px}
+.gl-dialog .gl-detail strong{display:block;color:#294c78;font-size:12px;margin:0 0 4px}
+.gl-dialog .gl-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px;flex-wrap:wrap}
+.gl-dialog button{padding:9px 14px;border-radius:9px;background:#fff;border:1px solid #ccdaea;color:#244568;font-weight:730}
+.gl-dialog button.primary{background:#1c5298;border-color:#1c5298;color:#fff}
+.gl-dialog .gl-close-x{position:absolute;right:14px;top:12px;font-size:24px;border:0;background:none;padding:3px 8px}
+@media(max-width:780px){.gl-grid{grid-template-columns:1fr}.gl-panel{padding:15px}.gl-dialog{padding:20px}.gl-toolbar input{flex-basis:100%}}
+
+/* === RINGKAS: diagram di kiri, penjelasan tahap aktif di kanan === */
+.workspace{grid-template-columns:minmax(0,1fr) minmax(320px,375px);align-items:start}
+.workspace>.mainstage{order:1}.workspace>.sidebar{order:2;position:sticky;top:12px}
+.sidebar h2{font-size:20px;margin:8px 0}.sidebar>p{font-size:13px;margin-bottom:10px}
+.stepnow{background:#f7faff;margin-top:10px;padding:13px}
+.stepnow h3{font-size:18px}.stepnow p{font-size:14px;line-height:1.58}
+.step-example,.step-why-right{margin-top:11px;padding:12px;border:1px solid #dbe6f4;border-radius:11px;background:#fff}
+.step-example strong,.step-why-right strong{display:block;color:#214e81;font-size:13px;margin-bottom:4px}
+.step-example p,.step-why-right p{margin:0;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.step-why-right{border-left:4px solid var(--accent)}
+.sidebar .facts{padding:10px 12px}.sidebar .facts p{font-size:13px}
+.sidebar .gl-quick{padding:10px}.sidebar .gl-quick strong{font-size:12px}
+.sidebar .moreinfo{margin-top:12px;background:#f7fafc;border:1px solid #e1e9f2;border-radius:10px;padding:9px 12px;font-size:13px}
+.sidebar .moreinfo summary{cursor:pointer;font-weight:750;color:#355372}.sidebar .moreinfo ul{margin:9px 0 0;padding-left:19px}.sidebar .moreinfo li{margin-bottom:5px}
+.mainstage>.tip{display:none}.mainstage .sub{margin-bottom:8px}
+.mainstage .packetbox{padding:11px;margin-top:11px}.mainstage .packetbox h3{font-size:14px}
+.mainstage .packetbox .part{padding:8px 5px;min-width:75px}
+.svgviewport svg{min-width:740px}
+.seq-tap{cursor:pointer}
+.seq-tap:focus-visible{outline:2px solid #488de5}
+.seq-moving{filter:drop-shadow(0 0 2px #fff)}
+@media(max-width:1120px){.workspace{grid-template-columns:minmax(0,1fr)}.workspace>.sidebar,.workspace>.mainstage{order:initial}.workspace>.sidebar{position:static;display:block}.sidebar .stepnow,.sidebar .gl-quick,.sidebar .moreinfo{margin-top:11px}}
+/* quiz */
+.quiz-panel{padding:22px;max-width:1060px;margin:0 auto}
+.quiz-panel h2{margin:0 0 5px;font-size:25px}.quiz-panel>.subcopy{color:var(--muted);margin:0 0 17px}
+.quiz-layout{display:grid;grid-template-columns:minmax(0,1fr) 225px;gap:14px;align-items:start}
+.quiz-question{padding:18px;border:1px solid #dce6f2;border-radius:14px;background:#f9fbff}
+.quiz-counter{color:#295893;font-size:13px;font-weight:800}
+.quiz-question h3{font-size:19px;margin:10px 0 14px;line-height:1.5}
+.quiz-options{display:grid;gap:10px}
+.quiz-option{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:13px;border-radius:10px;border:1px solid #cddbea;background:#fff;font-weight:500;line-height:1.45;width:100%}
+.quiz-option b{display:inline-grid;place-items:center;flex:0 0 27px;height:27px;border-radius:7px;background:#eaf1fd;color:#2759a2}
+.quiz-option.correct{background:#e8f7ee;border-color:#2e9b62;color:#125935}
+.quiz-option.wrong{background:#fff0f1;border-color:#db5664;color:#8d2731}
+.quiz-option:disabled{cursor:default;opacity:1}
+.quiz-option.correct b{background:#bdebcf;color:#125935}.quiz-option.wrong b{background:#ffd1d6;color:#8d2731}
+.quiz-feedback{margin-top:12px;padding:13px;border-radius:10px;border:1px solid #dce6f2;background:#fff;line-height:1.58}
+.quiz-feedback.ok{background:#e8f7ee;border-color:#a4d8b7}.quiz-feedback.bad{background:#fff2ed;border-color:#e3b4a0}
+.quiz-buttons{display:flex;gap:9px;margin-top:13px;flex-wrap:wrap}.quiz-buttons button{background:#fff;color:#26476f;border:1px solid #c9daef;border-radius:9px;padding:10px 12px;font-weight:750}
+.quiz-buttons button.primary{color:#fff;background:#20569e;border-color:#20569e}
+.quiz-buttons button:disabled{opacity:.4}
+.quiz-stats{padding:18px;border:1px solid #dce6f2;border-radius:14px;background:#fff}
+.quiz-stats .big{display:block;font-size:34px;font-weight:850;color:#20569e;margin:8px 0}
+.quiz-progress{height:8px;border-radius:10px;overflow:hidden;background:#e8eef8}.quiz-progress>div{height:100%;background:#20569e;transition:width .2s}
+.quiz-stats p{font-size:13px;color:#526781}
+@media(max-width:740px){.quiz-layout{grid-template-columns:1fr}.quiz-panel{padding:14px}.quiz-question{padding:12px}}
+
+/* ESP structure: standalone, compartmentalized teaching view. */
+.esp-mobile-hint{display:none;background:#eef5ff;border-radius:7px;padding:8px 10px;color:#375d90;font-size:12px;margin:0 0 9px}
+.esp-card{padding:20px 22px}
+.esp-card h2{margin:0 0 5px;font-size:clamp(22px,2.4vw,29px)}
+.esp-sub{color:#50657e;font-size:14px;margin:0 0 15px;max-width:1000px}
+.esp-controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap;background:#f5f8fe;border:1px solid #dce6f4;border-radius:12px;padding:10px 12px;margin-bottom:14px}
+.esp-controls button{padding:8px 12px;border-radius:8px;background:#fff;border:1px solid #c9d8ed;color:#263c58;font-weight:740}
+.esp-controls button.esp-primary{background:#6333ad;color:#fff;border-color:#6333ad}
+.esp-controls button:disabled{opacity:.4;cursor:default}
+.esp-controls input{min-width:125px;flex:1;accent-color:#753cda}
+.esp-controls .esp-progresslabel{font-weight:740;font-size:13px;color:#4a5f7c;white-space:nowrap}
+.esp-layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(290px,.83fr);gap:15px;align-items:start}
+.esp-left,.esp-right{min-width:0}
+.esp-diag{padding:13px;border:1px solid #dbe5f2;border-radius:13px;overflow-x:auto;background:#fff}
+.esp-wide{min-width:630px}
+.esp-package{padding:10px 11px;margin-bottom:10px;border:1.5px solid #dce5f0;border-radius:11px;background:#fdfefe;transition:border-color .25s,background .25s}
+.esp-package.esp-active{border-color:#d6a23d;background:#fffaf0;box-shadow:0 0 0 2px #ffebc5 inset}
+.esp-heading{font-weight:810;font-size:13px;margin:0 0 8px;color:#244263;display:flex;align-items:center;gap:6px}
+.esp-heading .esp-mini{font-size:11px;font-weight:650;color:#596d86;margin-left:auto}
+.esp-packet{display:flex;min-height:55px;width:100%;border-radius:6px;overflow:hidden}
+.esp-seg{flex:var(--part) 1 0;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:770;font-size:12px;line-height:1.25;padding:6px 3px;border:1.25px solid #99b8e1;min-width:0;overflow-wrap:anywhere}
+.esp-seg.clear{color:#1949a0;background:#e4efff;border-color:#6fa7f3}
+.esp-seg.esphead{color:#88400c;background:#fff0c6;border-color:#eca04d}
+.esp-seg.plain{background:#e4e9f1;border-color:#a4b3c9;color:#364a61}
+.esp-seg.cipher{color:#156138;background:#dff8e8;border-color:#73bd91}
+.esp-seg.tag{color:#722db6;background:#f4e7ff;border-color:#c999f4}
+.esp-range{position:relative;height:28px;max-width:100%;margin-top:2px}
+.esp-range .esp-range-line{position:absolute;top:4px;height:9px;border:0;border-left:3px solid var(--rc);border-right:3px solid var(--rc);border-bottom:3px solid var(--rc);left:var(--start);width:var(--width)}
+.esp-range .esp-range-text{position:absolute;top:12px;left:var(--start);width:var(--width);color:var(--rc);font-size:12px;font-weight:800;text-align:center;white-space:nowrap}
+.esp-structure-note{margin:6px 0 0;color:#62728a;font-size:11.5px}
+.esp-legend{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 12px;font-size:12px;color:#486078}
+.esp-legend span{display:inline-flex;align-items:center;gap:6px}
+.esp-legend b{display:inline-block;width:10px;height:10px;border-radius:3px}
+.esp-traffic{overflow-x:auto;border:1px solid #dce6f2;border-radius:12px;padding:12px;background:#f8fbff;margin-top:10px}
+.esp-traffic h3{font-size:14px;margin:0 0 7px}
+.esp-flow{min-width:530px;display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:72px}
+.esp-node{flex:0 0 auto;min-width:99px;max-width:132px;background:#eaf2ff;border:1.5px solid #81afea;color:#2453a0;padding:8px 5px;border-radius:9px;text-align:center;line-height:1.2}
+.esp-node b{display:block;font-size:12.5px}.esp-node small{display:block;font-size:11px;color:#4c698c;margin-top:4px}
+.esp-node.gateway{background:#f1ebff;border-color:#bb98e9;color:#703bad}
+.esp-connector{position:relative;height:3px;flex:1;min-width:20px;background:#6b81ac;margin:0 6px}
+.esp-connector:after{content:'';position:absolute;right:0;top:-5px;border-left:11px solid #6b81ac;border-top:6px solid transparent;border-bottom:6px solid transparent}
+.esp-connector.active{background:#1b925a}.esp-connector.active:after{border-left-color:#1b925a}
+.esp-dot{position:absolute;top:-5px;left:0;width:13px;height:13px;border:2px solid #fff;background:#16804c;border-radius:50%;box-shadow:0 0 0 2px #16804c;animation:esp-send 1.6s linear infinite}
+@keyframes esp-send{from{left:0}to{left:calc(100% - 12px)}}
+@media (prefers-reduced-motion:reduce){.esp-dot{animation:none;left:50%}}
+.esp-flow-note{font-size:12px;color:#4e607c;margin:6px 0 0;text-align:center;line-height:1.45}
+.esp-summary{border:1px solid #d9e4f1;border-radius:12px;padding:15px;background:#fff}
+.esp-summary .esp-count{font-size:12px;color:#6a3aaf;font-weight:800}
+.esp-summary h3{margin:6px 0 10px;font-size:22px;line-height:1.3}
+.esp-summary p,.esp-summary li{font-size:14px;color:#344a62;line-height:1.58}
+.esp-summary ul{padding-left:20px;margin:8px 0 12px}
+.esp-example{background:#f1f5ff;border-left:4px solid #7e64ce;border-radius:8px;padding:11px;font-size:13px;margin-top:11px;color:#2d435f}
+.esp-warning{background:#fff6e9;border:1px solid #e9cba1;border-radius:10px;padding:10px 12px;color:#76521b;font-size:12.5px;margin-top:12px}
+.esp-mode-tag{font-weight:800;font-size:12px;color:#7136b0;border-radius:7px;background:#f1e8ff;padding:4px 7px;display:inline-block}
+.esp-external-link{margin-top:13px;background:#eff8f4;border-radius:9px;padding:11px 13px;color:#215e46;font-size:13px;line-height:1.5}
+@media(max-width:1150px){.esp-layout{grid-template-columns:minmax(0,1fr)}.esp-summary h3{font-size:19px}}
+@media(max-width:700px){.esp-mobile-hint{display:block}.esp-card{padding:13px}.esp-controls input{flex-basis:100%;order:3}.esp-diag{padding:8px}.esp-summary{padding:13px}}
+
+</style></head>
+<body><div class="shell"><header class="hero ifa-lab-heading"><h1>Keamanan Jaringan Multi-Layer</h1><p>Simulasi langkah demi langkah: TLS 1.3 (HTTPS), IPsec VPN (ESP + IKEv2), dan Wi-Fi WPA3-SAE. Setiap pesan memakai baris sendiri; panah tidak melintasi teks atau kotak.</p></header>
+<nav class="topnav" aria-label="Pilih topik">
+<button data-tab="tls">01 · TLS 1.3<small>Browser ↔ Web server</small></button>
+<button data-tab="ipsec">02 · IPsec VPN<small>Gateway A ↔ Gateway B</small></button>
+<button data-tab="wpa3">03 · WPA3-SAE<small>Klien Wi-Fi ↔ AP</small></button>
+<button data-tab="compare" class="active">04 · Perbandingan<small>Apa yang dilindungi?</small></button>
+<button data-tab="glossary">05 · Kamus Istilah<small>Singkatan & arti lengkap</small></button>
+<button data-tab="espdetails">06 · Struktur ESP<small>Transport & Tunnel</small></button>
+<button data-tab="quiz">07 · Kuis<small>12 soal · A–D</small></button>
+</nav>
+<div id="tls" class="panel" style="--accent:var(--blue);--soft:#e7f0ff"></div>
+<div id="ipsec" class="panel" style="--accent:var(--purple);--soft:#f1eaff"></div>
+<div id="wpa3" class="panel" style="--accent:var(--orange);--soft:#fff0e4"></div>
+<section id="compare" class="panel active"><div class="card overview">
+<p class="gl-guide">💡 <strong>Istilah asing?</strong> Klik istilah yang bergaris bawah seperti <button class="gl-term" type="button" data-term="ECDHE">ECDHE</button>, <button class="gl-term" type="button" data-term="SAE">SAE</button>, atau <button class="gl-term" type="button" data-term="IKE_SA_INIT">IKE_SA_INIT</button> untuk mengetahui kepanjangan, arti, fungsi, dan contoh sederhananya. Semua istilah tersedia di tab <strong>05 · Kamus Istilah</strong>.</p>
+<h2>Perbandingan Keamanan Jaringan: TLS 1.3, IPsec VPN, dan WPA3</h2>
+<p class="intro">Tiga kolom mengikuti diagram materi: biru melindungi aplikasi, ungu melindungi paket IP, dan oranye melindungi link Wi-Fi. Klik langkah untuk menyorot proses, atau putar animasinya secara berurutan.</p>
+<div class="ov-tools">
+ <button id="ov-reset">↺ Reset</button><button id="ov-prev">← Sebelumnya</button><button class="primary" id="ov-play">▶ Putar</button><button id="ov-next">Berikutnya →</button>
+ <input type="range" min="0" max="4" value="0" id="ov-range" aria-label="Tahap perbandingan"/>
+ <span class="ov-counter" id="ov-count">Tahap 1 dari 5</span>
+</div>
+<div id="ov-state" class="ov-state" aria-live="polite">Tahap 1 — Ruang lingkup: siapa dan apa yang dilindungi setiap protokol?</div>
+<div class="ov-grid">
+ <article class="ov-card" style="--ov:#245bd4;--ovsoft:#eef5ff;--ovborder:#a4c6ff" aria-label="Kolom TLS 1.3">
+  <div class="ov-header">Layer Aplikasi · TLS 1.3 (HTTPS)</div>
+  <div class="endpoints"><div class="endpt"><strong>Browser</strong><small>Client HTTPS</small></div><div class="endpt-icon">⇄</div><div class="endpt"><strong>Web Server</strong><small>Endpoint TLS</small></div></div>
+  <div class="ov-section"><h3>Handshake TLS 1.3 — 1 RTT</h3>
+   <div class="ov-stage" data-ov-stage="1"><div class="ov-step-label"><span class="stage-num">1</span> ClientHello + ECDHE KeyShare</div><div class="ov-arrow"></div><p>Browser mengusulkan cipher suite dan mengirim public key sementara.</p></div>
+   <div class="ov-stage" data-ov-stage="2"><div class="ov-step-label"><span class="stage-num">2</span> ServerHello, sertifikat, Finished</div><div class="ov-arrow reverse"></div><p>Server memilih algoritma; browser memverifikasi sertifikat CA dan bukti identitas server.</p></div>
+   <div class="ov-stage" data-ov-stage="3"><div class="ov-step-label"><span class="stage-num">3</span> Client Finished + HTTPS request</div><div class="ov-arrow"></div><p>Handshake selesai, lalu data aplikasi dikirim dalam record TLS yang aman.</p></div>
+  </div>
+  <div class="ov-section" data-ov-stage="3"><h3>Record TLS terenkripsi</h3><div class="ov-packet"><span>Record Header</span><span class="encrypted">Encrypted HTTP + tag</span></div><p class="ov-caption">AEAD (misalnya AES-GCM), dengan kunci berbeda untuk tiap arah.</p></div>
+  <div class="ov-alert" data-ov-stage="4"><strong>Keunggulan dan batas proteksi</strong><p><b>+</b> Kerahasiaan, integritas, autentikasi server, forward secrecy (ECDHE).<br><b>!</b> Berlaku sampai endpoint TLS; TCP handshake bukan bagian 1-RTT TLS.</p></div>
+  <button class="ov-more" data-open-detail="tls">Lihat simulasi TLS lengkap</button>
+ </article>
+ <article class="ov-card purple" aria-label="Kolom IPsec VPN">
+  <div class="ov-header">Layer 3 · IPsec VPN (ESP Tunnel + IKEv2)</div>
+  <div class="endpoints"><div class="endpt"><strong>Gateway A</strong><small>LAN 10.1.0.0/16</small></div><div class="endpt-icon">⇄</div><div class="endpt"><strong>Gateway B</strong><small>LAN 10.2.0.0/16</small></div></div>
+  <div class="ov-section"><h3>Negosiasi & pengiriman tunnel</h3>
+   <div class="ov-stage" data-ov-stage="1"><div class="ov-step-label"><span class="stage-num">1</span> IKE_SA_INIT + pertukaran DH</div><div class="ov-arrow"></div><p>Gateway saling menyepakati algoritma dan membentuk bahan rahasia kunci.</p></div>
+   <div class="ov-stage" data-ov-stage="2"><div class="ov-step-label"><span class="stage-num">2</span> IKE_AUTH + CHILD_SA</div><div class="ov-arrow reverse"></div><p>Gateway memverifikasi identitas dan menyiapkan dua SA ESP untuk dua arah.</p></div>
+   <div class="ov-stage" data-ov-stage="3"><div class="ov-step-label"><span class="stage-num">3</span> ESP Tunnel: Gateway A → B</div><div class="ov-arrow"></div><p>Gateway A mengenkripsi paket IP asli; Gateway B memverifikasi dan mendekripsi.</p></div>
+  </div>
+  <div class="ov-section" data-ov-stage="3"><h3>Struktur paket IPsec Tunnel Mode</h3><div class="ov-packet"><span>Outer IP</span><span>ESP Header</span><span class="encrypted">IP asli + TCP/UDP + data + trailer (encrypted)</span><span class="auth">Auth Tag</span></div><p class="ov-caption">Header IP luar tetap terlihat; alamat IP asli dan payload terlindungi dalam ESP.</p></div>
+  <div class="ov-alert" data-ov-stage="4"><strong>Keunggulan dan batas proteksi</strong><p><b>+</b> Proteksi transparan bagi aplikasi, cocok untuk site-to-site VPN.<br><b>!</b> Perlindungan berhenti di gateway tujuan; IKEv2 mengatur kunci, ESP melindungi data.</p></div>
+  <button class="ov-more" data-open-detail="ipsec">Lihat simulasi IPsec lengkap</button>
+ </article>
+ <article class="ov-card orange" aria-label="Kolom evolusi Wi-Fi WEP WPA2 WPA3">
+  <div class="ov-header">Layer 2 · Wi-Fi 802.11 dan WPA3-SAE</div>
+  <div class="ov-evolution">
+   <div class="epoch legacy" data-ov-stage="1"><strong>WEP (1997) — Tidak aman</strong><p>RC4 dan IV 24-bit memiliki kelemahan serius. Jangan digunakan.</p></div>
+   <div class="epoch mid" data-ov-stage="2"><strong>WPA2-Personal — AES-CCMP</strong><p>Enkripsi kuat, tetapi password lemah dapat diuji melalui serangan kamus offline menggunakan data handshake.</p></div>
+   <div class="epoch modern" data-ov-stage="3"><strong>WPA3-Personal — SAE (Dragonfly)</strong><p>SAE membuktikan pengetahuan password tanpa mengirimkannya; lebih tahan terhadap offline dictionary attack konvensional.</p><p><b>Masih memakai 4-Way Handshake</b> untuk memasang kunci sesi sebelum melindungi frame dengan CCMP/GCMP.</p></div>
+  </div>
+  <div class="ov-alert" data-ov-stage="4"><strong>Keunggulan dan batas proteksi</strong><p><b>+</b> Melindungi hop radio antara perangkat dan access point.<br><b>!</b> Setelah melewati AP, gunakan TLS/VPN untuk perlindungan lebih jauh.<br><b>Catatan:</b> OWE merupakan mekanisme Enhanced Open, bukan SAE.</p></div>
+  <button class="ov-more" data-open-detail="wpa3">Lihat simulasi WPA3 lengkap</button>
+ </article>
+</div>
+<div class="ov-foot"><strong>Inti perbandingan:</strong> TLS melindungi komunikasi aplikasi browser–server; IPsec melindungi paket IP antar endpoint VPN; WPA3 melindungi frame data pada link Wi-Fi klien–access point. Ketiganya dapat digunakan bersama karena memiliki ruang lingkup yang berbeda.</div>
+</div></section>
+
+
+<section id="quiz" class="panel"><div class="card quiz-panel">
+  <h2>07 · Kuis Keamanan Multi-Layer</h2>
+  <p class="subcopy">Uji pemahaman TLS 1.3, IPsec VPN, dan WPA3-SAE. Satu soal setiap kali, empat jawaban (A–D), serta penjelasan langsung setelah dipilih.</p>
+  <div class="quiz-layout">
+    <div class="quiz-question">
+      <span class="quiz-counter" id="quiz-counter">Soal 1 / 12</span>
+      <h3 id="quiz-question-text"></h3>
+      <div class="quiz-options" id="quiz-options"></div>
+      <div class="quiz-feedback" id="quiz-feedback" aria-live="polite" hidden></div>
+      <div class="quiz-buttons"><button type="button" id="quiz-prev">← Sebelumnya</button><button type="button" id="quiz-next" class="primary">Berikutnya →</button><button type="button" id="quiz-reset">↺ Ulangi</button></div>
+    </div>
+    <aside class="quiz-stats">
+      <strong>Skor jawaban benar</strong><span id="quiz-score" class="big">0 / 12</span>
+      <div class="quiz-progress"><div id="quiz-progress" style="width:0"></div></div>
+      <p id="quiz-status">Pilih satu jawaban untuk melihat hasil dan alasannya.</p>
+      <p>Anda dapat kembali ke soal sebelumnya. Setiap soal hanya dinilai satu kali, kecuali kuis diulang.</p>
+    </aside>
+  </div>
+</div></section>
+<section id="glossary" class="panel"><div class="card gl-panel">
+ <h2>📖 Kamus Singkatan dan Istilah Keamanan Jaringan</h2>
+ <p class="subcopy">Buka istilah untuk mengetahui <strong>kepanjangannya (bahasa Inggris)</strong>, <strong>arti bahasa Indonesia</strong>, serta <strong>fungsi dan contoh dalam alur protokol</strong>. Istilah yang bukan singkatan diberi keterangan khusus.</p>
+ <div class="gl-toolbar"><label for="gl-search"><strong>Cari:</strong></label><input id="gl-search" type="search" placeholder="Contoh: SAE, GCM, M1, nonce, CHILD..." autocomplete="off" />
+ <div class="gl-filters" aria-label="Kategori istilah"><button type="button" data-gl-filter="all" class="selected">Semua</button><button type="button" data-gl-filter="TLS">TLS / HTTPS</button><button type="button" data-gl-filter="IPsec">IPsec / IKEv2</button><button type="button" data-gl-filter="Wi-Fi">WPA3 / Wi-Fi</button><button type="button" data-gl-filter="Umum">Umum</button></div></div>
+ <div class="gl-status" id="gl-count" role="status"></div><div id="gl-cards" class="gl-grid"></div>
+ <p class="gl-reference">Referensi konsep: <a href="https://www.rfc-editor.org/rfc/rfc8446" target="_blank" rel="noopener">RFC 8446 (TLS 1.3)</a>, <a href="https://www.rfc-editor.org/rfc/rfc7296" target="_blank" rel="noopener">RFC 7296 (IKEv2)</a>, <a href="https://www.rfc-editor.org/rfc/rfc4303" target="_blank" rel="noopener">RFC 4303 (ESP)</a>, dan spesifikasi IEEE 802.11 / WPA3.</p>
+</div></section>
+
+<section id="espdetails" class="panel" style="--accent:var(--purple);--soft:#f1eaff">
+<div class="card esp-card">
+  <h2>Struktur Paket ESP: Transport Mode dan Tunnel Mode</h2>
+  <p class="esp-sub">Perhatikan <b>bagian paket yang masih terlihat</b>, <b>bagian yang dienkripsi</b>, dan <b>bagian yang diautentikasi</b>. Klik langkah untuk membandingkan paket sebelum dan sesudah IPsec, lalu lihat perjalanan paket antar perangkat.</p>
+  <div class="esp-controls">
+    <button id="esp-reset" type="button">↺ Reset</button><button id="esp-prev" type="button">← Sebelumnya</button>
+    <button id="esp-play" type="button" class="esp-primary">▶ Putar</button><button id="esp-next" type="button">Berikutnya →</button>
+    <input id="esp-seek" type="range" min="0" max="5" value="0" aria-label="Tahap struktur ESP" />
+    <span id="esp-position" class="esp-progresslabel">Langkah 1 / 6</span>
+  </div>
+  <div class="esp-layout">
+    <div class="esp-left">
+      <p class="esp-mobile-hint">Geser diagram ke kiri atau kanan untuk membaca seluruh bagian paket.</p>
+      <div class="esp-diag"><div class="esp-wide">
+        <section id="esp-original" class="esp-package esp-active">
+          <h3 class="esp-heading">1. Paket IP asli (sebelum dilindungi IPsec)</h3>
+          <div class="esp-packet">
+            <div class="esp-seg clear" style="--part:28">IP Header<br>Asli</div>
+            <div class="esp-seg esphead" style="--part:27">TCP / UDP<br>Header</div>
+            <div class="esp-seg plain" style="--part:45">Data<br>aplikasi</div>
+          </div>
+          <p class="esp-structure-note">Contoh: 10.1.0.10 → 10.2.0.20 · belum ada header ESP.</p>
+        </section>
+        <section id="esp-transport" class="esp-package">
+          <h3 class="esp-heading">2. ESP Transport Mode <span class="esp-mini">IP asli tetap di bagian luar</span></h3>
+          <div class="esp-packet">
+            <div class="esp-seg clear" style="--part:17">IP Header<br>Asli</div>
+            <div class="esp-seg esphead" style="--part:14">ESP<br>Header</div>
+            <div class="esp-seg cipher" style="--part:19">TCP / UDP<br>Header</div>
+            <div class="esp-seg cipher" style="--part:20">Data</div>
+            <div class="esp-seg cipher" style="--part:15">ESP<br>Trailer</div>
+            <div class="esp-seg tag" style="--part:15">Auth.<br>Tag</div>
+          </div>
+          <div class="esp-range" style="--start:31%;--width:54%;--rc:#1b9e57"><span class="esp-range-line"></span><span class="esp-range-text">Dienkripsi</span></div>
+          <div class="esp-range" style="--start:17%;--width:68%;--rc:#963de8"><span class="esp-range-line"></span><span class="esp-range-text">Dilindungi integritas</span></div>
+        </section>
+        <section id="esp-tunnel" class="esp-package">
+          <h3 class="esp-heading">3. ESP Tunnel Mode <span class="esp-mini">Ada IP header luar baru</span></h3>
+          <div class="esp-packet">
+            <div class="esp-seg clear" style="--part:15">IP Header<br>Baru</div>
+            <div class="esp-seg esphead" style="--part:13">ESP<br>Header</div>
+            <div class="esp-seg cipher" style="--part:16">IP Header<br>Asli</div>
+            <div class="esp-seg cipher" style="--part:17">TCP / UDP<br>Header</div>
+            <div class="esp-seg cipher" style="--part:15">Data</div>
+            <div class="esp-seg cipher" style="--part:13">ESP<br>Trailer</div>
+            <div class="esp-seg tag" style="--part:11">Auth.<br>Tag</div>
+          </div>
+          <div class="esp-range" style="--start:28%;--width:61%;--rc:#1b9e57"><span class="esp-range-line"></span><span class="esp-range-text">Dienkripsi</span></div>
+          <div class="esp-range" style="--start:15%;--width:74%;--rc:#963de8"><span class="esp-range-line"></span><span class="esp-range-text">Dilindungi integritas</span></div>
+        </section>
+        <div class="esp-legend">
+          <span><b style="background:#a2cbff"></b>IP Header terlihat</span>
+          <span><b style="background:#f9dd9a"></b>ESP Header terlihat</span>
+          <span><b style="background:#a4e3b9"></b>Isi terenkripsi</span>
+          <span><b style="background:#e3bafa"></b>Authentication Tag</span>
+        </div>
+      </div></div>
+      <section class="esp-traffic" aria-live="polite">
+        <h3 id="esp-flow-title">Alur komunikasi sebelum IPsec</h3>
+        <div id="esp-flow-graphic"></div>
+        <p class="esp-flow-note" id="esp-flow-note"></p>
+      </section>
+    </div>
+    <aside class="esp-right">
+      <div class="esp-summary" aria-live="polite">
+        <span class="esp-count" id="esp-count">LANGKAH 1 DARI 6</span>
+        <h3 id="esp-title"></h3>
+        <p id="esp-description"></p>
+        <h4>Apa yang dilihat pihak luar?</h4>
+        <p id="esp-visible"></p>
+        <h4>Apa yang tetap terlindungi?</h4>
+        <p id="esp-protected"></p>
+        <div class="esp-example" id="esp-example"></div>
+      </div>
+      <div class="esp-warning"><strong>Penting:</strong> Diagram menggunakan ESP dengan autentikasi (misalnya AES-GCM). <b>ESP Header tidak dienkripsi</b>, tetapi dapat diautentikasi. <b>Auth Tag</b> dipakai untuk memverifikasi integritas, bukan bagian ciphertext. Header IP luar tidak dilindungi end-to-end oleh ESP.</div>
+      <div class="esp-external-link"><strong>Hubungan dengan IPsec VPN:</strong> Tab <b>02 · IPsec VPN</b> menjelaskan IKEv2, SA, dan alur pengiriman. Tab ini memperlihatkan susunan byte paket dan perbedaan dua mode ESP.<br><button type="button" id="esp-go-ipsec" style="margin-top:8px;border:1px solid #9bcab4;border-radius:8px;padding:7px 11px;background:white;color:#17633b;font-weight:750">Lihat simulasi IPsec ↗</button></div>
+    </aside>
+  </div>
+</div>
+</section>
+
+<div class="gl-overlay" id="gl-overlay" hidden><div class="gl-dialog" role="dialog" aria-modal="true" aria-labelledby="gl-modal-title" tabindex="-1">
+ <button type="button" id="gl-close-x" class="gl-close-x" aria-label="Tutup penjelasan">×</button>
+ <div id="gl-modal-content"></div>
+ <div class="gl-actions"><button type="button" id="gl-view-all" class="primary">Lihat dalam kamus</button><button type="button" id="gl-close">Tutup</button></div>
+ </div></div>
+
+<footer class="foot">Modul pembelajaran offline. Diagram merupakan penyederhanaan pedagogis urutan protokol; garis komunikasi dikelompokkan sesuai tahap agar terbaca. Klik istilah teknis pada teks untuk membaca artinya.</footer>
+</div>
+<script>
+'use strict';
+ const CONTENT={
+  tls:{accent:'#2762c9',title:'TLS 1.3 (HTTPS) — browser ke web server',aside:'TLS membuat kanal komunikasi aman antara browser dan web server. Browser memeriksa identitas server sebelum mempercayai koneksi.',left:'Browser',leftSub:'Klien HTTPS',right:'Web Server',rightSub:'Penyedia website',prefix:'Keamanan aplikasi / HTTPS',steps:[
+    {label:'TCP: membuka koneksi',dir:'both',title:'Koneksi TCP disiapkan',desc:'Browser dan server saling bertukar SYN, SYN-ACK, lalu ACK. Ini membuat koneksi dasar, tetapi isi data belum dilindungi TLS.',example:'Browser → SYN; Server → SYN-ACK; Browser → ACK.',why:'TCP harus siap lebih dulu untuk HTTPS berbasis TCP. Tiga pesan TCP ini bukan bagian dari 1-RTT TLS.'},
+    {label:'Browser → ClientHello + KeyShare',dir:'lr',title:'Browser meminta koneksi TLS',desc:'Browser memberi tahu algoritma yang didukung dan mengirim public key ECDHE sementara. Private key tidak dikirim.',example:'ClientHello: TLS 1.3, AES-GCM, public key sementara A.',why:'Server mendapat informasi untuk memilih algoritma dan menghitung rahasia bersama.'},
+    {label:'Server → ServerHello + bukti identitas',dir:'rl',title:'Server memberi jawaban dan sertifikat',desc:'Server membalas dengan ServerHello dan public key ECDHE B. Lalu server mengirim sertifikat, CertificateVerify, dan Finished. Setelah ServerHello, pesan handshake berikutnya dilindungi enkripsi.',example:'ServerHello + KeyShare B; sertifikat X.509; CertificateVerify; Finished.',why:'Browser dapat memeriksa apakah yang diajak bicara benar-benar server yang dituju.'},
+    {label:'Browser verifikasi → Client Finished',dir:'lr',title:'Browser memeriksa lalu menyelesaikan TLS',desc:'Browser memeriksa domain, masa berlaku, tanda tangan CA, dan bukti private key server secara lokal. Bila valid, browser mengirim Finished.',example:'Domain cocok ✓ · CA dipercaya ✓ · Sertifikat valid ✓ · Client Finished.',why:'Tanda tangan dan sertifikat mencegah browser memercayai server palsu.'},
+    {label:'HTTP terenkripsi dua arah',dir:'both',title:'Permintaan dan respons HTTPS terlindungi',desc:'Browser mengirim HTTP request dan server membalas HTTP response dalam record TLS terenkripsi. Kunci kirim dan terima berbeda.',example:'Browser → GET /index (terenkripsi); Server → HTML (terenkripsi).',why:'Penyadap jaringan tidak bisa langsung membaca isi HTTP.'}
+  ],recap:['TCP bukan proses enkripsi TLS.','ECDHE membentuk rahasia bersama.','Sertifikat CA membuktikan identitas server.','AES-GCM / AEAD melindungi data.'],note:'Ini alur TLS 1.3 di atas TCP. 1-RTT TLS tidak menghitung waktu TCP handshake.'},
+  ipsec:{accent:'#7439cc',title:'IPsec VPN — Gateway A dan Gateway B',aside:'IPsec membuat tunnel terenkripsi agar paket IP bisa melewati jaringan publik dengan lebih aman.',left:'Gateway A',leftSub:'LAN 10.1.0.0/16',right:'Gateway B',rightSub:'LAN 10.2.0.0/16',prefix:'Keamanan paket IP / Layer 3',steps:[
+    {label:'A → IKE_SA_INIT Request',dir:'lr',title:'Gateway A memulai pertukaran kunci',desc:'Gateway A mengusulkan algoritma keamanan dan mengirim nilai Diffie-Hellman serta nonce.',example:'Proposal AES-GCM + DH(A) + nonce A.',why:'Kedua gateway membutuhkan parameter bersama untuk membentuk kunci yang aman.'},
+    {label:'B → IKE_SA_INIT Response',dir:'rl',title:'Gateway B membalas negosiasi',desc:'Gateway B memilih proposal, lalu mengirim nilai DH dan nonce miliknya. Keduanya menghitung rahasia yang sama tanpa mengirimkannya langsung.',example:'Pilihan algoritma + DH(B) + nonce B.',why:'Rahasia bersama membantu membentuk kunci untuk melindungi tahap berikutnya.'},
+    {label:'IKE_AUTH ⇄ dan CHILD_SA',dir:'both',title:'Identitas gateway diperiksa',desc:'Gateway A dan B saling membuktikan identitas menggunakan PSK atau sertifikat. Mereka membentuk CHILD_SA untuk trafik ESP.',example:'Bukti identitas A ⇄ B; CHILD_SA A→B dan B→A.',why:'SA untuk data bersifat satu arah; agar komunikasi dua arah aman diperlukan SA masing-masing arah.'},
+    {label:'Paket asli masuk Gateway A',dir:'left',title:'Gateway A menerima paket dari LAN',desc:'Host di jaringan A ingin mengirim data ke jaringan B. Gateway A memeriksa kebijakan dan memilih paket yang wajib masuk tunnel.',example:'Paket asli: 10.1.0.10 → 10.2.0.20.',why:'Kebijakan IPsec memastikan hanya trafik yang sesuai masuk tunnel.'},
+    {label:'ESP Tunnel A → B; B membuka paket',dir:'lr',title:'Paket IP asli diamankan dan dikirim',desc:'Gateway A membungkus serta mengenkripsi paket IP asli memakai ESP. Gateway B memeriksa integritas, anti-replay, lalu mendekripsi dan meneruskan ke LAN B.',example:'Outer IP: Gateway A → B | ESP | [Paket IP asli terenkripsi] | Tag.',why:'Penyadap melihat alamat gateway luar, tetapi tidak melihat paket IP asli di dalam tunnel.'}
+  ],recap:['IKEv2 menegosiasikan kunci dan identitas.','CHILD_SA mengatur kunci untuk ESP.','ESP mengenkripsi paket IP asli.','Header IP luar tetap tampak.'],note:'IKEv2 biasanya memakai UDP 500/4500. ESP melindungi data; tunnel contoh ini menghubungkan dua LAN.'},
+  wpa3:{accent:'#d76b1c',title:'WPA3-SAE — klien Wi-Fi dan access point',aside:'WPA3-Personal membantu perangkat dan access point membuktikan bahwa keduanya mengetahui password, lalu memasang kunci untuk melindungi koneksi radio.',left:'Klien Wi-Fi',leftSub:'Laptop / ponsel',right:'Access Point',rightSub:'Router Wi-Fi',prefix:'Keamanan link Wi-Fi / Layer 2',steps:[
+    {label:'AP → informasi SSID / WPA3',dir:'rl',title:'Perangkat menemukan jaringan WPA3',desc:'Access point mengumumkan nama Wi-Fi dan fitur keamanannya. Perangkat kemudian memilih SSID yang ingin dihubungi.',example:'SSID: Kampus-Lab · Mode keamanan: WPA3-Personal.',why:'Melihat SSID belum berarti perangkat sudah terautentikasi.'},
+    {label:'SAE Commit dua arah',dir:'both',title:'Klien dan AP bertukar nilai SAE Commit',desc:'Keduanya menggunakan password Wi-Fi dan nilai sementara untuk membuat Commit. Password tidak dikirim sebagai teks biasa.',example:'Klien → Commit(A); AP → Commit(B).',why:'SAE dirancang agar rekaman handshake tidak mudah dipakai untuk tebakan password secara offline.'},
+    {label:'SAE Confirm dua arah',dir:'both',title:'Keduanya membuktikan hasil SAE cocok',desc:'Klien dan access point saling mengirim Confirm. Jika valid, keduanya mempunyai bahan kunci bersama (PMK).',example:'Klien → SAE Confirm; AP → SAE Confirm.',why:'Confirm menunjukkan kedua pihak memiliki hasil pertukaran yang sesuai tanpa membocorkan password.'},
+    {label:'4-Way Handshake: M1–M4',dir:'both',title:'Kunci sesi Wi-Fi dipasang',desc:'AP mengirim M1 dan M3; klien membalas M2 dan M4. Nonce dan MIC dipakai untuk menurunkan serta memverifikasi kunci sesi.',example:'AP → M1 (ANonce), klien → M2 (SNonce+MIC); AP → M3; klien → M4.',why:'SAE saja belum mengamankan frame data. 4-Way Handshake memasang kunci untuk komunikasi berikutnya.'},
+    {label:'Frame Wi-Fi terenkripsi',dir:'both',title:'Data dikirim melalui link Wi-Fi aman',desc:'Klien dan AP bertukar frame data yang dilindungi dengan CCMP/GCMP. Perlindungan ini berlaku di sambungan radio klien–AP.',example:'Klien ⇄ AP: frame data terenkripsi + authentication tag.',why:'Setelah data melewati AP, TLS/VPN masih diperlukan untuk melindungi komunikasi lebih jauh.'}
+  ],recap:['SAE tidak mengirim password terbuka.','SAE Commit dan Confirm berjalan dua arah.','WPA3 tetap memakai 4-Way Handshake.','CCMP/GCMP melindungi frame Wi-Fi.'],note:'Diagram ini khusus WPA3-Personal (SAE). WPA3-Enterprise menggunakan autentikasi berbasis 802.1X/EAP.'}
+};const PANEL_IDS=['tls','ipsec','wpa3'],appState=new Map();
+const resolvePanelId=id=>PANEL_IDS.find(k=>k===id)||null;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function buildPanel(id){const key=resolvePanelId(id);if(!key)return;const c=CONTENT[key];document.getElementById(key).innerHTML=`<div class="workspace">
+<section class="card mainstage"><h2>Visualisasi alur ${esc(c.left)} ↔ ${esc(c.right)}</h2><p class="sub">Lima tahap inti · panah menunjukkan siapa mengirim kepada siapa. Klik baris diagram untuk memilih tahap.</p><p class="mobilehint">Geser diagram mendatar pada layar kecil agar semua teks terbaca.</p><div class="controls"><button type="button" id="${key}-reset">↺ Reset</button><button type="button" id="${key}-prev">← Sebelumnya</button><button type="button" class="primary" id="${key}-play">▶ Putar</button><button type="button" id="${key}-next">Berikutnya →</button><button type="button" id="${key}-end">Akhir</button><span class="grow"></span><label for="${key}-speed" class="sub" style="margin:0">Kecepatan</label><select id="${key}-speed"><option value="2600">Santai</option><option value="1700" selected>Normal</option><option value="1000">Cepat</option></select></div><input class="stepmeter" id="${key}-seek" type="range" min="0" max="${c.steps.length-1}" value="0" aria-label="Langkah simulasi"><div class="progressline"><span id="${key}-pos"></span><span>Klik tahap untuk melihat penjelasan kanan.</span></div><div class="svgviewport"><svg id="${key}-diagram" role="img" aria-label="Diagram ${esc(c.title)}"></svg></div><div class="legend"><span><i class="key"></i> langkah aktif</span><span><i class="key line"></i> pesan jaringan</span><span><i class="key local"></i> proses lokal</span></div><div class="packetbox" id="${key}-packet"></div></section>
+<aside class="card sidebar"><span class="eyebrow">${esc(c.prefix)}</span><h2>${esc(c.title)}</h2><p>${esc(c.aside)}</p><div class="stepnow" aria-live="polite"><span class="stepnum" id="${key}-index"></span><h3 id="${key}-step-title"></h3><p id="${key}-step-desc"></p></div><div class="step-example"><strong>Contoh pesan / data</strong><p id="${key}-example"></p></div><div class="step-why-right"><strong>Mengapa penting?</strong><p id="${key}-why"></p></div><div class="gl-quick"><strong>Istilah penting · klik untuk melihat artinya</strong><div id="${key}-quickterms"></div></div><details class="moreinfo"><summary>Ringkasan & catatan teknis</summary><ul>${c.recap.map(t=>`<li>${esc(t)}</li>`).join('')}</ul><p>${esc(c.note)}</p></details></aside></div>`;
+ const state={index:0,timer:null};appState.set(key,state);
+ for(const [k,fn] of [['prev',()=>jump(key,state.index-1)],['next',()=>jump(key,state.index+1)],['reset',()=>jump(key,0)],['end',()=>jump(key,c.steps.length-1)],['play',()=>toggle(key)]])document.getElementById(`${key}-${k}`).addEventListener('click',fn);
+ document.getElementById(`${key}-seek`).addEventListener('input',e=>jump(key,+e.target.value));
+ document.getElementById(`${key}-speed`).addEventListener('change',()=>{if(state.timer){stop(key);start(key)}});
+ document.getElementById(key).addEventListener('click',e=>{const row=e.target.closest('[data-seq-step]');if(row)jump(key,Number(row.dataset.seqStep))});
+ render(key);
+}
+
+function stop(id){const key=resolvePanelId(id);if(!key)return;const s=appState.get(key);if(s?.timer){clearInterval(s.timer);s.timer=null;}const b=document.getElementById(`${key}-play`);if(b)b.textContent='▶ Putar'}
+function start(id){const key=resolvePanelId(id);if(!key)return;const s=appState.get(key);if(!s)return;if(s.index===CONTENT[key].steps.length-1){s.index=0;render(key)}document.getElementById(`${key}-play`).textContent='❚❚ Jeda';s.timer=setInterval(()=>{if(s.index>=CONTENT[key].steps.length-1){stop(key);return} s.index++;render(key);if(s.index===CONTENT[key].steps.length-1)stop(key)},+document.getElementById(`${key}-speed`).value)}
+function toggle(id){const key=resolvePanelId(id);if(!key)return;appState.get(key)?.timer?stop(key):start(key)}
+function jump(id,n){const key=resolvePanelId(id);if(!key)return;stop(key);const s=appState.get(key);if(!s)return;s.index=Math.max(0,Math.min(CONTENT[key].steps.length-1,n));render(key)}
+function line(x1,y1,x2,y2,color,active,marker){return `<path d="M${x1} ${y1} L${x2} ${y2}" fill="none" stroke="${active?color:'#7890a9'}" stroke-width="${active?3.5:2}" marker-end="url(#${marker})"/>`}
+function diagram(id){const key=resolvePanelId(id);if(!key)return '';const c=CONTENT[key],current=appState.get(key).index,n=c.steps.length,rowH=82,baseY=151,H=baseY+n*rowH+17,A=133,B=827;
+ const arrow=(x1,y1,x2,y2,active,mark,duration)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${active?c.accent:'#b1c2d6'}" stroke-width="${active?3.6:2}" marker-end="url(#${mark})"/>${active?`<circle r="6" fill="${c.accent}" stroke="#fff" stroke-width="2" class="seq-moving"><animateMotion dur="${duration}s" repeatCount="indefinite" path="M${x1},${y1} L${x2},${y2}"/></circle>`:''}`;
+ let body=`<svg viewBox="0 0 960 ${H}" xmlns="http://www.w3.org/2000/svg"><defs><marker id="arr-${id}" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8Z" fill="#b1c2d6"/></marker><marker id="active-${id}" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8Z" fill="${c.accent}"/></marker></defs><rect width="960" height="${H}" rx="12" fill="#fcfdff"/>
+ <rect x="26" y="46" width="214" height="79" rx="13" fill="#eff5ff" stroke="#97b5de" stroke-width="1.5"/><rect x="720" y="46" width="214" height="79" rx="13" fill="#eff5ff" stroke="#97b5de" stroke-width="1.5"/>
+ <text x="133" y="78" text-anchor="middle" font-size="19" font-weight="800" fill="#173b63">${esc(c.left)}</text><text x="133" y="102" text-anchor="middle" font-size="13" fill="#4e6786">${esc(c.leftSub)}</text>
+ <text x="827" y="78" text-anchor="middle" font-size="19" font-weight="800" fill="#173b63">${esc(c.right)}</text><text x="827" y="102" text-anchor="middle" font-size="13" fill="#4e6786">${esc(c.rightSub)}</text>
+ <text x="480" y="28" text-anchor="middle" font-size="17" font-weight="760" fill="#203c5c">${esc(c.prefix)} · ${n} tahap inti</text>`;
+ c.steps.forEach((st,i)=>{const y=baseY+i*rowH,active=i===current;
+  body+=`<g class="seq-tap" data-seq-step="${i}" tabindex="0" role="button" aria-label="Langkah ${i+1}: ${esc(st.title)}"><rect x="11" y="${y}" width="938" height="${rowH-5}" rx="10" fill="${active?'#fff7dd':i%2?'#fff':'#f4f7fb'}" stroke="${active?'#e2b651':'#e1e8f2'}" stroke-width="${active?2:1}"/>
+    <circle cx="43" cy="${y+24}" r="14" fill="${active?c.accent:'#dfe7f1'}"/><text x="43" y="${y+29}" text-anchor="middle" font-size="13" font-weight="800" fill="${active?'#fff':'#49617b'}">${i+1}</text>
+    <rect x="247" y="${y+8}" width="466" height="33" rx="7" fill="${active?'#fff0b8':'#fff'}" stroke="${active?'#e9c267':'#d8e2ee'}"/><text x="480" y="${y+30}" font-size="14.5" font-weight="${active?800:650}" fill="#274365" text-anchor="middle">${esc(st.label)}</text>`;
+  if(st.dir==='lr')body+=arrow(A,y+61,B,y+61,active,active?`active-${id}`:`arr-${id}`,1.7);
+  else if(st.dir==='rl')body+=arrow(B,y+61,A,y+61,active,active?`active-${id}`:`arr-${id}`,1.7);
+  else if(st.dir==='both')body+=arrow(A,y+55,B,y+55,active,active?`active-${id}`:`arr-${id}`,1.7)+arrow(B,y+71,A,y+71,active,active?`active-${id}`:`arr-${id}`,1.7);
+  else if(st.dir==='left'||st.dir==='right'){const x=st.dir==='left'?A:B;body+=`<circle cx="${x}" cy="${y+62}" r="9" fill="${active?c.accent:'#9eb9b2'}" stroke="#fff" stroke-width="2"/><text x="${x+(st.dir==='left'?20:-20)}" y="${y+66}" text-anchor="${st.dir==='left'?'start':'end'}" font-size="13" fill="#516b84">Diproses di perangkat</text>`}
+  body+='</g>';
+ });
+ return body+'</svg>';
+}
+
+function packetMarkup(id,i){if(id==='tls')return `<h3>Record TLS saat data aplikasi dikirim</h3><p>Record dikirim setelah handshake. Payload HTTP berada di dalam bagian ciphertext.</p><div class="packet"><div class="part head">TLS Record Header</div><div class="part crypt">Encrypted HTTP + content type</div><div class="part tag">AEAD Authentication Tag</div></div>`;
+ if(id==='ipsec')return `<h3>Struktur paket ESP Tunnel Mode</h3><p>Perhatikan: paket IP asli masuk ke bagian terenkripsi, tetapi outer IP header tetap terlihat.</p><div class="packet"><div class="part head">Outer IP A → B</div><div class="part head">ESP Header (SPI, Seq)</div><div class="part crypt">IP Asli + TCP/UDP + Data + ESP Trailer</div><div class="part tag">ESP Auth Tag</div></div>`;
+ return `<h3>Frame data Wi-Fi setelah 4-Way Handshake</h3><p>Perlindungan frame berlaku pada hop radio klien ↔ access point.</p><div class="packet"><div class="part head">Header 802.11</div><div class="part head">CCMP / GCMP Header</div><div class="part crypt">Encrypted Data</div><div class="part tag">Integrity / Auth Tag</div></div>`;
+}
+function render(id){const key=resolvePanelId(id);if(!key)return;const s=appState.get(key),c=CONTENT[key],step=c.steps[s.index];document.getElementById(`${key}-index`).textContent=`LANGKAH ${s.index+1} DARI ${c.steps.length}`;document.getElementById(`${key}-step-title`).textContent=step.title;document.getElementById(`${key}-step-desc`).textContent=step.desc;document.getElementById(`${key}-example`).textContent=step.example;document.getElementById(`${key}-why`).textContent=step.why;document.getElementById(`${key}-pos`).textContent=`${s.index+1} / ${c.steps.length} · ${step.title}`;document.getElementById(`${key}-seek`).value=s.index;document.getElementById(`${key}-prev`).disabled=s.index===0;document.getElementById(`${key}-next`).disabled=s.index===c.steps.length-1;const svgNode=new DOMParser().parseFromString(diagram(key),'image/svg+xml').documentElement;svgNode.setAttribute('id',`${key}-diagram`);document.getElementById(`${key}-diagram`).replaceWith(svgNode);document.getElementById(`${key}-packet`).innerHTML=packetMarkup(key,s.index);glQuick(key,step);enhanceTerms(document.getElementById(`${key}-step-title`));enhanceTerms(document.getElementById(`${key}-step-desc`));enhanceTerms(document.getElementById(`${key}-example`));enhanceTerms(document.getElementById(`${key}-why`));enhanceTerms(document.getElementById(`${key}-packet`))}
+
+// KAMUS INTERAKTIF: catatan istilah merupakan informasi pelengkap, bukan paket protokol.
+const GLOSSARY = [
+{
+"id": "TLS",
+"en": "Transport Layer Security",
+"meaning": "Protokol untuk mengamankan komunikasi aplikasi melalui kanal terenkripsi.",
+"usage": "Pada HTTPS, TLS mengamankan permintaan dan respons antara browser dan endpoint TLS.",
+"cat": "TLS",
+"aliases": [
+"TLS 1.3"
+]
+},
+{
+"id": "HTTPS",
+"en": "Hypertext Transfer Protocol Secure",
+"meaning": "HTTP yang digunakan melalui koneksi TLS aman.",
+"usage": "Saat membuka website https://, isi HTTP terlindungi oleh TLS.",
+"cat": "TLS",
+"aliases": []
+},
+{
+"id": "TCP",
+"en": "Transmission Control Protocol",
+"meaning": "Protokol transport yang menyediakan komunikasi andal dan berurutan.",
+"usage": "TCP melakukan three-way handshake sebelum TLS berjalan pada HTTPS berbasis TCP.",
+"cat": "Umum",
+"aliases": []
+},
+{
+"id": "ECDHE",
+"en": "Elliptic Curve Diffie–Hellman Ephemeral",
+"meaning": "Pertukaran kunci sementara dengan matematika kurva eliptik.",
+"usage": "Browser dan server bertukar public key sementara lalu menghitung rahasia bersama; mendukung forward secrecy.",
+"cat": "TLS",
+"aliases": []
+},
+{
+"id": "ECDH",
+"en": "Elliptic Curve Diffie–Hellman",
+"meaning": "Pertukaran kunci menggunakan kurva eliptik (tidak selalu menegaskan sifat sementara).",
+"usage": "ECDHE adalah varian ephemeral dari ECDH.",
+"cat": "TLS",
+"aliases": []
+},
+{
+"id": "KeyShare",
+"en": "Nama ekstensi TLS; bukan akronim",
+"meaning": "Bagian ClientHello/ServerHello yang berisi nilai kunci publik sementara.",
+"usage": "Keduanya bertukar nilai ECDHE melalui KeyShare tanpa mengirim private key.",
+"cat": "TLS",
+"aliases": []
+},
+{
+"id": "ClientHello",
+"en": "Nama pesan TLS; bukan singkatan",
+"meaning": "Pesan pembuka dari browser untuk menawarkan parameter TLS.",
+"usage": "Memuat pilihan versi, cipher suite, key share, dan ekstensi yang diperlukan.",
+"cat": "TLS",
+"aliases": []
+},
+{
+"id": "ServerHello",
+"en": "Nama pesan TLS; bukan singkatan",
+"meaning": "Balasan server yang memilih parameter TLS.",
+"usage": "Server memilih key share sehingga kedua pihak bisa memperoleh rahasia bersama.",
+"cat": "TLS",
+"aliases": []
+},
+{
+"id": "CERT",
+"en": "Certificate (pesan Certificate)",
+"meaning": "Pesan TLS yang membawa sertifikat digital server.",
+"usage": "Browser menggunakan sertifikat ini untuk memeriksa identitas website.",
+"cat": "TLS",
+"aliases": [
+"Cert",
+"Certificate"
+]
+},
+{
+"id": "CertificateVerify",
+"en": "Nama pesan TLS; bukan singkatan",
+"meaning": "Pesan yang membuktikan server memiliki private key dari sertifikatnya.",
+"usage": "Server menandatangani transkrip handshake, lalu browser memverifikasi tanda tangannya.",
+"cat": "TLS",
+"aliases": []
+},
+{
+"id": "Finished",
+"en": "Nama pesan TLS; bukan singkatan",
+"meaning": "Pesan yang membuktikan kedua pihak menghitung kunci handshake yang sesuai dan transkrip tidak berubah.",
+"usage": "Dikirim pada tahap akhir handshake TLS.",
+"cat": "TLS",
+"aliases": []
+},
+{
+"id": "CA",
+"en": "Certificate Authority",
+"meaning": "Lembaga penerbit sertifikat digital yang menjadi bagian rantai kepercayaan.",
+"usage": "Browser memeriksa apakah sertifikat website terhubung ke root CA yang dipercaya.",
+"cat": "TLS",
+"aliases": []
+},
+{
+"id": "X.509",
+"en": "Standar format sertifikat digital X.509",
+"meaning": "Standar struktur sertifikat yang mengaitkan identitas, public key, masa berlaku, dan tanda tangan penerbit.",
+"usage": "Sertifikat HTTPS biasanya menggunakan format X.509.",
+"cat": "TLS",
+"aliases": []
+},
+{
+"id": "AEAD",
+"en": "Authenticated Encryption with Associated Data",
+"meaning": "Enkripsi yang sekaligus menyediakan verifikasi keaslian/integritas.",
+"usage": "AES-GCM dan ChaCha20-Poly1305 adalah contoh AEAD untuk TLS 1.3.",
+"cat": "TLS",
+"aliases": []
+},
+{
+"id": "AES",
+"en": "Advanced Encryption Standard",
+"meaning": "Algoritma enkripsi simetris berbasis blok.",
+"usage": "Dipakai pada AES-GCM, CCMP, dan banyak mekanisme enkripsi modern.",
+"cat": "Umum",
+"aliases": []
+},
+{
+"id": "GCM",
+"en": "Galois/Counter Mode",
+"meaning": "Mode operasi enkripsi terautentikasi untuk block cipher seperti AES.",
+"usage": "AES-GCM melindungi data sekaligus menghasilkan authentication tag.",
+"cat": "TLS",
+"aliases": [
+"AES-GCM"
+]
+},
+{
+"id": "HMAC",
+"en": "Hash-based Message Authentication Code",
+"meaning": "Kode autentikasi pesan yang dihitung dari hash dan kunci rahasia.",
+"usage": "Digunakan antara lain dalam konstruksi penurunan kunci dan beberapa autentikasi pesan.",
+"cat": "Umum",
+"aliases": []
+},
+{
+"id": "HKDF",
+"en": "HMAC-based Extract-and-Expand Key Derivation Function",
+"meaning": "Fungsi untuk menurunkan beberapa kunci dari bahan rahasia awal.",
+"usage": "TLS 1.3 memakai HKDF dalam key schedule untuk membentuk kunci.",
+"cat": "TLS",
+"aliases": []
+},
+{
+"id": "RTT",
+"en": "Round-Trip Time",
+"meaning": "Waktu satu perjalanan pulang-pergi pesan dari pengirim ke penerima dan kembali.",
+"usage": "TLS 1.3 full handshake membutuhkan 1 RTT TLS sebelum aplikasi dapat berjalan normal.",
+"cat": "Umum",
+"aliases": [
+"1-RTT"
+]
+},
+{
+"id": "Session Key",
+"en": "Session key (istilah, bukan singkatan)",
+"meaning": "Kunci sementara untuk melindungi komunikasi dalam satu sesi.",
+"usage": "Kunci sesi TLS melindungi record aplikasi, lalu dapat diperbarui sesuai protokol.",
+"cat": "Umum",
+"aliases": [
+"session key"
+]
+},
+{
+"id": "Forward Secrecy",
+"en": "Forward secrecy (istilah, bukan singkatan)",
+"meaning": "Perlindungan rekaman sesi lama ketika kunci jangka panjang bocor di kemudian hari.",
+"usage": "ECDHE membantu menjaga rahasia trafik masa lalu.",
+"cat": "Umum",
+"aliases": []
+},
+{
+"id": "IPsec",
+"en": "Internet Protocol Security",
+"meaning": "Kumpulan protokol untuk melindungi paket pada layer jaringan (IP).",
+"usage": "VPN antar-gateway umumnya memakai IKEv2 untuk kunci dan ESP untuk trafik.",
+"cat": "IPsec",
+"aliases": []
+},
+{
+"id": "VPN",
+"en": "Virtual Private Network",
+"meaning": "Jalur komunikasi privat secara logis melalui jaringan lain, misalnya internet.",
+"usage": "Site-to-site VPN menyambungkan dua LAN melalui tunnel yang terlindungi.",
+"cat": "IPsec",
+"aliases": []
+},
+{
+"id": "IKE",
+"en": "Internet Key Exchange",
+"meaning": "Protokol untuk menegosiasikan parameter keamanan dan kunci IPsec.",
+"usage": "Gateway memakai IKEv2 sebelum pertukaran paket ESP terlindungi.",
+"cat": "IPsec",
+"aliases": [
+"IKEv2"
+]
+},
+{
+"id": "IKEv2",
+"en": "Internet Key Exchange version 2",
+"meaning": "Versi 2 dari protokol pertukaran kunci untuk IPsec.",
+"usage": "Melakukan IKE_SA_INIT lalu IKE_AUTH, kemudian mengelola CHILD_SA.",
+"cat": "IPsec",
+"aliases": []
+},
+{
+"id": "IKE_SA",
+"en": "Internet Key Exchange Security Association",
+"meaning": "Hubungan keamanan yang melindungi pesan kontrol dan negosiasi IKEv2.",
+"usage": "Dipakai untuk komunikasi kontrol IKE antar dua gateway; bukan tunnel data ESP.",
+"cat": "IPsec",
+"aliases": []
+},
+{
+"id": "IKE_SA_INIT",
+"en": "IKE Security Association Initialization exchange",
+"meaning": "Tahap awal pertukaran IKEv2 untuk memilih algoritma, bertukar nonce, dan nilai Diffie–Hellman.",
+"usage": "Ini tahap persiapan kunci IKE_SA, sebelum identitas peserta diverifikasi pada IKE_AUTH.",
+"cat": "IPsec",
+"aliases": []
+},
+{
+"id": "IKE_AUTH",
+"en": "IKE Authentication exchange",
+"meaning": "Tahap IKEv2 untuk mengautentikasi identitas peer dan umumnya membentuk CHILD_SA pertama.",
+"usage": "Gateway saling membuktikan identitas dan membuat SA yang melindungi paket data.",
+"cat": "IPsec",
+"aliases": []
+},
+{
+"id": "CHILD_SA",
+"en": "Child Security Association (istilah Child SA)",
+"meaning": "Security Association yang dipakai untuk melindungi trafik IPsec, misalnya melalui ESP.",
+"usage": "Dibentuk menggunakan IKEv2; sebuah Child SA mencakup SA data satu arah di tiap arah komunikasi.",
+"cat": "IPsec",
+"aliases": [
+"CHILD",
+"Child SA"
+]
+},
+{
+"id": "CREATE_CHILD_SA",
+"en": "Create Child Security Association exchange",
+"meaning": "Pertukaran IKEv2 untuk membuat atau memperbarui CHILD_SA tambahan.",
+"usage": "Dipakai saat menambah/memperbarui tunnel data setelah IKE_SA ada.",
+"cat": "IPsec",
+"aliases": []
+},
+{
+"id": "SA",
+"en": "Security Association",
+"meaning": "Kumpulan parameter keamanan seperti algoritma, kunci, SPI, dan masa berlaku.",
+"usage": "SA ESP pada IPsec bersifat satu arah; trafik dua arah memakai sepasang SA.",
+"cat": "IPsec",
+"aliases": []
+},
+{
+"id": "SAD",
+"en": "Security Association Database",
+"meaning": "Basis data yang menyimpan SA IPsec aktif.",
+"usage": "Gateway mengambil parameter kunci dan algoritma dari SAD untuk memproses paket.",
+"cat": "IPsec",
+"aliases": []
+},
+{
+"id": "SPD",
+"en": "Security Policy Database",
+"meaning": "Basis data kebijakan yang menentukan paket harus diproteksi, dilewati, atau dibuang.",
+"usage": "Paket ke LAN B dapat diputuskan perlu dilewatkan melalui IPsec.",
+"cat": "IPsec",
+"aliases": []
+},
+{
+"id": "ESP",
+"en": "Encapsulating Security Payload",
+"meaning": "Protokol IPsec untuk enkripsi, integritas/autentikasi, dan anti-replay sesuai konfigurasinya.",
+"usage": "ESP Tunnel Mode melindungi paket IP asli di antara dua gateway VPN.",
+"cat": "IPsec",
+"aliases": []
+},
+{
+"id": "SPI",
+"en": "Security Parameters Index",
+"meaning": "Nomor identitas 32 bit pada paket IPsec untuk memilih SA yang relevan.",
+"usage": "Gateway penerima memakai SPI bersama informasi lain untuk menemukan kunci yang sesuai.",
+"cat": "IPsec",
+"aliases": []
+},
+{
+"id": "DH",
+"en": "Diffie–Hellman",
+"meaning": "Prosedur pertukaran kunci agar kedua pihak memperoleh rahasia bersama.",
+"usage": "IKEv2 dapat bertukar nilai DH sebelum menurunkan kunci.",
+"cat": "IPsec",
+"aliases": []
+},
+{
+"id": "NAT",
+"en": "Network Address Translation",
+"meaning": "Teknik menerjemahkan alamat IP di router.",
+"usage": "IPsec NAT Traversal biasanya menggunakan UDP 4500.",
+"cat": "IPsec",
+"aliases": []
+},
+{
+"id": "UDP",
+"en": "User Datagram Protocol",
+"meaning": "Protokol transport datagram tanpa koneksi.",
+"usage": "IKEv2 umumnya memakai UDP port 500 atau 4500.",
+"cat": "Umum",
+"aliases": []
+},
+{
+"id": "WPA",
+"en": "Wi-Fi Protected Access",
+"meaning": "Keluarga standar/program keamanan jaringan Wi-Fi.",
+"usage": "WPA2 dan WPA3 adalah generasi perlindungan jaringan Wi-Fi.",
+"cat": "Wi-Fi",
+"aliases": []
+},
+{
+"id": "WPA2",
+"en": "Wi-Fi Protected Access 2",
+"meaning": "Generasi keamanan Wi-Fi yang umum menggunakan AES-CCMP.",
+"usage": "WPA2-Personal memakai password PSK dan memiliki risiko serangan kamus offline jika password lemah.",
+"cat": "Wi-Fi",
+"aliases": []
+},
+{
+"id": "WPA3",
+"en": "Wi-Fi Protected Access 3",
+"meaning": "Generasi keamanan Wi-Fi yang memperkuat autentikasi dan perlindungan jaringan.",
+"usage": "WPA3-Personal memakai SAE; WPA3-Enterprise menggunakan mekanisme autentikasi enterprise.",
+"cat": "Wi-Fi",
+"aliases": []
+},
+{
+"id": "WEP",
+"en": "Wired Equivalent Privacy",
+"meaning": "Standar keamanan Wi-Fi lama yang sudah tidak aman.",
+"usage": "Menggunakan RC4 dan IV pendek sehingga rentan terhadap berbagai serangan.",
+"cat": "Wi-Fi",
+"aliases": []
+},
+{
+"id": "SAE",
+"en": "Simultaneous Authentication of Equals",
+"meaning": "Autentikasi berbasis password yang digunakan WPA3-Personal.",
+"usage": "Klien dan AP membuktikan sama-sama mengetahui password melalui protokol Dragonfly.",
+"cat": "Wi-Fi",
+"aliases": []
+},
+{
+"id": "Dragonfly",
+"en": "Nama protokol; BUKAN singkatan",
+"meaning": "Nama protokol pertukaran kunci berbasis password yang digunakan pada SAE.",
+"usage": "Dragonfly menjadi dasar autentikasi SAE, lalu kunci trafik dipasang melalui 4-Way Handshake.",
+"cat": "Wi-Fi",
+"aliases": []
+},
+{
+"id": "AP",
+"en": "Access Point",
+"meaning": "Perangkat yang menghubungkan klien Wi-Fi ke jaringan lokal.",
+"usage": "AP bertukar pesan SAE dan 4-Way Handshake dengan laptop.",
+"cat": "Wi-Fi",
+"aliases": []
+},
+{
+"id": "SSID",
+"en": "Service Set Identifier",
+"meaning": "Nama jaringan Wi-Fi yang ditampilkan saat memilih jaringan.",
+"usage": "Contoh SSID: WiFi-Kampus.",
+"cat": "Wi-Fi",
+"aliases": []
+},
+{
+"id": "M1",
+"en": "Message 1 (pesan pertama 4-Way Handshake)",
+"meaning": "Pesan pertama dari AP ke klien, biasanya berisi ANonce.",
+"usage": "AP memulai pembentukan kunci trafik dengan ANonce.",
+"cat": "Wi-Fi",
+"aliases": []
+},
+{
+"id": "M2",
+"en": "Message 2 (pesan kedua 4-Way Handshake)",
+"meaning": "Pesan dari klien ke AP yang membawa SNonce dan MIC.",
+"usage": "AP memeriksa bukti bahwa klien menghitung kunci yang cocok.",
+"cat": "Wi-Fi",
+"aliases": []
+},
+{
+"id": "M3",
+"en": "Message 3 (pesan ketiga 4-Way Handshake)",
+"meaning": "Pesan dari AP ke klien, membawa parameter instalasi kunci dan GTK terenkripsi.",
+"usage": "Klien menyiapkan/memasang kunci untuk trafik.",
+"cat": "Wi-Fi",
+"aliases": []
+},
+{
+"id": "M4",
+"en": "Message 4 (pesan keempat 4-Way Handshake)",
+"meaning": "Konfirmasi terakhir dari klien kepada AP.",
+"usage": "Setelah pertukaran dan pemasangan kunci berhasil, link siap mengirim data terlindungi.",
+"cat": "Wi-Fi",
+"aliases": []
+},
+{
+"id": "ANonce",
+"en": "Authenticator Nonce",
+"meaning": "Angka/nilai acak sekali pakai dari AP (authenticator).",
+"usage": "Dikirim pada M1 dan dipakai dalam derivasi kunci PTK.",
+"cat": "Wi-Fi",
+"aliases": []
+},
+{
+"id": "SNonce",
+"en": "Supplicant Nonce",
+"meaning": "Nilai acak sekali pakai dari klien (supplicant).",
+"usage": "Dikirim pada M2 dan digunakan bersama ANonce serta PMK untuk membentuk PTK.",
+"cat": "Wi-Fi",
+"aliases": []
+},
+{
+"id": "PMK",
+"en": "Pairwise Master Key",
+"meaning": "Kunci induk yang menjadi bahan pembentukan kunci koneksi.",
+"usage": "SAE menghasilkan bahan untuk memperoleh PMK; 4-Way Handshake menurunkan PTK.",
+"cat": "Wi-Fi",
+"aliases": []
+},
+{
+"id": "PTK",
+"en": "Pairwise Transient Key",
+"meaning": "Kumpulan kunci sementara untuk komunikasi satu klien dengan AP.",
+"usage": "Diturunkan dari PMK dan data handshake; melindungi koneksi unicast.",
+"cat": "Wi-Fi",
+"aliases": []
+},
+{
+"id": "GTK",
+"en": "Group Temporal Key",
+"meaning": "Kunci untuk melindungi trafik broadcast/multicast pada grup Wi-Fi.",
+"usage": "AP mengirimkannya secara terlindungi dalam handshake.",
+"cat": "Wi-Fi",
+"aliases": []
+},
+{
+"id": "MIC",
+"en": "Message Integrity Code",
+"meaning": "Nilai autentikasi untuk memeriksa keaslian/integritas pesan.",
+"usage": "Pada M2, MIC membantu AP memastikan pesan handshake tidak dimanipulasi.",
+"cat": "Wi-Fi",
+"aliases": []
+},
+{
+"id": "CCMP",
+"en": "Counter Mode with Cipher Block Chaining Message Authentication Code Protocol",
+"meaning": "Protokol keamanan Wi-Fi berbasis AES-CCM untuk melindungi frame.",
+"usage": "Melindungi kerahasiaan dan integritas data pada link nirkabel.",
+"cat": "Wi-Fi",
+"aliases": []
+},
+{
+"id": "GCMP",
+"en": "Galois/Counter Mode Protocol",
+"meaning": "Protokol perlindungan frame Wi-Fi yang memakai AES-GCM.",
+"usage": "Menyediakan enkripsi dan autentikasi frame pada mode keamanan Wi-Fi yang mendukungnya.",
+"cat": "Wi-Fi",
+"aliases": []
+},
+{
+"id": "OWE",
+"en": "Opportunistic Wireless Encryption",
+"meaning": "Enkripsi koneksi Wi-Fi terbuka tanpa memerlukan password.",
+"usage": "Memberi enkripsi individual pada hotspot publik, tetapi bukan autentikasi identitas AP.",
+"cat": "Wi-Fi",
+"aliases": []
+},
+{
+"id": "IV",
+"en": "Initialization Vector",
+"meaning": "Nilai awal untuk algoritma/mode enkripsi; sering harus unik atau acak sesuai mode.",
+"usage": "WEP memakai IV 24-bit yang terlalu pendek sehingga berkontribusi pada kelemahannya.",
+"cat": "Umum",
+"aliases": []
+},
+{
+"id": "RC4",
+"en": "Rivest Cipher 4",
+"meaning": "Algoritma stream cipher lama yang kini dianggap tidak aman.",
+"usage": "Pernah digunakan pada WEP dan TKIP, tetapi tidak dianjurkan untuk proteksi modern.",
+"cat": "Umum",
+"aliases": []
+},
+{
+"id": "802.1X",
+"en": "IEEE 802.1X (standar; bukan singkatan)",
+"meaning": "Standar kontrol akses jaringan berbasis autentikasi, banyak dipakai pada Wi-Fi Enterprise.",
+"usage": "Membantu Wi-Fi kampus memeriksa identitas pengguna melalui EAP/RADIUS.",
+"cat": "Wi-Fi",
+"aliases": []
+},
+{
+"id": "EAP",
+"en": "Extensible Authentication Protocol",
+"meaning": "Kerangka protokol autentikasi yang digunakan pada jaringan seperti 802.1X.",
+"usage": "Contohnya EAP-TLS pada jaringan Wi-Fi Enterprise.",
+"cat": "Wi-Fi",
+"aliases": []
+},
+{
+"id": "RADIUS",
+"en": "Remote Authentication Dial-In User Service",
+"meaning": "Protokol untuk autentikasi, otorisasi, dan pencatatan akses pengguna.",
+"usage": "Pada Wi-Fi Enterprise, AP dapat meneruskan autentikasi ke server RADIUS.",
+"cat": "Wi-Fi",
+"aliases": []
+},
+{
+"id": "LAN",
+"en": "Local Area Network",
+"meaning": "Jaringan lokal dalam area terbatas seperti kantor atau kampus.",
+"usage": "IPsec site-to-site dapat menghubungkan LAN A dan LAN B.",
+"cat": "Umum",
+"aliases": []
+},
+{
+"id": "IP",
+"en": "Internet Protocol",
+"meaning": "Protokol jaringan yang menggunakan alamat IP untuk mengirim paket.",
+"usage": "ESP Tunnel Mode menambahkan outer IP header di luar paket asli.",
+"cat": "Umum",
+"aliases": []
+},
+{
+"id": "PKI",
+"en": "Public Key Infrastructure",
+"meaning": "Infrastruktur sertifikat, CA, dan kunci publik untuk membentuk kepercayaan.",
+"usage": "Browser memakai rantai sertifikat PKI untuk memverifikasi server.",
+"cat": "TLS",
+"aliases": []
+}
+];
+const glIndex = new Map(GLOSSARY.map(x=>[x.id,x]));
+const glMatch = [];
+for(const item of GLOSSARY){for(const k of [item.id,...item.aliases])glMatch.push([k,item.id]);}
+glMatch.sort((a,b)=>b[0].length-a[0].length);
+const glTermPattern=new RegExp('(?<![A-Za-z0-9_])('+glMatch.map(([s])=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')(?![A-Za-z0-9_])','gi');
+const glAliasIndex = new Map(glMatch.map(([alias,id])=>[alias.toLowerCase(),id]));
+let glFilter = 'all', glSelected=null, glPreviousFocus=null;
+function glButton(label,id){const b=document.createElement('button');b.type='button';b.className='gl-term';b.dataset.term=id;b.textContent=label;const t=glIndex.get(id);b.title=(t.en+' — '+t.meaning);b.setAttribute('aria-label',label+': '+t.meaning);return b;}
+function enhanceTerms(root){
+ if(!root)return;
+ const tree=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode(node){
+  if(!node.textContent.trim()||!node.parentElement)return NodeFilter.FILTER_REJECT;
+  if(node.parentElement.closest('button,svg,script,style,textarea,input,select,option,a,h1,h2,h3,h4,.gl-term,.gl-guide,.gl-panel,.gl-overlay'))return NodeFilter.FILTER_REJECT;
+  return NodeFilter.FILTER_ACCEPT;
+ }});
+ const arr=[];while(tree.nextNode())arr.push(tree.currentNode);
+ arr.forEach(node=>{
+  const value=node.textContent;const matches=[...value.matchAll(glTermPattern)];if(!matches.length)return;
+  const frag=document.createDocumentFragment();let last=0;
+  matches.forEach(m=>{
+   if(m.index>last)frag.appendChild(document.createTextNode(value.slice(last,m.index)));
+   const id=glAliasIndex.get(m[0].toLowerCase());if(id)frag.appendChild(glButton(m[0],id));else frag.appendChild(document.createTextNode(m[0]));
+   last=m.index+m[0].length;
+  });if(last<value.length)frag.appendChild(document.createTextNode(value.slice(last)));
+  node.replaceWith(frag);
+ });
+}
+function renderGlossary(){
+ const q=document.getElementById('gl-search').value.trim().toLowerCase();
+ const result=GLOSSARY.filter(x=>(glFilter==='all'||x.cat===glFilter)&&(!q||[x.id,x.en,x.meaning,x.usage,...x.aliases].join(' ').toLowerCase().includes(q)));
+ document.getElementById('gl-count').textContent=result.length+' dari '+GLOSSARY.length+' istilah ditampilkan.';
+ const out=document.getElementById('gl-cards');out.replaceChildren();
+ for(const t of result){const item=document.createElement('article');item.className='gl-card';item.id='term-'+t.id;
+  const top=document.createElement('div');top.className='gl-top';
+  const h=document.createElement('h3');h.textContent=t.id;const cat=document.createElement('span');cat.className='gl-category';cat.textContent=t.cat;top.append(h,cat);
+  const en=document.createElement('p');en.className='gl-exp';en.innerHTML='<strong>Kepanjangan / nama resmi:</strong> ';en.append(document.createTextNode(t.en));
+  const meaning=document.createElement('p');meaning.className='gl-main';meaning.innerHTML='<strong>Artinya:</strong> ';meaning.append(document.createTextNode(t.meaning));
+  const use=document.createElement('div');use.className='gl-usage';use.innerHTML='<strong>Contoh fungsinya:</strong> ';use.append(document.createTextNode(t.usage));
+  item.append(top,en,meaning,use);out.append(item);
+ }
+ if(!result.length){const p=document.createElement('p');p.textContent='Tidak ada istilah yang cocok. Coba kata kunci lain.';out.append(p);}
+ document.querySelectorAll('[data-gl-filter]').forEach(b=>b.classList.toggle('selected',b.dataset.glFilter===glFilter));
+}
+function openGlossaryTerm(id){const t=glIndex.get(id);if(!t)return;glSelected=id;glPreviousFocus=document.activeElement;
+ const con=document.getElementById('gl-modal-content');con.replaceChildren();
+ const cat=document.createElement('span');cat.className='gl-category';cat.textContent=t.cat;
+ const h=document.createElement('h2');h.id='gl-modal-title';h.textContent=t.id;
+ const en=document.createElement('p');en.className='gl-english';en.textContent=t.en;
+ const desc=document.createElement('div');desc.className='gl-detail';desc.innerHTML='<strong>Arti sederhana</strong>';desc.append(document.createTextNode(t.meaning));
+ const use=document.createElement('div');use.className='gl-detail';use.innerHTML='<strong>Fungsi pada protokol / contoh</strong>';use.append(document.createTextNode(t.usage));
+ con.append(cat,h,en,desc,use);const ov=document.getElementById('gl-overlay');ov.hidden=false;ov.querySelector('.gl-dialog').focus();
+}
+function closeGlossaryTerm(){document.getElementById('gl-overlay').hidden=true;if(glPreviousFocus&&glPreviousFocus.isConnected)glPreviousFocus.focus();}
+function showGlossaryTerm(id){closeGlossaryTerm();glFilter='all';document.getElementById('gl-search').value=id;renderGlossary();switchTab('glossary');const elem=document.getElementById('term-'+id);if(elem){elem.scrollIntoView({behavior:'smooth',block:'center'});elem.classList.add('gl-focus');setTimeout(()=>elem.classList.remove('gl-focus'),2100)}}
+function glQuick(id,step){
+ const root=document.getElementById(id+'-quickterms');if(!root)return;root.replaceChildren();
+ const s=[step.label,step.title,step.desc,step.why].join(' ');
+ const matched=[];for(const m of s.matchAll(glTermPattern)){const term=glAliasIndex.get(m[0].toLowerCase());if(term&&!matched.includes(term))matched.push(term)}
+ // some steps contain only long forms not in label; show category fallback
+ if(!matched.length)matched.push(id==='tls'?'TLS':id==='ipsec'?'IKE':'SAE');
+ for(const term of matched.slice(0,6)){root.append(glButton(term,term));}
+}
+function installGlossary(){
+ document.getElementById('gl-search').addEventListener('input',renderGlossary);
+ document.querySelectorAll('[data-gl-filter]').forEach(b=>b.addEventListener('click',()=>{glFilter=b.dataset.glFilter;renderGlossary()}));
+ document.addEventListener('click',e=>{const el=e.target.closest('[data-term]');if(el)openGlossaryTerm(el.dataset.term)});
+ document.getElementById('gl-close').onclick=closeGlossaryTerm;
+ document.getElementById('gl-close-x').onclick=closeGlossaryTerm;
+ document.getElementById('gl-view-all').onclick=()=>showGlossaryTerm(glSelected);
+ document.getElementById('gl-overlay').addEventListener('click',e=>{if(e.target.id==='gl-overlay')closeGlossaryTerm()});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('gl-overlay').hidden)closeGlossaryTerm()});
+ // Do not decorate SVG: critical for no overlapping text/arrow geometry.
+ enhanceTerms(document.querySelector('#compare .overview'));
+ for(const id of Object.keys(CONTENT)){enhanceTerms(document.querySelector('#'+id+' .sidebar'));enhanceTerms(document.querySelector('#'+id+' .packetbox'));}
+ renderGlossary();
+}
+
+for(const id of PANEL_IDS)buildPanel(id);
+const tabButtons = [...document.querySelectorAll('.topnav button[data-tab]')];
+const tabPanels = new Map(tabButtons.map(button => [button.dataset.tab, document.getElementById(button.dataset.tab)]));
+function switchTab(id) {
+  const panel = tabPanels.get(id);
+  if (!panel) return;
+  ovStop();
+  for (const key of PANEL_IDS) stop(key);
+  if (id !== 'espdetails') espStop();
+
+  for (const button of tabButtons) {
+    const selected = button.dataset.tab === id;
+    button.classList.toggle('active', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  }
+  for (const candidate of tabPanels.values()) {
+    candidate?.classList.toggle('active', candidate === panel);
+  }
+}
+for (const button of tabButtons) {
+  button.setAttribute('aria-controls', button.dataset.tab);
+  button.addEventListener('click', () => switchTab(button.dataset.tab));
+}
+
+// Overview diagram: every text label is separated from the arrow on its own row.
+const ovTitles=[
+ 'Tahap 1 — Perhatikan endpoint: browser–server, gateway–gateway, dan klien Wi-Fi–AP.',
+ 'Tahap 2 — Protokol memulai negosiasi; lihat ClientHello, IKE_SA_INIT, dan latar evolusi WEP.',
+ 'Tahap 3 — Identitas dan kunci dipastikan; bandingkan sertifikat CA, IKE_AUTH/SA, dan WPA2.',
+ 'Tahap 4 — Data mulai dilindungi; TLS record, ESP tunnel, dan frame Wi-Fi WPA3.',
+ 'Tahap 5 — Perhatikan batas perlindungan masing-masing mekanisme.'
+];
+const ov={index:0,timer:null};
+function ovStop(){if(ov.timer){clearInterval(ov.timer);ov.timer=null}document.getElementById('ov-play').textContent='▶ Putar'}
+function ovJump(i){ovStop();ov.index=Math.min(4,Math.max(0,i));ovRender()}
+function ovRender(){
+ document.getElementById('ov-state').textContent=ovTitles[ov.index];
+ document.getElementById('ov-count').textContent=`Tahap ${ov.index+1} dari 5`;
+ document.getElementById('ov-range').value=ov.index;
+ document.getElementById('ov-prev').disabled=ov.index===0;
+ document.getElementById('ov-next').disabled=ov.index===4;
+ document.querySelectorAll('[data-ov-stage]').forEach(e=>e.classList.toggle('active',Number(e.dataset.ovStage)===ov.index));
+ document.querySelectorAll('.ov-card .endpoints').forEach(e=>e.classList.toggle('active',ov.index===0));
+}
+function ovPlay(){if(ov.timer){ovStop();return}if(ov.index===4){ov.index=0;ovRender()}document.getElementById('ov-play').textContent='❚❚ Jeda';ov.timer=setInterval(()=>{if(ov.index<4){ov.index++;ovRender()}else ovStop()},1600)}
+document.getElementById('ov-reset').addEventListener('click',()=>ovJump(0));
+document.getElementById('ov-prev').addEventListener('click',()=>ovJump(ov.index-1));
+document.getElementById('ov-next').addEventListener('click',()=>ovJump(ov.index+1));
+document.getElementById('ov-play').addEventListener('click',ovPlay);
+document.getElementById('ov-range').addEventListener('input',e=>ovJump(+e.target.value));
+document.querySelectorAll('[data-open-detail]').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.openDetail)));
+ovRender();
+installGlossary();
+
+// Kuis mandiri, terpisah dari simulasi protokol.
+const QUIZ_ITEMS=[
+ {q:'Apa yang terjadi terlebih dahulu saat browser membuka HTTPS berbasis TCP?',o:['Enkripsi HTTP dimulai','TCP Three-Way Handshake','Penerbitan sertifikat baru','ESP Tunnel dibentuk'],a:1,e:'Browser harus membuat koneksi TCP lebih dahulu. Setelah itu baru TLS handshake dilakukan.'},
+ {q:'Mengapa ClientHello membawa ECDHE KeyShare?',o:['Untuk mengirim password','Untuk mengirim private key','Untuk memulai pertukaran kunci sementara','Untuk mengirim sertifikat CA'],a:2,e:'KeyShare membawa public key sementara; private key tidak dikirim melalui jaringan.'},
+ {q:'Apa yang diperiksa browser sebelum mempercayai sertifikat server?',o:['Alamat MAC server saja','Jumlah koneksi TCP','Domain, masa berlaku, rantai CA, dan bukti private key','Kecepatan internet'],a:2,e:'Browser memeriksa sertifikat dan bukti identitas server. Pemeriksaan ini dilakukan secara lokal.'},
+ {q:'Manakah yang paling tepat menjelaskan tujuan TLS 1.3?',o:['Melindungi data aplikasi hingga endpoint TLS','Mengenkripsi seluruh internet secara otomatis','Mengganti alamat IP host','Mengamankan hanya sinyal radio Wi-Fi'],a:0,e:'TLS melindungi komunikasi aplikasi seperti HTTP antara dua endpoint TLS.'},
+ {q:'Apa fungsi IKEv2 dalam IPsec VPN?',o:['Menyimpan HTML','Menegosiasikan kunci dan autentikasi gateway','Mengganti fungsi HTTP','Mengenkripsi pesan dengan CCMP'],a:1,e:'IKEv2 menyepakati algoritma, memverifikasi identitas, serta membentuk SA untuk ESP.'},
+ {q:'Mengapa komunikasi ESP dua arah membutuhkan SA terpisah?',o:['Setiap SA berlaku untuk satu arah trafik','SA hanya menyimpan nama domain','SA hanya bekerja pada Wi-Fi','SA tidak memakai kunci'],a:0,e:'Satu SA ESP bersifat satu arah. Untuk A→B dan B→A, digunakan SA yang terpisah.'},
+ {q:'Pada ESP Tunnel Mode, apa yang biasanya masih terlihat oleh penyadap?',o:['Seluruh data HTTP asli','Alamat IP gateway pada header luar','Private key gateway','Isi paket IP asli'],a:1,e:'Header IP luar diperlukan untuk perutean; paket IP asli berada di bagian ESP yang dilindungi.'},
+ {q:'Jika Gateway B menerima paket ESP, langkah keamanan apa yang dilakukan?',o:['Langsung menjalankan browser','Verifikasi integritas/anti-replay dan dekripsi','Menghapus semua alamat IP','Mengirimkan password Wi-Fi'],a:1,e:'Gateway penerima menemukan SA yang tepat dan memeriksa paket sebelum meneruskannya.'},
+ {q:'Apa tujuan utama SAE pada WPA3-Personal?',o:['Mengirim password dalam plaintext','Membuktikan pengetahuan password tanpa mengirim password langsung','Mengganti TLS untuk internet','Menyimpan ciphertext di DNS'],a:1,e:'SAE menggunakan pertukaran Commit dan Confirm untuk membuktikan pengetahuan password.'},
+ {q:'Setelah SAE selesai, apakah WPA3-Personal tetap memakai 4-Way Handshake?',o:['Tidak, karena SAE langsung mengenkripsi data','Ya, untuk memasang kunci trafik','Hanya jika WEP aktif','Tidak, karena memakai IPsec'],a:1,e:'SAE menghasilkan bahan kunci seperti PMK; 4-Way Handshake tetap diperlukan untuk menyiapkan kunci trafik.'},
+ {q:'Pada 4-Way Handshake, pesan M1 dikirim oleh siapa?',o:['Access Point ke klien','Klien ke Access Point','CA ke browser','Gateway A ke Gateway B'],a:0,e:'M1 dikirim AP dan membawa ANonce. M2 berisi respons klien termasuk SNonce dan MIC.'},
+ {q:'Mana pasangan cakupan proteksi yang tepat?',o:['TLS=radio, IPsec=web saja, WPA3=DNS','TLS=aplikasi, IPsec=paket IP, WPA3=link radio','TLS=database, IPsec=sertifikat, WPA3=HTTP','Semua melindungi bagian jaringan yang sama'],a:1,e:'Ketiganya bekerja pada ruang lingkup berbeda dan dapat digunakan bersama.'}
+];
+const quizState={at:0,answers:Array(QUIZ_ITEMS.length).fill(null)};
+function drawQuiz(){
+ const q=QUIZ_ITEMS[quizState.at],picked=quizState.answers[quizState.at],n=QUIZ_ITEMS.length;
+ document.getElementById('quiz-counter').textContent=`Soal ${quizState.at+1} dari ${n}`;
+ document.getElementById('quiz-question-text').textContent=q.q;
+ document.getElementById('quiz-options').innerHTML=q.o.map((t,j)=>`<button type="button" class="quiz-option ${picked===null?'':j===q.a?'correct':j===picked?'wrong':''}" data-quiz-choice="${j}" ${picked===null?'':'disabled'}><b>${'ABCD'[j]}</b><span>${esc(t)}</span></button>`).join('');
+ const fb=document.getElementById('quiz-feedback');
+ if(picked===null){fb.hidden=true;fb.textContent='';fb.className='quiz-feedback'}
+ else{fb.hidden=false;fb.className='quiz-feedback '+(picked===q.a?'ok':'bad');fb.textContent=(picked===q.a?'✓ Jawaban benar. ':'✗ Jawaban belum tepat. ')+q.e+' Jawaban benar: '+('ABCD'[q.a])+'.'}
+ const correct=quizState.answers.filter((x,i)=>x===QUIZ_ITEMS[i].a).length;
+ const count=quizState.answers.filter(x=>x!==null).length;
+ document.getElementById('quiz-score').textContent=`${correct} / ${n}`;
+ document.getElementById('quiz-progress').style.width=`${count/n*100}%`;
+ document.getElementById('quiz-status').textContent=`${count} dari ${n} soal telah dijawab.`;
+ document.getElementById('quiz-prev').disabled=quizState.at===0;
+ document.getElementById('quiz-next').disabled=quizState.at===n-1;
+ document.querySelectorAll('[data-quiz-choice]').forEach(b=>b.addEventListener('click',()=>{if(quizState.answers[quizState.at]!==null)return;quizState.answers[quizState.at]=Number(b.dataset.quizChoice);drawQuiz()}));
+}
+document.getElementById('quiz-prev').addEventListener('click',()=>{quizState.at=Math.max(0,quizState.at-1);drawQuiz()});
+document.getElementById('quiz-next').addEventListener('click',()=>{quizState.at=Math.min(QUIZ_ITEMS.length-1,quizState.at+1);drawQuiz()});
+document.getElementById('quiz-reset').addEventListener('click',()=>{quizState.at=0;quizState.answers.fill(null);drawQuiz()});
+drawQuiz();
+
+// Tambahan mandiri: struktur ESP (tidak mengubah animasi TLS/IPsec/WPA3 sebelumnya).
+const ESP_STEPS=[
+ {title:'Kenali paket IP asli',focus:'esp-original',type:'original',desc:'Sebelum IPsec diterapkan, sebuah paket memuat IP Header Asli, header TCP/UDP, dan data aplikasi. Belum ada ESP Header atau Auth Tag.',visible:'Tanpa IPsec, alamat IP, header TCP/UDP, dan isi data dapat terlihat pada jaringan yang tidak memakai perlindungan lain.',protected:'Belum ada perlindungan ESP pada contoh ini.',example:'Contoh: host 10.1.0.10 mengirim data ke 10.2.0.20.'},
+ {title:'Transport Mode: enkripsi isi paket',focus:'esp-transport',type:'transport',desc:'ESP disisipkan setelah IP Header Asli. Header IP asli tetap terlihat. Header TCP/UDP, data, dan ESP Trailer menjadi ciphertext; ESP Header tetap terbaca untuk menentukan Security Association (SA).',visible:'Alamat IP pengirim/penerima asli dan ESP Header (SPI serta Sequence Number).',protected:'Header TCP/UDP, data, dan trailer dienkripsi; ESP Header serta bagian ciphertext diperiksa integritasnya.',example:'Contoh: Host A 192.168.1.10 ↔ Host B 192.168.1.20, dengan ESP langsung antarkedua host.'},
+ {title:'Transport Mode: host-ke-host',focus:'esp-transport',type:'transport',desc:'Host A menerapkan ESP pada payload sebelum mengirim paket. Host B menggunakan SA dan kunci yang sesuai untuk memverifikasi tag, mendekripsi isi, lalu memproses data.',visible:'Alamat host A dan host B masih ada di IP Header Asli.',protected:'Payload transport dan data tetap terenkripsi sepanjang jalur antar-host.',example:'Analogi: alamat tujuan amplop tetap terlihat, tetapi isi surat berada dalam amplop yang disegel.'},
+ {title:'Tunnel Mode: paket IP asli dibungkus',focus:'esp-tunnel',type:'tunnel',desc:'Gateway A mengenkripsi seluruh paket IP asli, termasuk IP Header Asli. ESP menambahkan IP Header Baru sebagai alamat gateway untuk perjalanan melalui Internet publik.',visible:'IP Header Baru (alamat gateway A → gateway B) dan ESP Header.',protected:'IP Header Asli, header TCP/UDP, data, dan ESP Trailer seluruhnya terenkripsi. ESP Header dan ciphertext diperiksa integritasnya.',example:'Contoh: IP luar 203.0.113.1 → 198.51.100.2, sedangkan IP asli 10.1.0.10 → 10.2.0.20 tersembunyi.'},
+ {title:'Tunnel Mode: gateway-ke-gateway',focus:'esp-tunnel',type:'tunnel',desc:'Host A mengirim paket IP ke Gateway A. Gateway A membuat paket ESP tunnel ke Gateway B. Gateway B memverifikasi dan mendekripsi, menghapus pembungkus luar, lalu meneruskan paket asli ke Host B.',visible:'Pada Internet publik, yang terlihat adalah alamat IP luar kedua gateway.',protected:'Isi paket IP asli antarlokasi terlindungi selama melewati tunnel ESP.',example:'Site-to-site VPN: LAN A 10.1.0.0/16 ↔ LAN B 10.2.0.0/16 melalui gateway masing-masing.'},
+ {title:'Perbandingan akhir kedua mode',focus:'esp-tunnel',type:'compare',desc:'Transport Mode melindungi terutama payload IP asli dan umum untuk host-to-host. Tunnel Mode melindungi seluruh paket IP asli dan menambah IP Header Baru; lazim untuk VPN site-to-site.',visible:'Transport: alamat IP host asli. Tunnel: alamat IP gateway luar.',protected:'Transport: payload TCP/UDP + data. Tunnel: paket IP asli secara utuh.',example:'Rangkuman: Transport = satu paket dengan header IP asli terlihat. Tunnel = paket IP asli disimpan di dalam paket luar baru.'}
+];
+const espState={index:0,timer:null};
+function espNode(title,sub,gw=false){return `<div class="esp-node ${gw?'gateway':''}"><b>${title}</b><small>${sub}</small></div>`}
+function espLink(active){return `<div class="esp-connector ${active?'active':''}">${active?'<span class="esp-dot" aria-hidden="true"></span>':''}</div>`}
+function espFlow(type){
+ const active=espState.index>0;
+ const title=document.getElementById('esp-flow-title'), graphic=document.getElementById('esp-flow-graphic'), note=document.getElementById('esp-flow-note');
+ if(type==='tunnel'||type==='compare'){
+  title.textContent='Alur Tunnel Mode · VPN site-to-site';
+  graphic.innerHTML=`<div class="esp-flow">${espNode('Host A','10.1.0.10')}${espLink(false)}${espNode('Gateway A','203.0.113.1',true)}${espLink(active)}${espNode('Gateway B','198.51.100.2',true)}${espLink(false)}${espNode('Host B','10.2.0.20')}</div>`;
+  note.textContent='Hanya jalur Gateway A → Gateway B yang dibungkus ESP tunnel. Setelah dekripsi, Gateway B meneruskan paket IP asli.';
+ }else if(type==='transport'){
+  title.textContent='Alur Transport Mode · host-to-host';
+  graphic.innerHTML=`<div class="esp-flow">${espNode('Host A','192.168.1.10')}${espLink(active)}${espNode('Host B','192.168.1.20')}</div>`;
+  note.textContent='Kedua host menerapkan dan membuka ESP sendiri. Header IP asli tetap terlihat selama paket berjalan.';
+ }else{
+  title.textContent='Alur paket IP sebelum dilindungi ESP';
+  graphic.innerHTML=`<div class="esp-flow">${espNode('Host A','10.1.0.10')}${espLink(false)}${espNode('Host B','10.2.0.20')}</div>`;
+  note.textContent='Paket normal sebelum penambahan ESP Header, ESP Trailer, dan Authentication Tag.';
+ }
+}
+function espRender(){
+ const s=ESP_STEPS[espState.index];
+ document.getElementById('esp-count').textContent=`LANGKAH ${espState.index+1} DARI ${ESP_STEPS.length}`;
+ document.getElementById('esp-position').textContent=`Langkah ${espState.index+1} / ${ESP_STEPS.length}`;
+ document.getElementById('esp-title').textContent=s.title;
+ document.getElementById('esp-description').textContent=s.desc;
+ document.getElementById('esp-visible').textContent=s.visible;
+ document.getElementById('esp-protected').textContent=s.protected;
+ document.getElementById('esp-example').textContent=s.example;
+ document.getElementById('esp-seek').value=espState.index;
+ document.getElementById('esp-prev').disabled=espState.index===0;
+ document.getElementById('esp-next').disabled=espState.index===ESP_STEPS.length-1;
+ for(const id of ['esp-original','esp-transport','esp-tunnel'])document.getElementById(id).classList.toggle('esp-active',id===s.focus);
+ espFlow(s.type);
+}
+function espStop(){if(espState.timer){clearInterval(espState.timer);espState.timer=null}document.getElementById('esp-play').textContent='▶ Putar'}
+function espGo(i){espStop();espState.index=Math.max(0,Math.min(ESP_STEPS.length-1,i));espRender()}
+function espToggle(){if(espState.timer){espStop();return}if(espState.index>=ESP_STEPS.length-1)espState.index=0;espRender();document.getElementById('esp-play').textContent='⏸ Jeda';espState.timer=setInterval(()=>{espState.index++;espRender();if(espState.index>=ESP_STEPS.length-1)espStop()},2300)}
+document.getElementById('esp-reset').addEventListener('click',()=>espGo(0));
+document.getElementById('esp-prev').addEventListener('click',()=>espGo(espState.index-1));
+document.getElementById('esp-next').addEventListener('click',()=>espGo(espState.index+1));
+document.getElementById('esp-play').addEventListener('click',espToggle);
+document.getElementById('esp-seek').addEventListener('input',e=>espGo(Number(e.target.value)));
+document.getElementById('esp-go-ipsec').addEventListener('click',()=>switchTab('ipsec'));
+espRender();
+
+// URL parameters allow repeatable visual QA and direct entry to a teaching step.
+const query=new URLSearchParams(location.search),tab=resolvePanelId(query.get('tab')),step=Number(query.get('step'));
+if(tab){switchTab(tab);if(Number.isInteger(step)&&step>=0)jump(tab,step)}else switchTab('compare');
+
+</script></body></html>

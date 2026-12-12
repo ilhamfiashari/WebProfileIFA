@@ -1,0 +1,28 @@
+Model Information:
+* title:	Lockheed Martin F35 Lightning II
+* source:	https://sketchfab.com/3d-models/lockheed-martin-f35-lightning-ii-db911de503c74285a8d506951df786d6
+* author:	andertan (https://sketchfab.com/andertan)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Lockheed Martin F35 Lightning II" (https://sketchfab.com/3d-models/lockheed-martin-f35-lightning-ii-db911de503c74285a8d506951df786d6) by andertan (https://sketchfab.com/andertan) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+---
+
+Modifications: repainted (IFA low-vis livery), optimized (decimated, textures resized/WebP).
+
+Details of the modifications made for this site (downloaded 2026-11-02):
+* Repainted: every original texture was removed and replaced by flat neutral
+  low-visibility grey PBR materials; no national insignia, roundels, squadron
+  art or service text remain. A small monochrome IFA mark (ifa-tail.webp, made
+  from this site's own logo) was added as decal quads on both vertical tails.
+* Optimized: landing gear, gear doors and wingtip light spheres removed;
+  primitives joined per material, simplified (83,174 -> 22,112 triangles) and
+  quantized (KHR_mesh_quantization); the only remaining texture is the WebP
+  tail mark. Rebaked to the site's chase-camera scale and orientation.
+* "F-35" and "Lightning II" are trademarks of Lockheed Martin, used here only
+  descriptively. Neither Lockheed Martin nor the model's author endorses this
+  site.

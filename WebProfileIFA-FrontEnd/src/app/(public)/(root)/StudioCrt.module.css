@@ -1,0 +1,462 @@
+/* The CRT glass of the 1774 × 887 studio plates: x 700–1097, y 356–620.
+   The clip-path (set inline) follows the rounded glass edge traced from them. */
+.screen {
+  position: absolute;
+  z-index: 5;
+  top: 40.135%;
+  left: 39.459%;
+  width: 22.379%;
+  height: 29.763%;
+  overflow: hidden;
+  border: 0;
+  padding: 0;
+  background: #060a09;
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
+}
+.screen:focus-visible {
+  outline: none;
+}
+.glCanvas,
+.textCanvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* The compositor canvas is the texture source; it is only shown without WebGL. */
+.textCanvas {
+  visibility: hidden;
+}
+.screen[data-renderer="canvas"] .glCanvas {
+  visibility: hidden;
+}
+.screen[data-renderer="canvas"] .textCanvas {
+  visibility: visible;
+}
+.screen[data-renderer="canvas"]::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 62% 58% at 50% 50%, transparent 62%, rgb(0 0 0 / 55%)),
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 22%) 0 1px, transparent 1px 3px);
+  content: "";
+}
+.screen[data-renderer="canvas"][data-power="off"] .textCanvas {
+  opacity: 0;
+  transition: opacity 200ms;
+}
+
+/* The focus ring sits outside the clipped glass so it stays visible. */
+.focusRing {
+  position: absolute;
+  z-index: 6;
+  top: 40.135%;
+  left: 39.459%;
+  width: 22.379%;
+  height: 29.763%;
+  border-radius: 3% / 4.5%;
+  pointer-events: none;
+}
+.screen:focus-visible + .focusRing {
+  outline: max(2px, .2cqw) solid #5cf0a0;
+  outline-offset: 2px;
+}
+
+/* Phosphor light spilling onto the bezel and casing around the tube. */
+.spill {
+  position: absolute;
+  z-index: 4;
+  top: 37.2%;
+  left: 37.6%;
+  width: 26.1%;
+  height: 35.7%;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    rgb(90 255 160 / 60%),
+    rgb(60 230 130 / 26%) 62%,
+    transparent 80%
+  );
+  mix-blend-mode: screen;
+  opacity: 0.4;
+  transition: opacity 500ms ease;
+}
+.spill[data-night="true"] {
+  opacity: 0.78;
+}
+.spill[data-tone="amber"] {
+  background: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    rgb(255 180 70 / 42%),
+    rgb(255 150 50 / 16%) 55%,
+    transparent 76%
+  );
+}
+.spill[data-power="off"] {
+  opacity: 0;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+/* Large terminal dialog: the same phosphor tube, at reading size. */
+.dialog {
+  --phosphor: #8dffb4;
+  --phosphor-dim: #4fae74;
+  --phosphor-bright: #d9ffe6;
+  --tube: #030b07;
+  width: min(880px, calc(100vw - 24px));
+  max-width: none;
+  height: min(600px, calc(100dvh - 24px));
+  max-height: none;
+  margin: auto;
+  border: 0;
+  border-radius: 26px;
+  padding: 14px;
+  color: var(--phosphor);
+  background: linear-gradient(160deg, #e6d8c4, #c9b294 60%, #b59c7d);
+  box-shadow: 0 30px 80px rgb(0 0 0 / 45%), inset 0 1px 0 rgb(255 255 255 / 60%), inset 0 -2px 6px
+    rgb(80 55 30 / 35%);
+}
+.dialog[data-tone="amber"] {
+  --phosphor: #ffc66e;
+  --phosphor-dim: #b9853d;
+  --phosphor-bright: #fff0d2;
+  --tube: #0d0702;
+}
+.dialog::backdrop {
+  background: rgb(2 8 6 / 62%);
+  backdrop-filter: blur(3px);
+}
+.dialog[open] {
+  display: flex;
+  animation: tubeOn 260ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+.tube {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+  border-radius: 20px / 24px;
+  padding: 18px 22px 14px;
+  background: radial-gradient(
+    ellipse 80% 75% at 50% 45%,
+    color-mix(in srgb, var(--phosphor) 9%, var(--tube)),
+    var(--tube) 78%
+  );
+  box-shadow: inset 0 0 0 3px #161512, inset 0 0 38px rgb(0 0 0 / 85%);
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, "Cascadia Mono", Consolas,
+    "Roboto Mono", "DejaVu Sans Mono", "Liberation Mono", "Noto Sans Mono", monospace;
+  font-variant-ligatures: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  /* Sharp strokes with the bloom behind them: a tight core and a wide, faint halo. */
+  text-shadow: 0 0 1px color-mix(in srgb, var(--phosphor) 35%, transparent), 0 0 9px
+    color-mix(in srgb, var(--phosphor) 30%, transparent);
+}
+/* Scanlines and glass sheen sit behind the text, so they never cut the strokes. */
+.tube > :not(.srOnly) {
+  position: relative;
+  z-index: 1;
+}
+.tube::after {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(165deg, rgb(255 255 255 / 7%), transparent 32%),
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 22%) 0 1px, transparent 1px 3px);
+  content: "";
+}
+.dialogHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.dialogLab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--phosphor-dim);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+.dialogLab i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--phosphor);
+  box-shadow: 0 0 8px var(--phosphor);
+  animation: liveBlink 1.8s steps(1, end) infinite;
+}
+.dialogHead h2 {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  color: var(--phosphor-bright);
+  font-size: 17px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dialogTools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--phosphor-dim);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .06em;
+}
+.dialogTools button,
+.codeHead button,
+.codeFoot button,
+.prompt button {
+  display: inline-grid;
+  min-width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--phosphor) 40%, transparent);
+  border-radius: 8px;
+  padding: 0 8px;
+  color: var(--phosphor);
+  background: color-mix(in srgb, var(--phosphor) 8%, transparent);
+  cursor: pointer;
+  font: inherit;
+}
+.dialogTools button:hover,
+.codeHead button:hover,
+.codeFoot button:hover,
+.prompt button:hover {
+  background: color-mix(in srgb, var(--phosphor) 18%, transparent);
+}
+.dialogTools button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+.dialogTools svg,
+.prompt svg,
+.codeFoot svg {
+  width: 17px;
+  height: 17px;
+}
+.close {
+  margin-left: 4px;
+}
+.prompt:focus-within {
+  border-color: var(--phosphor);
+  box-shadow: 0 0 0 1px var(--phosphor), 0 0 14px
+    color-mix(in srgb, var(--phosphor) 30%, transparent);
+}
+.tube button:focus-visible,
+.tube textarea:focus-visible,
+.log:focus-visible {
+  outline: 2px solid var(--phosphor-bright);
+  outline-offset: 2px;
+}
+.log {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  overflow: auto;
+  border: 1px solid color-mix(in srgb, var(--phosphor) 22%, transparent);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 15px;
+  line-height: 1.45;
+  scrollbar-color: var(--phosphor-dim) transparent;
+  scrollbar-width: thin;
+}
+.log > span {
+  display: block;
+  min-height: 1.45em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.lineCmd {
+  color: var(--phosphor-bright);
+  font-weight: 650;
+}
+.lineOk {
+  color: var(--phosphor);
+  font-weight: 600;
+}
+.lineWarn {
+  color: var(--phosphor-bright);
+  font-weight: 700;
+  text-decoration: underline dotted color-mix(in srgb, var(--phosphor) 60%, transparent);
+  text-underline-offset: 3px;
+}
+.lineDim {
+  color: var(--phosphor-dim);
+}
+.live::after {
+  display: inline-block;
+  width: .6em;
+  height: 1em;
+  margin-left: 1px;
+  vertical-align: -.15em;
+  background: var(--phosphor);
+  content: "";
+  animation: liveBlink 1.05s steps(1, end) infinite;
+}
+.prompt {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid color-mix(in srgb, var(--phosphor) 34%, transparent);
+  border-radius: 10px;
+  padding: 6px 6px 6px 14px;
+  font-size: 16px;
+}
+.prompt > span {
+  color: var(--phosphor-bright);
+  font-weight: 700;
+}
+.prompt input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  color: var(--phosphor-bright);
+  background: transparent;
+  caret-color: var(--phosphor-bright);
+  font: inherit;
+  text-shadow: inherit;
+}
+.prompt input::placeholder {
+  color: var(--phosphor-dim);
+  opacity: 0.8;
+}
+.dialogFoot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  color: var(--phosphor-dim);
+  font-size: 11.5px;
+  letter-spacing: .03em;
+}
+.code {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+}
+.codeHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--phosphor-bright);
+}
+.code textarea {
+  min-height: 0;
+  flex: 1;
+  resize: none;
+  border: 1px solid color-mix(in srgb, var(--phosphor) 25%, transparent);
+  border-radius: 10px;
+  padding: 12px 14px;
+  outline: 0;
+  color: var(--phosphor-bright);
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  text-shadow: inherit;
+}
+.codeFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.codeFoot button {
+  display: inline-flex;
+  gap: 6px;
+}
+
+@keyframes tubeOn {
+  from {
+    opacity: 0.3;
+    transform: scale(0.96, 0.04);
+    filter: brightness(2.2);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.01, 0.7);
+  }
+  to {
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes liveBlink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .dialog {
+    width: calc(100vw - 16px);
+    height: calc(100dvh - 16px);
+    border-radius: 18px;
+    padding: 8px;
+  }
+  .tube {
+    gap: 8px;
+    padding: 12px 12px 10px;
+    border-radius: 14px;
+  }
+  .dialogHead h2 {
+    flex-basis: 100%;
+    order: 3;
+    font-size: 15px;
+  }
+  .dialogTools {
+    margin-left: auto;
+  }
+  .log {
+    padding: 9px 10px;
+    font-size: 13px;
+  }
+  .prompt {
+    font-size: 15px;
+  }
+  .dialogFoot {
+    font-size: 10.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog[open],
+  .dialogLab i,
+  .live::after {
+    animation: none;
+  }
+  .spill {
+    transition: none;
+  }
+}

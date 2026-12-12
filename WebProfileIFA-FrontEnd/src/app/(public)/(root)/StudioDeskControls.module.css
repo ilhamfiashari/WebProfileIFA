@@ -1,0 +1,204 @@
+/* Desk groups inside the classic settings dialog's two-column field grid. */
+.group {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 20px;
+  min-width: 0;
+  margin: 4px 0 0;
+  padding: 18px 0 0;
+  border: 0;
+  border-top: 1px solid hsl(var(--border));
+}
+.group legend {
+  float: left;
+  grid-column: 1 / -1;
+  margin: 0 0 2px;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.colorRow,
+.toneRow {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-direction: column;
+  gap: 9px;
+}
+.colorRow[data-disabled="true"] {
+  opacity: 0.45;
+}
+.rowLabel {
+  font-size: 13px;
+  font-weight: 550;
+}
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.swatch {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid hsl(var(--border));
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px hsl(var(--background));
+  cursor: pointer;
+}
+.swatch[aria-pressed="true"] {
+  outline: 2px solid hsl(var(--foreground));
+  outline-offset: 2px;
+}
+.swatch:focus-visible,
+.segments button:focus-visible,
+.custom:focus-within {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: 2px;
+}
+.swatch:disabled,
+.custom:has(input:disabled) {
+  cursor: not-allowed;
+}
+.custom {
+  position: relative;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 50%;
+  background: conic-gradient(#ff3d6e, #ffb020, #2bff88, #00d0ff, #7b5cff, #ff3d6e);
+  cursor: pointer;
+}
+.custom input {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.segments {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 7px;
+  background: hsl(var(--muted));
+}
+.segments button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 5px;
+  color: inherit;
+  background: transparent;
+  font-size: 13px;
+  cursor: pointer;
+}
+.segments button[aria-checked="true"] {
+  background: hsl(var(--background));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 14%);
+  font-weight: 600;
+}
+.segments button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.segments i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.segments [data-tone="warm"] i {
+  background: #ffb35c;
+}
+.segments [data-tone="neutral"] i {
+  background: #ffe7c4;
+}
+.segments [data-tone="cool"] i {
+  background: #d9e8ff;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 15%);
+}
+.segments.four {
+  grid-template-columns: repeat(4, 1fr);
+}
+.hint {
+  margin: 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  line-height: 1.55;
+}
+.toggleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 7px;
+  background: hsl(var(--muted) / 45%);
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.toggleRow input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: hsl(var(--primary));
+  cursor: pointer;
+}
+.group:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.group select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* Restore defaults: a quiet text action beside the primary button. */
+.reset {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 10px;
+  padding: 10px 16px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 5px;
+  color: inherit;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+}
+.reset:hover {
+  background: hsl(var(--muted));
+}
+.reset:focus-visible {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: 2px;
+}
+.resetStatus {
+  margin: -2px 0 12px;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .group {
+    grid-template-columns: 1fr;
+  }
+  .segments.four button {
+    padding: 6px 4px;
+    font-size: 12px;
+  }
+}

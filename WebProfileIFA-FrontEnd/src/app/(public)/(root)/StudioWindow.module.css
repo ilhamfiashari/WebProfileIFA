@@ -1,0 +1,12 @@
+/* The window region of the 1774 × 887 studio plates: x 1200–1774, y 0–500.
+   It sits above the plates and below the frosted weather card. */
+.window {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 67.644%;
+  display: block;
+  width: 32.356%;
+  height: 56.369%;
+  pointer-events: none;
+}

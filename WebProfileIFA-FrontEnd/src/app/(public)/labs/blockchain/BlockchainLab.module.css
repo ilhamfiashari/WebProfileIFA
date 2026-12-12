@@ -1,0 +1,39 @@
+.grid {
+  background-image:
+    linear-gradient(to right, rgb(100 116 139 / 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(100 116 139 / 0.12) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+
+.flash {
+  animation: flash 0.9s ease-out;
+}
+@keyframes flash {
+  from { background-color: rgb(251 191 36 / 0.45); }
+  to { background-color: transparent; }
+}
+
+.pulse {
+  animation: pulse 1.4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 0.9; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(1.18); }
+}
+
+.pop {
+  animation: pop 0.45s ease-out;
+}
+@keyframes pop {
+  0% { transform: scale(0.85); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash, .pulse, .pop {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

@@ -1,0 +1,59 @@
+.precipitation {
+  position: absolute;
+  display: block;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+  pointer-events: none;
+  mask-image: linear-gradient(transparent, #000 6% 94%, transparent);
+}
+.track {
+  position: absolute;
+  top: -60px;
+  width: 2px;
+  height: calc(100% + 120px);
+  animation: rainfall var(--drop-duration) var(--drop-delay) linear infinite;
+}
+.track b {
+  display: block;
+  width: 1px;
+  height: clamp(8px, calc(var(--drop-length) * 1cqw), 45px);
+  border-radius: 50%;
+  opacity: var(--drop-opacity);
+  background: linear-gradient(transparent, rgb(224 244 255 / 75%) 45%, #f4fcff);
+  transform: rotate(var(--rain-angle));
+}
+.track[data-depth="near"] b { width: 1.6px; opacity: calc(var(--drop-opacity) * .9); }
+.track[data-depth="far"] b { opacity: calc(var(--drop-opacity) * .6); }
+.precipitation[data-precipitation="drizzle"] .track b {
+  width: 1px;
+  height: clamp(3px, calc(var(--drop-length) * 1cqw), 12px);
+}
+.precipitation[data-precipitation="snow"] .track { animation-name: snowfall; }
+.precipitation[data-precipitation="snow"] .track b { width: 3px; height: 3px; background: #fff; }
+.rainMist {
+  position: absolute;
+  inset: 40% -20% -15%;
+  background: radial-gradient(ellipse at 60% 100%, rgb(196 217 229 / 28%), transparent 72%);
+  animation: rainVeil 8s ease-in-out infinite alternate;
+}
+.precipitation[data-paused="true"] .track,
+.precipitation[data-paused="true"] .rainMist { animation-play-state: paused; }
+@keyframes rainfall {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(var(--rain-drift), 100%, 0); }
+}
+@keyframes snowfall {
+  0% { transform: translate3d(-8px, 0, 0); }
+  50% { transform: translate3d(12px, 50%, 0); }
+  100% { transform: translate3d(-5px, 100%, 0); }
+}
+@keyframes rainVeil {
+  from { opacity: .5; transform: translateX(-3%); }
+  to { opacity: .9; transform: translateX(3%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .track { top: var(--still-y); height: auto; animation: none; }
+  .track:nth-child(3n) { display: none; }
+  .rainMist { animation: none; opacity: .6; }
+}

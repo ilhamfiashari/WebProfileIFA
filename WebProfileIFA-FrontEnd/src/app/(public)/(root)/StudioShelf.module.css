@@ -1,0 +1,80 @@
+/* Shelf light layers over x 0–340, y 180–520 of the 1774 × 887 plates
+   (see shelf-light.ts). Above the plates, below the map and the desk. */
+.dim,
+.add,
+.mod,
+.glow,
+.hover {
+  position: absolute;
+  z-index: 2;
+  top: 20.293%;
+  left: 0;
+  display: block;
+  width: 19.166%;
+  height: 38.331%;
+  pointer-events: none;
+}
+.dim,
+.mod {
+  mix-blend-mode: multiply;
+}
+.add,
+.glow,
+.hover {
+  mix-blend-mode: screen;
+}
+.glow {
+  opacity: 0;
+}
+.hover {
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+.hover[data-active="true"] {
+  opacity: 0.22;
+}
+.dim[data-idle="true"],
+.add[data-idle="true"],
+.mod[data-idle="true"],
+.glow[data-idle="true"],
+.hover[data-idle="true"] {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hover {
+    transition: none;
+  }
+}
+
+/* The lights are switches: the globe (centre 183,256, r 40) and the cloud panel. */
+.amber,
+.cloud {
+  position: absolute;
+  z-index: 4;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.amber {
+  top: 24.24%;
+  left: 7.93%;
+  width: 4.74%;
+  height: 9.47%;
+  border-radius: 50%;
+}
+.cloud {
+  top: 40.14%;
+  left: 6.2%;
+  width: 6.09%;
+  height: 11.95%;
+  border-radius: 6%;
+}
+.amber:focus-visible,
+.cloud:focus-visible {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: 2px;
+}
+.glow[data-hover="true"] {
+  filter: brightness(2.2);
+}

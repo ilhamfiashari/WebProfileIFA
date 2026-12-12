@@ -1,0 +1,44 @@
+import { clientIpHeaders } from "@/lib/clientIp";
+import { getCurrentUser } from "@/lib/userSession";
+import { type NextRequest, NextResponse } from "next/server";
+import { serviceFetch } from "@/lib/serviceFetch";
+
+const API_URL = process.env.API_URL || "http://localhost:3000/api";
+
+type Params = { params: Promise<{ id: string }> };
+
+// A student may only download their own progress file: the session's email
+// is forwarded and the backend refuses an entry that belongs to anyone else,
+// so knowing (or guessing) an id is not enough. The dosen uses the separate
+// admin-guarded route instead.
+export async function GET(request: NextRequest, { params }: Params) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ message: "Login dulu dengan Gmail." }, { status: 401 });
+  }
+
+  const { id } = await params;
+  let res: Response;
+  try {
+    res = await serviceFetch(user.email, 
+      `${API_URL}/thesis-students/me/progress/${encodeURIComponent(id)}/file?email=${encodeURIComponent(user.email)}`,
+      { headers: clientIpHeaders(request), cache: "no-store" },
+    );
+  } catch (error) {
+    console.error("Thesis progress file proxy failed:", error);
+    return NextResponse.json({ message: "Could not reach the server" }, { status: 502 });
+  }
+
+  if (!res.ok || !res.body) {
+    const text = await res.text().catch(() => "");
+    return new NextResponse(text || null, { status: res.status });
+  }
+
+  return new NextResponse(res.body, {
+    status: res.status,
+    headers: {
+      "Content-Type": res.headers.get("Content-Type") || "application/octet-stream",
+      "Content-Disposition": res.headers.get("Content-Disposition") || "attachment",
+    },
+  });
+}

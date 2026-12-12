@@ -1,0 +1,460 @@
+.globe {
+  position: absolute;
+  z-index: 5;
+  /* Plate pixels (1774 × 887): base centre (1665, 824) on the desk, in front of
+     and to the right of the clock; the scene is drawn at 50 px per unit. */
+  left: 89.57%;
+  top: 73.9%;
+  width: 9.7%;
+  height: 21.98%;
+  pointer-events: none;
+  transition: filter 180ms ease;
+}
+
+.globe:has(.globeHit:hover),
+.globe:has(.globeHit:focus-visible) {
+  filter: drop-shadow(0 0 10px rgb(115 224 255 / 55%));
+}
+
+.globe canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.globeHit {
+  position: absolute;
+  inset: 4% 8% 8% 8%;
+  padding: 0;
+  border: 0;
+  border-radius: 50% 50% 24% 24%;
+  background: transparent;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.globeHit:focus-visible {
+  outline: 2px solid #9beeff;
+  outline-offset: 2px;
+}
+
+/* Accurate user-location map modal (portal to body: works cleanly on desktop & mobile). */
+.mapBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(4 12 22 / 68%);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: globeBackdropIn 180ms ease-out both;
+}
+
+@keyframes globeBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.mapDialog {
+  width: min(560px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 16px;
+  border: 1px solid #87dbedb5;
+  border-radius: 14px;
+  background: linear-gradient(155deg, #102e3ef5, #071925f0);
+  color: #d7f2f8;
+  box-shadow:
+    inset 0 0 22px #7bdbf32e,
+    0 24px 60px rgb(2 10 18 / 78%),
+    0 0 24px #57c9ed36;
+  font-family: var(--font-sans, system-ui, sans-serif);
+  animation: globeDialogIn 210ms cubic-bezier(.22, 1, .36, 1) both;
+}
+
+@keyframes globeDialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.mapHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.mapTitleGroup {
+  min-width: 0;
+}
+
+.mapTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 700 13px / 1.2 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: .05em;
+  color: #f0fcff;
+}
+
+.mapTitle svg {
+  width: 16px;
+  height: 16px;
+  color: #7ee8ff;
+  flex-shrink: 0;
+}
+
+.mapSubtitle {
+  margin: 4px 0 0;
+  color: #96c7d4;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.mapHeadRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.mapBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid #87dbed4f;
+  background: #0b2634c4;
+  color: #bceeff;
+  font: 600 11px / 1.1 ui-monospace, SFMono-Regular, Consolas, monospace;
+  white-space: nowrap;
+}
+
+.mapBadge i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #72e6ff;
+  box-shadow: 0 0 8px #72e6ff;
+}
+
+.mapBadge[data-tone="exact"] {
+  border-color: #6ef0b47a;
+  color: #bbfbe0;
+}
+
+.mapBadge[data-tone="exact"] i {
+  background: #5bf0a5;
+  box-shadow: 0 0 8px #5bf0a5;
+}
+
+.mapBadge[data-tone="fallback"] {
+  border-color: #f7c57275;
+  color: #ffe2ad;
+}
+
+.mapBadge[data-tone="fallback"] i {
+  background: #f7c572;
+  box-shadow: 0 0 8px #f7c572;
+}
+
+.mapClose {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid #87dbed44;
+  border-radius: 7px;
+  background: #0d2b3aa6;
+  color: #d0f2fa;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.mapClose:hover {
+  background: #1a4f66d4;
+  border-color: #9eeeffcc;
+  color: #ffffff;
+}
+
+.mapClose:focus-visible {
+  outline: 2px solid #9eeeff;
+  outline-offset: 2px;
+}
+
+.mapClose svg {
+  width: 15px;
+  height: 15px;
+}
+
+.mapViewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  min-height: 220px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid #87dbed4a;
+  background: #071924;
+  box-shadow: inset 0 0 24px rgb(0 0 0 / 45%);
+}
+
+.mapFrame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.mapCorners {
+  position: absolute;
+  inset: 8px;
+  pointer-events: none;
+  background:
+    linear-gradient(#7ee8ffaa, #7ee8ffaa) left top / 12px 2px no-repeat,
+    linear-gradient(#7ee8ffaa, #7ee8ffaa) left top / 2px 12px no-repeat,
+    linear-gradient(#7ee8ffaa, #7ee8ffaa) right top / 12px 2px no-repeat,
+    linear-gradient(#7ee8ffaa, #7ee8ffaa) right top / 2px 12px no-repeat,
+    linear-gradient(#7ee8ffaa, #7ee8ffaa) left bottom / 12px 2px no-repeat,
+    linear-gradient(#7ee8ffaa, #7ee8ffaa) left bottom / 2px 12px no-repeat,
+    linear-gradient(#7ee8ffaa, #7ee8ffaa) right bottom / 12px 2px no-repeat,
+    linear-gradient(#7ee8ffaa, #7ee8ffaa) right bottom / 2px 12px no-repeat;
+}
+
+.mapNotice {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border: 1px solid #f7c57255;
+  border-radius: 8px;
+  background: rgb(247 197 114 / 10%);
+  color: #ffe4b5;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.mapMeta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 0;
+}
+
+.mapMeta > div {
+  padding: 8px 10px;
+  border: 1px solid #87dbed2b;
+  border-radius: 8px;
+  background: #0a233099;
+  min-width: 0;
+}
+
+.mapMetaWide {
+  grid-column: 1 / -1;
+}
+
+.mapMeta dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #8cc2d1;
+  font: 600 10.5px / 1.2 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.mapMeta dt svg {
+  width: 12px;
+  height: 12px;
+  color: #7ee8ff;
+}
+
+.mapMeta dd {
+  margin: 4px 0 0;
+  color: #f1fcff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.mapCoordsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.copyBtn {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  flex-shrink: 0;
+  border: 1px solid #87dbed3d;
+  border-radius: 5px;
+  background: #0e3040ad;
+  color: #bceeff;
+  cursor: pointer;
+}
+
+.copyBtn:hover {
+  background: #174c63d4;
+  color: #ffffff;
+}
+
+.copyBtn svg {
+  width: 12px;
+  height: 12px;
+}
+
+.mapActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #87dbed2b;
+}
+
+.mapModeSwitch {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid #87dbed38;
+  border-radius: 8px;
+  background: #081e2ab5;
+}
+
+.mapModeSwitch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #9ed2e0;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.mapModeSwitch button[aria-pressed="true"] {
+  background: #1b5670e6;
+  color: #f4fdff;
+}
+
+.mapModeSwitch button svg {
+  width: 13px;
+  height: 13px;
+}
+
+.mapActionLinks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.mapActionBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border: 1px solid #87dbed4a;
+  border-radius: 8px;
+  background: #0e3242c9;
+  color: #e6faff;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.mapActionBtn:hover:not(:disabled) {
+  background: #194f68e6;
+  border-color: #9eeeffcc;
+}
+
+.mapActionBtn:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
+.mapActionBtn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.spinning {
+  animation: globeSpin 1s linear infinite;
+}
+
+@keyframes globeSpin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 520px) {
+  .mapDialog {
+    padding: 13px;
+  }
+
+  .mapHead {
+    flex-wrap: wrap;
+  }
+
+  .mapHeadRight {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .mapViewport {
+    aspect-ratio: 4 / 3;
+    min-height: 210px;
+  }
+
+  .mapMeta {
+    grid-template-columns: 1fr;
+  }
+
+  .mapActions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .mapModeSwitch,
+  .mapActionLinks {
+    justify-content: space-between;
+  }
+
+  .mapModeSwitch button,
+  .mapActionBtn {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mapBackdrop,
+  .mapDialog,
+  .spinning {
+    animation: none;
+  }
+}

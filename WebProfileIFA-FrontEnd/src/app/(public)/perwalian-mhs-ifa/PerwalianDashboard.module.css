@@ -1,0 +1,681 @@
+.dashboard {
+  --surface: #fff;
+  --page: #f5f8fe;
+  --ink: #10204a;
+  --muted: #697da7;
+  --line: #e5ecf7;
+  --soft: #f1f5fc;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(290px, 24vw, 370px);
+  color: var(--ink);
+  background: var(--page);
+  font-family: var(--font-sans), Arial, sans-serif;
+}
+
+/* Account views (profil/pengaturan/lapor/sesi) — these reuse the thesis
+   dashboard's own Tailwind page layouts, which are full-width with their own
+   internal grid, not the narrow main+rightRail split the chat views use.
+   The .rightRail aside isn't rendered at all for these views. */
+.dashboardFull { grid-template-columns: minmax(0, 1fr); }
+
+/* The welcome row spans chat and summary; keep enough workspace beneath it
+   for the message thread and composer, with the shell providing page scroll. */
+.dashboardChat { height: auto; min-height: 100%; grid-template-rows: auto minmax(520px, 1fr); }
+.welcomeHero { grid-column: 1 / -1; min-width: 0; padding: 23px 17px 0 clamp(17px, 2.2vw, 35px); }
+
+.main,
+.rightRail { min-width: 0; }
+
+.infoCard,
+.summaryCard,
+.chatPanel {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 10px 35px rgb(44 83 151 / 3%);
+}
+
+.filterPill:focus-visible,
+.backToChat:focus-visible { outline: 2px solid #1168f3; outline-offset: 3px; }
+
+.main { display: flex; flex-direction: column; gap: 21px; min-height: 100dvh; padding: 23px clamp(17px, 2.2vw, 35px) 25px; }
+/* Chat view only: the shell's content area already scrolls the whole pane
+   (see PerwalianShell), but here only the message thread should move while
+   the topic list, toolbar and composer stay put — same as ChatGPT.
+   `height: 100%` pins this to the shell's viewport-bounded scroll container
+   so the flex chain below has a definite height to shrink within; the
+   `overflow-y: auto` fallback only engages if content is too tall even at
+   min-height: 0 (e.g. a very short viewport), so nothing gets clipped. */
+.mainChat { height: 100%; min-height: 0; overflow-y: auto; }
+.mainChat .chatPanel { min-height: 0; }
+.mainChat .chatWorkspace { min-height: 0; }
+.mainChat .chatConversation { min-height: 0; }
+.mainChat .chatTopicSidebar { min-height: 0; overflow-y: auto; }
+.topBar { display: flex; flex-wrap: nowrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.topBar > div:first-child { flex: 1; min-width: 0; }
+.headingRow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.headingRow h1 { margin: 0; font-size: clamp(24px, 2.1vw, 31px); font-weight: 800; letter-spacing: -.04em; line-height: 1.15; white-space: nowrap; }
+.topBar p { overflow: hidden; margin-top: 6px; color: var(--muted); font-size: 13px; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
+.approvedBadge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 99px; color: #009b82; background: #dcf8ee; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.approvedBadge > span { width: 7px; height: 7px; border-radius: 50%; background: #08bb9a; }
+.topActions { display: flex; flex: none; flex-wrap: nowrap; align-items: center; gap: 9px; }
+.newIssueButton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 41px; padding: 0 14px; border: 0; border-radius: 11px; color: #fff; background: #1267f2; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.newIssueButton:hover { background: #0755d5; }
+.newIssueButton:focus-visible { outline: 2px solid #7aa9fb; outline-offset: 3px; }
+.newIssueButton > span { font-size: 20px; font-weight: 400; line-height: 1; }
+
+.issueDialogOverlay { position: fixed; z-index: 80; inset: 0; background: rgb(5 15 40 / 58%); backdrop-filter: blur(4px); animation: issueOverlayIn .16s ease-out; }
+.issueDialogContent { position: fixed; z-index: 81; top: 50%; left: 50%; width: min(620px, calc(100vw - 30px)); max-height: min(830px, calc(100dvh - 30px)); overflow-y: auto; padding: 22px; border: 1px solid #dfe8f6; border-radius: 20px; outline: 0; color: #10204a; background: #fff; box-shadow: 0 24px 80px rgb(7 25 65 / 28%); transform: translate(-50%, -50%); animation: issueDialogIn .18s ease-out; }
+.issueDialogHeader { display: grid; grid-template-columns: 48px minmax(0, 1fr) 35px; align-items: start; gap: 12px; }
+.issueDialogIcon { display: grid; width: 48px; height: 48px; place-items: center; border-radius: 15px; color: #f0712d; background: #fff0e8; }
+.issueDialogHeader h2 { margin: 1px 0 0; font-size: 20px; font-weight: 800; line-height: 1.25; }
+.issueDialogHeader p { margin-top: 5px; color: #697da7; font-size: 12px; line-height: 1.45; }
+.issueDialogClose { display: grid; width: 34px; height: 34px; place-items: center; border: 0; border-radius: 10px; color: #62769f; background: #f2f6fc; cursor: pointer; }
+.issueDialogClose:hover { color: #173367; background: #e7eef9; }
+.issueDialogForm { display: grid; gap: 15px; margin-top: 20px; }
+.issueDialogGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.issueDialogForm label { display: grid; gap: 7px; min-width: 0; }
+.issueDialogForm label > span { font-size: 12px; font-weight: 750; }
+.issueDialogForm input,
+.issueDialogForm select,
+.issueDialogForm textarea { width: 100%; border: 1px solid #d7e2f2; border-radius: 11px; outline: 0; color: #10204a; background: #fff; font: inherit; font-size: 12px; transition: border-color .16s ease, box-shadow .16s ease; }
+.issueDialogForm input,
+.issueDialogForm select { min-height: 43px; padding: 0 12px; }
+.issueDialogForm textarea { min-height: 125px; padding: 11px 12px; line-height: 1.5; resize: vertical; }
+.issueDialogForm input:focus,
+.issueDialogForm select:focus,
+.issueDialogForm textarea:focus { border-color: #4384ed; box-shadow: 0 0 0 3px rgb(38 110 231 / 12%); }
+.issueDialogForm input::placeholder,
+.issueDialogForm textarea::placeholder { color: #94a4bf; }
+.issueDialogForm label small { color: #7a8ba9; font-size: 10px; }
+.issueAttachmentBox { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 12px; border: 1px dashed #c6d6ee; border-radius: 12px; color: #5875aa; background: #f8faff; }
+.issueAttachmentBox > svg { justify-self: center; }
+.issueAttachmentBox strong { color: #24416f; font-size: 11px; }
+.issueAttachmentBox p { margin-top: 3px; color: #7487a9; font-size: 10px; line-height: 1.4; }
+.issueAttachmentBox button { min-height: 34px; padding: 0 10px; border: 1px solid #c6d6ee; border-radius: 9px; color: #2866cf; background: #fff; font-size: 10px; font-weight: 700; cursor: pointer; }
+.issueAttachmentBox button:disabled { color: #6e83aa; cursor: not-allowed; opacity: .65; }
+.issueAttachmentBox p.issueAttachmentError { color: #d33b3b; font-weight: 650; }
+.issueAttachmentActions { display: flex; gap: 6px; }
+.issueDialogError { padding: 10px 12px; border: 1px solid #f5b5b5; border-radius: 11px; color: #a42828; background: #fff1f1; font-size: 11px; line-height: 1.45; }
+.issueDialogSubmit:disabled { cursor: progress; opacity: .7; }
+.issuePrivacyNote { display: flex; align-items: flex-start; gap: 9px; padding: 10px 12px; border-radius: 11px; color: #725126; background: #fff7e8; }
+.issuePrivacyNote svg { flex: none; margin-top: 1px; }
+.issuePrivacyNote p { font-size: 10px; line-height: 1.45; }
+.issueDialogNotice { padding: 10px 12px; border: 1px solid #f1cf8a; border-radius: 11px; color: #79551f; background: #fff8e8; font-size: 11px; line-height: 1.45; }
+.issueDialogFooter { display: flex; justify-content: flex-end; gap: 9px; padding-top: 2px; }
+.issueDialogFooter button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 41px; padding: 0 16px; border-radius: 10px; font-size: 11px; font-weight: 750; cursor: pointer; }
+.issueDialogCancel { border: 1px solid #c9d7eb; color: #526a96; background: #fff; }
+.issueDialogCancel:hover { background: #f3f6fb; }
+.issueDialogSubmit { border: 1px solid #1267f2; color: #fff; background: #1267f2; }
+.issueDialogSubmit:hover { background: #0755d5; }
+@keyframes issueOverlayIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes issueDialogIn { from { opacity: 0; transform: translate(-50%, -48%) scale(.98); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+
+.chatPanel { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 650px; padding: 18px; }
+.chatWorkspace { display: grid; flex: 1; grid-template-columns: clamp(185px, 28%, 230px) minmax(0, 1fr); min-width: 0; min-height: 455px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.chatTopicSidebar { display: flex; flex-direction: column; min-width: 0; padding: 15px 10px; border-right: 1px solid var(--line); background: var(--surface); }
+.chatTopicSidebarHeader { padding: 0 5px; }
+.chatTopicSidebarHeader h3 { margin: 0; font-size: 13px; font-weight: 800; }
+.chatTopicSidebarHeader p { margin-top: 4px; color: var(--muted); font-size: 10px; line-height: 1.4; }
+.chatNewTopicButton { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; min-height: 35px; margin-top: 13px; border: 0; border-radius: 9px; color: #fff; background: #1768f2; font-size: 10px; font-weight: 750; cursor: pointer; }
+.chatNewTopicButton:hover:not(:disabled) { background: #0755d5; }
+.chatNewTopicButton:disabled { cursor: not-allowed; opacity: .5; }
+.chatTopicNewEditor { display: flex; align-items: center; gap: 4px; min-height: 35px; margin-top: 13px; }
+.chatTopicNewEditor input,
+.chatTopicNameInput { min-width: 0; border: 1px solid #91b9ff; border-radius: 7px; outline: 0; color: var(--ink); background: var(--surface); font: inherit; font-size: 10px; }
+.chatTopicNewEditor input { flex: 1; width: 100%; min-height: 32px; padding: 0 7px; }
+.chatTopicNameInput { width: 100%; min-height: 26px; padding: 0 5px; }
+.chatTopicNewEditor input:focus,
+.chatTopicNameInput:focus { box-shadow: 0 0 0 3px rgb(23 104 242 / 11%); }
+.chatTopicNewEditor button,
+.chatTopicEditActions button { display: grid; flex: none; width: 25px; height: 25px; place-items: center; border: 0; border-radius: 7px; color: #1768f2; background: #e9f1ff; cursor: pointer; }
+.chatTopicNewEditor button:hover:not(:disabled),
+.chatTopicEditActions button:hover:not(:disabled) { background: #dceaff; }
+.chatTopicNewEditor button:disabled,
+.chatTopicEditActions button:disabled { cursor: not-allowed; opacity: .45; }
+.chatTopicSearch { display: flex; align-items: center; gap: 7px; min-height: 37px; margin-top: 9px; padding: 0 9px; border: 1px solid #d8e4f5; border-radius: 10px; color: #7b91b5; background: var(--surface); }
+.chatTopicSearch:focus-within { border-color: #1768f2; box-shadow: 0 0 0 3px rgb(23 104 242 / 11%); }
+.chatTopicSearch input { width: 100%; min-width: 0; border: 0; outline: 0; color: var(--ink); background: transparent; font: inherit; font-size: 10px; }
+.chatTopicSearch input::placeholder { color: #8ea0bd; }
+.chatActiveTopic { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; min-height: 59px; margin-top: 11px; padding: 7px; border: 1px solid #91b9ff; border-radius: 11px; color: var(--ink); background: #eef5ff; text-align: left; }
+.chatActiveTopic strong { font-size: 10px; line-height: 1.2; }
+.chatActiveTopicName { overflow: hidden; color: var(--muted); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.chatTopicList { display: grid; align-content: start; gap: 6px; margin-top: 13px; }
+.chatTopicItem { display: flex; align-items: flex-start; gap: 3px; width: 100%; min-width: 0; padding: 9px 7px; border: 1px solid transparent; border-radius: 11px; color: var(--ink); background: transparent; text-align: left; }
+.chatTopicItem:hover { border-color: #d7e6ff; background: #f1f6ff; }
+.chatTopicSelect { display: flex; flex: 1; align-items: flex-start; gap: 8px; min-width: 0; padding: 0; border: 0; color: inherit; background: transparent; text-align: left; cursor: pointer; }
+.chatTopicSelect:disabled { cursor: not-allowed; opacity: .55; }
+.chatTopicItemActions { display: flex; flex: none; gap: 3px; }
+.chatTopicRename,
+.chatTopicDelete { display: grid; flex: none; width: 25px; height: 25px; place-items: center; border: 0; border-radius: 7px; color: #6682b2; background: transparent; cursor: pointer; }
+.chatTopicRename:hover { color: #1768f2; background: #dceaff; }
+.chatTopicDelete:hover { color: #d0384f; background: #fde8ea; }
+.chatTopicEditActions { display: grid; flex: none; gap: 3px; }
+.chatTopicIcon { display: grid; flex: none; width: 33px; height: 33px; place-items: center; border-radius: 10px; color: #1768f2; background: #dceaff; }
+.chatTopicBlue { color: #1768f2; background: #e2efff; }
+.chatTopicItemText { display: grid; flex: 1; min-width: 0; gap: 3px; }
+.chatTopicItemText strong { font-size: 10px; line-height: 1.25; }
+.chatTopicItemText small { justify-self: start; padding: 2px 6px; border-radius: 99px; color: #456db0; background: #eaf2ff; font-size: 8px; font-weight: 700; }
+.chatTopicItemText > span { display: -webkit-box; overflow: hidden; color: var(--muted); font-size: 9px; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.chatTopicNoResults { padding: 12px 7px; color: var(--muted); font-size: 10px; line-height: 1.4; }
+.chatConversation { display: flex; flex-direction: column; min-width: 0; min-height: 455px; padding: 0 12px 12px; }
+
+.chatConversationToolbar { display: flex; align-items: center; justify-content: flex-end; gap: 11px; min-height: 67px; padding: 9px 2px 13px; border-bottom: 1px solid var(--line); }
+.chatConversationHeaderIcon { display: grid; flex: none; width: 42px; height: 42px; place-items: center; border-radius: 13px; color: #1768f2; background: #e5efff; }
+.chatConversationHeaderText { display: grid; flex: 1; min-width: 0; gap: 5px; }
+.chatConversationHeaderText strong { overflow: hidden; font-size: 13px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.chatConversationHeaderText small { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: var(--muted); font-size: 9px; }
+.chatConversationHeaderText em { padding: 3px 7px; border-radius: 99px; color: #1768f2; background: #e9f1ff; font-style: normal; font-weight: 750; }
+.chatConversationToolbar button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 1px solid #c6d8f7; border-radius: 9px; color: #3268c4; background: var(--surface); font-size: 10px; font-weight: 750; cursor: pointer; }
+.chatConversationToolbar button:hover { border-color: #1768f2; background: #f3f7ff; }
+.chatConversationToolbar button:disabled { cursor: not-allowed; opacity: .5; }
+.chatConversationToolbar button:disabled:hover { border-color: #c6d8f7; background: var(--surface); }
+.chatConversationToolbar .chatSaveButtonActive { border-color: #1768f2; color: #fff; background: #1768f2; }
+.chatConversationToolbar .chatSaveButtonActive:hover { background: #0755d5; }
+
+.emptyConversation { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; min-height: 185px; padding: 25px; text-align: center; }
+.emptyIcon { display: grid; width: 52px; height: 52px; place-items: center; border-radius: 17px; color: #3478e4; background: #e8f1ff; }
+.emptyConversation h2 { margin-top: 14px; font-size: 17px; font-weight: 800; }
+.emptyConversation p { max-width: 340px; margin-top: 6px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.composerArea { margin-top: auto; }
+.modeToggle { display: inline-flex; gap: 3px; margin-bottom: 9px; padding: 3px; border-radius: 11px; background: var(--soft); }
+.modeToggleButton { display: inline-flex; align-items: center; gap: 5px; min-height: 27px; padding: 0 11px; border: 0; border-radius: 8px; color: var(--muted); background: transparent; font-size: 11px; font-weight: 650; cursor: pointer; }
+.modeToggleButton:hover { color: #1768f2; }
+.modeToggleActive,
+.modeToggleActive:hover { color: #1768f2; background: var(--surface); box-shadow: 0 1px 4px rgb(23 104 242 / 12%); }
+.composer { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 4px 4px 13px; border: 1px solid #dae5f6; border-radius: 13px; color: #7f91b3; font-size: 12px; }
+.composer > span:nth-child(2) { flex: 1; }
+.sendButton { display: grid; width: 39px; height: 39px; place-items: center; border-radius: 10px; color: #fff; background: #a8c7f6; }
+.composerArea > p { margin-top: 8px; color: #8494b0; font-size: 10px; text-align: center; }
+.composerError { color: #d0384f !important; }
+.chatSuggestions { display: flex; gap: 6px; overflow-x: auto; margin-top: 9px; padding: 1px 1px 3px; scrollbar-width: thin; }
+.chatSuggestions button { flex: none; min-height: 29px; padding: 0 10px; border: 0; border-radius: 99px; color: #1768f2; background: #eaf2ff; font-size: 9px; font-weight: 650; cursor: pointer; }
+.chatSuggestions button:hover { background: #dceaff; }
+.chatSuggestions button:disabled { cursor: not-allowed; opacity: .55; }
+
+.chatMessages { display: flex; flex: 1; flex-direction: column; gap: 16px; min-height: 0; padding: 4px 2px 14px; overflow-y: auto; }
+.bubbleGroup { display: flex; flex-direction: column; max-width: 78%; gap: 5px; }
+.bubbleRow { display: flex; align-items: flex-end; gap: 8px; }
+.bubbleRowUser { flex-direction: row-reverse; align-self: flex-end; }
+.bubbleTimestamp { font-size: 10px; color: #97a6c2; }
+.bubbleRowUser .bubbleGroup { align-items: flex-end; }
+.avatarBot { display: grid; flex: none; width: 30px; height: 30px; place-items: center; border-radius: 50%; color: #fff; background: linear-gradient(145deg, #4a7bf0, #1a49d6); }
+.avatarUser { display: grid; flex: none; width: 30px; height: 30px; place-items: center; overflow: hidden; border-radius: 50%; color: #fff; background: #7c8bab; font-size: 11px; font-weight: 700; }
+.avatarUser img { width: 100%; height: 100%; object-fit: cover; }
+.bubble { padding: 10px 14px; border-radius: 16px; font-size: 13px; line-height: 1.55; }
+.bubble p { margin: 0; white-space: pre-wrap; }
+.bubbleUser { color: #fff; background: #1768f2; border-bottom-right-radius: 4px; }
+.bubbleAssistant { color: var(--ink); background: #f1f4fa; border-bottom-left-radius: 4px; }
+/* Assistant answers render as Markdown (see PerwalianChatPanel) — the model
+   is asked to use bold, lists and tables for structured/tabular info instead
+   of a wall of text, so these need their own readable styling. */
+.bubbleAssistant p { margin: 0 0 8px; white-space: normal; }
+.bubbleAssistant p:last-child { margin-bottom: 0; }
+.bubbleAssistant ul,
+.bubbleAssistant ol { margin: 2px 0 8px; padding-left: 20px; }
+.bubbleAssistant li { margin: 3px 0; }
+.bubbleAssistant li > p { margin: 0; }
+.bubbleAssistant li > p + p { margin-top: 2px; }
+.bubbleAssistant strong { font-weight: 800; }
+.bubbleAssistant a { color: #1267f2; text-underline-offset: 2px; }
+.bubbleAssistant blockquote { margin: 6px 0; padding: 2px 0 2px 10px; border-left: 2px solid var(--line); color: var(--muted); font-size: 12px; }
+.bubbleAssistant code { padding: 1px 5px; border-radius: 5px; background: rgb(127 127 127 / 18%); font-size: .92em; }
+.bubbleAssistant hr { margin: 10px 0; border: 0; border-top: 1px solid var(--line); }
+.bubbleTableWrap { margin: 6px 0 8px; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+.bubbleTable { width: 100%; border-collapse: collapse; font-size: 12px; }
+.bubbleTable th,
+.bubbleTable td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: normal; }
+.bubbleTable th { background: var(--soft); font-weight: 750; }
+.bubbleTable tr:last-child td { border-bottom: 0; }
+.bubbleModeTag { display: block; margin-bottom: 5px; font-size: 10px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: #7f91b3; }
+.bubbleUser .bubbleModeTag { color: #d7e6ff; }
+.bubbleSources { display: grid; gap: 3px; margin-top: 8px; }
+.bubbleSource { font-size: 11px; color: #5c74ab; }
+.bubbleActions { display: flex; align-items: center; gap: 2px; padding-left: 2px; }
+.bubbleActionButton { display: grid; width: 26px; height: 26px; place-items: center; border: none; border-radius: 8px; color: #97a6c2; background: transparent; cursor: pointer; }
+.bubbleActionButton:hover { color: #5c74ab; background: #eef2f9; }
+.bubbleActionButton:disabled { cursor: not-allowed; opacity: .55; }
+.bubbleActionButton:disabled:hover { background: transparent; }
+
+.composerForm { display: flex; align-items: flex-end; gap: 8px; }
+.attachButton { display: grid; flex: none; width: 42px; height: 42px; place-items: center; border: 1px solid #dae5f6; border-radius: 11px; color: #8494b0; background: transparent; cursor: not-allowed; }
+.composerInput { flex: 1; min-height: 48px; max-height: 140px; padding: 13px 14px; border: 1px solid #dae5f6; border-radius: 13px; color: var(--ink); font-family: inherit; font-size: 13px; background: var(--surface); resize: none; }
+.composerInput:disabled { opacity: .6; }
+.sendButtonActive { display: grid; flex: none; width: 42px; height: 42px; place-items: center; border: none; border-radius: 11px; color: #fff; background: #1768f2; cursor: pointer; }
+.sendButtonActive:disabled { cursor: not-allowed; background: #a8c7f6; }
+
+.rightRail { display: flex; flex-direction: column; gap: 13px; padding: 23px 17px 23px 0; }
+.semesterCard { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 13px; border-radius: 14px; color: #5076b2; background: #e9f1ff; }
+.semesterCard span,
+.profileRow > span:last-child,
+.infoRow > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.semesterCard small,
+.infoRow small { color: var(--muted); font-size: 11px; }
+.semesterCard strong { color: var(--ink); font-size: 12px; }
+.infoCard,
+.summaryCard { padding: 17px; }
+.cardHeading h2,
+.summaryCard h2 { margin: 0; font-size: 16px; font-weight: 800; }
+.profileRow { display: flex; align-items: center; gap: 11px; margin: 17px 0; }
+.profileRow strong { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.infoRow { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.infoRow strong { font-size: 12px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.infoIcon,
+.summaryIcon { display: grid; flex: none; width: 34px; height: 34px; place-items: center; border-radius: 11px; color: #5875b0; background: #eff4fd; }
+.summaryCard > div { display: flex; align-items: center; gap: 10px; margin-top: 13px; }
+.summaryCard p { color: var(--muted); font-size: 12px; line-height: 1.45; }
+.chatToolCard { padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: 0 10px 35px rgb(44 83 151 / 3%); }
+.chatToolCard > h2 { margin: 0; font-size: 14px; font-weight: 800; }
+.chatToolHeading { display: flex; align-items: flex-start; gap: 10px; }
+.chatToolHeading > span { display: grid; flex: none; width: 38px; height: 38px; place-items: center; border-radius: 11px; color: #1768f2; background: #e8f1ff; }
+.chatToolHeading h2 { margin: 1px 0 0; font-size: 13px; font-weight: 800; }
+.chatToolHeading p { margin-top: 4px; color: var(--muted); font-size: 10px; line-height: 1.45; }
+.chatToolOutlineButton { display: flex; width: 100%; min-height: 37px; margin-top: 13px; align-items: center; justify-content: center; gap: 7px; border: 1px solid #bfd2fa; border-radius: 9px; color: #4972ba; background: var(--surface); font-size: 10px; font-weight: 700; }
+.chatToolOutlineButton:disabled { cursor: not-allowed; opacity: .58; }
+.chatToolActions { display: grid; gap: 7px; margin-top: 12px; }
+.chatToolActions button { display: flex; width: 100%; min-height: 39px; align-items: center; gap: 9px; padding: 0 11px; border: 1px solid var(--line); border-radius: 10px; color: #345b9d; background: var(--surface); font-size: 10px; font-weight: 700; text-align: left; cursor: pointer; }
+.chatToolActions button:hover:not(:disabled) { border-color: #9bbcf3; background: #f5f8ff; }
+.chatToolActions button:disabled { cursor: not-allowed; opacity: .5; }
+.chatToolActions .chatToolDangerButton { color: #d83e4e; }
+.chatRelatedTopics { display: grid; gap: 4px; margin-top: 11px; }
+.chatRelatedTopics a { display: grid; grid-template-columns: 29px minmax(0, 1fr) 14px; align-items: center; gap: 8px; min-height: 38px; color: var(--ink); font-size: 10px; font-weight: 650; }
+.chatRelatedTopics a::after { color: #7790ba; font-size: 15px; content: "›"; }
+.chatRelatedTopics a > svg { padding: 6px; border-radius: 9px; color: #1768f2; background: #edf3fd; box-sizing: content-box; }
+.chatRelatedTopics a:hover span { color: #1768f2; }
+
+.historyPanel,
+.historyDetailCard,
+.historyTopicsCard,
+.issuesPanel,
+.issueDetailCard,
+.issueSolutionsCard,
+.guidePanel,
+.guideDetailCard,
+.guideTopicsCard {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 10px 35px rgb(44 83 151 / 3%);
+}
+.historyPanel { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 620px; padding: 17px; }
+.historyToolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.historySearch { display: flex; flex: 1 1 270px; align-items: center; gap: 9px; min-width: 0; min-height: 47px; padding: 4px 5px 4px 14px; border: 1px solid #bfd2fa; border-radius: 13px; color: #6079b2; }
+.historySearch > svg { flex: none; }
+.historySearch input { flex: 1; width: 100%; min-width: 0; border: 0; outline: 0; color: var(--ink); background: transparent; font: inherit; font-size: 13px; opacity: 1; cursor: not-allowed; }
+.historySearch input::placeholder { color: #8b9fc2; }
+.historySearchActive input { cursor: text; }
+.historyFilters { display: flex; flex-wrap: wrap; gap: 5px; }
+.filterPill { display: inline-flex; align-items: center; justify-content: center; min-height: 35px; padding: 0 12px; border-radius: 99px; color: #21427d; background: #edf3fd; font-size: 11px; font-weight: 650; white-space: nowrap; }
+.filterPill:hover { background: #dceaff; }
+.filterActive,
+.filterActive:hover { color: #fff; background: #1267f2; }
+.historyAdvancedFilters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
+.historyAdvancedLabel { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; color: var(--muted); font-size: 10px; font-weight: 750; white-space: nowrap; }
+.historySelectField { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 9px; border: 1px solid #cfddf2; border-radius: 9px; color: #5873a6; background: var(--surface); }
+.historySelectField select { max-width: 150px; border: 0; outline: 0; color: var(--ink); background: transparent; font: inherit; font-size: 10px; font-weight: 650; cursor: pointer; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; margin: -1px; padding: 0; border: 0; white-space: nowrap; clip: rect(0, 0, 0, 0); }
+.historySectionHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 28px; }
+.historySectionHeading h2 { margin: 0; font-size: 16px; font-weight: 800; }
+.historySectionHeading span { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.historyEmpty { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; min-height: 360px; padding: 34px 15px; text-align: center; }
+.historyEmptyArtwork { display: grid; width: 84px; height: 84px; place-items: center; border-radius: 26px; color: #1469ef; background: radial-gradient(circle at 30% 20%, #f8fbff, #dceaff); box-shadow: 0 13px 30px rgb(14 98 220 / 10%); }
+.historyEmpty h3 { margin: 20px 0 0; font-size: 18px; font-weight: 800; }
+.historyEmpty p { max-width: 390px; margin: 9px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.backToChat { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin-top: 24px; padding: 0 15px; border-radius: 11px; color: #fff; background: #1267f2; font-size: 12px; font-weight: 700; }
+.backToChat:hover { background: #0755d5; }
+.historyConversationList { display: grid; gap: 10px; }
+.historyConversationCard { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 12px; margin-top: 14px; padding: 14px; border: 1px solid #d6e2f4; border-radius: 15px; background: var(--surface); box-shadow: 0 8px 25px rgb(32 76 150 / 4%); }
+.historyConversationList .historyConversationCard + .historyConversationCard { margin-top: 0; }
+.historyConversationIcon { display: grid; width: 48px; height: 48px; place-items: center; border-radius: 15px; color: #1768f2; background: #e7f0ff; }
+.historyConversationBody { min-width: 0; }
+.historyConversationTitle { display: flex; align-items: center; gap: 8px; }
+.historyConversationTitle h3 { overflow: hidden; margin: 0; font-size: 13px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.historyConversationTitle span { flex: none; padding: 3px 7px; border-radius: 99px; color: #087e68; background: #ddf8ef; font-size: 9px; font-weight: 750; }
+.historyConversationBody p { display: -webkit-box; overflow: hidden; margin-top: 5px; color: var(--muted); font-size: 11px; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.historyConversationBody small { display: flex; align-items: center; gap: 5px; margin-top: 8px; color: #8395b5; font-size: 9px; }
+.historyConversationActions { display: flex; align-items: center; gap: 7px; }
+.historyConversationActions button { display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid #bfd2fa; border-radius: 10px; color: #376bbf; background: var(--surface); cursor: pointer; }
+.historyConversationActions button:hover { background: #f0f5ff; }
+.historyConversationActions .historySavedButton { color: #fff; background: #1768f2; }
+.historyConversationActions a { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 11px; border-radius: 10px; color: #fff; background: #1768f2; font-size: 10px; font-weight: 750; }
+.historyConversationActions a:hover { background: #0755d5; }
+.historyPagination { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.historyPageSize { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 10px; white-space: nowrap; }
+.historyPageSize select { min-width: 55px; height: 32px; padding: 0 7px; border: 1px solid #cfddf2; border-radius: 8px; outline: 0; color: var(--ink); background: var(--surface); font: inherit; font-size: 10px; font-weight: 700; cursor: pointer; }
+.historyPageSize select:focus-visible { border-color: #1768f2; box-shadow: 0 0 0 3px rgb(23 104 242 / 12%); }
+.historyPageSummary { margin-left: auto; color: var(--muted); font-size: 10px; white-space: nowrap; }
+.historyPageButtons { display: flex; align-items: center; gap: 4px; }
+.historyPageButtons button { display: grid; width: 32px; height: 32px; place-items: center; border: 1px solid #cfddf2; border-radius: 8px; color: #4a679c; background: var(--surface); font-size: 10px; font-weight: 750; cursor: pointer; }
+.historyPageButtons button:hover:not(:disabled) { border-color: #1768f2; color: #1768f2; background: #f0f5ff; }
+.historyPageButtons button:disabled { cursor: not-allowed; opacity: .42; }
+.historyPageButtons .historyPageActive { border-color: #1768f2; color: #fff; background: #1768f2; }
+.historyPageButtons .historyPageActive:hover:not(:disabled) { color: #fff; background: #0755d5; }
+.historyDetailCard,
+.historyTopicsCard { padding: 17px; }
+.historyDetailCard h2,
+.historyTopicsCard h2 { margin: 0; font-size: 16px; font-weight: 800; }
+.historyDetailEmpty { display: flex; flex-direction: column; align-items: center; padding: 28px 14px; text-align: center; }
+.detailEmptyIcon { display: grid; width: 48px; height: 48px; place-items: center; border-radius: 15px; color: #346fda; background: #e9f1ff; }
+.historyDetailEmpty strong { margin-top: 13px; font-size: 12px; }
+.historyDetailEmpty p { margin-top: 6px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.historyDetailContent { display: flex; flex-direction: column; align-items: center; padding: 21px 5px; text-align: center; }
+.historyDetailContent strong { max-width: 100%; margin-top: 12px; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.historyDetailContent p { display: -webkit-box; overflow: hidden; margin-top: 9px; color: var(--muted); font-size: 10px; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.historyDetailTimes { display: grid; width: 100%; gap: 6px; margin: 12px 0 0; }
+.historyDetailTimes > div { display: flex; align-items: flex-start; justify-content: space-between; gap: 9px; padding-top: 6px; border-top: 1px solid var(--line); text-align: left; }
+.historyDetailTimes dt { color: var(--muted); font-size: 9px; }
+.historyDetailTimes dd { margin: 0; color: var(--ink); font-size: 9px; font-weight: 650; text-align: right; }
+.historyDetailActions { display: grid; gap: 7px; }
+.historyDetailActions button,
+.historyDetailActions a { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 39px; border: 1px solid #bad1ff; border-radius: 10px; color: #2866cf; background: var(--surface); font-size: 11px; font-weight: 700; }
+.historyDetailActions button:disabled { cursor: not-allowed; opacity: .55; }
+.historyDetailActions .detailPrimary { border-color: #1267f2; color: #fff; background: #1267f2; }
+.historyDetailActions a.detailPrimary:hover { background: #0755d5; }
+.historyTopicsCard p { margin-top: 16px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+
+.issuesPanel { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 620px; padding: 17px; }
+.issuesSectionHeading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 29px; }
+.issuesSectionHeading h2 { margin: 0; font-size: 19px; font-weight: 800; }
+.issuesSort { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
+.issuesSort button { display: inline-flex; align-items: center; justify-content: space-between; gap: 13px; min-height: 36px; padding: 0 11px; border: 1px solid #cfdef8; border-radius: 9px; color: #3e5b93; background: var(--surface); font-size: 11px; }
+.issuesSort button:disabled { cursor: not-allowed; }
+.issueEmpty { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; min-height: 340px; padding: 35px 15px; text-align: center; }
+.issueEmptyIcon { display: grid; width: 84px; height: 84px; place-items: center; border-radius: 26px; color: #fb7534; background: radial-gradient(circle at 30% 20%, #fff9f4, #ffe8dc); box-shadow: 0 13px 30px rgb(231 109 42 / 9%); }
+.issueEmpty h3 { margin: 19px 0 0; font-size: 18px; font-weight: 800; }
+.issueEmpty p { max-width: 390px; margin: 9px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.issueComingSoon { display: inline-flex; align-items: center; min-height: 32px; margin-top: 20px; padding: 0 12px; border-radius: 99px; color: #8c6136; background: #fff2e7; font-size: 11px; font-weight: 700; }
+.issueDetailCard,
+.issueSolutionsCard { padding: 17px; }
+.issueDetailCard h2,
+.issueSolutionsCard h2 { margin: 0; font-size: 16px; font-weight: 800; }
+.issueDetailEmpty { display: flex; flex-direction: column; align-items: center; padding: 23px 10px; text-align: center; }
+.issueDetailIcon { display: grid; width: 48px; height: 48px; place-items: center; border-radius: 15px; color: #f07c33; background: #fff0e8; }
+.issueDetailEmpty strong { margin-top: 12px; font-size: 12px; }
+.issueDetailEmpty p { max-width: 260px; margin-top: 6px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.issueDetailSection { padding: 13px 0; border-top: 1px solid var(--line); }
+.issueDetailSection h3 { margin: 0; font-size: 12px; font-weight: 800; }
+.issueDetailSection p { margin-top: 6px; color: var(--muted); font-size: 11px; line-height: 1.45; }
+.issueDetailActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 5px; }
+.issueDetailActions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 0 5px; border: 1px solid #bfd2fa; border-radius: 9px; color: #2866cf; background: var(--surface); font-size: 11px; font-weight: 700; }
+.issueDetailActions button:disabled { cursor: not-allowed; opacity: .58; }
+.issueDetailActions .issueMessageButton { border-color: #1267f2; color: #fff; background: #1267f2; }
+.issueDetailActions .issueCloseButton { grid-column: 1 / -1; border-color: #ff7777; color: #e03c3c; }
+.issueSolutionsCard p { margin-top: 15px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.issueList { display: grid; gap: 9px; margin-top: 15px; }
+.issueItem { display: grid; gap: 7px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 13px; color: inherit; background: var(--surface); transition: border-color .16s ease, background .16s ease; }
+.issueItem:hover { border-color: #bfd2fa; background: var(--soft); }
+.issueItemActive,
+.issueItemActive:hover { border-color: #1267f2; background: #f2f7ff; }
+.issueItemTop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.issueItem strong { font-size: 13px; font-weight: 800; line-height: 1.35; }
+.issueItem p { display: -webkit-box; overflow: hidden; color: var(--muted); font-size: 11px; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.issueItemMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--muted); font-size: 10px; }
+.issueItemMeta span { display: inline-flex; align-items: center; gap: 4px; }
+.issueBadge { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: 99px; color: #21427d; background: #edf3fd; font-size: 10px; font-weight: 750; white-space: nowrap; }
+.issueStatusBaru { color: #b4520f; background: #fff0e3; }
+.issueStatusDiproses { color: #1558c9; background: #e6f0ff; }
+.issueStatusSelesai { color: #0f7a55; background: #e2f7ee; }
+.issuePriorityHigh { color: #c02a2a; background: #ffeaea; }
+.issueFilteredEmpty { margin-top: 30px; color: var(--muted); font-size: 12px; text-align: center; }
+.issueDetailHeader { display: grid; gap: 8px; margin-top: 13px; }
+.issueDetailHeader strong { font-size: 14px; font-weight: 800; line-height: 1.35; }
+.issueDetailSection p.issueDetailText { color: var(--ink); white-space: pre-wrap; word-break: break-word; }
+.issueDetailFacts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 12px; margin-top: 8px; font-size: 11px; }
+.issueDetailFacts dt { color: var(--muted); }
+.issueDetailFacts dd { margin: 0; font-weight: 650; }
+.issueAdminNote { margin-top: 8px; padding: 10px 11px; border-radius: 10px; background: var(--soft); font-size: 11px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+.issueAttachmentLink { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin-top: 8px; color: #1267f2; font-size: 11px; font-weight: 700; }
+.issueAttachmentLink span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.guidePanel { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 620px; padding: 17px; }
+.guideSectionHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 25px; }
+.guideSectionHeading h2 { margin: 0; font-size: 18px; font-weight: 800; }
+.guideGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 13px; }
+.guideCard { display: flex; min-width: 0; gap: 12px; padding: 13px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); transition: border-color .18s ease, box-shadow .18s ease; }
+.guideCardSelected { border-color: #8db6fc; box-shadow: 0 8px 22px rgb(38 102 214 / 8%); }
+.guideCardIcon { display: grid; flex: none; width: 48px; height: 48px; place-items: center; border-radius: 15px; }
+.guideToneblue { color: #1267f2; background: #e5f0ff; }
+.guideToneviolet { color: #7136e9; background: #f0eaff; }
+.guideTonemint { color: #059c72; background: #e1f8ef; }
+.guideTonepeach { color: #e75d24; background: #fff0e8; }
+.guideCardBody { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; }
+.guideCardBody h3 { margin: 2px 0 0; font-size: 13px; font-weight: 800; line-height: 1.3; }
+.guideTag { display: inline-flex; align-items: center; min-height: 23px; margin-top: 6px; padding: 0 9px; border-radius: 99px; color: #2662c7; background: #e9f1ff; font-size: 10px; font-weight: 700; }
+.guideCardBody p { margin-top: 7px; color: var(--muted); font-size: 11px; line-height: 1.45; }
+.guideOpenButton { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 33px; margin-top: auto; margin-left: auto; padding: 0 11px; border: 1px solid #a9c7fb; border-radius: 9px; color: #1267f2; font-size: 10px; font-weight: 750; }
+.guideOpenButton:hover { color: #fff; background: #1267f2; }
+.guideOpenButton:focus-visible { outline: 2px solid #1168f3; outline-offset: 2px; }
+.guideNoResults { display: flex; min-height: 165px; margin-top: 13px; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border: 1px dashed var(--line); border-radius: 15px; color: var(--muted); text-align: center; }
+.guideNoResults p { font-size: 12px; }
+.faqList { display: grid; gap: 6px; margin-top: 13px; }
+.faqItem { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.faqItem[open] { border-color: #8db6fc; background: #f8fbff; }
+.faqItem summary { display: grid; grid-template-columns: 30px minmax(0, 1fr) 18px; align-items: center; gap: 10px; min-height: 46px; padding: 7px 12px; list-style: none; cursor: pointer; }
+.faqItem summary::-webkit-details-marker { display: none; }
+.faqItem summary > span { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 50%; color: #1768f2; background: #e5efff; font-size: 11px; font-weight: 800; }
+.faqItem summary strong { font-size: 12px; line-height: 1.35; }
+.faqItem summary > svg { color: #1768f2; transition: transform .18s ease; }
+.faqItem[open] summary > svg { transform: rotate(180deg); }
+.faqItem > p { padding: 0 40px 13px 52px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.guideDetailCard,
+.guideTopicsCard { padding: 17px; }
+.guideDetailCard h2,
+.guideTopicsCard h2 { margin: 0; font-size: 16px; font-weight: 800; }
+.guideDetailHeading { display: flex; align-items: center; gap: 11px; margin-top: 17px; }
+.guideDetailHeading > span:last-child { display: grid; min-width: 0; gap: 5px; }
+.guideDetailHeading strong { font-size: 13px; line-height: 1.35; }
+.guideDetailHeading small { justify-self: start; padding: 4px 9px; border-radius: 99px; color: #2662c7; background: #e9f1ff; font-size: 10px; font-weight: 700; }
+.guideDetailDescription { margin-top: 14px; color: var(--muted); font-size: 11px; line-height: 1.55; }
+.guideDetailCard > h3 { margin: 17px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12px; font-weight: 800; }
+.guidePoints { display: grid; gap: 9px; margin: 12px 0 0; padding: 0; list-style: none; counter-reset: guide-point; }
+.guidePoints li { display: grid; grid-template-columns: 25px minmax(0, 1fr); align-items: start; gap: 8px; color: var(--muted); font-size: 11px; line-height: 1.45; counter-increment: guide-point; }
+.guidePoints li::before { display: grid; width: 24px; height: 24px; place-items: center; border-radius: 50%; color: #1768f2; background: #e6f0ff; font-size: 10px; font-weight: 800; content: counter(guide-point); }
+.guideDetailActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 17px; }
+.guideDetailActions a,
+.guideDetailActions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 0 6px; border: 1px solid #b8cff7; border-radius: 9px; color: #2866cf; background: var(--surface); font-size: 10px; font-weight: 750; }
+.guideDetailActions button:disabled { cursor: not-allowed; opacity: .55; }
+.guideDetailActions .guidePrimaryAction { grid-column: 1 / -1; border-color: #1267f2; color: #fff; background: #1267f2; }
+.guideDetailActions a:hover { border-color: #1267f2; }
+.guideTopicsList { display: grid; gap: 4px; margin-top: 13px; }
+.guideTopicsList a { display: grid; grid-template-columns: 31px minmax(0, 1fr) 16px; align-items: center; gap: 8px; min-height: 40px; color: var(--ink); }
+.guideTopicsList a > span { display: grid; width: 31px; height: 31px; place-items: center; border-radius: 10px; color: #1267f2; background: #e8f1ff; }
+.guideTopicsList strong { font-size: 11px; }
+.guideTopicsList > a:hover strong { color: #1267f2; }
+
+@media (max-width: 1250px) {
+  .dashboard { grid-template-columns: minmax(0, 1fr); }
+  .rightRail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 20px 24px; }
+  .semesterCard { grid-column: 1 / -1; }
+  .infoCard { grid-row: span 3; }
+  .main { min-height: auto; padding-bottom: 16px; }
+  .welcomeHero { padding-right: clamp(17px, 2.2vw, 35px); }
+}
+
+@media (max-width: 760px) {
+  .dashboard { display: block; }
+  .main { gap: 14px; padding: 19px 15px 15px; }
+  .welcomeHero { padding: 19px 15px 0; }
+  .topBar { flex-wrap: wrap; }
+  .topActions { order: -1; justify-content: flex-end; width: 100%; }
+  .chatPanel { min-height: 585px; padding: 14px; }
+  /* Belt-and-suspenders floor for the chat view specifically: the panel
+     already inherits a generous height from .mainChat's viewport-bound
+     chain (see the comment above .mainChat), but this guarantees it never
+     looks cramped even if that chain comes up short on a given device. The
+     compound selector matches .mainChat .chatPanel's specificity so it can
+     actually override the min-height: 0 set there. */
+  .mainChat .chatPanel { min-height: 80dvh; }
+  .historyPanel { min-height: 540px; padding: 14px; }
+  .issuesPanel { min-height: 540px; padding: 14px; }
+  .guidePanel { min-height: 540px; padding: 14px; }
+  .rightRail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 15px 25px; }
+  .infoCard { grid-row: auto; grid-column: 1 / -1; }
+}
+
+@media (max-width: 650px) {
+  /* Side by side on desktop, the topic list and conversation stack here —
+     and CSS Grid's default row sizing would split the available height
+     50/50 between them, which starves the conversation: that half often
+     isn't even enough room for its own toolbar and composer, let alone a
+     single visible message (confirmed by measuring the collapsed layout
+     before this fix — chatMessages computed to a 0px row). Give the topic
+     list only what it needs, capped and independently scrollable, and hand
+     the rest to the conversation. */
+  .chatWorkspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .chatTopicSidebar { max-height: 160px; padding: 12px; border-right: 0; border-bottom: 1px solid var(--line); overflow-y: auto; }
+  .chatTopicList { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chatConversation { min-height: 0; padding: 0 10px 10px; }
+  /* A hard floor so the message thread itself never fully disappears on a
+     short viewport (older/smaller phones) — without it, chatMessages'
+     min-height: 0 lets it collapse to 0px once the toolbar and composer
+     alone fill the row's share. */
+  .chatMessages { min-height: 130px; }
+
+  /* A few sizes read too small once this is the primary (not secondary)
+     way most visitors use the chatbot. */
+  .bubble { font-size: 14px; }
+  .chatConversationHeaderText small { font-size: 10px; }
+  .chatTopicItemText strong { font-size: 11px; }
+  .chatTopicItemText > span { font-size: 10px; }
+  .composer { font-size: 13px; }
+  .chatSuggestions button { font-size: 10px; }
+}
+
+@media (max-width: 540px) {
+  .headingRow h1 { font-size: 25px; }
+  .chatTopicList { gap: 4px; }
+  .chatTopicItem { padding: 7px 5px; }
+  .chatConversationToolbar { gap: 8px; }
+  .chatConversationHeaderIcon { width: 38px; height: 38px; }
+  .chatConversationHeaderText strong { font-size: 11px; }
+  .chatConversationToolbar button { width: 36px; padding: 0; }
+  .chatConversationToolbar button > span { display: none; }
+  .historyToolbar { align-items: stretch; }
+  .historySearch { flex-basis: 100%; }
+  .historyFilters { overflow-x: auto; flex-wrap: nowrap; width: 100%; padding-bottom: 3px; scrollbar-width: thin; }
+  .historyAdvancedFilters { align-items: stretch; }
+  .historyAdvancedLabel { width: 100%; }
+  .historySelectField { flex: 1 1 135px; }
+  .historySelectField select { flex: 1; max-width: none; }
+  .historySectionHeading { margin-top: 22px; }
+  .historyConversationCard { grid-template-columns: 42px minmax(0, 1fr); align-items: start; }
+  .historyConversationIcon { width: 42px; height: 42px; }
+  .historyConversationActions { grid-column: 1 / -1; justify-content: flex-end; }
+  .historyPagination { align-items: stretch; }
+  .historyPageSize { order: 1; }
+  .historyPageSummary { order: 2; margin-left: auto; }
+  .historyPageButtons { order: 3; justify-content: center; width: 100%; }
+  .historyPanel { min-height: 500px; }
+  .issuesPanel { min-height: 500px; }
+  .guidePanel { min-height: 500px; }
+  .guideGrid { grid-template-columns: 1fr; }
+  .faqItem > p { padding-right: 14px; padding-left: 52px; }
+  .topActions { flex-wrap: wrap; }
+  .newIssueButton { order: 2; width: 100%; }
+  .issuesSectionHeading { align-items: flex-start; }
+  .issueDialogContent { padding: 17px; border-radius: 17px; }
+  .issueDialogHeader { grid-template-columns: 42px minmax(0, 1fr) 33px; gap: 10px; }
+  .issueDialogIcon { width: 42px; height: 42px; }
+  .issueDialogHeader h2 { font-size: 17px; }
+  .issueDialogGrid { grid-template-columns: 1fr; }
+  .issueAttachmentBox { grid-template-columns: 30px minmax(0, 1fr); }
+  .issueAttachmentBox button { grid-column: 1 / -1; width: 100%; }
+  .issueDialogFooter { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rightRail { grid-template-columns: 1fr; }
+  .semesterCard,
+  .infoCard { grid-column: auto; }
+}
+
+@media (max-width: 430px) {
+  .chatTopicList { grid-template-columns: minmax(0, 1fr); }
+  .chatTopicItemText > span { display: block; overflow: visible; }
+}
+
+:global(.dark) .dashboard {
+  --surface: #111d37;
+  --page: #0b1529;
+  --ink: #eaf1ff;
+  --muted: #9db1d1;
+  --line: #253654;
+  --soft: #1b2946;
+}
+:global(.dark) .approvedBadge { background: #123e39; color: #78e8c5; }
+:global(.dark) .semesterCard,
+:global(.dark) .composer { background: #1b2946; }
+:global(.dark) .bubbleAssistant { background: #1b2946; }
+:global(.dark) .chatTopicSearch { border-color: #38547d; }
+:global(.dark) .chatTopicNewEditor input,
+:global(.dark) .chatTopicNameInput { border-color: #38547d; }
+:global(.dark) .chatTopicNewEditor button,
+:global(.dark) .chatTopicEditActions button { color: #a9c9ff; background: #203557; }
+:global(.dark) .chatTopicRename:hover { color: #a9c9ff; background: #203557; }
+:global(.dark) .chatTopicDelete:hover { color: #ff9aa8; background: #472329; }
+:global(.dark) .chatActiveTopic { border-color: #385f9f; background: #1b2b49; }
+:global(.dark) .chatTopicItem:hover { border-color: #38547d; background: #1b2b49; }
+:global(.dark) .chatTopicItemText small { color: #a9c9ff; background: #203557; }
+:global(.dark) .chatConversationHeaderIcon,
+:global(.dark) .chatConversationHeaderText em,
+:global(.dark) .chatToolHeading > span,
+:global(.dark) .chatRelatedTopics a > svg { background: #203557; }
+:global(.dark) .composerInput { border-color: #38547d; }
+:global(.dark) .attachButton { border-color: #38547d; }
+:global(.dark) .bubbleActionButton:hover { background: #1b2946; }
+:global(.dark) .chatConversationToolbar button { border-color: #38547d; }
+:global(.dark) .chatConversationToolbar button:hover { background: #1b2946; }
+:global(.dark) .chatConversationToolbar .chatSaveButtonActive { border-color: #1768f2; background: #1768f2; }
+:global(.dark) .chatSuggestions button { color: #9dc5ff; background: #203557; }
+:global(.dark) .chatToolActions button:hover:not(:disabled) { background: #1b2946; }
+:global(.dark) .filterPill { color: #c4d8f8; background: #203557; }
+:global(.dark) .filterActive { color: #fff; background: #1267f2; }
+:global(.dark) .historySearch { border-color: #38547d; }
+:global(.dark) .historyAdvancedFilters { background: #172542; }
+:global(.dark) .historySelectField { border-color: #38547d; }
+:global(.dark) .detailEmptyIcon,
+:global(.dark) .historyEmptyArtwork { color: #9dc5ff; background: #203557; }
+:global(.dark) .historyConversationCard { border-color: #38547d; }
+:global(.dark) .historyConversationIcon { color: #9dc5ff; background: #203557; }
+:global(.dark) .historyConversationTitle span { color: #82e7ca; background: #123e39; }
+:global(.dark) .historyConversationActions button { border-color: #38547d; }
+:global(.dark) .historyPageSize select,
+:global(.dark) .historyPageButtons button { border-color: #38547d; }
+:global(.dark) .historyPageButtons button:hover:not(:disabled) { background: #1b2946; }
+:global(.dark) .historyPageButtons .historyPageActive { border-color: #1768f2; background: #1768f2; }
+:global(.dark) .issuesSort button { border-color: #38547d; color: var(--muted); }
+:global(.dark) .issueEmptyIcon,
+:global(.dark) .issueDetailIcon { color: #ffac79; background: #473027; }
+:global(.dark) .issueComingSoon { color: #ffc49a; background: #473027; }
+:global(.dark) .issueDialogContent { border-color: #2b3e60; color: #eaf1ff; background: #111d37; }
+:global(.dark) .issueDialogHeader p,
+:global(.dark) .issueDialogForm label small { color: #9db1d1; }
+:global(.dark) .issueDialogClose { color: #b8cae7; background: #1b2946; }
+:global(.dark) .issueDialogForm input,
+:global(.dark) .issueDialogForm select,
+:global(.dark) .issueDialogForm textarea,
+:global(.dark) .issueAttachmentBox button,
+:global(.dark) .issueDialogCancel { border-color: #38547d; color: #eaf1ff; background: #111d37; }
+:global(.dark) .issueAttachmentBox { border-color: #38547d; color: #b8cae7; background: #172542; }
+:global(.dark) .issueAttachmentBox strong { color: #eaf1ff; }
+:global(.dark) .issueItemActive,
+:global(.dark) .issueItemActive:hover { border-color: #385f9f; background: #1b2b49; }
+:global(.dark) .issueItem:hover { border-color: #38547d; }
+:global(.dark) .issueBadge { color: #c4d8f8; background: #203557; }
+:global(.dark) .issueStatusBaru { color: #ffc08f; background: #473027; }
+:global(.dark) .issueStatusDiproses { color: #a9c9ff; background: #203557; }
+:global(.dark) .issueStatusSelesai { color: #78e8c5; background: #123e39; }
+:global(.dark) .issuePriorityHigh { color: #ff9aa8; background: #472329; }
+:global(.dark) .issueAttachmentLink { color: #8fb8ff; }
+:global(.dark) .issueDialogError { border-color: #6b2c33; color: #ffb3bd; background: #3a1c22; }
+:global(.dark) .issueAttachmentBox p.issueAttachmentError { color: #ff9aa8; }
+:global(.dark) .issueAttachmentBox p { color: #9db1d1; }
+:global(.dark) .issuePrivacyNote,
+:global(.dark) .issueDialogNotice { color: #ffd8a4; background: #45351e; border-color: #695127; }
+:global(.dark) .guideCard,
+:global(.dark) .faqItem { background: var(--surface); }
+:global(.dark) .faqItem[open] { background: #172542; }
+:global(.dark) .guideTag,
+:global(.dark) .guideDetailHeading small { color: #a8c9ff; background: #203557; }
+:global(.dark) .guideToneblue,
+:global(.dark) .guideToneviolet,
+:global(.dark) .guideTonemint,
+:global(.dark) .guideTonepeach,
+:global(.dark) .guideTopicsList a > span { background: #203557; }

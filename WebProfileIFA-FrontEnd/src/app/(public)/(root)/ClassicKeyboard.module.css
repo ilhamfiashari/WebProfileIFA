@@ -1,0 +1,132 @@
+.target {
+  position: absolute;
+  z-index: 5;
+  left: 36.3%;
+  top: 79.5%;
+  width: 26%;
+  height: max(10.5%, 26px);
+  padding: 0;
+  border: 0;
+  border-radius: 15%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.target:focus-visible,
+.panel button:focus-visible {
+  outline: 2px solid #a7e8ff;
+  outline-offset: 2px;
+}
+
+.panel {
+  position: fixed;
+  inset: auto;
+  bottom: clamp(12px, var(--trigger-offset, 12px), calc(100dvh - 246px));
+  left: clamp(155px, var(--trigger-x, 50%), calc(100% - 155px));
+  width: min(288px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: 0;
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #122331;
+  color: #f2f6fa;
+  font-size: 13px;
+  transform: translateX(-50%);
+}
+
+.heading, .effects, .themes {
+  display: flex;
+  align-items: center;
+}
+
+.heading {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.effects {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.panel button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  background: #243b49;
+  font: inherit;
+  cursor: pointer;
+}
+
+.panel button:hover {
+  background: #325162;
+}
+
+.panel .close {
+  display: grid;
+  padding: 4px;
+  place-items: center;
+  background: transparent;
+}
+
+.effects button[aria-pressed="true"] {
+  background: #ace8f2;
+  color: #173645;
+}
+
+.themes {
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 9px;
+}
+
+.themes button {
+  display: grid;
+  padding: 4px;
+  place-items: center;
+  background: transparent;
+}
+
+.themes span {
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+}
+
+.themes button[aria-pressed="true"] {
+  outline: 2px solid #ace8f2;
+  outline-offset: -2px;
+}
+
+@media (max-width: 768px) {
+  .panel {
+    top: 50%;
+    right: auto;
+    bottom: auto;
+    left: 50%;
+    width: min(340px, calc(100vw - 24px));
+    max-height: calc(100dvh - 32px);
+    padding: 14px 16px;
+    border: 1px solid rgb(138 205 255 / 32%);
+    border-radius: 14px;
+    box-shadow: 0 20px 50px rgb(2 8 18 / 78%);
+    transform: translate(-50%, -50%);
+  }
+
+  .panel::backdrop {
+    background: rgb(4 12 22 / 64%);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+  }
+
+  .panel button {
+    min-width: 35px;
+    min-height: 35px;
+  }
+}

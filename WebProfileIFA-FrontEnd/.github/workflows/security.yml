@@ -1,0 +1,145 @@
+name: Security
+
+# Semgrep OSS (SAST), gitleaks (secrets), npm audit (dependencies) and hadolint
+# (Dockerfiles). The container image scan is in image-scan.yml and CodeQL is in
+# codeql.yml. Semgrep findings are printed in the log, uploaded as a SARIF
+# artifact, and published to GitHub Code Scanning when permissions allow.
+#
+# Each job fails the run on its findings. This workflow is separate from
+# ci.yml on purpose: a SAST finding never triggers a production deploy.
+# To make Semgrep report-only, drop `--error` below.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Mondays and Tuesdays 23:00 WIB (16:00 UTC): catches rules and advisories published after the last push.
+    - cron: '0 16 * * 1,2'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  semgrep:
+    name: Semgrep
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Semgrep
+        run: pipx install semgrep==1.182.1
+      - name: Scan
+        env:
+          SEMGREP_SEND_METRICS: 'off'
+        run: |
+          semgrep scan \
+            --config p/typescript \
+            --config p/nodejs \
+            --config p/react \
+            --config p/nextjs \
+            --config p/owasp-top-ten \
+            --config p/security-audit \
+            --config p/jwt \
+            --config p/insecure-transport \
+            --config p/command-injection \
+            --config p/sql-injection \
+            --config p/xss \
+            --exclude node_modules --exclude .next --exclude materials \
+            --exclude public --exclude '*.spec.ts' \
+            --severity WARNING --severity ERROR --error \
+            --disable-version-check \
+            --sarif-output=semgrep.sarif \
+            src scripts Dockerfile Dockerfile.standalone next.config.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: semgrep-sarif
+          path: semgrep.sarif
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Upload Semgrep SARIF to Code Scanning
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        # The scan and artifact are available even without GitHub Code Security.
+        if: >-
+          ${{ always() && hashFiles('semgrep.sarif') != ''
+          && (github.event.repository.visibility == 'public' || vars.CODE_SCANNING_ENABLED == 'true')
+          && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+
+  # Secrets: pushes and PRs scan only the new commits, so an old finding in the
+  # history can never keep every later run red; the weekly/manual run scans the
+  # whole history.
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks
+        run: |
+          curl -fsSL -o gitleaks.tgz \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tgz" | sha256sum -c -
+          tar xzf gitleaks.tgz gitleaks
+      - name: Scan
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          args=()
+          case "$EVENT" in
+            push)
+              if [[ -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+                args=(--log-opts="$BEFORE..$HEAD_SHA")
+              fi
+              ;;
+            pull_request)
+              args=(--log-opts="$BASE_SHA..$PR_HEAD_SHA")
+              ;;
+          esac
+          ./gitleaks git --redact --no-banner --verbose "${args[@]}" .
+
+  # Known vulnerabilities in the production dependency tree (package-lock.json).
+  # The weekly run matters most: advisories appear without any code change.
+  dependencies:
+    name: Dependency audit (npm)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm audit --omit=dev --audit-level=high
+
+  # Dockerfile lint. Only real errors fail the run; style warnings are printed.
+  dockerfile:
+    name: Dockerfile lint (hadolint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install hadolint
+        run: |
+          curl -fsSL -o hadolint \
+            https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-linux-x86_64
+          echo "c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507  hadolint" | sha256sum -c -
+          chmod +x hadolint
+      - run: ./hadolint --failure-threshold error Dockerfile Dockerfile.standalone

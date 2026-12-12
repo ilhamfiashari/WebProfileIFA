@@ -1,0 +1,782 @@
+/* Desk region of the 1774 × 887 studio plates: x 150–1500, y 380–887
+   (see desk-geometry.ts). Above the plates, the window and the lamp light. */
+.desk {
+  position: absolute;
+  z-index: 3;
+  top: 42.841%;
+  left: 8.455%;
+  display: block;
+  width: 76.099%;
+  height: 57.159%;
+  pointer-events: none;
+}
+.desk[data-ready="false"] {
+  visibility: hidden;
+}
+
+/* Photo-matched phosphor reflection: below the 3D desk objects and above the plate. */
+.crtReflection {
+  position: absolute;
+  z-index: 2;
+  top: 67.644%;
+  left: 33.258%;
+  display: block;
+  width: 31.567%;
+  height: 32.356%;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* Grab handle over the mouse; moved by the renderer in plate pixels. */
+.mouseHandle {
+  position: absolute;
+  z-index: 4;
+  display: none;
+  cursor: grab;
+  touch-action: none;
+  border-radius: 40%;
+}
+.mouseHandle[data-ready="true"] {
+  display: block;
+}
+.mouseHandle[data-dragging="true"] {
+  cursor: grabbing;
+}
+@media (pointer: coarse) {
+  .mouseHandle,
+  .mouseHandle[data-ready="true"] {
+    display: none;
+  }
+}
+
+/* Lamp light: a multiply layer (dimming and tinting what the lamp lights in the
+   photo) and a screen layer (extra light and the bulb glow), over x 940–1774,
+   y 230–887. Both stay hidden while the lamp is exactly as photographed. */
+.lampDim,
+.lampAdd {
+  position: absolute;
+  z-index: 3;
+  top: 25.93%;
+  left: 52.988%;
+  display: block;
+  width: 47.012%;
+  height: 74.07%;
+  pointer-events: none;
+}
+.lampDim {
+  mix-blend-mode: multiply;
+}
+.lampAdd {
+  mix-blend-mode: screen;
+}
+.lampDim[data-idle="true"],
+.lampAdd[data-idle="true"] {
+  display: none;
+}
+
+/* A small, high resolution reflector surface inside the photographed brass rim. */
+.lampShade {
+  position: absolute;
+  z-index: 3;
+  top: 42.052%;
+  left: 79.932%;
+  width: 8.343%;
+  height: 6.426%;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* The lamp head is a switch. */
+.lampSwitch {
+  position: absolute;
+  z-index: 4;
+  top: 29.31%;
+  left: 80.27%;
+  width: 7.67%;
+  height: 18.6%;
+  padding: 0;
+  border: 0;
+  border-radius: 45% 45% 30% 30%;
+  background: transparent;
+  cursor: pointer;
+  clip-path: polygon(0 72%, 18% 40%, 45% 22%, 62% 2%, 75% 0, 82% 30%, 100% 60%, 100% 100%, 40% 100%);
+}
+.lampSwitch:focus-visible {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: 2px;
+  clip-path: none;
+}
+
+/* Hit targets over the 3D router, IoT board and cables (see desk-network.ts). */
+.netHit {
+  position: absolute;
+  z-index: 4;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+.netHit:focus-visible {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: 2px;
+}
+.cableHits {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.cableHits path {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 11;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.cableHits path:focus-visible {
+  outline: none;
+  stroke: rgb(160 210 255 / 45%);
+  stroke-width: 6;
+}
+
+/* Click target over the professor figure (placed from its projected bounds). */
+.figureHit {
+  position: absolute;
+  z-index: 4;
+  padding: 0;
+  border: 0;
+  border-radius: 42% 42% 18% 18%;
+  background: transparent;
+  cursor: pointer;
+}
+.figureHit:focus-visible {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: 2px;
+}
+
+/* Interactive speech bubble with human voice narration above the desk mascot. */
+.mascotBubble {
+  position: absolute;
+  z-index: 15;
+  left: clamp(136px, var(--mascot-x), calc(100% - 136px));
+  top: var(--mascot-y);
+  transform: translate(-50%, calc(-100% - 12px));
+  width: clamp(232px, 24cqw, 330px);
+  padding: 10px 11px;
+  border: 1px solid rgb(138 205 255 / 44%);
+  border-radius: 10px;
+  background: linear-gradient(155deg, rgb(14 31 50 / 95%), rgb(9 20 34 / 94%));
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #edf7ff;
+  box-shadow:
+    0 12px 28px rgb(2 8 18 / 55%),
+    0 0 18px rgb(56 154 255 / 22%),
+    inset 0 1px rgb(180 225 255 / 16%);
+  pointer-events: auto;
+  animation: mascotBubbleIn .2s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+.mascotBubble[data-speaking="true"] {
+  border-color: rgb(96 218 255 / 78%);
+  box-shadow:
+    0 12px 30px rgb(2 8 18 / 58%),
+    0 0 22px rgb(68 196 255 / 38%),
+    inset 0 1px rgb(180 235 255 / 26%);
+}
+
+.mascotBubble::after {
+  position: absolute;
+  top: 100%;
+  left: 34%;
+  width: 11px;
+  height: 11px;
+  background: rgb(11 23 39 / 95%);
+  border-right: 1px solid rgb(138 205 255 / 44%);
+  border-bottom: 1px solid rgb(138 205 255 / 44%);
+  transform: translate(-50%, -50%) rotate(45deg);
+  pointer-events: none;
+  content: "";
+}
+
+@keyframes mascotBubbleIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-100% - 4px)) scale(.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, calc(-100% - 12px)) scale(1);
+  }
+}
+
+.mascotBubbleHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.mascotTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #8fd6ff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+.voiceWave {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 10px;
+  margin-left: 2px;
+}
+
+.voiceWave i {
+  display: block;
+  width: 2px;
+  height: 4px;
+  border-radius: 2px;
+  background: #6ee7ff;
+  animation: mascotWave .75s ease-in-out infinite alternate;
+}
+
+.voiceWave i:nth-child(2) {
+  animation-delay: .18s;
+}
+
+.voiceWave i:nth-child(3) {
+  animation-delay: .36s;
+}
+
+@keyframes mascotWave {
+  from { height: 3px; opacity: .55; }
+  to { height: 10px; opacity: 1; }
+}
+
+.mascotCounter {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgb(143 214 255 / 14%);
+  color: #b7e2ff;
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.mascotClose {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 9%);
+  color: #cbe7ff;
+  cursor: pointer;
+}
+
+.mascotClose:hover {
+  background: rgb(255 255 255 / 18%);
+}
+
+.mascotText {
+  margin: 0 0 8px;
+  color: #f3f9ff;
+  font-size: clamp(11px, .92cqw, 13px);
+  line-height: 1.48;
+}
+
+.mascotActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mascotBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+  min-height: 28px;
+  padding: 5px 8px;
+  border: 1px solid rgb(143 214 255 / 26%);
+  border-radius: 6px;
+  background: rgb(26 52 78 / 85%);
+  color: #e4f4ff;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.mascotBtn svg {
+  flex-shrink: 0;
+}
+
+.mascotBtn:hover {
+  background: rgb(38 74 110 / 92%);
+  border-color: rgb(143 214 255 / 50%);
+}
+
+.mascotBtn[aria-pressed="true"] {
+  background: linear-gradient(135deg, #4fd3ff, #2288ff);
+  border-color: #7de2ff;
+  color: #031729;
+}
+
+.mascotBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 62;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(4 14 24 / 64%);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  animation: mascotBackdropIn .18s ease-out both;
+}
+
+@keyframes mascotBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.mascotModal {
+  position: relative;
+  left: auto;
+  top: auto;
+  transform: none;
+  width: min(360px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 15px 16px;
+  border-radius: 14px;
+  box-shadow:
+    0 20px 50px rgb(2 8 18 / 78%),
+    0 0 24px rgb(56 154 255 / 28%),
+    inset 0 1px rgb(180 225 255 / 20%);
+  animation: mascotModalIn .2s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+.mascotModal::after {
+  display: none;
+}
+
+.mascotModal .mascotBubbleHead {
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.mascotModal .mascotTitle {
+  font-size: 13px;
+  gap: 6px;
+}
+
+.mascotModal .mascotCounter {
+  padding: 2px 8px;
+  font-size: 11px;
+}
+
+.mascotModal .mascotClose {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+}
+
+.mascotModal .mascotText {
+  margin: 0 0 14px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.mascotModal .mascotActions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mascotModal .mascotBtn {
+  min-height: 38px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+@keyframes mascotModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.hologram {
+  position: absolute;
+  z-index: 14;
+  isolation: isolate;
+  left: clamp(118px, var(--hologram-x), calc(100% - 118px));
+  top: var(--hologram-y);
+  transform: translate(-50%, calc(-100% - 2.6cqw));
+  width: clamp(206px, 21.5cqw, 296px);
+  padding: clamp(7px, .82cqw, 11px);
+  border: 1px solid #87dbedbf;
+  border-radius: max(6px, .58cqw);
+  background: linear-gradient(150deg, #103242f2, #071e2be0);
+  backdrop-filter: blur(8px);
+  color: #c7edf5;
+  box-shadow:
+    inset 0 0 1.1cqw #7bdbf336,
+    0 8px 24px #02111ab0,
+    0 0 1cqw #57c9ed40;
+  font: 600 clamp(9px, .82cqw, 12px) / 1.25 ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  pointer-events: auto;
+  transform-origin: 50% 100%;
+  animation: hologramIn .2s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+@keyframes hologramIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-100% - 1.4cqw)) scale(.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, calc(-100% - 2.6cqw)) scale(1);
+  }
+}
+
+.hologram::before {
+  position: absolute;
+  z-index: -1;
+  top: 100%;
+  left: 14%;
+  width: 72%;
+  height: 2.9cqw;
+  background: linear-gradient(#76d7f528, #91e9ff7a);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  pointer-events: none;
+  content: "";
+}
+
+.hologram::after {
+  position: absolute;
+  top: calc(100% + 2.45cqw);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 1.4cqw;
+  height: .75cqw;
+  background: radial-gradient(ellipse, #d4fbff, #73dffc9c 36%, transparent 74%);
+  pointer-events: none;
+  content: "";
+}
+
+.hologramHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid #87dbed30;
+}
+
+.hologramTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #eefbff;
+  font-size: .88em;
+  letter-spacing: .05em;
+  white-space: nowrap;
+}
+
+.hologramTitle svg {
+  width: 1.1em;
+  height: 1.1em;
+  color: #7ee8ff;
+}
+
+.hologramActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hologramBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid #87dbed44;
+  border-radius: 4px;
+  background: #0d2c3a9e;
+  color: #bdebf7;
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+
+.hologramBtn:hover {
+  background: #1a4d62cc;
+  border-color: #9cebffcc;
+  color: #ffffff;
+}
+
+.hologramBtn:focus-visible {
+  outline: 2px solid #9cebff;
+  outline-offset: 1px;
+}
+
+.hologramBtn svg {
+  width: 11px;
+  height: 11px;
+}
+
+.hologramGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.hologramTile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 5px;
+  border: 1px solid #87dbed26;
+  border-radius: 4px;
+  background: #0b26338f;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+
+.hologramTile:hover {
+  background: #144054b8;
+  border-color: #87dbed80;
+}
+
+.hologramTile:focus-visible {
+  outline: 2px solid #9cebff;
+  outline-offset: 1px;
+}
+
+.hologramTileLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #95c8d6;
+  font-size: .78em;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hologramTileLabel svg {
+  width: .95em;
+  height: .95em;
+  flex-shrink: 0;
+  color: #7ee8ff;
+}
+
+.hologramTile strong {
+  color: #f0fcff;
+  font-size: 1.18em;
+  line-height: 1.1;
+}
+
+.hologramLatest {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 5px;
+  padding: 5px 6px;
+  border: 1px solid #87dbed38;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #133e52a6, #0a243399);
+  color: #eafaff;
+  text-decoration: none;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+
+.hologramLatest:hover {
+  border-color: #9cebffaa;
+  background: linear-gradient(135deg, #1a516bcc, #0e3245b8);
+}
+
+.hologramLatest:focus-visible {
+  outline: 2px solid #9cebff;
+  outline-offset: 1px;
+}
+
+.hologramLatestMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  color: #88d9ed;
+  font-size: .76em;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.hologramLatestMeta svg {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+}
+
+.hologramLatestTitle {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-family: var(--font-sans, system-ui, sans-serif);
+  font-size: .92em;
+  font-weight: 600;
+  line-height: 1.28;
+  color: #f3fdff;
+}
+
+.hologramStatus {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2px 4px;
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid #87dbed29;
+  font-size: .8em;
+  white-space: nowrap;
+}
+
+.hologramStatus span { display: inline-flex; align-items: center; gap: .3em; color: #a7d9e6; }
+.hologramStatus svg { width: 1em; height: 1em; color: #7ee8ff; }
+.hologramStatus strong { color: #a4f4ca; }
+
+.hologramBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(4 14 24 / 64%);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  animation: hologramBackdropIn .18s ease-out both;
+}
+
+@keyframes hologramBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.hologramModal {
+  position: relative;
+  left: auto;
+  top: auto;
+  transform: none;
+  width: min(350px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 14px;
+  border-radius: 12px;
+  font-size: 12px;
+  box-shadow:
+    inset 0 0 18px #7bdbf338,
+    0 20px 50px #020c14d9,
+    0 0 24px #57c9ed48;
+  animation: hologramModalIn .2s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+.hologramModal::before,
+.hologramModal::after {
+  display: none;
+}
+
+.hologramModal .hologramHead {
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+}
+
+.hologramModal .hologramBtn {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+}
+
+.hologramModal .hologramBtn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.hologramModal .hologramGrid {
+  gap: 6px;
+}
+
+.hologramModal .hologramTile {
+  padding: 8px;
+  gap: 4px;
+  border-radius: 7px;
+}
+
+.hologramModal .hologramTile strong {
+  font-size: 1.35em;
+}
+
+.hologramModal .hologramLatest {
+  margin-top: 8px;
+  padding: 9px 10px;
+  gap: 4px;
+  border-radius: 7px;
+}
+
+.hologramModal .hologramStatus {
+  margin-top: 10px;
+  padding-top: 8px;
+}
+
+@keyframes hologramModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascotBubble,
+  .mascotBackdrop,
+  .mascotModal,
+  .hologram,
+  .hologramBackdrop,
+  .hologramModal { animation: none; }
+}

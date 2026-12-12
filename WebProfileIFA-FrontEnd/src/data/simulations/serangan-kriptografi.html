@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CryptoLab — Model Serangan Kriptografi</title>
+<style>
+:root{
+  --ink:#182b43;--mut:#5b6e84;--line:#dce5ef;--blue:#205ab7;--green:#087b59;--red:#b83d37;--amber:#a96a13;--bg:#f3f6fa;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+header{background:#142b46;color:#fff;padding:24px max(24px,calc((100vw - 1200px)/2))}
+header small{color:#a9c9f7;letter-spacing:2px;font-weight:700}
+h1{font-size:clamp(24px,3vw,34px);line-height:1.2;margin:5px 0 8px}
+header p{margin:0;color:#c8d9ee}
+main{max-width:1240px;margin:auto;padding:20px}[hidden]{display:none!important}
+button,select,input{font:inherit}
+button{cursor:pointer;background:#fff;color:var(--ink);border:1px solid #cdd8e6;border-radius:8px;padding:9px 14px;font-weight:650}
+button:hover{border-color:var(--blue);background:#f2f6ff}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #80adff;outline-offset:2px}
+button.primary,button.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+button:disabled{opacity:.45;cursor:default}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+nav button{text-align:left;padding:14px;font-size:16px}
+nav small{display:block;font-size:12px;font-weight:400;opacity:.9;margin-top:3px}
+nav button.active small{color:#e0edff}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px;box-shadow:0 2px 5px rgba(21,42,69,.04)}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+h2,h3,h4{margin:0 0 8px;line-height:1.3} h2{font-size:23px} h3{font-size:18px} h4{font-size:15px}
+p{margin:4px 0 10px} small,.mut{color:var(--mut)}
+.tag{background:#eaf1fd;color:var(--blue);border-radius:8px;padding:5px 9px;font-size:12px;font-weight:700}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.sum{padding:12px;border:1px solid var(--line);border-radius:10px;background:#f8fbff}
+.sum.good{background:#eaf7f1;border-color:#b9dfce}
+.sum.bad{background:#fff5f5;border-color:#f0c1c1}
+.sum.goal{background:#fff7ea;border-color:#edd6a6}
+.sum strong{display:block;margin-bottom:6px}
+.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
+.controls select{border:1px solid #ccd8e6;border-radius:7px;padding:8px;background:#fff}
+.controls input[type=range]{flex:1;min-width:130px;accent-color:var(--blue)}
+.progress{height:6px;background:#e7edf5;border-radius:10px;overflow:hidden}.progress div{height:100%;background:var(--blue);transition:width .25s}
+.grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);gap:14px;align-items:start}
+.diagram{overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fcfdff}
+.diagram svg{display:block;width:100%;min-width:620px}
+.legend{font-size:12px;color:var(--mut);margin-top:8px;display:flex;gap:15px;flex-wrap:wrap}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.note,.warn,.good{margin-top:10px;padding:11px 13px;border-radius:10px}
+.note{background:#f7fafc;border:1px solid var(--line)} .warn{background:#fff5df;border:1px solid #eed28d} .good{background:#e8f7ef;border:1px solid #b7dec8}
+.data{display:grid;grid-template-columns:1fr;gap:8px}.data div{padding:10px;border:1px solid var(--line);border-radius:9px;background:#f8fafc}.data small{display:block}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px}
+.step-list{display:grid;gap:6px}.step-list button{width:100%;text-align:left;font-size:13px;font-weight:550;display:flex;align-items:center;gap:8px}.step-list button.current{border-color:var(--blue);background:#edf4ff;color:#174d9f}.step-list button.done .num{background:#e4f4eb;color:var(--green)}.num{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#eff4fa;color:#52657b;font-size:12px;font-weight:700;flex:none}
+.tablewrap,.compare{overflow:auto}.tablewrap table, .compare table{width:100%;border-collapse:collapse}.compare th,.compare td,.tablewrap th,.tablewrap td{border:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}.compare th,.tablewrap th{background:#f3f6fa}
+.quizbox{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:14px;align-items:start}
+.qopts{display:grid;gap:8px;margin-top:12px}
+.qopt{display:flex;align-items:flex-start;gap:10px;border:1px solid var(--line);padding:10px;border-radius:10px;background:#fff;cursor:pointer}
+.qopt:hover{border-color:var(--blue);background:#f4f8ff}
+.qopt.correct{border-color:#198754;background:#ecf9f0}
+.qopt.wrong{border-color:#dc3545;background:#fff0f1}
+.qopt.disabled{pointer-events:none;opacity:.85}
+.score{display:grid;gap:8px}.score .box{padding:12px;border:1px solid var(--line);border-radius:10px;background:#f8fafc}
+footer{max-width:1240px;margin:0 auto 24px;padding:0 20px;color:#6b7b8f;font-size:13px}
+@media(prefers-reduced-motion:reduce){svg animate{display:none}}
+@media (max-width:900px){.grid,.quizbox,.summary{grid-template-columns:minmax(0,1fr)}.grid>.card{min-width:0}.diagram{max-width:100%}.diagram svg{min-width:560px}nav{grid-template-columns:repeat(2,minmax(0,1fr))}.qopts{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="ifa-lab-heading">
+  <small>CRYPTO LAB / KEAMANAN JARINGAN</small>
+  <h1>Model Serangan Kriptografi</h1>
+  <p>Versi ini menjelaskan dengan lebih sederhana: apa yang diketahui Trudy, apa yang tidak diketahui, dan bagaimana ia mencoba menebak isi pesan Alice.</p>
+</header>
+<main>
+  <nav aria-label="Jenis serangan" id="tabs">
+    <button data-mode="coa" class="active">01 · Ciphertext-Only<small>Trudy hanya melihat ciphertext</small></button>
+    <button data-mode="kpa">02 · Known-Plaintext<small>Trudy tahu satu pasangan pesan</small></button>
+    <button data-mode="cpa">03 · Chosen-Plaintext<small>Trudy boleh memilih plaintext uji</small></button><button data-mode="quiz">04 · Kuis<small>6 soal pilihan ganda</small></button>
+  </nav>
+<div id="lessonPanel">
+
+  <section class="card">
+    <div class="top">
+      <div>
+        <h2 id="title"></h2>
+        <p id="intro"></p>
+      </div>
+      <span class="tag">Contoh edukasi: Caesar Cipher</span>
+    </div>
+    <div class="summary">
+      <div class="sum good"><strong>Apa yang Trudy punya</strong><div id="haveText"></div></div>
+      <div class="sum bad"><strong>Apa yang Trudy tidak punya</strong><div id="dontText"></div></div>
+      <div class="sum goal"><strong>Tujuan serangan</strong><div id="goalText"></div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="top"><h3>Simulasi langkah demi langkah</h3><span class="tag" id="count"></span></div>
+    <div class="controls">
+      <button id="reset">↺ Reset</button>
+      <button id="prev">← Sebelumnya</button>
+      <button id="play" class="primary">▶ Putar</button>
+      <button id="next">Berikutnya →</button>
+      <button id="end">Akhir</button>
+      <select id="speed" aria-label="Kecepatan"><option value="2400">Pelan</option><option value="1600" selected>Normal</option><option value="850">Cepat</option></select>
+    </div>
+    <div class="controls"><input id="seek" type="range" min="0" max="4" value="0" aria-label="Langkah simulasi"><small id="stageName"></small></div>
+    <div class="progress"><div id="progress"></div></div>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <h3>Alur komunikasi & serangan</h3>
+      <div class="diagram" id="diagram"></div>
+      <div class="legend">
+        <span><i class="dot" style="background:#205ab7"></i>Komunikasi sah</span>
+        <span><i class="dot" style="background:#b83d37"></i>Aksi / akses Trudy</span>
+        <span><i class="dot" style="background:#a96a13"></i>Fokus langkah aktif</span>
+      </div>
+      <div class="note" id="explanation"></div>
+      <div id="work"></div>
+    </section>
+    <aside>
+      <section class="card"><h3>Informasi yang dimiliki Trudy</h3><div class="data" id="evidence"></div></section>
+      <section class="card"><h3>Urutan serangan</h3><div id="steps" class="step-list"></div></section>
+      <section class="card"><h3>Inti konsep</h3><div id="keyIdea" class="note"></div></section>
+    </aside>
+  </div>
+
+  <section class="card compare">
+    <h3>Perbandingan tiga model serangan</h3>
+    <table>
+      <thead><tr><th>Model</th><th>Trudy melihat ciphertext target</th><th>Trudy memiliki pasangan plaintext–ciphertext</th><th>Trudy boleh memilih plaintext</th><th>Contoh singkat</th></tr></thead>
+      <tbody>
+        <tr><td>COA</td><td>Ya</td><td>Tidak</td><td>Tidak</td><td>Menyadap teks acak “NLULP SHVDQ” lalu mencoba menebak isi.</td></tr>
+        <tr><td>KPA</td><td>Ya</td><td>Ya, dari pesan lama</td><td>Tidak</td><td>Trudy tahu HALO → KDOR dari pesan sebelumnya.</td></tr>
+        <tr><td>CPA</td><td>Ya</td><td>Ya, dari hasil permintaan sendiri</td><td>Ya</td><td>Trudy meminta sistem mengenkripsi “ABC” dan mendapat “DEF”.</td></tr>
+      </tbody>
+    </table>
+    <p class="mut" style="margin-top:10px">Perbedaan utama ketiga model ini bukan algoritmanya, melainkan <strong>berapa banyak akses yang dimiliki penyerang</strong>.</p>
+  </section>
+
+  </div><!-- akhir materi & simulasi -->
+<div id="quizPanel" hidden>
+<section class="card quiz">
+    <h3>Kuis singkat</h3>
+    <div class="quizbox">
+      <div>
+        <div class="tag" id="quizCount"></div>
+        <p id="quizQuestion" style="font-size:17px;font-weight:700;margin-top:10px"></p>
+        <div id="quizOptions" class="qopts"></div>
+        <div id="quizFeedback" class="note" style="display:none"></div>
+        <div class="controls" style="margin-top:12px">
+          <button id="quizPrev">← Soal sebelumnya</button>
+          <button id="quizNext" class="primary">Soal berikutnya →</button><button id="quizReset">Ulangi Kuis</button>
+        </div>
+      </div>
+      <div class="score">
+        <div class="box"><strong>Skor saat ini</strong><div id="quizScore" style="font-size:28px;font-weight:800;color:var(--blue)">0 / 6</div></div>
+        <div class="box"><strong>Petunjuk mengerjakan</strong><p class="mut" style="margin:6px 0 0">Klik satu pilihan. Hasil benar atau salah langsung muncul bersama penjelasannya.</p></div>
+      </div>
+    </div>
+  </section>
+
+</div><!-- akhir tab Kuis -->
+  <div class="warn"><strong>Catatan keamanan:</strong> Caesar Cipher dipakai hanya agar alurnya mudah dipahami mahasiswa. Enkripsi modern seperti AES dirancang agar tetap aman walaupun penyerang melihat banyak ciphertext atau bahkan dapat melakukan chosen-plaintext, selama implementasinya benar.</div>
+</main>
+<footer>Simulasi offline · Tidak mengakses jaringan, server, atau data nyata · Untuk pembelajaran kriptografi dasar.</footer>
+
+<script>
+const key = 3, target = 'KRIPTO DASAR', cipher = shift(target,key), known='HALO', knownC=shift(known,key);
+let mode='coa', index=0, guess=0, query='ABC', timer=null;
+
+const data={
+  coa:{
+    title:'Ciphertext-Only Attack (COA)',
+    intro:'Pada model ini Trudy hanya berhasil menyadap ciphertext dari jaringan. Ia tidak tahu isi pesan asli dan tidak bisa meminta sistem mengenkripsi pesan pilihannya. Karena itu, cara kerjanya adalah menebak dengan mencoba berbagai kemungkinan kunci lalu melihat mana hasil yang paling masuk akal.',
+    have:'Ciphertext target yang lewat di kanal publik.',
+    dont:'Isi plaintext asli, pasangan pesan contoh, dan akses memilih plaintext uji.',
+    goal:'Menebak plaintext yang mungkin menghasilkan ciphertext tersebut.',
+    keyidea:'COA adalah model serangan yang paling lemah bagi penyerang, karena informasi yang dimiliki sangat sedikit. Pada cipher lemah seperti Caesar, COA masih bisa berhasil karena ruang kuncinya cuma 26 kemungkinan.',
+    steps:['Alice mengirim ciphertext','Trudy menyadap ciphertext','Trudy mencoba 26 kemungkinan kunci','Trudy menilai hasil yang paling masuk akal','Trudy membuat dugaan plaintext'],
+    desc:[
+      'Alice mengenkripsi pesan dengan kunci rahasia. Bob dapat membacanya karena ia tahu kuncinya.',
+      'Trudy hanya melihat ciphertext yang lewat di jaringan. Ia belum tahu isi pesan dan belum tahu kuncinya.',
+      'Untuk Caesar Cipher, Trudy bisa mencoba kunci 0 sampai 25. Setiap kunci menghasilkan kandidat plaintext yang berbeda.',
+      'Setelah semua kemungkinan dicoba, Trudy membaca hasil satu per satu. Ia mencari hasil yang tampak seperti kalimat yang wajar.',
+      'Trudy memilih kandidat paling masuk akal sebagai dugaan plaintext. Ini baru dugaan, bukan kepastian mutlak.'
+    ]
+  },
+  kpa:{
+    title:'Known-Plaintext Attack (KPA)',
+    intro:'Pada model ini Trudy punya keuntungan tambahan: ia mengetahui setidaknya satu pasangan plaintext–ciphertext yang memang dibuat dengan kunci yang sama. Dari pasangan itu, ia dapat menganalisis pola dan menyimpulkan kunci lebih cepat daripada COA.',
+    have:'Ciphertext target dan satu pasangan pesan lama yang sudah diketahui.',
+    dont:'Kunci rahasia dan akses memilih sendiri plaintext yang mau dienkripsi.',
+    goal:'Menyimpulkan kunci dari pasangan yang diketahui, lalu membaca ciphertext target.',
+    keyidea:'KPA lebih kuat daripada COA. Jika sebuah pesan asli pernah bocor atau mudah ditebak, pasangan itu dapat dipakai untuk membantu memecahkan pesan lain yang memakai kunci sama.',
+    steps:['Alice mengirim ciphertext target','Trudy menyadap ciphertext target','Trudy memperoleh pasangan HALO → KDOR','Trudy menghitung kunci dari pasangan itu','Trudy mendekripsi ciphertext target'],
+    desc:[
+      'Alice mengirim ciphertext target melalui kanal publik.',
+      'Trudy berhasil menangkap ciphertext target, sama seperti pada COA.',
+      'Selain itu, Trudy juga tahu bahwa pesan lama “HALO” pernah dienkripsi menjadi “KDOR” dengan kunci yang sama.',
+      'Dari H ke K bergeser 3 posisi. Pergeseran ini konsisten untuk huruf lain, sehingga Trudy menyimpulkan bahwa kuncinya adalah 3.',
+      'Begitu kunci diketahui, ciphertext target dapat digeser balik 3 posisi sehingga plaintext terbaca.'
+    ]
+  },
+  cpa:{
+    title:'Chosen-Plaintext Attack (CPA)',
+    intro:'Pada model ini Trudy dapat memilih plaintext uji sendiri lalu meminta sistem mengenkripsinya. Sistem bertindak seperti “encryption oracle”: ia memberi output ciphertext, tetapi tidak membocorkan kuncinya. Dengan pasangan input-output pilihannya sendiri, Trudy bisa menganalisis kunci dengan jauh lebih mudah.',
+    have:'Ciphertext target dan akses ke oracle enkripsi untuk plaintext pilihannya sendiri.',
+    dont:'Kunci rahasia internal yang dipakai oleh oracle.',
+    goal:'Memakai hasil enkripsi plaintext uji untuk menyimpulkan kunci, lalu membaca ciphertext target.',
+    keyidea:'CPA adalah model yang lebih kuat lagi. Penyerang boleh “bereksperimen” dengan sistem menggunakan input yang dipilih sendiri, lalu mempelajari outputnya.',
+    steps:['Alice mengirim ciphertext target','Trudy menyadap ciphertext target','Trudy memilih plaintext uji','Oracle mengembalikan ciphertext uji','Trudy menyimpulkan kunci dan membaca target'],
+    desc:[
+      'Alice mengirim ciphertext target yang ingin dianalisis oleh Trudy.',
+      'Trudy menangkap ciphertext target dari jaringan.',
+      'Trudy lalu memilih plaintext sederhana, misalnya “ABC”, dan memintanya dienkripsi oleh oracle dengan kunci yang sama.',
+      'Oracle mengembalikan ciphertext “DEF”. Dari sini Trudy melihat bahwa tiap huruf bergeser 3 posisi.',
+      'Karena kuncinya dapat disimpulkan, ciphertext target juga dapat dibaca.'
+    ]
+  }
+};
+
+const quizzes=[
+  {q:'Trudy hanya menyadap ciphertext dari jaringan dan tidak punya informasi lain. Ini termasuk model apa?',opts:['Known-Plaintext Attack','Ciphertext-Only Attack','Chosen-Plaintext Attack','Man-in-the-Middle'],a:1,exp:'Benar. Pada COA, penyerang hanya memiliki ciphertext target.'},
+  {q:'Mengapa COA pada Caesar Cipher relatif mudah dilakukan?',opts:['Karena kuncinya panjang sekali','Karena ruang kuncinya kecil, hanya 26 kemungkinan','Karena Bob mengirimkan kunci ke jaringan','Karena ciphertext selalu berisi plaintext'],a:1,exp:'Benar. Caesar hanya punya 26 kemungkinan pergeseran, jadi mudah dicoba satu per satu.'},
+  {q:'Pada KPA, tambahan informasi apa yang dimiliki Trudy?',opts:['Kunci rahasia lengkap','Akses memilih plaintext','Satu pasangan plaintext–ciphertext yang cocok','Akses ke private key Bob'],a:2,exp:'Benar. Pada KPA, penyerang mengetahui minimal satu pasangan plaintext dan ciphertext.'},
+  {q:'Contoh mana yang paling cocok untuk KPA?',opts:['Trudy hanya melihat KDOR','Trudy tahu HALO dienkripsi menjadi KDOR','Trudy boleh meminta enkripsi ABC','Trudy memutus koneksi Alice'],a:1,exp:'Benar. Mengetahui HALO → KDOR adalah ciri KPA.'},
+  {q:'Pada CPA, apa arti “oracle enkripsi”?',opts:['Program yang membocorkan kunci','Layanan yang mau mengenkripsi plaintext pilihan penyerang','Perangkat yang hanya mendekripsi pesan','Database tempat menyimpan ciphertext'],a:1,exp:'Benar. Oracle enkripsi menerima plaintext pilihan penyerang dan mengembalikan ciphertext.'},
+  {q:'Urutan model dari akses penyerang paling lemah ke paling kuat adalah ...',opts:['CPA → KPA → COA','COA → KPA → CPA','KPA → COA → CPA','COA → CPA → KPA'],a:1,exp:'Benar. COA paling terbatas, KPA lebih kuat, dan CPA memberi akses paling besar.'}
+];
+let quizIndex=0; const quizAnswers=Array(quizzes.length).fill(null);
+
+function esc(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function shift(str,k){return str.toUpperCase().replace(/[A-Z]/g,c=>String.fromCharCode((c.charCodeAt(0)-65+k+26)%26+65))}
+function info(label,val){return `<div><small>${esc(label)}</small><strong class="mono">${esc(val)}</strong></div>`}
+function node(x,y,w,h,label,sub,active=false,tone='blue'){
+  const col=tone==='red'?'#b83d37':tone==='green'?'#087b59':'#205ab7';
+  return `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="${active?'#fff3d4':'#fff'}" stroke="${active?'#a96a13':col}" stroke-width="${active?2.6:1.8}"/><text x="${x+w/2}" y="${y+26}" text-anchor="middle" font-size="15" font-weight="700" fill="${col}">${esc(label)}</text>${sub?`<text x="${x+w/2}" y="${y+46}" text-anchor="middle" font-size="12" fill="#52657b">${esc(sub)}</text>`:''}</g>`;
+}
+function path(d,active=false,tone='blue'){
+  const col=tone==='red'?'#b83d37':tone==='green'?'#087b59':'#205ab7';
+  return `<path d="${d}" fill="none" stroke="${active?col:'#b7c5d5'}" stroke-width="${active?3.3:2}" marker-end="url(#${active?tone:'grey'})" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+function arrowTag(x,y,text,tone='blue',active=false){
+  const fill=tone==='red'?'#fff1f0':tone==='green'?'#edf9f2':'#eef5ff';
+  const stroke=tone==='red'?'#e6b1ad':tone==='green'?'#a8d5b9':'#b7cff8';
+  const col=tone==='red'?'#b83d37':tone==='green'?'#087b59':'#205ab7';
+  const width=Math.max(110,text.length*6.4+16);
+  return `<g opacity="${active?1:.86}"><rect x="${x-width/2}" y="${y-16}" width="${width}" height="24" rx="6" fill="${fill}" stroke="${stroke}"/><text x="${x}" y="${y}" text-anchor="middle" font-size="12" font-weight="700" fill="${col}">${esc(text)}</text></g>`;
+}
+function label(x,y,t,size=12,weight=500,col='#52657b'){return `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" text-anchor="middle" fill="${col}">${esc(t)}</text>`}
+
+function renderDiagram(){
+  // Susunan dua area: komunikasi Alice–Bob, kemudian analisis penyerang.
+  // Setiap label berada di dalam kotak atau di atas jalur, tidak di atas panah.
+  const W=860, H=610;
+  const series = mode==='coa' ? [
+    {title:'Uji semua 26 kunci',sub:'Kunci tebakan: 0, 1, 2, ... 25'},
+    {title:'Nilai setiap kandidat plaintext',sub:'Cari kalimat yang paling masuk akal'},
+    {title:index>=4?'Dugaan: '+target:'Plaintext belum dapat dipastikan',sub:index>=4?'Kandidat hasil geser balik dengan K = 3':'Trudy belum menetapkan hasil akhir'}
+  ] : mode==='kpa' ? [
+    {title:'Pasangan pesan lama: HALO → KDOR',sub:'Trudy mengetahuinya dari sumber lain'},
+    {title:'Hitung pergeseran huruf',sub:'H = 7, K = 10 → (10 − 7) mod 26 = 3'},
+    {title:index>=4?'Dibaca: '+target:index>=3?'Kunci ditemukan: K = 3':'Kunci belum diketahui',sub:index>=4?'Ciphertext digeser balik sebanyak 3 huruf':index>=3?'Pakai K=3 untuk membaca ciphertext target':'Tunggu pemeriksaan pasangan yang diketahui'}
+  ] : [
+    {title:'Trudy memilih plaintext uji: '+query,sub:'Ia meminta oracle mengenkripsi pesannya sendiri'},
+    {title:index>=3?'Oracle menjawab: '+shift(query,key):'Oracle belum mengirim hasil',sub:index>=3?'Input '+query+' → ciphertext '+shift(query,key):'Oracle tidak membocorkan kunci'},
+    {title:index>=4?'Dibaca: '+target:index>=3?'Pola terdeteksi: geser +3':'Kunci belum diketahui',sub:index>=4?'A → D: selisih 3. Kunci dipakai pada target':index>=3?'Bandingkan plaintext uji dan ciphertext oracle':'Tunggu respons dari oracle'}
+  ];
+  function rect(x,y,w,h,title,sub,active,tone){
+    const col=tone==='red'?'#b83d37':tone==='green'?'#087b59':'#205ab7';
+    const fill=active?'#fff3d4':tone==='green'?'#effaf5':tone==='red'?'#fff5f4':'#f7faff';
+    return `<g class="stage" data-active="${active}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="${fill}" stroke="${active?'#b97914':col}" stroke-width="${active?3:1.6}" />
+      <text x="${x+w/2}" y="${y+27}" font-size="17" font-weight="750" text-anchor="middle" fill="${col}">${esc(title)}</text>
+      <text x="${x+w/2}" y="${y+50}" font-size="12.7" text-anchor="middle" fill="#566a80">${esc(sub)}</text></g>`;
+  }
+  function down(from,to,active=false,col='#b83d37'){
+    return `<path d="M430 ${from} V${to}" fill="none" stroke="${active?col:'#adbed2'}" stroke-width="${active?3.8:2.4}" marker-end="url(#${active?'redMarker':'greyMarker'})"/>${active?`<circle cx="430" cy="${(from+to)/2}" r="5.5" fill="${col}"><animate attributeName="cy" from="${from+7}" to="${to-7}" dur="1.4s" repeatCount="indefinite"/></circle>`:''}`;
+  }
+  let out=`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Alur ${esc(data[mode].title)}. Alice mengirim ciphertext kepada Bob. Trudy menyadap dan menganalisisnya langkah demi langkah.">
+   <defs>
+     <marker id="blueMarker" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#205ab7"/></marker>
+     <marker id="redMarker" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#b83d37"/></marker>
+     <marker id="greyMarker" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#adbed2"/></marker>
+   </defs>
+   <rect x="16" y="12" width="828" height="160" rx="15" fill="#eaf2ff" />
+   <text x="38" y="39" font-size="14" font-weight="800" fill="#205ab7">KOMUNIKASI SAH — ALICE KE BOB</text>
+   ${rect(35,78,184,72,'Alice','Pengirim pesan',index===0,'blue')}
+   ${rect(347,78,166,72,'Ciphertext',cipher,index===0,'blue')}
+   ${rect(641,78,184,72,'Bob','Penerima pesan',index===0,'blue')}
+   <path d="M219 114 H347" stroke="#205ab7" stroke-width="3.6" marker-end="url(#blueMarker)" fill="none"/>
+   <path d="M513 114 H641" stroke="#205ab7" stroke-width="3.6" marker-end="url(#blueMarker)" fill="none"/>
+   <text x="282" y="100" text-anchor="middle" font-size="13.5" font-weight="700" fill="#205ab7">Enkripsi</text>
+   <text x="578" y="100" text-anchor="middle" font-size="13.5" font-weight="700" fill="#205ab7">Kirim pesan</text>
+   <text x="235" y="166" text-anchor="middle" font-size="12.5" fill="#536b88">Kunci rahasia tidak dikirim ke jaringan</text>
+   <text x="470" y="204" font-size="12.5" fill="#b83d37">Trudy menyalin pesan terenkripsi</text>
+   ${down(150,230,index===1)}
+   ${rect(319,230,222,68,'Trudy','Penyerang / penyadap',index===1,'red')}
+   ${down(298,342,index===2)}
+   ${rect(205,342,450,64,series[0].title,series[0].sub,index===2,'red')}
+   ${down(406,439,index===3)}
+   ${rect(205,439,450,64,series[1].title,series[1].sub,index===3,'red')}
+   ${down(503,536,index===4)}
+   ${rect(205,536,450,64,series[2].title,series[2].sub,index===4,'green')}
+  </svg>`;
+  document.getElementById('diagram').innerHTML=out;
+}
+
+function renderWork(){
+  const box=document.getElementById('work');
+  if(mode==='coa'){
+    if(index<2){box.innerHTML='<div class="warn"><strong>Belum ada perhitungan.</strong> Pada tahap ini Trudy baru sebatas menyadap ciphertext, belum mencoba semua kunci.</div>'; return;}
+    if(index===2||index===3){
+      box.innerHTML=`<h4>Coba semua kemungkinan kunci</h4>
+        <div class="controls"><label for="guess">Pilih kunci tebakan: <strong id="guessVal">${guess}</strong></label><input id="guess" type="range" min="0" max="25" value="${guess}"></div>
+        <div class="data">${info('Ciphertext target',cipher)}${info('Hasil jika digeser balik dengan kunci '+guess,shift(cipher,-guess))}</div>
+        <div class="tablewrap" style="margin-top:10px"><table><thead><tr><th>Kunci</th><th>Kandidat plaintext</th><th>Makna</th></tr></thead><tbody>${Array.from({length:26},(_,k)=>`<tr data-guess="${k}" style="background:${k===guess?'#eef5ff':'transparent'}"><td>${k}</td><td class="mono">${shift(cipher,-k)}</td><td>${k===3?'Kalimat masuk akal':'Belum tentu benar'}</td></tr>`).join('')}</tbody></table></div><p class="mut">Untuk Caesar Cipher, semua kunci dapat dicoba satu per satu. Ini mudah karena ruang kuncinya sangat kecil.</p>`;
+      const update=k=>{guess=+k;document.getElementById('guess').value=guess;document.getElementById('guessVal').textContent=guess;renderWork();};
+      document.getElementById('guess').oninput=e=>{
+        stop();guess=+e.target.value;
+        document.getElementById('guessVal').textContent=guess;
+        const data = document.querySelector('#work .data');
+        if(data) data.innerHTML=info('Ciphertext target',cipher)+info('Hasil jika digeser balik dengan kunci '+guess,shift(cipher,-guess));
+        document.querySelectorAll('#work [data-guess]').forEach(r=>r.style.background=(+r.dataset.guess===guess?'#eef5ff':'transparent'));
+      };
+      box.querySelectorAll('[data-guess]').forEach(r=>r.onclick=()=>{stop();guess=+r.dataset.guess; renderWork();});
+      return;
+    }
+    box.innerHTML=`<div class="good"><strong>Kesimpulan COA</strong><p>Trudy tidak pernah melihat plaintext asli. Ia hanya memilih hasil yang paling masuk akal dari seluruh kandidat. Pada contoh ini, kandidat terbaik adalah <span class="mono">${target}</span>.</p></div>`;
+    return;
+  }
+
+  if(mode==='kpa'){
+    if(index<2){box.innerHTML='<div class="warn"><strong>Belum ada analisis tambahan.</strong> Pada tahap awal, Trudy baru memiliki ciphertext target.</div>'; return;}
+    if(index===2){box.innerHTML=`<h4>Pasangan yang diketahui</h4><div class="data">${info('Plaintext lama',known)}${info('Ciphertext lama',knownC)}</div><p class="mut">Pasangan ini bukan dipilih oleh Trudy. Ia hanya kebetulan mengetahui bahwa pesan lama “${known}” dienkripsi menjadi “${knownC}”.</p>`;return;}
+    if(index===3){box.innerHTML=`<h4>Menghitung kunci dari pasangan yang diketahui</h4><div class="tablewrap"><table><thead><tr><th>Huruf</th><th>Nilai plaintext</th><th>Huruf ciphertext</th><th>Nilai ciphertext</th><th>Pergeseran</th></tr></thead><tbody><tr><td>H</td><td>7</td><td>K</td><td>10</td><td>(10 − 7) mod 26 = 3</td></tr><tr><td>A</td><td>0</td><td>D</td><td>3</td><td>(3 − 0) mod 26 = 3</td></tr></tbody></table></div><div class="good"><strong>Kunci yang disimpulkan: K = 3</strong></div>`;return;}
+    box.innerHTML=`<div class="good"><strong>Kesimpulan KPA</strong><p>Karena kunci dari pasangan lama berhasil dihitung sebagai <span class="mono">3</span>, Trudy bisa mendekripsi ciphertext target dan memperoleh plaintext <span class="mono">${target}</span>.</p></div>`;return;
+  }
+
+  if(index<2){box.innerHTML='<div class="warn"><strong>Belum ada eksperimen oracle.</strong> Pada tahap ini Trudy baru memiliki ciphertext target.</div>'; return;}
+  if(index===2){
+    box.innerHTML=`<h4>Pilih plaintext uji untuk oracle</h4><div class="controls"><input id="query" value="${esc(query)}" maxlength="10" style="width:180px;text-transform:uppercase" aria-label="Plaintext uji"><button id="send" class="primary">Kirim ke oracle</button></div><p class="mut">Gunakan huruf A–Z. Trudy boleh memilih input sendiri. Di contoh ini, pilihan yang sederhana seperti ABC memudahkan analisis.</p>`;
+    document.getElementById('query').oninput=e=>{stop(); query=e.target.value.toUpperCase().replace(/[^A-Z]/g,'') || 'ABC'; e.target.value=query;};
+    document.getElementById('send').onclick=()=>{stop(); go(3)};
+    return;
+  }
+  if(index===3){box.innerHTML=`<h4>Hasil dari oracle enkripsi</h4><div class="data">${info('Plaintext uji milik Trudy',query)}${info('Ciphertext dari oracle',shift(query,key))}</div><p class="mut">Oracle tidak membocorkan kunci, tetapi output ini cukup untuk membantu analisis.</p>`; return;}
+  box.innerHTML=`<div class="good"><strong>Kesimpulan CPA</strong><p>Dari pasangan hasil pilihannya sendiri, misalnya <span class="mono">ABC → ${shift('ABC',key)}</span>, Trudy menyimpulkan bahwa setiap huruf digeser <span class="mono">3</span> posisi. Dengan itu ciphertext target dapat dibaca menjadi <span class="mono">${target}</span>.</p></div>`;
+}
+
+function render(){
+  const d=data[mode];
+  document.getElementById('title').textContent=d.title;
+  document.getElementById('intro').textContent=d.intro;
+  document.getElementById('haveText').textContent=d.have;
+  document.getElementById('dontText').textContent=d.dont;
+  document.getElementById('goalText').textContent=d.goal;
+  document.getElementById('keyIdea').innerHTML=d.keyidea;
+  document.getElementById('count').textContent=`Langkah ${index+1} dari ${d.steps.length}`;
+  document.getElementById('stageName').textContent=d.steps[index];
+  document.getElementById('seek').value=index;
+  document.getElementById('progress').style.width=((index+1)/d.steps.length*100)+'%';
+  document.getElementById('prev').disabled=index===0;
+  document.getElementById('next').disabled=index===4;
+  document.getElementById('end').disabled=index===4;
+  document.getElementById('explanation').innerHTML=`<strong>${d.steps[index]}</strong><br>${d.desc[index]}`;
+  let ev=info('Ciphertext target',index>=1?cipher:'Belum disadap');
+  if(mode==='coa') ev+=info('Akses tambahan','Tidak ada')+info('Status kunci',index===4?'Ditebak sebagai 3':'Belum diketahui');
+  if(mode==='kpa') ev+=info('Pasangan yang diketahui',index>=2?`${known} → ${knownC}`:'Belum diperoleh')+info('Status kunci',index>=3?'Disimpulkan: 3':'Belum diketahui');
+  if(mode==='cpa') ev+=info('Plaintext pilihan Trudy',index>=2?query:'Belum memilih')+info('Ciphertext dari oracle',index>=3?shift(query,key):'Belum ada')+info('Status kunci',index===4?'Disimpulkan: 3':'Belum diketahui');
+  if(index===4) ev+=info('Plaintext target',target);
+  document.getElementById('evidence').innerHTML=ev;
+  document.getElementById('steps').innerHTML=d.steps.map((s,i)=>`<button class="${i===index?'current':i<index?'done':''}" data-step="${i}"><span class="num">${i+1}</span>${esc(s)}</button>`).join('');
+  document.querySelectorAll('#steps button').forEach(b=>b.onclick=()=>{stop(); go(+b.dataset.step)});
+  renderDiagram();
+  renderWork();
+}
+
+function stop(){ if(timer){ clearInterval(timer); timer=null; } document.getElementById('play').textContent='▶ Putar'; }
+function go(i){ index=Math.max(0,Math.min(4,i)); render(); if(index===4) stop(); }
+function reset(){ stop(); guess=0; query='ABC'; go(0); }
+function play(){ if(timer){ stop(); return; } if(index===4) go(0); document.getElementById('play').textContent='❚❚ Jeda'; timer=setInterval(()=>go(index+1), +document.getElementById('speed').value); }
+
+document.querySelectorAll('#tabs button').forEach(btn=>btn.onclick=()=>{
+  const selected=btn.dataset.mode, isQuiz=selected==='quiz';
+  document.querySelectorAll('#tabs button').forEach(b=>{b.classList.toggle('active',b===btn);b.setAttribute('aria-pressed',String(b===btn));});
+  document.getElementById('lessonPanel').hidden=isQuiz;
+  document.getElementById('quizPanel').hidden=!isQuiz;
+  stop();
+  if(isQuiz){renderQuiz();}else{mode=selected;reset();}
+});
+document.getElementById('reset').onclick=reset; document.getElementById('prev').onclick=()=>{stop(); go(index-1)}; document.getElementById('next').onclick=()=>{stop(); go(index+1)}; document.getElementById('end').onclick=()=>{stop(); go(4)}; document.getElementById('play').onclick=play; document.getElementById('seek').oninput=e=>{stop(); go(+e.target.value)}; document.getElementById('speed').onchange=()=>{if(timer){stop(); play();}};
+
+function renderQuiz(){
+  const q=quizzes[quizIndex], chosen=quizAnswers[quizIndex];
+  document.getElementById('quizCount').textContent=`Soal ${quizIndex+1} dari ${quizzes.length}`;
+  document.getElementById('quizQuestion').textContent=q.q;
+  document.getElementById('quizOptions').innerHTML=q.opts.map((opt,i)=>{
+    let cls='qopt';
+    if(chosen!==null){
+      cls+=' disabled';
+      if(i===q.a) cls+=' correct';
+      else if(i===chosen) cls+=' wrong';
+    }
+    return `<button class="${cls}" data-i="${i}"><strong>${String.fromCharCode(65+i)}.</strong> <span>${esc(opt)}</span></button>`;
+  }).join('');
+  const fb=document.getElementById('quizFeedback');
+  if(chosen===null){fb.style.display='none'; fb.innerHTML='';}
+  else { fb.style.display='block'; fb.className = chosen===q.a ? 'good' : 'warn'; fb.innerHTML = (chosen===q.a?'✓ Benar. ':'✗ Belum tepat. ')+q.exp; }
+  const score=quizAnswers.filter((ans,i)=>ans===quizzes[i].a).length;
+  document.getElementById('quizScore').textContent=`${score} / ${quizzes.length}`;
+  document.getElementById('quizPrev').disabled=quizIndex===0;
+  document.getElementById('quizNext').disabled=quizIndex===quizzes.length-1;
+  document.querySelectorAll('#quizOptions button').forEach(b=>b.onclick=()=>{ if(quizAnswers[quizIndex]!==null) return; quizAnswers[quizIndex]=+b.dataset.i; renderQuiz(); });
+}
+document.getElementById('quizPrev').onclick=()=>{quizIndex=Math.max(0,quizIndex-1); renderQuiz();};
+document.getElementById('quizNext').onclick=()=>{quizIndex=Math.min(quizzes.length-1,quizIndex+1); renderQuiz();};
+document.getElementById('quizReset').onclick=()=>{quizIndex=0;quizAnswers.fill(null);renderQuiz();};
+
+render(); renderQuiz();
+</script>
+</body>
+</html>

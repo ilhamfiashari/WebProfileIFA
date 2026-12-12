@@ -1,0 +1,232 @@
+"use client";
+
+import { X } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import { gsap } from "gsap";
+import { studioAudio } from "./studio-audio";
+import { createMascotVoicePlayer } from "./studio-mascot-voice";
+import { robotGreeting, ROBOT_LINES, type RobotLocale } from "./studio-robot-speech";
+import styles from "./WindowStudio.module.css";
+
+/**
+ * The desk robot is the photographed cut-out in three layers (body, head, arm)
+ * plus drawn eyes. It rests between movements: a glance, a blink or a small
+ * shift of weight every few seconds, never a loop. Its feet are the pivot of
+ * every body movement, so it stays planted on the desk.
+ */
+export default function StudioRobot({ mode, running, locale }: { mode: string; running: boolean; locale: RobotLocale }) {
+  const robotRef = useRef<HTMLButtonElement>(null);
+  const greet = useRef<(() => void) | null>(null);
+  const [speech, setSpeech] = useState<string | null>(null);
+  const [isMobile, setIsMobile] = useState(false);
+  const speaking = speech !== null;
+  const mascotVoice = useSyncExternalStore(
+    studioAudio.subscribe,
+    studioAudio.getMascotEnabled,
+    () => false,
+  );
+  const queue = useRef<number[] | null>(null);
+  const lastLine = useRef<number | null>(null);
+  const voicePlayer = useRef<ReturnType<typeof createMascotVoicePlayer> | null>(null);
+  const voiceTimer = useRef<number | null>(null);
+  useEffect(() => {
+    if (!mascotVoice) voicePlayer.current?.stop();
+  }, [mascotVoice]);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 768px)");
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    if (!mascotVoice) voicePlayer.current?.stop();
+  }, [mascotVoice]);
+
+  useEffect(() => {
+    if (!speech) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        voicePlayer.current?.stop();
+        setSpeech(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [speech]);
+
+  useEffect(() => {
+    if (!mascotVoice) voicePlayer.current?.stop();
+  }, [mascotVoice]);
+
+  useEffect(() => {
+    // Some browsers populate the system voice list asynchronously.
+    window.speechSynthesis?.getVoices();
+    return () => {
+      if (voiceTimer.current) window.clearTimeout(voiceTimer.current);
+      voicePlayer.current?.stop();
+    };
+  }, []);
+  useEffect(() => {
+    if (!mascotVoice) voicePlayer.current?.stop();
+  }, [mascotVoice]);
+
+  useEffect(() => {
+    const robot = robotRef.current, scene = robot?.closest<HTMLElement>("[data-studio-theme]");
+    if (!robot || !scene || !running || mode === "off") return;
+    const head = robot.querySelector<HTMLElement>("[data-robot-head]")!, arm = robot.querySelector<HTMLElement>("[data-robot-arm]")!;
+    const lids = robot.querySelectorAll<HTMLElement>("[data-robot-eye]"), pupils = robot.querySelectorAll<HTMLElement>("[data-robot-pupil]");
+    let following = false, greeting = false, release = 0;
+    // Everything created here is reverted together when the studio pauses or unmounts.
+    const rig = gsap.context(() => {
+      gsap.set(head, { transformPerspective: 170 });
+      const random = gsap.utils.random;
+      const blink = () => gsap.to(lids, { scaleY: .1, duration: .07, ease: "power1.in", yoyo: true, repeat: 1 });
+      const nextBlink = () => gsap.delayedCall(random(2.2, 6), () => { blink(); if (Math.random() < .2) gsap.delayedCall(.3, blink); nextBlink(); });
+      // A glance: the eyes lead, the head follows, both come back after a pause.
+      const nextGlance = () => gsap.delayedCall(random(3.5, 9), () => {
+        if (!following && !greeting) {
+          const side = random(-1, 1), hold = random(.8, 2.2);
+          gsap.timeline()
+            .to(pupils, { xPercent: side * 16, duration: .22, ease: "power2.out" })
+            .to(head, { rotationY: side * 12, rotation: side * 2.5, duration: random(.55, .9), ease: "power2.inOut" }, .08)
+            .to(pupils, { xPercent: 0, duration: .3, ease: "power2.inOut" }, `+=${hold}`)
+            .to(head, { rotationY: 0, rotation: 0, duration: .8, ease: "power2.inOut" }, "<.05");
+          // Now and then it settles its weight, pivoting on its feet.
+          if (Math.random() < .35) gsap.to(robot, { rotation: side * .9, duration: 1.2, ease: "sine.inOut", yoyo: true, repeat: 1 });
+        }
+        nextGlance();
+      });
+      nextBlink(); nextGlance();
+      greet.current = () => {
+        if (greeting) return;
+        greeting = true;
+        gsap.timeline({ onComplete: () => { greeting = false; } })
+          // The arm swings from the shoulder joint; the nod is a short dip of the head.
+          .to(arm, { rotation: -13, duration: .26, ease: "power2.out" })
+          .to(arm, { rotation: 17, duration: .3, ease: "sine.inOut", yoyo: true, repeat: 4 })
+          .to(arm, { rotation: 0, duration: .5, ease: "power2.inOut" })
+          .to(head, { rotationX: -10, duration: .2, ease: "power2.out" }, .2)
+          .to(head, { rotationX: 3, duration: .22, ease: "sine.inOut" })
+          .to(head, { rotationX: 0, duration: .4, ease: "power2.out" });
+      };
+    }, robot);
+    const turn = { yaw: gsap.quickTo(head, "rotationY", { duration: .55, ease: "power3.out" }), pitch: gsap.quickTo(head, "rotationX", { duration: .55, ease: "power3.out" }), roll: gsap.quickTo(head, "rotation", { duration: .7, ease: "power3.out" }), eyeX: gsap.quickTo(pupils, "xPercent", { duration: .22, ease: "power2.out" }), eyeY: gsap.quickTo(pupils, "yPercent", { duration: .22, ease: "power2.out" }) };
+    const look = (x: number, y: number) => {
+      // The eyes travel farther and faster than the head, within the socket.
+      turn.eyeX(x * 18); turn.eyeY(y * 13);
+      if (!greeting) { turn.yaw(x * 12); turn.pitch(-y * 7); turn.roll(x * 3); }
+      robot.dataset.lookX = x.toFixed(3); robot.dataset.lookY = y.toFixed(3);
+    };
+    const rest = () => { if (following) { following = false; look(0, 0); robot.dataset.tracking = "false"; } };
+    const follow = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      if (!(event.target instanceof Node) || !scene.contains(event.target)) { rest(); return; }
+      const bounds = scene.getBoundingClientRect(), position = robot.getBoundingClientRect();
+      const cx = position.left + position.width * .53, cy = position.top + position.height * .19;
+      following = true; robot.dataset.tracking = "true";
+      look(Math.max(-1, Math.min(1, (event.clientX - cx) / (bounds.width * .4))), Math.max(-1, Math.min(1, (event.clientY - cy) / (bounds.height * .62))));
+      // A still pointer stops holding its attention after a few seconds.
+      window.clearTimeout(release); release = window.setTimeout(rest, 4000);
+    };
+    if (mode === "auto") { window.addEventListener("pointermove", follow, { passive: true }); window.addEventListener("blur", rest); }
+    return () => {
+      window.clearTimeout(release); window.removeEventListener("pointermove", follow); window.removeEventListener("blur", rest);
+      greet.current = null; gsap.killTweensOf([head, arm, robot, ...lids, ...pupils]); rig.revert();
+      gsap.set([head, arm, robot, ...lids, ...pupils], { clearProps: "transform" });
+      delete robot.dataset.tracking;
+    };
+  }, [running, mode]);
+  const hello = () => {
+    let line;
+    if (!queue.current) {
+      queue.current = [];
+      line = robotGreeting(new Date().getHours());
+    } else {
+      if (!queue.current.length) {
+        const shuffled = gsap.utils.shuffle(ROBOT_LINES.map((_, index) => index));
+        if (shuffled.at(-1) === lastLine.current) shuffled.unshift(shuffled.pop()!);
+        queue.current = shuffled;
+      }
+      const index = queue.current.pop()!;
+      lastLine.current = index;
+      line = ROBOT_LINES[index];
+    }
+    const text = line[locale === "en" ? 1 : 0];
+    greet.current?.();
+    setSpeech(text);
+    const hideAfter = (ms: number) => {
+      if (voiceTimer.current) window.clearTimeout(voiceTimer.current);
+      voiceTimer.current = window.setTimeout(() => setSpeech(null), ms);
+    };
+
+    // Respect default-muted setting: speak aloud only when mascot human voice is enabled.
+    if (!studioAudio.getMascotEnabled()) {
+      voicePlayer.current?.stop();
+      hideAfter(2900 + text.length * 51);
+      return;
+    }
+
+    if (!voicePlayer.current) voicePlayer.current = createMascotVoicePlayer();
+    hideAfter(22000);
+    voicePlayer.current.play(locale, text, {
+      volume: 0.9,
+      onStart: (durationMs) => hideAfter((durationMs ?? 2400 + text.length * 97) + 2600),
+      onEnd: () => hideAfter(1800),
+    });
+    const nextIdx = queue.current.at(-1);
+    const nextText = nextIdx !== undefined ? ROBOT_LINES[nextIdx]?.[locale === "en" ? 1 : 0] : null;
+    if (nextText) voicePlayer.current.preload(locale, nextText);
+  };
+  const closeSpeech = () => {
+    if (voiceTimer.current) window.clearTimeout(voiceTimer.current);
+    voicePlayer.current?.stop();
+    setSpeech(null);
+  };
+  return (
+    <>
+      <button ref={robotRef} type="button" className={styles.robot} onClick={hello} data-studio-robot data-speaking={speaking} aria-label={locale === "en" ? "Robot: wave and say hello" : "Robot: melambaikan tangan dan menyapa"}>
+        <span className={styles.robotBody} />
+        <span className={styles.robotHead} data-robot-head>
+          <i className={styles.robotSocket} data-eye="left"><i className={styles.robotEye} data-robot-eye><i className={styles.robotPupil} data-robot-pupil /></i></i>
+          <i className={styles.robotSocket} data-eye="right"><i className={styles.robotEye} data-robot-eye><i className={styles.robotPupil} data-robot-pupil /></i></i>
+        </span>
+        <span className={styles.robotArm} data-robot-arm />
+        {speech && !isMobile && <span className={styles.robotSpeech} role="status">{speech}</span>}
+      </button>
+      {speech && isMobile && typeof document !== "undefined" && createPortal(
+        <div
+          className={styles.robotSpeechBackdrop}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) closeSpeech();
+          }}
+        >
+          <div
+            className={styles.robotSpeechModal}
+            role="dialog"
+            aria-modal="true"
+            aria-label={locale === "en" ? "Robot greeting" : "Sapaan robot"}
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <div className={styles.robotSpeechHead}>
+              <strong>IFA Robot</strong>
+              <button
+                type="button"
+                className={styles.robotSpeechClose}
+                aria-label={locale === "en" ? "Close message" : "Tutup pesan"}
+                onClick={closeSpeech}
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
+            </div>
+            <p role="status">{speech}</p>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}

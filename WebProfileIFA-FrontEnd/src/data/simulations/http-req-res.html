@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTTP Lab — Anatomi Request, Response & Status Codes</title>
+<meta name="description" content="Simulasi offline empat tab: HTTP Request, HTTP Response, End-to-End, dan Gabungan Request–Response interaktif.">
+<style>
+:root{--bg:#f4f7fb;--card:#fff;--ink:#1b293c;--sub:#63738a;--line:#dce5f0;--blue:#2563eb;--blue-light:#eaf2ff;--green:#108357;--green-light:#e8f8ef;--orange:#c66b09;--orange-light:#fff3e1;--red:#c74343;--red-light:#fff0ef;--purple:#754fd3;--purple-light:#f2edff;--radius:17px;--shadow:0 9px 30px rgba(27,51,89,.06)}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);line-height:1.5}button,select{font:inherit}button{cursor:pointer}button:focus-visible,select:focus-visible{outline:3px solid #91b6fc;outline-offset:2px}.shell{max-width:1480px;margin:0 auto;padding:26px 30px 52px}.eyebrow{display:flex;align-items:center;gap:8px;color:#436381;font-size:12px;text-transform:uppercase;font-weight:800;letter-spacing:.12em}.dot{width:9px;height:9px;border-radius:50%;background:#20ae7a;box-shadow:0 0 0 4px #d8f6e9}.hero{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin:8px 0 20px}.hero h1{font-size:clamp(26px,3.2vw,44px);letter-spacing:-.035em;line-height:1.17;margin:4px 0 7px}.hero p{color:var(--sub);font-size:14px;max-width:860px;margin:0}.hero-pills{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.pill{border:1px solid #cbdcee;background:white;color:#425977;padding:7px 11px;border-radius:30px;font-size:12px;font-weight:700;white-space:nowrap}.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);padding-bottom:9px;margin:20px 0 18px;overflow-x:auto}.tab{border:0;background:transparent;border-radius:11px;padding:12px 18px;color:#5f7085;font-size:14px;font-weight:800;white-space:nowrap}.tab.active{background:#e5eeff;color:#174fae}.tab:hover:not(.active){background:#e9eef5}.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px, .82fr);gap:16px;align-items:start}.card{background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:var(--radius);min-width:0}.maincard{padding:19px}.sidebar{display:grid;gap:16px}.sidebar .card{padding:19px}.sectiontop{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:13px;flex-wrap:wrap}h2{font-size:19px;margin:0;letter-spacing:-.02em}h3{font-size:14px;margin:0 0 9px}p{margin:0}.small{font-size:12px;color:var(--sub)}.tag{padding:6px 9px;background:#f0f5fb;color:#53708a;border-radius:7px;font-size:11px;font-weight:800}.config{background:#f8fafe;border:1px solid var(--line);border-radius:13px;padding:13px;margin-bottom:16px}.config-head{display:flex;gap:12px;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap}.config-head h3{margin:0}.method-buttons,.quick-buttons,.category-buttons{display:flex;flex-wrap:wrap;gap:7px}.choice{background:#fff;border:1px solid #ccdaed;color:#52677c;padding:8px 13px;border-radius:9px;font-size:12px;font-weight:800}.choice:hover{border-color:#78a8f7}.choice.active{background:#205dc9;border-color:#205dc9;color:#fff}.category-buttons .choice{padding:6px 12px}.category-buttons .choice.active[data-cat="1"]{background:#277aa4;border-color:#277aa4}.category-buttons .choice.active[data-cat="2"]{background:var(--green);border-color:var(--green)}.category-buttons .choice.active[data-cat="3"]{background:var(--purple);border-color:var(--purple)}.category-buttons .choice.active[data-cat="4"]{background:var(--orange);border-color:var(--orange)}.category-buttons .choice.active[data-cat="5"]{background:var(--red);border-color:var(--red)}.selector-wrap{display:flex;align-items:center;gap:10px;margin:11px 0 8px;flex-wrap:wrap}.selector-wrap label{font-size:12px;font-weight:800;color:#566a83}.status-select{background:#fff;color:#243950;border:1px solid #c7d6e7;border-radius:9px;padding:9px 12px;min-width:210px;max-width:100%;font-size:13px;font-weight:700;flex:1}.quick-buttons{padding-top:6px}.quick{padding:5px 9px;border:1px solid #d3e0ed;background:#fff;border-radius:7px;color:#50657c;font-weight:800;font-size:11px}.quick.active{border-color:#3268ba;color:#1556ab;background:#e7f0ff}.overview{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;margin-bottom:13px}.overview .title{font-weight:800;font-size:17px}.overview .subtitle{font-size:12px;color:var(--sub);margin-top:3px}.status-badge{font-size:12px;padding:7px 11px;border-radius:9px;font-weight:800;white-space:nowrap}.cat1{color:#22658d;background:#e2f3fc}.cat2{color:#087c4b;background:#dcf7e9}.cat3{color:#6f42be;background:#eee6fc}.cat4{color:#ac620e;background:#fff0d5}.cat5{color:#b0303b;background:#ffe8e8}.network{border:1px solid #d9e4f1;border-radius:14px;padding:15px;background:linear-gradient(165deg,#fcfdff,#f1f6ff);position:relative;overflow:hidden}.nodes{display:grid;grid-template-columns:minmax(92px,1fr) minmax(125px,1.5fr) minmax(92px,1fr);gap:8px;align-items:center;min-height:129px}.node{border:1px solid #bad1f5;background:#fff;border-radius:12px;min-height:102px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:3px;padding:10px;position:relative}.node.server{border-color:#b0dcc5}.node .emoji{font-size:27px}.node strong{font-size:13px}.node .foot{font-size:10px;color:#65758b}.node.active{outline:3px solid #a5c6fa;box-shadow:0 0 0 7px #d8e8ff70}.node.server.active{outline-color:#86d5ae;box-shadow:0 0 0 7px #cdf2df90}.wirearea{height:110px;position:relative;align-self:center}.wire{position:absolute;left:0;right:0;height:2px;background:#c4d5e8}.wire.up{top:33px}.wire.down{bottom:33px}.wire.up:after{content:"";position:absolute;right:0;top:-5px;border:6px solid transparent;border-left:8px solid #718cba;border-right:0}.wire.down:after{content:"";position:absolute;left:0;top:-5px;border:6px solid transparent;border-right:8px solid #67ac91;border-left:0}.wirelabel{position:absolute;left:0;right:0;text-align:center;font-size:10px;font-weight:800}.wirelabel.up{top:7px;color:#3267b9}.wirelabel.down{bottom:8px;color:#21815d}.packet{position:absolute;top:24px;left:0;background:#2e69d4;color:#fff;padding:3px 7px;border-radius:6px;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 5px 10px #2862d331;max-width:140px;overflow:hidden;text-overflow:ellipsis;z-index:2;animation:moveout 2.1s linear infinite}.packet.response{top:auto;bottom:24px;left:auto;right:0;background:#159663;animation:moveback 2.1s linear infinite}.packet.off{display:none}.packet.paused{animation-play-state:paused}@keyframes moveout{0%{left:0;transform:translateX(0);opacity:0}10%{opacity:1}86%{opacity:1}100%{left:100%;transform:translateX(-100%);opacity:0}}@keyframes moveback{0%{right:0;transform:translateX(0);opacity:0}10%{opacity:1}86%{opacity:1}100%{right:100%;transform:translateX(100%);opacity:0}}.statebar{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-top:12px;flex-wrap:wrap}.stateline{font-size:12px;font-weight:800;color:#3f5571}.connection{font-size:11px;color:#5b7188;background:#eaf1fa;border-radius:8px;padding:6px 9px}.player{border:1px solid var(--line);border-radius:13px;padding:14px;margin:15px 0}.player-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.player-head strong{font-size:13px}.progresscount{color:#5a728e;font-size:12px;font-weight:700}.progressbar{height:6px;border-radius:6px;background:#e5edf7;overflow:hidden;margin:10px 0 13px}.progressfill{height:100%;width:0%;background:#3779dd;transition:width .3s}.controls{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.control{border:1px solid #cbd9ea;background:white;padding:8px 12px;border-radius:9px;font-size:12px;font-weight:800;color:#3e5677}.control.primary{background:#1e5dcc;color:white;border-color:#1e5dcc}.control:disabled{opacity:.42;cursor:not-allowed}.controls select{padding:7px;border:1px solid #cbd9ea;border-radius:8px;font-size:12px;color:#48617b;background:#fff;margin-left:auto}.steps{display:flex;flex-wrap:wrap;gap:5px;margin-top:12px}.stepbtn{border:1px solid #d5e0ee;background:#fafcff;border-radius:8px;padding:7px 9px;font-size:11px;color:#60738c;font-weight:700}.stepbtn.active{background:#e6f0ff;color:#1a5bb7;border-color:#80a9ea}.stepbtn.done{border-color:#bfd8f8;color:#406ba6}.explanation{padding:14px;background:#ecf4ff;border:1px solid #d5e4fc;border-radius:13px;margin-top:14px}.expl-h{font-weight:850;font-size:14px;color:#194f9a;margin:0 0 5px}.expl-p{font-size:13px;color:#3a5574;line-height:1.65}.expl-p b{color:#1f354e}.code-section{margin-top:17px}.code-header{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.codes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.codepanel{min-width:0;border:1px solid #29384b;border-radius:12px;overflow:hidden;background:#172233;transition:box-shadow .2s}.codepanel.active{box-shadow:0 0 0 3px #a4c4f7}.codepanel.response-panel.active{box-shadow:0 0 0 3px #a9e5c9}.code-title{background:#243249;color:#d4e3fa;padding:9px 11px;display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;font-weight:800}.code-title small{color:#a6bdd6;font-size:10px}.codescroll{padding:12px;overflow:auto;max-height:390px;min-height:245px}.group-title{font-size:9px;font-weight:850;letter-spacing:.1em;color:#7f9bb5;margin:5px 0 4px;text-transform:uppercase}.codeline{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;line-height:1.68;color:#d2e0f0;white-space:pre;min-height:20px;padding:2px 4px;border-radius:4px}.codeline.focus{background:#23486a;outline:1px solid #4287d5}.response-panel .codeline.focus{background:#174937;outline-color:#399b74}.codeline .verb{color:#91b5ff;font-weight:bold}.codeline .path{color:#8ee1d2}.codeline .version{color:#f5bc6c}.codeline .headerkey{color:#79b0ff}.codeline .statusok{color:#64e2a8;font-weight:bold}.codeline .statuserr{color:#ff9a8e;font-weight:bold}.codeline .statusother{color:#e3b8ff;font-weight:bold}.codeline .dim{color:#a7b8cc}.codeline .data{color:#ead8a5}.separator{border-top:1px dashed #627793;border-bottom:1px dashed #627793;color:#89b5cf;font-size:10px;padding:4px;margin:6px 0;border-radius:4px}.separator.focus{background:#23486a}.empty-body{font-style:italic;color:#8298ad}.copybtn{background:#354860;color:#e7f1ff;border:1px solid #54708e;font-size:10px;border-radius:6px;padding:4px 7px}.info-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;margin-top:15px}.info{border:1px solid var(--line);border-radius:10px;padding:11px;background:#fbfdff}.info .k{font-size:10px;color:#697b93;text-transform:uppercase;font-weight:850;letter-spacing:.06em}.info .v{font-size:12px;font-weight:800;margin-top:2px}.note{font-size:12px;line-height:1.65;color:#455c74}.note strong{color:#1d3451}.bullets{padding-left:17px;margin:8px 0 0;font-size:12px;color:#465a73;line-height:1.68}.bullets li+li{margin-top:5px}.glossary{display:grid;grid-template-columns:minmax(88px,.62fr) minmax(0,1.38fr);gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:10px}.glossary>*{border-bottom:1px solid var(--line);padding:8px;font-size:11px}.glossary>*:nth-last-child(-n+2){border-bottom:0}.glossary .term{font-weight:850;background:#f7fafe;color:#2c517d}.glossary .desc{color:#586a80}.hintbox{background:#fff8eb;border:1px solid #fae0b0;color:#825c23;border-radius:12px;padding:11px 13px;font-size:12px;line-height:1.55}.footer{margin-top:19px;color:#6c7b8c;font-size:11px;text-align:center}.hidden{display:none!important}.inline-label{color:#607087;font-size:11px;font-weight:800}.mini-note{display:block;margin-top:6px;font-size:11px;color:#687e92}.scenario-summary{background:#f4f9ff;border-radius:12px;padding:11px 13px;border:1px solid #d6e5fa;font-size:12px;color:#3c5575;margin-top:11px;line-height:1.6}.request-receipt{display:inline-block;padding:4px 7px;background:#e7f1ff;border-radius:6px;color:#1e55a7;font-weight:800}.response-receipt{display:inline-block;padding:4px 7px;background:#e7f9f0;border-radius:6px;color:#16744d;font-weight:800}kbd{border:1px solid #bacad8;border-radius:5px;background:#fff;padding:0 4px;font:inherit;font-size:11px}
+/* Tab 04: transaksi Request + Response, berpola fase yang dapat diperiksa satu per satu */
+.combined-track{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:2px 0 16px}
+.trackphase{border:1px solid #d7e3f1;background:#fbfdff;border-radius:11px;min-width:0;padding:10px 8px;text-align:center;color:#60748e;transition:background .2s,border-color .2s,box-shadow .2s}
+.trackphase .tracknum{font-size:10px;font-weight:800;color:#7c91a9}.trackphase strong{font-size:12px;display:block;line-height:1.4;margin-top:2px}
+.trackphase.current{border-color:#629eea;background:#eaf3ff;box-shadow:inset 0 0 0 1px #abc9ef;color:#124c9e}
+.trackphase.completed{border-color:#b7ddca;background:#ecf9f2;color:#146c48}
+.combined-outcome{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.combined-outcome select{min-width:230px;flex:1;max-width:430px}
+.combined-pair{display:flex;justify-content:space-between;gap:9px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:11px 12px;background:white;border:1px solid #dce7f3;border-radius:10px}
+.pair-bubble{border-radius:8px;padding:5px 8px;font-size:12px;font-weight:800;background:#e9f2ff;color:#1e5bc0}
+.pair-bubble.reply{background:#e7f8ee;color:#117848}
+.pair-arrow{color:#7f92aa;font-weight:900}
+@media(max-width:1080px){.layout{grid-template-columns:minmax(0,1fr)}.sidebar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.hero{align-items:start}.hero-pills{max-width:230px}}@media(max-width:680px){.combined-track{gap:4px}.trackphase{padding:8px 4px}.trackphase strong{font-size:10px}.combined-pair{gap:5px}.pair-bubble{font-size:10px}.combined-outcome select{min-width:100%}.shell{padding:16px 12px 30px}.hero{display:block}.hero-pills{justify-content:flex-start;margin-top:13px;max-width:none}.tabs{margin-top:14px}.tab{padding:10px 13px}.maincard,.sidebar .card{padding:13px}.sidebar{grid-template-columns:1fr}.codes{grid-template-columns:1fr}.codescroll{max-height:290px;min-height:200px}.nodes{grid-template-columns:minmax(73px,1fr) minmax(86px,1.15fr) minmax(73px,1fr);gap:4px}.network{padding:8px}.node{min-height:92px;padding:5px}.node strong{font-size:11px}.node .emoji{font-size:22px}.node .foot{font-size:9px}.wirelabel{font-size:8px}.packet{font-size:8px;padding:3px 4px;max-width:90px}.overview{grid-template-columns:1fr}.controls select{margin-left:0}.code-section{margin-top:12px}}
+@media(prefers-reduced-motion:reduce){.packet{animation:none;left:35%;right:auto;opacity:1}.progressfill{transition:none}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="eyebrow"><span class="dot"></span> LAB JARINGAN KOMPUTER · APPLICATION LAYER · PERTEMUAN 12</div>
+  <div class="hero ifa-lab-heading"><div><h1>HTTP Request, Response <span style="color:#2c68cb">& Status Codes</span></h1><p>Simulasi interaktif pesan HTTP/1.1 — amati struktur baris, header, pemisah CRLF, body, dan bagaimana browser–server saling berkomunikasi.</p></div><div class="hero-pills"><span class="pill">◉ Offline HTML</span><span class="pill">▷ Animasi per tahap</span><span class="pill">HTTP/1.1</span></div></div>
+  <div class="tabs" role="tablist" aria-label="Materi HTTP">
+    <button class="tab active" role="tab" aria-selected="true" data-tab="request">01 · Anatomi Request</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="response">02 · Anatomi Response</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="flow">03 · Simulasi End-to-End</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="combined">04 · Gabungan Request + Response</button>
+  </div>
+  <div class="layout">
+    <main class="card maincard">
+      <div class="config" id="methodConfig"><div class="config-head"><h3>Pilih metode HTTP Request</h3><span class="tag">CLIENT → SERVER</span></div><div class="method-buttons" id="methodButtons"></div><span class="mini-note" id="methodDesc"></span></div>
+      <div class="config hidden" id="statusConfig"><div class="config-head"><h3>Pilih skenario HTTP Status</h3><span class="tag">SERVER → CLIENT</span></div><div class="category-buttons" id="categories"></div><div class="selector-wrap"><label for="statusSelect">Status code</label><select class="status-select" id="statusSelect"></select></div><div class="quick-buttons" id="quickButtons"></div><div class="scenario-summary" id="scenarioSummary"></div></div>
+      <div class="config hidden" id="combinedConfig">
+        <div class="config-head"><h3>Pilih hasil respons dari server</h3><span class="tag">SATU TRANSAKSI HTTP</span></div>
+        <div class="combined-outcome"><label class="inline-label" for="combinedOutcome">Skenario respons</label><select class="status-select" id="combinedOutcome"></select></div>
+        <div class="combined-pair" aria-live="polite"><span class="pair-bubble" id="combinedReqBadge">GET /tugas</span><span class="pair-arrow">→ Server memproses →</span><span class="pair-bubble reply" id="combinedRespBadge">200 OK</span></div>
+        <span class="mini-note" id="combinedDesc">Pilih metode, lalu jalankan tiap tahap untuk melihat request dan response yang saling berpasangan.</span>
+      </div>
+      <div class="combined-track hidden" id="combinedTrack" aria-label="Empat fase transaksi HTTP">
+        <div class="trackphase" data-phase="0"><span class="tracknum">FASE 1</span><strong>Susun Request</strong></div>
+        <div class="trackphase" data-phase="1"><span class="tracknum">FASE 2</span><strong>Kirim ke Server</strong></div>
+        <div class="trackphase" data-phase="2"><span class="tracknum">FASE 3</span><strong>Proses &amp; Status</strong></div>
+        <div class="trackphase" data-phase="3"><span class="tracknum">FASE 4</span><strong>Kirim Response</strong></div>
+      </div>
+      <div class="overview"><div><div class="title" id="overviewTitle">GET — Mengambil halaman LMS</div><div class="subtitle" id="overviewSubtitle">Periksa setiap bagian request sebelum data dikirim.</div></div><span class="status-badge cat2" id="overviewBadge">GET /tugas</span></div>
+      <div class="network" aria-label="Animasi browser dan web server">
+        <div class="nodes">
+          <div class="node browser" id="browserNode"><span class="emoji">💻</span><strong>Browser (Client)</strong><span class="foot">Mahasiswa / LMS</span></div>
+          <div class="wirearea"><div class="wirelabel up" id="upLabel">HTTP REQUEST →</div><div class="wire up"></div><span class="packet off" id="packetUp">GET /tugas</span><div class="wire down"></div><span class="packet response off" id="packetDown">200 OK</span><div class="wirelabel down" id="downLabel">← HTTP RESPONSE</div></div>
+          <div class="node server" id="serverNode"><span class="emoji">🖥️</span><strong>Web Server</strong><span class="foot">lms.example.ac.id</span></div>
+        </div>
+        <div class="statebar"><span class="stateline" id="netState">Siap menyusun pesan</span><span class="connection" id="netTip">Jalur komunikasi: HTTPS/TCP (contoh)</span></div>
+      </div>
+      <div class="player"><div class="player-head"><strong>Animasi langkah demi langkah</strong><span class="progresscount" id="progressText">Tahap 1 dari 6</span></div><div class="progressbar"><div class="progressfill" id="progressFill"></div></div><div class="controls"><button class="control" id="prevBtn" title="Langkah sebelumnya">← Sebelumnya</button><button class="control primary" id="playBtn" title="Putar atau jeda">▶ Putar</button><button class="control" id="nextBtn" title="Langkah berikutnya">Berikutnya →</button><button class="control" id="resetBtn" title="Mulai ulang">↺ Ulang</button><label class="inline-label" for="speed">Kecepatan</label><select id="speed" aria-label="Kecepatan animasi"><option value="2600">Pelan</option><option value="1800" selected>Normal</option><option value="1050">Cepat</option></select></div><div class="steps" id="stepButtons" aria-label="Daftar tahap"></div></div>
+      <div class="explanation" aria-live="polite"><div class="expl-h" id="explainTitle">Tahap 1 — Browser bersiap</div><div class="expl-p" id="explainText">Browser menyusun pesan HTTP Request yang akan dikirimkan ke server.</div></div>
+      <div class="code-section"><div class="code-header"><h2>Struktur pesan HTTP/1.1</h2><span class="tag">SOROTAN = BAGIAN YANG DIBAHAS</span></div><div class="codes"><div class="codepanel" id="requestCodePanel"><div class="code-title"><span>↗ HTTP REQUEST</span><button class="copybtn" data-copy="request">Salin raw</button></div><div class="codescroll" id="requestCode"></div></div><div class="codepanel response-panel" id="responseCodePanel"><div class="code-title"><span>↙ HTTP RESPONSE</span><button class="copybtn" data-copy="response">Salin raw</button></div><div class="codescroll" id="responseCode"></div></div></div></div>
+      <div class="info-grid"><div class="info"><div class="k">Arah komunikasi</div><div class="v" id="infoDirection">Client → Server</div></div><div class="info"><div class="k">Body pesan</div><div class="v" id="infoBody">GET biasanya kosong</div></div><div class="info"><div class="k">Status akhir</div><div class="v" id="infoStatus">200 OK</div></div><div class="info"><div class="k">Makna utama</div><div class="v" id="infoMeaning">Mengambil resource</div></div></div>
+    </main>
+    <aside class="sidebar">
+      <section class="card"><h2 id="sideTitle">Panduan HTTP Request</h2><p class="note" id="sideIntro" style="margin-top:8px">Klik tombol Berikutnya untuk menyorot bagian request satu demi satu.</p><ul class="bullets" id="sideBullets"></ul></section>
+      <section class="card"><h2 id="whyTitle">Memahami komponen</h2><div class="glossary" id="glossary"></div></section>
+      <section class="card"><h2>Catatan dosen</h2><div class="hintbox" id="teacherNote" style="margin-top:10px">Setiap request HTTP/1.1 memiliki request line, header, baris kosong, dan body jika diperlukan.</div><div class="note" style="margin-top:12px"><strong>Untuk latihan:</strong> jalankan animasi per tahap, lalu minta mahasiswa menjelaskan mengapa server mengirim status tersebut serta apakah ada body pada respons.</div></section>
+    </aside>
+  </div>
+  <div class="footer">Simulasi edukasi offline (bukan akses server sungguhan) · Skenario respons bersifat ilustratif · Format pesan yang ditampilkan adalah HTTP/1.1</div>
+</div>
+<script>
+'use strict';
+const E = id=>document.getElementById(id);
+const safe=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const byteLen=s=>new TextEncoder().encode(s).length;
+const J=obj=>JSON.stringify(obj);
+const sampleHtml='<html><body><h1>Halo ITERA!</h1><p>Materi jaringan komputer</p></body></html>';
+const methods={
+ GET:{title:'GET — Mengambil halaman LMS',desc:'GET mengambil representasi resource. Data pencarian bisa muncul pada URL; jangan menaruh kredensial di query string.',path:'/tugas',headers:{Accept:'text/html','Accept-Language':'id,en-US;q=0.7','User-Agent':'Browser-Lab/1.0',Connection:'keep-alive'},body:'',result:200,meaning:'Mengambil resource'},
+ POST:{title:'POST — Mengirim jawaban tugas',desc:'POST mengirim data ke server agar diproses. Contoh payload menggunakan JSON.',path:'/tugas/123/jawaban',headers:{'Content-Type':'application/json',Accept:'application/json','User-Agent':'Browser-Lab/1.0'},body:J({jawaban:'Application Layer'}),result:201,meaning:'Mengirim data baru'},
+ HEAD:{title:'HEAD — Memeriksa metadata file',desc:'HEAD meminta header representasi tanpa body respons. Berguna untuk memeriksa informasi resource.',path:'/materi.pdf',headers:{Accept:'application/pdf'},body:'',result:200,meaning:'Hanya header response'},
+ PUT:{title:'PUT — Mengganti resource',desc:'PUT membuat atau mengganti representasi resource pada URL tujuan sesuai kebijakan API.',path:'/api/profil/42',headers:{'Content-Type':'application/json',Accept:'application/json'},body:J({nama:'Budi',kelas:'Jarkom-A'}),result:200,meaning:'Mengganti data'},
+ PATCH:{title:'PATCH — Memperbarui sebagian data',desc:'PATCH mengirim instruksi perubahan sebagian resource; formatnya ditentukan oleh jenis media dan API.',path:'/api/profil/42',headers:{'Content-Type':'application/merge-patch+json',Accept:'application/json'},body:J({kelas:'Jarkom-B'}),result:200,meaning:'Mengubah sebagian data'},
+ DELETE:{title:'DELETE — Meminta penghapusan',desc:'DELETE meminta server menghapus hubungan resource yang ditargetkan sesuai aturan aplikasi.',path:'/api/draf/17',headers:{Accept:'application/json'},body:'',result:204,meaning:'Menghapus resource'}
+};
+// Tab gabungan: skenario berpasangan, tidak mencampurkan path/perintah dari kasus lain.
+const combinedAvailable={
+ GET:[304,400,401,403,404,429,500,503],
+ POST:[400,401,403,409,415,422,429,500,503],
+ HEAD:[400,401,403,404,500,503],
+ PUT:[201,400,401,403,404,409,415,422,500,503],
+ PATCH:[400,401,403,404,409,415,422,500,503],
+ DELETE:[401,403,404,409,500,503]
+};
+const combinedDescriptions={
+ 200:'Server berhasil memproses permintaan. HEAD hanya menerima metadata, tanpa body respons.',
+ 201:'Resource berhasil dibuat. Header Location dapat menunjukkan alamat data baru.',
+ 204:'Operasi berhasil, tanpa message body.',
+ 304:'Server menyatakan versi cache masih valid. Perhatikan If-None-Match dan ETag; tidak ada body respons.',
+ 400:'Server menolak request yang dianggap tidak valid.',
+ 401:'Client belum mengirimkan kredensial yang diterima server. Contoh memakai WWW-Authenticate.',
+ 403:'Server memahami request, tetapi hak akses tidak mencukupi.',
+ 404:'Resource yang diminta tidak ditemukan.',
+ 409:'Server menemukan konflik terhadap keadaan resource saat ini.',
+ 415:'Format payload tidak didukung oleh endpoint.',
+ 422:'Isi request dipahami, tetapi tidak memenuhi aturan validasi.',
+ 429:'Permintaan terlalu sering; perhatikan Retry-After.',
+ 500:'Server mengalami kesalahan internal saat memproses request.',
+ 503:'Layanan sementara tidak tersedia. Client dapat mencoba lagi sesuai kebijakan.'
+};
+let combinedOutcome='auto';
+const combinedCode=()=>combinedOutcome==='auto'?methods[method].result:Number(combinedOutcome);
+function combinedRequest(){
+ const base=methods[method],h={...base.headers};
+ if(combinedCode()===304)h['If-None-Match']='"tugas-v3"';
+ if(combinedCode()===415)h['Content-Type']='text/plain';
+ return {method,path:base.path,headers:h,body:base.body};
+}
+function combinedResponse(){
+ const code=combinedCode();let reason={200:'OK',201:'Created',204:'No Content',304:'Not Modified'}[code]||statuses.find(x=>x.code===code)?.reason||'Unknown';
+ let h={},body='';const path=methods[method].path;
+ if(code===200){
+   if(method==='GET'){h['Content-Type']='text/html; charset=utf-8';body=sampleHtml;}
+   else if(method==='HEAD'){h['Content-Type']='application/pdf';h['Content-Length']='524288';}
+   else {h['Content-Type']='application/json';body=J({hasil:'berhasil',method,resource:path});}
+ }else if(code===201){h['Content-Type']='application/json';h.Location=method==='PUT'?path:'/tugas/124';body=J({hasil:'dibuat',id:124});}
+ else if(code===204){/* 204 tidak boleh memiliki body. */}
+ else if(code===304){h.ETag='"tugas-v3"';h['Cache-Control']='private, max-age=60';}
+ else {
+   h['Content-Type']='application/json';
+   if(code===401)h['WWW-Authenticate']='Bearer realm="lms"';
+   if(code===429)h['Retry-After']='60';
+   if(code===503)h['Retry-After']='120';
+   if(code===405)h.Allow='GET, HEAD';
+   body=J({error:combinedDescriptions[code]||'Request gagal',method,path});
+   if(method==='HEAD'){
+     h['Content-Length']=String(byteLen(body));body='';
+   }
+ }
+ return {code,reason,resHeaders:h,resBody:body};
+}
+function updateCombinedUi(){
+ const selected=combinedCode(),all=['auto',...combinedAvailable[method]];
+ E('combinedOutcome').innerHTML=all.map(x=>{const c=x==='auto'?methods[method].result:Number(x);const r={200:'OK',201:'Created',204:'No Content'}[c]||statuses.find(s=>s.code===c)?.reason||'Response';return `<option value="${x}" ${String(combinedOutcome)===String(x)?'selected':''}>${x==='auto'?'Berhasil (default) — ':''}${c} ${safe(r)}</option>`;}).join('');
+ E('combinedReqBadge').textContent=`${method} ${methods[method].path}`;
+ E('combinedRespBadge').textContent=`${selected} ${combinedResponse().reason}`;
+ E('combinedDesc').textContent=combinedDescriptions[selected]||'Perhatikan kesesuaian request dan response.';
+}
+function updateCombinedPhase(){
+ const p=stage<=4?0:stage<=5?1:stage<=10?2:3;
+ document.querySelectorAll('#combinedTrack [data-phase]').forEach(e=>{const v=Number(e.dataset.phase);e.classList.toggle('current',v===p);e.classList.toggle('completed',v<p);});
+}
+// Skenario status merupakan contoh pedagogis, bukan respons dari server sungguhan.
+const S=(code,reason,cat,title,description,method,path,resHeaders={},resBody='',reqExtra={},reqBody='',keyPoint='',nextAction='',interimFinal=null)=>({code,reason,cat,title,description,method,path,resHeaders,resBody,reqExtra,reqBody,keyPoint,nextAction,interimFinal});
+const statuses=[
+ S(100,'Continue',1,'Server mengizinkan pengiriman body','Server menerima header dengan Expect: 100-continue, memberi sinyal sementara agar client dapat mengirim body.', 'POST','/api/unggah',{},'',{'Expect':'100-continue','Content-Type':'application/json'},J({nama:'materi.pdf'}),'Respons 100 bersifat sementara; setelah body dikirim, tetap ada respons final.','Client melanjutkan pengiriman body jika diizinkan.',201),
+ S(101,'Switching Protocols',1,'Peningkatan protokol ke WebSocket','Server menyetujui permintaan HTTP/1.1 untuk beralih protokol.', 'GET','/chat',{'Connection':'Upgrade','Upgrade':'websocket','Sec-WebSocket-Accept':'s3pPLMBiTxaQ9kYGzzhZRbK+xOo='},'',{'Connection':'Upgrade','Upgrade':'websocket','Sec-WebSocket-Version':'13','Sec-WebSocket-Key':'dGhlIHNhbXBsZSBub25jZQ=='},'','Setelah 101, komunikasi berlanjut menggunakan protokol yang disepakati; bukan body HTTP biasa.','Koneksi beralih ke WebSocket.'),
+ S(103,'Early Hints',1,'Petunjuk awal saat konten disiapkan','Server memberi petunjuk awal agar client bisa menyiapkan pengambilan resource tertentu.', 'GET','/beranda',{'Link':'</style.css>; rel=preload; as=style'},'',{},'','103 adalah respons sementara; respons final menyusul.','Browser boleh mulai mempersiapkan resource.',200),
+ S(200,'OK',2,'Halaman berhasil dimuat','Server berhasil menangani GET dan memberikan dokumen HTML.', 'GET','/beranda',{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, max-age=60'},sampleHtml,{},'','200 OK tidak selalu berisi HTML; body bergantung resource dan metode.','Browser menampilkan halaman yang diterima.'),
+ S(201,'Created',2,'Data tugas baru berhasil dibuat','Server berhasil membuat resource baru sebagai hasil pengiriman POST.', 'POST','/api/tugas',{'Content-Type':'application/json','Location':'/api/tugas/124'},J({id:124,status:'created'}),{'Content-Type':'application/json'},J({judul:'Latihan HTTP'}),'Header Location dapat menunjuk resource baru yang dibuat.','Browser dapat mengakses /api/tugas/124.'),
+ S(202,'Accepted',2,'Permintaan diterima untuk diproses','Server menerima pekerjaan, tetapi belum menyelesaikannya.', 'POST','/api/ekspor',{'Content-Type':'application/json'},J({jobId:'job-72',status:'pending'}),{'Content-Type':'application/json'},J({format:'pdf'}),'202 bukan bukti bahwa pekerjaan latar belakang sudah berhasil.','Client memeriksa status pekerjaan.'),
+ S(204,'No Content',2,'Berhasil tanpa body','Penghapusan berhasil, sehingga server tidak perlu mengirim isi respons.', 'DELETE','/api/draf/17',{},'',{},'','204 tidak boleh mengandung response body.','UI menghapus item dari daftar.'),
+ S(206,'Partial Content',2,'Hanya sebagian file dikirim','Server memenuhi permintaan rentang byte, misalnya untuk melanjutkan unduhan.', 'GET','/arsip.bin',{'Content-Type':'application/octet-stream','Content-Range':'bytes 0-4/12','Accept-Ranges':'bytes'},'ABCDE',{'Range':'bytes=0-4'},'','206 menunjukkan body berisi sebagian data, bukan keseluruhan objek.','Client menggabungkan bagian sesuai rentang.'),
+ S(301,'Moved Permanently',3,'Alamat dipindah permanen','Resource memiliki URL baru yang dianggap permanen.', 'GET','/materi-lama',{'Location':'https://lms.example.ac.id/materi-baru'},'',{},'','Redirect 301 lazim disertai Location; body tidak wajib.','Browser menggunakan lokasi baru.'),
+ S(302,'Found',3,'Redirect sementara','Server mengarahkan client ke lokasi lain untuk sementara.', 'GET','/login-lama',{'Location':'/login'},'',{},'','302 tidak menyatakan pemindahan permanen.','Browser mengikuti Location jika kebijakan mengizinkan.'),
+ S(304,'Not Modified',3,'Cache masih valid','Conditional GET menyatakan representasi tidak berubah dibanding versi cache.', 'GET','/logo.png',{'ETag':'"logo-v3"','Cache-Control':'public, max-age=3600'},'',{'If-None-Match':'"logo-v3"'},'','304 tidak menyertakan body. Browser/proxy menggunakan data cache yang sudah ada.','Gunakan salinan cache yang masih valid.'),
+ S(307,'Temporary Redirect',3,'Redirect sementara, metode tetap','Server meminta client mengulang request di alamat sementara dengan metode HTTP yang sama.', 'POST','/kirim',{'Location':'/kirim-v2'},'',{'Content-Type':'application/json'},J({pesan:'Halo'}),'307 mempertahankan metode request dan body saat redirect.','Ulang POST ke lokasi baru bila aman.'),
+ S(308,'Permanent Redirect',3,'Redirect permanen, metode tetap','Server menunjuk URL permanen, sambil mempertahankan metode ketika redirect.', 'POST','/api/lama',{'Location':'/api/baru'},'',{'Content-Type':'application/json'},J({judul:'Materi'}),'308 menjaga metode request saat redirect.','Gunakan URL permanen yang baru.'),
+ S(400,'Bad Request',4,'Request tidak valid','Server tidak dapat memproses request karena sintaks JSON salah pada contoh ini.', 'POST','/api/tugas',{'Content-Type':'application/problem+json'},J({error:'JSON tidak valid'}),{'Content-Type':'application/json'},'{"judul":}', '400 sering dipakai untuk masalah sintaks request; tidak semata-mata parser HTTP.','Perbaiki request atau JSON.'),
+ S(401,'Unauthorized',4,'Autentikasi diperlukan','Server membutuhkan kredensial yang valid sebelum mengizinkan akses.', 'GET','/nilai',{'WWW-Authenticate':'Bearer realm="lms"','Content-Type':'application/json'},J({error:'Token autentikasi diperlukan'}),{},'','401 berarti autentikasi gagal atau belum tersedia; bukan sekadar hak akses kurang.','Login atau sertakan token yang valid.'),
+ S(403,'Forbidden',4,'Akses ditolak','Server memahami request namun menolak akses walaupun pengguna telah dikenali.', 'GET','/admin',{'Content-Type':'application/json'},J({error:'Tidak memiliki izin sebagai admin'}),{'Authorization':'Bearer token-mahasiswa'},'','403 biasanya berkaitan dengan otorisasi, bukan format request.','Jangan ulangi tanpa perubahan hak akses.'),
+ S(404,'Not Found',4,'Halaman tidak ditemukan','Server tidak menemukan representasi/resource yang diminta pada alamat tersebut.', 'GET','/materi/pertemuan-99',{'Content-Type':'text/html; charset=utf-8'},'<html><body><h1>404: Halaman tidak ditemukan</h1></body></html>',{},'','404 tidak otomatis berarti server mati; bisa jadi path salah.','Periksa URL atau navigasi kembali.'),
+ S(405,'Method Not Allowed',4,'Metode tidak diizinkan','Resource ada, tetapi metode HTTP yang dipakai tidak didukung pada resource ini.', 'POST','/materi/intro',{'Allow':'GET, HEAD','Content-Type':'application/json'},J({error:'Metode POST tidak tersedia'}),{'Content-Type':'application/json'},J({teks:'x'}),'405 harus menyertakan header Allow yang mencantumkan metode yang didukung.','Gunakan metode yang tercantum pada Allow.'),
+ S(409,'Conflict',4,'Konflik dengan state resource','Pembuatan data ditolak karena bertentangan dengan keadaan resource saat ini.', 'POST','/api/kelas',{'Content-Type':'application/json'},J({error:'Kode kelas sudah digunakan'}),{'Content-Type':'application/json'},J({kode:'JARKOM-A'}),'409 dapat terjadi pada duplikasi data atau konflik versi.','Gunakan identitas berbeda atau selesaikan konflik.'),
+ S(413,'Content Too Large',4,'Ukuran request terlalu besar','Server menolak body yang melebihi batas yang ditentukan.', 'POST','/api/unggah',{'Content-Type':'application/json'},J({error:'Ukuran unggahan melebihi batas'}),{'Content-Type':'application/json'},J({nama:'berkas-besar.pdf',ukuranMB:50}),'Contoh ini menganggap server memiliki batas unggah lebih kecil dari payload yang diwakili.','Kompres file atau periksa batas unggahan.'),
+ S(415,'Unsupported Media Type',4,'Tipe konten tidak didukung','Server membutuhkan JSON, tetapi client mengirim text/plain.', 'POST','/api/jawaban',{'Content-Type':'application/json'},J({error:'Gunakan application/json'}),{'Content-Type':'text/plain'},'jawaban=benar','Content-Type request menentukan format body yang dikirim.','Kirim ulang menggunakan media type yang benar.'),
+ S(422,'Unprocessable Content',4,'Isi valid, tetapi aturan data gagal','JSON dapat dibaca, tetapi nilai tidak memenuhi validasi aplikasi.', 'POST','/api/nilai',{'Content-Type':'application/json'},J({error:'Nilai harus 0 sampai 100'}),{'Content-Type':'application/json'},J({nilai:150}),'422 berbeda dengan JSON rusak; sintaks bisa benar namun semantik tidak valid.','Perbaiki nilai sesuai aturan aplikasi.'),
+ S(429,'Too Many Requests',4,'Terlalu banyak request','Client melewati batas jumlah permintaan dalam jangka waktu tertentu.', 'GET','/api/pencarian',{'Retry-After':'60','Content-Type':'application/json'},J({error:'Batas request tercapai'}),{},'','Retry-After: 60 berarti saran menunggu 60 detik sebelum mencoba lagi.','Kurangi frekuensi request dan ikuti Retry-After.'),
+ S(500,'Internal Server Error',5,'Terjadi kesalahan internal server','Server gagal menyelesaikan request akibat kondisi tak terduga di backend.', 'GET','/nilai',{'Content-Type':'application/json'},J({error:'Terjadi kesalahan pada server'}),{},'','500 tidak menjelaskan penyebab pasti; log server diperlukan untuk diagnosis.','Laporkan error atau coba lagi nanti.'),
+ S(502,'Bad Gateway',5,'Gateway menerima respons upstream tidak valid','Proxy/gateway tidak memperoleh respons yang valid dari server di belakangnya.', 'GET','/api/dashboard',{'Content-Type':'text/plain'},'502 Bad Gateway',{},'','502 berbeda dari 504; pada 502 respons upstream tidak valid.','Periksa server upstream dan reverse proxy.'),
+ S(503,'Service Unavailable',5,'Layanan sementara tidak tersedia','Server sedang sibuk, pemeliharaan, atau tidak dapat menangani request sementara.', 'GET','/ujian',{'Retry-After':'120','Content-Type':'application/json'},J({error:'Layanan dalam pemeliharaan'}),{},'','503 dapat menyertakan Retry-After untuk membantu client menentukan waktu mencoba kembali.','Tunggu, lalu coba lagi sesuai petunjuk.'),
+ S(504,'Gateway Timeout',5,'Gateway menunggu upstream terlalu lama','Proxy/gateway tidak memperoleh respons upstream dalam batas waktu.', 'GET','/laporan',{'Content-Type':'text/plain'},'504 Gateway Timeout',{},'','504 menunjukkan timeout pada hubungan gateway–upstream.','Periksa koneksi dan waktu respons upstream.')
+];
+const categoryLabels={1:'1xx · Informasional',2:'2xx · Berhasil',3:'3xx · Pengalihan / Cache',4:'4xx · Masalah Request',5:'5xx · Masalah Server'};
+const quickCodes=[200,301,304,400,404,500];
+const initialSelected=200;
+let tab='request', method='GET', status=initialSelected, cat='all', stage=0, timer=null, timeDelay=1800;
+const getStatus=()=>statuses.find(s=>s.code===status);
+const reqFromMethod=()=>{let m=methods[method];return {method,path:m.path,headers:m.headers,body:m.body};};
+const reqFromStatus=s=>({method:s.method,path:s.path,headers:s.reqExtra,body:s.reqBody});
+const reqNow=()=>tab==='combined'?combinedRequest():tab==='request'?reqFromMethod():reqFromStatus(getStatus());
+const finalInterimResponse=code=>code===100?{
+ code:201,reason:'Created',resHeaders:{'Content-Type':'application/json','Location':'/api/berkas/51'},resBody:J({id:51,nama:'materi.pdf',status:'tersimpan'})
+}:{code:200,reason:'OK',resHeaders:{'Content-Type':'text/html; charset=utf-8'},resBody:sampleHtml};
+const respNow=()=>{if(tab==='combined')return combinedResponse();if(tab==='flow'&&((status===100&&stage>=6)||(status===103&&stage>=5))){return finalInterimResponse(status);}if(tab==='request'){
+ const m=methods[method]; if(method==='HEAD')return {code:200,reason:'OK',headers:{'Content-Type':'application/pdf','Content-Length':'524288'},body:''};
+ if(method==='PUT'||method==='PATCH')return {code:200,reason:'OK',headers:{'Content-Type':'application/json'},body:J({status:'updated'})};
+ return statuses.find(s=>s.code===m.result);
+}return getStatus();};
+function prepareReq(r){const headers={Host:'lms.example.ac.id',...r.headers};if(!headers['User-Agent'])headers['User-Agent']='Browser-Lab/1.0';if(!headers.Accept)headers.Accept='*/*'; if(r.body && headers['Content-Length']===undefined)headers['Content-Length']=String(byteLen(r.body));return {line:`${r.method} ${r.path} HTTP/1.1`,headers,body:r.body||''};}
+function prepareResp(r){const headers={Date:'Thu, 19 Nov 2026 05:00:00 GMT',...r.resHeaders,...(r.headers||{})};const body=r.resBody!==undefined?r.resBody:(r.body||'');const code=r.code;if(body&&!([100,101,103,204,304].includes(code))&&!Object.prototype.hasOwnProperty.call(headers,'Content-Length'))headers['Content-Length']=String(byteLen(body));return {line:`HTTP/1.1 ${r.code} ${r.reason}`,headers,body:([100,101,103,204,304].includes(code)?'':body),code,reason:r.reason};}
+const requestSteps=[
+ ['Siap memulai request','Browser akan menyiapkan pesan HTTP/1.1 untuk meminta layanan kepada web server.','intro','idle'],
+ ['Request Line — tindakan dan tujuan','Baris pertama berisi METHOD, PATH, dan HTTP VERSION. Ini menentukan tindakan yang diinginkan client serta resource yang dituju.','rline','compose'],
+ ['Header Lines — informasi request','Header Host menunjukkan host tujuan. User-Agent, Accept, Content-Type, dan Content-Length membantu server memahami permintaan sesuai kebutuhannya.','rheaders','compose'],
+ ['CRLF — akhir bagian header','HTTP/1.1 menggunakan CRLF (\\r\\n) untuk mengakhiri tiap baris. Satu baris kosong (CRLF tambahan) memisahkan header dengan body.','rblank','compose'],
+ ['Message Body — data dikirim bila ada','POST, PUT, dan PATCH sering membawa JSON atau data lain pada body. GET dan HEAD biasanya tidak menggunakan request body.','rbody','compose'],
+ ['Request dikirim ke web server','Browser mengirim pesan melalui koneksi HTTP/1.1. Server membaca request line, headers, baris kosong, dan body untuk memproses permintaan.','rall','send']
+];
+const responseSteps=[
+ ['Server menyiapkan response','Setelah menerima dan memproses request, server mengembalikan HTTP Response. Pilih status untuk mengamati perbedaannya.','intro','idle'],
+ ['Status Line — hasil pemrosesan','Baris pertama memuat versi HTTP, angka status (misalnya 200 atau 404), dan reason phrase. Kategori 1xx–5xx menunjukkan jenis hasil pemrosesan.','sline','server'],
+ ['Header Lines — metadata response','Header menyertakan informasi tambahan. Contoh: Content-Type menjelaskan format body, Location untuk redirect, dan Retry-After untuk batas percobaan.','sheaders','server'],
+ ['CRLF — pemisah header dan body','Baris kosong memisahkan response headers dan body pada format HTTP/1.1. Respons tanpa body tetap memiliki akhir bagian header.','sblank','server'],
+ ['Message Body — ada atau tidak?','Body dapat berupa HTML, JSON, teks atau file. Status 1xx, 204, dan 304 tidak memiliki message body. Respons HEAD juga tidak memiliki response body.','sbody','server'],
+ ['Browser menafsirkan response','Browser membaca status, metadata, dan body (jika ada) lalu mengambil tindakan yang sesuai, misalnya menampilkan halaman, redirect, atau error.','sall','receive']
+];
+const flowSteps=[
+ ['Mulai: pengguna melakukan aksi','Pengguna membuka resource atau mengirim data. Browser menyusun HTTP request dan menyiapkan koneksi.','intro','idle'],
+ ['Browser menyusun HTTP Request','Metode, path, header, CRLF, dan body (jika ada) dibentuk menjadi satu pesan HTTP/1.1 yang valid.','rall','compose'],
+ ['Request bergerak ke server','Browser mengirim request ke web server. Pada tampilan nyata, pesan HTTP berjalan melalui koneksi jaringan, biasanya HTTPS/TCP.','rall','send'],
+ ['Server menerima dan membaca pesan','Server memeriksa request line dan header, kemudian memproses body bila tersedia.','rheaders','server'],
+ ['Server menentukan hasil pemrosesan','Server memutuskan status yang sesuai. Misalnya, 200 berhasil, 304 cache valid, 404 resource tidak ditemukan, atau 500 error internal.','sline','server'],
+ ['Server menyusun status line dan headers','Status line dan header disiapkan sesuai kondisi. Header Location, ETag, atau Retry-After dapat muncul pada skenario tertentu.','sheaders','server'],
+ ['Server mengirim HTTP Response','Respons dikirim ke browser. Jika status tidak mengizinkan body (seperti 304), server hanya mengirim bagian yang sesuai.','sall','receive'],
+ ['Browser membaca body atau penanda tanpa body','Browser membaca body yang tersedia atau memahami bahwa respons tidak mengandung body.','sbody','receive'],
+ ['Selesai: tindak lanjut sesuai status','Aplikasi browser menentukan tindakan berdasarkan status dan isi pesan, seperti menampilkan HTML, mengikuti redirect, atau memberi notifikasi error.','sall','done']
+];
+const continueSteps=[
+ ['Mulai: aplikasi ingin mengunggah berkas','Browser menyiapkan request POST dan menggunakan Expect: 100-continue untuk meminta izin sebelum mengirim body.','intro','idle'],
+ ['Susun request line dan header Expect','Request header membawa Expect: 100-continue; body sudah disiapkan tetapi belum dikirim.','rheaders','compose'],
+ ['Kirim header terlebih dahulu','Client mengirim header HTTP kepada server dan menunggu respons sementara.','rheaders','send'],
+ ['Server mengirim 100 Continue','HTTP/1.1 100 Continue adalah respons sementara TANPA body. Artinya server mempersilakan client mengirim request body.','sline','receive'],
+ ['Client baru mengirim request body','Setelah menerima 100 Continue, client mengirim isi JSON/file yang sebelumnya belum dikirim.','rbody','send'],
+ ['Server memproses unggahan','Server menyimpan data dari request body dan menyiapkan hasil akhir. Respons 100 sendiri bukan akhir transaksi.','intro','server'],
+ ['Server membalas final 201 Created','Server akhirnya mengirim respons final 201 Created dengan Location dan metadata resource yang dibuat.','sall','receive'],
+ ['Browser membaca hasil akhir','Respons final 201 menegaskan resource telah dibuat; aplikasi dapat membuka lokasi berkas yang diberikan.','sbody','done']
+];
+const earlyHintSteps=[
+ ['Browser meminta halaman','Browser menyiapkan GET /beranda seperti biasa.','rall','compose'],
+ ['Kirim request ke server','Request GET dikirim dan server mulai menyusun halaman.','rall','send'],
+ ['Server mengirim 103 Early Hints','Sebelum respons final, server mengirim 103 dengan header Link, tanpa response body.','sall','receive'],
+ ['Browser dapat menyiapkan resource','Browser boleh memulai preload CSS berdasarkan header Link saat server menyiapkan dokumen final.','sheaders','compose'],
+ ['Server menyelesaikan halaman','Server menyiapkan dokumen HTML final dan response 200 OK.','intro','server'],
+ ['Server mengirim final 200 OK','HTTP/1.1 200 OK dikirim sebagai respons final, berikut header dan body HTML.','sall','receive'],
+ ['Browser menampilkan halaman','Browser menggunakan HTML dari respons final; 103 sebelumnya hanya petunjuk awal.','sbody','done']
+];
+const combinedSteps=[
+ ['Pengguna melakukan aksi','Mahasiswa menekan tombol di LMS. Browser menentukan metode HTTP untuk operasi yang diminta.','intro','idle'],
+ ['1 · Request Line','Perhatikan METHOD, PATH, dan HTTP/1.1 pada baris pertama. Contohnya GET /tugas HTTP/1.1.','rline','compose'],
+ ['2 · Request Headers','Browser menyertakan Host, Accept, Content-Type atau informasi lain sesuai kebutuhan.','rheaders','compose'],
+ ['3 · Baris kosong CRLF','Setelah header HTTP/1.1 terdapat satu baris kosong (\r\n) sebagai batas sebelum message body.','rblank','compose'],
+ ['4 · Request Body','Jika metode menggunakan payload, data dikirim dalam body (misalnya JSON). Pada GET, HEAD, dan DELETE contoh ini tidak memakai body.','rbody','compose'],
+ ['5 · Kirim HTTP Request','Browser mengirim request lengkap melalui koneksi ke web server. Ikuti animasi paket biru dari kiri ke kanan.','rall','send'],
+ ['6 · Server membaca request','Server menerima request, membaca path, metode, header, serta body jika ada.','rheaders','server'],
+ ['7 · Server menentukan Status Line','Server memilih status HTTP sesuai hasil pemrosesan, misalnya 200, 201, 204, 304, 404, atau 500.','sline','server'],
+ ['8 · Server menyusun Response Headers','Content-Type, Location, ETag, atau Retry-After muncul sesuai status. Tidak semua header selalu ada.','sheaders','server'],
+ ['9 · Baris kosong respons','Seperti request, header response HTTP/1.1 dipisahkan dari body dengan baris kosong CRLF.','sblank','server'],
+ ['10 · Response Body','Response dapat membawa HTML atau JSON. HEAD dan status 204/304 tidak memiliki response body.','sbody','server'],
+ ['11 · Kirim HTTP Response','Server mengirim status, header, dan body yang berlaku kepada browser. Ikuti paket hijau dari kanan ke kiri.','sall','receive'],
+ ['12 · Client menafsirkan hasil','Browser memakai response: menampilkan halaman, menyimpan data, memakai cache, atau menampilkan pesan error. Transaksi selesai.','sall','done']
+];
+const stages=()=>tab==='combined'?combinedSteps:tab==='request'?requestSteps:tab==='response'?responseSteps:tab==='flow'&&status===100?continueSteps:tab==='flow'&&status===103?earlyHintSteps:flowSteps;
+function methodUi(){E('methodButtons').innerHTML=Object.keys(methods).map(k=>`<button class="choice ${k===method?'active':''}" data-method="${k}">${k}</button>`).join('');E('methodDesc').textContent=methods[method].desc;}
+function statusUi(){E('categories').innerHTML=['all',1,2,3,4,5].map(k=>`<button class="choice ${String(k)===String(cat)?'active':''}" data-cat="${k}">${k==='all'?'Semua':categoryLabels[k]}</button>`).join('');const shown=statuses.filter(s=>cat==='all'||String(s.cat)===String(cat));if(!shown.some(s=>s.code===status)){status=shown[0].code;} E('statusSelect').innerHTML=shown.map(s=>`<option value="${s.code}" ${s.code===status?'selected':''}>${s.code} ${s.reason}</option>`).join('');E('quickButtons').innerHTML=quickCodes.map(c=>`<button class="quick ${c===status?'active':''}" data-status="${c}">${c}</button>`).join('');const s=getStatus();E('scenarioSummary').innerHTML=`<strong>${safe(s.title)}.</strong> ${safe(s.description)}<br><span style="color:#516f91">Contoh: ${safe(s.method)} ${safe(s.path)} → ${s.code} ${safe(s.reason)}</span>`;}
+function rawReq(r){return r.line+'\r\n'+Object.entries(r.headers).map(([k,v])=>`${k}: ${v}\r\n`).join('')+'\r\n'+r.body;}
+function rawResp(r){return r.line+'\r\n'+Object.entries(r.headers).map(([k,v])=>`${k}: ${v}\r\n`).join('')+'\r\n'+r.body;}
+function codeLine(text,section,active,kind){let html=safe(text);if(kind==='rline'){const t=text.split(' ');html=`<span class="verb">${safe(t[0])}</span> <span class="path">${safe(t[1])}</span> <span class="version">${safe(t[2])}</span>`;}else if(kind==='sline'){const p=text.indexOf(' '),p2=text.indexOf(' ',p+1);const c=Number(text.slice(p+1,p2));html=`<span class="version">${safe(text.slice(0,p))}</span> <span class="${c>=400?'statuserr':c>=300?'statusother':'statusok'}">${safe(text.slice(p+1))}</span>`;}else if(kind==='header'){let i=text.indexOf(':');html=`<span class="headerkey">${safe(text.slice(0,i+1))}</span> <span class="dim">${safe(text.slice(i+1).trimStart())}</span>`;}else if(kind==='body'){html=`<span class="data">${safe(text)}</span>`;}return `<div class="codeline ${active?'focus':''}" data-section="${section}">${html}</div>`;}
+function formatCode(r,isReq,focus){const prefix=isReq?'r':'s',lineType=isReq?'rline':'sline';let h=`<div class="group-title">${isReq?'1 · Request Line':'1 · Status Line'}</div>`;h+=codeLine(r.line,prefix+'line',focus===prefix+'line'||focus===prefix+'all',lineType);h+=`<div class="group-title">2 · Header Lines</div>`;Object.entries(r.headers).forEach(([k,v])=>h+=codeLine(`${k}: ${v}`,prefix+'headers',focus===prefix+'headers'||focus===prefix+'all','header'));h+=`<div class="group-title">3 · Pemisah Baris Kosong</div><div class="separator ${focus===prefix+'blank'||focus===prefix+'all'?'focus':''}">↵ CRLF · baris kosong pemisah header/body</div>`;h+=`<div class="group-title">4 · Message Body</div>`;
+if(r.body){String(r.body).split('\n').forEach(line=>{h+=codeLine(line,prefix+'body',focus===prefix+'body'||focus===prefix+'all','body');});}else{h+=`<div class="codeline empty-body ${focus===prefix+'body'||focus===prefix+'all'?'focus':''}">[Tidak ada body pada contoh ini]</div>`;}return h;}
+function updateTabs(){
+ document.querySelectorAll('[data-tab]').forEach(b=>{const yes=b.dataset.tab===tab;b.classList.toggle('active',yes);b.setAttribute('aria-selected',yes?'true':'false')});
+ E('methodConfig').classList.toggle('hidden',tab!=='request'&&tab!=='combined');
+ E('statusConfig').classList.toggle('hidden',tab==='request'||tab==='combined');
+ E('combinedConfig').classList.toggle('hidden',tab!=='combined');
+ E('combinedTrack').classList.toggle('hidden',tab!=='combined');
+}
+function glossaryRows(rows){E('glossary').innerHTML=rows.map(([a,b])=>`<div class="term">${safe(a)}</div><div class="desc">${safe(b)}</div>`).join('');}
+function updateSidebar(){if(tab==='combined'){
+ const c=combinedCode(),r=combinedResponse();
+ E('sideTitle').textContent='Transaksi lengkap: Request → Response';
+ E('sideIntro').textContent=`Contoh LMS: ${method} ${methods[method].path} → HTTP/1.1 ${r.code} ${r.reason}. Klik Berikutnya untuk melihat dua pesan HTTP secara berurutan.`;
+ E('sideBullets').innerHTML=[
+  'Client menyusun <b>Request Line → Headers → CRLF → Body</b>.',
+  'Client mengirim request ke server melalui koneksi jaringan.',
+  'Server memproses request, memilih status, dan membuat <b>Status Line → Headers → CRLF → Body</b>.',
+  'Browser menerima respons dan menentukan tindakan berikutnya.'
+ ].map(x=>`<li>${x}</li>`).join('');
+ glossaryRows([
+  ['Request','Client → Server: metode, path, header, body jika ada.'],
+  ['Response','Server → Client: status, header, body jika ada.'],
+  ['CRLF','Satu baris kosong memisahkan headers dan message body pada HTTP/1.1.'],
+  ['Content-Type','Menandakan jenis representasi atau payload.'],
+  ['Status','Kode hasil pemrosesan server seperti 200, 404, atau 500.']
+ ]);
+ E('teacherNote').innerHTML=`<strong>Kasus ${c} ${safe(r.reason)}:</strong> ${safe(combinedDescriptions[c]||'Periksa status HTTP.') }<br><br><strong>Ingat:</strong> metode tidak menentukan status secara otomatis. Server dapat mengembalikan berhasil ataupun error sesuai kondisi.`;
+ }else if(tab==='request'){
+ E('sideTitle').textContent='Panduan HTTP Request';E('sideIntro').textContent='Request adalah pesan dari client kepada server. Klik setiap tahap untuk melihat bagian pesan yang sedang digunakan.';
+ E('sideBullets').innerHTML=['Request Line: metode, path, versi HTTP.','Headers: Host, Accept, Content-Type dan informasi tambahan.','CRLF: pemisah headers dan body.','Body: data opsional pada request.'].map(x=>`<li>${x}</li>`).join('');
+ glossaryRows([['Request Line','METHOD /path HTTP/1.1'],['Host','Nama host tujuan (wajib pada HTTP/1.1).'],['Content-Type','Jenis media yang dikirim di body.'],['Content-Length','Ukuran body dalam byte, jika dipakai.'],['CRLF','\\r\\n; baris kosong mengakhiri headers.']]);
+ E('teacherNote').innerHTML='<strong>Catatan:</strong> GET biasanya tidak memiliki body. POST tidak otomatis aman; keamanan memerlukan HTTPS dan kontrol server. HTTP/2 dan HTTP/3 memakai framing biner.';
+ } else {
+ const s=getStatus();E('sideTitle').textContent=tab==='flow'?'Analisis hasil end-to-end':'Panduan HTTP Response'; E('sideIntro').textContent=s.description;
+ E('sideBullets').innerHTML=[`<strong>${s.code} ${safe(s.reason)}</strong>: ${safe(s.title)}.`,safe(s.keyPoint||'Perhatikan header dan body.'),`<strong>Tindakan client:</strong> ${safe(s.nextAction||'Sesuaikan dengan status response.')}`,...(s.interimFinal?[`Respons ${s.code} bersifat sementara; contoh respons final yang menyusul: ${s.interimFinal}.`]:[])].map(x=>`<li>${x}</li>`).join('');
+ glossaryRows([['Status Line','HTTP/1.1 + kode + reason phrase'],['1xx','Informasional; respons sementara (kecuali upgrade 101 yang beralih protokol).'],['2xx','Request berhasil diterima/ditangani.'],['3xx','Pengalihan, validasi cache, atau tindakan lanjutan.'],['4xx','Permasalahan request/otorisasi/rate limit.'],['5xx','Kegagalan layanan/gateway/server.'],['Response Body','Tidak ada pada 1xx, 204, 304 dan HEAD.']]);
+ E('teacherNote').innerHTML=s.code===304?'<strong>304 Not Modified:</strong> body respons tidak ada. Browser/proxy menggunakan representasi yang sudah tersimpan di cache, jika tersedia dan valid.':s.cat===1?'<strong>Respons sementara:</strong> 100 dan 103 diikuti respons final; 101 mengalihkan protokol sesuai handshake.':s.code===204?'<strong>204 No Content:</strong> operasi bisa berhasil tanpa ada body; jangan tambahkan Content-Length pada contoh ini.':`<strong>Perhatikan:</strong> status ${s.code} ${safe(s.reason)}. Header dan body harus sesuai makna status, bukan selalu sama untuk semua error.`;
+ }}
+function updateSteps(){const st=stages();stage=Math.max(0,Math.min(stage,st.length-1));E('progressText').textContent=`Tahap ${stage+1} dari ${st.length}`;E('progressFill').style.width=`${((stage+1)/st.length)*100}%`;E('stepButtons').innerHTML=st.map((s,i)=>`<button class="stepbtn ${i===stage?'active':i<stage?'done':''}" data-step="${i}" title="${safe(s[0])}">${i+1}. ${safe(s[0].split('—')[0].slice(0,25))}</button>`).join('');E('prevBtn').disabled=stage===0;E('nextBtn').disabled=stage===st.length-1;E('explainTitle').textContent=`Tahap ${stage+1} — ${st[stage][0]}`;let txt=st[stage][1];if(tab==='combined'){
+ const r=combinedResponse(),code=r.code;
+ if(['sbody','sall'].includes(st[stage][2]))txt+=` Pada skenario ${code} ${r.reason}: ${combinedDescriptions[code]||'Server menyesuaikan respons dengan request.'}`;
+ if(stage===st.length-1)txt+=` Hasil akhirnya: ${code} ${r.reason}. ${combinedDescriptions[code]||''}`;
+}else if(tab==='response'||tab==='flow'){
+ const s=getStatus();if(['sbody','sall'].includes(st[stage][2]))txt+=` Pada skenario ${s.code} ${s.reason}: ${s.keyPoint||s.description}`;if(stage===st.length-1)txt+=` Tindakan yang disarankan: ${s.nextAction}`;
+}if((tab==='request'||tab==='combined')&&st[stage][2]==='rbody'&&!reqNow().body)txt+=' Pada metode '+method+' contoh ini tidak memiliki request body.';
+ if(tab==='combined'&&st[stage][2]==='sbody'&&!combinedResponse().resBody)txt+=' Respons ini tidak menyertakan message body.';
+E('explainText').textContent=txt;}
+function updateNetwork(){const [, ,focus,action]=stages()[stage];const r=reqNow(),s=respNow();E('browserNode').classList.toggle('active',['compose','send','receive','done'].includes(action));E('serverNode').classList.toggle('active',['server','receive','done'].includes(action));E('packetUp').classList.toggle('off',action!=='send');E('packetDown').classList.toggle('off',action!=='receive');E('packetUp').classList.toggle('paused',false);E('packetDown').classList.toggle('paused',false);E('packetUp').textContent=`${r.method} ${r.path}`;E('packetDown').textContent=`${s.code} ${s.reason}`;E('upLabel').textContent=`${r.method} REQUEST →`;E('downLabel').textContent=`← ${s.code} RESPONSE`;E('netState').textContent={idle:'Browser dan server siap',compose:'Browser menyusun request',send:'Mengirim HTTP request →',server:'Server memproses request',receive:'← Server mengirim response',done:'Browser memproses hasil'}[action];E('netTip').textContent=action==='receive'?'Aliran data dari server ke client':action==='send'?'Aliran data dari client ke server':'Simulasi HTTP/1.1: konsep request ↔ response';}
+function updateCode(){const focus=stages()[stage][2];let req=prepareReq(reqNow()),resp=prepareResp(respNow());E('requestCode').innerHTML=formatCode(req,true,focus);E('responseCode').innerHTML=formatCode(resp,false,focus);const reqFocus=focus.startsWith('r'),respFocus=focus.startsWith('s');E('requestCodePanel').classList.toggle('active',reqFocus);E('responseCodePanel').classList.toggle('active',respFocus);}
+function updateOverview(){if(tab==='combined'){
+ const r=combinedResponse(),m=methods[method];
+ E('overviewTitle').textContent=`${method} ${m.path} → ${r.code} ${r.reason}`;
+ E('overviewSubtitle').textContent='Transaksi yang sama dilihat dari kedua sisi: client mengirim request, server mengembalikan response.';
+ E('overviewBadge').className=`status-badge cat${Math.floor(r.code/100)}`;
+ E('overviewBadge').textContent=`HTTP/1.1 ${r.code} ${r.reason}`;
+ E('infoDirection').textContent='Client → Server → Client';
+ E('infoBody').textContent=`Request: ${byteLen(m.body||'')} byte · Response: ${byteLen(r.resBody||'')} byte`;
+ E('infoStatus').textContent=`${r.code} ${r.reason}`;
+ E('infoMeaning').textContent=combinedDescriptions[r.code]||m.meaning;
+ }else if(tab==='request'){const m=methods[method],r=respNow();E('overviewTitle').textContent=m.title;E('overviewSubtitle').textContent='Perhatikan empat komponen penyusun pesan HTTP Request.';E('overviewBadge').className='status-badge cat2';E('overviewBadge').textContent=`${method} ${m.path}`;E('infoDirection').textContent='Client → Server';E('infoBody').textContent=m.body?`${byteLen(m.body)} byte (request)`:'Tidak ada request body';E('infoStatus').textContent=`${r.code} ${r.reason}`;E('infoMeaning').textContent=m.meaning;}
+else{const s=getStatus();E('overviewTitle').textContent=`${s.code} ${s.reason} — ${s.title}`;E('overviewSubtitle').textContent=s.description;E('overviewBadge').className=`status-badge cat${s.cat}`;E('overviewBadge').textContent=categoryLabels[s.cat];E('infoDirection').textContent=tab==='flow'?'Client ↔ Server':'Server → Client';const shownBody=respNow().resBody||'';E('infoBody').textContent=shownBody?`${byteLen(shownBody)} byte (response)`:'Tanpa response body';E('infoStatus').textContent=(tab==='flow'&&respNow().code!==s.code)?`${s.code} → ${respNow().code} ${respNow().reason}`:`${s.code} ${s.reason}`;E('infoMeaning').textContent=s.title;}}
+function render(){updateTabs();methodUi();statusUi();if(tab==='combined'){updateCombinedUi();updateCombinedPhase();}updateOverview();updateSteps();updateNetwork();updateCode();updateSidebar();}
+function stop(){if(timer!==null){clearInterval(timer);timer=null;}E('playBtn').textContent='▶ Putar';}
+function next(){if(stage<stages().length-1){stage++;render();}else stop();}
+function play(){if(timer!==null){stop();return;}if(stage>=stages().length-1)stage=0;E('playBtn').textContent='Ⅱ Jeda';render();E('playBtn').textContent='Ⅱ Jeda';timer=setInterval(()=>{next();if(stage>=stages().length-1)stop();},timeDelay);}
+function switchTab(nextTab){stop();tab=nextTab;stage=0;cat='all';render();}
+function chooseStatus(code){stop();status=Number(code);cat='all';stage=0;render();}
+function chooseMethod(m){stop();method=m;combinedOutcome='auto';stage=0;render();}
+function copyText(text,btn){const finish=()=>{btn.textContent='✓ Disalin';setTimeout(()=>btn.textContent='Salin raw',1300);};if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(text).then(finish).catch(()=>fallback());}else fallback();function fallback(){const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.left='-9999px';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');finish();}catch(_){btn.textContent='Gagal';}ta.remove();}}
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)switchTab(b.dataset.tab);});
+E('methodButtons').addEventListener('click',e=>{const b=e.target.closest('[data-method]');if(b)chooseMethod(b.dataset.method);});
+E('categories').addEventListener('click',e=>{const b=e.target.closest('[data-cat]');if(b){stop();cat=b.dataset.cat;stage=0;render();}});
+E('quickButtons').addEventListener('click',e=>{const b=e.target.closest('[data-status]');if(b)chooseStatus(b.dataset.status);});
+E('statusSelect').addEventListener('change',e=>chooseStatus(e.target.value));
+E('combinedOutcome').addEventListener('change',e=>{stop();combinedOutcome=e.target.value;stage=0;render();});
+E('stepButtons').addEventListener('click',e=>{const b=e.target.closest('[data-step]');if(b){stop();stage=Number(b.dataset.step);render();}});
+E('prevBtn').addEventListener('click',()=>{stop();stage=Math.max(0,stage-1);render();});E('nextBtn').addEventListener('click',()=>{stop();next();});E('playBtn').addEventListener('click',play);E('resetBtn').addEventListener('click',()=>{stop();stage=0;render();});E('speed').addEventListener('change',e=>{timeDelay=Number(e.target.value);if(timer!==null){stop();play();}});
+document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',()=>{const txt=b.dataset.copy==='request'?rawReq(prepareReq(reqNow())):rawResp(prepareResp(respNow()));copyText(txt,b);}));
+document.addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea,button'))return;if(e.key==='ArrowRight'){stop();next();}else if(e.key==='ArrowLeft'){stop();stage=Math.max(0,stage-1);render();}});
+render();
+</script>
+</body>
+</html>

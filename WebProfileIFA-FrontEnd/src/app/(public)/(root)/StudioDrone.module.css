@@ -1,0 +1,316 @@
+.layer {
+  position: absolute;
+  z-index: 10;
+  inset: 0;
+  container-type: size;
+  pointer-events: none;
+}
+
+/* Volumetric tactical flashlight beam projected from the drone's camera gimbal across the room. */
+.searchlight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: clamp(130px, 24cqw, 360px);
+  height: clamp(160px, 46cqh, 420px);
+  transform-origin: 50% 0%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+  will-change: transform, opacity;
+}
+
+.layer[data-lights="true"] .searchlight {
+  opacity: 0.78;
+}
+
+.layer[data-lights="true"][data-phase="dusk"] .searchlight,
+.layer[data-lights="true"][data-phase="dawn"] .searchlight {
+  opacity: 0.9;
+}
+
+.layer[data-lights="true"][data-phase="night"] .searchlight {
+  opacity: 1;
+}
+
+.beamScatter,
+.beamCore,
+.beamOrigin,
+.beamPool {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+}
+
+.beamOrigin {
+  top: -7px;
+  left: 50%;
+  width: 26px;
+  height: 26px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgb(255 255 255 / 96%) 0%,
+    rgb(198 247 255 / 72%) 28%,
+    rgb(112 224 255 / 24%) 62%,
+    transparent 78%
+  );
+}
+
+.beamScatter {
+  inset: 0;
+  clip-path: polygon(47% 0%, 53% 0%, 100% 100%, 0% 100%);
+  background: linear-gradient(
+    180deg,
+    rgb(225 251 255 / 44%) 0%,
+    rgb(152 234 255 / 24%) 32%,
+    rgb(104 216 255 / 11%) 68%,
+    rgb(82 200 255 / 0%) 100%
+  );
+  filter: blur(4px);
+}
+
+.beamCore {
+  top: 0;
+  bottom: 8%;
+  left: 16%;
+  right: 16%;
+  clip-path: polygon(46% 0%, 54% 0%, 88% 100%, 12% 100%);
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 72%) 0%,
+    rgb(212 249 255 / 38%) 24%,
+    rgb(142 232 255 / 15%) 62%,
+    rgb(110 220 255 / 0%) 100%
+  );
+  filter: blur(2px);
+}
+
+.beamPool {
+  bottom: -10%;
+  left: 10%;
+  right: 10%;
+  height: 26%;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgb(208 248 255 / 26%) 0%,
+    rgb(120 224 255 / 11%) 48%,
+    transparent 76%
+  );
+  filter: blur(6px);
+}
+
+.aircraft {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: clamp(90px, 16cqw, 205px);
+  aspect-ratio: 1.72;
+  transform-origin: center;
+}
+
+.layer[data-variant="classic"] .aircraft {
+  transform: translate(31.8cqw, 18cqh) translate(-50%, -50%);
+}
+
+.layer[data-variant="panorama"] .aircraft {
+  transform: translate(63.8cqw, 25cqh) translate(-50%, -50%);
+}
+
+.model,
+.sprite {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(1px 3px 3px #04101b58); /* taste-skill-ignore: a shadow cast by a flying prop. */
+}
+
+.model {
+  visibility: hidden;
+}
+
+.aircraft[data-model-ready="true"] .model {
+  visibility: visible;
+}
+
+.aircraft[data-model-ready="true"] .sprite {
+  display: none;
+}
+
+.sprite {
+  background: url("/images/home/studio-drone.webp") center / contain no-repeat;
+  transform: rotate(var(--fallback-roll, 0rad));
+}
+
+.layer[data-phase="night"] .sprite {
+  filter: brightness(.8) saturate(1.12) drop-shadow(1px 3px 3px #04101b66); /* taste-skill-ignore: a shadow cast by a flying prop. */
+}
+
+.fallbackLens,
+.fallbackLights {
+  position: absolute;
+  display: block;
+}
+
+.fallbackLens {
+  left: 42.65%;
+  top: 69.05%;
+  width: 6.5%;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid #286273; /* taste-skill-ignore: camera lens rim. */
+  border-radius: 50%;
+  background: #080f1d;
+}
+
+.fallbackLens::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+  background: radial-gradient(circle at 37% 35%, #78bfe0, #143150 37%, #080f1d 75%); /* taste-skill-ignore: lens reflection. */
+  transform: translate(var(--lens-x, 0%), var(--lens-y, 0%));
+}
+
+.layer[data-lights="true"] .fallbackLens {
+  border-color: #69e9f5;
+}
+
+.layer[data-lights="true"] .fallbackLights {
+  inset: 0;
+  background:
+    radial-gradient(ellipse 4% 6% at 20% 55%, #67f5ffbb, transparent), /* taste-skill-ignore: light from a motor LED. */
+    radial-gradient(ellipse 4% 6% at 75% 60%, #67f5ffbb, transparent); /* taste-skill-ignore: light from a motor LED. */
+}
+
+.body {
+  position: absolute;
+  inset: 22% 26% 18%;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.body[aria-expanded="true"] {
+  cursor: pointer;
+}
+
+.body:focus-visible,
+.controls button:focus-visible {
+  outline: 2px solid #a3f2ff;
+  outline-offset: 2px;
+}
+
+.controls {
+  position: absolute;
+  top: clamp(5px, 1.2cqw, 16px);
+  right: clamp(5px, 1.2cqw, 16px);
+  max-width: min(220px, 54%);
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: #142330;
+  color: #eff8fc;
+  pointer-events: auto;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+}
+
+.controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 3px;
+  background: #203441;
+  color: inherit;
+  white-space: nowrap;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.controls button[aria-pressed="true"] {
+  background: #ace8f2;
+  color: #173645;
+}
+
+.controls button:hover {
+  filter: brightness(1.18);
+}
+
+.controls .close {
+  margin-inline-start: auto;
+  background: transparent;
+}
+
+.controls p {
+  margin: 5px 2px 1px;
+  color: #dbe8ee;
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+@media (min-width: 769px) {
+  .layer[data-variant="classic"] .controls {
+    right: auto;
+    left: clamp(5px, 1.2cqw, 16px);
+    max-width: min(210px, 29%);
+  }
+}
+
+.controlsMobile {
+  position: fixed;
+  z-index: 62;
+  top: 50%;
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(360px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 12px 14px;
+  border: 1px solid rgb(156 218 242 / 34%);
+  border-radius: 14px;
+  background: rgb(16 32 45 / 95%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 20px 50px rgb(2 8 18 / 78%), 0 0 22px rgb(92 198 242 / 22%);
+}
+
+.controlsMobile .actions {
+  gap: 5px;
+}
+
+.controlsMobile button {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.controlsMobile p {
+  margin: 7px 2px 1px;
+  font-size: 12px;
+  line-height: 1.4;
+}

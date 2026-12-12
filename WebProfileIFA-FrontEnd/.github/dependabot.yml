@@ -1,0 +1,22 @@
+version: 2
+
+# Weekly update PRs for GitHub Actions (pinned to commit SHAs) and the Docker
+# base image. Major Node bumps are ignored: that upgrade is done by hand.
+#
+# npm is deliberately not listed: Dependabot's regenerated package-lock.json
+# fails `npm ci` here (missing p-retry entries), so every npm PR was red.
+# Known npm vulnerabilities are caught by the weekly `npm audit` job in
+# security.yml; update packages by hand with `npm update`.
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']

@@ -1,0 +1,18 @@
+.cat {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.hit {
+  position: absolute;
+  z-index: 6;
+  width: max(46px, 9%);
+  height: max(36px, var(--cat-height, 9%));
+  padding: 0;
+  border: 0;
+  border-radius: 28%;
+  background: transparent;
+  transform: translate(-50%, -100%);
+  cursor: pointer;
+}

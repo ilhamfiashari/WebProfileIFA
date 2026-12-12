@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulasi FTP Dual-Channel | Active vs Passive | Siklus 4 Fase — Revisi</title>
+<style>
+:root{--ink:#152640;--muted:#5a708e;--line:#d9e4f2;--blue:#2466e0;--green:#15975a;--red:#da454f;--gold:#d18a16;--navy:#101f36;--bg:#f3f6fb;--violet:#8458d8}*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:var(--ink);line-height:1.48}button,select{font:inherit}button{cursor:pointer}button:focus-visible,select:focus-visible,.timeline-item:focus-visible{outline:3px solid #8bb7ff;outline-offset:2px}.wrap{max-width:1420px;margin:auto;padding:20px 22px 44px}.hero{border-radius:20px;background:linear-gradient(116deg,#12223d,#204777);color:#fff;padding:23px 28px;box-shadow:0 12px 32px #1b3b651e}.eyebrow{color:#acd0ff;font-size:11px;text-transform:uppercase;letter-spacing:.16em;font-weight:800}.hero h1{font-size:clamp(26px,3.4vw,41px);line-height:1.12;margin:7px 0 8px;letter-spacing:-1.25px}.hero p{margin:0;color:#e1ecff;max-width:1060px;font-size:14px}.tagrow{display:flex;gap:7px;flex-wrap:wrap;margin-top:14px}.tag{font-size:11px;border:1px solid #779ed06b;border-radius:30px;padding:5px 11px;color:#e3eeff;background:#ffffff0d}.tabs{display:flex;gap:8px;overflow-x:auto;padding:15px 0;scrollbar-width:thin}.tab{flex:1;min-width:max-content;border:1px solid var(--line);background:#fff;border-radius:12px;padding:11px 14px;color:#475f7c;font-size:13px;font-weight:800}.tab[aria-selected=true]{border-color:#89b4eb;color:#1755b8;background:#eaf2ff;box-shadow:inset 0 -3px #2871e5}.tab:hover{background:#f2f7ff}.intro{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;margin-bottom:13px}.intro h2{font-size:21px;margin:0 0 4px;letter-spacing:-.45px}.intro p{margin:0;color:var(--muted);font-size:13px;max-width:970px}.badge{font-size:11px;font-weight:800;white-space:nowrap;background:#edf4ff;border:1px solid #cdddff;color:#235bb2;border-radius:100px;padding:8px 11px}.settings{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid var(--line);padding:11px 14px;background:#fff;border-radius:13px;margin-bottom:13px}.options{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.label{font-weight:800;color:#405c7c;font-size:12px}.selection{background:#f8fbff;border:1px solid #cddded;border-radius:9px;padding:8px 12px;max-width:100%;font-size:12px;font-weight:750;color:#173659}.short{font-size:11.5px;color:#71829b}.layout{display:grid;grid-template-columns:minmax(0,1.68fr) minmax(310px,1fr);gap:13px;align-items:stretch}.card{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 9px 30px #243e6210;min-width:0}.diagram-title{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 16px 3px}.diagram-title strong{font-size:14px}.diagram-title small{font-size:11px;color:#7589a4}.legend{display:flex;gap:11px;flex-wrap:wrap;padding:3px 16px 5px}.legend span{display:flex;align-items:center;gap:6px;font-size:11px;color:#60718c;font-weight:650}.swatch{width:19px;height:4px;border-radius:7px;display:inline-block}.diagram-viewport{width:100%;padding:0 9px 3px;overflow:hidden}.diagram-svg{width:100%;display:block;height:auto;aspect-ratio:1000/440;max-height:460px}.diagram-svg text{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif}.route{stroke:#d4e0ed;stroke-width:3;stroke-linecap:round;fill:none;stroke-dasharray:5 8}.live-route{stroke-width:5;stroke-linecap:round;fill:none;stroke-dasharray:10 8;animation:dash 1s linear infinite}.data-route{stroke-width:7}.paused .live-route{animation-play-state:paused}@keyframes dash{to{stroke-dashoffset:-36}}.status-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:3px 15px 13px}.status-item{background:#f4f7fc;border:1px solid #e3ebf5;border-radius:10px;padding:10px;min-width:0}.status-item .key{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#69809b}.status-item .value{font-size:12.5px;font-weight:850;color:#243f60;margin-top:3px;overflow-wrap:anywhere}.controls{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap;border-top:1px solid #e5edf5;padding:13px 15px}.btnrow{display:flex;gap:7px;flex-wrap:wrap}.btn{border-radius:9px;border:1px solid #cbdaed;color:#355678;background:#fff;font-size:12px;font-weight:800;padding:9px 13px}.btn:hover{background:#f0f6ff}.btn[disabled]{opacity:.38;cursor:not-allowed}.btn.main{background:#2565d6;color:#fff;border-color:#2565d6}.btn.main:hover{background:#1d55b7}.stepcount{font-size:11px;color:#71829b;font-weight:800}.detail{padding:17px;display:flex;flex-direction:column;gap:12px}.topline{display:flex;justify-content:space-between;align-items:center;gap:8px}.step-pill{border-radius:30px;background:#eaf2ff;color:#245ab1;font-weight:850;font-size:11px;padding:6px 10px}.phase-pill{font-size:11px;color:#6b7b93;font-weight:850;text-transform:uppercase}.detail h3{font-size:20px;line-height:1.27;margin:0;letter-spacing:-.45px}.detail p{font-size:13px;color:#4c627f;line-height:1.68;margin:0}.info-label{font-size:10px;color:#69829a;font-weight:850;letter-spacing:.075em;text-transform:uppercase}.terminal{border:1px solid #30465e;border-radius:11px;background:#12243b;color:#d7ebff;padding:13px 14px;min-height:128px}.terminal .terminal-head{font-size:10px;color:#92b4d8;font-weight:800;display:flex;justify-content:space-between;gap:8px;margin-bottom:9px}.terminal pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.65;margin:0;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}.note{background:#f3f7fc;border-left:4px solid #2b68c8;padding:11px 13px;border-radius:8px;font-size:12.5px;color:#405b79;margin-top:auto}.note strong{color:#1d467f}.meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.meta{border:1px solid #e4ecf6;background:#fafcff;border-radius:9px;padding:10px}.meta span{display:block;font-size:10px;color:#71839a;font-weight:850}.meta b{font-size:12px;color:#294766}.lower{display:grid;grid-template-columns:1.2fr 1fr;gap:13px;margin-top:13px}.lower .card{padding:17px 19px}.lower h3{font-size:15px;margin:0 0 9px}.lower p,.lower li{font-size:12.6px;color:#4b627b}.lower ul{padding-left:19px;margin:0}.lower li{margin:6px 0}.tip{border-radius:9px;border-left:4px solid #2573d3;background:#eff5ff;padding:11px 13px;font-size:12.5px;color:#3d5573;margin-top:12px}.table{border-collapse:collapse;width:100%;font-size:11.5px}.table th,.table td{padding:8px 9px;border-bottom:1px solid #e4edf7;text-align:left;vertical-align:top}.table th{background:#f4f8fd;color:#36526f}.timeline-block{margin-top:13px;padding:16px 17px}.timeline-block h3{margin:0 0 3px;font-size:15px}.timeline-block p{margin:0 0 11px;font-size:12px;color:#607791}.timeline{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.timeline-item{border:1px solid #dfe8f2;background:#fafcff;color:#445b77;min-width:0;text-align:left;display:flex;align-items:flex-start;gap:8px;padding:9px 10px;border-radius:9px}.timeline-item strong{flex:none;color:#7588a5;font-size:11px}.timeline-item span{font-size:11.3px;line-height:1.35}.timeline-item.current{border-color:#77a8ed;background:#eaf3ff;box-shadow:inset 3px 0 #2f75df}.timeline-item.done{background:#f0f9f3;border-color:#c5e5d0}.timeline-item.done strong{color:#1a9155}.timeline-item .phase-dot{width:6px;height:6px;border-radius:50%;margin-top:5px;background:#9fb0c3;flex:none}.timeline-item.current .phase-dot{background:#276cdb}.footer{text-align:center;font-size:11px;color:#667c96;padding:18px 4px 0}details{border:1px solid #e1e8f1;border-radius:9px;background:#fbfdff;padding:10px 12px;font-size:12px}summary{cursor:pointer;font-weight:850;color:#284b73}.reference-only{display:none}.reference-only.active{display:grid;grid-template-columns:1fr 1fr;gap:13px}.reference-only .card{padding:18px}.reference-only h3{margin:0 0 11px;font-size:16px}.reference-only p{font-size:12.5px;color:#536880}.reference-only .full{grid-column:1/-1}.is-hidden{display:none!important}.alert{border-left:4px solid #cf4c54;background:#fff0f1;padding:10px 13px;border-radius:7px;font-size:12px}.icon{font-size:21px}.big{font-size:16px;font-weight:850}.note-green{background:#ecf9f0;border-color:#40a575}.notice{display:flex;gap:9px;align-items:flex-start;padding:12px 14px;margin-top:13px;border-radius:10px;border:1px solid #c8d9f0;background:#eaf2ff;color:#294c7b;font-size:12.3px}.kbd{border:1px solid #cbd8e7;border-bottom:2px solid #afbed2;background:white;border-radius:4px;padding:2px 5px;font-size:10px}
+@media(max-width:1070px){.layout,.lower{grid-template-columns:1fr}.detail{min-height:0}.reference-only.active{grid-template-columns:1fr 1fr}}@media(max-width:680px){.wrap{padding:9px 8px 25px}.hero{padding:17px 16px;border-radius:14px}.hero h1{font-size:25px}.hero p{font-size:12px}.intro{flex-direction:column}.intro h2{font-size:18px}.tabs{gap:6px;padding:10px 0}.tab{font-size:11.5px;padding:9px 11px}.settings{padding:9px}.options{width:100%}.selection{flex:1;min-width:130px}.diagram-title{padding:11px 10px 3px}.legend{padding:3px 10px}.diagram-viewport{padding:0 2px}.diagram-svg{aspect-ratio:550/620;max-height:none}.status-strip{grid-template-columns:1fr;gap:6px;padding:4px 10px 10px}.status-item{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 9px}.status-item .value{margin:0;font-size:11.5px;text-align:right}.controls{padding:10px}.btn{padding:8px 9px;font-size:11px}.detail{padding:14px}.detail h3{font-size:18px}.timeline{grid-template-columns:1fr 1fr}.timeline-block{padding:13px}.reference-only.active{grid-template-columns:1fr}.reference-only .full{grid-column:auto}.lower .card{padding:13px}.tag{font-size:10px}.footer{font-size:10px}}@media(max-width:390px){.timeline{grid-template-columns:1fr}.btnrow{gap:5px}.btn{font-size:10px;padding:7px}.meta-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.live-route{animation:none}}
+
+/* Revisi v4: mempertahankan Dual-Channel, menajamkan animasi Active/PASV */
+[hidden]{display:none!important}
+.mode-intro{background:#fff;border:1px solid var(--line);border-radius:15px;padding:16px 17px;margin:0 0 14px;box-shadow:0 10px 24px #19396608}
+.mode-intro h3{font-size:15px;letter-spacing:-.2px;margin:0 0 9px}.mode-intro p{font-size:12.8px;color:var(--muted);margin:8px 0 0}
+.mode-compare{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mode-card{padding:12px;border:1.5px solid #cbd7e7;border-radius:12px;background:#fafdff;min-width:0;transition:border-color .2s,background .2s}
+.mode-card.active-tint{background:#fff4f4;border-color:#ef9da1}.mode-card.passive-tint{background:#f1fff6;border-color:#97d9b2}
+.mode-card.chosen{box-shadow:0 0 0 2px #6d93ff50,inset 0 0 0 1px #ffffff}
+.mode-card h4{font-size:13.5px;margin:0 0 6px;display:flex;align-items:center;gap:7px}
+.mode-card h4 small{font-size:10px;color:#64758c;font-weight:600}
+.mode-card svg{display:block;width:100%;height:auto;max-height:220px;overflow:visible}
+.mode-card .mini-legend{display:flex;gap:9px;flex-wrap:wrap;font-size:11px;color:#536780;margin-top:8px}
+.mode-card .mini-legend strong{color:#223a5b}
+.mode-card .result{font-size:11.4px;padding:7px 9px;border-radius:8px;background:#fff;border:1px solid #e0e7f0;margin-top:7px;min-height:35px}
+.dual-lesson{padding:20px 23px;margin:13px 0;border:1px solid var(--line);background:#fff;border-radius:14px;box-shadow:0 10px 24px #17315109}
+.dual-lesson h3{margin:0 0 12px;font-size:19px}
+.dual-lesson-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.dual-lesson-grid article{border:1px solid #dbe5f2;border-radius:11px;background:#f8fbff;padding:13px 15px;min-width:0}
+.dual-lesson-grid article:first-child{border-left:4px solid #2466e0}.dual-lesson-grid article:last-child{border-left:4px solid #15975a}
+.dual-lesson article h4{font-size:14px;margin:0 0 5px}.dual-lesson article p,.dual-lesson article li{font-size:12.5px;color:#4d617b}.dual-lesson article p{margin:0 0 6px}.dual-lesson article ul{margin:0;padding-left:20px}
+.dual-lesson .summary{margin-top:11px;background:#eaf3ff;border-left:4px solid #2470da;padding:11px 13px;border-radius:8px;font-size:12.5px}
+.diagram-svg{text-rendering:geometricPrecision}
+@media(max-width:780px){.mode-compare,.dual-lesson-grid{grid-template-columns:1fr}.mode-intro{padding:12px}.mode-card h4{font-size:13px}.dual-lesson{padding:14px}.diagram-svg{max-height:none}}
+
+</style>
+</head>
+<body>
+<main class="wrap">
+<header class="hero ifa-lab-heading"><div class="eyebrow">Application Layer · Simulasi FTP RFC 959</div><h1>FTP: Dua Koneksi, Active vs Passive, dan 4 Fase</h1><p>Ikuti setiap TCP handshake, perintah FTP, respons server, transfer file, dan penutupan koneksi. Perhatikan bahwa <b>pembuka koneksi data</b> tidak selalu sama dengan <b>pengirim isi file</b>.</p><div class="tagrow"><span class="tag">Animasi per tahap</span><span class="tag">Port client & server</span><span class="tag">NAT / firewall</span><span class="tag">Download & upload</span><span class="tag">Offline • tanpa server</span></div></header>
+<nav class="tabs" aria-label="Navigasi materi" role="tablist">
+<button role="tab" class="tab" data-tab="overview" aria-selected="true">01 · Dual-Channel</button>
+<button role="tab" class="tab" data-tab="active" aria-selected="false">02 · Active Mode (PORT)</button>
+<button role="tab" class="tab" data-tab="passive" aria-selected="false">03 · Passive Mode (PASV)</button>
+<button role="tab" class="tab" data-tab="lifecycle" aria-selected="false">04 · Siklus 4 Fase</button>
+<button role="tab" class="tab" data-tab="reference" aria-selected="false">05 · Perbandingan & Status</button>
+</nav>
+<div id="simulationContent">
+<section class="intro"><div><h2 id="sectionTitle"></h2><p id="sectionSubtitle"></p></div><span class="badge" id="sectionBadge"></span></section>
+<section class="settings"><div class="options"><span class="label">Skenario:</span><select id="scenario" class="selection"></select><span id="modeOptionWrap" class="is-hidden"><span class="label">Mode:</span> <select id="lifeMode" class="selection"><option value="passive">Passive (PASV)</option><option value="active">Active (PORT)</option></select></span></div><span class="short" id="scenarioHint"></span></section>
+
+<section id="modeCompare" class="mode-intro" hidden aria-label="Perbandingan Active dan Passive sesuai slide">
+  <h3>Firewall, NAT &amp; Perbedaan Pembuka Koneksi Data</h3>
+  <div class="mode-compare" id="modeMiniCards"></div>
+  <p><b>Baca panah dengan benar:</b> garis <span style="color:#2268da;font-weight:800">biru</span> = kontrol menuju port 21; garis <span style="color:#13995a;font-weight:800">hijau</span> = pembukaan koneksi TCP data; <span style="color:#d53f4e;font-weight:800">merah</span> = koneksi data ditolak. Arah <b>download</b> tetap Server → Client, dan <b>upload</b> tetap Client → Server pada kedua mode.</p>
+</section>
+
+<div class="layout"><section class="card"><div class="diagram-title"><strong id="chartHeading">Client ↔ FTP Server</strong><small id="stageNumber"></small></div><div class="legend"><span><i class="swatch" style="background:#2669dc"></i>Kontrol / perintah</span><span><i class="swatch" style="background:#17a15c"></i>Koneksi & isi file</span><span><i class="swatch" style="background:#db464d"></i>Terblokir</span></div><div class="diagram-viewport"><svg id="diagram" class="diagram-svg" viewBox="0 0 1000 440" aria-label="Diagram animasi komunikasi FTP" role="img"></svg></div><div class="status-strip"><div class="status-item"><div class="key">Koneksi Kontrol</div><div id="controlState" class="value"></div></div><div class="status-item"><div class="key">Koneksi Data</div><div id="dataState" class="value"></div></div><div class="status-item"><div class="key">Port Data / Arah Isi File</div><div id="directionState" class="value"></div></div></div><div class="controls"><div class="btnrow"><button class="btn" id="prev">← Sebelumnya</button><button class="btn main" id="play">▶ Putar</button><button class="btn" id="next">Berikutnya →</button><button class="btn" id="reset">↺ Ulang</button><select id="speed" class="selection" aria-label="Kecepatan"><option value="2600">Lambat</option><option value="1700" selected>Normal</option><option value="900">Cepat</option></select></div><span class="stepcount" id="stepNumber"></span></div></section>
+<aside class="card detail"><div class="topline"><span class="step-pill" id="stepBadge"></span><span class="phase-pill" id="phaseBadge"></span></div><h3 id="stepTitle"></h3><p id="stepDescription"></p><div class="meta-grid"><div class="meta"><span>ARAH PESAN</span><b id="stepDirection"></b></div><div class="meta"><span>JENIS KONEKSI</span><b id="stepChannel"></b></div></div><div class="info-label">Pesan atau paket yang dikirim</div><div class="terminal"><div class="terminal-head"><span id="wireTitle"></span><span id="wireResult"></span></div><pre id="wireContent"></pre></div><div class="note" id="stepNote"></div></aside></div>
+<div class="lower"><section class="card"><h3>Yang harus dipahami mahasiswa</h3><ul id="lessonList"></ul><div class="tip" id="lessonTip"></div></section><section class="card"><h3>Port dan arah komunikasi</h3><div id="portTable"></div></section></div>
+
+<section id="dualLesson" class="dual-lesson" hidden>
+  <h3>FTP: Arsitektur Dual-Channel Out-of-Band</h3>
+  <div class="dual-lesson-grid">
+    <article>
+      <h4>1. Control Connection — TCP port 21</h4>
+      <p>Client membangun koneksi ke port 21 server untuk mengirim <b>perintah</b> serta menerima <b>kode respons FTP</b>.</p>
+      <ul><li>Login: <code>USER</code>, <code>PASS</code>.</li><li>Perintah: <code>LIST</code>, <code>RETR</code>, <code>STOR</code>, <code>PASV</code>/<code>PORT</code>.</li><li>Status: <code>220</code>, <code>230</code>, <code>150</code>, <code>226</code>.</li><li>Koneksi biasanya tetap terbuka selama sesi aktif sampai <code>QUIT</code>/<code>221</code>.</li></ul>
+    </article>
+    <article>
+      <h4>2. Data Connection — TCP terpisah</h4>
+      <p>Dipakai untuk mengirim <b>isi file atau daftar direktori</b>, bukan untuk mengirim perintah FTP.</p>
+      <ul><li>Download: <b>isi file Server → Client</b> pada perintah <code>RETR</code>.</li><li>Upload: <b>isi file Client → Server</b> pada perintah <code>STOR</code>.</li><li>Active: TCP data dimulai <b>server → client</b>.</li><li>Passive: TCP data dimulai <b>client → server</b>.</li><li>Umumnya ditutup setelah satu operasi transfer selesai.</li></ul>
+    </article>
+  </div>
+  <div class="summary"><b>Contoh FileZilla:</b> Client login sekali melalui port 21, lalu mengirim <code>RETR materi-jaringan.pdf</code> melalui kanal kontrol. Isi PDF mengalir melalui <b>koneksi data</b>. Untuk file lain, FTP klasik dapat membuat koneksi data berikutnya, sementara kanal kontrol tetap terbuka. <b>Out-of-band</b> berarti kedua saluran dipisahkan.</div>
+</section>
+
+<section class="card timeline-block"><h3>Daftar seluruh tahapan</h3><p>Klik tahap mana pun untuk berpindah langsung. Fase 1–4 ditandai pada simulasi siklus lengkap.</p><div class="timeline" id="timeline"></div></section>
+</div>
+<section id="referenceContent" class="reference-only">
+<section class="card"><h3>Active Mode (PORT)</h3><p><b>Server → Client</b> untuk <b>TCP SYN koneksi data</b>. Pada FTP klasik server menggunakan source port TCP 20; client menyiapkan port penerima.</p><table class="table"><tbody><tr><th>Control</th><td>Client:53000 → Server:21</td></tr><tr><th>Perintah</th><td>PORT (alamat & port client)</td></tr><tr><th>Data SYN</th><td>Server:20 → Client:50010</td></tr><tr><th>Download</th><td>Isi file: Server → Client</td></tr><tr><th>Upload</th><td>Isi file: Client → Server</td></tr><tr><th>Risiko</th><td>Inbound client diblokir firewall/NAT</td></tr></tbody></table></section>
+<section class="card"><h3>Passive Mode (PASV)</h3><p><b>Client → Server</b> untuk <b>TCP SYN koneksi data</b>. Server mendengarkan port data yang dinegosiasikan; bukan port 20.</p><table class="table"><tbody><tr><th>Control</th><td>Client:53000 → Server:21</td></tr><tr><th>Perintah</th><td>PASV dan respons 227</td></tr><tr><th>Data SYN</th><td>Client:53001 → Server:49152</td></tr><tr><th>Download</th><td>Isi file: Server → Client</td></tr><tr><th>Upload</th><td>Isi file: Client → Server</td></tr><tr><th>Risiko</th><td>Inbound port data di server diblokir</td></tr></tbody></table></section>
+<section class="card"><h3>Kode respons FTP penting</h3><table class="table"><thead><tr><th>Kode</th><th>Makna</th><th>Terjadi ketika</th></tr></thead><tbody><tr><td>220</td><td>Service ready</td><td>Server menyambut koneksi kontrol</td></tr><tr><td>331</td><td>Username OK, password diperlukan</td><td>Setelah USER</td></tr><tr><td>230</td><td>User logged in</td><td>Autentikasi berhasil</td></tr><tr><td>200</td><td>Command okay</td><td>PORT diterima, atau perintah valid lainnya</td></tr><tr><td>227</td><td>Entering Passive Mode</td><td>PASV, server mengumumkan IP dan port</td></tr><tr><td>150</td><td>File status okay, about to open data connection</td><td>RETR / STOR diterima untuk transfer</td></tr><tr><td>226</td><td>Closing data connection; transfer successful</td><td>Operasi transfer berhasil selesai</td></tr><tr><td>425</td><td>Can't open data connection</td><td>Pembentukan koneksi data gagal</td></tr><tr><td>221</td><td>Service closing control connection</td><td>Setelah QUIT</td></tr></tbody></table></section>
+<section class="card"><h3>Perintah yang digunakan</h3><table class="table"><thead><tr><th>Perintah</th><th>Fungsi</th></tr></thead><tbody><tr><td><code>USER / PASS</code></td><td>Autentikasi melalui kontrol TCP port 21</td></tr><tr><td><code>PORT</code></td><td>Client mengumumkan alamat dan port data yang akan didengarkannya</td></tr><tr><td><code>PASV</code></td><td>Server menyiapkan port data dan client melakukan koneksi ke sana</td></tr><tr><td><code>RETR</code></td><td>Meminta download file dari server ke client</td></tr><tr><td><code>STOR</code></td><td>Meminta upload file dari client ke server</td></tr><tr><td><code>QUIT</code></td><td>Mengakhiri sesi kontrol</td></tr></tbody></table></section>
+<section class="card full"><h3>Catatan teknis agar tidak salah konsep</h3><div class="notice"><span class="icon">🔎</span><div>Perbedaan Active dan Passive adalah <b>pihak yang memulai TCP data connection</b>, <b>bukan arah perpindahan isi file</b>. Active tetap dapat melakukan upload Client → Server, sementara Passive tetap dapat melakukan download Server → Client. <b>Port 20</b> adalah sumber koneksi data server pada Active FTP klasik, <b>bukan port data untuk semua FTP</b>. Koneksi data ditutup setelah operasi transfer pada skenario FTP klasik ini, tetapi pihak pengirim FIN bergantung keadaan dan implementasi. Status <b>150, 226, 425</b> ditransmisikan melalui koneksi kontrol.</div></div><p>FTP biasa tidak melindungi password dan data dengan enkripsi. Gunakan FTPS atau SFTP untuk kebutuhan aman; SFTP merupakan protokol berbeda di atas SSH. Varian modern FTP juga mendukung <code>EPSV</code> (respons 229) dan <code>EPRT</code> untuk IPv6 dan NAT.</p><details><summary>Rujukan standar dan asumsi simulasi</summary><p>RFC 959: FTP klasik, control port 21, active data connection, PASV, dan kode respons. RFC 2428: EPRT/EPSV. Semua alamat IP menggunakan rentang dokumentasi 198.51.100.0/24 dan 203.0.113.0/24; port data dan jalur firewall adalah contoh edukasi. Beberapa implementasi FTP dapat memvariasikan urutan kesiapan koneksi data dan pesan 150 tanpa mengubah konsep Active/PASV.</p></details></section>
+</section>
+<footer class="footer">Simulasi lokal/offline — tidak membuka FTP sungguhan. IP dan port merupakan contoh untuk pembelajaran, tidak menunjuk server nyata.</footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const cIP='198.51.100.10',privateIP='192.168.1.10',sIP='203.0.113.20';
+const titleCase=s=>s==='active'?'Active Mode (PORT)':'Passive Mode (PASV)';
+function step(phase,title,desc,channel,dir,wire,note,extra={}){return {phase,title,desc,channel,dir,wire,note,...extra};}
+function controlHandshake(){return [
+step(1,'TCP SYN: Client membuka kontrol','FTP Client memulai koneksi TCP dari port sementara 53000 ke port 21 pada server.','control','c2s','TCP SYN\n198.51.100.10:53000 → 203.0.113.20:21','Port 21 adalah port tujuan pada server, bukan port sumber client.',{control:'connecting'}),
+step(1,'TCP SYN-ACK: Server menjawab','Server menyetujui permintaan pembentukan koneksi kontrol.','control','s2c','TCP SYN, ACK\n203.0.113.20:21 → 198.51.100.10:53000','Ini tahap kedua dari three-way handshake TCP.',{control:'connecting'}),
+step(1,'TCP ACK: Koneksi kontrol aktif','Client mengonfirmasi. Satu koneksi kontrol TCP sekarang terbentuk dan dipertahankan selama sesi.','control','c2s','TCP ACK\nClient:53000 → Server:21\nSTATUS: CONTROL OPEN','Perintah FTP berikutnya berjalan melalui koneksi kontrol yang sama.',{control:'open'}),
+step(1,'220 Service Ready','Setelah koneksi TCP terbentuk, server memberi greeting 220 kepada FTP Client.','control','s2c','220 FTP Server Ready','Inilah respons di level aplikasi FTP, berbeda dari TCP handshake.',{control:'open'}),
+step(1,'USER: Masukkan username','Client mengirimkan nama pengguna melalui koneksi kontrol.','control','c2s','USER mahasiswa','FTP biasa mengirimkan login tanpa enkripsi. Gunakan FTPS untuk melindunginya.'),
+step(1,'331: Password diperlukan','Server mengakui username tetapi masih memerlukan password.','control','s2c','331 User name okay, need password'),
+step(1,'PASS: Kirim password','Client mengirimkan password ke server melalui koneksi kontrol.','control','c2s','PASS ********','Pada simulasi, password ditampilkan sebagai bintang, bukan kata sandi asli.'),
+step(1,'230: Login berhasil','Server mengonfirmasi bahwa user telah login. Koneksi kontrol tetap aktif.','control','s2c','230 User logged in, proceed','Tahap berikutnya dapat langsung meminta download atau upload tanpa login ulang.')
+];}
+function closeSession(phase){return [
+step(phase,'QUIT: Client mengakhiri sesi','Semua operasi sudah selesai atau dihentikan. Client mengirim QUIT melalui kontrol TCP port 21.','control','c2s','QUIT','Koneksi data telah ditutup; QUIT menutup sesi FTP, bukan khusus koneksi data.'),
+step(phase,'221: Goodbye dan kontrol ditutup','Server menjawab 221 dan koneksi kontrol berakhir.','control','s2c','221 Service closing control connection\nTCP control: CLOSED','Sesi FTP selesai. Koneksi data sudah tidak aktif.',{control:'closed',data:'closed'})
+];}
+function transfer(mode,op,number,blocked=false){
+ const phase=number===1?2:3, download=op==='download',name=download?'file1.pdf':'file2.jpg';
+ const isActive=mode==='active';const port=isActive?(number===1?50010:50011):(number===1?49152:51200);
+ const cp=53000, src=number===1?53001:53002;
+ let fileDirection=download?'s2c':'c2s';
+ const i1=number===1?195:195, i2=number===1?90:91; // 195*256+90=50010, +91=50011
+ const codePORT=(blocked?`192,168,1,10,${i1},${i2}`:`198,51,100,10,${i1},${i2}`);
+ const pasvAddr=(number===1?'203,0,113,20,192,0':'203,0,113,20,200,0');
+ const cmd=download?'RETR':'STOR'; const summary=download?'download ke client':'upload ke server';
+ const connectA=isActive?`Server:20 → Client:${port}`:`Client:${src} → Server:${port}`;
+ const endpointA=isActive?`${sIP}:20 → ${blocked?privateIP:cIP}:${port}`:`${cIP}:${src} → ${sIP}:${port}`;
+ const dir=isActive?'s2c':'c2s'; const reverse=isActive?'c2s':'s2c';
+ let stages=[];
+ if(isActive){
+ stages.push(step(phase,`Client membuka port ${port} (Active)`,`Client menyiapkan port ${port} agar dapat menerima koneksi data yang akan dimulai oleh server.`,`internal`,'none',`Client LISTEN ${blocked?privateIP:cIP}:${port}`,'Port data berada pada client; belum ada koneksi data TCP.',{data:'listening',port,mode,op}));
+ stages.push(step(phase,'PORT: Client mengumumkan alamat data',`PORT menginformasikan alamat client dan port ${port} kepada server melalui koneksi kontrol.`,`control`,'c2s',`PORT ${codePORT}`,'Angka terakhir pada perintah PORT = port tinggi × 256 + port rendah.',{data:'listening',port,mode,op}));
+ stages.push(step(phase,'200: PORT diterima','Server menerima konfigurasi PORT pada saluran kontrol. Server belum mengirimkan file.','control','s2c','200 PORT command successful','Respons 200 hanyalah penerimaan perintah; koneksi data belum dibangun.',{data:'listening',port,mode,op}));
+ stages.push(step(phase,`${cmd}: Minta ${summary}`,`Client mengirim ${cmd} ${name} melalui koneksi kontrol TCP port 21.`,`control`,'c2s',`${cmd} ${name}`,'RETR dan STOR adalah perintah kontrol; isi file bukan dikirim di port 21.',{data:'listening',port,mode,op}));
+ stages.push(step(phase,'150: Server siap transfer','Server menerima perintah transfer dan mempersiapkan koneksi data.','control','s2c','150 File status okay; about to open data connection','Kode 150 dikirim melalui kontrol, tidak melalui koneksi data.',{data:'listening',port,mode,op}));
+ }else{
+ stages.push(step(phase,'PASV: Minta mode passive','Client meminta server menyiapkan port TCP tersendiri untuk menerima koneksi data.','control','c2s','PASV','Permintaan PASV menggunakan saluran kontrol port 21.',{data:'closed',port,mode,op}));
+ stages.push(step(phase,`227: Server menyiapkan port ${port}`,`Server mulai mendengarkan pada port ${port} dan mengirimkan alamat serta port kepada client.`,`control`,'s2c',`227 Entering Passive Mode (${pasvAddr})\nData port = ${port}`,'Server memberi tahu port data; pada Passive Mode server tidak memulai TCP SYN menuju client.',{data:'listening',port,mode,op}));
+ }
+ if(isActive){
+  stages.push(step(phase,'TCP SYN data: Server → Client',`SERVER membuka koneksi TCP data dari source port 20 menuju port ${port} pada CLIENT.`,`data`,dir,`TCP SYN (DATA)\n${endpointA}`,'ACTIVE berarti server yang melakukan TCP connect ke client, untuk download MAUPUN upload.',{data:'connecting',port,mode,op,blocked:blocked}));
+ }else{
+  stages.push(step(phase,'TCP SYN data: Client → Server',`CLIENT membuka koneksi data dari port sementara ${src} ke port ${port} SERVER.`,`data`,dir,`TCP SYN (DATA)\n${endpointA}`,'PASSIVE berarti client yang membuka koneksi TCP data ke server, untuk download MAUPUN upload.',{data:'connecting',port,mode,op,blocked:blocked}));
+ }
+ if(blocked){
+  if(isActive){stages.push(step(phase,'Firewall/NAT client memblokir koneksi','SYN dari server adalah inbound baru menuju client. NAT tanpa pemetaan/izin yang sesuai atau firewall client mencegah koneksi terbentuk.','blocked','s2c',`BLOCKED! Server:20 → Client:${port}\nTidak ada TCP data connection`, 'Login FTP berhasil bukan berarti transfer data berhasil. Active bisa sukses jika inbound diizinkan.',{data:'failed',port,mode,op}));}
+  else{stages.push(step(phase,'Firewall server memblokir port passive','SYN yang dikirim client menuju port data server ditolak/dibatasi karena port passive tidak dibuka pada firewall server.','blocked','c2s',`BLOCKED! Client:${src} → Server:${port}\nTidak ada TCP data connection`,'Passive juga dapat gagal bila port data di sisi SERVER tidak tersedia.',{data:'failed',port,mode,op}));}
+  if(!isActive){stages.push(step(phase,`${cmd}: Permintaan transfer tetap dicoba`,`Client mengirim perintah ${cmd} pada kontrol; pembentukan koneksi data sebelumnya gagal.`,`control`,'c2s',`${cmd} ${name}`,'Urutan konkret perintah dan deteksi kegagalan dapat bervariasi menurut client/server.',{data:'failed',port,mode,op}));}
+  stages.push(step(phase,'425: Can’t open data connection','Server mengembalikan kode kegagalan pada saluran kontrol karena koneksi data tidak dapat dibuat. Tidak ada file yang berhasil ditransfer.','control','s2c',"425 Can't open data connection",'Kesalahan ini terkait koneksi data, bukan berarti proses login pada port 21 gagal.',{data:'failed',port,mode,op}));
+  return stages;
+ }
+ stages.push(step(phase,'TCP SYN-ACK data: Penerima menjawab','Perangkat tujuan membalas SYN dengan SYN-ACK melalui jalur data.','data',reverse,`TCP SYN,ACK (DATA)\n${isActive?`Client:${port} → Server:20`:`Server:${port} → Client:${src}`}`,'SYN-ACK adalah respons terhadap SYN pembuka koneksi data.',{data:'connecting',port,mode,op}));
+ stages.push(step(phase,'TCP ACK data: Koneksi terbentuk','Pihak yang memulai koneksi data mengirim ACK. Kini koneksi TCP data aktif dan siap mentransfer isi file.','data',dir,`TCP ACK (DATA)\n${connectA}\nSTATUS: DATA OPEN`,'Handshake data berbeda dari handshake kontrol yang terjadi saat awal login.',{data:'open',port,mode,op}));
+ if(!isActive){
+ stages.push(step(phase,`${cmd}: Minta ${summary}`,`Client mengirim ${cmd} ${name} lewat koneksi kontrol yang masih terbuka.`,`control`,'c2s',`${cmd} ${name}`,'TCP data sudah terbentuk; perintah transfer tetap melalui TCP port 21.',{data:'open',port,mode,op}));
+ stages.push(step(phase,'150: Mulai transfer berkas','Server mengirim respons 150 melalui koneksi kontrol, menandakan proses transfer akan dilakukan.','control','s2c','150 File status okay; about to open data connection','Port data dan port kontrol tetap dua koneksi berbeda.',{data:'open',port,mode,op}));
+ }
+ stages.push(step(phase,download?'Isi file: Server → Client':'Isi file: Client → Server',`Transfer ${name}: isi file bergerak ${download?'dari server menuju client (download)':'dari client menuju server (upload)'}, terlepas dari siapa yang membangun koneksi data.`,`file`,fileDirection,`${download?'DOWNLOAD':'UPLOAD'} ${name}\nDATA TCP ${isActive?'Server:20 ↔ Client:'+port:'Client:'+src+' ↔ Server:'+port}\nPayload file melalui DATA CHANNEL`,'INI KUNCI: arah file berasal dari RETR/STOR, bukan dari Active/PASV.',{data:'open',port,mode,op,filename:name}));
+ stages.push(step(phase,'Data Connection ditutup','Setelah transfer selesai, koneksi TCP data untuk operasi ini ditutup. Koneksi kontrol tetap aktif.','close','both',`TCP DATA: FIN / ACK (penutupan)\nPort ${port} → CLOSED\nTCP CONTROL :21 → OPEN`,'Pihak yang mengirim FIN lebih dahulu bergantung kondisi transfer dan implementasi. Tidak selalu server atau client.',{data:'closed',port,mode,op}));
+ stages.push(step(phase,'226: Transfer Complete','Server mengirim konfirmasi berhasil melalui kontrol. Client dapat langsung melakukan operasi lain tanpa login kembali.','control','s2c','226 Closing data connection.\nRequested file action successful.','226 bukan tanda penutupan koneksi kontrol. Koneksi kontrol tetap dibuka sampai QUIT.',{data:'closed',port,mode,op}));
+ return stages;
+}
+function setupOverview(){let a=controlHandshake();let t=transfer('passive','download',1,false);return [...a,...t,...closeSession(4)];}
+function completeLifecycle(mode){return [...controlHandshake(),...transfer(mode,'download',1),...transfer(mode,'upload',2),...closeSession(4)];}
+function scenarioFlow(tab,scenario,lifeMode){if(tab==='overview')return setupOverview(); if(tab==='lifecycle')return completeLifecycle(lifeMode);let mode=tab==='active'?'active':'passive';let isUpload=scenario.includes('upload');let fail=scenario.includes('blocked');return [...controlHandshake(),...transfer(mode,isUpload?'upload':'download',1,fail),...closeSession(4)];}
+const SECTIONS={
+ overview:{title:'Mengapa FTP membutuhkan dua koneksi?',sub:'Pisahkan jalur perintah (control TCP 21) dari jalur isi file (data TCP). Peragaan berikut memakai FTP Passive Mode untuk satu download.',badge:'Dual Channel · 1 sesi',hint:'Contoh: download file1.pdf melalui PASV.',lessons:['Kontrol TCP port 21 dibangun sekali dan tetap terbuka sepanjang sesi FTP.','USER/PASS, PASV/PORT, RETR/STOR, kode 150/226/QUIT dikirim di kanal kontrol.','Isi PDF, JPG, atau listing direktori berjalan pada koneksi data TCP yang berbeda.'],tip:'FTP memakai “out-of-band control”: saluran perintah dan saluran data dipisahkan. Data port 20 tidak berlaku untuk semua mode.',opts:[['demo','Download melalui Passive Mode']]},
+ active:{title:'FTP Active Mode (PORT)',sub:'Server melakukan TCP connect ke port data yang disiapkan client. Bisa download ataupun upload; lihat perbedaan arah file.',badge:'SERVER membuka DATA TCP',hint:'Mulai dari kondisi firewall client memblokir; pilih skenario berhasil untuk melihat Active yang diizinkan.',lessons:['PORT memberitahukan alamat dan port tujuan data milik client.','Pada Active FTP klasik, SYN koneksi data berasal dari server port 20 menuju port client.','Active dapat gagal jika firewall atau NAT client menolak koneksi masuk, tetapi tidak selalu gagal.','RETR: data server → client; STOR: data client → server.'],tip:'Active Mode: SERVER memulai koneksi data, bukan berarti server selalu mengirim isi file.',opts:[['blocked','Download gagal: NAT/firewall client'],['download','Download berhasil (RETR)'],['upload','Upload berhasil (STOR)']]},
+ passive:{title:'FTP Passive Mode (PASV)',sub:'Server mengumumkan port data lewat 227; client melakukan TCP connect ke port tersebut. Lihat skenario download, upload, dan firewall.',badge:'CLIENT membuka DATA TCP',hint:'Coba firewall server memblokir port PASV.',lessons:['PASV meminta server menyiapkan port data dan mengirim respons 227.','Client membuka TCP data dari port sementara menuju port passive server (contoh 49152).','Passive lebih mudah untuk client di belakang NAT, tetapi firewall server harus membuka port data.','RETR: data server → client; STOR: data client → server.'],tip:'Passive Mode: CLIENT memulai koneksi data, bukan berarti client selalu mengirim isi file.',opts:[['download','Download berhasil (RETR)'],['upload','Upload berhasil (STOR)'],['blocked','Download gagal: firewall server']]},
+ lifecycle:{title:'Siklus hidup FTP: Login → Download → Upload → Quit',sub:'Satu koneksi kontrol persistent, dua operasi transfer, dua koneksi data terpisah. Pilih Active/PASV untuk membandingkan pembentukan koneksi data.',badge:'4 fase lengkap · dua file',hint:'Fase 2: file1.pdf (download) · Fase 3: file2.jpg (upload).',lessons:['Fase 1: TCP control handshake, 220, USER, 331, PASS, 230.','Fase 2: transfer file1.pdf (RETR) melalui koneksi data P1, lalu 226.','Fase 3: transfer file2.jpg (STOR) melalui koneksi data P2 baru, lalu 226.','Fase 4: QUIT, 221, dan koneksi kontrol ditutup.'],tip:'Pada mode Active, koneksi data dibuka server; pada Passive, dibuka client. Tetapi download dan upload tetap memiliki arah data yang sama di kedua mode.',opts:[['full','Sesi berhasil: dua operasi transfer']]}
+};
+let tab='overview',scenario='demo',lifeMode='passive',idx=0,playing=false,timer=null,speed=1700,steps=[];
+function esc(s){return String(s??'').replace(/[&<>"']/g,a=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a]));}
+function stop(){playing=false;clearInterval(timer);timer=null;$('play').textContent='▶ Putar';$('diagram').classList.add('paused');$('diagram').pauseAnimations?.();}
+function start(){if(playing){stop();return;}if(idx===steps.length-1)idx=0;playing=true;$('play').textContent='Ⅱ Jeda';draw();$('diagram').classList.remove('paused');$('diagram').unpauseAnimations?.();timer=setInterval(()=>{if(idx<steps.length-1){idx++;draw()}else{stop();draw()}},speed);}
+function switchTab(next){stop();tab=next;idx=0;scenario=SECTIONS[tab]?.opts[0][0]||'';document.querySelectorAll('[data-tab]').forEach(el=>el.setAttribute('aria-selected',el.dataset.tab===tab?'true':'false'));$('simulationContent').classList.toggle('is-hidden',tab==='reference');$('referenceContent').classList.toggle('active',tab==='reference');$('dualLesson').hidden=tab!=='overview';$('modeCompare').hidden=!['active','passive'].includes(tab);if(tab==='reference')return;let c=SECTIONS[tab];$('sectionTitle').textContent=c.title;$('sectionSubtitle').textContent=c.sub;$('sectionBadge').textContent=c.badge;$('scenarioHint').textContent=c.hint;$('scenario').innerHTML=c.opts.map(o=>`<option value="${o[0]}">${esc(o[1])}</option>`).join('');$('scenario').value=scenario;$('modeOptionWrap').classList.toggle('is-hidden',tab!=='lifecycle');$('lessonList').innerHTML=c.lessons.map(s=>`<li>${esc(s)}</li>`).join('');$('lessonTip').textContent=c.tip;configureSteps();}
+function configureSteps(){stop();steps=scenarioFlow(tab,scenario,lifeMode);idx=0;draw();}
+function currentState(){let data='Belum dibuka',control='Belum terbentuk',port='—',mode='',op='';for(let k=0;k<=idx;k++){let t=steps[k];if(t.control)control=t.control==='connecting'?'Membuka TCP':t.control==='open'?'OPEN • TCP 21':'CLOSED';if(t.data){data={closed:'CLOSED',connecting:'TCP handshake',open:'OPEN',listening:'LISTEN / siap',failed:'BLOCKED'}[t.data]||t.data;}if(t.port)port=t.port;if(t.mode)mode=t.mode;if(t.op)op=t.op;}return {data,control,port,mode,op};}
+function portSummary(){let state=currentState(),mode=state.mode|| (tab==='active'?'active':tab==='passive'?'passive':lifeMode);let x=mode==='active'?'Data TCP: Server:20 → Client:'+String(state.port==='—'?'50010':state.port):'Data TCP: Client:53001 → Server:'+String(state.port==='—'?'49152':state.port);return [state,x]}
+function makePortTable(){let mode=tab==='active'?'active':tab==='lifecycle'?lifeMode:'passive';return `<table class="table"><tbody><tr><th>Kontrol</th><td>Client:53000 → Server:21</td></tr><tr><th>Mode data</th><td>${mode==='active'?'Active: PORT':'Passive: PASV'}</td></tr><tr><th>Pembuka data</th><td><b>${mode==='active'?'SERVER → CLIENT':'CLIENT → SERVER'}</b></td></tr><tr><th>TCP port data</th><td>${mode==='active'?'Server:20 → Client:50010 / 50011':'Client:53001 / 53002 → Server:49152 / 51200'}</td></tr><tr><th>Download (RETR)</th><td>Server → Client</td></tr><tr><th>Upload (STOR)</th><td>Client → Server</td></tr></tbody></table>`}
+function fmtDirection(s){if(s.channel==='internal')return 'Di perangkat lokal';if(s.dir==='both')return 'Dua arah (close)';return s.dir==='c2s'?'Client → Server':'Server → Client'}
+function fmtChannel(s){return ({control:'KONTROL · TCP 21',data:'DATA · TCP',file:'ISI FILE · TCP DATA',internal:'PERSIAPAN LOKAL',blocked:'DATA · DIBLOKIR',close:'PENUTUPAN DATA TCP'})[s.channel]||s.channel}
+function draw(){let s=steps[idx],state=currentState();$('stepBadge').textContent=`TAHAP ${idx+1} / ${steps.length}`;$('phaseBadge').textContent=s.phase===4?'FASE 4 • TERMINASI':`FASE ${s.phase} · ${s.phase===1?'KONTROL':s.phase===2?'DOWNLOAD':'UPLOAD'}`;$('stepTitle').textContent=s.title;$('stepDescription').textContent=s.desc;$('wireTitle').textContent=fmtChannel(s);$('wireResult').textContent=s.channel==='blocked'?'DITOLAK':s.channel==='file'?'PAYLOAD':s.channel==='control'?'CONTROL':'TCP';$('wireContent').textContent=s.wire;$('stepDirection').textContent=fmtDirection(s);$('stepChannel').textContent=fmtChannel(s);$('stepNote').innerHTML=`<strong>Perhatikan:</strong> ${esc(s.note||'Perhatikan posisi client, server, dan jenis koneksi.')}`;$('controlState').textContent=state.control;$('dataState').textContent=state.data;$('directionState').textContent=state.port==='—'?'Belum ada':`Port ${state.port} · ${state.op==='download'?'Download S→C':state.op==='upload'?'Upload C→S':'Persiapan'}`;$('stepNumber').textContent=`Tahap ${idx+1} dari ${steps.length}`;$('chartHeading').textContent=tab==='lifecycle'?`Fase ${s.phase} • ${lifeMode==='active'?'Active':'Passive'}`:tab==='active'?'TCP Active (PORT)':tab==='passive'?'TCP Passive (PASV)':'Dua Koneksi FTP';$('prev').disabled=idx===0;$('next').disabled=idx>=steps.length-1;$('stepNumber').textContent=`Tahap ${idx+1} / ${steps.length}`;$('portTable').innerHTML=makePortTable();renderTimeline();renderSvg(s,state);}
+function renderTimeline(){let html='',last=0;steps.forEach((s,i)=>{const ph=s.phase;if(tab==='lifecycle'&&ph!==last)html+=`<div style="grid-column:1/-1;font-size:12px;font-weight:850;color:#37629b;padding:6px 3px 0">FASE ${ph} — ${ph===1?'Kontrol & login':ph===2?'Download file1.pdf':ph===3?'Upload file2.jpg':'Terminasi'}</div>`;last=ph;html+=`<button type="button" class="timeline-item ${idx===i?'current':i<idx?'done':''}" data-step="${i}" aria-current="${idx===i?'step':'false'}"><strong>${String(i+1).padStart(2,'0')}</strong><i class="phase-dot"></i><span>${esc(s.title)}</span></button>`;});$('timeline').innerHTML=html;}
+function svgEsc(s){return esc(s)}
+function arrowMarker(id,color){return `<marker id="${id}" markerWidth="9" markerHeight="9" refX="7" refY="4" markerUnits="strokeWidth" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="${color}"/></marker>`}
+
+function renderModeMini(){
+ if(!['active','passive'].includes(tab))return;
+ const currentMode=tab;
+ const failed=scenario==='blocked';
+ const mini=(mode)=>{
+  const isActive=mode==='active';const isCurrent=mode===currentMode;
+  const isFail=isCurrent?failed:(isActive?true:false);
+  const gateX=isActive?137:302, col=isFail?'#d94b50':'#169b61';
+  const x0=101,x1=341,yData=153;
+  const base=isActive?`M${x1} ${yData} L${isFail?gateX+11:x0} ${yData}`:`M${x0} ${yData} L${isFail?gateX-11:x1} ${yData}`;
+  const msg=isActive?(isFail?'DIBLOKIR: inbound ke client':'DIIZINKAN: inbound client diatur'):(isFail?'DIBLOKIR: port PASV server':'DIIZINKAN: outbound client, port server terbuka');
+  const txt=isActive?'Server:20 → Client:50010':'Client:53001 → Server:49152';
+  return `<article class="mode-card ${isActive?'active-tint':'passive-tint'} ${isCurrent?'chosen':''}">
+   <h4><span>${isActive?'🟥 Active Mode (PORT)':'🟩 Passive Mode (PASV)'}</span><small>${isCurrent?'• TAB AKTIF':''}</small></h4>
+   <svg viewBox="0 0 445 215" role="img" aria-label="${isActive?'Server membuka TCP data ke client':'Client membuka TCP data ke server'}">
+    <defs><marker id="mini-a-${mode}" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0 0 L7 3 L0 6 z" fill="#2869dc"/></marker><marker id="mini-d-${mode}" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0 0 L7 3 L0 6 z" fill="${col}"/></marker></defs>
+    <rect x="8" y="18" width="110" height="52" rx="9" fill="#edf4ff" stroke="#80b2ef"/><text x="63" y="39" text-anchor="middle" font-weight="800" font-size="13" fill="#284d83">💻 Client</text><text x="63" y="57" text-anchor="middle" font-size="10" fill="#56708f">port data ${isActive?'50010':'53001'}</text>
+    <rect x="328" y="18" width="109" height="52" rx="9" fill="#e8f9ef" stroke="#69bd8d"/><text x="383" y="39" text-anchor="middle" font-weight="800" font-size="13" fill="#205f42">🖧 Server</text><text x="383" y="57" text-anchor="middle" font-size="10" fill="#56708f">port 21 + data</text>
+    <path d="M118 86 L328 86" stroke="#2869dc" stroke-width="3" marker-end="url(#mini-a-${mode})"/><text x="221" y="81" text-anchor="middle" font-size="10.5" font-weight="750" fill="#205ab4">KONTROL: Client → Server:21</text>
+    <rect x="${gateX-11}" y="115" width="22" height="74" rx="6" fill="${isFail?'#ffe0e2':'#c9f5da'}" stroke="${col}" stroke-width="1.8"/>
+    <path d="${base}" fill="none" stroke="${col}" stroke-width="4" marker-end="url(#mini-d-${mode})" stroke-linecap="round" stroke-dasharray="10 4"><animate attributeName="stroke-dashoffset" from="0" to="-28" dur="1.6s" repeatCount="indefinite"/></path>
+    <circle cx="${gateX}" cy="153" r="12" fill="${col}" stroke="#fff" stroke-width="2"/><text x="${gateX}" y="158" text-anchor="middle" font-size="17" fill="#fff" font-weight="900">${isFail?'×':'✓'}</text>
+    <text x="220" y="110" text-anchor="middle" font-size="11" font-weight="800" fill="#3e5875">DATA TCP: ${isActive?'SERVER → CLIENT':'CLIENT → SERVER'}</text>
+    <text x="220" y="201" text-anchor="middle" font-size="11.2" fill="${isFail?'#ac2937':'#127747'}" font-weight="800">${msg}</text>
+   </svg>
+   <div class="mini-legend"><span><strong>Koneksi data:</strong> ${txt}</span></div>
+   <div class="result">${isActive?'Firewall/NAT <b>client</b> harus menerima koneksi masuk dari server.':'Client memulai koneksi keluar. Firewall <b>server</b> harus mengizinkan port passive.'}</div>
+  </article>`;
+ };
+ $('modeMiniCards').innerHTML=mini('active')+mini('passive');
+}
+function renderModeDiagram(s,state){
+ const mode=tab;
+ const mobile=window.innerWidth<681;
+ const kind=s.channel,dir=s.dir;
+ const isActive=mode==='active';
+ const fail=scenario==='blocked';
+ const phaseReady=['open','listening','connecting','failed','closed'].includes(state.data);
+ const port=state.port==='—'?(isActive?50010:49152):state.port;
+ const color=kind==='control'?'#2569df':kind==='blocked'?'#d8484f':kind==='file'?'#159b59':'#159b59';
+ const sourceS=dir==='s2c',isControl=kind==='control',isFile=kind==='file',isBlocked=kind==='blocked';
+ const note=isActive?'Server membuka TCP data ke CLIENT':'Client membuka TCP data ke SERVER';
+ const gatePosition=isActive?'CLIENT':'SERVER';
+ const gateAllowed=!fail;
+ const gateColor=gateAllowed?'#1ca066':'#d94d55';
+ let svg='',path='',endX=0,stopPos=0;
+ if(!mobile){
+  const y=kind==='file'?409:kind==='control'?(sourceS?252:231):359;
+  const left=250,right=750;
+  const gateX=isActive?326:674;
+  const fx=isActive?300:648;
+  const pathNormal=sourceS?`M${right} ${y} L${left} ${y}`:`M${left} ${y} L${right} ${y}`;
+  if(isBlocked){path=isActive?`M${right} 359 L${gateX+15} 359`:`M${left} 359 L${gateX-15} 359`;stopPos=isActive?gateX+15:gateX-15;}
+  else if(['control','data','file'].includes(kind))path=pathNormal;
+  const pcolor=kind==='blocked'?'#d94d55':color;
+  const gateStatus=fail?'BLOCK • TCP DATA':'ALLOW • TCP DATA';
+  const caption=kind==='file'?`${sourceS?'DOWNLOAD • Server → Client':'UPLOAD • Client → Server'} / ${s.filename||'file'}`:kind==='blocked'?'SYN TERHENTI: koneksi data gagal':kind==='control'?'FTP COMMAND / REPLY pada TCP 21':kind==='data'?'TCP data: SYN, SYN-ACK, ACK':'Persiapan / penutupan sesi FTP';
+  svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 478" role="img" aria-label="Animasi ${isActive?'Active':'Passive'} FTP, kontrol dan koneksi data"><defs>${arrowMarker('fm-arr',pcolor)}</defs>
+    <rect width="1000" height="478" fill="#fff"/>
+    <rect x="10" y="13" width="980" height="32" rx="8" fill="${isActive?'#fff0f0':'#e9f9ef'}"/>
+    <text x="500" y="35" text-anchor="middle" font-size="16" font-weight="850" fill="${isActive?'#a72935':'#147949'}">${isActive?'ACTIVE (PORT)':'PASSIVE (PASV)'} · ${note}</text>
+    <rect x="33" y="63" width="218" height="96" rx="14" fill="#eaf3ff" stroke="#6fa8f0" stroke-width="2.4"/>
+    <text x="142" y="105" text-anchor="middle" font-size="19" font-weight="850" fill="#21588b">💻 FTP Client</text>
+    <text x="142" y="133" text-anchor="middle" font-size="12.5" fill="#5b7290">${isActive&&fail?privateIP:cIP}</text>
+    <rect x="749" y="63" width="218" height="96" rx="14" fill="#eaf9ee" stroke="#60b88a" stroke-width="2.4"/>
+    <text x="858" y="105" text-anchor="middle" font-size="19" font-weight="850" fill="#1f6d4c">🖧 FTP Server</text>
+    <text x="858" y="133" text-anchor="middle" font-size="12.5" fill="#5b7290">${sIP}</text>
+    <rect x="32" y="177" width="936" height="101" rx="11" fill="#f0f6ff" stroke="#d2e4fb"/>
+    <text x="500" y="196" text-anchor="middle" font-size="13" font-weight="850" fill="#2462ac">KANAL KONTROL: Client:53000 ↔ Server:21 (tetap terbuka)</text>
+    <path d="M${left} 232 L${right} 232" stroke="#a8c7f3" stroke-width="2.5" marker-end="url(#fm-blue)"/>
+    <path d="M${right} 252 L${left} 252" stroke="#a8c7f3" stroke-width="2.5"/>
+    <rect x="32" y="290" width="936" height="156" rx="11" fill="#f2fff6" stroke="#d3efdf"/>
+    <text x="500" y="310" text-anchor="middle" font-size="13.5" font-weight="850" fill="#1b7a4f">KANAL DATA: ${isActive?`Server:20 → Client:${port}`:`Client:53001 → Server:${port}`}</text>
+    <path d="M${left} 359 H${right}" stroke="#b7dfc9" stroke-width="2.3" stroke-dasharray="8 5"/>
+    <path d="M${left} 409 H${right}" stroke="#b7dfc9" stroke-width="2.3" stroke-dasharray="8 5"/>
+    <rect x="${fx}" y="326" width="53" height="104" rx="7" fill="${gateAllowed?'#c8f4d9':'#ffdade'}" stroke="${gateColor}" stroke-width="2.2"/>
+    <text x="${gateX}" y="343" text-anchor="middle" font-size="12" font-weight="850" fill="${gateAllowed?'#148357':'#ba3640'}">FW</text>
+    <circle cx="${gateX}" cy="359" r="14" fill="${gateColor}" stroke="#fff" stroke-width="2"/>
+    <text x="${gateX}" y="365" text-anchor="middle" font-size="18" font-weight="850" fill="white">${gateAllowed?'✓':'×'}</text>
+    <text x="${gateX}" y="391" text-anchor="middle" font-size="11" font-weight="850" fill="${gateAllowed?'#117948':'#b22d3a'}">${gateAllowed?'ALLOW':'BLOCK'}</text>
+    <text x="${gateX}" y="420" text-anchor="middle" font-size="10.8" font-weight="750" fill="#4c7181">${gatePosition}</text>
+    ${path?`<path d="${path}" stroke="${pcolor}" stroke-width="5" stroke-linecap="round" fill="none" marker-end="url(#fm-arr)"/><circle r="8.5" fill="${pcolor}" stroke="#fff" stroke-width="2.5"><animateMotion dur="1.7s" repeatCount="indefinite" path="${path}"/></circle>`:''}
+    ${kind==='close'?`<rect x="383" y="332" width="234" height="61" rx="10" fill="#f8f7fb" stroke="#c7b9dd"/><text x="500" y="357" text-anchor="middle" fill="#7356a0" font-size="15" font-weight="850">DATA TCP DITUTUP</text><text x="500" y="377" text-anchor="middle" fill="#68758a" font-size="12">FIN / ACK sesuai implementasi</text>`:''}
+    ${kind==='internal'?`<rect x="374" y="335" width="250" height="52" rx="10" fill="#f0ecff" stroke="#c4b4ef"/><text x="500" y="364" text-anchor="middle" fill="#7145bd" font-size="14" font-weight="850">SIAPKAN PORT DATA</text>`:''}
+    <rect x="246" y="452" width="508" height="23" rx="11" fill="${kind==='blocked'?'#ffebed':'#e8f1fc'}"/>
+    <text x="500" y="468" text-anchor="middle" font-size="11.8" font-weight="850" fill="${kind==='blocked'?'#b3313f':'#315b89'}">${svgEsc(caption)}</text>
+    <defs><marker id="fm-blue" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0 0 L7 3 L0 6 z" fill="#88b6f1"/></marker></defs>
+  </svg>`;
+ } else {
+  const cx=185,dx=418;
+  const top=190,bottom=573;
+  const dataGateY=386;
+  const dataSourceS=dir==='s2c';
+  const yStart=dataSourceS?bottom:top,yEnd=dataSourceS?top:bottom;
+  const x=kind==='control'?cx:dx;
+  const gateY=isActive?322:451;
+  if(isBlocked){path=`M${dx} ${dataSourceS?bottom:top} L${dx} ${isActive?gateY+14:gateY-14}`;}
+  else if(['control','data','file'].includes(kind))path=`M${x} ${yStart} L${x} ${yEnd}`;
+  const cap=kind==='blocked'?'KONEKSI DATA TERBLOKIR':kind==='file'?(dataSourceS?'DOWNLOAD • SERVER KE CLIENT':'UPLOAD • CLIENT KE SERVER'):kind==='control'?'PERINTAH / RESPONS TCP 21':kind==='data'?'TCP SYN / SYN-ACK / ACK':'PERSIAPAN / PENUTUPAN';
+  svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 742" role="img" aria-label="Animasi FTP mode ${mode} vertikal"><defs>${arrowMarker('fm-arr',color)}</defs>
+   <rect width="600" height="742" fill="#fff"/>
+   <rect x="12" y="12" width="576" height="61" rx="12" fill="${isActive?'#fff0f0':'#eaf9ef'}"/>
+   <text x="300" y="37" text-anchor="middle" font-size="20" font-weight="850" fill="${isActive?'#a82937':'#147a4b'}">${isActive?'ACTIVE: Server → Client':'PASSIVE: Client → Server'}</text>
+   <text x="300" y="59" text-anchor="middle" font-size="13" font-weight="650" fill="#58708a">pembuka koneksi DATA TCP</text>
+   <rect x="70" y="97" width="460" height="96" rx="14" fill="#eaf3ff" stroke="#6fa8f0" stroke-width="2.5"/>
+   <text x="300" y="133" text-anchor="middle" font-size="22" font-weight="850" fill="#25558a">💻 FTP Client</text>
+   <text x="300" y="161" text-anchor="middle" font-size="15" fill="#5b7290">${isActive&&fail?privateIP:cIP}</text>
+   <rect x="70" y="570" width="460" height="96" rx="14" fill="#eaf9ee" stroke="#60b88a" stroke-width="2.5"/>
+   <text x="300" y="605" text-anchor="middle" font-size="22" font-weight="850" fill="#1f6d4c">🖧 FTP Server</text>
+   <text x="300" y="636" text-anchor="middle" font-size="15" fill="#5b7290">${sIP}</text>
+   <rect x="83" y="218" width="205" height="55" rx="10" fill="#eff5ff" stroke="#d1e0f9"/>
+   <text x="185" y="242" text-anchor="middle" font-size="15" font-weight="850" fill="#245db0">KONTROL TCP 21</text>
+   <text x="185" y="262" text-anchor="middle" font-size="12" fill="#536f91">Client:53000 ↔ Server:21</text>
+   <rect x="317" y="218" width="201" height="55" rx="10" fill="#ebf9f0" stroke="#cde9d9"/>
+   <text x="418" y="242" text-anchor="middle" font-size="15" font-weight="850" fill="#148052">DATA TCP</text>
+   <text x="418" y="262" text-anchor="middle" font-size="12" fill="#537a64">${isActive?`Server:20 → Client:${port}`:`Client → Server:${port}`}</text>
+   <path d="M185 276 L185 568" stroke="#bfd2f0" stroke-width="3" stroke-dasharray="9 5"/>
+   <path d="M418 276 L418 568" stroke="#b9dfcd" stroke-width="3" stroke-dasharray="9 5"/>
+   <rect x="385" y="${gateY-30}" width="66" height="67" rx="9" fill="${gateAllowed?'#c8f4d9':'#ffdade'}" stroke="${gateColor}" stroke-width="2"/>
+   <text x="418" y="${gateY-12}" text-anchor="middle" font-size="12" font-weight="850" fill="#446277">FW</text>
+   <circle cx="418" cy="${gateY+3}" r="14" fill="${gateColor}" stroke="#fff" stroke-width="2"/><text x="418" y="${gateY+9}" font-size="19" text-anchor="middle" fill="#fff" font-weight="850">${gateAllowed?'✓':'×'}</text>
+   <text x="418" y="${gateY+28}" font-size="11" text-anchor="middle" fill="${gateAllowed?'#147d4e':'#b42b3a'}" font-weight="850">${gateAllowed?'ALLOW':'BLOCK'}</text>
+   ${path?`<path d="${path}" stroke="${color}" stroke-width="6" fill="none" stroke-linecap="round" marker-end="url(#fm-arr)"/><circle r="9" fill="${color}" stroke="#fff" stroke-width="3"><animateMotion dur="1.65s" repeatCount="indefinite" path="${path}"/></circle>`:''}
+   ${kind==='close'?`<rect x="215" y="339" width="180" height="48" rx="10" fill="#f5f0fd" stroke="#c3afe9"/><text x="305" y="368" text-anchor="middle" fill="#72549f" font-weight="850" font-size="13">DATA TCP CLOSED</text>`:''}
+   <rect x="55" y="684" width="490" height="39" rx="12" fill="${isBlocked?'#ffedef':'#ecf3fd'}"/>
+   <text x="300" y="709" text-anchor="middle" font-size="13.3" font-weight="850" fill="${isBlocked?'#b0323d':'#2e618d'}">${svgEsc(cap)}</text>
+  </svg>`;
+ }
+ $('diagram').innerHTML=svg.replace(/^<svg[^>]*>/,'').replace(/<\/svg>\s*$/,'');
+ $('diagram').setAttribute('viewBox',mobile?'0 0 600 742':'0 0 1000 478');
+ $('diagram').style.aspectRatio=mobile?'600/742':'1000/478';
+ if(!playing)$('diagram').pauseAnimations?.();else $('diagram').unpauseAnimations?.();
+}
+function renderSvg(s,state){
+ if(tab==='active'||tab==='passive'){
+  renderModeDiagram(s,state);renderModeMini();return;
+ }
+ let mobile=window.innerWidth<681,kind=s.channel,dir=s.dir,port=state.port==='—'?'—':state.port;
+ const mode=tab==='lifecycle'?lifeMode:'passive';
+ const color=kind==='control'?'#2569df':kind==='blocked'?'#d8484f':'#159b59';
+ let svg='';
+ if(!mobile){
+  const c='<rect x="32" y="89" width="224" height="95" rx="14" fill="#ebf4ff" stroke="#70a4ef" stroke-width="2.5"/><text x="144" y="128" font-size="19" font-weight="850" text-anchor="middle" fill="#235b96">💻 FTP Client</text><text x="144" y="154" font-size="13" text-anchor="middle" fill="#59738f">198.51.100.10</text>';
+  const srv='<rect x="744" y="89" width="224" height="95" rx="14" fill="#e9f9ee" stroke="#62bb89" stroke-width="2.5"/><text x="855" y="128" font-size="19" font-weight="850" text-anchor="middle" fill="#206b4e">🖧 FTP Server</text><text x="855" y="154" font-size="13" text-anchor="middle" fill="#59738f">203.0.113.20</text>';
+  const labelControl='KONTROL TCP • CLIENT:53000 ↔ SERVER:21 • PERSISTENT';
+  const labelData=mode==='active'?'DATA TCP • SERVER:20 → CLIENT PORT':'DATA TCP • CLIENT → PORT PASV SERVER';
+  const base=`<rect width="1000" height="470" fill="white"/><rect x="20" y="205" width="960" height="93" rx="12" fill="#eef5ff" stroke="#d4e4f8"/><rect x="20" y="317" width="960" height="109" rx="12" fill="#edf9f2" stroke="#cde9d9"/><text x="500" y="226" text-anchor="middle" font-size="16" fill="#285f9e" font-weight="850">${labelControl}</text><text x="500" y="338" text-anchor="middle" font-size="15.5" fill="#1b7c50" font-weight="850">${labelData}</text><path d="M256 266 L744 266" stroke="#cadcf5" stroke-width="2.5" stroke-dasharray="9 5"/><path d="M256 378 L744 378" stroke="#bddfcb" stroke-width="2.5" stroke-dasharray="9 5"/>`;
+  let path='';let y=kind==='control'?266:378;
+  if(['control','data','file'].includes(kind))path=dir==='s2c'?`M744 ${y} L256 ${y}`:`M256 ${y} L744 ${y}`;
+  if(kind==='close')path='';
+  const caption=kind==='control'?'PERINTAH / STATUS melalui kontrol TCP 21':kind==='file'?(dir==='s2c'?'ISI FILE DOWNLOAD: SERVER → CLIENT':'ISI FILE UPLOAD: CLIENT → SERVER'):kind==='close'?'DATA TCP ditutup; KONTROL tetap aktif':kind==='internal'?'Persiapan port data':'TCP DATA terbentuk terpisah dari KONTROL';
+  svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470"><defs>${arrowMarker('ov-a',color)}</defs>${base}${c}${srv}${path?`<path d="${path}" stroke="${color}" stroke-width="5" fill="none" marker-end="url(#ov-a)"/><circle r="9" fill="${color}" stroke="#fff" stroke-width="3"><animateMotion dur="1.6s" repeatCount="indefinite" path="${path}"/></circle>`:''}<rect x="242" y="437" width="516" height="25" rx="11" fill="#ecf3fd"/><text x="500" y="454" text-anchor="middle" font-size="13" fill="#315a85" font-weight="850">${svgEsc(caption)}</text></svg>`;
+ }else{
+  const y1=109,y2=550,up=dir==='s2c',kinddata=kind!=='control';
+  const x=kinddata?414:189;
+  const path=['control','data','file'].includes(kind)?`M${x} ${up?y2:y1} L${x} ${up?y1:y2}`:'';
+  const caption=kind==='control'?'KONTROL TCP 21':kind==='file'?(up?'DOWNLOAD S→C':'UPLOAD C→S'):'DATA TCP terpisah dari kontrol';
+  svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 680"><defs>${arrowMarker('ov-a',color)}</defs><rect width="600" height="680" fill="#fff"/><rect x="73" y="35" width="454" height="90" rx="13" fill="#eaf4ff" stroke="#6fa8f0" stroke-width="2"/><text x="300" y="75" font-size="23" text-anchor="middle" fill="#23588d" font-weight="850">💻 FTP Client</text><text x="300" y="102" text-anchor="middle" font-size="15" fill="#5c7590">198.51.100.10</text><rect x="73" y="535" width="454" height="90" rx="13" fill="#e9f8ef" stroke="#69bb8a" stroke-width="2"/><text x="300" y="577" font-size="23" text-anchor="middle" fill="#236747" font-weight="850">🖧 FTP Server</text><text x="300" y="602" text-anchor="middle" font-size="15" fill="#5c7590">203.0.113.20</text><rect x="70" y="150" width="240" height="62" rx="9" fill="#eef5ff"/><text x="190" y="177" font-size="17" fill="#245eb1" font-weight="850" text-anchor="middle">KONTROL TCP 21</text><text x="190" y="198" font-size="12" fill="#5c7590" text-anchor="middle">Perintah dan respons</text><rect x="325" y="150" width="240" height="62" rx="9" fill="#e9f9ee"/><text x="445" y="177" font-size="17" fill="#147a4c" font-weight="850" text-anchor="middle">DATA TCP</text><text x="445" y="198" font-size="12" fill="#5c7590" text-anchor="middle">Isi file / listing</text><path d="M189 225 V534" stroke="#c3d9f4" stroke-dasharray="9 5" stroke-width="3"/><path d="M414 225 V534" stroke="#c4e9d4" stroke-dasharray="9 5" stroke-width="3"/>${path?`<path d="${path}" stroke="${color}" stroke-width="6" fill="none" marker-end="url(#ov-a)"/><circle r="9" fill="${color}" stroke="#fff" stroke-width="2"><animateMotion path="${path}" dur="1.6s" repeatCount="indefinite"/></circle>`:''}<rect x="75" y="641" width="450" height="29" rx="12" fill="#eef4fe"/><text x="300" y="662" font-size="14" font-weight="800" fill="#31608d" text-anchor="middle">${svgEsc(caption)}</text></svg>`;
+ }
+ $('diagram').innerHTML=svg.replace(/^<svg[^>]*>/,'').replace(/<\/svg>\s*$/,'');
+ $('diagram').setAttribute('viewBox',mobile?'0 0 600 680':'0 0 1000 470');
+ $('diagram').style.aspectRatio=mobile?'600/680':'1000/470';
+ if(!playing)$('diagram').pauseAnimations?.();else $('diagram').unpauseAnimations?.();
+}
+$('scenario').addEventListener('change',e=>{scenario=e.target.value;configureSteps();});$('lifeMode').addEventListener('change',e=>{lifeMode=e.target.value;configureSteps();});$('prev').addEventListener('click',()=>{stop();idx=Math.max(0,idx-1);draw();});$('next').addEventListener('click',()=>{stop();idx=Math.min(steps.length-1,idx+1);draw();});$('reset').addEventListener('click',()=>{stop();idx=0;draw();});$('play').addEventListener('click',start);$('speed').addEventListener('change',e=>{speed=Number(e.target.value);if(playing){stop();start();}});$('timeline').addEventListener('click',e=>{let b=e.target.closest('[data-step]');if(!b)return;stop();idx=Number(b.dataset.step);draw();});document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
+window.addEventListener('resize',()=>{if(tab!=='reference')renderSvg(steps[idx],currentState())});
+document.addEventListener('keydown',e=>{if(['SELECT','INPUT','TEXTAREA','BUTTON'].includes(document.activeElement?.tagName))return;if(e.key==='ArrowRight'&&tab!=='reference'){e.preventDefault();stop();idx=Math.min(steps.length-1,idx+1);draw();}if(e.key==='ArrowLeft'&&tab!=='reference'){e.preventDefault();stop();idx=Math.max(0,idx-1);draw();}});
+switchTab('overview');
+</script>
+</body>
+</html>
