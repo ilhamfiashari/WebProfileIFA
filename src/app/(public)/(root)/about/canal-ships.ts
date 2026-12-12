@@ -1046,12 +1046,27 @@ export function canalWaterShader(shipUniform: THREE.Vector4[], hullUniform: THRE
           foam += f.x; turbulence += f.y;
         }
         vec2 slope = vec2(hx - h0, hz - h0) / e;
-        // Wind ripples, anchored in the water: one tiling normal map, two scales
-        // drifting in different directions (mips calm the far water).
+        // Multi-directional Gerstner swell + tiling normal-map ripples + rain rings.
         vec4 nA = texture2D(waterNormal, waterPoint / 40.0 + vec2(0.0045, 0.0105) * time);
         vec4 nB = texture2D(waterNormal, waterPoint.yx / 24.0 + vec2(-0.0085, 0.0035) * time);
-        vec2 ripple = (nA.xy * 2.0 - 1.0) + (nB.yx * 2.0 - 1.0) * vec2(-0.75, 0.75);
-        slope += ripple * waterRipple;
+        vec4 nC = texture2D(waterNormal, waterPoint / 13.0 + vec2(0.012, -0.009) * time);
+        vec2 ripple = (nA.xy * 2.0 - 1.0)
+          + (nB.yx * 2.0 - 1.0) * vec2(-0.78, 0.78)
+          + (nC.xy * 2.0 - 1.0) * 0.35;
+        vec2 swell = vec2(
+          cos(dot(waterPoint, vec2(0.085, 0.052)) - time * 1.65) * 0.55
+            + cos(dot(waterPoint, vec2(-0.048, 0.115)) - time * 2.15 + 1.4) * 0.35,
+          sin(dot(waterPoint, vec2(0.062, -0.095)) - time * 1.85 + 2.3) * 0.5
+        );
+        slope += (ripple + swell * 0.65) * waterRipple;
+        if (waterRain > 0.05) {
+          vec2 rc = waterPoint / 3.8, rid = floor(rc);
+          float rseed = atmoHash(rid);
+          float rage = fract(time * (1.1 + rseed * 0.65) + rseed * 6.28);
+          vec2 rd = fract(rc) - 0.5;
+          float ring = smoothstep(0.075, 0.0, abs(length(rd) - rage * 0.43)) * (1.0 - rage);
+          slope += normalize(rd + 0.001) * ring * waterRain * 0.22;
+        }
         float viewDistance = length(vWorld - cameraPosition);
         float visibility = exp(-atmoOptical(atmoEyeHeight, vWorld.y - cameraPosition.y, viewDistance) * 0.6);
         vec3 normal = normalize(vec3(-slope.x, 1.0, -slope.y));

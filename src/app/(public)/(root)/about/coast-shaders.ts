@@ -44,13 +44,52 @@ attribute float aCell;
 ${COAST_GLSL}
 varying vec3 vRel;
 varying vec2 vWorld;
+varying float vCrest;
 void main() {
   // Vertices stay on world-aligned positions of their own ring.
   vec2 world = position.xz + floor(coastOrigin / aCell) * aCell;
   vWorld = world;
   vec2 d = world - coastOrigin;
   vec2 ground = coastGround(world);
-  vec3 p = vec3(d.x, max(ground.x, ground.y) - dot(d, d) / ${CURVE}, d.y);
+  float waterDepth = max(0.0, ground.y - ground.x);
+  float dist2d = length(d);
+  float isLake = step(0.5, ground.y);
+  float seaAmp = (0.35 + coastSea.x * 1.35) * mix(1.0, 0.22, isLake);
+  float waveMask = smoothstep(0.5, 16.0, waterDepth) * (1.0 - smoothstep(1800.0, 9500.0, dist2d)) * step(0.01, waterDepth);
+  float t = coastParams.z;
+  vec3 disp = vec3(0.0);
+  float crest = 0.0;
+  if (waveMask > 0.001) {
+    // 4 directional 3D Gerstner swells displace ocean vertices for real undulating waves.
+    vec2 dir0 = vec2(0.84, 0.54);
+    float ph0 = dot(dir0, world) * 0.022 - t * 1.45;
+    float a0 = 1.15 * seaAmp;
+    disp += vec3(dir0.x * cos(ph0) * a0 * 0.45, sin(ph0) * a0, dir0.y * cos(ph0) * a0 * 0.45);
+    crest += max(0.0, sin(ph0)) * 0.42;
+
+    vec2 dir1 = vec2(-0.38, 0.92);
+    float ph1 = dot(dir1, world) * 0.041 - t * 1.98 + 1.3;
+    float a1 = 0.68 * seaAmp;
+    disp += vec3(dir1.x * cos(ph1) * a1 * 0.45, sin(ph1) * a1, dir1.y * cos(ph1) * a1 * 0.45);
+    crest += max(0.0, sin(ph1)) * 0.30;
+
+    vec2 dir2 = vec2(0.96, -0.28);
+    float ph2 = dot(dir2, world) * 0.078 - t * 2.75 + 2.7;
+    float a2 = 0.34 * seaAmp;
+    disp += vec3(dir2.x * cos(ph2) * a2 * 0.4, sin(ph2) * a2, dir2.y * cos(ph2) * a2 * 0.4);
+    crest += max(0.0, sin(ph2)) * 0.18;
+
+    vec2 dir3 = vec2(-0.76, -0.65);
+    float ph3 = dot(dir3, world) * 0.13 - t * 3.45 + 4.1;
+    float a3 = 0.18 * seaAmp;
+    disp += vec3(dir3.x * cos(ph3) * a3 * 0.35, sin(ph3) * a3, dir3.y * cos(ph3) * a3 * 0.35);
+    crest += max(0.0, sin(ph3)) * 0.10;
+
+    disp *= waveMask;
+    crest *= waveMask;
+  }
+  vCrest = crest;
+  vec3 p = vec3(d.x + disp.x, max(ground.x, ground.y) + disp.y - dot(d, d) / ${CURVE}, d.y + disp.z);
   vRel = p - vec3(0.0, cameraPosition.y, 0.0);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
@@ -75,6 +114,7 @@ uniform vec3 coastAmbient;
 uniform vec4 coastShips[${COAST_SHIPS}];
 varying vec3 vRel;
 varying vec2 vWorld;
+varying float vCrest;
 float coastRoadX(float z) {
   ${coastRoadLine}
   return ${COAST_ROAD[COAST_ROAD.length - 1][1].toFixed(1)};
@@ -246,44 +286,92 @@ void main() {
     vec2 windPatch = vec2(atmoNoise(vWorld / 1730.0), atmoNoise(vWorld / 2130.0 + 8.));
     float warp = windPatch.x * 6.0, kept = 0.0;
     vec2 tilt = vec2(0.0);
-    for (int i = 0; i < 6; i++) {
-      float fi = float(i), lambda = 430.0 * pow(0.42, fi), k = 6.2832 / lambda;
-      float angle = 0.9 + sin(fi * 2.4) * 0.94;
+    float crestEnergy = vCrest;
+    // 8 multi-directional Gerstner-sharpened wave trains (long ocean swells down to wind chop).
+    for (int i = 0; i < 8; i++) {
+      float fi = float(i), lambda = 440.0 * pow(0.47, fi), k = 6.2832 / lambda;
+      float angle = 0.72 + sin(fi * 2.31 + 0.4) * 1.18 + fi * 0.42;
       vec2 dir = vec2(cos(angle), sin(angle));
-      float fade = 1.0 - smoothstep(lambda * 0.2, lambda * 0.8, foot);
-      // Each train is bent by its own slow noise, so crests are short and never line up into stripes;
-      // the long swell is the gentlest, the chop the steepest.
-      float bend = warp * (1.0 + fi * 0.3) + atmoNoise(vWorld / (lambda * 1.3) + fi * 17.0) * 9.0;
-      tilt += dir * cos(dot(dir, vWorld) * k - sqrt(9.81 * k) * t + bend) * (0.022 + sea * 0.075) * mix(0.22, 1.0, fi / 5.0) * fade;
+      float fade = 1.0 - smoothstep(lambda * 0.18, lambda * 0.85, foot);
+      // Domain-warped wave fronts break into realistic interlocking crests instead of regular stripes.
+      float bend = warp * (1.0 + fi * 0.28) + atmoNoise(vWorld / (lambda * 1.25) + fi * 17.3) * 8.5;
+      float phase = dot(dir, vWorld) * k - sqrt(9.81 * k) * t * (1.0 + sea * 0.14) + bend;
+      float s = sin(phase);
+      float c = cos(phase);
+      // Steepness sharpens wave ridges (trochoidal Gerstner profile).
+      float steep = 1.0 + 0.38 * max(0.0, s) * (0.4 + sea * 0.8);
+      float amp = (0.026 + sea * 0.088) * mix(0.24, 1.05, fi / 7.0) * fade;
+      tilt += dir * c * steep * amp;
+      crestEnergy += max(0.0, s) * mix(0.18, 0.06, fi / 7.0) * fade;
       kept += fade;
     }
-    float rough = clamp(1.0 - kept / 6.0 + coastSea.y * 0.3, 0.0, 1.0);
-    float crisp = 1.0 - smoothstep(1.0, 6.0, foot);
-    tilt += vec2(atmoNoise(vWorld / 3.1 + t * 0.9) - 0.5, atmoNoise(vWorld / 3.1 - t * 0.8 + 19.0) - 0.5) * crisp * (0.1 + sea * 0.25 + coastSea.y * 0.3);
+    float rough = clamp(1.0 - kept / 8.0 + coastSea.y * 0.28, 0.0, 1.0);
+    float crisp = 1.0 - smoothstep(1.0, 8.5, foot);
+    // Fine capillary ripples + raindrop micro-rings on close water.
+    vec2 capUvA = vWorld / 2.9 + vec2(t * 0.85, -t * 0.62);
+    vec2 capUvB = vWorld / 1.45 + vec2(-t * 1.15, t * 0.92);
+    tilt += (vec2(atmoNoise(capUvA) - 0.5, atmoNoise(capUvA + 19.0) - 0.5) * 0.72
+      + vec2(atmoNoise(capUvB) - 0.5, atmoNoise(capUvB + 37.0) - 0.5) * 0.42)
+      * crisp * (0.12 + sea * 0.28 + coastSea.y * 0.34);
+    if (coastSea.y > 0.05 && crisp > 0.05) {
+      vec2 rCell = vWorld / 4.2, rId = floor(rCell);
+      float rSeed = atmoHash(rId);
+      float rAge = fract(t * (0.95 + rSeed * 0.6) + rSeed * 6.3);
+      vec2 rDelta = fract(rCell) - 0.5;
+      float rRing = smoothstep(0.08, 0.0, abs(length(rDelta) - rAge * 0.44)) * (1.0 - rAge);
+      tilt += normalize(rDelta + 0.001) * rRing * coastSea.y * crisp * 0.36;
+    }
     vec3 n = normalize(vec3(-tilt.x, 1.0, -tilt.y));
-    // A lake is ringed by land and trees, so it mirrors less open sky than the sea does.
-    float fresnel = (0.02 + 0.98 * pow(1.0 - max(dot(-view, n), 0.0), 5.0)) * (1.0 - rough * 0.35) * mix(1.0, 0.5, lake);
+    // Schlick Fresnel reflection.
+    float ndotv = max(dot(-view, n), 0.0);
+    float fresnel = (0.02 + 0.98 * pow(1.0 - ndotv, 5.0)) * (1.0 - rough * 0.32) * mix(1.0, 0.52, lake);
     vec3 r = reflect(view, n);
     r = normalize(vec3(r.x, abs(r.y) + 0.02, r.z));
     vec3 sky = mix(atmoSkyBase(r), mix(atmoCloudShade, atmoCloudLit, 0.5), smoothstep(0.5, 1.0, atmoCloud.x) * 0.6);
-    // Turquoise over the sandy shallows, deepening to navy in the strait.
-    vec3 glow = coastAmbient * 1.4 + sunLight * 0.28 * max(sun.y, 0.0);
-    vec3 body = mix(mix(vec3(0.03, 0.27, 0.26), vec3(0.05, 0.16, 0.11), lake), mix(vec3(0.006, 0.03, 0.062), vec3(0.012, 0.045, 0.04), lake), 1.0 - exp(-depth / 13.0)) * glow;
-    body *= .82 + .42 * windPatch.y;
+    // Physically-inspired water absorption: sandy turquoise shallows -> emerald mid-water -> deep cobalt ocean.
+    vec3 glow = coastAmbient * 1.42 + sunLight * 0.32 * max(sun.y, 0.0);
+    vec3 shallowCol = mix(vec3(0.035, 0.34, 0.33), vec3(0.05, 0.17, 0.12), lake);
+    vec3 midCol = mix(vec3(0.012, 0.12, 0.18), vec3(0.02, 0.08, 0.07), lake);
+    vec3 deepCol = mix(vec3(0.005, 0.028, 0.068), vec3(0.011, 0.042, 0.038), lake);
+    vec3 body = mix(shallowCol, midCol, 1.0 - exp(-depth / 6.5));
+    body = mix(body, deepCol, 1.0 - exp(-depth / 18.0)) * glow;
+    body *= .84 + .38 * windPatch.y;
+    // Subsurface scattering (SSS): sunlight refracting turquoise-emerald through backlit wave crests.
+    float sssFacing = pow(clamp(dot(view, normalize(sun + n * 0.45)), 0.0, 1.0), 3.6);
+    float sssCrest = clamp(crestEnergy * 0.85, 0.0, 1.2) * (0.25 + 0.75 * smoothstep(2.0, 22.0, depth));
+    vec3 sssColor = mix(vec3(0.03, 0.46, 0.42), vec3(0.08, 0.54, 0.44), smoothstep(20.0, 3.0, depth));
+    body += sssColor * sunLight * (sssFacing * 0.55 + 0.16 * max(0.0, dot(n, sun))) * sssCrest * (1.0 - lake * 0.7);
     // Coral and seagrass darken patches of the shallows.
-    body = mix(body, vec3(0.03, 0.1, 0.08) * glow, smoothstep(0.55, 0.75, atmoFbm(vWorld / 260.0, 3)) * smoothstep(14.0, 4.0, depth) * smoothstep(0.6, 2.5, depth) * 0.6 * (1.0 - lake));
-    body = mix(vec3(0.56, 0.47, 0.33) * glow * 0.7, body, 1.0 - exp(-depth / 1.7));
+    body = mix(body, vec3(0.028, 0.095, 0.078) * glow, smoothstep(0.55, 0.75, atmoFbm(vWorld / 260.0, 3)) * smoothstep(14.0, 4.0, depth) * smoothstep(0.6, 2.5, depth) * 0.6 * (1.0 - lake));
+    // Animated shallow-water caustics sparkling on the sandy seafloor.
+    float causticMask = smoothstep(6.5, 0.6, depth) * smoothstep(0.08, 0.55, depth) * (1.0 - smoothstep(140.0, 1800.0, dist)) * (1.0 - lake * 0.75);
+    if (causticMask > 0.01) {
+      float cA = abs(atmoNoise(vWorld / 5.2 + vec2(t * 0.42, t * 0.28)) - 0.5);
+      float cB = abs(atmoNoise(vWorld / 3.7 - vec2(t * 0.35, -t * 0.48) + 11.0) - 0.5);
+      float caustic = pow(1.0 - min(1.0, (cA + cB) * 2.4), 3.0);
+      body += vec3(0.45, 0.78, 0.74) * sunLight * caustic * causticMask * 0.52;
+    }
+    body = mix(vec3(0.56, 0.47, 0.33) * glow * 0.72, body, 1.0 - exp(-depth / 1.65));
     color = mix(body, sky, fresnel);
-    // Sun glitter and, at night, the moon's path.
-    color += sunLight * pow(max(dot(r, sun), 0.0), mix(900.0, 38.0, rough)) * mix(2.2, 0.22, rough);
-    color += vec3(0.55, 0.62, 0.8) * coastMoon.w * pow(max(dot(r, coastMoon.xyz), 0.0), mix(500.0, 30.0, rough)) * mix(1.4, 0.16, rough);
-    // Surf: crests follow the depth contours toward the beach and break in the last few metres.
-    float breakup = atmoNoise(vWorld / 6.5 + t * 0.15);
-    float crests = pow(0.5 + 0.5 * sin(depth * 1.55 + t * 1.1 + atmoNoise(vWorld / 46.0) * 5.0), 5.0);
-    float surf = (crests * smoothstep(5.5, 0.5, depth) * 0.75 + smoothstep(1.1, 0.1, depth)) * smoothstep(0.25, 0.6, breakup + crests * 0.3);
-    surf = mix(smoothstep(4.5, 0.0, depth) * 0.55, surf, 1.0 - smoothstep(4000.0, 16000.0, dist)) * (1.0 - lake * 0.92);
-    // Whitecaps only in a strong wind, and only close enough to resolve.
-    float caps = smoothstep(0.72, 0.9, atmoNoise(vWorld / 38.0 + t * 0.25) * (0.55 + sea * 0.55)) * (1.0 - smoothstep(600.0, 9000.0, dist)) * smoothstep(0.45, 1.0, sea);
+    // Dual-lobe sun glitter (sharp diamond sparkle + warm golden sheen) and moon path at night.
+    vec3 halfSun = normalize(-view + sun);
+    float nhSun = max(dot(n, halfSun), 0.0);
+    color += sunLight * (pow(max(dot(r, sun), 0.0), mix(1100.0, 48.0, rough)) * mix(2.6, 0.25, rough)
+      + pow(nhSun, mix(260.0, 26.0, rough)) * mix(0.42, 0.08, rough));
+    color += vec3(0.58, 0.66, 0.86) * coastMoon.w * pow(max(dot(r, coastMoon.xyz), 0.0), mix(620.0, 34.0, rough)) * mix(1.6, 0.18, rough);
+    // Multi-layered surf: two staggered wave trains rolling shoreward + lacy foam breakup.
+    float breakup = atmoNoise(vWorld / 5.8 + t * 0.18);
+    float foamWeb = atmoNoise(vWorld / 2.6 - t * 0.22 + breakup * 1.4);
+    float shorePhase = depth * 1.65 + t * 1.35 + atmoNoise(vWorld / 44.0) * 5.2;
+    float crestA = pow(0.5 + 0.5 * sin(shorePhase), 5.0);
+    float crestB = pow(0.5 + 0.5 * sin(shorePhase * 0.62 - 1.4), 6.0);
+    float surf = ((crestA * 0.78 + crestB * 0.48) * smoothstep(7.2, 0.45, depth) + smoothstep(1.25, 0.08, depth) * 0.92)
+      * smoothstep(0.22, 0.62, breakup * 0.65 + foamWeb * 0.45 + crestA * 0.25);
+    surf = mix(smoothstep(4.8, 0.0, depth) * 0.55, surf, 1.0 - smoothstep(4200.0, 16500.0, dist)) * (1.0 - lake * 0.92);
+    // Dynamic wind-driven whitecaps forming along steep wave crests.
+    float steepMask = smoothstep(0.32, 0.82, crestEnergy + length(tilt) * 0.85);
+    float caps = smoothstep(0.58, 0.86, (breakup * 0.6 + foamWeb * 0.4) * (0.45 + sea * 0.65) + steepMask * 0.35)
+      * (1.0 - smoothstep(700.0, 10500.0, dist)) * smoothstep(0.25, 0.95, sea) * (1.0 - lake * 0.9);
     float wake = 0.0;
     for (int i = 0; i < ${COAST_SHIPS}; i++) {
       vec4 ship = coastShips[i];
@@ -293,8 +381,8 @@ void main() {
       if (behind <= 0.0 || behind > ship.w * 6.0) continue;
       float fade = 1.0 - behind / (ship.w * 6.0);
       // Two faint Kelvin arms at 19.5 degrees and the churned track between them, both breaking up as they age.
-      wake += smoothstep(ship.w * 0.03 + behind * 0.022, 0.0, abs(abs(side) - behind * 0.354 - ship.w * 0.07)) * fade * fade * 0.3 * (0.4 + 0.6 * breakup);
-      wake += exp(-pow(side / (ship.w * 0.07 + behind * 0.03), 2.0)) * fade * fade * 0.6 * (0.45 + 0.55 * breakup);
+      wake += smoothstep(ship.w * 0.03 + behind * 0.022, 0.0, abs(abs(side) - behind * 0.354 - ship.w * 0.07)) * fade * fade * 0.32 * (0.4 + 0.6 * breakup);
+      wake += exp(-pow(side / (ship.w * 0.07 + behind * 0.03), 2.0)) * fade * fade * 0.62 * (0.45 + 0.55 * breakup);
     }
     float plunge = 0.0;
     if (lake > 0.5 && abs(river.x) < 258.0 && abs(river.y - 620.0) < 382.0) {
@@ -302,7 +390,7 @@ void main() {
       float eddies = 0.55 + 0.45 * sin(radius / 11.0 - t * 2.4 + breakup * 4.0);
       plunge = exp(-pow(radius / 109.0, 2.0)) * (0.67 + 0.22 * eddies);
     }
-    color = mix(color, vec3(0.86, 0.9, 0.92) * (coastAmbient * 1.2 + sunLight * 0.34), clamp(surf + caps + wake + plunge, 0.0, 1.0));
+    color = mix(color, vec3(0.88, 0.92, 0.95) * (coastAmbient * 1.24 + sunLight * 0.38), clamp(surf + caps + wake + plunge, 0.0, 1.0));
   }
   color += vec3(0.5, 0.56, 0.75) * atmoFlash.w * 0.12;
   gl_FragColor = vec4(atmoApplyFog(color, vRel), 1.0);
