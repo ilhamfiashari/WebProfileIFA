@@ -20,7 +20,7 @@ npm run start:dev
 ## Stack
 
 - **Framework:** NestJS 11 (`@nestjs/common`, `core`, `jwt`, `passport`, `schedule`, `throttler`) + TypeScript.
-- **Database:** SQLite via Prisma ORM (`@prisma/client` 6.x) with **115 migrations** applied automatically on container startup.
+- **Database:** SQLite via Prisma ORM (`@prisma/client` 6.x) with **116 migrations** applied automatically on container startup.
 - **Auth & Password Hashing:** JWT (`HS256`) with server-tracked `AdminSession` and `tokenVersion` revocation checks, Google ID token verification for Google sign-in, and **Argon2id** hashing (legacy bcrypt hashes are transparently upgraded on login).
 - **MFA & Security Alerts:** Email OTP, WebAuthn Passkeys (`@simplewebauthn/server`), TOTP authenticator apps, one-time recovery codes, step-up verification for sensitive operations, login risk scoring, and automated suspicious-login alerts (`security-alerts`).
 - **Scheduled Jobs (`@nestjs/schedule`):** Single-instance in-process cron tasks:

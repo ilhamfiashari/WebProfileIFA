@@ -76,19 +76,18 @@ async function seedSkills() {
         published: true,
       },
       {
-        name: 'Steganography & Digital Watermarking',
+        name: 'Steganography',
         description:
-          'Research on information hiding and digital media protection.',
+          'Research on covert information hiding and coverless steganography across digital media.',
         details: [
           'Coverless Steganography',
           'Image Steganography',
           'Audio Steganography',
           'Video Steganography',
-          'Digital Watermarking',
           'Information Hiding & Detection',
         ].join('\n'),
         rating: 5,
-        icon: 'paper',
+        icon: 'eye',
         order: 2,
         published: true,
       },
