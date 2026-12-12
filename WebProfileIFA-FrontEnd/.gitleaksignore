@@ -1,6 +1,0 @@
-# Reviewed gitleaks false positives (one fingerprint per finding).
-# Format: <commit>:<file>:<rule>:<line>
-
-# Character alphabet for generateAccessCode(), not a secret (flagged for its
-# high entropy: 32 unique characters).
-c8f883847b646779bc111fff56973b7c9e5f6b30:src/app/(admin)/admin-ifa/courses/[id]/materials/MaterialForm.tsx:generic-api-key:56

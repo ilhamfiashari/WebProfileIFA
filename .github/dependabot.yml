@@ -1,0 +1,25 @@
+version: 2
+
+# Weekly update PRs for GitHub Actions (pinned to commit SHAs) and Docker base images.
+# npm is deliberately omitted: use weekly `npm audit` + `npm audit fix` workflow instead.
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: /WebProfileIFA-Backend
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: docker
+    directory: /WebProfileIFA-FrontEnd
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']

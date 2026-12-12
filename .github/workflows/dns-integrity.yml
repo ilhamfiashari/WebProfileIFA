@@ -1,13 +1,10 @@
 name: DNS & site integrity
 
-# Detects DNS hijacking, wildcard abuse, CAA tampering, TLS downgrade, and
-# search-engine cloaking ("DNS gacor" spam) against the production domain.
-
 on:
   push:
     branches: [main]
     paths:
-      - 'deploy/ci/check-dns-integrity.mjs'
+      - 'WebProfileIFA-Backend/deploy/ci/check-dns-integrity.mjs'
       - '.github/workflows/dns-integrity.yml'
   workflow_dispatch:
   schedule:
@@ -40,4 +37,4 @@ jobs:
           DNS_EXPECTED_LAB_IPS: ${{ vars.DNS_EXPECTED_LAB_IPS }}
           DNS_EXPECTED_CAA: ${{ vars.DNS_EXPECTED_CAA }}
           REQUIRE_DNSSEC: ${{ vars.REQUIRE_DNSSEC }}
-        run: node deploy/ci/check-dns-integrity.mjs
+        run: node WebProfileIFA-Backend/deploy/ci/check-dns-integrity.mjs

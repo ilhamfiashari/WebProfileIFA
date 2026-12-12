@@ -1,20 +1,12 @@
 name: Deploy to production
 
-# Builds BOTH images on a native amd64 runner (the Dockerfiles compile the code,
-# so a broken build fails here before anything reaches the server), uploads them
-# through the restricted `ghdeploy` SSH gate and switches the stack. The server
-# snapshots the database first and rolls back by itself if the release is not
-# healthy.
-#
-# Triggers: push to main here, a push to main in the frontend repo (it sends a
-# `frontend-updated` dispatch), or the "Run workflow" button.
+# Builds BOTH backend & frontend images from this monorepo on a native amd64 runner,
+# uploads them through the restricted `ghdeploy` SSH gate, and switches the stack.
 # Off until the repository variable CD_ENABLED is set to "true".
 
 on:
   push:
     branches: [main]
-  repository_dispatch:
-    types: [frontend-updated]
   workflow_dispatch:
 
 permissions:
@@ -37,12 +29,16 @@ jobs:
     if: ${{ vars.CD_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: WebProfileIFA-Backend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: WebProfileIFA-Backend/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npx prisma generate
       - run: npm test -- --ci
@@ -55,29 +51,18 @@ jobs:
     timeout-minutes: 45
     environment: production
     steps:
-      - name: Check the secrets exist
+      - name: Check the deploy key exists
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          CROSS_REPO_TOKEN: ${{ secrets.CROSS_REPO_TOKEN }}
         run: |
           [ -n "$DEPLOY_SSH_KEY" ] || { echo "::error::secret DEPLOY_SSH_KEY is not set"; exit 1; }
-          [ -n "$CROSS_REPO_TOKEN" ] || { echo "::error::secret CROSS_REPO_TOKEN is not set"; exit 1; }
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: backend
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ilhamfiashari/WebProfileIFA-Frontend
-          ref: main
-          token: ${{ secrets.CROSS_REPO_TOKEN }}
-          path: frontend
 
       - name: Compute the image tag
         id: tag
         run: |
-          TAG="$(git -C backend rev-parse --short=7 HEAD)-$(git -C frontend rev-parse --short=7 HEAD)"
+          TAG="$(git rev-parse --short=7 HEAD)"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "Deploying $TAG"
 
@@ -86,7 +71,7 @@ jobs:
       - name: Build backend image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: backend
+          context: WebProfileIFA-Backend
           platforms: linux/amd64
           load: true
           tags: webprofileifa-backend:${{ steps.tag.outputs.tag }}
@@ -96,7 +81,7 @@ jobs:
       - name: Build frontend image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: frontend
+          context: WebProfileIFA-FrontEnd
           platforms: linux/amd64
           load: true
           build-args: NEXT_PUBLIC_SITE_URL=${{ env.SITE_URL }}
@@ -126,7 +111,7 @@ jobs:
           TAG='${{ steps.tag.outputs.tag }}'
           SSH_KEY="$HOME/.ssh/deploy_key" \
           SSH_EXTRA="-o UserKnownHostsFile=$HOME/.ssh/known_hosts -o StrictHostKeyChecking=yes" \
-            backend/deploy/ci/push-and-apply.sh "dist-images/webprofileifa-$TAG.tar.gz" "$TAG"
+            WebProfileIFA-Backend/deploy/ci/push-and-apply.sh "dist-images/webprofileifa-$TAG.tar.gz" "$TAG"
 
       - name: Remove the SSH key
         if: always()

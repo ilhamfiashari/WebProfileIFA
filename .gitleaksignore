@@ -1,4 +1,4 @@
-# Reviewed gitleaks false positives (one fingerprint per finding).
+# Reviewed gitleaks false positives across Backend & Frontend (preserved historical SHAs).
 # Format: <commit>:<file>:<rule>:<line>
 
 # Public CircleCI badge token from the default NestJS README template.
@@ -10,3 +10,6 @@
 # Dummy secrets ("fuzz-...") set only for the throwaway fuzz-test database.
 1c6683f961c1e649c1d9522b311e08c2824b2f7e:test/fuzz/api.fuzz.ts:generic-api-key:91
 1c6683f961c1e649c1d9522b311e08c2824b2f7e:test/fuzz/api.fuzz.ts:generic-api-key:92
+
+# Character alphabet for generateAccessCode(), not a secret (32 unique characters).
+c8f883847b646779bc111fff56973b7c9e5f6b30:src/app/(admin)/admin-ifa/courses/[id]/materials/MaterialForm.tsx:generic-api-key:56

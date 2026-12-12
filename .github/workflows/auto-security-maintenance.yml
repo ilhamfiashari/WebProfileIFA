@@ -1,9 +1,5 @@
 name: Auto Security & Dependabot Maintenance
 
-# 1. Auto-merges passing Dependabot PRs into main and triggers production deploy.
-# 2. Runs weekly `npm audit fix` (+ full typecheck & build); if lockfile updates
-#    safely and passes all checks, commits, pushes, and triggers deploy.
-
 on:
   workflow_run:
     workflows: ["CI"]
@@ -16,6 +12,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 jobs:
   merge-dependabot:
@@ -33,7 +30,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
-          CROSS_REPO_TOKEN: ${{ secrets.CROSS_REPO_TOKEN }}
           CD_ENABLED: ${{ vars.CD_ENABLED }}
         run: |
           set -euo pipefail
@@ -49,59 +45,72 @@ jobs:
             exit 0
           fi
           gh pr merge "$PR_NUMBER" --repo "$REPO" --squash --delete-branch
-          if [ "$CD_ENABLED" = "true" ] && [ -n "$CROSS_REPO_TOKEN" ]; then
-            curl -fsS -X POST \
-              -H "Accept: application/vnd.github+json" \
-              -H "Authorization: Bearer $CROSS_REPO_TOKEN" \
-              https://api.github.com/repos/ilhamfiashari/WebProfileIFA-Backend/dispatches \
-              -d '{"event_type":"frontend-updated"}'
+          if [ "$CD_ENABLED" = "true" ]; then
+            gh workflow run deploy.yml --repo "$REPO"
           fi
 
   auto-audit-fix:
     name: Auto npm audit fix & deploy
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      - name: Apply compatible security fixes
-        run: npm audit fix --no-audit --no-fund || true
-      - name: Check if dependencies changed
+
+      - name: Apply compatible fixes (Backend)
+        working-directory: WebProfileIFA-Backend
+        run: |
+          npm ci --no-audit --no-fund
+          npm audit fix --no-audit --no-fund || true
+
+      - name: Apply compatible fixes (Frontend)
+        working-directory: WebProfileIFA-FrontEnd
+        run: |
+          npm ci --no-audit --no-fund
+          npm audit fix --no-audit --no-fund || true
+
+      - name: Check if lockfiles changed
         id: diff
         run: |
-          if git diff --quiet package.json package-lock.json; then
+          if git diff --quiet WebProfileIFA-Backend/package.json WebProfileIFA-Backend/package-lock.json WebProfileIFA-FrontEnd/package.json WebProfileIFA-FrontEnd/package-lock.json; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
-      - name: Verify typecheck and production build
+
+      - name: Verify Backend build and tests
         if: ${{ steps.diff.outputs.changed == 'true' }}
+        working-directory: WebProfileIFA-Backend
+        run: |
+          npx prisma generate
+          npm run build
+          npm test -- --ci
+
+      - name: Verify Frontend typecheck and build
+        if: ${{ steps.diff.outputs.changed == 'true' }}
+        working-directory: WebProfileIFA-FrontEnd
         env:
           NEXT_PUBLIC_SITE_URL: https://ilhamfirmanashari.my.id
         run: |
           npx tsc --noEmit
           npm run build
+
       - name: Commit, push, and trigger deploy
         if: ${{ steps.diff.outputs.changed == 'true' }}
         env:
-          CROSS_REPO_TOKEN: ${{ secrets.CROSS_REPO_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
           CD_ENABLED: ${{ vars.CD_ENABLED }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json
+          git add WebProfileIFA-Backend/package.json WebProfileIFA-Backend/package-lock.json WebProfileIFA-FrontEnd/package.json WebProfileIFA-FrontEnd/package-lock.json
           git commit -m "chore(security): auto-apply compatible npm audit fixes"
           git push
-          if [ "$CD_ENABLED" = "true" ] && [ -n "$CROSS_REPO_TOKEN" ]; then
-            curl -fsS -X POST \
-              -H "Accept: application/vnd.github+json" \
-              -H "Authorization: Bearer $CROSS_REPO_TOKEN" \
-              https://api.github.com/repos/ilhamfiashari/WebProfileIFA-Backend/dispatches \
-              -d '{"event_type":"frontend-updated"}'
+          if [ "$CD_ENABLED" = "true" ]; then
+            gh workflow run deploy.yml --repo "$REPO"
           fi

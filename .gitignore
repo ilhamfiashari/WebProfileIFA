@@ -1,0 +1,12 @@
+# OS & editor
+.DS_Store
+
+# Separate sibling repository kept inside this workspace folder
+WebResearchIFA/
+
+# Local AI tooling & root biome helper (installed per machine)
+.claude/
+node_modules/
+package.json
+package-lock.json
+repair-frontend-npm-cache.sh

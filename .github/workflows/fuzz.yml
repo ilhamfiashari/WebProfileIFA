@@ -1,0 +1,44 @@
+name: Fuzz
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Requests per route per identity
+        default: '100'
+  pull_request:
+    paths:
+      - 'WebProfileIFA-Backend/test/fuzz/**'
+      - 'WebProfileIFA-Backend/src/common/upload-safety.ts'
+  schedule:
+    # Mondays and Tuesdays 23:20 WIB (16:20 UTC).
+    - cron: '20 16 * * 1,2'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    name: Fuzz (fast-check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: WebProfileIFA-Backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: WebProfileIFA-Backend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx prisma generate
+      - name: Fuzz
+        env:
+          FUZZ_RUNS: ${{ github.event_name == 'pull_request' && '10' || inputs.runs || '150' }}
+        run: npm run test:fuzz
