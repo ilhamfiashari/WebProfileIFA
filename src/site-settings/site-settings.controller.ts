@@ -14,6 +14,7 @@ import { UpdateSeoDefaultsDto } from './dto/update-seo-defaults.dto';
 import { UpdateStaticPageSeoDto } from './dto/update-static-page-seo.dto';
 import { UpdateBlogNewsletterDto } from './dto/update-blog-newsletter.dto';
 import { UpdateCookieConsentDto } from './dto/update-cookie-consent.dto';
+import { UpdateSocialLinksDto } from './dto/update-social-links.dto';
 import { SiteSettingsService } from './site-settings.service';
 
 @Controller('site-settings')
@@ -216,5 +217,17 @@ export class SiteSettingsController {
   @Patch('cookie-consent')
   updateCookieConsentSettings(@Body() dto: UpdateCookieConsentDto) {
     return this.service.setCookieConsentSettings(dto);
+  }
+
+  // Public: footer, contact, and JSON-LD read configured social links.
+  @Get('social-links')
+  async getSocialLinks() {
+    return { links: await this.service.getSocialLinks() };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('social-links')
+  async updateSocialLinks(@Body() dto: UpdateSocialLinksDto) {
+    return { links: await this.service.setSocialLinks(dto) };
   }
 }

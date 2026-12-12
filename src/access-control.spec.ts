@@ -58,6 +58,7 @@ const PUBLIC = new Set([
   // Blog newsletter widget visibility & cookie consent popup config: read by public pages.
   'GET /site-settings/blog-newsletter',
   'GET /site-settings/cookie-consent',
+  'GET /site-settings/social-links',
   // Which themes the home/About pages offer; every visitor needs it to pick one. Saving (PATCH) is admin-only.
   'GET /site-settings/page-themes',
   // The About page's admin-edited copy: public site content, read by every visitor.

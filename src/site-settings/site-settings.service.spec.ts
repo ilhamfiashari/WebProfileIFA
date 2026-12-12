@@ -423,3 +423,69 @@ describe('SiteSettingsService blog newsletter & cookie consent settings', () => 
     });
   });
 });
+
+describe('SiteSettingsService social links', () => {
+  const prisma = {
+    siteSetting: {
+      findUnique: jest.fn(),
+      upsert: jest.fn(),
+    },
+  };
+  const service = new SiteSettingsService(prisma as never);
+
+  beforeEach(() => jest.resetAllMocks());
+
+  it('returns default social links when none are stored', async () => {
+    prisma.siteSetting.findUnique.mockResolvedValue(null);
+    const links = await service.getSocialLinks();
+    expect(links.some((l) => l.platform === 'github')).toBe(true);
+    expect(links.some((l) => l.platform === 'threads')).toBe(true);
+  });
+
+  it('saves valid https/mailto social links and filters empty rows', async () => {
+    const saved = await service.setSocialLinks({
+      links: [
+        {
+          platform: 'github',
+          label: 'GitHub',
+          username: '@ilhamfiashari',
+          url: 'https://github.com/ilhamfiashari',
+          enabled: true,
+        },
+        {
+          platform: 'threads',
+          label: 'Threads',
+          username: '@ilhamfirmanashari',
+          url: 'https://www.threads.net/@ilhamfirmanashari',
+          enabled: true,
+        },
+        {
+          platform: 'x',
+          label: 'X',
+          username: '',
+          url: '   ',
+          enabled: true,
+        },
+      ],
+    });
+    expect(saved).toHaveLength(2);
+    expect(prisma.siteSetting.upsert).toHaveBeenCalled();
+  });
+
+  it('rejects unsafe javascript: URLs with BadRequestException', async () => {
+    await expect(
+      service.setSocialLinks({
+        links: [
+          {
+            platform: 'website',
+            label: 'Bad',
+            username: 'bad',
+            url: 'javascript:alert(1)',
+            enabled: true,
+          },
+        ],
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.siteSetting.upsert).not.toHaveBeenCalled();
+  });
+});

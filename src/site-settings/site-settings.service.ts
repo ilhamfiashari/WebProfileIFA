@@ -15,6 +15,11 @@ import {
 import { UpdatePageThemesDto } from './dto/update-page-themes.dto';
 import { UpdateBlogNewsletterDto } from './dto/update-blog-newsletter.dto';
 import { UpdateCookieConsentDto } from './dto/update-cookie-consent.dto';
+import {
+  SOCIAL_PLATFORMS,
+  SocialPlatform,
+  UpdateSocialLinksDto,
+} from './dto/update-social-links.dto';
 
 const CODE_THEME_KEY = 'codeTheme';
 const SEO_DEFAULTS_KEY = 'seoDefaults';
@@ -29,6 +34,68 @@ const MENU_ORDER_KEY = 'menuOrder';
 const PAGE_THEMES_KEY = 'pageThemes';
 const BLOG_NEWSLETTER_KEY = 'blogNewsletterSettings';
 const COOKIE_CONSENT_KEY = 'cookieConsentSettings';
+const SOCIAL_LINKS_KEY = 'socialLinks';
+
+export type SocialLinkSetting = {
+  platform: SocialPlatform;
+  label: string;
+  username: string;
+  url: string;
+  enabled: boolean;
+};
+
+const DEFAULT_SOCIAL_LINKS: SocialLinkSetting[] = [
+  {
+    platform: 'github',
+    label: 'GitHub',
+    username: '@ilhamfiashari',
+    url: 'https://github.com/ilhamfiashari',
+    enabled: true,
+  },
+  {
+    platform: 'linkedin',
+    label: 'LinkedIn',
+    username: 'Ilham Firman Ashari',
+    url: 'https://www.linkedin.com/in/ilham-firman-ashari-7057761ab/',
+    enabled: true,
+  },
+  {
+    platform: 'instagram',
+    label: 'Instagram',
+    username: '@ilhamfirmanashari',
+    url: 'https://www.instagram.com/ilhamfirmanashari',
+    enabled: true,
+  },
+  {
+    platform: 'threads',
+    label: 'Threads',
+    username: '@ilhamfirmanashari',
+    url: 'https://www.threads.net/@ilhamfirmanashari',
+    enabled: true,
+  },
+  {
+    platform: 'email',
+    label: 'Email',
+    username: 'firman.ashari@if.itera.ac.id',
+    url: 'mailto:firman.ashari@if.itera.ac.id',
+    enabled: true,
+  },
+];
+
+function isSafeSocialUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return (
+      parsed.protocol === 'https:' ||
+      parsed.protocol === 'http:' ||
+      parsed.protocol === 'mailto:'
+    );
+  } catch {
+    return false;
+  }
+}
 
 export type BlogNewsletterSettings = {
   enabled: boolean;
@@ -618,5 +685,64 @@ export class SiteSettingsService {
       update: { value: JSON.stringify(next) },
     });
     return next;
+  }
+
+  async getSocialLinks(): Promise<SocialLinkSetting[]> {
+    const row = await this.prisma.siteSetting.findUnique({
+      where: { key: SOCIAL_LINKS_KEY },
+    });
+    if (!row) return DEFAULT_SOCIAL_LINKS;
+    try {
+      const parsed = JSON.parse(row.value) as unknown;
+      if (!Array.isArray(parsed)) return DEFAULT_SOCIAL_LINKS;
+      const valid = parsed
+        .filter((item): item is SocialLinkSetting => {
+          if (!item || typeof item !== 'object') return false;
+          const rec = item as Record<string, unknown>;
+          return (
+            typeof rec.platform === 'string' &&
+            (SOCIAL_PLATFORMS as readonly string[]).includes(rec.platform) &&
+            typeof rec.label === 'string' &&
+            typeof rec.username === 'string' &&
+            typeof rec.url === 'string' &&
+            typeof rec.enabled === 'boolean' &&
+            isSafeSocialUrl(rec.url)
+          );
+        })
+        .slice(0, 20);
+      return valid;
+    } catch {
+      return DEFAULT_SOCIAL_LINKS;
+    }
+  }
+
+  async setSocialLinks(
+    dto: UpdateSocialLinksDto,
+  ): Promise<SocialLinkSetting[]> {
+    const cleaned: SocialLinkSetting[] = [];
+    for (const item of dto.links) {
+      const url = item.url.trim();
+      const label = item.label.trim();
+      const username = item.username.trim();
+      if (!url) continue;
+      if (!isSafeSocialUrl(url)) {
+        throw new BadRequestException(
+          `URL tidak valid untuk ${label || item.platform}. Gunakan awalan https://, http://, atau mailto:.`,
+        );
+      }
+      cleaned.push({
+        platform: item.platform,
+        label: label || item.platform,
+        username: username || label || item.platform,
+        url,
+        enabled: item.enabled,
+      });
+    }
+    await this.prisma.siteSetting.upsert({
+      where: { key: SOCIAL_LINKS_KEY },
+      create: { key: SOCIAL_LINKS_KEY, value: JSON.stringify(cleaned) },
+      update: { value: JSON.stringify(cleaned) },
+    });
+    return cleaned;
   }
 }
