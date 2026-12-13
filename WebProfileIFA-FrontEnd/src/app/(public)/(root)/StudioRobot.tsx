@@ -4,6 +4,8 @@ import { X } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { gsap } from "gsap";
+import { useRobotFlight } from "./use-robot-flight";
+import { setPanorama, type PanoramaSettings } from "./panorama-store";
 import { studioAudio } from "./studio-audio";
 import { createMascotVoicePlayer } from "./studio-mascot-voice";
 import { robotGreeting, ROBOT_LINES, type RobotLocale } from "./studio-robot-speech";
@@ -13,13 +15,18 @@ import styles from "./WindowStudio.module.css";
  * The desk robot is the photographed cut-out in three layers (body, head, arm)
  * plus drawn eyes. It rests between movements: a glance, a blink or a small
  * shift of weight every few seconds, never a loop. Its feet are the pivot of
- * every body movement, so it stays planted on the desk.
+ * each gesture. Level three adds flight in the panorama coordinate system.
  */
-export default function StudioRobot({ mode, running, locale }: { mode: string; running: boolean; locale: RobotLocale }) {
+export default function StudioRobot({ mode, running, locale, level }: { level: PanoramaSettings["robotLevel"]; mode: string; running: boolean; locale: RobotLocale }) {
   const robotRef = useRef<HTMLButtonElement>(null);
   const greet = useRef<(() => void) | null>(null);
   const [speech, setSpeech] = useState<string | null>(null);
   const [isMobile, setIsMobile] = useState(false);
+  const [landed, setLanded] = useState(false);
+  if (level !== 3 && landed) setLanded(false);
+  const pilot = level === 3 && mode !== "off";
+  const flying = pilot && !landed;
+  useRobotFlight(robotRef, pilot, flying, mode === "auto");
   const speaking = speech !== null;
   const mascotVoice = useSyncExternalStore(
     studioAudio.subscribe,
@@ -43,10 +50,6 @@ export default function StudioRobot({ mode, running, locale }: { mode: string; r
   }, []);
 
   useEffect(() => {
-    if (!mascotVoice) voicePlayer.current?.stop();
-  }, [mascotVoice]);
-
-  useEffect(() => {
     if (!speech) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -59,10 +62,6 @@ export default function StudioRobot({ mode, running, locale }: { mode: string; r
   }, [speech]);
 
   useEffect(() => {
-    if (!mascotVoice) voicePlayer.current?.stop();
-  }, [mascotVoice]);
-
-  useEffect(() => {
     // Some browsers populate the system voice list asynchronously.
     window.speechSynthesis?.getVoices();
     return () => {
@@ -70,9 +69,6 @@ export default function StudioRobot({ mode, running, locale }: { mode: string; r
       voicePlayer.current?.stop();
     };
   }, []);
-  useEffect(() => {
-    if (!mascotVoice) voicePlayer.current?.stop();
-  }, [mascotVoice]);
 
   useEffect(() => {
     const robot = robotRef.current, scene = robot?.closest<HTMLElement>("[data-studio-theme]");
@@ -186,17 +182,67 @@ export default function StudioRobot({ mode, running, locale }: { mode: string; r
     voicePlayer.current?.stop();
     setSpeech(null);
   };
+  const en = locale === "en";
+  const selectLevel = (robotLevel: PanoramaSettings["robotLevel"]) => {
+    setPanorama({ robotLevel });
+    closeSpeech();
+    robotRef.current?.focus({ preventScroll: true });
+  };
+  const interact = () => {
+    if (pilot && running) {
+      setLanded(flying);
+      if (!flying) {
+        closeSpeech();
+        return;
+      }
+    }
+    hello();
+  };
+  const label = pilot && running
+    ? flying ? (en ? "Land the robot" : "Daratkan robot") : (en ? "Fly the robot" : "Terbangkan robot")
+    : en ? "Say hello" : "Sapa robot";
+  const levelSwitch = (
+    <>
+      {level === 2 && (
+        <button type="button" className={styles.robotLevelSwitch} data-robot-switch="3" onClick={() => selectLevel(3)}>
+          {en ? "Level 3 · Take flight" : "Level 3 · Terbang"}
+        </button>
+      )}
+      <button type="button" className={styles.robotLevelSwitch} data-robot-switch={level === 2 ? 1 : 2}
+        onClick={() => selectLevel(level === 2 ? 1 : 2)}>
+        {level === 2
+          ? (en ? "Level 1 · Remove cape" : "Level 1 · Lepas jubah")
+          : (en ? "Level 2 · Emerald cape" : "Level 2 · Jubah hijau")}
+      </button>
+    </>
+  );
   return (
     <>
-      <button ref={robotRef} type="button" className={styles.robot} onClick={hello} data-studio-robot data-speaking={speaking} aria-label={locale === "en" ? "Robot: wave and say hello" : "Robot: melambaikan tangan dan menyapa"}>
+      <div className={styles.robotShadow} data-flying={flying} aria-hidden="true" />
+      <button ref={robotRef} type="button" className={styles.robot} onClick={interact}
+        data-studio-robot data-level={level} data-flying={flying} data-speaking={speaking}
+        aria-label={`Robot level ${level} · ${label}`} title={label}>
+        {level === 3 && <i className={styles.robotAura} aria-hidden="true" />}
+        {level >= 2 && <i className={styles.robotCape} aria-hidden="true" />}
         <span className={styles.robotBody} />
+        {level >= 2 && <i className={styles.robotMantle} aria-hidden="true" />}
         <span className={styles.robotHead} data-robot-head>
           <i className={styles.robotSocket} data-eye="left"><i className={styles.robotEye} data-robot-eye><i className={styles.robotPupil} data-robot-pupil /></i></i>
           <i className={styles.robotSocket} data-eye="right"><i className={styles.robotEye} data-robot-eye><i className={styles.robotPupil} data-robot-pupil /></i></i>
         </span>
         <span className={styles.robotArm} data-robot-arm />
-        {speech && !isMobile && <span className={styles.robotSpeech} role="status">{speech}</span>}
       </button>
+      {speech && !isMobile && (
+        <div className={styles.robotSpeech} data-ui>
+          <div className={styles.panelHeader}>
+            <strong>IFA Robot</strong>
+            <button type="button" className={styles.panelClose} aria-label={en ? "Close message" : "Tutup pesan"}
+              onClick={closeSpeech}><X size={16} aria-hidden /></button>
+          </div>
+          <p role="status">{speech}</p>
+          {levelSwitch}
+        </div>
+      )}
       {speech && isMobile && typeof document !== "undefined" && createPortal(
         <div
           className={styles.robotSpeechBackdrop}
@@ -223,6 +269,7 @@ export default function StudioRobot({ mode, running, locale }: { mode: string; r
               </button>
             </div>
             <p role="status">{speech}</p>
+            {levelSwitch}
           </div>
         </div>,
         document.body,

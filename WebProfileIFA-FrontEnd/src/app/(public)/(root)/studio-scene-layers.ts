@@ -107,5 +107,33 @@ export function quadProjection(corners: readonly (readonly [number, number])[], 
 let river: Path2D | null = null;
 /** River contour follows the banks; foreground buildings and the laptop are excluded. Built once. */
 export function riverContour() {
-  return river ??= new Path2D("M628 339 L806 339 L880 355 L960 366 L1040 383 L1120 397 L1200 414 L1285 432 L1340 449 L1340 480 L1294 478 L1292 449 L995 442 L983 523 L957 516 L918 499 L871 480 L825 462 L793 445 L766 430 L758 400 L739 395 L715 392 L692 386 L650 369 L628 356 Z");
+  // Leave the near bank in the photograph, including both tower roofs
+  // (x 658–681 and 750–804) and the piers projecting from the far bank.
+  return river ??= new Path2D([
+    "M640 339 H763 L813 362 L875 375 L937 388 L1005 401 L1080 415",
+    "L1156 427 L1164 437 L1286 452 L1339 462 V476 L1296 472 V445",
+    "L993 438 L982 510 L955 499 L922 493 L884 490 L843 474 L806 462",
+    "L805 405 L793 404 L791 395 L770 392 L765 400 L748 403 L747 439",
+    "L731 432 L726 421 L696 409 L683 407 L682 369 L666 365 L655 370",
+    "L646 369 L640 365 Z",
+  ].join(" "));
+}
+
+/** Fade inside the bank only. The unmodified plate supplies the last few pixels. */
+export function riverMask(view: LayerView) {
+  const mask = document.createElement("canvas");
+  mask.width = view.width;
+  mask.height = view.height;
+  const ctx = mask.getContext("2d")!;
+  ctx.translate(-view.x, -view.y);
+  ctx.fillStyle = "#fff";
+  ctx.fill(riverContour());
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.lineJoin = "round";
+  for (let radius = 10; radius >= 1; radius--) {
+    ctx.lineWidth = radius * 2;
+    ctx.globalAlpha = 1 / radius;
+    ctx.stroke(riverContour());
+  }
+  return mask;
 }

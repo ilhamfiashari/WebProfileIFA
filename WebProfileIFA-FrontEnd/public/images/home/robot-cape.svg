@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 389 500">
+  <defs>
+    <linearGradient id="cloth" x2=".95" y2=".19">
+      <stop stop-color="#608e60"/><stop offset=".1" stop-color="#26553d"/>
+      <stop offset=".22" stop-color="#123827"/><stop offset=".34" stop-color="#38664a"/>
+      <stop offset=".48" stop-color="#0b281f"/><stop offset=".77" stop-color="#031611"/>
+      <stop offset=".9" stop-color="#24523a"/><stop offset="1" stop-color="#061e18"/>
+    </linearGradient>
+    <linearGradient id="shadow" x2=".15" y2="1">
+      <stop stop-color="#020e07"/><stop offset=".6" stop-color="#051b12" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#294f36" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <path d="M145 170Q98 122 97 94Q192 56 332 106L292 182" fill="#0c241b" stroke="#b69254" stroke-width="6"/>
+  <path d="M141 157C88 194 111 294 8 425Q38 419 63 431Q96 454 142 437Q192 412 257 436Q300 449 368 415C320 338 342 193 282 154Z" fill="url(#cloth)" stroke="#132a1e" stroke-width="5"/>
+  <path d="M139 175Q121 339 48 424Q116 364 139 175M277 169Q274 342 348 423Q294 328 277 169" fill="#03120d" opacity=".7"/>
+  <path d="M141 175Q121 331 77 430Q127 405 147 309L286 392L313 426Q292 295 276 175Z" fill="url(#shadow)"/>
+  <path d="M17 415Q38 410 66 424Q93 446 141 429Q195 403 256 428Q307 441 360 409" fill="none" stroke="#b19254" stroke-width="4"/>
+</svg>

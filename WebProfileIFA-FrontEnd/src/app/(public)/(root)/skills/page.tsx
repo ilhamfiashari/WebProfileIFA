@@ -1,11 +1,9 @@
-import { Metadata } from "next";
-
-import PageContainer from "../../_components/common/page-container";
-import SkillsCard from "../../_components/skills/skills-card";
-import { pagesConfig } from "../../_config/pages";
-import { getSkills } from "@/utils/api";
+import type { Metadata } from "next";
+import { getLocale } from "@/i18n/server";
 import { assertMenuVisible } from "@/lib/menuGuard";
+import SkillsCard from "../../_components/skills/skills-card";
 import { getStaticPageMetadata } from "../../_lib/static-page-metadata";
+import { getResearchInterests } from "./profile-interests";
 
 export async function generateMetadata(): Promise<Metadata> {
   return getStaticPageMetadata("skills");
@@ -13,12 +11,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function SkillsPage() {
   await assertMenuVisible("skills");
-  const skills = await getSkills();
-  const sorted = skills.slice().sort((a, b) => b.rating - a.rating);
-
-  return (
-    <PageContainer title={pagesConfig.skills.title} description={pagesConfig.skills.description}>
-      <SkillsCard skills={sorted} showFilters />
-    </PageContainer>
-  );
+  const interests = await getResearchInterests((await getLocale()) === "en");
+  return <SkillsCard skills={interests} showFilters />;
 }

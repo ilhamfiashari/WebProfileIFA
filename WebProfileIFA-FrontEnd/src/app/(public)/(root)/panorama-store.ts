@@ -23,10 +23,11 @@ export type PanoramaSettings = {
   rgbColor: string;
   rgbLevel: number;
   robot: string;
+  robotLevel: 1 | 2 | 3;
   laptop: string;
 };
 
-const DEFAULTS: PanoramaSettings = { paused: false, quality: "auto", lampLevel: 75, lampOn: true, lampTone: "warm", rgb: "wave", rgbColor: "#22d3ee", rgbLevel: 100, robot: "auto", laptop: "auto" };
+const DEFAULTS: PanoramaSettings = { paused: false, quality: "auto", lampLevel: 75, lampOn: true, lampTone: "warm", rgb: "wave", rgbColor: "#22d3ee", rgbLevel: 100, robot: "auto", robotLevel: 1, laptop: "auto" };
 const KEY = "ifa-panorama-v1";
 const listeners = new Set<() => void>();
 let state = DEFAULTS;
@@ -53,6 +54,7 @@ export function hydratePanorama() {
       if (typeof value === typeof DEFAULTS[key]) (next as Record<string, unknown>)[key] = value;
     }
     if (!RENDER_QUALITIES.includes(next.quality)) next.quality = DEFAULTS.quality;
+    if (next.robotLevel !== 2 && next.robotLevel !== 3) next.robotLevel = 1;
     state = next; emit();
   } catch { /* Corrupt or unavailable storage keeps the defaults. */ }
 }

@@ -1,0 +1,131 @@
+/* Follow the full desk plate, including the crop at the left of the scene. */
+.hit {
+  position: absolute;
+  z-index: 4;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 3px;
+}
+.notebook {
+  left: 29.7%;
+  top: 70.7%;
+  width: 16.9%;
+  height: 11%;
+  clip-path: polygon(0 69%, 40% 0, 100% 7%, 100% 34%, 71% 100%, 0 91%);
+}
+.leftStack { left: 14.4%; top: 46.7%; width: 8.5%; height: 14.6%; }
+.rightStack { left: 87.4%; top: 53.2%; width: 5.8%; height: 10.5%; }
+.classicLeft, .classicRight { z-index: 3; top: 62.6%; height: 16.2%; }
+.classicLeft { left: 4.5%; width: 17.2%; }
+.classicRight { left: 70.6%; width: 14.8%; }
+.hit:is(:hover, :focus-visible) { background: #ffdf9726; box-shadow: inset 0 0 0 2px #ffe7af99; }
+.notebook:focus-visible { clip-path: none; }
+
+.book {
+  margin: auto;
+  width: min(54rem, 94vw);
+  max-width: none;
+  max-height: 89dvh;
+  overflow: hidden;
+  border: 5px solid #644332;
+  border-radius: 14px;
+  padding: 0;
+  background: #fffaf0;
+  color: #34291f;
+  box-shadow: 0 3px 0 #ba9b75, 0 7px 0 #513523, 0 28px 80px #0006;
+  overscroll-behavior: contain;
+  color-scheme: light;
+}
+.book::backdrop { background: rgb(8 14 19 / 64%); backdrop-filter: blur(4px); }
+.pages {
+  max-height: calc(89dvh - 10px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 clamp(1rem, 3vw, 2.15rem) 1.5rem;
+  background: linear-gradient(90deg, transparent 46%, #8c704214 49.6%, #795d3736 50%, #fffdf8 50.3%, transparent 54%);
+}
+.pages header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-block: 1rem;
+  background: #fffaf0;
+  border-bottom: 1px solid #b9a482;
+}
+.pages h2 { font: 600 clamp(1.45rem, 3vw, 2rem)/1.2 Georgia, serif; letter-spacing: -.025em; }
+.pages header button {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  width: 40px;
+  border-radius: 50%;
+  background: #eee6d6;
+  color: #473526;
+}
+.contents { columns: 2; column-gap: clamp(3rem, 6vw, 4.5rem); }
+.contents a {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  min-height: 4.55rem;
+  padding: .75rem .25rem;
+  color: inherit;
+  border-bottom: 1px solid #ddcfb9;
+  break-inside: avoid;
+  text-decoration: none;
+}
+.contents a:hover, .pages header button:hover { background-color: #eadcc786; }
+.contents a:focus-visible, .pages header button:focus-visible { outline: 2px solid #905122; outline-offset: -2px; }
+.contents a > span:first-child { min-width: 0; flex: 1; }
+.contents strong { display: block; font-size: .98rem; font-weight: 600; }
+.contents small { display: block; font-size: .83rem; line-height: 1.5; margin-top: .2rem; color: #705b45; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.count { font: 1.32rem Georgia, serif; font-variant-numeric: tabular-nums; }
+.contents svg { flex: none; color: #89613c; }
+.pages p { padding-top: 2rem; }
+@media (max-width: 670px) {
+  .contents { columns: 1; }
+  .notebook { top: 70%; height: 14%; }
+  .rightStack { min-height: 24px; min-width: 24px; }
+  .pages { background: none; }
+  .contents a { min-height: 4rem; }
+}
+.cover {
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 0 50%;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  background: linear-gradient(90deg, #321c15, #8d5a38 3%, #492416 5%, #75452c 8%, #502c20);
+  box-shadow: -6px 0 28px #20130766;
+}
+.cover::before, .cover span { backface-visibility: hidden; }
+.cover::before {
+  content: "";
+  position: absolute;
+  inset: 6% 7% 6% 11%;
+  border: 3px double #dcba7e;
+}
+.cover span {
+  color: #f5d7a2;
+  letter-spacing: .1em;
+  font: 600 3.25rem Georgia, serif;
+  text-shadow: 0 2px 3px #201307;
+}
+.cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+  backface-visibility: hidden;
+  background: linear-gradient(90deg, #fffaf0, #faf1dd 92%, #c9b99f);
+}
+@media (max-width: 670px) { .cover { left: 0; } }

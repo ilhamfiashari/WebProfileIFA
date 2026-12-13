@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { layerStyle, phasePlate, riverContour, sceneSeed, useStudioLayer, useStudioPlates as usePlates, type LayerProps, type PlateName, type PlateSet } from "./studio-scene-layers";
+import { layerStyle, phasePlate, riverContour, riverMask, sceneSeed, useStudioLayer, useStudioPlates as usePlates, type LayerProps, type PlateName, type PlateSet } from "./studio-scene-layers";
 import { WATER_VIEW } from "./studio-fleet";
 import styles from "./WindowStudio.module.css";
 
@@ -50,12 +50,13 @@ export function cleanRiverPlate(image: HTMLImageElement) {
 /** 2D refraction in thin strips: the river when WebGL is unavailable. */
 export function StudioWaterFallback({ phase, scene }: LayerProps) {
   const plates = useRef<PlateSet | null>(null);
+  const mask = useRef<HTMLCanvasElement | null>(null);
   const { canvasRef, redraw } = useStudioLayer(WATER_VIEW, (ctx, time, canvas, report) => {
     const name = phasePlate(phase);
     const image = plates.current?.[name];
     if (!image) return;
     const texture = cleanRiverPlate(image);
-    ctx.clip(riverContour());
+
     const wind = scene === "rain" || scene === "storm" ? 1.4 : 1;
     for (let y = 338; y < 530; y += 2) {
       const depth = (y - 338) / 192;
@@ -72,6 +73,9 @@ export function StudioWaterFallback({ phase, scene }: LayerProps) {
       ctx.fillStyle = i % 4 ? "#a6d3dd" : "#e4a5c4";
       ctx.fillRect(x + Math.sin(time * .6 + i) * 3, y, 2 + sceneSeed(i) * 11, .6);
     }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.drawImage(mask.current ??= riverMask(WATER_VIEW), WATER_VIEW.x, WATER_VIEW.y);
     if (report) canvas.dataset.waterPhase = name;
   }, `${phase}|${scene}`);
   usePlates(value => { plates.current = value; redraw.current?.(); });

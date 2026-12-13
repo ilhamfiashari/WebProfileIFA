@@ -25,7 +25,7 @@ type Props = {
 
 export function StudioDrone({ clock, phase, variant, locale }: Props) {
   const [selected, setSelected] = useState(false);
-  const [lights, setLights] = useState(true);
+  const [lights, setLights] = useState(false);
   const [aiming, setAiming] = useState(false);
   const [modelReady, setModelReady] = useState(false);
   const [isMobile, setIsMobile] = useState(false);

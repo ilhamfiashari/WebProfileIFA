@@ -69,14 +69,9 @@ export const aboutCopy = {
         image: "embedded-systems",
       },
       {
-        title: "Jaringan & sistem cerdas",
-        detail: "Jaringan komputer, kecerdasan buatan, dan pengolahan data.",
+        title: "Jaringan komputer",
+        detail: "Komunikasi data dan perancangan jaringan komputer.",
         image: "computer-networks",
-      },
-      {
-        title: "Pengembangan web & mobile",
-        detail: "Aplikasi web dan mobile untuk sistem informasi dan layanan akademik.",
-        image: "web-programming",
       },
       {
         title: "Algoritma & komputasi",
@@ -84,8 +79,8 @@ export const aboutCopy = {
         image: "algorithms-programming",
       },
       {
-        title: "Kecerdasan buatan",
-        detail: "Pembelajaran mesin dan pengolahan data untuk sistem yang cerdas.",
+        title: "Pengembangan Sistem Cerdas",
+        detail: "Rekayasa perangkat lunak dan pembelajaran mesin untuk aplikasi web dan seluler.",
         image: "selected-topics",
       },
     ],
@@ -277,14 +272,9 @@ export const aboutCopy = {
         image: "embedded-systems",
       },
       {
-        title: "Networks & intelligent systems",
-        detail: "Computer networks, artificial intelligence, and data processing.",
+        title: "Computer networks",
+        detail: "Data communication and computer network design.",
         image: "computer-networks",
-      },
-      {
-        title: "Web & mobile development",
-        detail: "Web and mobile applications for information systems and academic services.",
-        image: "web-programming",
       },
       {
         title: "Algorithms & computation",
@@ -292,8 +282,8 @@ export const aboutCopy = {
         image: "algorithms-programming",
       },
       {
-        title: "Artificial intelligence",
-        detail: "Machine learning and data processing for intelligent systems.",
+        title: "Intelligent Systems Development",
+        detail: "Software engineering and machine learning for web and mobile applications.",
         image: "selected-topics",
       },
     ],

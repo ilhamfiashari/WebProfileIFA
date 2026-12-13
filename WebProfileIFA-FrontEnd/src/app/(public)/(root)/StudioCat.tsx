@@ -7,20 +7,24 @@ import { layerStyle, StudioClockContext } from "./studio-scene-layers";
 import { createCat3DRig, updateCat3D, type CatClipName } from "./studio-cat-3d";
 import styles from "./StudioCat.module.css";
 
-// Positioned cleanly to the right of the IoT node (which ends at x ≈ 344px) so both
-// the IoT node and the larger fluffy 3D cat sit unobstructed on the wooden desk.
-const VIEW = { x: 344, y: 462, width: 396, height: 278 };
-const HOME_X = 542;
-const HOME_Y = 696;
-const REST_TARGET = { left: `${(HOME_X / 1672) * 100}%`, top: `${(HOME_Y / 941) * 100}%` };
+// Plate coordinates. The IoT board ends at x=344, the notebook edge slopes
+// in from the right, and the plant sits behind the walking lane (y < 647).
+const HOME_X = 454;
+const HOME_Y = 684;
+const VIEW = { x: HOME_X - 160, y: HOME_Y - 178, width: 320, height: 240 };
+const LANE_END = 0.36;
+const REST_TARGET = { left: `${((HOME_X + LANE_END * 100) / 1672) * 100}%`, top: `${(HOME_Y / 941) * 100}%` };
+const YAW_FRONT = -Math.PI / 2;
+const YAW_FRONT_RIGHT = YAW_FRONT + 0.38;
+const YAW_FRONT_LEFT = YAW_FRONT - 0.38;
 
-// Heading conventions (R_y(yaw) maps nose +X -> (cos yaw, 0, -sin yaw)):
-// -Math.PI / 2 (-1.57) = FULL FRONT looking directly at the viewer (+Z)!
-const YAW_FRONT = -1.52;
-const YAW_FRONT_RIGHT = -1.16;
-const YAW_FRONT_LEFT = -1.94;
-const YAW_WALK_RIGHT = -0.34;
-const YAW_WALK_LEFT = -Math.PI + 0.34;
+// Keep room for the nose, tail and outer paw as the cat turns at either end.
+// The desk and cat share the same projection at every viewport width.
+function headingLimit(posX: number) {
+  const x = HOME_X + 100 * posX;
+  const clearance = Math.min(x - 350, 548 - x);
+  return Math.asin(THREE.MathUtils.clamp((clearance - 18) / 88, 0, 1));
+}
 
 /** Smooth 2-syllable "Meee-aow!" mouth-opening envelope synchronized with cat-meow.mp3. */
 function computeMeowEnvelope(t: number): number {
@@ -54,7 +58,9 @@ const ACTIONS: ReadonlyArray<{
   },
 ];
 
-const WALK_STRIDE_SPEED = 0.22;
+// The planted paw moves back about 1.5 model units per half cycle.
+// Project that stride along the lane at the walk's typical three-quarter angle.
+const STRIDE_LENGTH = 3 * 0.29 * 0.83;
 
 export function StudioCat({ phase, locale }: { phase: SolarPhase; locale: "id" | "en" }) {
   const clock = useContext(StudioClockContext);
@@ -71,11 +77,10 @@ export function StudioCat({ phase, locale }: { phase: SolarPhase; locale: "id" |
     active: null as ActionKind | null,
     started: 0,
     restSince: 0,
-    posX: -0.12,
-    originX: -0.12,
-    direction: 1 as 1 | -1,
-    // Start in an inviting 3/4-front angle so face, eyes, ears, whiskers, and side stripes are all visible!
-    yaw: YAW_FRONT_RIGHT,
+    posX: LANE_END,
+    originX: LANE_END,
+    direction: -1 as 1 | -1,
+    yaw: YAW_FRONT,
     lastElapsed: 0,
   });
 
@@ -109,6 +114,8 @@ export function StudioCat({ phase, locale }: { phase: SolarPhase; locale: "id" |
         antialias: true,
         powerPreference: "low-power",
       });
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.06;
@@ -122,12 +129,19 @@ export function StudioCat({ phase, locale }: { phase: SolarPhase; locale: "id" |
 
     const stepAndRender = (elapsed: number) => {
       const cat = state.current;
-      const dt = cat.lastElapsed > 0 ? Math.max(0, Math.min(0.1, elapsed - cat.lastElapsed)) : 1 / 60;
+      const dt = Math.max(0, Math.min(0.1, elapsed - cat.lastElapsed));
       cat.lastElapsed = elapsed;
 
       let clip: CatClipName = "Sit-loop";
       let loopOnce = false;
       let timeScale = 1;
+      let stride: number | undefined;
+      if (!cat.active && elapsed - cat.restSince >= 34) {
+        cat.active = "walk";
+        cat.started = elapsed;
+        cat.originX = cat.posX;
+        cat.direction = cat.posX > 0 ? -1 : 1;
+      }
       let fadeDuration = 0.34;
       let mouthOpen = 0;
       let happySquint = false;
@@ -154,7 +168,7 @@ export function StudioCat({ phase, locale }: { phase: SolarPhase; locale: "id" |
           clip = "Sit-loop";
           timeScale = 0.9;
           happySquint = true;
-          cat.yaw = YAW_FRONT_RIGHT;
+          cat.yaw = cat.posX > 0 ? YAW_FRONT_LEFT : YAW_FRONT_RIGHT;
         } else {
           cat.active = null;
           cat.restSince = elapsed;
@@ -167,70 +181,51 @@ export function StudioCat({ phase, locale }: { phase: SolarPhase; locale: "id" |
           cat.yaw = YAW_FRONT;
         } else if (t < 5.4) {
           clip = "Sit-loop";
-          cat.yaw = YAW_FRONT_RIGHT;
+          cat.yaw = cat.posX > 0 ? YAW_FRONT_LEFT : YAW_FRONT_RIGHT;
         } else {
           cat.active = null;
           cat.restSince = elapsed;
           clip = "Sit-loop";
         }
       } else if (cat.active === "walk") {
-        // Stand -> Stretch -> Pivot turn -> Speed-matched Walk -> Turn to face viewer -> Sit cleanly on desk
         const t = elapsed - cat.started;
-        const walkYaw = cat.direction > 0 ? YAW_WALK_RIGHT : YAW_WALK_LEFT;
+        const end = cat.direction * LANE_END;
+        const distance = Math.abs(end - cat.originX);
+        const walkTime = 0.52 + distance / 0.53;
+        const progress = THREE.MathUtils.smoothstep(t, 2.6, 2.6 + walkTime);
+        cat.posX = THREE.MathUtils.lerp(cat.originX, end, progress);
+        const turn = 1 - THREE.MathUtils.smoothstep(progress, 0.75, 1);
+        cat.yaw = YAW_FRONT + cat.direction * turn * (0.7 + Math.sin(progress * Math.PI) * 0.58);
 
-        if (t < 0.55) {
+        if (t < 0.65) {
           clip = "Idle-loop";
-          fadeDuration = 0.32;
-          cat.yaw = walkYaw;
-        } else if (t < 2.35) {
+          fadeDuration = 0.48;
+        } else if (t < 2.48) {
           clip = "Stretch";
           loopOnce = true;
+        } else if (t < 2.6 + walkTime) {
+          clip = "Walk-loop";
+          // Use travelled distance as the animation clock, including the slow
+          // start and stop. The crossfade still runs in real seconds.
+          stride = progress * distance / STRIDE_LENGTH;
           fadeDuration = 0.28;
-          cat.yaw = walkYaw;
-        } else if (t < 2.85) {
-          clip = "Walk-loop";
-          timeScale = 0.55;
-          fadeDuration = 0.26;
-          cat.yaw = walkYaw;
-        } else if (t < 6.05) {
-          clip = "Walk-loop";
-          fadeDuration = 0.24;
-          const walkDuration = 3.2;
-          const progress = Math.max(0, Math.min(1, (t - 2.85) / walkDuration));
-          const velocityFactor = Math.sin(progress * Math.PI);
-          const targetTravel = 0.52;
-          const prevX = cat.posX;
-          const smoothP = 0.5 - 0.5 * Math.cos(progress * Math.PI);
-          cat.posX = cat.originX + cat.direction * targetTravel * smoothP;
-          const actualSpeed = dt > 0.0005 ? Math.abs(cat.posX - prevX) / dt : WALK_STRIDE_SPEED;
-          timeScale = Math.max(
-            0.45,
-            Math.min(1.25, (actualSpeed / WALK_STRIDE_SPEED) * 0.92 + velocityFactor * 0.12),
-          );
-          cat.yaw = walkYaw;
-        } else if (t < 6.75) {
-          // Turn cleanly toward the viewer (front view!) before sitting
+        } else if (t < 3.16 + walkTime) {
           clip = "Idle-loop";
           fadeDuration = 0.28;
-          cat.yaw = YAW_FRONT;
-        } else if (t < 9.0) {
-          clip = "Sit-loop";
-          fadeDuration = 0.36;
-          cat.yaw = YAW_FRONT;
         } else {
+          clip = "Sit-loop";
+          fadeDuration = 0.55;
           cat.active = null;
           cat.restSince = elapsed;
-          clip = "Sit-loop";
         }
       } else {
-        // Autonomous routine keeps paws visibly planted flat on the wooden desk (no tucked-limb Loaf sinking!)
-        const idleT = (elapsed - cat.restSince) % 34;
+        const idleT = elapsed - cat.restSince;
         if (idleT < 10) {
           clip = "Sit-loop";
           cat.yaw = YAW_FRONT;
         } else if (idleT < 17) {
           clip = "Idle-loop";
-          cat.yaw = YAW_FRONT_RIGHT;
+          cat.yaw = cat.posX > 0 ? YAW_FRONT_LEFT : YAW_FRONT_RIGHT;
         } else if (idleT < 24) {
           clip = "Groom-loop";
           cat.yaw = YAW_FRONT;
@@ -242,6 +237,7 @@ export function StudioCat({ phase, locale }: { phase: SolarPhase; locale: "id" |
       }
 
       if (rig.ready) {
+        const limit = headingLimit(cat.posX);
         updateCat3D(rig, {
           clip,
           loopOnce,
@@ -249,6 +245,8 @@ export function StudioCat({ phase, locale }: { phase: SolarPhase; locale: "id" |
           dt,
           posX: cat.posX,
           targetYaw: cat.yaw,
+          headingLimit: limit,
+          stride,
           mouthOpen,
           happySquint,
           timeScale,
@@ -262,8 +260,8 @@ export function StudioCat({ phase, locale }: { phase: SolarPhase; locale: "id" |
 
       const button = hit.current;
       if (button) {
-        const screenX = HOME_X + cat.posX * 92;
-        const screenY = HOME_Y + cat.posX * 7;
+        const screenX = HOME_X + cat.posX * 100;
+        const screenY = HOME_Y + 12;
         button.style.left = `${(screenX / 1672) * 100}%`;
         button.style.top = `${(screenY / 941) * 100}%`;
         const tall =
@@ -277,8 +275,6 @@ export function StudioCat({ phase, locale }: { phase: SolarPhase; locale: "id" |
       const w = Math.max(1, Math.min(792, Math.round(canvas.clientWidth * ratio)));
       const h = Math.max(1, Math.round((w * VIEW.height) / VIEW.width));
       renderer.setSize(w, h, false);
-      rig.camera.aspect = VIEW.width / VIEW.height;
-      rig.camera.updateProjectionMatrix();
       stepAndRender(clock?.elapsed ?? 0);
     };
 
@@ -321,7 +317,7 @@ export function StudioCat({ phase, locale }: { phase: SolarPhase; locale: "id" |
     cat.active = action.kind;
     cat.started = clock?.elapsed ?? 0;
     cat.originX = cat.posX;
-    cat.direction = cat.posX > 0.08 ? -1 : 1;
+    cat.direction = cat.posX > 0 ? -1 : 1;
 
     if (status.current) {
       status.current.textContent = action.caption[locale === "en" ? 1 : 0];

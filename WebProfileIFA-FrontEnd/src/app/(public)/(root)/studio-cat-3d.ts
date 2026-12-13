@@ -15,28 +15,31 @@ export type CatClipName =
   | "Trot-loop"
   | "Startle";
 
+type CatEyelids = { upper: THREE.Mesh; lower: THREE.Mesh };
+
 interface CatMouthRig {
-  cavity: THREE.Mesh;
+  opening: THREE.Uniform<number>;
   tongue: THREE.Mesh;
+  lick: THREE.Mesh;
+  reachPaw: (extension: number) => void;
   lowerJaw: THREE.Group;
   fangs: THREE.Group;
-  closedSmile: THREE.Group;
 }
 
 export interface Cat3DRig {
   scene: THREE.Scene;
-  camera: THREE.PerspectiveCamera;
+  camera: THREE.OrthographicCamera;
   root: THREE.Group;
   modelAnchor: THREE.Group;
   mixer: THREE.AnimationMixer | null;
   actions: Partial<Record<CatClipName, THREE.AnimationAction>>;
   currentClip: CatClipName | null;
-  eyelids: THREE.Mesh[];
+  eyelids: CatEyelids[];
   mouth: CatMouthRig | null;
-  modelScale: number;
-  shadowAmbient: THREE.Mesh;
-  shadowFrontContact: THREE.Mesh;
-  shadowBackContact: THREE.Mesh;
+  paws: ReturnType<typeof trackPaws> | null;
+  squint: number;
+  accents: { bone: THREE.Bone; rotation: THREE.Quaternion; scale: THREE.Vector3 }[];
+  castShadow: THREE.ShadowMaterial;
   ready: boolean;
   lights: {
     key: THREE.DirectionalLight;
@@ -54,7 +57,7 @@ export interface CatAnimInput {
   loopOnce?: boolean;
   elapsed: number;
   dt: number;
-  /** Horizontal desk position in local world units (-0.55 .. +0.55). */
+  /** Horizontal desk position, with 100 plate pixels per scene unit. */
   posX: number;
   /**
    * Target yaw heading in radians:
@@ -63,11 +66,13 @@ export interface CatAnimInput {
    * -Math.PI     = facing -X (profile left)
    */
   targetYaw: number;
+  headingLimit: number;
   /** Mouth openness 0..1 synchronized with meow audio. */
   mouthOpen?: number;
   /** Relaxed happy squint (e.g. while purring). */
   happySquint?: boolean;
-  /** Animation playback speed multiplier (matched to walk velocity to prevent foot sliding). */
+  /** Distance travelled in walk cycles. */
+  stride?: number;
   timeScale?: number;
   /** Crossfade transition duration in seconds. */
   fadeDuration?: number;
@@ -164,18 +169,108 @@ const PHASE_LIGHTING: Record<
   },
 };
 
-/** Exact skinned vertex minY in model rest units per clip so paws kiss y = 0 cleanly. */
-const CLIP_MIN_Y: Record<CatClipName, number> = {
-  "Idle-loop": 0.002,
-  "Sit-loop": 0.013,
-  "Groom-loop": 0.013,
-  "Walk-loop": -0.028,
-  "Trot-loop": 0.003,
-  Stretch: 0.001,
-  Startle: 0.001,
-  "Loaf-loop": 0.054,
-  "Sleep-loop": 0.054,
-};
+// The GLB has unusually narrow ankles (especially the rear pair). Shape the
+// shared rest mesh before skinning so all fur layers and the shadow agree.
+function shapeCat(mesh: THREE.SkinnedMesh) {
+  const geometry = mesh.geometry;
+  const position = geometry.getAttribute("position");
+  const v = new THREE.Vector3();
+  for (let i = 0; i < position.count; i++) {
+    v.fromBufferAttribute(position, i);
+    if (v.y < 1.3) {
+      const front = v.z > 0;
+      const ankle = 1 - THREE.MathUtils.smoothstep(v.y, 0.42, 1.3);
+      const foot = 1 - THREE.MathUtils.smoothstep(v.y, 0.1, 0.38);
+      const axis = Math.sign(v.x) * (front ? 0.4 : 0.54 + 0.09 * v.y);
+      v.x += (v.x - axis) * (ankle * (front ? 0.4 : 0.55) + foot * (front ? 0.55 : 0.85));
+      v.y *= 1 + foot * 0.34;
+      const heel = front ? 1.12 : -1.98;
+      v.z += (v.z - heel) * foot * 0.1;
+    } else if (v.z > 1.7) {
+      // Blend a broader skull into the neck. Keep the cheek volume below
+      // the eyes, then flatten the long nose bridge into a short kitten muzzle.
+      const head = THREE.MathUtils.smoothstep(v.z, 1.7, 2.27);
+      const cheek = 1 - THREE.MathUtils.smoothstep(v.y, 2.58, 2.96);
+      const brow = THREE.MathUtils.smoothstep(v.y, 2.75, 3.12);
+      const crown = 1 - THREE.MathUtils.smoothstep(Math.abs(v.x), 0.14, 0.4);
+      const ear = THREE.MathUtils.smoothstep(v.y, 3.15, 3.37)
+        * THREE.MathUtils.smoothstep(Math.abs(v.x), 0.2, 0.34);
+      const fullness = Math.exp(-(((v.y - 2.67) / 0.32) ** 2));
+      v.x *= 1 + head * (0.16 + 0.16 * fullness);
+      v.y += head * (0.026 * cheek + 0.105 * brow + 0.068 * crown * brow + 0.083 * ear);
+      v.z += head * (0.13 * brow * crown + 0.07 * cheek)
+        - 0.49 * Math.max(0, v.z - 2.66) - 0.14 * Math.max(0, v.z - 2.89);
+    }
+    position.setXYZ(i, v.x, v.y, v.z);
+  }
+  position.needsUpdate = true;
+  geometry.computeVertexNormals();
+}
+
+/** Sample only the sole vertices, including during crossfades and grooming.
+ * A lifted foot casts a softer shadow, while the lowest foot sets desk height. */
+function trackPaws(mesh: THREE.SkinnedMesh, root: THREE.Group, anchor: THREE.Group,
+  geometry: THREE.PlaneGeometry, material: THREE.MeshBasicMaterial, materials: Set<THREE.Material>) {
+  const { position, skinIndex } = mesh.geometry.attributes;
+  const paws = mesh.skeleton.bones.flatMap((bone, joint) => {
+    if (!bone.name.startsWith("Paw_")) return [];
+    const sole: number[] = [];
+    for (let i = 0; i < position.count; i++) {
+      if (position.getY(i) < 0.1 && skinIndex.getX(i) === joint) sole.push(i);
+    }
+    if (!sole.length) return [];
+    const shadow = new THREE.Mesh(geometry, material.clone());
+    materials.add(shadow.material);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.renderOrder = -1;
+    root.add(shadow);
+    return [{ bone, rest: bone.position.clone(), sole, shadow, height: 0 }];
+  });
+  const point = new THREE.Vector3();
+  const toDesk = new THREE.Matrix4();
+  const inverse = new THREE.Matrix4();
+  const vertical = new THREE.Vector3();
+  const ground = (opacity: number) => {
+    anchor.position.y = 0;
+    root.updateMatrixWorld(true);
+    toDesk.copy(root.matrixWorld).invert().multiply(mesh.matrixWorld);
+    let floor = Infinity;
+    for (const paw of paws) {
+      const { sole, shadow } = paw;
+      paw.rest.copy(paw.bone.position);
+      paw.height = Infinity;
+      let x = 0, z = 0;
+      for (const i of sole) {
+        mesh.getVertexPosition(i, point).applyMatrix4(toDesk);
+        paw.height = Math.min(paw.height, point.y);
+        x += point.x;
+        z += point.z;
+      }
+      shadow.position.set(x / sole.length, 0.002, z / sole.length);
+      floor = Math.min(floor, paw.height);
+    }
+    if (!Number.isFinite(floor)) return;
+    anchor.position.y = -floor;
+    for (const { shadow, height, bone } of paws) {
+      // Correct small gaps in the planted feet without flattening the swing.
+      const gap = height - floor;
+      const lift = THREE.MathUtils.smoothstep(gap, 0.018, 0.085);
+      if (lift < 1 && bone.parent) {
+        inverse.copy(bone.parent.matrixWorld).invert();
+        vertical.setFromMatrixColumn(inverse, 1);
+        bone.position.addScaledVector(vertical, -gap * (1 - lift));
+      }
+      shadow.material.opacity = opacity * 1.25 * (1 - lift);
+      shadow.scale.setScalar(1 + lift * 0.65);
+    }
+  };
+  return {
+    ground,
+    restore() {
+      for (const { bone, rest } of paws) bone.position.copy(rest);
+    },
+  };
+}
 
 /** Fine directional micro-fur bump texture for tactile strand shading. */
 function createFurMicroBumpTexture() {
@@ -217,6 +312,7 @@ function createFurMicroBumpTexture() {
 }
 
 const SHARED_FUR_NOISE_GLSL = /* glsl */ `
+uniform float mouthOpening;
 varying vec3 vRestPos;
 varying vec3 vRestNorm;
 varying vec4 vAnatMasks;
@@ -262,8 +358,8 @@ vec3 computeCatCoatColor(vec3 rp, vec3 rn, vec4 anat, out float furGrain) {
   float organicWarp = (catFbm(rp * 1.85) - 0.5) * 0.40;
 
   // Rich, warm realistic ginger tabby palette (stays vivid without washing out)
-  vec3 gingerMid   = vec3(0.55, 0.23, 0.052);
-  vec3 gingerLight = vec3(0.76, 0.40, 0.135);
+  vec3 gingerMid   = vec3(0.48, 0.17, 0.036);
+  vec3 gingerLight = vec3(0.71, 0.32, 0.095);
   vec3 stripeDark  = vec3(0.21, 0.068, 0.012);
   vec3 creamWhite  = vec3(0.90, 0.82, 0.71);
   vec3 earTipDark  = vec3(0.28, 0.095, 0.022);
@@ -280,13 +376,13 @@ vec3 computeCatCoatColor(vec3 rp, vec3 rn, vec4 anat, out float furGrain) {
   coat = mix(coat, stripeDark, spineBand * 0.72);
 
   // 2. Symmetrical mackerel tabby stripes on flanks & upper limbs
-  float sideCoord = rp.z * 5.6 + abs(rp.x) * 1.9 + rp.y * 0.85 + organicWarp * 3.1;
+  float sideCoord = rp.z * 9.4 + abs(rp.x) * 1.9 + rp.y * 0.85 + organicWarp * 3.1;
   float ribWave = pow(0.5 + 0.5 * sin(sideCoord), 3.1);
   float torsoMask = smoothstep(-1.4, -0.95, rp.z)
     * (1.0 - smoothstep(2.1, 2.55, rp.z))
-    * smoothstep(-0.22, 0.28, rn.y)
+    * smoothstep(-0.58, 0.18, rn.y)
     * (1.0 - wTail) * (1.0 - wHead);
-  coat = mix(coat, stripeDark, ribWave * torsoMask * 0.62);
+  coat = mix(coat, stripeDark, ribWave * torsoMask * 0.78);
 
   float limbBand = pow(0.5 + 0.5 * sin(rp.y * 10.5 + organicWarp * 2.4), 3.0);
   coat = mix(coat, stripeDark, limbBand * wLimb * (1.0 - wPaw) * smoothstep(0.62, 1.12, rp.y) * 0.42);
@@ -299,30 +395,51 @@ vec3 computeCatCoatColor(vec3 rp, vec3 rn, vec4 anat, out float furGrain) {
   tailCol = mix(tailCol, creamWhite, tailTip * 0.92);
   coat = mix(coat, tailCol, smoothstep(0.25, 0.75, wTail));
 
-  // 4. Cute Tabby Head & Face Markings (Forehead M, cheek streaks, soft white muzzle)
+  // 4. Tabby Head & Face Markings (Forehead M, cheek streaks, soft white muzzle)
   if (wHead > 0.05) {
     float ax = abs(rp.x);
     float mLines = pow(0.5 + 0.5 * cos(ax * 30.0 - (rp.y - 2.95) * 6.0), 3.6)
-      * smoothstep(2.48, 2.82, rp.z) * (1.0 - smoothstep(2.94, 3.12, rp.z))
-      * smoothstep(2.86, 3.04, rp.y) * smoothstep(0.32, 0.14, ax);
+      * smoothstep(2.46, 2.75, rp.z) * (1.0 - smoothstep(2.94, 3.12, rp.z))
+      * smoothstep(2.96, 3.15, rp.y) * (1.0 - smoothstep(0.14, 0.32, ax));
     float cheekLines = pow(0.5 + 0.5 * sin((rp.y - 2.72) * 32.0 + rp.z * 6.0), 4.0)
-      * smoothstep(0.18, 0.35, ax) * smoothstep(2.55, 2.88, rp.z)
-      * smoothstep(2.50, 2.68, rp.y) * (1.0 - smoothstep(2.78, 2.92, rp.y));
-    float earTip = smoothstep(3.15, 3.38, rp.y) * smoothstep(2.62, 2.42, rp.z);
-    // Bright adorable white muzzle & chin under the nose bridge
-    float muzzleMask = smoothstep(2.88, 3.06, rp.z) * smoothstep(2.76, 2.60, rp.y)
-      * smoothstep(0.28, 0.13, ax);
-    float chinMask = smoothstep(2.58, 2.38, rp.y) * smoothstep(2.55, 2.95, rp.z)
-      * smoothstep(-0.02, -0.42, rn.y);
-    // Soft light fur ring framing the eyes for bright cute expression
-    float eyeRing = exp(-pow((ax - 0.21) / 0.11, 2.0) - pow((rp.y - 2.81) / 0.11, 2.0))
-      * smoothstep(2.70, 2.92, rp.z);
+      * smoothstep(0.32, 0.48, ax) * smoothstep(2.45, 2.73, rp.z)
+      * smoothstep(2.48, 2.62, rp.y) * (1.0 - smoothstep(2.73, 2.85, rp.y));
+    float earTip = smoothstep(3.27, 3.49, rp.y) * (1.0 - smoothstep(2.4, 2.63, rp.z));
+    // A pair of pale cheek patches framing the small nose.
+    float muzzleMask = smoothstep(2.65, 2.89, rp.z)
+      * (1.0 - smoothstep(0.075, 0.218, length(vec2((ax - 0.105) * 0.83, rp.y - 2.535))));
+    float chinMask = (1.0 - smoothstep(2.4, 2.58, rp.y)) * smoothstep(2.42, 2.83, rp.z);
+    vec2 eyeDelta = vec2(ax - 0.236, rp.y - 2.832);
+    float eyeRing = exp(-dot(eyeDelta, eyeDelta) / 0.035) * smoothstep(2.57, 2.84, rp.z);
 
+    // Short hairs fan out from the bridge of the nose toward the ears.
+    float fiber = catNoise(vec3((ax - (rp.y - 2.76) * ax * 1.25) * 104.0, rp.y * 23.0, rp.z * 36.0));
+    float tearLine = exp(-pow(abs(ax - 0.124 + (2.80 - rp.y) * 0.28) / 0.026, 2.0))
+      * smoothstep(2.65, 2.78, rp.y) * (1.0 - smoothstep(2.79, 2.84, rp.y)) * smoothstep(2.7, 2.82, rp.z);
     vec3 headCoat = coat;
-    headCoat = mix(headCoat, gingerLight * 1.15, eyeRing * 0.42);
-    headCoat = mix(headCoat, stripeDark, clamp((mLines * 0.68 + cheekLines * 0.48), 0.0, 0.78));
+    headCoat = mix(headCoat, creamWhite, eyeRing * 0.68);
+    headCoat = mix(headCoat, stripeDark, clamp((mLines * 0.81 + cheekLines * 0.58), 0.0, 0.78));
     headCoat = mix(headCoat, earTipDark, earTip * 0.68);
     headCoat = mix(headCoat, creamWhite, clamp(max(muzzleMask, chinMask) * 0.96, 0.0, 0.97));
+    headCoat = mix(headCoat, stripeDark, tearLine * 0.7) * (0.68 + fiber * 0.64);
+    // The philtrum and lip are creases in the coat, following the skin
+    // through head turns without a separate raised outline.
+    float lipY = 2.556 - 0.018 * sin(min(1.0, ax / 0.15) * 2.65);
+    float lip = (1.0 - smoothstep(0.002, 0.009 + fwidth(rp.y), abs(rp.y - lipY)))
+      * (1.0 - smoothstep(0.073, 0.153, ax));
+    float groove = (1.0 - smoothstep(0.001, 0.008 + fwidth(rp.x), ax))
+      * smoothstep(2.548, 2.561, rp.y) * (1.0 - smoothstep(2.61, 2.643, rp.y));
+    headCoat = mix(headCoat, vec3(0.076, 0.033, 0.022),
+      max(lip, groove * 0.82) * smoothstep(2.875, 2.935, rp.z) * 0.9);
+    // Open down from the lip line, narrowing at the corners. The upper
+    // lip stays against the muzzle even during the widest part of a meow.
+    float arch = 1.0 - smoothstep(0.028, 0.096, ax);
+    float topLip = lipY + 0.012 * mouthOpening * arch;
+    float bottomLip = lipY - 0.116 * mouthOpening * arch;
+    float aperture = smoothstep(bottomLip - 0.008, bottomLip + 0.008, rp.y)
+      * (1.0 - smoothstep(topLip - 0.006, topLip + 0.006, rp.y))
+      * smoothstep(0.0, 0.02, topLip - bottomLip) * smoothstep(2.87, 2.92, rp.z);
+    headCoat = mix(headCoat, vec3(0.032, 0.008, 0.009), aperture);
     coat = mix(coat, headCoat, smoothstep(0.15, 0.65, wHead));
   }
 
@@ -339,7 +456,7 @@ vec3 computeCatCoatColor(vec3 rp, vec3 rn, vec4 anat, out float furGrain) {
 
   // 6. Clean white paw socks ONLY on the 4 paws & ankles
   float sockMask = smoothstep(0.28 + furEdge * 0.8, 0.72 + furEdge * 0.8, wPaw);
-  coat = mix(coat, creamWhite * 1.04, sockMask * 0.96);
+  coat = mix(coat, creamWhite * 0.81, sockMask * 0.93);
 
   return coat;
 }
@@ -362,7 +479,7 @@ float wLimb = 0.0;
       wPaw += wt;
     }
     if ((abs(idx - 3.0) < 0.5 || abs(idx - 6.0) < 0.5 || abs(idx - 15.0) < 0.5 || abs(idx - 18.0) < 0.5) && position.y < 0.72) {
-      wPaw += wt * smoothstep(0.72, 0.34, position.y);
+      wPaw += wt * (1.0 - smoothstep(0.34, 0.72, position.y));
     }
     if (idx > 9.5 && idx < 13.5) {
       wTail += wt;
@@ -388,6 +505,7 @@ function createPrecisionTabbyMaterial(
   bumpMap: THREE.Texture | null,
   shellIndex: number,
   totalShells: number,
+  opening: THREE.Uniform<number>,
 ) {
   const isShell = shellIndex > 0;
   const shellFrac = isShell ? shellIndex / totalShells : 0;
@@ -409,6 +527,7 @@ function createPrecisionTabbyMaterial(
   material.customProgramCacheKey = () => `cat-silky-fur-shell-${shellIndex}`;
 
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.mouthOpening = opening;
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
@@ -425,13 +544,13 @@ function createPrecisionTabbyMaterial(
           isShell
             ? `
         // Anatomical fur length: plush on chest/cheeks/tail/flanks, velvety short on muzzle/eyes/paws
-        float muzzleQuiet = 1.0 - smoothstep(2.74, 3.06, position.z) * smoothstep(2.96, 2.58, position.y);
-        float eyeQuiet = 1.0 - smoothstep(2.66, 2.86, position.z) * smoothstep(0.35, 0.13, abs(position.x)) * smoothstep(2.64, 2.78, position.y) * (1.0 - smoothstep(2.92, 3.06, position.y));
-        float earQuiet = 1.0 - smoothstep(3.08, 3.36, position.y) * smoothstep(2.62, 2.40, position.z) * 0.6;
+        float muzzleQuiet = 1.0 - smoothstep(2.7, 2.92, position.z) * (1.0 - smoothstep(2.6, 2.9, position.y));
+        float eyeQuiet = 1.0 - smoothstep(2.61, 2.8, position.z) * (1.0 - smoothstep(0.37, 0.51, abs(position.x))) * smoothstep(2.64, 2.78, position.y) * (1.0 - smoothstep(2.92, 3.06, position.y));
+        float earQuiet = 1.0 - smoothstep(3.21, 3.47, position.y) * (1.0 - smoothstep(2.4, 2.62, position.z)) * 0.6;
         float plushChest = 1.0 + smoothstep(1.35, 2.15, position.z) * (1.0 - vAnatMasks.z) * 0.48;
-        float plushCheek = 1.0 + vAnatMasks.z * smoothstep(0.24, 0.42, abs(position.x)) * smoothstep(2.85, 2.55, position.y) * 0.35;
+        float plushCheek = 1.0 + vAnatMasks.z * smoothstep(0.24, 0.42, abs(position.x)) * (1.0 - smoothstep(2.55, 2.85, position.y)) * 0.48;
         float plushTail = 1.0 + vAnatMasks.y * 0.45;
-        float furLen = 0.068 * ${shellFrac.toFixed(4)} * mix(1.0, 0.30, vAnatMasks.x) * mix(0.22, 1.0, muzzleQuiet) * mix(0.12, 1.0, eyeQuiet) * earQuiet * plushChest * plushCheek * plushTail;
+        float furLen = 0.052 * ${shellFrac.toFixed(4)} * mix(1.0, 0.30, vAnatMasks.x) * mix(0.22, 1.0, muzzleQuiet) * mix(0.12, 1.0, eyeQuiet) * earQuiet * plushChest * plushCheek * plushTail;
         vec3 combDir = normalize(normal + vec3(0.0, -0.20 * ${shellFrac.toFixed(4)}, -0.28 * (1.0 - vAnatMasks.y)));
         transformed += combDir * furLen;`
             : ""
@@ -491,53 +610,47 @@ function createIrisTexture() {
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
 
-  // Deep warm emerald-amber gradient with dark outer limbal ring
-  const grad = ctx.createRadialGradient(128, 128, 28, 128, 128, 122);
-  grad.addColorStop(0.0, "#e5d362");
-  grad.addColorStop(0.38, "#94bd42");
-  grad.addColorStop(0.72, "#4b7c2d");
-  grad.addColorStop(0.9, "#243b18");
-  grad.addColorStop(1.0, "#12180e");
-  ctx.fillStyle = grad;
+  // The iris is mapped onto the front of the cornea. Keep the fibers
+  // deterministic so the eyes match when the scene is reloaded.
+  const iris = ctx.createRadialGradient(128, 128, 14, 128, 128, 126);
+  iris.addColorStop(0, "#7a6034");
+  iris.addColorStop(0.38, "#c9aa68");
+  iris.addColorStop(0.76, "#e0ca8d");
+  iris.addColorStop(0.91, "#ac955e");
+  iris.addColorStop(0.97, "#503729");
+  iris.addColorStop(1, "#241812");
+  ctx.fillStyle = iris;
   ctx.fillRect(0, 0, size, size);
-
-  // Delicate radial iris fibers
   ctx.save();
   ctx.translate(128, 128);
-  for (let i = 0; i < 64; i++) {
-    const a = (i / 64) * Math.PI * 2;
-    ctx.strokeStyle = i % 2 === 0 ? "rgba(248, 240, 155, 0.24)" : "rgba(25, 45, 14, 0.22)";
-    ctx.lineWidth = 2.4;
+  for (let i = 0; i < 420; i++) {
+    ctx.rotate(2.4);
+    const offset = Math.sin(i * 49.3);
+    ctx.strokeStyle = i % 2 ? "rgba(255,244,189,.24)" : "rgba(66,53,29,.22)";
+    ctx.lineWidth = 1.3 + offset;
     ctx.beginPath();
-    ctx.moveTo(Math.cos(a) * 44, Math.sin(a) * 44);
-    ctx.lineTo(Math.cos(a) * 114, Math.sin(a) * 114);
+    ctx.moveTo(29 + 16 * offset, 0);
+    ctx.quadraticCurveTo(55, 9 * offset, 92 + 22 * Math.sin(i * 3.3), 0);
     ctx.stroke();
   }
   ctx.restore();
 
-  // Large adorable almond-oval cat pupil (cute & expressive, not harsh thin slit)
-  ctx.fillStyle = "#08090d";
+  ctx.fillStyle = "#0c0d10";
   ctx.beginPath();
-  ctx.ellipse(128, 128, 44, 72, 0, 0, Math.PI * 2);
+  ctx.moveTo(128, 32);
+  ctx.bezierCurveTo(165, 87, 158, 151, 128, 199);
+  ctx.bezierCurveTo(98, 151, 91, 87, 128, 32);
   ctx.fill();
 
-  // Subtle upper shadow cast by the eyelid onto the glossy cornea
-  const topShade = ctx.createLinearGradient(0, 16, 0, 108);
-  topShade.addColorStop(0, "rgba(10, 14, 18, 0.52)");
-  topShade.addColorStop(1, "rgba(10, 14, 18, 0)");
-  ctx.fillStyle = topShade;
-  ctx.fillRect(0, 0, size, 110);
-
-  // Primary bright window catchlight (upper-left) — brings the eyes to life!
-  ctx.fillStyle = "rgba(255, 255, 255, 0.97)";
+  const shade = ctx.createLinearGradient(0, 16, 0, 178);
+  shade.addColorStop(0, "rgba(26,16,12,.88)");
+  shade.addColorStop(0.56, "rgba(35,22,13,.34)");
+  shade.addColorStop(1, "rgba(35,22,13,0)");
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = "#fffef4";
   ctx.beginPath();
-  ctx.ellipse(94, 88, 22, 16, -0.45, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Secondary lower-right bounce catchlight
-  ctx.fillStyle = "rgba(255, 252, 240, 0.72)";
-  ctx.beginPath();
-  ctx.ellipse(158, 162, 10, 8, 0.3, 0, Math.PI * 2);
+  ctx.ellipse(114, 78, 10, 8, -0.35, 0, Math.PI * 2);
   ctx.fill();
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -577,16 +690,17 @@ function lerpAngle(current: number, target: number, alpha: number) {
 }
 
 /**
- * Attaches cute, realistic recessed 3D eyes, blinking eyelids, plush white whisker pads,
+ * Attaches recessed eyes, blinking eyelids,
  * sculpted heart-pink nose, articulated opening 3D mouth + tongue + tiny fangs (for meowing!),
  * pink inner ears + ear-tuft hairs, and curved 3D whiskers locked to the Head bone.
  */
 function attachRealisticFaceDetails(
   skinnedMesh: THREE.SkinnedMesh,
+  opening: THREE.Uniform<number>,
   disposableGeos: Set<THREE.BufferGeometry>,
   disposableMats: Set<THREE.Material>,
   disposableTex: Set<THREE.Texture>,
-): { eyelids: THREE.Mesh[]; mouth: CatMouthRig } | null {
+): { eyelids: CatEyelids[]; mouth: CatMouthRig } | null {
   const skeleton = skinnedMesh.skeleton;
   if (!skeleton) return null;
 
@@ -612,35 +726,27 @@ function attachRealisticFaceDetails(
 
   const eyeMat = new THREE.MeshPhysicalMaterial({
     ...(irisTex ? { map: irisTex } : {}),
-    color: irisTex ? 0xffffff : 0x94bd42,
-    roughness: 0.04,
-    metalness: 0.02,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.03,
+    color: irisTex ? 0xffffff : 0x967443,
+    emissive: irisTex ? 0xffffff : 0x000000,
+    emissiveMap: irisTex,
+    emissiveIntensity: 0.11,
+    roughness: 0.36,
+    clearcoat: 0.14,
+    clearcoatRoughness: 0.22,
   });
   const lashMat = new THREE.MeshStandardMaterial({
     color: 0x24140b,
     roughness: 0.6,
   });
   const lidMat = new THREE.MeshStandardMaterial({
-    color: 0xd17e3c,
+    color: 0xca945d,
     roughness: 0.88,
   });
-  const muzzlePuffMat = new THREE.MeshPhysicalMaterial({
-    color: 0xf0e4d4,
-    roughness: 0.9,
-    sheen: 0.35,
-    sheenColor: new THREE.Color(0xfff5e8),
-  });
   const noseMat = new THREE.MeshPhysicalMaterial({
-    color: 0xe6848d,
+    color: 0xb96f62,
     roughness: 0.3,
-    clearcoat: 0.55,
+    clearcoat: 0.18,
     clearcoatRoughness: 0.24,
-  });
-  const mouthInsideMat = new THREE.MeshStandardMaterial({
-    color: 0x5c1824,
-    roughness: 0.65,
   });
   const tongueMat = new THREE.MeshPhysicalMaterial({
     color: 0xeb7c8d,
@@ -667,9 +773,7 @@ function attachRealisticFaceDetails(
     eyeMat,
     lashMat,
     lidMat,
-    muzzlePuffMat,
     noseMat,
-    mouthInsideMat,
     tongueMat,
     fangMat,
     innerEarMat,
@@ -678,34 +782,49 @@ function attachRealisticFaceDetails(
     disposableMats.add(m);
   }
 
-  const eyeGeo = new THREE.SphereGeometry(0.112, 20, 16);
-  // Sleek upper-arch eyeliner (only top half — cute almond shape, not a chunky goggle ring!)
-  const upperLashGeo = new THREE.TorusGeometry(0.106, 0.013, 8, 20, Math.PI * 1.15);
-  const lidGeo = new THREE.SphereGeometry(0.118, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.52);
-  const puffGeo = new THREE.SphereGeometry(0.088, 14, 12);
+  // Project onto the front of each cornea. A spherical wrap puts the
+  // pupil at the seam and stretches the highlights when the head turns.
+  const eyeRadius = 0.112;
+  const eyeGeo = new THREE.SphereGeometry(eyeRadius, 24, 16);
+  const { position: eyePoints, uv: eyeUV } = eyeGeo.attributes;
+  for (let i = 0; i < eyePoints.count; i++) {
+    eyeUV.setXY(i, 0.5 + eyePoints.getX(i) / (2 * eyeRadius), 0.5 + eyePoints.getY(i) / (2 * eyeRadius));
+  }
+  const upperLashGeo = new THREE.TorusGeometry(0.119, 0.007, 6, 20, Math.PI);
+  const lidGeo = new THREE.SphereGeometry(0.118, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2);
   const noseGeo = new THREE.SphereGeometry(0.056, 14, 12);
-  const smileArcGeo = new THREE.TorusGeometry(0.044, 0.0065, 6, 14, Math.PI * 0.78);
-  const philtrumGeo = new THREE.CylinderGeometry(0.0055, 0.0055, 0.052, 6);
-  const cavityGeo = new THREE.SphereGeometry(0.082, 14, 12);
+  const nosePoints = noseGeo.attributes.position;
+  for (let i = 0; i < nosePoints.count; i++) {
+    nosePoints.setX(i, nosePoints.getX(i) * (1 + 9 * nosePoints.getY(i)));
+  }
+  noseGeo.computeVertexNormals();
   const tongueGeo = new THREE.SphereGeometry(0.054, 12, 10);
+  // A rounded tongue with its root fixed at the lip. Curl the tip back
+  // toward the pad so it can retract along the same arc without detaching.
+  const lickGeo = new THREE.SphereGeometry(1, 16, 16);
+  const vertices = lickGeo.attributes.position;
+  for (let i = 0; i < vertices.count; i++) {
+    const t = (1 - vertices.getY(i)) / 2;
+    vertices.setXYZ(i,
+      vertices.getX(i) * 0.068,
+      -0.255 * t,
+      vertices.getZ(i) * 0.034 + 0.09 * t + 0.06 * Math.sin(Math.PI * t),
+    );
+  }
+  lickGeo.computeVertexNormals();
   const fangGeo = new THREE.ConeGeometry(0.011, 0.036, 6);
-  const chinGeo = new THREE.SphereGeometry(0.082, 14, 12);
   const earGeo = new THREE.ConeGeometry(0.082, 0.22, 4);
   const whiskerGeo = new THREE.CylinderGeometry(0.005, 0.002, 0.56, 5);
-  const browWhiskerGeo = new THREE.CylinderGeometry(0.0042, 0.0018, 0.3, 5);
+  const browWhiskerGeo = new THREE.CylinderGeometry(0.0028, 0.0012, 0.16, 5);
 
   for (const g of [
     eyeGeo,
     upperLashGeo,
     lidGeo,
-    puffGeo,
     noseGeo,
-    smileArcGeo,
-    philtrumGeo,
-    cavityGeo,
     tongueGeo,
+    lickGeo,
     fangGeo,
-    chinGeo,
     earGeo,
     whiskerGeo,
     browWhiskerGeo,
@@ -713,16 +832,14 @@ function attachRealisticFaceDetails(
     disposableGeos.add(g);
   }
 
-  const eyelids: THREE.Mesh[] = [];
+  const eyelids: CatEyelids[] = [];
   const upLocal = toLocalDir(0, 1, 0);
 
-  // 1. Recessed Cute Almond Emerald-Amber Eyes + Delicate Upper Eyeliner + Hidden Blink Lids
   for (const side of [-1, 1] as const) {
     const eyeSocket = new THREE.Group();
-    // Nestled smoothly inside the measured eye socket (no frog-eye bulging!)
-    eyeSocket.position.copy(toLocalPos(side * 0.194, 2.812, 2.868));
+    eyeSocket.position.copy(toLocalPos(side * 0.236, 2.832, 2.841));
 
-    const forward = toLocalDir(side * 0.36, 0.08, 0.93);
+    const forward = toLocalDir(side * 0.22, 0.03, 0.975);
     const lookMatrix = new THREE.Matrix4().lookAt(
       new THREE.Vector3(0, 0, 0),
       forward.clone().negate(),
@@ -731,28 +848,26 @@ function attachRealisticFaceDetails(
     eyeSocket.quaternion.setFromRotationMatrix(lookMatrix);
     faceGroup.add(eyeSocket);
 
+    // Rotate both lids inside the same flattened socket as the cornea.
+    // The lash follows the upper edge all the way to the closed seam.
+    eyeSocket.rotateZ(side * 0.16);
+    eyeSocket.scale.set(1.08, 0.96, 0.63);
     const eyeball = new THREE.Mesh(eyeGeo, eyeMat);
-    eyeball.scale.set(0.98, 1.04, 0.54);
-    eyeball.rotation.y = -Math.PI / 2;
-    eyeSocket.add(eyeball);
-
-    // Subtle feline upper lash curve tilted gently up at the outer corner
+    const upper = new THREE.Mesh(lidGeo, lidMat);
+    const lower = new THREE.Mesh(lidGeo, lidMat);
     const lash = new THREE.Mesh(upperLashGeo, lashMat);
-    lash.position.set(0, 0.012, 0.036);
-    lash.rotation.z = side > 0 ? -0.18 : 0.02;
-    eyeSocket.add(lash);
-
-    // Blinking lid tucked cleanly behind the upper brow when open (-1.52 rad)
-    const eyelid = new THREE.Mesh(lidGeo, lidMat);
-    eyelid.scale.set(1.02, 1.02, 0.58);
-    eyelid.rotation.x = -1.52;
-    eyeSocket.add(eyelid);
-    eyelids.push(eyelid);
+    lash.rotation.x = Math.PI / 2;
+    const lowerRim = new THREE.Mesh(upperLashGeo, lashMat);
+    lowerRim.rotation.x = -Math.PI / 2;
+    lower.add(lowerRim);
+    upper.add(lash);
+    eyeSocket.add(eyeball, upper, lower);
+    eyelids.push({ upper, lower });
   }
 
-  // 2. Sculpted Fluffy White Whisker Pads (gives the irresistible cute ":3" feline muzzle!)
+  // The nose and jaw move together with the shortened muzzle.
   const muzzleFrame = new THREE.Group();
-  muzzleFrame.position.copy(toLocalPos(0, 2.57, 3.16));
+  muzzleFrame.position.copy(toLocalPos(0, 2.61, 2.966));
   const faceFwd = toLocalDir(0, -0.04, 1);
   const faceLook = new THREE.Matrix4().lookAt(
     new THREE.Vector3(0, 0, 0),
@@ -762,43 +877,13 @@ function attachRealisticFaceDetails(
   muzzleFrame.quaternion.setFromRotationMatrix(faceLook);
   faceGroup.add(muzzleFrame);
 
-  for (const side of [-1, 1] as const) {
-    const puff = new THREE.Mesh(puffGeo, muzzlePuffMat);
-    puff.position.set(side * 0.072, -0.012, -0.008);
-    puff.scale.set(1.02, 0.78, 0.72);
-    muzzleFrame.add(puff);
-  }
-
-  // 3. Cute Heart/Triangle Sculpted Pink Nose Pad
   const nose = new THREE.Mesh(noseGeo, noseMat);
-  nose.position.set(0, 0.064, 0.068);
-  nose.scale.set(1.25, 0.78, 0.65);
+  nose.position.set(0, 0.043, 0.005);
+  nose.scale.set(1.02, 0.65, 0.36);
   muzzleFrame.add(nose);
 
-  // Cute closed ":3" cat smile (visible when mouth is closed, hides as mouth opens to meow)
-  const closedSmile = new THREE.Group();
-  muzzleFrame.add(closedSmile);
-
-  const philtrum = new THREE.Mesh(philtrumGeo, lashMat);
-  philtrum.position.set(0, 0.012, 0.062);
-  closedSmile.add(philtrum);
-
-  for (const side of [-1, 1] as const) {
-    const smile = new THREE.Mesh(smileArcGeo, lashMat);
-    smile.position.set(side * 0.04, -0.014, 0.056);
-    smile.rotation.z = Math.PI + (side > 0 ? 0.2 : -0.2);
-    closedSmile.add(smile);
-  }
-
-  // 4. Articulated 3D Opening Mouth (dark rosy cavity + curled pink tongue + tiny fangs + hinged chin)
-  const cavity = new THREE.Mesh(cavityGeo, mouthInsideMat);
-  cavity.position.set(0, -0.056, 0.025);
-  cavity.scale.set(0.86, 0.01, 0.65);
-  cavity.visible = false;
-  muzzleFrame.add(cavity);
-
   const fangs = new THREE.Group();
-  fangs.position.set(0, -0.028, 0.056);
+  fangs.position.set(0, -0.066, -0.011);
   fangs.visible = false;
   for (const side of [-1, 1] as const) {
     const fang = new THREE.Mesh(fangGeo, fangMat);
@@ -808,46 +893,75 @@ function attachRealisticFaceDetails(
   }
   muzzleFrame.add(fangs);
 
-  // Lower jaw hinge sits behind the chin so opening rotates the chin downward naturally
+  // The tongue pivots from inside the jaw as the mouth opens.
   const lowerJaw = new THREE.Group();
   lowerJaw.position.set(0, -0.052, -0.075);
   muzzleFrame.add(lowerJaw);
 
-  const chinMesh = new THREE.Mesh(chinGeo, muzzlePuffMat);
-  chinMesh.position.set(0, -0.044, 0.092);
-  chinMesh.scale.set(0.92, 0.52, 0.85);
-  lowerJaw.add(chinMesh);
-
   const tongue = new THREE.Mesh(tongueGeo, tongueMat);
-  tongue.position.set(0, -0.018, 0.118);
+  tongue.position.set(0, -0.028, 0.055);
   tongue.scale.set(0.76, 0.34, 1.05);
   tongue.visible = false;
   lowerJaw.add(tongue);
 
-  // 5. Pink Inner Ears + Fine Cream Ear-Tuft Hairs
+  const lick = new THREE.Mesh(lickGeo, tongueMat);
+  lick.position.set(0, -0.056, -0.008);
+  lick.visible = false;
+  muzzleFrame.add(lick);
+
+  // Bind the tip to the inside of the left forepaw. Select the surface
+  // point once in bind space, then skin only that vertex during a lick.
+  const pawIndex = skeleton.bones.findIndex(bone => bone.name === "Paw_FL");
+  const { position, skinIndex } = skinnedMesh.geometry.attributes;
+  const target = new THREE.Vector3(0.27, 0.21, 1.24);
+  const point = new THREE.Vector3();
+  let contact = -1, nearest = Infinity;
+  for (let i = 0; i < position.count; i++) {
+    if (skinIndex.getX(i) !== pawIndex) continue;
+    const distance = point.fromBufferAttribute(position, i).distanceToSquared(target);
+    if (distance < nearest) {
+      nearest = distance;
+      contact = i;
+    }
+  }
+  const toLip = new THREE.Matrix4();
+  const tip = new THREE.Vector3(0, -0.255, 0.09);
+  const length = tip.length();
+  tip.normalize();
+  const reachPaw = (extension: number) => {
+    lick.visible = extension > 0.04 && contact >= 0;
+    if (!lick.visible) return;
+    toLip.copy(muzzleFrame.matrixWorld).invert().multiply(skinnedMesh.matrixWorld);
+    skinnedMesh.getVertexPosition(contact, point).applyMatrix4(toLip).sub(lick.position);
+    const reach = point.length() * extension / length;
+    lick.scale.set(0.7 + extension * 0.3, reach, reach);
+    lick.quaternion.setFromUnitVectors(tip, point.normalize());
+  };
+
+  // Pink inner ears and fine ear tufts.
   for (const side of [-1, 1] as const) {
     const innerEar = new THREE.Mesh(earGeo, innerEarMat);
-    innerEar.position.copy(toLocalPos(side * 0.352, 3.21, 2.478));
+    innerEar.position.copy(toLocalPos(side * 0.421, 3.344, 2.456));
     const earUp = toLocalDir(side * 0.26, 0.95, 0.12);
     innerEar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), earUp);
-    innerEar.scale.set(0.9, 0.98, 0.36);
+    innerEar.scale.set(1.13, 1.19, 0.42);
     faceGroup.add(innerEar);
 
     for (let t = 0; t < 2; t++) {
       const tuft = new THREE.Mesh(browWhiskerGeo, whiskerMat);
-      const tuftBase = toLocalPos(side * 0.31, 3.16 + t * 0.05, 2.52);
+      const tuftBase = toLocalPos(side * 0.405, 3.26 + t * 0.05, 2.49);
       const tuftDir = toLocalDir(side * -0.45, 0.65, 0.58);
-      tuft.position.copy(tuftBase).addScaledVector(tuftDir, 0.12);
+      tuft.position.copy(tuftBase).addScaledVector(tuftDir, 0.062);
       tuft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tuftDir);
       faceGroup.add(tuft);
     }
   }
 
-  // 6. Cheek & Eyebrow 3D Whiskers
+  // Cheek and brow whiskers.
   for (const side of [-1, 1] as const) {
     for (let i = 0; i < 3; i++) {
       const whisker = new THREE.Mesh(whiskerGeo, whiskerMat);
-      const anchor = toLocalPos(side * 0.175, 2.565 - i * 0.032, 3.105 - i * 0.015);
+      const anchor = toLocalPos(side * 0.194, 2.605 - i * 0.032, 2.918 - i * 0.006);
       const dir = toLocalDir(side * 0.92, -0.06 - (i - 1) * 0.15, 0.18 - i * 0.1);
       whisker.position.copy(anchor).addScaledVector(dir, 0.26);
       whisker.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
@@ -855,9 +969,9 @@ function attachRealisticFaceDetails(
     }
     for (let b = 0; b < 2; b++) {
       const brow = new THREE.Mesh(browWhiskerGeo, whiskerMat);
-      const anchor = toLocalPos(side * (0.15 + b * 0.045), 2.96, 2.86);
+      const anchor = toLocalPos(side * (0.225 + b * 0.055), 2.995, 2.75);
       const dir = toLocalDir(side * 0.54, 0.74, 0.42);
-      brow.position.copy(anchor).addScaledVector(dir, 0.13);
+      brow.position.copy(anchor).addScaledVector(dir, 0.065);
       brow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
       faceGroup.add(brow);
     }
@@ -866,11 +980,12 @@ function attachRealisticFaceDetails(
   return {
     eyelids,
     mouth: {
-      cavity,
+      opening,
       tongue,
+      lick,
+      reachPaw,
       lowerJaw,
       fangs,
-      closedSmile,
     },
   };
 }
@@ -879,10 +994,10 @@ const FUR_SHELL_COUNT = 6;
 
 export function createCat3DRig(): Cat3DRig {
   const scene = new THREE.Scene();
-  // Slightly lower eye-level desk perspective so paws visibly rest flat on the table surface!
-  const camera = new THREE.PerspectiveCamera(27, 396 / 278, 0.1, 30);
-  camera.position.set(0, 1.02, 3.88);
-  camera.lookAt(0, 0.44, 0);
+  // Match the desk angle and keep the same projected scale across the lane.
+  const camera = new THREE.OrthographicCamera(-1.6, 1.6, 1.2, -1.2, 0.1, 12);
+  camera.position.set(0, 1.6, 3.9);
+  camera.lookAt(0, 0.6, 0);
 
   const key = new THREE.DirectionalLight(0xfff8ec, 2.25);
   key.position.set(2.5, 4.0, 2.8);
@@ -899,49 +1014,34 @@ export function createCat3DRig(): Cat3DRig {
   rim.position.set(-2.2, 1.5, -1.6);
   scene.add(rim);
 
-  // Dual-layer studio desk shadow: broad soft body shadow + crisp tight paw contact occlusion
-  const ambientShadowTex = createGroundShadowTexture(false);
-  const tightShadowTex = createGroundShadowTexture(true);
+  key.castShadow = true;
+  key.shadow.mapSize.set(256, 256);
+  Object.assign(key.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 0.1, far: 10 });
+  key.shadow.camera.updateProjectionMatrix();
+  key.shadow.radius = 4;
+  key.shadow.bias = -0.0005;
 
-  const ambientShadowGeo = new THREE.PlaneGeometry(1.65, 1.02);
-  const ambientShadowMat = new THREE.MeshBasicMaterial({
-    ...(ambientShadowTex ? { map: ambientShadowTex } : {}),
-    transparent: true,
-    opacity: 0.38,
-    depthWrite: false,
-  });
-
-  const contactShadowGeo = new THREE.PlaneGeometry(0.68, 0.44);
-  const contactFrontMat = new THREE.MeshBasicMaterial({
-    ...(tightShadowTex ? { map: tightShadowTex } : {}),
-    transparent: true,
-    opacity: 0.62,
-    depthWrite: false,
-  });
-  const contactBackMat = new THREE.MeshBasicMaterial({
-    ...(tightShadowTex ? { map: tightShadowTex } : {}),
-    transparent: true,
-    opacity: 0.58,
-    depthWrite: false,
-  });
+  const castShadow = new THREE.ShadowMaterial({ color: 0x24150f, depthWrite: false });
+  const desk = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), castShadow);
+  desk.rotation.x = -Math.PI / 2;
+  desk.receiveShadow = true;
+  desk.renderOrder = -3;
+  scene.add(desk);
 
   const root = new THREE.Group();
+  root.rotation.y = -Math.PI / 2;
   scene.add(root);
-
-  const shadowAmbient = new THREE.Mesh(ambientShadowGeo, ambientShadowMat);
-  shadowAmbient.rotation.x = -Math.PI / 2;
-  shadowAmbient.position.set(-0.04, 0.002, 0.02);
-  root.add(shadowAmbient);
-
-  const shadowFrontContact = new THREE.Mesh(contactShadowGeo, contactFrontMat);
-  shadowFrontContact.rotation.x = -Math.PI / 2;
-  shadowFrontContact.position.set(0.24, 0.004, 0);
-  root.add(shadowFrontContact);
-
-  const shadowBackContact = new THREE.Mesh(contactShadowGeo, contactBackMat);
-  shadowBackContact.rotation.x = -Math.PI / 2;
-  shadowBackContact.position.set(-0.28, 0.004, 0);
-  root.add(shadowBackContact);
+  const ambientShadowTex = createGroundShadowTexture(false);
+  const tightShadowTex = createGroundShadowTexture(true);
+  const ambient = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 1.05),
+    new THREE.MeshBasicMaterial({ map: ambientShadowTex, transparent: true, opacity: 0.57, depthWrite: false }));
+  ambient.rotation.x = -Math.PI / 2;
+  ambient.renderOrder = -2;
+  root.add(ambient);
+  const contactGeometry = new THREE.PlaneGeometry(0.33, 0.29);
+  const contactMaterial = new THREE.MeshBasicMaterial({
+    map: tightShadowTex, transparent: true, depthWrite: false,
+  });
 
   const modelAnchor = new THREE.Group();
   root.add(modelAnchor);
@@ -952,11 +1052,12 @@ export function createCat3DRig(): Cat3DRig {
   const disposableTex = new Set<THREE.Texture>();
   if (ambientShadowTex) disposableTex.add(ambientShadowTex);
   if (tightShadowTex) disposableTex.add(tightShadowTex);
-  disposableGeos.add(ambientShadowGeo);
-  disposableGeos.add(contactShadowGeo);
-  disposableMats.add(ambientShadowMat);
-  disposableMats.add(contactFrontMat);
-  disposableMats.add(contactBackMat);
+  disposableGeos.add(ambient.geometry);
+  disposableGeos.add(desk.geometry);
+  disposableGeos.add(contactGeometry);
+  disposableMats.add(ambient.material);
+  disposableMats.add(castShadow);
+  disposableMats.add(contactMaterial);
 
   const rig: Cat3DRig = {
     scene,
@@ -968,10 +1069,10 @@ export function createCat3DRig(): Cat3DRig {
     currentClip: null,
     eyelids: [],
     mouth: null,
-    modelScale: 0.28,
-    shadowAmbient,
-    shadowFrontContact,
-    shadowBackContact,
+    paws: null,
+    squint: 0,
+    accents: [],
+    castShadow,
     ready: false,
     lights: { key, fill, rim, faceFill },
     playClip(name: CatClipName, fadeDuration = 0.32, loopOnce = false) {
@@ -992,7 +1093,7 @@ export function createCat3DRig(): Cat3DRig {
       nextAction.play();
 
       if (prevAction && prevAction !== nextAction) {
-        prevAction.crossFadeTo(nextAction, fadeDuration, true);
+        prevAction.crossFadeTo(nextAction, fadeDuration, false);
       }
       rig.currentClip = name;
     },
@@ -1009,7 +1110,8 @@ export function createCat3DRig(): Cat3DRig {
           const furBump = createFurMicroBumpTexture();
           if (furBump) disposableTex.add(furBump);
 
-          const baseFurMat = createPrecisionTabbyMaterial(furBump, 0, FUR_SHELL_COUNT);
+          const opening = new THREE.Uniform(0);
+          const baseFurMat = createPrecisionTabbyMaterial(furBump, 0, FUR_SHELL_COUNT, opening);
           disposableMats.add(baseFurMat);
 
           let mainSkinnedMesh: THREE.SkinnedMesh | null = null;
@@ -1038,8 +1140,16 @@ export function createCat3DRig(): Cat3DRig {
 
           if (mainSkinnedMesh) {
             const skinned: THREE.SkinnedMesh = mainSkinnedMesh;
+            shapeCat(skinned);
+            for (const bone of skinned.skeleton.bones) {
+              if (["Head", "Arm_L", "Forearm_L"].includes(bone.name) || bone.name.startsWith("Tail")) {
+                rig.accents.push({ bone, rotation: bone.quaternion.clone(), scale: bone.scale.clone() });
+              }
+            }
+            skinned.castShadow = true;
+            rig.paws = trackPaws(skinned, root, modelAnchor, contactGeometry, contactMaterial, disposableMats);
             for (let s = 1; s <= FUR_SHELL_COUNT; s++) {
-              const shellMat = createPrecisionTabbyMaterial(null, s, FUR_SHELL_COUNT);
+              const shellMat = createPrecisionTabbyMaterial(null, s, FUR_SHELL_COUNT, opening);
               disposableMats.add(shellMat);
               const shellMesh = new THREE.SkinnedMesh(skinned.geometry, shellMat);
               shellMesh.position.copy(skinned.position);
@@ -1053,6 +1163,7 @@ export function createCat3DRig(): Cat3DRig {
 
             const faceRig = attachRealisticFaceDetails(
               skinned,
+              opening,
               disposableGeos,
               disposableMats,
               disposableTex,
@@ -1072,28 +1183,11 @@ export function createCat3DRig(): Cat3DRig {
 
           // Orient nose (+Z in GLB) along +X; negative yaw then turns the cat toward the viewer (+Z)!
           model.rotation.y = Math.PI / 2;
-          const idleAction = rig.actions["Idle-loop"] ?? Object.values(rig.actions)[0];
-          if (idleAction) {
-            idleAction.play();
-            mixer.update(0.1);
-          }
-          model.updateMatrixWorld(true);
-
-          const box = new THREE.Box3().setFromObject(model);
-          const size = new THREE.Vector3();
-          const center = new THREE.Vector3();
-          box.getSize(size);
-          box.getCenter(center);
-
-          const targetHeight = 1.24;
-          const scale = size.y > 0.001 ? targetHeight / size.y : 0.28;
-          rig.modelScale = scale;
-          model.scale.setScalar(scale);
-          // Ground directly at y = 0 (model rest paws are at y = 0.001); dynamic per-clip grounding adjusts fine offset
-          model.position.set(-center.x * scale, 0, -center.z * scale);
+          // The rest paws span z = -2.03 .. 1.46 and the nose reaches 3.23.
+          model.scale.set(0.36, 0.33, 0.29);
+          model.position.x = -0.12;
           modelAnchor.add(model);
 
-          if (idleAction) idleAction.stop();
           rig.currentClip = null;
           rig.playClip("Sit-loop", 0, false);
           mixer.update(0.05);
@@ -1112,6 +1206,7 @@ export function createCat3DRig(): Cat3DRig {
     },
     dispose() {
       rig.mixer?.stopAllAction();
+      key.shadow.dispose();
       if (loadedRoot) modelAnchor.remove(loadedRoot);
       for (const g of disposableGeos) g.dispose();
       for (const m of disposableMats) m.dispose();
@@ -1137,12 +1232,14 @@ export function updateCat3D(rig: Cat3DRig, input: CatAnimInput) {
     fadeDuration = 0.32,
     phase,
   } = input;
-  const safeDt = Math.min(Math.max(dt, 0.001), 0.1);
+  const safeDt = THREE.MathUtils.clamp(dt, 0, 0.1);
 
   const l = PHASE_LIGHTING[phase];
   rig.lights.key.color.setHex(l.keyColor);
   rig.lights.key.intensity = l.keyIntensity;
-  rig.lights.key.position.set(...l.keyPos);
+  const [lightX, lightY, lightZ] = l.keyPos;
+  rig.lights.key.position.set(lightX * 0.52, lightY, lightZ * 0.35);
+  rig.castShadow.opacity = l.shadowOpacity * 0.54;
   rig.lights.fill.color.setHex(l.skyColor);
   rig.lights.fill.groundColor.setHex(l.groundColor);
   rig.lights.fill.intensity = l.hemiIntensity;
@@ -1151,104 +1248,95 @@ export function updateCat3D(rig: Cat3DRig, input: CatAnimInput) {
   rig.lights.faceFill.intensity = l.faceIntensity;
 
   rig.root.position.x = posX;
-  rig.root.position.z = posX * 0.04;
-  rig.root.rotation.y = lerpAngle(rig.root.rotation.y, targetYaw, 1 - Math.exp(-5.5 * safeDt));
-
-  // Keep paws planted flush on the desk surface (y = 0) across Sit, Idle, Walk, Stretch, and Groom
-  const targetGroundY = -CLIP_MIN_Y[clip] * rig.modelScale;
-  rig.modelAnchor.position.y = THREE.MathUtils.lerp(
-    rig.modelAnchor.position.y,
-    targetGroundY,
-    1 - Math.exp(-10 * safeDt),
-  );
-
-  // Subtle expressive head/body lift when meowing so the cat looks warmly at the user
-  const targetMeowPitch = mouthOpen * 0.045;
-  rig.modelAnchor.rotation.z = THREE.MathUtils.lerp(
-    rig.modelAnchor.rotation.z,
-    targetMeowPitch,
-    1 - Math.exp(-12 * safeDt),
-  );
+  // Enforce clearance after smoothing too, even on interrupted turns.
+  const front = -Math.PI / 2;
+  const limit = input.headingLimit;
+  const heading = THREE.MathUtils.clamp(targetYaw, front - limit, front + limit);
+  const yaw = lerpAngle(rig.root.rotation.y, heading, 1 - Math.exp(-7 * safeDt));
+  rig.root.rotation.y = THREE.MathUtils.clamp(yaw, front - limit, front + limit);
 
   if (rig.currentClip !== clip) {
     rig.playClip(clip, fadeDuration, loopOnce);
   }
 
+  let grooming = 0;
   if (rig.mixer) {
+    const walk = rig.actions["Walk-loop"];
+    if (walk && input.stride !== undefined) {
+      walk.time = input.stride * walk.getClip().duration;
+      walk.setEffectiveTimeScale(0);
+    }
+    rig.paws?.restore();
+    // Restore the authored pose before mixing. Three skips unchanged tracks,
+    // so applying offsets directly without restoring them would accumulate.
+    for (const { bone, rotation, scale } of rig.accents) {
+      bone.quaternion.copy(rotation);
+      bone.scale.copy(scale);
+    }
     rig.mixer.update(safeDt * timeScale);
+    const weight = (name: CatClipName) => {
+      const action = rig.actions[name];
+      return action?.isScheduled() ? action.getEffectiveWeight() : 0;
+    };
+    grooming = weight("Groom-loop");
+    const upright = weight("Idle-loop") + weight("Walk-loop") + weight("Stretch");
+    const turn = THREE.MathUtils.clamp(heading - rig.root.rotation.y, -0.3, 0.3);
+    for (const { bone, rotation, scale } of rig.accents) {
+      rotation.copy(bone.quaternion);
+      scale.copy(bone.scale);
+      if (bone.name === "Head") {
+        // Look into a turn first. Meowing raises the chin without tilting the paws.
+        const glance = Math.sin(elapsed * 0.89) * Math.sin(elapsed * 0.46);
+        bone.scale.multiplyScalar(1.1);
+        bone.rotateZ(turn * 0.72 + glance * weight("Sit-loop") * 0.19);
+        bone.rotateY(weight("Sit-loop") * 0.065 * Math.sin(elapsed * 1.18));
+        bone.rotateX(mouthOpen * 0.11 + weight("Sit-loop") * 0.035 - grooming * 0.58);
+      } else if (bone.name === "Arm_L") {
+        // Bring the lifted paw in front of the muzzle at the bottom of each nod.
+        bone.rotateZ(grooming * 0.45);
+        bone.rotateX(-grooming * 0.06);
+      } else if (bone.name === "Forearm_L") {
+        bone.rotateZ(grooming * 0.1);
+      } else {
+        const joint = Number(bone.name.slice(-1));
+        const sway = Math.sin(elapsed * 1.85 - joint * 0.58);
+        bone.rotateZ(upright * (0.13 * sway - turn * 0.26));
+        if (joint >= 3) bone.rotateX(upright * (0.29 + 0.09 * sway));
+      }
+    }
+    rig.paws?.ground(l.shadowOpacity);
   }
 
-  // Articulated 3D opening mouth synced to meow sound
+  // Five nods per two-second GLB loop, with the first contact at 0.30 s.
+  // Use the action clock so pausing or interrupting grooming keeps the lip in sync.
+  const groomTime = rig.actions["Groom-loop"]?.time ?? 0;
+  const stroke = ((groomTime + 0.3) % 0.4) / 0.4;
+  const lick = THREE.MathUtils.smoothstep(grooming, 0.72, 1)
+    * THREE.MathUtils.smoothstep(stroke, 0.06, 0.4)
+    * (1 - THREE.MathUtils.smoothstep(stroke, 0.6, 0.94));
   if (rig.mouth) {
-    const open = THREE.MathUtils.clamp(mouthOpen, 0, 1);
-    const isOpen = open > 0.04;
-    rig.mouth.cavity.visible = isOpen;
-    rig.mouth.tongue.visible = open > 0.1;
-    rig.mouth.fangs.visible = open > 0.28;
-    rig.mouth.closedSmile.visible = open < 0.22;
-
-    if (isOpen) {
-      rig.mouth.cavity.scale.set(0.76 + open * 0.24, 0.18 + open * 0.96, 0.65);
-      rig.mouth.cavity.position.y = -0.04 - open * 0.036;
-      rig.mouth.tongue.scale.set(0.74, 0.28 + open * 0.22, 0.92 + open * 0.25);
-      rig.mouth.tongue.rotation.x = -0.15 + open * 0.28;
-    }
-    rig.mouth.lowerJaw.rotation.x = open * 0.52;
+    const mouth = rig.mouth;
+    const open = THREE.MathUtils.clamp(Math.max(mouthOpen, lick * 0.56), 0, 1);
+    mouth.opening.value = open;
+    mouth.tongue.visible = mouthOpen > 0.1;
+    mouth.fangs.visible = mouthOpen > 0.28;
+    mouth.reachPaw(lick);
+    mouth.tongue.scale.set(0.74, 0.28 + open * 0.22, 0.28 + open * 0.13);
+    mouth.tongue.rotation.x = -0.15 + open * 0.28;
+    mouth.lowerJaw.rotation.x = open * 0.52;
   }
 
-  // Expressive eyelid blink & happy purr squint (fully hidden at -1.52 when eyes are wide open)
-  let targetLid = 0;
-  if (clip === "Sleep-loop") {
-    targetLid = 1.0;
-  } else if (happySquint) {
-    targetLid = 0.56 + Math.sin(elapsed * 4.5) * 0.04;
-  } else if (mouthOpen > 0.15) {
-    // Wide-eyed adorable look while meowing
-    targetLid = 0;
-  } else {
-    const blinkCycle = (elapsed + 1.2) % 4.4;
-    if (blinkCycle > 4.24) {
-      targetLid = Math.sin(((blinkCycle - 4.24) / 0.16) * Math.PI);
-    }
+  // Fast close, brief full contact, then a slower opening. Keep the hold
+  // longer than a low-tier frame and smooth only the resting expression.
+  const cycle = elapsed % 13;
+  const t = cycle - (cycle >= 10.4 ? 10.4 : cycle >= 5.6 ? 5.6 : 2.1);
+  const blink = THREE.MathUtils.smoothstep(t, 0, 0.095)
+    * (1 - THREE.MathUtils.smoothstep(t, 0.21, 0.4));
+  const relaxed = happySquint ? 0.58 + Math.sin(elapsed * 4.5) * 0.04 : 0;
+  rig.squint = THREE.MathUtils.damp(rig.squint, relaxed, 12, safeDt);
+  const closed = clip === "Sleep-loop" ? 1 : Math.max(blink, rig.squint, grooming * 0.45 + lick * 0.38);
+  for (const { upper, lower } of rig.eyelids) {
+    upper.rotation.x = THREE.MathUtils.lerp(-1.12, 0.18, closed);
+    lower.rotation.x = THREE.MathUtils.lerp(-2.07, 0.18 - Math.PI, closed);
   }
-  const desiredLidAngle = THREE.MathUtils.lerp(-1.52, 0.16, targetLid);
-  const lidAlpha = 1 - Math.exp(-16 * safeDt);
-  for (const lid of rig.eyelids) {
-    lid.rotation.x = THREE.MathUtils.lerp(lid.rotation.x, desiredLidAngle, lidAlpha);
-  }
-
-  // Morph dual-layer contact shadows to match sitting vs standing/walking paw footprints!
-  const sitting = clip === "Sit-loop" || clip === "Groom-loop";
-  const walking = clip === "Walk-loop" || clip === "Trot-loop";
-  const sleeping = clip === "Sleep-loop" || clip === "Loaf-loop";
-
-  rig.shadowAmbient.scale.set(
-    sleeping ? 1.05 : sitting ? 0.88 : 1.12,
-    sleeping ? 1.05 : sitting ? 0.94 : 0.86,
-    1,
-  );
-  (rig.shadowAmbient.material as THREE.MeshBasicMaterial).opacity =
-    l.shadowOpacity * (walking ? 0.62 : 0.72);
-
-  // Front paw contact shadow directly under front paws
-  const frontX = sitting ? 0.26 : sleeping ? 0.16 : 0.34;
-  rig.shadowFrontContact.position.x = THREE.MathUtils.lerp(
-    rig.shadowFrontContact.position.x,
-    frontX,
-    1 - Math.exp(-8 * safeDt),
-  );
-  rig.shadowFrontContact.scale.set(sitting ? 0.82 : 0.9, sitting ? 0.88 : 0.82, 1);
-  (rig.shadowFrontContact.material as THREE.MeshBasicMaterial).opacity =
-    l.shadowOpacity * (walking ? 0.72 : 1.08);
-
-  // Back rump / hind-paw contact shadow
-  const backX = sitting ? -0.22 : sleeping ? -0.18 : -0.4;
-  rig.shadowBackContact.position.x = THREE.MathUtils.lerp(
-    rig.shadowBackContact.position.x,
-    backX,
-    1 - Math.exp(-8 * safeDt),
-  );
-  rig.shadowBackContact.scale.set(sitting ? 1.16 : sleeping ? 1.2 : 0.92, sitting ? 1.12 : 0.85, 1);
-  (rig.shadowBackContact.material as THREE.MeshBasicMaterial).opacity =
-    l.shadowOpacity * (walking ? 0.72 : 1.06);
 }

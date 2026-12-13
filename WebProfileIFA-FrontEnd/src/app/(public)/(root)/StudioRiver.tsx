@@ -7,6 +7,7 @@ import {
   loadStudioPlates,
   phasePlate,
   riverContour,
+  riverMask,
   StudioClockContext,
   useStudioLayer,
   type LayerProps,
@@ -111,7 +112,7 @@ vec3 gerstnerWaves(vec2 plane, float t, float chop) {
 void main() {
   // Flip V because Three.js Plane UV y=0 is bottom while our canvas masks use y=0 at top.
   vec2 uvTop = vec2(vUv.x, 1.0 - vUv.y);
-  float mask = texture2D(uMask, uvTop).r;
+  float mask = texture2D(uMask, uvTop).a;
   if (mask <= 0.002) {
     gl_FragColor = vec4(0.0);
     return;
@@ -136,7 +137,7 @@ void main() {
   float reach = mix(0.45, 3.3, near) * uChop;
   vec2 refrUv = clamp(uvTop + (vec2(slope.x * reach * 0.85, slope.y * reach * 2.15) + wakeGrad * 10.5) * texel, 0.0, 1.0);
   // Prevent shoreline buildings or piers from bleeding into water refraction.
-  refrUv = mix(uvTop, refrUv, texture2D(uMask, refrUv).r);
+  refrUv = mix(uvTop, refrUv, texture2D(uMask, refrUv).a * mask);
 
   vec3 baseColor = mix(texture2D(uFrom, refrUv).rgb, texture2D(uTo, refrUv).rgb, uMix);
 
@@ -184,7 +185,7 @@ void main() {
   color = mix(color, uSky * 1.26 + 0.09, clamp(fx.g * 0.82, 0.0, 0.82));
   color += vec3(1.0, 0.74, 0.44) * texture2D(uFx, refrUv).b * 0.36;
 
-  gl_FragColor = vec4(color * mask, mask);
+  gl_FragColor = vec4(color, mask);
 }`;
 
 const PALETTE: Record<
@@ -260,10 +261,7 @@ export function StudioWater({ phase, scene }: LayerProps) {
     blankCanvas.width = 2;
     blankCanvas.height = 2;
 
-    const maskCanvas = crop((ctx) => {
-      ctx.fillStyle = "#fff";
-      ctx.fill(riverContour());
-    });
+    const maskCanvas = riverMask(WATER_VIEW);
     const effectsCanvas = document.createElement("canvas");
     effectsCanvas.width = WATER_VIEW.width;
     effectsCanvas.height = WATER_VIEW.height;

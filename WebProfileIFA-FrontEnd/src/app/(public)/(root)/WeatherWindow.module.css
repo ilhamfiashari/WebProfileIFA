@@ -56,7 +56,11 @@
 .clouds i:nth-child(3) { top: 5%; width: 165%; height: 33%; animation-duration: 52s; animation-delay: -13s; opacity: .5; }
 .scene[data-weather="clear"] .clouds i:nth-child(3), .scene[data-weather="hot"] .clouds i:nth-child(3), .scene[data-weather="partly-cloudy"] .clouds i:nth-child(3) { display: none; }
 .scene[data-weather="overcast"] .clouds i, .scene[data-weather="rain"] .clouds i, .scene[data-weather="storm"] .clouds i { opacity: .9; filter: brightness(.72) saturate(.45); }
-.scene[data-night="true"] .clouds { filter: brightness(.45) saturate(.7); }
+.scene[data-weather="drizzle"] { --rain-cloud-light: .92; }
+.scene[data-weather="rain"] { --rain-cloud-light: .82; }
+.scene[data-weather="storm"] { --rain-cloud-light: .7; }
+.scene .clouds { filter: brightness(var(--rain-cloud-light, 1)); }
+.scene[data-night="true"] .clouds { filter: brightness(calc(.45 * var(--rain-cloud-light, 1))) saturate(.7); }
 
 .mist { inset: 44% -50% -10%; opacity: 0; background: linear-gradient(transparent, rgb(225 236 237 / 67%) 55%, rgb(233 243 242 / 40%)); filter: blur(3cqw); animation: mistDrift 17s ease-in-out infinite alternate; }
 .scene[data-weather="fog"] .mist { opacity: 1; }
@@ -106,7 +110,7 @@
 .landscapeViewport .scene[data-weather="rain"] .clouds,
 .landscapeViewport .scene[data-weather="storm"] .clouds,
 .landscapeViewport .scene[data-weather="overcast"] .clouds { opacity: .9; }
-.landscapeViewport .scene[data-night="true"] .clouds { filter: brightness(.4) saturate(.65); }
+.landscapeViewport .scene[data-night="true"] .clouds { filter: brightness(calc(.4 * var(--rain-cloud-light, 1))) saturate(.65); }
 .landscapeViewport .sunlight::before { top: 16%; left: 85%; width: 120%; }
 .landscapeViewport .precipitation { bottom: 27%; }
 .landscapeViewport .glassDrops { bottom: 28%; }

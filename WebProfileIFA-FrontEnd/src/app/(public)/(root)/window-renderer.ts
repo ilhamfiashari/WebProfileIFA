@@ -1,3 +1,4 @@
+import { studioAudio } from "./studio-audio";
 import type { RainIntensity, WeatherScene } from "@/lib/local-weather";
 import type { FrameClock, FrameInfo, RenderTier } from "./render-clock";
 import {
@@ -150,7 +151,7 @@ const WEATHER: Record<WindowMode, Weather> = {
     cover: 0.95,
     cirrus: 0,
     scud: 0.35,
-    cloudDark: 0.45,
+    cloudDark: 0.5,
     sunVis: 0.28,
     low: 0.6,
     wind: 1.2,
@@ -167,7 +168,7 @@ const WEATHER: Record<WindowMode, Weather> = {
     cover: 1,
     cirrus: 0,
     scud: 0.55,
-    cloudDark: 0.62,
+    cloudDark: 0.74,
     sunVis: 0.14,
     low: 0.8,
     wind: 1.5,
@@ -184,7 +185,7 @@ const WEATHER: Record<WindowMode, Weather> = {
     cover: 1,
     cirrus: 0,
     scud: 0.85,
-    cloudDark: 0.86,
+    cloudDark: 0.95,
     sunVis: 0.05,
     low: 1,
     wind: 2.4,
@@ -1699,6 +1700,7 @@ export class WindowController {
     }
     this.nextFlash -= dt;
     if (this.nextFlash <= 0) {
+      studioAudio.lightning();
       this.nextFlash = 5 + Math.random() * 8;
       this.flashX = 1320 + Math.random() * 400;
       this.pulses = Math.random() < 0.45 ? [0, -0.55] : [0];

@@ -28,6 +28,7 @@ import { ClassicStudioControls } from "./StudioSceneControls";
 import { CrtScreen, CrtTerminalDialog } from "./StudioCrt";
 import { StudioWindow } from "./StudioWindow";
 import { StudioDesk } from "./StudioDesk";
+import { StudioBook } from "./StudioBook";
 import type { HomeSummary } from "./StudioHologram";
 import { StudioDrone } from "./StudioDrone";
 import { StudioMascots } from "./StudioMascots";
@@ -523,16 +524,17 @@ export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES
 
   useEffect(() => {
     clock.setRunning(clockRunning);
-    if (!clockRunning) studioAudio.silenceAll();
-  }, [clock, clockRunning]);
+    if (classicActive && !clockRunning) studioAudio.silenceAll();
+  }, [clock, clockRunning, classicActive]);
   useEffect(() => {
+    if (!classicActive) return;
     studioAudio.setWeatherAmbience(
       clockRunning,
       atmosphere.scene,
       outdoorWeather.weather?.windSpeed ?? 12,
     );
     return () => studioAudio.silenceWeather();
-  }, [clockRunning, atmosphere.scene, outdoorWeather.weather?.windSpeed]);
+  }, [classicActive, clockRunning, atmosphere.scene, outdoorWeather.weather?.windSpeed]);
   useEffect(() => { if (deskSettings.quality !== "off") clock.setQuality(deskSettings.quality); }, [clock, deskSettings.quality]);
   // The simulated network (ambient packets on the studio bus) runs on the same clock.
   useEffect(() => startStudioNet(clock), [clock]);
@@ -753,7 +755,7 @@ export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES
 
   return (
     <>
-      {desktopTheme === "window" ? <WindowStudio locale={locale} weather={outdoorWeather} onSwitchTheme={otherTheme ? () => saveDesktopTheme(otherTheme) : undefined} /> : <>
+      {desktopTheme === "window" ? <WindowStudio locale={locale} contents={homeSummary?.contents ?? []} weather={outdoorWeather} onSwitchTheme={otherTheme ? () => saveDesktopTheme(otherTheme) : undefined} /> : <>
     <StudioClockContext.Provider value={clock}>
     <section
       ref={sectionRef}
@@ -805,6 +807,7 @@ export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES
           <StudioGlobe clock={clock} locale={locale} fallbackLocation={outdoorWeather.location} fallbackLocationName={outdoorWeather.locationName} />
           <span className={styles.clockContact} aria-hidden="true" />
         <LiveDeskClock locale={locale} reducedMotion={reducedMotion} timeZone={outdoorWeather.timeZone} />
+        <StudioBook entries={homeSummary?.contents ?? []} locale={locale} classic />
         <StudioDesk clock={clock} plates={artworkRef} plate={studioPlate} settings={deskSettings} powerOn={powerOn} amber={screenTone === "amber"} reducedMotion={reducedMotion} labels={studioCopyLocale.desk} net={studioCopyLocale.net} mascots={studioCopyLocale.mascots} locale={locale} homeSummary={homeSummary} homeVisible={visible} />
         <StudioMascots clock={clock} plates={artworkRef} plate={studioPlate} settings={deskSettings} powerOn={powerOn} amber={screenTone === "amber"} reducedMotion={reducedMotion} copy={studioCopyLocale.mascots} locale={locale} />
         <StudioShelf clock={clock} plates={artworkRef} plate={studioPlate} amber={{ on: deskSettings.amberOn, level: deskSettings.amberLevel, mode: deskSettings.amberMode }} cloud={{ on: deskSettings.cloudOn, level: deskSettings.cloudLevel, mode: deskSettings.cloudMode }} speed={deskSettings.shelfSpeed} reducedMotion={reducedMotion} copy={studioCopyLocale.net} />

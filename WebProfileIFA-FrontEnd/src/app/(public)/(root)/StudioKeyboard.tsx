@@ -5,6 +5,7 @@ import { layerStyle, phasePlate, quadProjection, sceneSeed, useStudioLayer, useS
 import { KEYBOARD_KEYS, keysForChar } from "./keyboard-layout";
 import { onStudioEvent } from "./studio-events";
 import { setPanorama, usePanorama } from "./panorama-store";
+import { StudioObjectPanel } from "./StudioObjectPanel";
 import styles from "./WindowStudio.module.css";
 
 const KEYS_VIEW = { x: 785, y: 705, width: 615, height: 133 };
@@ -74,7 +75,6 @@ export function StudioKeyboard({ phase, locale }: Pick<LayerProps, "phase"> & { 
   const plates = useRef<PlateSet | null>(null);
   const pressed = useRef(new Float64Array(KEYBOARD_KEYS.length + NUMPAD.length));
   const lights = useRef<Partial<Record<PlateName, Emission>>>({});
-  const panel = useRef<HTMLDivElement>(null);
   const { canvasRef, redraw } = useStudioLayer(KEYS_VIEW, (ctx, time, canvas, report) => {
     const name = phasePlate(phase), image = plates.current?.[name]; if (!image) return;
     const { board, columns, keys } = keyboardShapes(), light = lights.current[name] ??= emission(image);
@@ -114,19 +114,11 @@ export function StudioKeyboard({ phase, locale }: Pick<LayerProps, "phase"> & { 
     if (!detail.key) for (let i = 0; i < Math.min(3, detail.chars); i++) keys.push(LETTERS[Math.floor(sceneSeed(now + i * 7.3) * LETTERS.length)]);
     for (const key of keys) pressed.current[key] = now;
   }), []);
-  useEffect(() => {
-    if (!open) return;
-    panel.current?.focus({ preventScroll: true });
-    const close = (event: KeyboardEvent | PointerEvent) => { if (event instanceof KeyboardEvent ? event.key === "Escape" : !panel.current?.contains(event.target as Node)) setOpen(false); };
-    window.addEventListener("keydown", close); window.addEventListener("pointerdown", close);
-    return () => { window.removeEventListener("keydown", close); window.removeEventListener("pointerdown", close); };
-  }, [open]);
   const english = locale === "en";
   return <><span className={styles.deskObject} style={layerStyle(KEYS_VIEW)} aria-hidden="true"><canvas ref={canvasRef} className={styles.keyboardRgb} data-scene-object="keyboard" /></span>
     <button type="button" className={styles.keyboardHitbox} style={layerStyle(KEYS_VIEW)} data-studio-keyboard aria-haspopup="dialog" aria-expanded={open} onPointerDown={event => event.stopPropagation()} onClick={() => setOpen(value => !value)}
       aria-label={english ? `Keyboard lighting: ${rgbLabel(mode, locale)}. Open lighting settings.` : `Lampu keyboard: ${rgbLabel(mode, locale)}. Buka pengaturan lampu.`} />
-    {open && <div ref={panel} className={styles.objectPanel} style={{ left: "63%", top: "73%" }} role="dialog" tabIndex={-1} data-ui data-keyboard-panel aria-label={english ? "Keyboard lighting" : "Lampu keyboard"}>
-      <strong>{english ? "Keyboard lighting" : "Lampu keyboard"}</strong>
+    {open && <StudioObjectPanel kind="keyboard" title={english ? "Keyboard lighting" : "Lampu keyboard"} locale={locale} onClose={() => setOpen(false)}>
       <div className={styles.panelChoices} role="group" aria-label={english ? "Mode" : "Mode"}>
         {RGB_MODES.map(option => <button key={option} type="button" aria-pressed={mode === option} onClick={() => setPanorama({ rgb: option })}>{rgbLabel(option, locale)}</button>)}
       </div>
@@ -135,6 +127,6 @@ export function StudioKeyboard({ phase, locale }: Pick<LayerProps, "phase"> & { 
         <input type="color" value={color} aria-label={english ? "Custom colour" : "Warna lain"} onChange={event => setPanorama({ rgbColor: event.target.value })} />
       </div>
       <label>{english ? "Brightness" : "Kecerahan"} <output>{settings.rgbLevel}%</output><input type="range" min="10" max="100" step="5" value={settings.rgbLevel} onChange={event => setPanorama({ rgbLevel: Number(event.target.value) })} /></label>
-    </div>}
+    </StudioObjectPanel>}
   </>;
 }

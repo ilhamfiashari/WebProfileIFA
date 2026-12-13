@@ -30,7 +30,7 @@ export function StudioToolbar({ locale, phase, scene, preview, paused, onPause, 
     </span>
     <div className={styles.toolActions}>
       {onTheme && <button type="button" onClick={onTheme}><PanelsTopLeft size={17} aria-hidden="true" />{en ? "Change theme" : "Ganti tema"}</button>}
-      <button type="button" onClick={() => studioAudio.toggle()} aria-label={soundEnabled ? (en ? "Mute studio flight sound" : "Bisukan suara drone & robot") : (en ? "Enable studio flight sound" : "Nyalakan suara drone & robot")} aria-pressed={soundEnabled} title={soundEnabled ? (en ? "Flight sound on" : "Suara drone & robot aktif") : (en ? "Flight sound muted" : "Suara drone & robot mati")}>{soundEnabled ? <Volume2 size={17} aria-hidden="true" /> : <VolumeX size={17} aria-hidden="true" />}</button>
+      <button type="button" onClick={() => studioAudio.toggle()} aria-label={soundEnabled ? (en ? "Mute studio sound" : "Bisukan suara studio") : (en ? "Enable studio sound" : "Nyalakan suara studio")} aria-pressed={soundEnabled} title={soundEnabled ? (en ? "Studio sound on" : "Suara studio aktif") : (en ? "Studio sound muted" : "Suara studio mati")}>{soundEnabled ? <Volume2 size={17} aria-hidden="true" /> : <VolumeX size={17} aria-hidden="true" />}</button>
       <button type="button" onClick={onPause} aria-label={paused ? en ? "Play animation" : "Putar animasi" : en ? "Pause animation" : "Jeda animasi"} aria-pressed={paused}>{paused ? <Play size={17} aria-hidden="true" /> : <Pause size={17} aria-hidden="true" />}</button>
       <button type="button" onClick={onSettings} aria-haspopup="dialog"><Settings2 size={17} aria-hidden="true" />{en ? "Studio settings" : "Atur studio"}</button>
     </div>

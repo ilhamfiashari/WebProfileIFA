@@ -16,9 +16,11 @@ import {
 import Link from "next/link";
 import { type CSSProperties, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import type { BookEntry } from "./StudioBook";
 import styles from "./StudioDesk.module.css";
 
 export type HomeSummary = {
+  contents: BookEntry[];
   articles: number;
   courses: number;
   projects: number;

@@ -17,6 +17,7 @@ import { drawStudioAirTraffic } from "./studio-air-traffic";
 import { StudioBridge, StudioBridgeBed } from "./StudioBridge";
 import StudioFacadeVideo from "./StudioFacadeVideo";
 import StudioRobot from "./StudioRobot";
+import { StudioBook, type BookEntry } from "./StudioBook";
 import { StudioCat } from "./StudioCat";
 import { StudioIot } from "./StudioIot";
 import { StudioHeadphones } from "./StudioHeadphones";
@@ -36,7 +37,7 @@ import { RENDER_QUALITIES, FrameClock } from "./render-clock";
 import { studioCopy } from "@/i18n/dictionary/studio";
 import { hydratePanorama, setPanorama, setPanoramaEnv, usePanorama, type PanoramaQuality } from "./panorama-store";
 
-type Props = { locale: "id" | "en"; weather: ReturnType<typeof useWindowWeather>; onSwitchTheme?: () => void };
+type Props = { contents: BookEntry[]; locale: "id" | "en"; weather: ReturnType<typeof useWindowWeather>; onSwitchTheme?: () => void };
 const seed = (i: number) => { const value = Math.sin(i * 127.1 + 311.7) * 43758.5453; return value - Math.floor(value); };
 
 const WINDOW_VIEW = { x: 0, y: 0, width: 1672, height: 941 };
@@ -85,6 +86,7 @@ function cloudTexture(salt: number, baseCells: number, floor: number, gain: numb
 
 /** Animate only the outside of the photographed window, in the plate's coordinates. */
 function WindowMotion({ phase, scene, progress, cloudCover, windSpeed }: { phase: SolarPhase; scene: WeatherScene; progress: number; cloudCover: number; windSpeed: number }) {
+  const flashAt = useRef(0);
   const buffers = useRef<{ patterns: readonly [CanvasPattern, CanvasPattern]; skyMask: HTMLCanvasElement; cloudLayer: HTMLCanvasElement } | null>(null);
   const { canvasRef, redraw } = useStudioLayer(WINDOW_VIEW, (ctx, elapsed, canvas, report) => {
     const layers = buffers.current;
@@ -125,6 +127,13 @@ function WindowMotion({ phase, scene, progress, cloudCover, windSpeed }: { phase
     layerContext.globalCompositeOperation = "source-atop";
     layerContext.fillStyle = night ? "rgba(38,61,102,.42)" : WARM.has(phase) ? "rgba(255,187,151,.2)" : "rgba(244,249,255,.12)";
     layerContext.fillRect(0, 0, 1672, skyHeight);
+    // Shade just the moving cloud pixels before adding aircraft and clipping
+    // to the skyline. Preserve the warm/cool light of the underlying plate.
+    const rainShade = scene === "storm" ? 0.58 : scene === "rain" ? 0.38 : scene === "drizzle" ? 0.16 : 0;
+    if (rainShade) {
+      layerContext.fillStyle = night ? `rgba(12,24,45,${rainShade})` : `rgba(46,62,82,${rainShade})`;
+      layerContext.fillRect(382, 0, 958, skyHeight);
+    }
     layerContext.globalCompositeOperation = "source-over";
     const { aircraft, balloons } = drawStudioAirTraffic(layerContext, elapsed, phase, scene, windSpeed);
     layerContext.globalCompositeOperation = "destination-in";
@@ -151,10 +160,18 @@ function WindowMotion({ phase, scene, progress, cloudCover, windSpeed }: { phase
     if (scene === "fog") { ctx.fillStyle = "#c9d6e34d"; ctx.fillRect(382, 160, 958, 390); }
     if (scene === "storm") {
       // Lightning comes at uneven intervals, often as a double flash.
-      const beat = Math.floor(elapsed / 1.7), within = elapsed - beat * 1.7;
-      if (seed(beat + 900) > .78 && (within < .09 || (seed(beat + 950) > .5 && within > .22 && within < .3))) {
-        ctx.fillStyle = "rgba(205,224,255,.3)"; ctx.fillRect(382, 0, 960, 550);
+      if (!flashAt.current) flashAt.current = elapsed + 0.8;
+      const since = elapsed - flashAt.current;
+      if (since >= 0 && since < 0.4) {
+        if (since < 0.12 || (since > 0.22 && seed(flashAt.current) > 0.5)) {
+          ctx.fillStyle = "rgba(205,224,255,.3)"; ctx.fillRect(382, 0, 960, 550);
+        }
+      } else if (since >= 0.4) {
+        studioAudio.lightning();
+        flashAt.current = elapsed + 5 + seed(elapsed) * 6;
       }
+    } else {
+      flashAt.current = 0;
     }
     if (report) {
       canvas.dataset.motionTime = elapsed.toFixed(2);
@@ -250,11 +267,11 @@ function StudioDate({ locale, timeZone }: { locale: "id" | "en"; timeZone: strin
   return <>{now ? new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "short", timeZone }).format(now) : ""}</>;
 }
 
-export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) {
+export default function WindowStudio({ locale, weather, contents, onSwitchTheme }: Props) {
   const en = locale === "en";
   const { mode, setMode, weatherMode, setWeatherMode, phase, scene, preview } = useStudioAtmosphere(weather);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const { paused, quality, lampLevel, lampOn, lampTone, rgb, robot, laptop } = usePanorama();
+  const { paused, quality, lampLevel, lampOn, lampTone, rgb, robot, robotLevel, laptop } = usePanorama();
   const lamp = lampOn ? lampLevel : 0;
   const setPaused = (value: boolean) => setPanorama({ paused: value });
   const setLamp = (value: number) => setPanorama(value ? { lampLevel: value, lampOn: true } : { lampOn: false });
@@ -268,7 +285,6 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
   const [clock] = useState(() => new FrameClock({ cadence: { high: 1, medium: 2, low: 2 } }));
   const dialogRef = useRef<HTMLDialogElement>(null);
   const studioRef = useRef<HTMLElement>(null);
-  const sceneRef = useRef<HTMLDivElement>(null);
   useEffect(hydratePanorama, []);
   useEffect(() => {
     const query = matchMedia("(prefers-reduced-motion: reduce)");
@@ -284,30 +300,6 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
     const observer = new IntersectionObserver(([entry]) => { intersecting = entry.isIntersecting; sync(); }, { rootMargin: "200px" });
     observer.observe(root); document.addEventListener("visibilitychange", sync);
     return () => { observer.disconnect(); document.removeEventListener("visibilitychange", sync); };
-  }, []);
-  useEffect(() => {
-    const photo = sceneRef.current;
-    const frame = photo?.parentElement;
-    if (!photo || !frame) return;
-    let panel: HTMLElement | null = null;
-    const measure = () => {
-      if (panel) frame.style.setProperty("--object-panel-height", `${panel.offsetHeight}px`);
-      else frame.style.removeProperty("--object-panel-height");
-    };
-    const size = new ResizeObserver(measure);
-    const sync = () => {
-      const next = photo.querySelector<HTMLElement>(`:scope > .${styles.objectPanel}`);
-      if (next === panel) return;
-      size.disconnect();
-      panel = next;
-      measure();
-      if (panel) size.observe(panel);
-    };
-    // The object panels dock under the photo on phones and can wrap in either language.
-    const children = new MutationObserver(sync);
-    children.observe(photo, { childList: true });
-    sync();
-    return () => { size.disconnect(); children.disconnect(); };
   }, []);
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -360,7 +352,7 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
         <Link href="/about">{en ? "Explore my profile" : "Jelajahi profil saya"}<ArrowRight size={18} /></Link>
       </div>
       <div className={styles.sceneFrame} data-studio-viewport>
-      <div ref={sceneRef} className={styles.scene}>
+      <div className={styles.scene}>
         <div className={styles.plates} aria-hidden="true">
           {(["day", "sunset", "night"] as const).map(variant => <Image key={variant} src={`/images/home/panorama-studio-${variant}.webp`} width={1672} height={941} alt="" className={styles.plate} data-active={imagePhase === variant} sizes="(max-width: 760px) 100vw, 1400px" />)}
           <StudioCurtain phase={phase} />
@@ -389,8 +381,7 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
         <StudioPlant phase={phase} />
         <StudioHeadphones locale={locale} />
         <StudioKeyboard phase={phase} locale={locale} />
-        <div className={styles.robotShadow} aria-hidden="true" />
-        <StudioRobot mode={robotMode} running={running} locale={locale} />
+        <StudioRobot level={robotLevel} mode={robotMode} running={running} locale={locale} />
         <StudioMug phase={phase} />
         <StudioCoffeeSteam phase={phase} />
         <StudioMouse phase={phase} locale={locale} />
@@ -398,6 +389,7 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
         <StudioClock locale={locale} timeZone={weather.timeZone} place={weather.locationName ?? weather.timeZone.split("/").pop()?.replaceAll("_", " ")} clockMode={clockMode} customTime={customTime} customClockStarted={customClockStarted} onOpen={openSettings} />
         <StudioLamp locale={locale} />
         <StudioIot locale={locale} active={active} />
+        <StudioBook locale={locale} entries={contents} />
         <StudioCat phase={phase} locale={locale} />
         <StudioDrone clock={clock} phase={phase} variant="panorama" locale={locale} />
       </div>
@@ -406,7 +398,7 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
         <StudioToolbar locale={locale} phase={phase} scene={scene} preview={preview} paused={paused} onPause={() => setPaused(!paused)} onTheme={onSwitchTheme} onSettings={() => setSettingsOpen(true)} location={location} />
         <p className={styles.hint}>
           <Info size={16} aria-hidden="true" />
-          <span><span className={styles.deskHint}>{en ? "Drag the desk mouse. " : "Geser mouse meja. "}</span>{en ? "Select the headphones for music, the IoT board for sensor readings, or the other desk objects to interact." : "Pilih headset untuk memutar musik, modul IoT untuk membaca sensor, atau objek meja lainnya untuk berinteraksi."}</span>
+          <span><span className={styles.deskHint}>{en ? "Drag the desk mouse. " : "Geser mouse meja. "}</span>{en ? "Open the notebook for site contents, the headphones for music, or the IoT board for sensor readings." : "Klik buku untuk melihat daftar isi situs, headset untuk musik, atau modul IoT untuk data sensor."}</span>
         </p>
       </div>
       <dialog ref={dialogRef} id={selectId} className={styles.settings} onClose={() => setSettingsOpen(false)} onClick={event => { if (event.target === event.currentTarget) setSettingsOpen(false); }} aria-labelledby="panorama-settings-title">
@@ -415,6 +407,14 @@ export default function WindowStudio({ locale, weather, onSwitchTheme }: Props) 
           <StudioAtmosphereFields locale={locale} mode={mode} weatherMode={weatherMode} onMode={setMode} onWeather={setWeatherMode} />
           <StudioSoundFields locale={locale} includeRobot={false} />
           <label>{en ? "Robot motion" : "Gerakan robot"}<select data-studio-robot-mode value={robotMode} onChange={event => setPanorama({ robot: event.target.value })}><option value="auto">{en ? "Look around and follow the pointer" : "Melihat sekitar dan mengikuti pointer"}</option><option value="idle">{en ? "Look around only" : "Melihat sekitar saja"}</option><option value="off">{en ? "Still" : "Diam"}</option></select></label>
+          <label>
+            {en ? "Robot level" : "Level robot"}
+            <select data-studio-robot-level value={robotLevel} onChange={event => setPanorama({ robotLevel: event.target.value === "3" ? 3 : event.target.value === "2" ? 2 : 1 })}>
+              <option value="1">{en ? "Level 1 · Standard" : "Level 1 · Standar"}</option>
+              <option value="2">{en ? "Level 2 · Emerald cape" : "Level 2 · Jubah hijau"}</option>
+              <option value="3">{en ? "Level 3 · Flight and aura" : "Level 3 · Terbang dan aura"}</option>
+            </select>
+          </label>
           <label>{en ? "Laptop screen" : "Layar laptop"}<select data-studio-laptop value={screenSetting} onChange={event => setPanorama({ laptop: event.target.value })}>{LAPTOP_SETTINGS.map(option => <option key={option} value={option}>{laptopLabel(option, locale)}</option>)}</select></label>
           <label>{en ? "Keyboard lighting" : "Lampu keyboard"}<select data-studio-rgb value={rgbMode} onChange={event => setPanorama({ rgb: event.target.value })}>{RGB_MODES.map(option => <option key={option} value={option}>{rgbLabel(option, locale)}</option>)}</select></label>
           <label><span><LampDesk size={16} />{en ? "Desk lamp" : "Lampu meja"} <output>{lamp}%</output></span><input type="range" min="0" max="100" step="5" value={lamp} onChange={event => setLamp(Number(event.target.value))} /></label>

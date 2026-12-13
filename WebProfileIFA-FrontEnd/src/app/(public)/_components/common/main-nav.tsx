@@ -95,20 +95,21 @@ export function MainNav({ items, moreItems }: MainNavProps) {
   const isMoreActive = overflowItems.some((item) => !item.external && item.href.startsWith(`/${segment}`));
 
   return (
-    <div className="flex gap-6 md:gap-10">
+    <div className="flex gap-6 lg:gap-10">
       <motion.div
+        className="hidden lg:block"
         initial={{ opacity: 0, scale: 0.9 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.5 }}
       >
-        <Link href="/" className="hidden items-center space-x-2 md:flex">
+        <Link href="/" className="flex items-center space-x-2">
           <span className={cn(norican.className, "whitespace-nowrap text-2xl")}>
             {siteConfig.authorName}
           </span>
         </Link>
       </motion.div>
       {barItems.length ? (
-        <nav className="hidden gap-6 md:flex items-center">
+        <nav className="hidden gap-6 lg:flex items-center">
           {barItems.map((item, index) => (
             <motion.div
               key={index}
@@ -165,7 +166,7 @@ export function MainNav({ items, moreItems }: MainNavProps) {
       ) : null}
       <motion.button
         type="button"
-        className="flex h-9 w-9 items-center justify-center rounded-lg text-foreground/80 transition-colors hover:bg-accent hover:text-foreground md:hidden"
+        className="flex h-9 w-9 items-center justify-center rounded-lg text-foreground/80 transition-colors hover:bg-accent hover:text-foreground lg:hidden"
         onClick={() => setShowMobileMenu(!showMobileMenu)}
         aria-label={t(showMobileMenu ? "Close menu" : "Open menu")}
         aria-expanded={showMobileMenu}

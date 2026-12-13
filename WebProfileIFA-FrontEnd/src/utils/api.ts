@@ -357,9 +357,9 @@ export async function getEducation(): Promise<EducationEntry[]> {
   return localizeRecords("education", data || [], await getLocale());
 }
 
-export async function getSkills(): Promise<SkillEntry[]> {
+export async function getSkills(): Promise<SkillEntry[] | null> {
   const data = await apiFetch<ApiSkill[]>("/skills");
-  return localizeRecords("skill", data || [], await getLocale());
+  return data === null ? null : localizeRecords("skill", data, await getLocale());
 }
 
 export async function getExperiences(): Promise<ExperienceEntry[]> {

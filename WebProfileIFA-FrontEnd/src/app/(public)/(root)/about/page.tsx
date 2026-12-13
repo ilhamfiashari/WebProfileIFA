@@ -74,7 +74,7 @@ export default async function AboutPage() {
   // Unreleased projects stay in the admin list but never reach the public page.
   const stegoProjects =
     overrides.stegoEnabled === false ? [] : c.stegoProjects.filter((project) => project.published);
-  const icons = [ShieldCheck, Cpu, Network, Code2, Binary, BrainCircuit];
+  const icons = [ShieldCheck, Cpu, Network, Binary, BrainCircuit, Code2];
   const researchHref = "/skills";
   const personJsonLd = {
     "@context": "https://schema.org",

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 389 500">
+  <defs>
+    <linearGradient id="fold" x2=".18" y2="1">
+      <stop stop-color="#69936b"/><stop offset=".4" stop-color="#1c5135"/>
+      <stop offset=".77" stop-color="#386646"/><stop offset="1" stop-color="#061d16"/>
+    </linearGradient>
+    <radialGradient id="pin" cx=".32" cy=".25" r=".79">
+      <stop stop-color="#fffadd"/><stop offset=".28" stop-color="#ecc277"/>
+      <stop offset=".78" stop-color="#865620"/><stop offset="1" stop-color="#382308"/>
+    </radialGradient>
+  </defs>
+  <path d="M96 90Q141 101 187 154L167 190L124 174Q128 146 96 90M333 99Q315 153 321 183L267 195L255 156Q281 132 333 99" fill="url(#fold)" stroke="#132e20" stroke-width="4"/>
+  <path d="M100 96L168 175Q213 209 276 180L330 106" fill="none" stroke="#513711" stroke-width="9"/>
+  <path d="M100 94L168 173Q213 207 276 178L330 104" fill="none" stroke="#dcb777" stroke-width="4"/>
+  <g fill="url(#pin)" stroke="#503719" stroke-width="3"><circle cx="168" cy="174" r="16"/><circle cx="276" cy="179" r="16"/></g>
+</svg>

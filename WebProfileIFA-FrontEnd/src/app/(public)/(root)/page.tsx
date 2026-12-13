@@ -10,12 +10,14 @@ import {
   getCertifications,
   getCourses,
   getEducation,
+  getExperiences,
+  getMenuOrder,
+  getSocialLinks,
   getFeaturedCourseIds,
   getMenuVisibility,
   getMyThesisProfile,
   getPageThemes,
   getScheduleEvents,
-  getSkills,
   getWorkProjects,
 } from "@/utils/api";
 import BlogCard from "../_components/blogs/blog-card";
@@ -24,10 +26,11 @@ import { AnimatedSection } from "../_components/common/animated-section";
 import { AnimatedText } from "../_components/common/animated-text";
 import { Icons } from "../_components/common/icons";
 import CourseCard from "../_components/courses/course-card";
+import { getResearchInterests } from "./skills/profile-interests";
 import SkillsCard from "../_components/skills/skills-card";
 import { Button } from "../_components/ui/button";
 import { pagesConfig } from "../_config/pages";
-import { isMenuVisible } from "../_config/routes";
+import { isMenuVisible, orderMainNav, routesConfig } from "../_config/routes";
 import { siteConfig } from "../_config/site";
 import { getAllBlogsMeta } from "../_lib/blogs";
 import { getStaticPageMetadata } from "../_lib/static-page-metadata";
@@ -92,7 +95,10 @@ export default async function IndexPage() {
   const [
     allBlogs,
     education,
-    skills,
+    experiences,
+    menuOrder,
+    socialLinks,
+    interests,
     courses,
     certifications,
     projects,
@@ -106,7 +112,10 @@ export default async function IndexPage() {
   ] = await Promise.all([
     getAllBlogsMeta(),
     getEducation(),
-    getSkills(),
+    getExperiences(),
+    getMenuOrder(),
+    getSocialLinks(),
+    getResearchInterests(locale === "en"),
     getCourses(),
     getCertifications(),
     getWorkProjects(),
@@ -127,10 +136,7 @@ export default async function IndexPage() {
   const calendarEvents = [...calendar.events, ...scheduleResult.events].sort((a, b) =>
     a.start.localeCompare(b.start),
   );
-  const featuredSkills = skills
-    .slice()
-    .sort((a, b) => b.rating - a.rating)
-    .slice(0, 6);
+  const featuredSkills = interests.slice(0, 6);
   // The admin's own picks (Site Settings) win; without any, fall back to the
   // built-in favourites.
   const chosenIds = await getFeaturedCourseIds();
@@ -155,17 +161,47 @@ export default async function IndexPage() {
           )
           .slice(0, 3);
 
+  const en = locale === "en";
+  const sample = (names: string[]) => ({
+    count: names.length,
+    summary: names.slice(0, 2).join(" · ") || (en ? "No entries to display" : "Belum ada data untuk ditampilkan"),
+  });
+  const month = new Intl.DateTimeFormat(en ? "en-US" : "id-ID", {
+    month: "long", year: "numeric", timeZone: "Asia/Jakarta",
+  }).format(new Date());
+  // Only pass the public menu entries and their short previews to the desk.
+  const summaries: Record<string, { summary: string; count?: number }> = {
+    about: { summary: siteConfig.authorName + " · ITERA" },
+    education: sample(education.map(item => item.institution)),
+    courses: sample(courses.map(item => item.name)),
+    calendar: { count: calendarEvents.length, summary: month + (calendarEvents.length ? " · " + calendarEvents[0].title : "") },
+    supervision: { summary: en ? "Thesis supervision portal" : "Portal pemantauan bimbingan tugas akhir" },
+    perwalian: { summary: en ? "Academic advising portal" : "Portal perwalian akademik" },
+    research: { summary: "research.ilhamfirmanashari.my.id" },
+    "virtual-lab": { summary: "lab.ilhamfirmanashari.my.id" },
+    skills: sample(interests.map(item => item.name)),
+    projects: sample(projects.map(item => item.metadata.title)),
+    blogs: sample(allBlogs.map(item => item.title)),
+    contact: sample(socialLinks.filter(item => item.enabled && item.url).map(item => item.label)),
+    experience: sample(experiences.map(item => item.position + " · " + item.company)),
+    certifications: sample(certifications.map(item => item.name)),
+  };
+  const contents = [...orderMainNav(routesConfig.mainNav, menuOrder), ...routesConfig.moreNav]
+    .filter(item => isMenuVisible(visibility, item.key))
+    .map(item => ({ ...item, title: t(item.title), ...summaries[item.key] }));
+
   return (
     <div className="w-full">
       <CyberLandingHero
         locale={locale}
         themes={pageThemes.home as { enabled: ("classic" | "window")[]; default: "classic" | "window" }}
         homeSummary={{
+          contents,
           articles: allBlogs.length,
           courses: courses.length,
           projects: projects.length,
           certifications: certifications.length,
-          skills: skills.length,
+          skills: interests.length,
           events: calendarEvents.length,
           latestArticle: allBlogs[0]
             ? { title: allBlogs[0].title, slug: allBlogs[0].slug }

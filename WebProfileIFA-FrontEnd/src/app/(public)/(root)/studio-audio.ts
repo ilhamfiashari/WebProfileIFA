@@ -44,6 +44,26 @@ function createNoiseBuffer(ctx: AudioContext, seconds = 2.4): AudioBuffer {
   return buffer;
 }
 
+/** Short, scattered impacts on glass over the continuous wash of rain. */
+function createRainPatter(ctx: AudioContext) {
+  const buffer = ctx.createBuffer(2, ctx.sampleRate * 9, ctx.sampleRate);
+  for (let channel = 0; channel < 2; channel++) {
+    const samples = buffer.getChannelData(channel);
+    for (let drop = 0; drop < 1250; drop++) {
+      const start = Math.floor(Math.random() * samples.length);
+      const pitch = 2 * Math.PI * (650 + Math.random() * 2600) / ctx.sampleRate;
+      const decay = ctx.sampleRate * (0.003 + Math.random() * 0.009);
+      const amplitude = 0.04 + Math.random() ** 5 * 0.32;
+      for (let i = 0; i < decay * 5; i++) {
+        const t = i / decay;
+        const tap = Math.sin(pitch * i * (1 + 0.04 * t)) + Math.random() - 0.5;
+        samples[(start + i) % samples.length] += tap * amplitude * Math.exp(-t);
+      }
+    }
+  }
+  return buffer;
+}
+
 type DroneVoice = {
   motors: OscillatorNode[];
   motorBase: number[];
@@ -71,6 +91,8 @@ type RobotVoice = {
 };
 
 type WeatherVoice = {
+  patter: GainNode;
+  thunder: GainNode;
   rainHighFilter: BiquadFilterNode;
   rainHighGain: GainNode;
   rainLowFilter: BiquadFilterNode;
@@ -182,7 +204,10 @@ class StudioAudioEngine {
       if (typeof window !== "undefined") {
         window.speechSynthesis?.cancel();
       }
-      this.silenceAll();
+      this.silenceDrone();
+      this.silenceRobot();
+      this.muteWeather();
+      this.silenceJet();
     }
     this.emit();
   }
@@ -222,7 +247,7 @@ class StudioAudioEngine {
       this.unlock();
       this.applyWeatherVoice();
     } else {
-      this.silenceWeather();
+      this.muteWeather();
     }
     this.emit();
   }
@@ -587,6 +612,16 @@ class StudioAudioEngine {
     outGain.gain.value = 0;
     outGain.connect(this.master!);
 
+    const drops = ctx.createBufferSource();
+    drops.buffer = createRainPatter(ctx);
+    drops.loop = true;
+    const patter = ctx.createGain();
+    patter.gain.value = 0;
+    drops.connect(patter).connect(outGain);
+    drops.start();
+    const thunder = ctx.createGain();
+    thunder.connect(outGain);
+
     // High rain patter on window glass & leaves.
     const rainHighSrc = ctx.createBufferSource();
     rainHighSrc.buffer = this.noiseBuffer;
@@ -633,6 +668,8 @@ class StudioAudioEngine {
     windSrc.start(0, 1.3);
 
     this.weather = {
+      patter,
+      thunder,
       rainHighFilter,
       rainHighGain,
       rainLowFilter,
@@ -654,10 +691,10 @@ class StudioAudioEngine {
     }
     const { active, scene, windSpeed } = this.weatherState;
     const now = ctx.currentTime;
+    if (!active) return;
     const voice = this.ensureWeather(ctx);
-    if (!active) {
-      voice.outGain.gain.setTargetAtTime(0, now, 0.15);
-      return;
+    if (this.weatherTimer === null) {
+      this.weatherTimer = window.setInterval(() => this.applyWeatherVoice(), 550);
     }
 
     const gust = 0.78 + 0.28 * Math.sin(now * 0.65) * Math.cos(now * 0.27);
@@ -699,6 +736,8 @@ class StudioAudioEngine {
       windFreq = 290 + 70 * gust;
     }
 
+    voice.patter.gain.setTargetAtTime(highGain * 1.25, now, 0.2);
+    voice.thunder.gain.setTargetAtTime(scene === "rain" || scene === "storm" ? 1 : 0, now, 0.08);
     voice.rainHighFilter.frequency.setTargetAtTime(highFreq, now, 0.25);
     voice.rainHighGain.gain.setTargetAtTime(highGain, now, 0.25);
     voice.rainLowFilter.frequency.setTargetAtTime(lowFreq, now, 0.25);
@@ -707,44 +746,43 @@ class StudioAudioEngine {
     voice.windGain.gain.setTargetAtTime(windG, now, 0.35);
     voice.outGain.gain.setTargetAtTime(1, now, 0.22);
 
-    // Schedule organic rolling thunderclaps during thunderstorms.
-    if (scene === "storm") {
-      const nowMs = Date.now();
-      if (this.nextThunderAt === 0) {
-        this.nextThunderAt = nowMs + 1400;
-      } else if (nowMs >= this.nextThunderAt) {
-        this.playThunder(0.75 + Math.random() * 0.45);
-        this.nextThunderAt = nowMs + 4800 + Math.random() * 5200;
+    // Distant rumbles in rain. Window flashes reset the storm timer so a
+    // double flash produces one clap. Other scenes can run without a window.
+    if (scene === "storm" || scene === "rain") {
+      const storm = scene === "storm";
+      if (!this.nextThunderAt) {
+        this.nextThunderAt = now + (storm ? 2 : 6 + Math.random() * 6);
+      } else if (now >= this.nextThunderAt) {
+        this.playThunder(storm ? 0.8 + Math.random() * 0.35 : 0.32);
+        this.nextThunderAt = now + (storm ? 14 : 24 + Math.random() * 30);
       }
-    } else {
-      this.nextThunderAt = 0;
     }
   }
 
-  /** Set the active weather ambience for the current scene (Classic, Panorama, or About Cockpit). */
+  lightning() {
+    if (this.weatherEnabled && this.weatherState.active && this.weatherState.scene === "storm" && this.ctx) {
+      this.nextThunderAt = this.ctx.currentTime + 0.45 + Math.random() * 0.7;
+    }
+  }
+
   setWeatherAmbience(active: boolean, scene: WeatherScene, windSpeed = 12) {
-    const prevScene = this.weatherState.scene;
+    if (this.weatherState.scene !== scene) this.nextThunderAt = 0;
     this.weatherState = { active, scene, windSpeed };
-    if (scene === "storm" && prevScene !== "storm") {
-      this.nextThunderAt = Date.now() + 800;
-    }
-    this.applyWeatherVoice();
-    if (typeof window !== "undefined") {
-      if (active && this.weatherTimer === null) {
-        this.weatherTimer = window.setInterval(() => this.applyWeatherVoice(), 550);
-      } else if (!active && this.weatherTimer !== null) {
-        window.clearInterval(this.weatherTimer);
-        this.weatherTimer = null;
-      }
-    }
+    if (active) this.applyWeatherVoice();
+    else this.muteWeather();
   }
 
   silenceWeather() {
+    this.weatherState.active = false;
+    this.muteWeather();
+  }
+
+  // Muting a channel preserves the mounted scene for the next sound toggle.
+  private muteWeather() {
     if (this.weatherTimer !== null && typeof window !== "undefined") {
       window.clearInterval(this.weatherTimer);
       this.weatherTimer = null;
     }
-    this.weatherState.active = false;
     this.nextThunderAt = 0;
     if (this.weather && this.ctx) {
       this.weather.outGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.12);
@@ -759,10 +797,11 @@ class StudioAudioEngine {
     const t = ctx.currentTime;
     const panX = (Math.random() - 0.5) * 1.4;
     const panner = this.createPanner(ctx);
-    const dest: AudioNode = panner ?? this.master!;
+    const thunder = this.ensureWeather(ctx).thunder;
+    const dest: AudioNode = panner ?? thunder;
     if (panner) {
       panner.pan.value = clamp(panX, -0.8, 0.8);
-      panner.connect(this.master!);
+      panner.connect(thunder);
     }
 
     // Initial high-altitude lightning crack.
