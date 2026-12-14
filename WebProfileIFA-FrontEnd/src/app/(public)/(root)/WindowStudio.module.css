@@ -148,7 +148,6 @@
 .robot { position: absolute; z-index: 3; left: 42.4%; top: 52%; width: 8%; height: 18%; padding: 0; border: 0; background: transparent; transform-origin: 50% 96%; }
 .studio[data-phase="night"] .robot { filter: brightness(.72) saturate(.85); }
 .robot span { position: absolute; inset: 0; background: url('/images/home/panorama-robot.webp') center / contain no-repeat; pointer-events: none; }
-.robotBody { clip-path: polygon(0 48%, 29% 48%, 29% 34%, 40% 32%, 80% 32%, 100% 45%, 100% 100%, 0 100%); }
 .robotHead { clip-path: polygon(28% 0, 82% 0, 82% 32%, 37% 32%, 27% 25%); transform-origin: 51% 31%; }
 /* Drawn eyes sit over the photographed ones, so they can blink and look around. The dark pupil is off-centre, which leaves the cut-out's crescent of light. */
 .robotSocket { position: absolute; width: 9.6%; aspect-ratio: 1; border-radius: 50%; background: #06080b; transform: translate(-50%, -50%); pointer-events: none; }
@@ -158,7 +157,6 @@
 .robotPupil { position: absolute; left: 30%; top: 10%; width: 64%; height: 64%; border-radius: 50%; background: #06080b; }
 .robotPupil::after { position: absolute; left: 20%; top: 26%; width: 22%; height: 22%; border-radius: 50%; background: #f2fdff; content: ""; }
 .studio[data-phase="night"] { --eye-glow: .55cqw; }
-.robotArm { clip-path: polygon(0 12%, 29% 12%, 34% 36%, 38% 44%, 28% 50%, 0 48%); transform-origin: 35.8% 38.3%; } /* pivot: the shoulder joint */
 .robotCape, .robotMantle {
   position: absolute;
   inset: 0;
@@ -168,37 +166,81 @@
 }
 .robotMantle { background-image: url("/images/home/robot-mantle.svg"); }
 .robot[data-level="2"] .robotEye { filter: hue-rotate(-44deg); }
-/* The aura sits behind the cutout. The two light plumes share the boot
-   pivots and bank with the robot, without expanding its pointer target. */
-.robot[data-level="3"] { z-index: 6; transform-origin: 50% 50%; }
-.robot[data-level="3"] .robotEye { filter: hue-rotate(24deg) brightness(1.25); }
+.robotShoulder { position: absolute; inset: 0; pointer-events: none; transform-origin: 35.8% 38.3%; }
+.studio .robot[data-level="3"] {
+  z-index: 6;
+  transform-origin: 50% 50%;
+  filter: none;
+  --bank: 0deg;
+}
+.robot[data-level="3"] .robotEye { filter: brightness(1.28); }
+.robot[data-level="3"] .robotMantle { background-image: url("/images/home/robot-collar.svg"); }
+.robotWake { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
 .robotAura {
   position: absolute;
-  inset: -20% -36%;
-  border-radius: 50%;
+  width: 300%;
+  height: auto;
+  aspect-ratio: 1;
+  max-width: none;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
   pointer-events: none;
-  background: radial-gradient(ellipse, #edffffcf 0 24%, #6ceaffaf 40%, #369bff66 53%, #397eff00 71%);
-  opacity: .65;
 }
-.robot[data-flying="true"] .robotAura { opacity: 1; animation: robotPulse 1.45s ease-in-out infinite alternate; }
-.robot[data-flying="true"] .robotAura::before,
-.robot[data-flying="true"] .robotAura::after {
+/* Independent cuts meet inside the metal shoulder and hip joints. */
+.robotBody {
+  clip-path: polygon(30% 34%, 42% 29%, 69% 29%, 72% 38%, 69% 49%, 66% 55%, 63% 64%, 51% 66%, 41% 62%, 43% 54%, 33% 48%);
+}
+.robot [data-joint] { position: absolute; inset: 0; pointer-events: none; }
+.robotArm { clip-path: polygon(18% 34%, 36% 30%, 39% 43%, 24% 51%, 16% 47%); }
+.robotForearm { transform-origin: 23% 46%; }
+.robotHand { clip-path: polygon(0 11%, 29% 11%, 27% 35%, 29% 48%, 22% 51%, 0 48%); }
+.robotFarArm { transform-origin: 75% 37%; }
+.robotUpperArm { clip-path: polygon(69% 30%, 81% 31%, 89% 49%, 83% 53%, 69% 46%, 72% 38%); }
+.robotLowerArm {
+  clip-path: polygon(76% 50%, 89% 45%, 100% 60%, 100% 80%, 78% 80%, 77% 55%);
+  transform-origin: 83% 50%;
+}
+.robotNearLeg { transform-origin: 42% 59%; }
+.robotNearThigh { clip-path: polygon(34% 53%, 43% 53%, 51% 61%, 49% 74%, 35% 77%); }
+.robotNearShin {
+  clip-path: polygon(35% 72%, 49% 72%, 51% 84%, 56% 100%, 22% 100%);
+  transform-origin: 43% 74%;
+}
+.robotFarLeg { transform-origin: 66% 59%; }
+.robotThigh { clip-path: polygon(51% 61%, 66% 53%, 72% 53%, 77% 70%, 73% 76%, 56% 76%); }
+.robotShin {
+  clip-path: polygon(51% 85%, 57% 73%, 66% 71%, 76% 70%, 75% 82%, 89% 96%, 54% 96%);
+  transform-origin: 66% 74%;
+}
+.robot[data-flying="true"] { scale: 1.1; }
+.robot[data-flying="true"] .robotHead { rotate: calc(-6deg - var(--bank) * .5); }
+.palmRing {
+  position: absolute;
+  left: 17%;
+  top: 27%;
+  translate: -50% -50%;
+  width: 43%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid #fff3ac;
+  background: radial-gradient(circle, #fffadb 3%, #ffae3add 13%, #ec50152e 48%, #ffb145 52%, transparent 58%);
+  box-shadow: 0 0 .5cqw #ff7b19, inset 0 0 .4cqw #ff7919;
+}
+.palmRing::before, .palmRing::after {
   content: "";
   position: absolute;
-  left: 35%;
-  top: 78%;
-  width: 13%;
-  height: 27%;
-  background: radial-gradient(ellipse at 50% 14%, #fff 0 8%, #a6fcff 17%, #32ceffbd 37%, #367aff00 69%);
-  filter: drop-shadow(0 0 .38cqw #37caff);
-  transform-origin: top;
-  animation: jetLift .18s infinite alternate ease-in-out;
+  inset: 12%;
+  border: 1px solid #ffda72;
 }
-.robot[data-flying="true"] .robotAura::after { left: 55%; top: 74%; animation-delay: -.1s; }
+.palmRing::after { rotate: 45deg; }
 .robotShadow { transition: opacity .45s; }
 .robotShadow[data-flying="true"] { opacity: 0; }
-@keyframes robotPulse { to { opacity: .8; } }
-@keyframes jetLift { to { transform: scaleY(.8); } }
+@media (prefers-reduced-motion: no-preference) {
+  .robot { transition: scale .7s ease; }
+  .palmRing { animation: spinRing 5s linear infinite; }
+}
+@keyframes spinRing { to { rotate: 360deg; } }
 @keyframes capeOpen {
   from { transform: scale(.23, .05); opacity: 0; }
   65% { transform: scale(1.06, 1.02) skewX(-3deg); }

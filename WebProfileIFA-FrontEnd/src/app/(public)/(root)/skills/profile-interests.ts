@@ -1,22 +1,19 @@
 import { getSkills, type SkillEntry } from "@/utils/api";
 
 type RecordFields = Pick<SkillEntry, "id" | "name" | "description" | "details"> & { rating?: number };
-export type Artwork = "terrain" | "network" | "knot" | "signals" | "layers" | "neurons" | "algorithm" | "architecture" | "embedded";
-export type Domain = "security" | "iot" | "software" | "intelligence";
+export type Artwork = "terrain" | "network" | "knot" | "signals" | "neurons";
+export type Domain = "security" | "iot" | "intelligence";
 export type Interest = RecordFields & { art: Artwork; domain: Domain; aliases?: string };
 
-function classify(name: string): Pick<Interest, "art" | "domain"> {
+function classify(name: string): Pick<Interest, "art" | "domain"> | null {
   const software = /software (engineering|development)|(?:rekayasa|pengembangan|teknik) (?:web (?:dan|&) )?(?:perangkat lunak|piranti lunak|software)|pengembangan web|web (?:and|&) (?:mobile|software)|web development|\brpl\b/i;
   if (software.test(name) || /sistem cerdas|intelligent systems?|artificial intelligence|kecerdasan (buatan|artifisial)|\b(ai|ml)\b|machine learning|deep learning|pembelajaran (mesin|mendalam)|neural network|jaringan saraf/i.test(name))
     return { domain: "intelligence", art: "neurons" };
   if (/steg[ao]|information hiding/i.test(name)) return { domain: "security", art: "terrain" };
   if (/crypto|blockchain|kripto/i.test(name)) return { domain: "security", art: "knot" };
   if (/cyber|security|keamanan|siber|network|jaringan/i.test(name)) return { domain: "security", art: "network" };
-  if (/embedded|tertanam|mikrokontroler/i.test(name)) return { domain: "iot", art: "embedded" };
   if (/\biot\b|internet of things|sensor|pervasive/i.test(name)) return { domain: "iot", art: "signals" };
-  if (/algorit|komputasi/i.test(name)) return { domain: "software", art: "algorithm" };
-  if (/system design|desain sistem|perancangan sistem/i.test(name)) return { domain: "software", art: "architecture" };
-  return { domain: "software", art: "layers" };
+  return null;
 }
 
 // Group before limiting the home preview so related entries share a single card.
@@ -24,7 +21,10 @@ function classify(name: string): Pick<Interest, "art" | "domain"> {
 export async function getResearchInterests(en: boolean): Promise<Interest[]> {
   const skills = await getSkills();
   const records: RecordFields[] = skills?.slice().sort((a, b) => b.rating - a.rating) ?? profileInterests(en);
-  const items = records.map(record => ({ ...record, ...classify(record.name) }));
+  const items = records.flatMap(record => {
+    const category = classify(record.name);
+    return category ? [{ ...record, ...category }] : [];
+  });
   const grouped = items.filter(item => item.domain === "intelligence");
   const interests: Interest[] = items.filter(item => item.domain !== "intelligence");
   if (grouped.length) {
@@ -50,14 +50,9 @@ export async function getResearchInterests(en: boolean): Promise<Interest[]> {
       rating: grouped.length === 1 ? grouped[0].rating : undefined,
     });
   }
-  // Reserve the first five positions for one representative of each field.
-  // Missing fields leave no gaps. Other entries keep their CMS rating order.
+  // One public card per field. Never substitute an unrelated CMS entry.
   const order: Artwork[] = ["terrain", "knot", "signals", "network", "neurons"];
-  const featured = order.flatMap(art => {
-    const index = interests.findIndex(item => item.art === art);
-    return index === -1 ? [] : interests.splice(index, 1);
-  });
-  return [...featured, ...interests];
+  return order.flatMap(art => interests.find(item => item.art === art) ?? []);
 }
 
 // Short overview from the public profile when the content service is unavailable.

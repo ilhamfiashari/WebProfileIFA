@@ -59,10 +59,9 @@ export default function SkillsCard({ skills, showFilters = false }: { skills: In
     all: en ? "All fields" : "Semua",
     security: en ? "Security" : "Keamanan",
     iot: en ? "IoT & devices" : "IoT & Perangkat",
-    software: en ? "Computing" : "Komputasi",
     intelligence: en ? "Intelligent Systems" : "Sistem Cerdas",
   };
-  const counts = { all: skills.length, security: 0, iot: 0, software: 0, intelligence: 0 };
+  const counts = { all: skills.length, security: 0, iot: 0, intelligence: 0 };
   const term = query.trim().toLowerCase();
   const results = skills.filter(skill => {
     counts[skill.domain]++;

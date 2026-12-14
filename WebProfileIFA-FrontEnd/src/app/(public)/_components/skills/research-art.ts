@@ -9,8 +9,7 @@ const tau = 2 * PI;
 // All drawings use a 600 × 300 viewBox, with the origin at its centre.
 const inks: Record<Artwork, string> = {
   terrain: "#53ecd4", network: "#68a8ff", knot: "#ffb866", signals: "#65eab5",
-  layers: "#a098ff", neurons: "#e398ff", algorithm: "#ff937e", embedded: "#59d4fe",
-  architecture: "#6fb4ff",
+  neurons: "#e398ff",
 };
 
 function path(ctx: Brush, points: Point[], color: string, opacity: number, width = 1, fill = false) {
@@ -223,235 +222,239 @@ function telemetry(ctx: Brush, t: number, ink: string) {
   }
 }
 
-// Each contour is a scanline of the same height field. The darker front
-// faces hide the lines behind them, like a stack of image slices.
-function terrain(ctx: Brush, t: number, ink: string) {
-  light(ctx, -48, -50, ink, 150, 0.15);
-  for (let z = -38; z <= 48; z++) {
-    const points: Point[] = [];
-    const scan = exp(-(((z - 24 * sin(t)) / 3) ** 2));
-    for (let x = -314; x <= 314; x += 4) {
-      const ridge = 133 * exp(-(((x + z * 2 + 42) / 84) ** 2 + ((z + 9) / 26) ** 2))
-        + 104 * exp(-(((x - z * 1.4 - 114) / 91) ** 2 + ((z - 2) / 22) ** 2));
-      const h = ridge * (0.98 + 0.09 * sin(x * 0.052 + z * 0.26 + t) + 0.035 * cos(x * 0.15 + z * 0.53));
-      points.push([x, 55 + z * 2.55 - h + 11 * cos(x * 0.025 + z * 0.17 + t * 0.3)]);
-    }
-    path(ctx, [...points, [314, 190], [-314, 190]], "#061c22", 0.85, 1, true);
-    path(ctx, points, ink, 0.24 + 0.47 * (1 - Math.abs(z) / 50) + scan * 0.23, 1.12);
-    if (z % 5 === 0) {
-      ctx.fillStyle = "#cbfff9";
-      for (let i = 0; i < points.length; i += 3) ctx.fillRect(...points[i], 1.5, 1.5);
-    }
-  }
-}
-
-function network(ctx: Brush, t: number, ink: string) {
-  const sphere = (lat: number, lon: number): Point => {
-    const x = 112 * cos(lat) * sin(lon);
-    const y = 112 * sin(lat);
-    return [x * 0.94 + y * 0.34, -x * 0.34 + y * 0.94];
+// Y points down, Z toward the viewer. Rotate the scene before projecting it;
+// keep camera-space depth for occlusion, lighting and apparent particle size.
+type Vec = [number, number, number];
+function camera(yaw: number, pitch: number, distance = 780) {
+  const a = cos(yaw), b = sin(yaw), c = cos(pitch), d = sin(pitch);
+  return (x: number, y: number, z: number) => {
+    const depth = z * a - x * b;
+    const depthZ = depth * c - y * d;
+    const scale = distance / (distance - depthZ);
+    const p: Point = [(x * a + z * b) * scale, (y * c + depth * d) * scale];
+    return { p, depth: depthZ, scale };
   };
-  light(ctx, 0, 0, ink, 169, 0.22);
-  ctx.globalCompositeOperation = "lighter";
-  for (let j = -28; j <= 28; j++) {
-    const latitude = j * PI / 58;
-    for (let i = -42; i <= 42; i++) {
-      const lon = i * PI / 84;
-      const p = sphere(latitude, lon);
-      ctx.fillStyle = ink;
-      ctx.globalAlpha = 0.24 + 0.57 * noise(i + j * 85);
-      ctx.fillRect(...p, 1.55, 1.55);
+}
+type Camera = ReturnType<typeof camera>;
+
+function terrain(ctx: Brush, t: number, ink: string, mx: number, my: number) {
+  const project = camera(.115 * sin(t * .47) + mx * .17, .4 + .06 * my, 970);
+  const scan = 124 * sin(t * .85);
+  const columns: Point[][] = [];
+  // The scan lifts image samples out of the relief before they form the glyph.
+  for (let z = -204; z <= 212; z += 6) {
+    const row: Point[] = [];
+    const strength = exp(-(((z - scan) / 17) ** 2));
+    for (let i = 0; i <= 130; i++) {
+      const x = i * 6 - 390;
+      const peak = 132 * exp(-(((x + z * .43 + 53) / 80) ** 2 + ((z + 30) / 115) ** 2))
+        + 96 * exp(-(((x - z * .32 - 114) / 76) ** 2 + (z / 95) ** 2));
+      const ripple = 8 * sin(x * .031 + z * .021 + t * .65) + 4 * cos(x * .07 - z * .045);
+      const h = 56 - peak * (1 + .06 * sin(x * .08 + t + z * .05)) + ripple;
+      const { p } = project(x, h, z);
+      row.push(p);
+      if (i % 3 === 0) (columns[i] ??= []).push(p);
+      if (strength > .25 && i % 4 === 0) {
+        const lift = 28 + 64 * noise(i);
+        const [u, v] = project(x, h - lift * strength, z).p;
+        path(ctx, [p, [u, v]], ink, .38 * strength);
+        ctx.fillStyle = "#cdfff4";
+        ctx.globalAlpha = strength;
+        ctx.fillRect(u - 2, v - 2, 4, 4);
+      }
     }
+    path(ctx, [...row, [440, 250], [-440, 250]], "#051c22", .94, 1, true);
+    path(ctx, row, strength > .68 ? "#c3fff9" : ink, .4 + .45 * strength, 1.1 + strength);
   }
-  const nodes = Array.from({ length: 82 }, (_, i) =>
-    sphere(Math.asin(2 * noise(i * 23) - 1), tau * noise(i + 3) + t * 0.15));
-  nodes.forEach((p, i) => {
-    for (let j = 0; j < i; j++) {
-      const q = nodes[j];
-      if (Math.hypot(q[0] - p[0], q[1] - p[1]) < 49) path(ctx, [p, q], ink, 0.49, 0.84);
-    }
-    node(ctx, p, ink, 0.7 + noise(i + 87) * 1.65);
-  });
-  for (let i = 0; i < 3; i++) {
-    const ring: Point[] = [];
-    const angle = -0.38 + i * 0.32;
-    for (let j = 0; j <= 160; j++) {
-      const a = j * tau / 160 + t * 0.7 + i * 2;
-      const x = (182 + 12 * i) * cos(a), y = (34 + 9 * i) * sin(a);
-      ring.push([x * cos(angle) - y * sin(angle), x * sin(angle) + y * cos(angle)]);
-    }
-    path(ctx, ring, ink, 0.72, 1);
-    node(ctx, ring[0], ink, 2.5);
-  }
+  columns.forEach(line => path(ctx, line, ink, .18, .85));
+  revealImage(ctx, t, ink);
 }
 
-// Draw individual strands around a (2,3) torus knot.
-function knot(ctx: Brush, t: number, ink: string) {
-  blockOrbit(ctx, t, ink, false);
-  ctx.save();
-  ctx.rotate(0.16 * sin(t * 0.53));
+function network(ctx: Brush, t: number, ink: string, mx: number, my: number) {
+  const project = camera(t * .18 + mx * .58, .31 + .21 * sin(t * .37) + my * .35);
+  const sphere = (lat: number, lon: number, r = 108) =>
+    project(r * cos(lat) * sin(lon), r * sin(lat), r * cos(lat) * cos(lon));
+  light(ctx, 0, 0, ink, 166, .3);
   ctx.globalCompositeOperation = "lighter";
-  for (let j = 0; j < 54; j++) {
-    const f = j / 54;
-    const strand: Point[] = [];
-    for (let i = 0; i <= 244; i++) {
-      const a = i * tau / 244;
-      const b = 3 * a + f * 0.95 + 0.18 * sin(t);
-      const r = 91 + (37 + 14 * cos(f * tau)) * cos(b) + 13 * sin(f * tau + 4 * a + t);
-      strand.push([1.17 * r * cos(2 * a - 0.27), 0.79 * r * sin(2 * a - 0.27) + 32 * sin(b)]);
+  // Longitudes, latitudes and moving packets share one rotating globe.
+  for (let j = -23; j <= 23; j++) {
+    const latitude = j * PI / 48;
+    const count = Math.round(136 * cos(latitude));
+    ctx.fillStyle = ink;
+    for (let i = 0; i < count; i++) {
+      const { p, depth, scale } = sphere(latitude, i * tau / count);
+      ctx.globalAlpha = depth < 0 ? .09 : .28 + .39 * noise(i + j * 85);
+      ctx.fillRect(...p, 1.55 * scale, 1.55 * scale);
     }
-    path(ctx, strand, ink, 0.23 + 0.3 * sin(f * PI) ** 6, 1.1);
-    if (j % 8 === 0) node(ctx, strand[Math.floor((j * 9 + t * 21) % 244)], ink, 2);
   }
-  ctx.restore();
+  for (let i = 0; i < 22; i++) {
+    const start = noise(i + 42) * tau;
+    const latitude = noise(i + 14) * 2 - 1;
+    const route = Array.from({ length: 39 }, (_, j) => {
+      const u = j / 38;
+      return sphere(latitude * (1 - 1.6 * u), start + u * (1 + noise(i)), 108 + 28 * sin(PI * u));
+    });
+    const head = Math.floor((t * .39 + noise(i)) % 1 * 38);
+    const point = route[head];
+    path(ctx, route.map(v => v.p), ink, route[19].depth > 0 ? .49 : .09, 1.2);
+    if (point.depth > 0) {
+      path(ctx, route.slice(Math.max(0, head - 5), head + 1).map(v => v.p), "#87edff", .93, 2);
+      node(ctx, point.p, ink, 2.4 * point.scale);
+    }
+  }
+  for (let i = 0; i < 2; i++) {
+    const orbit = camera(.12 * mx, .18 + .08 * i + .06 * my);
+    ctx.save();
+    ctx.rotate((i ? 1 : -1) * (.32 + .08 * sin(t * .6)));
+    const ring = Array.from({ length: 121 }, (_, j) => {
+      const a = j * tau / 120 + t * .68 + i * 2;
+      return orbit(197 * cos(a), 0, 157 * sin(a)).p;
+    });
+    path(ctx, ring, ink, .72, 1.35);
+    node(ctx, ring[0], ink, 3);
+    ctx.restore();
+  }
+  perimeter(ctx, t, ink);
+}
+
+// Project a tubular trefoil as depth-sorted cross sections. The near arcs
+// eclipse the far arcs, and bright bands travel through the braid.
+function knot(ctx: Brush, t: number, ink: string, mx: number, my: number) {
+  blockOrbit(ctx, t, ink, false);
+  const project = camera(.38 * sin(t * .37) + mx * .48, -.26 + .27 * cos(t * .48) + my * .42);
+  const sections = Array.from({ length: 360 }, (_, i) => {
+    const a = i * tau / 360, b = a * 3, r = 83 + 34 * cos(b);
+    const v = project(r * cos(2 * a + t * .17) * 1.2, r * sin(2 * a + t * .17) * .85, 48 * sin(b));
+    return { ...v, a };
+  });
+  const slices = sections.map(({ p, depth, scale, a }, i) => {
+    const before = sections[(i + 359) % 360].p, after = sections[(i + 1) % 360].p;
+    const angle = Math.atan2(after[1] - before[1], after[0] - before[0]);
+    return { p, depth, a, angle, scale, length: Math.hypot(after[1] - before[1], after[0] - before[0]) / 2 };
+  });
+  const metal = ctx.createLinearGradient(0, -16, 0, 16);
+  for (const [i, color] of ["#ffd197", "#9d490f", "#f28732", "#fff1b9", "#eaa052", "#81370d", "#542713", "#ffbd6a"].entries())
+    metal.addColorStop(i / 7, color);
+  for (const { p, depth, angle, scale, length, a } of slices.sort((a, b) => a.depth - b.depth)) {
+    ctx.save();
+    ctx.translate(...p);
+    ctx.rotate(angle);
+    ctx.scale(1, scale);
+    ctx.globalAlpha = 1;
+    const w = length + 1.8;
+    ctx.fillStyle = "#331607";
+    ctx.fillRect(-w / 2, -16, w, 32);
+    ctx.fillStyle = metal;
+    ctx.globalAlpha = .65 + depth / 295 + .11 * sin(a * 6 - t);
+    ctx.fillRect(-w / 2, -16, w, 32);
+    ctx.fillStyle = "#fffadd";
+    ctx.globalAlpha = .76;
+    for (let i = 0; i < 4; i++) {
+      const phase = i * PI / 2 + 8 * a - t * 2;
+      if (cos(phase) > 0) ctx.fillRect(-w / 2, 14.5 * sin(phase), w, 1.6);
+    }
+    if ((a * 5 - t * 3) % tau < .095 && sin(a * 5 - t * 3) >= 0) ctx.fillRect(-w / 2, -16, w, 32);
+    ctx.restore();
+  }
   blockOrbit(ctx, t, ink, true);
 }
 
-// Device beacons projected onto the same plane as their expanding signals.
-function signals(ctx: Brush, t: number, ink: string) {
-  for (let i = -18; i <= 18; i++) {
-    const d = i * 22;
-    path(ctx, [[d - 345, -134], [d + 290, 152]], ink, 0.11);
-    path(ctx, [[d + 345, -134], [d - 290, 152]], ink, 0.11);
+function moduleBase(ctx: Brush, project: Camera, center: Vec, radius: number, ink: string) {
+  const [x, y, z] = center;
+  const corners = (h: number) => Array.from({ length: 7 }, (_, j) =>
+    project(x + radius * cos(j * PI / 3), y - h, z + radius * sin(j * PI / 3)).p);
+  const top = corners(10), bottom = corners(0);
+  for (let i = 0; i < 6; i++) {
+    if (top[i][0] < top[i + 1][0]) continue;
+    const wall = [top[i], top[i + 1], bottom[i + 1], bottom[i], top[i]];
+    path(ctx, wall, "#0e4747", 1, 1, true);
+    path(ctx, wall, ink, .72, 1.4);
   }
-  const stations: Point[] = [[-183, 10], [143, -41], [191, 62], [-100, 91], [0, 25]];
-  ctx.globalCompositeOperation = "lighter";
-  stations.forEach(([x, y], i) => {
-    const hub = i === 4;
-    const height = hub ? 95 : 38;
-    const count = hub ? 8 : 4;
-    for (let j = 0; j < count; j++) {
-      const progress = (j + (t * 1.15 % 1)) / count;
-      const radius = 6 + progress * (hub ? 160 : 70);
-      ctx.beginPath();
-      ctx.ellipse(x, y, radius, radius * 0.4, 0, 0, tau);
-      ctx.lineWidth = 1.6;
-      ctx.strokeStyle = ink;
-      ctx.globalAlpha = 0.98 - progress;
-      ctx.stroke();
+  path(ctx, top, "#092b3a", 1, 1, true);
+  path(ctx, top, ink, .9, 1.65);
+}
+
+function signals(ctx: Brush, t: number, ink: string, mx: number, my: number) {
+  const project = camera(.17 * sin(t * .44) + mx * .22, .43 + .11 * my, 1050);
+  for (let i = -14; i <= 14; i++) {
+    const d = i * 26;
+    path(ctx, [project(d, 42, -420).p, project(d, 42, 320).p], ink, .14);
+    path(ctx, [project(-450, 42, d).p, project(450, 42, d).p], ink, .14);
+  }
+  const stations = [[-180, -58], [164, -120], [162, 112], [-124, 134], [0, 0]];
+  const hub = project(0, -77, 0).p;
+  stations.forEach(([x, z], i) => {
+    const central = i === 4;
+    const height = central ? -77 : -16;
+    const top = project(x, height, z).p;
+    for (let k = 0; k < 3; k++) {
+      const f = (k + t * .94 % 1) / 3, r = 19 + f * (central ? 130 : 68);
+      const wave = Array.from({ length: 45 }, (_, j) => project(x + r * cos(j * tau / 44), 40, z + r * sin(j * tau / 44)).p);
+      path(ctx, wave, ink, .62 * (1 - f), 1.5);
     }
-    light(ctx, x, y, ink, hub ? 47 : 27, 0.5);
-    path(ctx, [[x, y], [x, y - height]], ink, 0.85, 1.8);
-    if (!hub) {
-      const route: Point[] = [];
-      for (let k = 0; k <= 80; k++) {
-        const f = k / 80;
-        route.push([x * (1 - f), (y - height) * (1 - f) - 70 * f - 47 * sin(f * PI)]);
-      }
-      path(ctx, route, ink, 0.55);
-      node(ctx, route[Math.floor((t * 0.48 + i / 4) % 1 * 80)], ink, 2.1);
+    moduleBase(ctx, project, [x, 42, z], central ? 50 : 24, ink);
+    if (central) {
+      for (let k = 0; k < 3; k++)
+        moduleBase(ctx, project, [0, 17 - k * 19 + 4 * sin(t * 2 + k), 0], 33 - k * 4, ink);
     }
-    node(ctx, [x, y - height], ink, hub ? 6.5 : 3.4);
+    path(ctx, [project(x, central ? -32 : 29, z).p, top], ink, .83, 2);
+    if (!central) {
+      const route = Array.from({ length: 61 }, (_, j) => {
+        const u = j / 60;
+        return project(x * (1 - u), height * (1 - u) - 77 * u - 37 * sin(PI * u), z * (1 - u)).p;
+      });
+      path(ctx, route, ink, .58, 1.4);
+      const pulse = Math.floor((t * .6 + i / 4) % 1 * 60);
+      path(ctx, route.slice(Math.max(0, pulse - 6), pulse + 1), "#bcffed", .86, 2.8);
+      node(ctx, route[pulse], ink, 3.2);
+    }
+    node(ctx, top, ink, central ? 6.8 : 4);
   });
+  ctx.save();
+  ctx.translate(hub[0], hub[1] + 70);
+  telemetry(ctx, t, ink);
+  ctx.restore();
 }
 
-function chip(ctx: Brush, t: number, ink: string) {
-  const iso = (x: number, y: number, h: number): Point => [x - y, (x + y) * 0.54 + h];
-  for (let side = 0; side < 4; side++) {
-    for (let i = 0; i < 15; i++) {
-      const pin = i * 7 - 49;
-      const trace = (x: number, y: number) => side < 2
-        ? iso(side ? -x : x, y, 22) : iso(y, side === 2 ? -x : x, 22);
-      const a = 75 + Math.abs(pin) * 0.86;
-      const track = [trace(53, pin), trace(a, pin), trace(a + 24, pin * 1.7), trace(150 + 150 * noise(i), pin * 1.7)];
-      path(ctx, track, ink, i % 3 === 0 ? 0.64 : 0.29, 1.2);
-      if (i % 3 === 0) {
-        const f = (t * 0.42 + noise(i + side)) % 1;
-        const [x, y] = track[2], [u, v] = track[3];
-        node(ctx, [x + (u - x) * f, y + (v - y) * f], ink, 1.8);
-      }
-    }
-  }
-  for (let j = 0; j < 4; j++) {
-    const r = 65 - 4 * j;
-    const h = 26 - j * 19 - 2 * j * sin(t);
-    const edge = [iso(r, r, h), iso(-r, r, h), iso(-r, -r, h), iso(r, -r, h), iso(r, r, h)];
-    path(ctx, edge, "#061c22", 0.94, 1, true);
-    path(ctx, edge, ink, 0.8, 1.5);
-    for (let i = -r; i < r; i += 6) path(ctx, [iso(i, -r, h), iso(i, r, h)], ink, 0.23);
-  }
-  const h = -31 - 6 * sin(t);
-  light(ctx, 0, h, ink, 82, 0.7);
-  for (let i = 0; i < 4; i++) {
-    const r = 12 + i * 4;
-    path(ctx, [iso(r, r, h), iso(-r, r, h), iso(-r, -r, h), iso(r, -r, h), iso(r, r, h)], "#ecffff", 0.86, 2);
-  }
-}
-
-function neurons(ctx: Brush, t: number, ink: string) {
-  ctx.globalCompositeOperation = "lighter";
-  // The same front crosses each layer in order, from inputs to prediction.
-  const progress = (t * 1.85 + 1.6) % 7;
+function neurons(ctx: Brush, t: number, ink: string, mx: number, my: number) {
+  const project = camera(-.37 + .23 * sin(t * .48) + mx * .24, .16 + .1 * cos(t * .33) + my * .15, 1080);
+  const progress = (t * 1.55 + 1.3) % 6.5;
   let previous: Point[] = [];
-  [4, 7, 10, 8, 5, 2].forEach((count, layer) => {
+  [3, 5, 7, 6, 4, 2].forEach((count, layer) => {
+    const x = (layer - 2.5) * 79;
+    const h = count * 15;
+    const active = exp(-(((layer - progress) / .56) ** 2));
+    const sheet = [[-h,-56], [h,-56], [h,56], [-h,56], [-h,-56]].map(([y,z]) => project(x, y, z).p);
+    path(ctx, sheet, ink, .06 + active * .19, 1, true);
+    path(ctx, sheet, ink, .33 + active * .52, 1.2);
     const column: Point[] = [];
-    for (let i = 0; i < count; i++) {
-      const p: Point = [(layer - 2.5) * 72 + 9 * sin(i + t + layer), (i - (count - 1) / 2) * 26 + 7 * cos(i - t + layer)];
-      const activation = exp(-(((layer - progress) / 0.45) ** 2));
+    for (let i = 0; i < count * 2; i++) {
+      const y = (i % count - (count - 1) / 2) * 29;
+      const z = (i < count ? -33 : 33) + 6 * cos(t * 1.6 + layer + i);
+      const { p, scale } = project(x, y, z);
       column.push(p);
-      if (layer === 0 || layer === 5) {
-        const sign = layer === 0 ? -1 : 1;
-        for (let k = 0; k < 14; k++) {
-          const amplitude = 5 + 14 * activation;
-          const h = 2 + amplitude * (1 + sin(k * 0.64 - t * 3 + i)) * 0.5;
-          path(ctx, [[p[0] + sign * (16 + k * 4), p[1] + h / 2], [p[0] + sign * (16 + k * 4), p[1] - h / 2]], ink, 0.7, 1.8);
-        }
-      }
-      for (const [j, q] of previous.entries()) {
+      previous.forEach((q, j) => {
+        const weight = noise(i * 22 + j + layer * 9);
+        if (weight < .56) return;
         const pulse = progress - layer + 1;
-        path(ctx, [q, p], ink, 0.11 + 0.3 * noise(i * 22 + j), 0.9);
-        if (pulse > 0 && pulse < 1 && (i + j) % 3 === 0) {
+        path(ctx, [q, p], ink, weight * .34, .92);
+        if (pulse > 0 && pulse < 1 && weight > .82) {
           const head: Point = [q[0] + (p[0] - q[0]) * pulse, q[1] + (p[1] - q[1]) * pulse];
-          path(ctx, [q, head], "#81dcff", 0.72, 1.55);
-          node(ctx, head, ink, 2.1);
+          path(ctx, [q, head], "#81dcff", .8, 1.55);
+          node(ctx, head, ink, 2.6);
         }
-      }
-      node(ctx, p, ink, 2.4 + 1.5 * noise(i * 9 + layer) + activation * 1.8);
+      });
+      const r = (3.2 + active * 2.4) * scale;
+      node(ctx, p, z > 0 ? ink : "#70cfff", r);
       ctx.beginPath();
-      ctx.arc(...p, 7 + activation * 6, 0, tau);
-      ctx.strokeStyle = "#92dcff";
-      ctx.globalAlpha = 0.34 + activation * 0.53;
-      ctx.lineWidth = 1;
+      ctx.arc(...p, r * 2, 0, tau);
+      ctx.strokeStyle = z > 0 ? ink : "#92dcff";
+      ctx.globalAlpha = .5 + active * .49;
+      ctx.lineWidth = 1.4;
       ctx.stroke();
     }
     previous = column;
   });
-}
-
-function algorithm(ctx: Brush, t: number, ink: string) {
-  // Blend a shuffled sequence into ascending order, one bar at a time.
-  const step = (1 - cos(t * 0.76)) * 0.5;
-  for (let i = 0; i < 38; i++) {
-    const x = (i - 18.5) * 10.5;
-    const progress = Math.max(0, Math.min(1, step * 1.4 - (i / 38) * 0.4));
-    const height = 23 + (noise(i + 9) * (1 - progress) + i / 38 * progress) * 161;
-    const y = 94 - height;
-    path(ctx, [[x, 94], [x, y]], ink, 0.52, 6);
-    path(ctx, [[x, 98], [x, 98 + height * 0.18]], ink, 0.13, 6);
-    node(ctx, [x, y], ink, 2.3);
-  }
-}
-
-function layers(ctx: Brush, t: number, ink: string, kind: Artwork) {
-  const count = kind === "layers" ? 3 : 6;
-  for (let j = 0; j < count; j++) {
-    const y = (j - (count - 1) / 2) * (count === 3 ? 45 : 21) + 6 * sin(j * 0.75 + t);
-    const w = kind === "architecture" ? 170 - j * 20 : 132;
-    const corners: Point[] = [[0, y - w * 0.5], [w, y], [0, y + w * 0.5], [-w, y], [0, y - w * 0.5]];
-    path(ctx, corners, "#171938", 0.85, 1, true);
-    path(ctx, corners, ink, 0.9, 1.7);
-    light(ctx, 0, y + 22, ink, w, 0.32);
-    for (let i = -18; i <= 18; i++) {
-      const x = i * w / 38;
-      const start: Point = [x - w / 2, y - (x + w / 2) / 2];
-      const end: Point = [x + w / 2, y - (x - w / 2) / 2];
-      path(ctx, [start, end], ink, 0.28);
-      if (i % 3 === 0) {
-        const f = (noise(i + 24 * j) + t * 0.25) % 1;
-        node(ctx, [start[0] + w * f, start[1] + w * f / 2], ink, 1.6);
-      }
-    }
-  }
 }
 
 export function drawResearchArt(ctx: Brush, scene: Scene, time: number, dark: boolean, mx: number, my: number) {
@@ -461,26 +464,18 @@ export function drawResearchArt(ctx: Brush, scene: Scene, time: number, dark: bo
     wave(ctx, time, dark, mx, my);
   } else {
     const ink = inks[scene];
-    ctx.fillStyle = "#070f20";
+    ctx.fillStyle = "#060e1e";
     ctx.fillRect(-300, -150, 600, 300);
-    light(ctx, 0, 0, ink, 362, 0.17);
+    light(ctx, -20, 8, ink, 330, .16);
     ctx.fillStyle = ink;
-    for (let i = 0; i < 440; i++) {
-      ctx.globalAlpha = 0.16 + noise(i) * 0.55;
-      ctx.fillRect(noise(i + 1) * 600 - 300, noise(i + 2) * 300 - 150, 1.5, 1.5);
+    for (let i = 0; i < 235; i++) {
+      const depth = noise(i);
+      ctx.globalAlpha = .12 + depth * .48;
+      ctx.fillRect(noise(i + 1) * 620 - 310 - mx * depth * 12, noise(i + 2) * 310 - 155 - my * depth * 8, 1.5, 1.5);
     }
-    ctx.translate(9 * mx, 5 * my);
-    ctx.transform(1, mx * 0.036, -my * 0.046, 1, 0, 0);
-    switch (scene) {
-      case "terrain": terrain(ctx, time, ink); revealImage(ctx, time, ink); break;
-      case "network": network(ctx, time, ink); perimeter(ctx, time, ink); break;
-      case "knot": knot(ctx, time, ink); break;
-      case "signals": signals(ctx, time, ink); telemetry(ctx, time, ink); break;
-      case "embedded": chip(ctx, time, ink); break;
-      case "algorithm": algorithm(ctx, time, ink); break;
-      case "neurons": neurons(ctx, time, ink); break;
-      default: layers(ctx, time, ink, scene);
-    }
+    ctx.translate(7 * mx, 4 * my);
+    const scenes = { terrain, network, knot, signals, neurons };
+    scenes[scene](ctx, time, ink, mx, my);
   }
   ctx.restore();
 }

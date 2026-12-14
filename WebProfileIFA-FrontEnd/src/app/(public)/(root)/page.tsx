@@ -136,7 +136,6 @@ export default async function IndexPage() {
   const calendarEvents = [...calendar.events, ...scheduleResult.events].sort((a, b) =>
     a.start.localeCompare(b.start),
   );
-  const featuredSkills = interests.slice(0, 6);
   // The admin's own picks (Site Settings) win; without any, fall back to the
   // built-in favourites.
   const chosenIds = await getFeaturedCourseIds();
@@ -324,7 +323,7 @@ export default async function IndexPage() {
             title={pagesConfig.skills.title}
             description={pagesConfig.skills.description}
           />
-          <SkillsCard skills={featuredSkills} />
+          <SkillsCard skills={interests} />
           <ViewAllButton href="/skills" />
         </AnimatedSection>
       )}

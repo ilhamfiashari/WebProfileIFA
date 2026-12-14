@@ -4,6 +4,9 @@ import { X } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { gsap } from "gsap";
+import RobotWake from "./RobotWake";
+import RobotHalo from "./RobotHalo";
+import { useRobotJoints } from "./use-robot-joints";
 import { useRobotFlight } from "./use-robot-flight";
 import { setPanorama, type PanoramaSettings } from "./panorama-store";
 import { studioAudio } from "./studio-audio";
@@ -12,10 +15,8 @@ import { robotGreeting, ROBOT_LINES, type RobotLocale } from "./studio-robot-spe
 import styles from "./WindowStudio.module.css";
 
 /**
- * The desk robot is the photographed cut-out in three layers (body, head, arm)
- * plus drawn eyes. It rests between movements: a glance, a blink or a small
- * shift of weight every few seconds, never a loop. Its feet are the pivot of
- * each gesture. Level three adds flight in the panorama coordinate system.
+ * The desk robot pivots on its feet. In flight the limbs pivot separately
+ * around the shoulder, hip and knee joints of the original photograph.
  */
 export default function StudioRobot({ mode, running, locale, level }: { level: PanoramaSettings["robotLevel"]; mode: string; running: boolean; locale: RobotLocale }) {
   const robotRef = useRef<HTMLButtonElement>(null);
@@ -26,7 +27,8 @@ export default function StudioRobot({ mode, running, locale, level }: { level: P
   if (level !== 3 && landed) setLanded(false);
   const pilot = level === 3 && mode !== "off";
   const flying = pilot && !landed;
-  useRobotFlight(robotRef, pilot, flying, mode === "auto");
+  const pose = useRobotFlight(robotRef, pilot, flying, mode === "auto");
+  useRobotJoints(robotRef, pose, flying, mode !== "off");
   const speaking = speech !== null;
   const mascotVoice = useSyncExternalStore(
     studioAudio.subscribe,
@@ -92,7 +94,7 @@ export default function StudioRobot({ mode, running, locale, level }: { level: P
             .to(pupils, { xPercent: 0, duration: .3, ease: "power2.inOut" }, `+=${hold}`)
             .to(head, { rotationY: 0, rotation: 0, duration: .8, ease: "power2.inOut" }, "<.05");
           // Now and then it settles its weight, pivoting on its feet.
-          if (Math.random() < .35) gsap.to(robot, { rotation: side * .9, duration: 1.2, ease: "sine.inOut", yoyo: true, repeat: 1 });
+          if (level !== 3 && Math.random() < .35) gsap.to(robot, { rotation: side * .9, duration: 1.2, ease: "sine.inOut", yoyo: true, repeat: 1 });
         }
         nextGlance();
       });
@@ -128,14 +130,14 @@ export default function StudioRobot({ mode, running, locale, level }: { level: P
       // A still pointer stops holding its attention after a few seconds.
       window.clearTimeout(release); release = window.setTimeout(rest, 4000);
     };
-    if (mode === "auto") { window.addEventListener("pointermove", follow, { passive: true }); window.addEventListener("blur", rest); }
+    if (mode === "auto" && level !== 3) { window.addEventListener("pointermove", follow, { passive: true }); window.addEventListener("blur", rest); }
     return () => {
       window.clearTimeout(release); window.removeEventListener("pointermove", follow); window.removeEventListener("blur", rest);
       greet.current = null; gsap.killTweensOf([head, arm, robot, ...lids, ...pupils]); rig.revert();
       gsap.set([head, arm, robot, ...lids, ...pupils], { clearProps: "transform" });
       delete robot.dataset.tracking;
     };
-  }, [running, mode]);
+  }, [running, mode, level]);
   const hello = () => {
     let line;
     if (!queue.current) {
@@ -218,19 +220,38 @@ export default function StudioRobot({ mode, running, locale, level }: { level: P
   );
   return (
     <>
+      {pilot && <RobotWake pose={pose} flying={flying} />}
       <div className={styles.robotShadow} data-flying={flying} aria-hidden="true" />
       <button ref={robotRef} type="button" className={styles.robot} onClick={interact}
         data-studio-robot data-level={level} data-flying={flying} data-speaking={speaking}
         aria-label={`Robot level ${level} · ${label}`} title={label}>
-        {level === 3 && <i className={styles.robotAura} aria-hidden="true" />}
-        {level >= 2 && <i className={styles.robotCape} aria-hidden="true" />}
+        {level === 3 && <RobotHalo pose={pose} flying={flying} />}
+        {level === 2 && <i className={styles.robotCape} aria-hidden="true" />}
+        <i className={styles.robotFarArm} data-joint="reach">
+          <span className={styles.robotUpperArm} />
+          <span className={styles.robotLowerArm} data-joint="elbow" />
+        </i>
+        <i className={styles.robotFarLeg} data-joint="hip">
+          <span className={styles.robotThigh} />
+          <span className={styles.robotShin} data-joint="knee" />
+        </i>
+        <i className={styles.robotNearLeg} data-joint="stride">
+          <span className={styles.robotNearThigh} />
+          <span className={styles.robotNearShin} data-joint="bend" />
+        </i>
         <span className={styles.robotBody} />
         {level >= 2 && <i className={styles.robotMantle} aria-hidden="true" />}
         <span className={styles.robotHead} data-robot-head>
           <i className={styles.robotSocket} data-eye="left"><i className={styles.robotEye} data-robot-eye><i className={styles.robotPupil} data-robot-pupil /></i></i>
           <i className={styles.robotSocket} data-eye="right"><i className={styles.robotEye} data-robot-eye><i className={styles.robotPupil} data-robot-pupil /></i></i>
         </span>
-        <span className={styles.robotArm} data-robot-arm />
+        <i className={styles.robotShoulder} data-joint="shoulder">
+          <span className={styles.robotArm} />
+          <i className={styles.robotForearm} data-joint="palm" data-robot-arm>
+            <span className={styles.robotHand} />
+            {flying && <i className={styles.palmRing} aria-hidden="true" />}
+          </i>
+        </i>
       </button>
       {speech && !isMobile && (
         <div className={styles.robotSpeech} data-ui>

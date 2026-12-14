@@ -406,7 +406,17 @@ export default function WindowStudio({ locale, weather, contents, onSwitchTheme 
         <div className={styles.fields}>
           <StudioAtmosphereFields locale={locale} mode={mode} weatherMode={weatherMode} onMode={setMode} onWeather={setWeatherMode} />
           <StudioSoundFields locale={locale} includeRobot={false} />
-          <label>{en ? "Robot motion" : "Gerakan robot"}<select data-studio-robot-mode value={robotMode} onChange={event => setPanorama({ robot: event.target.value })}><option value="auto">{en ? "Look around and follow the pointer" : "Melihat sekitar dan mengikuti pointer"}</option><option value="idle">{en ? "Look around only" : "Melihat sekitar saja"}</option><option value="off">{en ? "Still" : "Diam"}</option></select></label>
+          <label>{en ? "Robot motion" : "Gerakan robot"}
+            <select data-studio-robot-mode value={robotMode} onChange={event => setPanorama({ robot: event.target.value })}>
+              <option value="auto">{robotLevel === 3
+                ? (en ? "Patrol and fly to clicks" : "Patroli dan terbang ke titik klik")
+                : (en ? "Look around and follow the pointer" : "Melihat sekitar dan mengikuti pointer")}</option>
+              <option value="idle">{robotLevel === 3
+                ? (en ? "Hover and fly to clicks" : "Melayang dan terbang ke titik klik")
+                : (en ? "Look around only" : "Melihat sekitar saja")}</option>
+              <option value="off">{en ? "Still" : "Diam"}</option>
+            </select>
+          </label>
           <label>
             {en ? "Robot level" : "Level robot"}
             <select data-studio-robot-level value={robotLevel} onChange={event => setPanorama({ robotLevel: event.target.value === "3" ? 3 : event.target.value === "2" ? 2 : 1 })}>
