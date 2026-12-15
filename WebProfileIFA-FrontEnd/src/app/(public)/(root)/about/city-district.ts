@@ -1,4 +1,4 @@
-import { bridgeGeometry, STREET } from "./city-bridges";
+import { BRIDGE_STYLES, bridgeGeometry, STREET } from "./city-bridges";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ATMOSPHERE_GLSL, type AtmosphereUniforms } from "./atmosphere-shaders";
@@ -625,7 +625,7 @@ vec3 gCar(float along, float lane, float speed, float slot) {
   return vec3(present * step(f, 4.6 / slot), gHash(vec2(id + 7.0, lane)), f * slot / 4.6);
 }
 `;
-// kind: 0 street plane, 1 promenade, 2 quay wall, 3 bridge deck, 4 concrete, 5–10 bridge finishes.
+// kind: 0 street plane, 1 promenade, 2 quay wall, 3 bridge deck, 4 concrete, 5–13 bridge finishes.
 const GROUND_FRAGMENT = /* glsl */ `
 float gKind = vGround.z;
 vec2 gp = vGround.xy;
@@ -746,10 +746,15 @@ if (gKind < 0.5) {
   gEmit = gAlbedo * cityNight * (0.25 + 0.85 * wash);
   gRough = 0.38;
 } else {
-  vec3 bulb = gKind < 8.5 ? vec3(1.0, 0.53, 0.17) : vec3(0.25, 0.74, 1.0);
-  gAlbedo = mix(bulb, vec3(1.0), 0.55);
-  gEmit = bulb * cityNight * (gKind < 8.5 ? 4.2 : 1.65);
-  if (gKind > 9.5) {
+  // Warm street lamps and architectural lighting fade in with the sky at dusk.
+  vec3 bulb = gKind < 8.5 ? vec3(1.0, 0.28, 0.055)
+            : gKind < 9.5 ? vec3(0.25, 0.74, 1.0)
+            : gKind < 10.5 ? vec3(0.025, 1.0, 0.52)
+            : gKind < 11.5 ? vec3(1.0, 0.71, 0.13)
+            : vec3(0.64, 0.17, 1.0);
+  gAlbedo = mix(bulb, vec3(1.0), 0.42);
+  gEmit = bulb * cityNight * (gKind < 8.5 ? 3.6 : 2.35);
+  if (gKind > 12.5) {
     gAlbedo = vec3(0.9, 0.025, 0.01);
     gEmit = gAlbedo * (0.6 + 9.0 * smoothstep(0.82, 0.98, cos(cityTime * 3.6)));
   }
@@ -779,7 +784,7 @@ function createGroundMaterial(uniforms: DistrictUniforms) {
       .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance = gEmit;");
   };
   const key = material.customProgramCacheKey.bind(material);
-  material.customProgramCacheKey = () => `${key()}|ground3`;
+  material.customProgramCacheKey = () => `${key()}|ground4`;
   return material;
 }
 
@@ -1094,8 +1099,8 @@ export function* createDistrict(uniforms: DistrictUniforms, atmosphere: Atmosphe
   piers.layers.set(DETAIL_LAYER);
   piers.customDepthMaterial = depth;
   group.add(piers);
-  for (const style of ["suspension", "stayed"] as const) {
-    const crossings = plan.bridges.filter((_, i) => (i % 2 === 0) === (style === "suspension"));
+  for (const [index, style] of BRIDGE_STYLES.entries()) {
+    const crossings = plan.bridges.filter((_, i) => i % BRIDGE_STYLES.length === index);
     const bridges = instanced(bridgeGeometry(style), ground, crossings, `bridges-${style}`);
     bridges.castShadow = bridges.receiveShadow = true;
     bridges.customDepthMaterial = depth;
