@@ -24,8 +24,25 @@ function formatDate(value: string) {
   }).format(new Date(value));
 }
 
+const BASE_WIDTH = 595.28;
+const BASE_HEIGHT = 841.89;
+const TABLE_LEFT = 72;
+const TABLE_RIGHT = 523;
+const TABLE_TOP = 405;
+const DEFAULT_TABLE_BOTTOM = 313;
+const MIN_EXPANDED_TABLE_BOTTOM = 278;
+const CELL_PAD_Y = 6;
+const COLUMNS = [72, 100, 177, 342, 449, 523] as const;
+
+function sanitizeText(value: string) {
+  return value
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function fit(value: string, max: number) {
-  const normalized = value.replace(/\s+/g, ' ').trim();
+  const normalized = sanitizeText(value);
   return normalized.length <= max
     ? normalized
     : `${normalized.slice(0, Math.max(0, max - 1)).trimEnd()}…`;
@@ -36,25 +53,101 @@ function wrapText(
   font: PDFFont,
   fontSize: number,
   maxWidth: number,
-  maxLines = 4,
 ) {
-  const words = value.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  const normalized = sanitizeText(value);
+  if (!normalized) return ['-'];
+  const words = normalized.split(' ').filter(Boolean);
   const output: string[] = [];
   let line = '';
-  for (const word of words) {
+
+  const pushWord = (word: string) => {
     const candidate = line ? `${line} ${word}` : word;
-    if (font.widthOfTextAtSize(candidate, fontSize) <= maxWidth || !line) {
+    if (font.widthOfTextAtSize(candidate, fontSize) <= maxWidth) {
       line = candidate;
-    } else {
-      output.push(line);
-      line = word;
+      return;
     }
+    if (line) {
+      output.push(line);
+      line = '';
+    }
+    if (font.widthOfTextAtSize(word, fontSize) <= maxWidth) {
+      line = word;
+      return;
+    }
+    let slice = '';
+    for (const ch of word) {
+      if (font.widthOfTextAtSize(slice + ch, fontSize) <= maxWidth || !slice) {
+        slice += ch;
+      } else {
+        output.push(slice);
+        slice = ch;
+      }
+    }
+    line = slice;
+  };
+
+  for (const word of words) {
+    pushWord(word);
   }
   if (line) output.push(line);
-  if (output.length <= maxLines) return output;
-  const visible = output.slice(0, maxLines);
-  visible[maxLines - 1] = `${visible[maxLines - 1].trimEnd()}…`;
-  return visible;
+  return output;
+}
+
+type CellTextLayout = {
+  lines: string[];
+  fontSize: number;
+  lineHeight: number;
+  blockHeight: number;
+};
+
+function fitCellText(
+  value: string,
+  font: PDFFont,
+  maxWidth: number,
+  maxHeight: number,
+  fontSizes: readonly number[] = [12, 11, 10.5, 10, 9.5, 9, 8.5, 8],
+): CellTextLayout {
+  let fallback: CellTextLayout | null = null;
+  for (const fontSize of fontSizes) {
+    const lineHeight = Number((fontSize * 1.15).toFixed(2));
+    const lines = wrapText(value, font, fontSize, maxWidth);
+    const blockHeight = (lines.length - 1) * lineHeight + fontSize * 0.96;
+    const candidate = { lines, fontSize, lineHeight, blockHeight };
+    fallback = candidate;
+    if (blockHeight <= maxHeight) {
+      return candidate;
+    }
+  }
+  return fallback!;
+}
+
+function clampCellLayout(
+  layout: CellTextLayout,
+  font: PDFFont,
+  maxWidth: number,
+  maxHeight: number,
+): CellTextLayout {
+  if (layout.blockHeight <= maxHeight) return layout;
+  const maxLines = Math.max(
+    1,
+    1 + Math.floor((maxHeight - layout.fontSize * 0.96) / layout.lineHeight),
+  );
+  if (layout.lines.length <= maxLines) return layout;
+  const visible = layout.lines.slice(0, maxLines);
+  let tail = visible[maxLines - 1];
+  while (
+    tail.length > 0 &&
+    font.widthOfTextAtSize(`${tail}…`, layout.fontSize) > maxWidth
+  ) {
+    tail = tail.slice(0, -1).trimEnd();
+  }
+  visible[maxLines - 1] = `${tail}…`;
+  return {
+    ...layout,
+    lines: visible,
+    blockHeight:
+      (visible.length - 1) * layout.lineHeight + layout.fontSize * 0.96,
+  };
 }
 
 @Injectable()
@@ -117,8 +210,8 @@ export class TurnitinCertificatePdfService {
       await fs.readFile(boldPath),
       { subset: true },
     );
-    const scaleX = page.getWidth() / 595.28;
-    const scaleY = page.getHeight() / 841.89;
+    const scaleX = page.getWidth() / BASE_WIDTH;
+    const scaleY = page.getHeight() / BASE_HEIGHT;
     const x = (value: number) => value * scaleX;
     const y = (value: number) => value * scaleY;
     const size = (value: number) => value * scaleY;
@@ -155,66 +248,125 @@ export class TurnitinCertificatePdfService {
     // reviewed data and a QR verification seal.
     // The converted source is A4 with a 5-column table. Clear only the
     // sample row (not its header) so the institutional layout stays intact.
-    erase(72, 313, 451, 92);
-    const tableLeft = 72;
-    const tableRight = 523;
-    const tableTop = 405;
-    const tableBottom = 313;
-    const columns = [72, 100, 177, 342, 449, 523];
-    for (const column of columns) {
+    const defaultUsableHeight =
+      TABLE_TOP - DEFAULT_TABLE_BOTTOM - CELL_PAD_Y * 2;
+    const titleMaxWidth = (153 * scaleX) / scaleY;
+    let titleLayout = fitCellText(
+      snapshot.student.thesisTitle || '-',
+      regular,
+      titleMaxWidth,
+      defaultUsableHeight,
+      [12, 11, 10.5, 10, 9.5, 9, 8.5, 8],
+    );
+    let tableBottom = DEFAULT_TABLE_BOTTOM;
+    if (titleLayout.blockHeight > defaultUsableHeight) {
+      const expandedUsableHeight =
+        TABLE_TOP - MIN_EXPANDED_TABLE_BOTTOM - CELL_PAD_Y * 2;
+      titleLayout = fitCellText(
+        snapshot.student.thesisTitle || '-',
+        regular,
+        titleMaxWidth,
+        expandedUsableHeight,
+        [8, 7.5, 7],
+      );
+      titleLayout = clampCellLayout(
+        titleLayout,
+        regular,
+        titleMaxWidth,
+        expandedUsableHeight,
+      );
+      tableBottom = Math.max(
+        MIN_EXPANDED_TABLE_BOTTOM,
+        Math.floor(TABLE_TOP - (titleLayout.blockHeight + CELL_PAD_Y * 2)),
+      );
+    }
+
+    if (tableBottom < DEFAULT_TABLE_BOTTOM) {
+      // Shift the closing sentence down slightly so an expanded row never collides with it.
+      erase(70, 278, 456, 26);
+      draw(
+        'Demikian Surat keterangan ini dibuat, untuk dapat digunakan sebagaimana semestinya.',
+        72.1,
+        tableBottom - 19,
+        12,
+        regular,
+      );
+    }
+
+    erase(
+      TABLE_LEFT,
+      tableBottom,
+      TABLE_RIGHT - TABLE_LEFT,
+      TABLE_TOP - tableBottom,
+    );
+    for (const column of COLUMNS) {
       page.drawLine({
         start: { x: x(column), y: y(tableBottom) },
-        end: { x: x(column), y: y(tableTop) },
+        end: { x: x(column), y: y(TABLE_TOP) },
         thickness: 0.65,
         color: rgb(0, 0, 0),
       });
     }
-    for (const line of [tableTop, tableBottom]) {
+    for (const line of [TABLE_TOP, tableBottom]) {
       page.drawLine({
-        start: { x: x(tableLeft), y: y(line) },
-        end: { x: x(tableRight), y: y(line) },
+        start: { x: x(TABLE_LEFT), y: y(line) },
+        end: { x: x(TABLE_RIGHT), y: y(line) },
         thickness: 0.65,
         color: rgb(0, 0, 0),
       });
     }
-    const drawLines = (
-      lines: string[],
-      left: number,
-      center: number,
-      lineHeight = 14,
-    ) => {
-      const first = center + ((lines.length - 1) * lineHeight) / 2 - 4;
-      lines.forEach((line, index) =>
-        draw(line, left, first - index * lineHeight, 12, regular),
+
+    const tableCenter = (tableBottom + TABLE_TOP) / 2;
+    const cellUsableHeight = TABLE_TOP - tableBottom - CELL_PAD_Y * 2;
+    const drawCellLayout = (layout: CellTextLayout, left: number) => {
+      const first =
+        tableCenter +
+        ((layout.lines.length - 1) * layout.lineHeight) / 2 -
+        layout.fontSize * 0.24;
+      layout.lines.forEach((line, index) =>
+        draw(
+          line,
+          left,
+          first - index * layout.lineHeight,
+          layout.fontSize,
+          regular,
+        ),
       );
     };
-    draw('1', 82, 355, 12, bold);
+
+    draw('1', 82, tableCenter - 3.5, 12, bold);
     // Only the student's name belongs in this column. NIM is intentionally
     // excluded from the official letter table.
-    drawLines(
-      wrapText(snapshot.student.name, regular, 12, x(66) / scaleX, 3),
-      107,
-      359,
+    const nameLayout = clampCellLayout(
+      fitCellText(
+        snapshot.student.name || '-',
+        regular,
+        (65 * scaleX) / scaleY,
+        cellUsableHeight,
+        [12, 11, 10, 9, 8],
+      ),
+      regular,
+      (65 * scaleX) / scaleY,
+      cellUsableHeight,
     );
+    drawCellLayout(nameLayout, 106);
     // The title is independent from the exam date; no date is appended in
-    // this cell. It wraps in place instead of crossing the border.
-    drawLines(
-      wrapText(snapshot.student.thesisTitle, regular, 12, x(152) / scaleX, 4),
-      185,
-      359,
-    );
-    drawLines(
-      wrapText(
+    // this cell. It wraps and scales cleanly inside the cell bounds.
+    drawCellLayout(titleLayout, 183);
+    const reviewerLayout = clampCellLayout(
+      fitCellText(
         snapshot.reviewer || 'Pembimbing Utama',
         regular,
-        12,
-        x(95) / scaleX,
-        3,
+        (95 * scaleX) / scaleY,
+        cellUsableHeight,
+        [12, 11, 10, 9, 8],
       ),
-      348,
-      359,
+      regular,
+      (95 * scaleX) / scaleY,
+      cellUsableHeight,
     );
-    draw(`${snapshot.similarityPercent}%`, 472, 355, 12, bold);
+    drawCellLayout(reviewerLayout, 348);
+    draw(`${snapshot.similarityPercent}%`, 472, tableCenter - 3.5, 12, bold);
 
     // The template has signer metadata and an issuance date intentionally
     // blank; fill them from the server-side review snapshot.
