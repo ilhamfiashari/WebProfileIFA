@@ -48,7 +48,14 @@ function fit(value: string, max: number) {
     : `${normalized.slice(0, Math.max(0, max - 1)).trimEnd()}…`;
 }
 
-function wrapText(
+export type CellTextLayout = {
+  lines: string[];
+  fontSize: number;
+  lineHeight: number;
+  blockHeight: number;
+};
+
+export function wrapText(
   value: string,
   font: PDFFont,
   fontSize: number,
@@ -93,14 +100,7 @@ function wrapText(
   return output;
 }
 
-type CellTextLayout = {
-  lines: string[];
-  fontSize: number;
-  lineHeight: number;
-  blockHeight: number;
-};
-
-function fitCellText(
+export function fitCellText(
   value: string,
   font: PDFFont,
   maxWidth: number,
@@ -121,7 +121,7 @@ function fitCellText(
   return fallback!;
 }
 
-function clampCellLayout(
+export function clampCellLayout(
   layout: CellTextLayout,
   font: PDFFont,
   maxWidth: number,
@@ -186,12 +186,16 @@ export class TurnitinCertificatePdfService {
       [
         '/System/Library/Fonts/Supplemental/Times New Roman.ttf',
         '/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman.ttf',
+        '/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf',
+        '/usr/share/fonts/truetype/liberation2/LiberationSerif-Regular.ttf',
       ].find((path) => existsSync(path));
     const boldPath =
       process.env.TURNITIN_TNR_BOLD_FONT_PATH?.trim() ||
       [
         '/System/Library/Fonts/Supplemental/Times New Roman Bold.ttf',
         '/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman_Bold.ttf',
+        '/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf',
+        '/usr/share/fonts/truetype/liberation2/LiberationSerif-Bold.ttf',
       ].find((path) => existsSync(path));
     // Embed Times New Roman directly so browser/OS font availability never
     // changes the certificate typography. Do not silently fall back to Times:

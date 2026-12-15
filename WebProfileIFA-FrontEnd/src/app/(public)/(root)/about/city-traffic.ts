@@ -1,4 +1,4 @@
-import { DECK, DECK_HALF, RAMP, STREET } from "./city-bridges";
+import { bridgeLayout, roadHeight, DECK_HALF, RAMP, STREET } from "./city-bridges";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { patchAtmosphereFog, type AtmosphereUniforms } from "./atmosphere-shaders";
@@ -136,9 +136,10 @@ const AVENUES: Lane[] = [-727.5, -352.5, 352.5, 727.5].flatMap((avenue, a) => [-
   const key = a * 4 + l + 1, direction = offset > 0 ? 1 : -1, window = 4400 + seed(key * 5.7) * 2200;
   return { x: avenue + offset, direction, speed: (Math.abs(offset) > 3 ? 11 + seed(key) * 4 : 16 + seed(key) * 6) * direction, window, slots: platoon(key, window, 3, 9) };
 }));
-// Every third cross street crosses the canal on a high bridge; each lane carries a few vehicles or none.
+// Structure and traffic use the same cross street and vertical alignment.
+const CROSSINGS = bridgeLayout(BLOCKS);
 const BRIDGE_SPAN = (DECK_HALF + RAMP) * 2;
-const BRIDGES = Array.from({ length: Math.ceil(BLOCKS / 3) }, (_, b) => [-6.5, -2.5, 2.5, 6.5].map((offset, l): Lane => {
+const BRIDGES = CROSSINGS.map((_, b) => [-6.5, -2.5, 2.5, 6.5].map((offset, l): Lane => {
   const key = 300 + b * 4 + l, direction = offset > 0 ? 1 : -1;
   return { x: offset, direction, speed: (11 + seed(key) * 4) * direction, window: BRIDGE_SPAN, slots: platoon(key, BRIDGE_SPAN, 0, 2) };
 }));
@@ -215,10 +216,10 @@ export function createCityTraffic(atmosphere: AtmosphereUniforms) {
     }
     // Bridges: up a ramp, across the canal on the high deck, and down again on the far side.
     BRIDGES.forEach((lanes, b) => {
-      const z = blockZ(b * 3, travel) - 285, near = Math.abs(z) < 7000 ? 1 : 0;
+      const z = blockZ(CROSSINGS[b].block, travel) + CROSSINGS[b].z, near = Math.abs(z) < 7000 ? 1 : 0;
       for (const lane of lanes) for (const slot of lane.slots) {
-        const x = wrap(slot.at + lane.speed * elapsed, BRIDGE_SPAN) - BRIDGE_SPAN / 2, over = Math.abs(x) - DECK_HALF;
-        const y = over > 0 ? DECK - (over / RAMP) * (DECK - STREET) : DECK, slope = over > 0 ? (-Math.sign(x) * (DECK - STREET)) / RAMP : 0;
+        const x = wrap(slot.at + lane.speed * elapsed, BRIDGE_SPAN) - BRIDGE_SPAN / 2;
+        const y = roadHeight(x), slope = (roadHeight(x + 1) - roadHeight(x - 1)) / 2;
         put(slot.kind, x, y, z + lane.x, lane.direction > 0 ? -Math.PI / 2 : Math.PI / 2, Math.atan(slope * lane.direction), 1, near * ends(x + BRIDGE_SPAN / 2, BRIDGE_SPAN, 60));
       }
     });
@@ -239,7 +240,7 @@ export function createCityTraffic(atmosphere: AtmosphereUniforms) {
       const kind: Kind = i < COUNTS.hover - hovers ? "hover" : "freighter", side = seed(i + 41) < 0.5 ? 1 : -1, level = Math.floor(seed(i + 61) * 4);
       const speed = (kind === "hover" ? 40 + seed(i + 9) * 48 : 20 + seed(i + 9) * 8) * side, window = 6000 + seed(i + 27) * 4000;
       const local = wrap(seed(i + 3) * window - travel + speed * elapsed, window);
-      put(kind, side * (100 + seed(i + 8) * 140), 95 + level * 62 + Math.sin(elapsed * 0.6 + i) * 2.2, window * 0.45 - local, side > 0 ? 0 : Math.PI, 0, 1, ends(local, window, 600));
+      put(kind, side * (100 + seed(i + 8) * 140), 270 + level * 45 + Math.sin(elapsed * 0.6 + i) * 2.2, window * 0.45 - local, side > 0 ? 0 : Math.PI, 0, 1, ends(local, window, 600));
     }
     // Drones: couriers along the banks, crossers over the water, a few hovering on station.
     for (let i = 0; i < COUNTS.drone; i++) {
@@ -247,13 +248,13 @@ export function createCityTraffic(atmosphere: AtmosphereUniforms) {
       if (role < 0.4) {
         const side = seed(i + 1) < 0.5 ? 1 : -1, speed = (14 + seed(i + 21) * 18) * (seed(i + 5) < 0.5 ? 1 : -1), window = 3000 + seed(i + 29) * 2400;
         const local = wrap(seed(i) * window - travel + speed * elapsed, window);
-        put("drone", side * (95 + seed(i + 12) * 150), 42 + seed(i + 30) * 170 + bob, window * 0.45 - local, speed > 0 ? 0 : Math.PI, 0, strobe, ends(local, window, 200));
+        put("drone", side * (95 + seed(i + 12) * 150), 262 + seed(i + 30) * 65 + bob, window * 0.45 - local, speed > 0 ? 0 : Math.PI, 0, strobe, ends(local, window, 200));
       } else if (role < 0.75) {
         const z = blockZ(Math.floor(seed(i + 15) * BLOCKS), travel) + 95 + seed(i + 44) * 40;
         const direction = seed(i + 6) < 0.5 ? 1 : -1, speed = (16 + seed(i + 23) * 14) * direction, local = wrap(seed(i + 2) * 700 + speed * elapsed, 700);
         put("drone", local - 350, 100 + seed(i + 31) * 38 + bob, z, direction > 0 ? -Math.PI / 2 : Math.PI / 2, 0, strobe, (Math.abs(z) < 6000 ? 1 : 0) * ends(local, 700, 60));
       } else {
-        const z = blockZ(Math.floor(seed(i + 16) * BLOCKS), travel) - 120 - seed(i + 45) * 400;
+        const z = blockZ(Math.floor(seed(i + 16) * BLOCKS), travel) - 120 - seed(i + 45) * 95;
         put("drone", (seed(i + 3) < 0.5 ? 1 : -1) * (268 + seed(i + 13) * 60), 70 + seed(i + 32) * 200 + bob * 1.6, z, elapsed * 0.35 + i, 0, strobe, Math.abs(z) < 6000 ? 1 : 0);
       }
     }
@@ -265,7 +266,7 @@ export function createCityTraffic(atmosphere: AtmosphereUniforms) {
     }
     for (let i = 0; i < COUNTS.airship; i++) {
       const side = i % 2 ? 1 : -1, window = 12000 + seed(i + 91) * 3000, local = wrap(seed(i + 90) * window - travel + 13 * elapsed, window);
-      put("airship", side * (172 + i * 6), 250 + i * 46 + Math.sin(elapsed * 0.2 + i) * 3, window * 0.45 - local, 0, 0, 1, ends(local, window, 900));
+      put("airship", side * (172 + i * 6), 292 + i * 46 + Math.sin(elapsed * 0.2 + i) * 3, window * 0.45 - local, 0, 0, 1, ends(local, window, 900));
     }
     // Hot-air balloons over the canal: carried by the wind, rising and sinking slowly as the burner fires, turning gently.
     for (let i = 0; i < COUNTS.balloon; i++) {

@@ -1,4 +1,4 @@
-import { BRIDGE_STYLES, bridgeGeometry, STREET } from "./city-bridges";
+import { bridgeDeck, bridgeLayout, bridgeGeometry, STREET } from "./city-bridges";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ATMOSPHERE_GLSL, type AtmosphereUniforms } from "./atmosphere-shaders";
@@ -277,7 +277,7 @@ function layout() {
   const rings: Item[] = [];
   const signs: Item[][] = [[], []];
   const piers: Item[] = [];
-  const bridges: Item[] = [];
+
   const green = (seed: number): [number, number, number] => {
     const t = random(seed);
     return [0.08 + t * 0.06, 0.16 + t * 0.08, 0.05 + t * 0.03];
@@ -572,10 +572,8 @@ function layout() {
           block: row,
         });
     }
-    // A bridge on the cross street every third block.
-    if (row % 3 === 0) bridges.push({ x: 0, y: 0, z: -285, sx: 1, sy: 1, sz: 1, block: row });
   }
-  return { towers, kitItems, beacons, trees, lawns, rings, signs, piers, bridges };
+  return { towers, kitItems, beacons, trees, lawns, rings, signs, piers };
 }
 
 // ---------------------------------------------------------------------------
@@ -734,7 +732,14 @@ if (gKind < 0.5) {
   float tail = laneSide > 0.0 ? step(0.88, car.z) : step(car.z, 0.12);
   gEmit += (vec3(1.0, 0.92, 0.78) * head * 3.0 + vec3(1.0, 0.05, 0.03) * tail * 2.0) * body * cityNight;
   float lampAlong = abs(fract(gp.x / 30.0 + 0.5) - 0.5) * 30.0;
-  gEmit += vec3(1.0, 0.72, 0.42) * exp(-(lampAlong * lampAlong + (lane - 9.0) * (lane - 9.0)) / 14.0) * step(abs(gp.x), 315.0) * cityNight * 2.4;
+  gEmit += vec3(1.0, 0.72, 0.42) * exp(-(lampAlong * lampAlong + (lane - 9.0) * (lane - 9.0)) / 14.0) * cityNight * 2.4;
+  // Paired wheel tracks, expansion joints and wet asphalt under the lamps.
+  float track = abs(abs(lane - laneOff) - 0.72);
+  float joint = abs(fract(gp.x / 70.0) - 0.5) * 70.0;
+  gAlbedo *= 0.93 + gN - (0.15 * exp(-track * track * 6.0) * road
+      + 0.5 * (1.0 - smoothstep(0.09, 0.2, joint))) * (1.0 - gFade);
+  gEmit += vec3(1.0, 0.72, 0.42) * exp(-lampAlong * lampAlong / 46.0)
+      * smoothstep(5.0, 10.0, lane) * cityNight * film * 0.6;
   gRough = 0.7;
 } else if (gKind < 4.5) {
   gAlbedo = vec3(0.46, 0.45, 0.43) * (0.9 + gN);
@@ -784,7 +789,7 @@ function createGroundMaterial(uniforms: DistrictUniforms) {
       .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance = gEmit;");
   };
   const key = material.customProgramCacheKey.bind(material);
-  material.customProgramCacheKey = () => `${key()}|ground4`;
+  material.customProgramCacheKey = () => `${key()}|ground5`;
   return material;
 }
 
@@ -1099,13 +1104,20 @@ export function* createDistrict(uniforms: DistrictUniforms, atmosphere: Atmosphe
   piers.layers.set(DETAIL_LAYER);
   piers.customDepthMaterial = depth;
   group.add(piers);
-  for (const [index, style] of BRIDGE_STYLES.entries()) {
-    const crossings = plan.bridges.filter((_, i) => i % BRIDGE_STYLES.length === index);
-    const bridges = instanced(bridgeGeometry(style), ground, crossings, `bridges-${style}`);
-    bridges.castShadow = bridges.receiveShadow = true;
-    bridges.customDepthMaterial = depth;
-    shadowCasters.push(bridges);
-    group.add(bridges);
+  const crossings = bridgeLayout(BLOCKS).map(site => ({
+    ...site, x: 0, y: 0, sx: 1, sy: 1, sz: 1,
+  }));
+  function addBridge(geometry: THREE.BufferGeometry, items: Item[], name: string) {
+    const mesh = instanced(geometry, ground, items, name);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.customDepthMaterial = depth;
+    shadowCasters.push(mesh);
+    group.add(mesh);
+  }
+  addBridge(bridgeDeck(), crossings, "bridge-decks");
+  yield;
+  for (const site of crossings) {
+    addBridge(bridgeGeometry(site.style), [site], `bridge-${site.style}`);
     yield;
   }
   const groundMesh = new THREE.Mesh(groundGeometry(), ground);
@@ -1278,7 +1290,7 @@ export function* createDistrict(uniforms: DistrictUniforms, atmosphere: Atmosphe
     for (let i = 0; i < VEHICLES; i++) {
       const opposing = i % 2 === 0;
       const x = (opposing ? -1 : 1) * (95 + random(i + 8) * 140);
-      const y = 140 + random(i + 40) * 130 + Math.sin(elapsed * 0.5 + i) * 3;
+      const y = 277 + random(i + 40) * 92 + Math.sin(elapsed * 0.5 + i) * 3;
       const z = -mod(i * 1410 - travel + elapsed * (opposing ? 120 : -60), DISTRICT) + DISTRICT_BEHIND;
       rotY.copy(opposing ? identity : flip);
       matrix.compose(positionV.set(x, y, z), rotY, one);
