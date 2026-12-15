@@ -4,9 +4,9 @@ export type PageThemes = {
 };
 
 // What the site does when nothing is saved (or the backend can't be reached):
-// every theme on, home opens on "window", About on the cyberpunk city.
+// every theme on, home opens on "classic", About on the cyberpunk city ("city").
 export const DEFAULT_PAGE_THEMES: PageThemes = {
-  home: { enabled: ["classic", "window"], default: "window" },
+  home: { enabled: ["classic", "window"], default: "classic" },
   about: { enabled: ["city", "ocean"], default: "city" },
 };
 

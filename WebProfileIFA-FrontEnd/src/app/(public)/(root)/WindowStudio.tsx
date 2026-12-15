@@ -44,15 +44,17 @@ const WINDOW_VIEW = { x: 0, y: 0, width: 1672, height: 941 };
 const WET = new Set<WeatherScene>(["drizzle", "rain", "storm", "snow"]);
 const SUNLESS = new Set<WeatherScene>(["overcast", "fog", "rain", "storm", "snow"]);
 const WARM = new Set<SolarPhase>(["dawn", "dusk", "afternoon"]);
-const CLOUD_TEXTURE = { width: 768, height: 192 };
+const CLOUD_TEXTURE = { width: 384, height: 96 };
 let windowShape: Path2D | null = null;
+let cachedClouds: readonly [HTMLCanvasElement, HTMLCanvasElement] | null = null;
+let cachedSkyMask: HTMLCanvasElement | null = null;
 // Rain and snow seeds never change, so they are computed once, not per drop per frame.
 const DROPS = Array.from({ length: 240 }, (_, i) => ({ y: seed(i + 1) * 570, fall: 180 + seed(i + 33) * 100, x: seed(i + 3) * 1000, length: 9 + i % 6 }));
 
 // [texture (0 far, 1 near), tile width, top, height, pace, starting offset] in plate pixels.
 const CLOUD_BANDS = [[0, 1420, -92, 238, .5, 310], [0, 1680, -30, 262, .78, 1120], [1, 1960, 28, 318, 1.25, 640]] as const;
 
-/** Periodic five-octave cloud noise; `salt` gives each layer its own shapes. */
+/** Periodic four-octave cloud noise; `salt` gives each layer its own shapes. */
 function cloudTexture(salt: number, baseCells: number, floor: number, gain: number) {
   const clouds = document.createElement("canvas");
   clouds.width = CLOUD_TEXTURE.width; clouds.height = CLOUD_TEXTURE.height;
@@ -69,7 +71,7 @@ function cloudTexture(salt: number, baseCells: number, floor: number, gain: numb
   const cloudPixels = cloud.createImageData(clouds.width, clouds.height);
   for (let y = 0; y < clouds.height; y++) for (let x = 0; x < clouds.width; x++) {
     let density = 0;
-    for (let octave = 0; octave < 5; octave++) {
+    for (let octave = 0; octave < 4; octave++) {
       const cells = baseCells * 2 ** octave;
       density += noise(x / clouds.width * cells, y / clouds.height * cells * .6, cells) * .53 ** octave;
     }
@@ -184,17 +186,17 @@ function WindowMotion({ phase, scene, progress, cloudCover, windSpeed }: { phase
     }
   }, `${phase}|${scene}|${progress}|${cloudCover}|${windSpeed}`, { maxWidth: 1672 });
   useEffect(() => {
-    const far = cloudTexture(0, 4, .68, 2.2), near = cloudTexture(4099, 3, .64, 1.8);
-    // Extract a feathered roofline from the registered daylight plate. A column
-    // stops at the first solid facade, so bright glass below the roof cannot
-    // accidentally become a hole. This avoids visible rectangular exclusions.
+    const [far, near] = (cachedClouds ??= [cloudTexture(0, 4, .68, 2.2), cloudTexture(4099, 3, .64, 1.8)]);
+    // Extract a feathered roofline from the registered daylight plate once per session.
     const skyHeight = 330;
-    const skyMask = document.createElement("canvas");
-    skyMask.width = 1672; skyMask.height = skyHeight;
-    const mask = skyMask.getContext("2d")!;
-    const fallback = mask.createLinearGradient(0, 30, 0, 105);
-    fallback.addColorStop(0, "#fff"); fallback.addColorStop(1, "#fff0");
-    mask.fillStyle = fallback; mask.fillRect(382, 0, 958, skyHeight);
+    const skyMask = cachedSkyMask ?? document.createElement("canvas");
+    if (!cachedSkyMask) {
+      skyMask.width = 1672; skyMask.height = skyHeight;
+      const mask = skyMask.getContext("2d")!;
+      const fallback = mask.createLinearGradient(0, 30, 0, 105);
+      fallback.addColorStop(0, "#fff"); fallback.addColorStop(1, "#fff0");
+      mask.fillStyle = fallback; mask.fillRect(382, 0, 958, skyHeight);
+    }
     const cloudLayer = document.createElement("canvas");
     cloudLayer.width = 1672; cloudLayer.height = skyHeight;
     const layerContext = cloudLayer.getContext("2d")!;
@@ -203,6 +205,10 @@ function WindowMotion({ phase, scene, progress, cloudCover, windSpeed }: { phase
     if (!farPattern || !nearPattern) return;
     buffers.current = { patterns: [farPattern, nearPattern], skyMask, cloudLayer };
     redraw.current?.();
+    if (cachedSkyMask) {
+      return () => { buffers.current = null; };
+    }
+    const mask = skyMask.getContext("2d")!;
     const daylight = new window.Image();
     daylight.onload = () => {
       const sample = document.createElement("canvas"); sample.width = 1672; sample.height = 941;
@@ -231,6 +237,7 @@ function WindowMotion({ phase, scene, progress, cloudCover, windSpeed }: { phase
       }
       mask.clearRect(0, 0, 1672, skyHeight); mask.putImageData(silhouette, 382, 0);
       sample.width = sample.height = 0;
+      cachedSkyMask = skyMask;
       redraw.current?.();
     };
     daylight.src = "/images/home/panorama-studio-day.webp";
@@ -265,6 +272,35 @@ function StudioClock({ locale, timeZone, place, clockMode, customTime, customClo
 function StudioDate({ locale, timeZone }: { locale: "id" | "en"; timeZone: string | undefined }) {
   const now = useNow(60000);
   return <>{now ? new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "short", timeZone }).format(now) : ""}</>;
+}
+
+type PanoramaPlate = "day" | "sunset" | "night";
+/** Only fetch the active panorama plate on initial load; mount and crossfade others on demand. */
+function PanoramaPlates({ active }: { active: PanoramaPlate }) {
+  const [mounted, setMounted] = useState<PanoramaPlate[]>([active]);
+  const [loaded, setLoaded] = useState<PanoramaPlate[]>([]);
+  const [shown, setShown] = useState<PanoramaPlate>(active);
+  if (!mounted.includes(active)) setMounted([...mounted, active]);
+  if (shown !== active && loaded.includes(active)) setShown(active);
+  return (
+    <>
+      {mounted.map((variant, index) => (
+        <Image
+          key={variant}
+          src={`/images/home/panorama-studio-${variant}.webp`}
+          width={1672}
+          height={941}
+          alt=""
+          loading="eager"
+          fetchPriority={index === 0 ? "high" : undefined}
+          className={styles.plate}
+          data-active={variant === shown}
+          onLoad={() => setLoaded((list) => (list.includes(variant) ? list : [...list, variant]))}
+          sizes="(max-width: 760px) 100vw, 1400px"
+        />
+      ))}
+    </>
+  );
 }
 
 export default function WindowStudio({ locale, weather, contents, onSwitchTheme }: Props) {
@@ -354,7 +390,7 @@ export default function WindowStudio({ locale, weather, contents, onSwitchTheme 
       <div className={styles.sceneFrame} data-studio-viewport>
       <div className={styles.scene}>
         <div className={styles.plates} aria-hidden="true">
-          {(["day", "sunset", "night"] as const).map(variant => <Image key={variant} src={`/images/home/panorama-studio-${variant}.webp`} width={1672} height={941} alt="" className={styles.plate} data-active={imagePhase === variant} sizes="(max-width: 760px) 100vw, 1400px" />)}
+          <PanoramaPlates active={imagePhase} />
           <StudioCurtain phase={phase} />
           <StudioLeaves theme="panorama" src={`/images/home/panorama-studio-${imagePhase}.webp`} />
         </div>

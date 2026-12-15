@@ -3,6 +3,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import type { SolarPhase } from "@/lib/solar-phase";
+import { tierPixelRatio } from "./render-clock";
 import { layerStyle, StudioClockContext } from "./studio-scene-layers";
 import { createCat3DRig, updateCat3D, type CatClipName } from "./studio-cat-3d";
 import styles from "./StudioCat.module.css";
@@ -126,9 +127,19 @@ export function StudioCat({ phase, locale }: { phase: SolarPhase; locale: "id" |
 
     const rig = createCat3DRig();
     let alive = true;
+    let lastRenderAt = -1;
 
-    const stepAndRender = (elapsed: number) => {
+    const stepAndRender = (elapsed: number, force = false) => {
       const cat = state.current;
+      // Gentle sitting/idle animations stay smooth at ~30 fps; walking, meowing, and grooming run full speed.
+      const highMotion =
+        force ||
+        cat.active === "walk" ||
+        cat.active === "meow" ||
+        cat.active === "groom" ||
+        lastRenderAt < 0;
+      if (!highMotion && elapsed - lastRenderAt < 0.032) return;
+      lastRenderAt = elapsed;
       const dt = Math.max(0, Math.min(0.1, elapsed - cat.lastElapsed));
       cat.lastElapsed = elapsed;
 
@@ -271,16 +282,16 @@ export function StudioCat({ phase, locale }: { phase: SolarPhase; locale: "id" |
     };
 
     const resize = () => {
-      const ratio = Math.min(devicePixelRatio || 1, clock?.tier === "low" ? 1 : 2);
-      const w = Math.max(1, Math.min(792, Math.round(canvas.clientWidth * ratio)));
+      const ratio = tierPixelRatio(clock?.tier ?? "medium");
+      const w = Math.max(1, Math.min(640, Math.round(canvas.clientWidth * ratio)));
       const h = Math.max(1, Math.round((w * VIEW.height) / VIEW.width));
       renderer.setSize(w, h, false);
-      stepAndRender(clock?.elapsed ?? 0);
+      stepAndRender(clock?.elapsed ?? 0, true);
     };
 
     const cancelLoad = rig.load(() => {
       if (alive) {
-        stepAndRender(clock?.elapsed ?? 0);
+        stepAndRender(clock?.elapsed ?? 0, true);
         clock?.invalidate();
       }
     });

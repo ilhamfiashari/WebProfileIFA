@@ -589,18 +589,7 @@ export function AboutCockpit({ locale, environments = ["city", "ocean"], default
           {view === "fps" && (scene === "drizzle" || scene === "rain" || scene === "storm") &&
             <CanopyRain scene={scene} intensity={intensity} flightRef={flightRef} clock={clock} atmosphere={atmosphere} />}
           <div className={styles.readingScrim} aria-hidden="true" />
-          <svg className={styles.dither} aria-hidden="true">
-            <filter id="ifa-scene-grain">
-              <feTurbulence
-                type="fractalNoise"
-                baseFrequency=".85"
-                numOctaves="3"
-                stitchTiles="stitch"
-                seed="8"
-              />
-            </filter>
-            <rect width="100%" height="100%" filter="url(#ifa-scene-grain)" />
-          </svg>
+          <div className={styles.dither} aria-hidden="true" />
           <FlightHud ladderRef={ladderRef} bankRef={bankRef} visible={hudVisible} />
           <CockpitDeck scene={scene} leadVisible={leadVisible} sweepRef={sweepRef} contactRef={contactRef} readoutRef={readoutRef} />
         </div>

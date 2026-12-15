@@ -21,7 +21,6 @@ import { type CSSProperties, type PointerEvent as ReactPointerEvent, useCallback
 import { studioCopy } from "@/i18n/dictionary/studio";
 
 import styles from "./CyberLandingHero.module.css";
-import { F35DeskModel } from "./F35DeskModel";
 import { useWindowWeather, WeatherWindow, WeatherWindowStatus } from "./WeatherWindow";
 import { useStudioAtmosphere } from "./studio-atmosphere";
 import { ClassicStudioControls } from "./StudioSceneControls";
@@ -49,7 +48,7 @@ const WindowStudio = dynamic(() => import("./WindowStudio"));
 type DesktopTheme = "classic" | "window";
 const desktopThemeKey = "ifa-desktop-theme";
 type HomeThemes = { enabled: DesktopTheme[]; default: DesktopTheme };
-const DEFAULT_HOME_THEMES: HomeThemes = { enabled: ["classic", "window"], default: "window" };
+const DEFAULT_HOME_THEMES: HomeThemes = { enabled: ["classic", "window"], default: "classic" };
 // An explicit ?studio= link or a saved choice wins, but only while the admin still
 // has that theme switched on; otherwise the admin's default opens.
 function readDesktopTheme(themes: HomeThemes): DesktopTheme {
@@ -427,6 +426,40 @@ export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES
   // With a single theme left on there is nothing to switch to, so the button goes away.
   const otherTheme = themes.enabled.find((theme) => theme !== desktopTheme);
   const outdoorWeather = useWindowWeather();
+  if (desktopTheme === "window") {
+    return (
+      <WindowStudio
+        locale={locale}
+        contents={homeSummary?.contents ?? []}
+        weather={outdoorWeather}
+        onSwitchTheme={otherTheme ? () => saveDesktopTheme(otherTheme) : undefined}
+      />
+    );
+  }
+  return (
+    <ClassicStudio
+      locale={locale}
+      visible={visible}
+      homeSummary={homeSummary}
+      outdoorWeather={outdoorWeather}
+      onSwitchTheme={otherTheme ? () => saveDesktopTheme(otherTheme) : undefined}
+    />
+  );
+}
+
+function ClassicStudio({
+  locale,
+  visible,
+  homeSummary,
+  outdoorWeather,
+  onSwitchTheme,
+}: {
+  locale: Props["locale"];
+  visible: Props["visible"];
+  homeSummary?: HomeSummary;
+  outdoorWeather: ReturnType<typeof useWindowWeather>;
+  onSwitchTheme?: () => void;
+}) {
   const atmosphere = useStudioAtmosphere(outdoorWeather);
   const nightMode = atmosphere.phase === "night";
   const classicWeather = { ...outdoorWeather, scene: atmosphere.scene, isNight: nightMode, intensity: atmosphere.weatherMode === "auto" ? outdoorWeather.intensity : atmosphere.scene === "storm" ? "heavy" as const : atmosphere.scene === "rain" ? "moderate" as const : atmosphere.scene === "drizzle" ? "light" as const : "none" as const };
@@ -482,10 +515,9 @@ export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES
   const active = availableChannels[activeIndex % availableChannels.length];
   const terminalChannel = active.id === "terminal";
   const sectionRef = useRef<HTMLElement>(null);
-  const classicActive = desktopTheme === "classic";
   // Quality "Off" stops the decorative animation like the Pause button does.
   const animationStopped = scenePaused || deskSettings.quality === "off";
-  const clockRunning = classicActive && !animationStopped && !reducedMotion && inView;
+  const clockRunning = !animationStopped && !reducedMotion && inView;
   const crtMeta = useMemo(() => ({
     id: active.id,
     title: active.title,
@@ -513,28 +545,27 @@ export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES
 
   useEffect(() => {
     const root = sectionRef.current;
-    if (!classicActive || !root) return;
+    if (!root) return;
     let intersecting = true;
     const sync = () => setInView(intersecting && !document.hidden);
     const observer = new IntersectionObserver(([entry]) => { intersecting = entry.isIntersecting; sync(); }, { threshold: 0.01 });
     observer.observe(root);
     document.addEventListener("visibilitychange", sync);
     return () => { observer.disconnect(); document.removeEventListener("visibilitychange", sync); };
-  }, [classicActive]);
+  }, []);
 
   useEffect(() => {
     clock.setRunning(clockRunning);
-    if (classicActive && !clockRunning) studioAudio.silenceAll();
-  }, [clock, clockRunning, classicActive]);
+    if (!clockRunning) studioAudio.silenceAll();
+  }, [clock, clockRunning]);
   useEffect(() => {
-    if (!classicActive) return;
     studioAudio.setWeatherAmbience(
       clockRunning,
       atmosphere.scene,
       outdoorWeather.weather?.windSpeed ?? 12,
     );
     return () => studioAudio.silenceWeather();
-  }, [classicActive, clockRunning, atmosphere.scene, outdoorWeather.weather?.windSpeed]);
+  }, [clockRunning, atmosphere.scene, outdoorWeather.weather?.windSpeed]);
   useEffect(() => { if (deskSettings.quality !== "off") clock.setQuality(deskSettings.quality); }, [clock, deskSettings.quality]);
   // The simulated network (ambient packets on the studio bus) runs on the same clock.
   useEffect(() => startStudioNet(clock), [clock]);
@@ -544,7 +575,7 @@ export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES
     const show = () => { if (root) root.dataset.renderTier = clock.tier; };
     show();
     return clock.onTier(show);
-  }, [clock, classicActive]);
+  }, [clock]);
   useEffect(() => () => {
     studioAudio.silenceAll();
     clock.dispose();
@@ -596,7 +627,7 @@ export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES
   }, [paused, terminalOpen]);
 
   useEffect(() => {
-    if (!LEGACY_PLATE_PROPS || desktopTheme !== "classic") return;
+    if (!LEGACY_PLATE_PROPS) return;
     const globe = globeSpinRef.current;
     if (!globe) return;
     const context = globe.getContext("2d");
@@ -691,7 +722,7 @@ export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES
       observer.disconnect();
       document.removeEventListener("visibilitychange", update);
     };
-  }, [desktopTheme, nightMode, reducedMotion, scenePaused]);
+  }, [nightMode, reducedMotion, scenePaused]);
 
   useEffect(() => () => {
     if (cameraFrameRef.current !== null) window.cancelAnimationFrame(cameraFrameRef.current);
@@ -754,8 +785,6 @@ export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES
   };
 
   return (
-    <>
-      {desktopTheme === "window" ? <WindowStudio locale={locale} contents={homeSummary?.contents ?? []} weather={outdoorWeather} onSwitchTheme={otherTheme ? () => saveDesktopTheme(otherTheme) : undefined} /> : <>
     <StudioClockContext.Provider value={clock}>
     <section
       ref={sectionRef}
@@ -846,7 +875,6 @@ export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES
           <path className={styles.cablePulse} d={dataCablePath} pathLength="100" />
           <path className={styles.cablePulse} d={dataCablePath} pathLength="100" />
         </svg>
-        <F35DeskModel locale={locale} reducedMotion={reducedMotion || scenePaused} />
         </>}
         <CrtScreen
           clock={clock}
@@ -885,7 +913,7 @@ export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES
       </div>
 
       <WeatherWindowStatus locale={locale} data={outdoorWeather} />
-      <ClassicStudioControls locale={locale} atmosphere={atmosphere} paused={scenePaused} onPause={() => setScenePaused(value => !value)} onTheme={otherTheme ? () => saveDesktopTheme(otherTheme) : undefined} desk={deskSettings} deskCopy={studioCopyLocale.desk} netCopy={studioCopyLocale.net} mascotCopy={studioCopyLocale.mascots} panelCopy={studioCopyLocale.panel} powerOn={powerOn} onPower={setPowerOn} tone={screenTone} onTone={setScreenTone} channels={availableChannels} active={active.id} onChannel={id => navigateChannel(id as ChannelId, "settings")} />
+      <ClassicStudioControls locale={locale} atmosphere={atmosphere} paused={scenePaused} onPause={() => setScenePaused(value => !value)} onTheme={onSwitchTheme} desk={deskSettings} deskCopy={studioCopyLocale.desk} netCopy={studioCopyLocale.net} mascotCopy={studioCopyLocale.mascots} panelCopy={studioCopyLocale.panel} powerOn={powerOn} onPower={setPowerOn} tone={screenTone} onTone={setScreenTone} channels={availableChannels} active={active.id} onChannel={id => navigateChannel(id as ChannelId, "settings")} />
 
       {terminalChannel && powerOn && (
         <button type="button" className={styles.mobileTerminalLaunch} onClick={() => setTerminalOpen(true)}>
@@ -953,7 +981,5 @@ export function CyberLandingHero({ locale, visible, themes = DEFAULT_HOME_THEMES
       </div>
     </section>
     </StudioClockContext.Provider>
-      </>}
-    </>
   );
 }

@@ -109,6 +109,7 @@ export default async function IndexPage() {
     currentUser,
     visibility,
     pageThemes,
+    chosenIds,
   ] = await Promise.all([
     getAllBlogsMeta(),
     getEducation(),
@@ -126,6 +127,7 @@ export default async function IndexPage() {
     getCurrentUser(),
     getMenuVisibility(),
     getPageThemes(),
+    getFeaturedCourseIds(),
   ]);
   const featuredBlogs = allBlogs.slice(0, 3);
   const thesisStudents = adminUser && adminToken ? await listAllThesisStudents(adminToken) : [];
@@ -138,7 +140,6 @@ export default async function IndexPage() {
   );
   // The admin's own picks (Site Settings) win; without any, fall back to the
   // built-in favourites.
-  const chosenIds = await getFeaturedCourseIds();
   const chosen = chosenIds
     .map((id) => courses.find((course) => course.id === id))
     .filter((course): course is (typeof courses)[number] => Boolean(course));

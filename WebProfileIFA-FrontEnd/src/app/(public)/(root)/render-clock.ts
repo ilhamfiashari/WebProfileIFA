@@ -28,9 +28,12 @@ const TIERS: RenderTier[] = ["low", "medium", "high"];
 const WINDOW = 128;
 const REPORT_MS = 250;
 
-/** Give every device a trial at the highest tier and use frame timings to adapt. */
+/** Desktops start at High; coarse-pointer mobile devices start at Medium to avoid initial stutter. */
 export function initialRenderTier(): RenderTier {
-  return pinnedRenderTier() ?? "high";
+  const pinned = pinnedRenderTier();
+  if (pinned) return pinned;
+  if (typeof window === "undefined") return "high";
+  return window.matchMedia("(pointer: coarse)").matches ? "medium" : "high";
 }
 
 /** `?renderTier=low|medium|high` pins a tier for visual checks and disables adaptation. */
@@ -250,7 +253,7 @@ export class FrameClock {
  * callback timeouts. A yielded promise (e.g. `renderer.compileAsync`) is
  * awaited before the next slice. Returns a cancel function.
  */
-export function runIdleSteps(steps: Generator<unknown, void, unknown>, budget = 6) {
+export function runIdleSteps(steps: Generator<unknown, void, unknown>, budget = 10) {
   let cancelled = false;
   let rafHandle = 0;
   let timerHandle = 0;

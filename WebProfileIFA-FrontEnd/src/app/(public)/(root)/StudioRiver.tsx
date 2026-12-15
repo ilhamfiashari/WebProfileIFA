@@ -310,10 +310,12 @@ export function StudioWater({ phase, scene }: LayerProps) {
     const source = (name: PlateName) =>
       (crops[name] ??= crop((ctx) => ctx.drawImage(cleanRiverPlate(plates![name]), 0, 0)));
 
+    let lastFxAt = Number.NEGATIVE_INFINITY;
     const paint = (elapsed: number) => {
       if (!plates) return;
       const name = wanted.current;
       const now = performance.now();
+      let forceFx = false;
       if (name !== shown) {
         fromTex.image = source(shown ?? name);
         fromTex.needsUpdate = true;
@@ -321,10 +323,15 @@ export function StudioWater({ phase, scene }: LayerProps) {
         toTex.needsUpdate = true;
         blendFrom = shown && clock?.isRunning ? now : -Infinity;
         shown = name;
+        forceFx = true;
       }
-      fleetAt(elapsed, fleet);
-      paintWaterEffects(effectContext, fleet, elapsed, panoramaEnv.darkness);
-      fxTex.needsUpdate = true;
+      // Ships glide slowly: updating wake/reflection canvas texture at ~20 Hz saves ~67% CPU->GPU upload bandwidth.
+      if (forceFx || now - lastFxAt >= 50) {
+        fleetAt(elapsed, fleet);
+        paintWaterEffects(effectContext, fleet, elapsed, panoramaEnv.darkness);
+        fxTex.needsUpdate = true;
+        lastFxAt = now;
+      }
 
       const pal = PALETTE[name];
       uniforms.uMix.value = Math.min(1, (now - blendFrom) / 1400);

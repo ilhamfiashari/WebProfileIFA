@@ -732,38 +732,38 @@ if (gKind < 0.5) {
   float tail = laneSide > 0.0 ? step(0.88, car.z) : step(car.z, 0.12);
   gEmit += (vec3(1.0, 0.92, 0.78) * head * 3.0 + vec3(1.0, 0.05, 0.03) * tail * 2.0) * body * cityNight;
   float lampAlong = abs(fract(gp.x / 30.0 + 0.5) - 0.5) * 30.0;
-  gEmit += vec3(1.0, 0.72, 0.42) * exp(-(lampAlong * lampAlong + (lane - 9.0) * (lane - 9.0)) / 14.0) * cityNight * 2.4;
+  gEmit += vec3(1.0, 0.78, 0.52) * exp(-(lampAlong * lampAlong + (lane - 9.0) * (lane - 9.0)) / 14.0) * cityNight * 0.85;
   // Paired wheel tracks, expansion joints and wet asphalt under the lamps.
   float track = abs(abs(lane - laneOff) - 0.72);
   float joint = abs(fract(gp.x / 70.0) - 0.5) * 70.0;
   gAlbedo *= 0.93 + gN - (0.15 * exp(-track * track * 6.0) * road
       + 0.5 * (1.0 - smoothstep(0.09, 0.2, joint))) * (1.0 - gFade);
-  gEmit += vec3(1.0, 0.72, 0.42) * exp(-lampAlong * lampAlong / 46.0)
-      * smoothstep(5.0, 10.0, lane) * cityNight * film * 0.6;
+  gEmit += vec3(1.0, 0.78, 0.52) * exp(-lampAlong * lampAlong / 46.0)
+      * smoothstep(5.0, 10.0, lane) * cityNight * film * 0.28;
   gRough = 0.7;
 } else if (gKind < 4.5) {
   gAlbedo = vec3(0.46, 0.45, 0.43) * (0.9 + gN);
 } else if (gKind < 7.5) {
-  // Painted steel, with grazing light strongest at the tower bases and crowns.
-  gAlbedo = gKind < 5.5 ? vec3(0.77, 0.075, 0.028)
-          : gKind < 6.5 ? vec3(0.79, 0.86, 0.91) : vec3(0.05, 0.10, 0.16);
-  float wash = exp(-abs(vGroundY - 65.0) / 32.0) + smoothstep(160.0, 220.0, vGroundY);
-  gEmit = gAlbedo * cityNight * (0.25 + 0.85 * wash);
-  gRough = 0.38;
+  // Painted steel, with subtle architectural uplighting at the tower bases and crowns.
+  gAlbedo = gKind < 5.5 ? vec3(0.74, 0.11, 0.05)
+          : gKind < 6.5 ? vec3(0.76, 0.81, 0.86) : vec3(0.08, 0.12, 0.18);
+  float wash = exp(-abs(vGroundY - 65.0) / 28.0) + smoothstep(165.0, 225.0, vGroundY);
+  gEmit = gAlbedo * cityNight * (0.06 + 0.22 * wash);
+  gRough = 0.42;
 } else {
-  // Warm street lamps and architectural lighting fade in with the sky at dusk.
-  vec3 bulb = gKind < 8.5 ? vec3(1.0, 0.28, 0.055)
-            : gKind < 9.5 ? vec3(0.25, 0.74, 1.0)
-            : gKind < 10.5 ? vec3(0.025, 1.0, 0.52)
-            : gKind < 11.5 ? vec3(1.0, 0.71, 0.13)
-            : vec3(0.64, 0.17, 1.0);
-  gAlbedo = mix(bulb, vec3(1.0), 0.42);
-  gEmit = bulb * cityNight * (gKind < 8.5 ? 3.6 : 2.35);
+  // Subtle warm street lamps and understated architectural accent lighting at dusk/night.
+  vec3 bulb = gKind < 8.5 ? vec3(1.0, 0.72, 0.40)
+            : gKind < 9.5 ? vec3(0.62, 0.82, 0.96)
+            : gKind < 10.5 ? vec3(0.45, 0.84, 0.76)
+            : gKind < 11.5 ? vec3(0.95, 0.78, 0.46)
+            : vec3(0.70, 0.62, 0.88);
+  gAlbedo = mix(bulb, vec3(0.92), 0.35);
+  gEmit = bulb * cityNight * (gKind < 8.5 ? 1.12 : 0.72);
   if (gKind > 12.5) {
-    gAlbedo = vec3(0.9, 0.025, 0.01);
-    gEmit = gAlbedo * (0.6 + 9.0 * smoothstep(0.82, 0.98, cos(cityTime * 3.6)));
+    gAlbedo = vec3(0.85, 0.08, 0.05);
+    gEmit = gAlbedo * (0.35 + 1.8 * smoothstep(0.82, 0.98, cos(cityTime * 3.6)));
   }
-  gRough = 0.28;
+  gRough = 0.32;
 }
 gAlbedo *= 1.0 - film * 0.46;
 gRough = mix(gRough, 0.12, film * (gKind < 0.5 || gKind > 2.5 ? 1.0 : 0.6));

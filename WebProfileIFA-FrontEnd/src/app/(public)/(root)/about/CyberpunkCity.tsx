@@ -41,9 +41,9 @@ type Props = {
 };
 /** Rain/snow density by tier (count only; the field looks the same). */
 const PRECIPITATION_QUALITY: Record<RenderTier, number> = { high: 1, medium: 0.75, low: 0.5 };
-const SHADOW_MAP: Record<RenderTier, number> = { high: 2048, medium: 1024, low: 1024 };
+const SHADOW_MAP: Record<RenderTier, number> = { high: 1536, medium: 1024, low: 1024 };
 /** Planar canal reflection as a share of the viewport; Low uses the analytic sky. */
-const REFLECTION_SCALE: Record<RenderTier, number> = { high: 0.5, medium: 0.35, low: 0 };
+const REFLECTION_SCALE: Record<RenderTier, number> = { high: 0.45, medium: 0.32, low: 0 };
 /** The CSS world used to zoom the city 22% about this point; the camera does it now. */
 const BASE_ZOOM = 1.22;
 const WATER_PERIOD = 1200;
@@ -256,13 +256,13 @@ export default function CyberpunkCity(props: Props) {
         composer.setPixelRatio(renderer.getPixelRatio());
         composer.setSize(width, height);
         const ratio = renderer.getPixelRatio();
-        bloom.setSize(Math.max(1, Math.round(width * ratio / 2)), Math.max(1, Math.round(height * ratio / 2)));
+        bloom.setSize(Math.max(1, Math.round(width * ratio * 0.4)), Math.max(1, Math.round(height * ratio * 0.4)));
         sizeReflection();
       };
       const applyTier = () => {
         renderer.setPixelRatio(tierPixelRatio(tier));
         renderer.setSize(width, height);
-        const samples = tier === "high" ? 4 : 0;
+        const samples = tier === "high" ? 2 : 0;
         for (const target of [composer.renderTarget1, composer.renderTarget2]) {
           if (target.samples !== samples) { target.samples = samples; target.dispose(); }
         }
@@ -302,6 +302,7 @@ export default function CyberpunkCity(props: Props) {
         sun.intensity = lights.sunIntensity;
         sun.position.set(state.sun[0], Math.max(0.05, state.sun[1]), state.sun[2]).multiplyScalar(9000).add(sun.target.position);
         sun.shadow.intensity = tier === "high" ? Math.min(1, day * (1 - l.dim * 0.85) * 1.15) : 0;
+        renderer.shadowMap.autoUpdate = tier === "high" && sun.shadow.intensity > 0.01;
         hemi.color.setRGB(lights.skyColor[0], lights.skyColor[1], lights.skyColor[2]);
         hemi.groundColor.setRGB(lights.groundColor[0], lights.groundColor[1], lights.groundColor[2]);
         // Blue-grey skylight keeps the unlit silhouettes readable.

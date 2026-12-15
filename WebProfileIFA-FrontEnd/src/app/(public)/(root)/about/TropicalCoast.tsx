@@ -155,7 +155,7 @@ export default function TropicalCoast(props: Props) {
       notifyProgress(8);
       let renderer: THREE.WebGLRenderer;
       try {
-        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "low-power" });
       } catch {
         mount.dataset.renderer = "fallback"; setFallback(true);
         notifyReady();
@@ -288,6 +288,7 @@ export default function TropicalCoast(props: Props) {
         coast.coastAmbient.value.setRGB(lights.skyColor[0], lights.skyColor[1], lights.skyColor[2]).multiplyScalar(lights.hemiIntensity * 0.2).addScalar(0.012);
         coast.coastMoon.value.set(moon.x, moon.y, moon.z, state.night * (1 - state.look.cover * 0.8) * 0.5);
         lampMaterial.opacity = Math.min(1, state.night + state.twilight * 0.6);
+        lamps.visible = lampMaterial.opacity > 0.01;
         rainLight.setRGB(lights.skyColor[0], lights.skyColor[1], lights.skyColor[2]).multiplyScalar(0.55 * Math.min(1.3, lights.hemiIntensity / 1.9) + 0.06);
       };
       const draw = ({ report, dt }: FrameInfo) => {
@@ -366,7 +367,9 @@ export default function TropicalCoast(props: Props) {
         precipitation.update(dt, pilot.elapsed, Math.max(look.rain, look.snow * 0.6) * wetAir, look.snow, forward, state.wind, PRECIPITATION_QUALITY[tier], rainLight);
         bolt.update(state.strike, state.flash, state.bolt, state.flashDir);
         let afloat = 0, lamp = 0;
-        VOYAGES.forEach(({ x: laneX, z: startZ, direction, hull }, index) => {
+        const updateLamps = lamps.visible;
+        for (let index = 0; index < VOYAGES.length; index++) {
+          const { x: laneX, z: startZ, direction, hull } = VOYAGES[index];
           const { length, speed, wake, lamp: mast } = HULLS[hull], mesh = ships[index], slot = coast.coastShips.value[index];
           const z = startZ + direction * speed * pilot.elapsed;
           // The nearest copy of the ship on the repeating world.
@@ -380,22 +383,24 @@ export default function TropicalCoast(props: Props) {
           // Small craft ride the waves more than big hulls do.
           const lively = length < 30 ? 2.6 : 1;
           mesh.rotation.set(Math.sin(pilot.elapsed * 0.6 + index) * 0.012 * lively, direction > 0 ? Math.PI : 0, Math.sin(pilot.elapsed * 0.8 + index * 2) * 0.02 * lively);
-          for (const along of lampSlots[index]) {
-            const o = lamp * 3;
-            if (open) {
-              lampPositions[o] = dx;
-              lampPositions[o + 1] = mast - drop;
-              lampPositions[o + 2] = dz + along * direction;
-            } else {
-              lampPositions[o] = 0;
-              lampPositions[o + 1] = -9e5;
-              lampPositions[o + 2] = 0;
+          if (updateLamps) {
+            for (const along of lampSlots[index]) {
+              const o = lamp * 3;
+              if (open) {
+                lampPositions[o] = dx;
+                lampPositions[o + 1] = mast - drop;
+                lampPositions[o + 2] = dz + along * direction;
+              } else {
+                lampPositions[o] = 0;
+                lampPositions[o + 1] = -9e5;
+                lampPositions[o + 2] = 0;
+              }
+              lamp++;
             }
-            lamp++;
           }
           if (open) afloat++;
-        });
-        lampGeometry.attributes.position.needsUpdate = true;
+        }
+        if (updateLamps) lampGeometry.attributes.position.needsUpdate = true;
         renderer.render(scene, camera);
         notifyReady();
         if (report) {

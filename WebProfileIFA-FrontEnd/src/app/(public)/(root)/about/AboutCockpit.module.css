@@ -11,7 +11,7 @@
 .cockpit[data-world="3d"] .moon { display: none; }
 .worldOverlay { position: absolute; inset: 0; pointer-events: none; transform-origin: 54.3% 43%; }
 .readingScrim { display: none; }
-.dither { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; opacity: .028; mix-blend-mode: soft-light; pointer-events: none; }
+.dither { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; opacity: .022; pointer-events: none; background-image: repeating-radial-gradient(circle at 0 0, rgba(255,255,255,.35) 0 1px, transparent 1px 4px); background-size: 4px 4px; }
 .surfaceMotion { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .cyberCity { position: absolute; inset: 0; overflow: hidden; pointer-events: none; background: #0d2031; }
 /* The tropical coast shares the city's mount: one canvas filling the view. Its fallback is three still views, one per altitude band. */

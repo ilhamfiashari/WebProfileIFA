@@ -17,7 +17,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import type { FrameClock } from "./render-clock";
+import { tierPixelRatio, type FrameClock } from "./render-clock";
 import { advanceGlobeRotation } from "./studio-globe-motion";
 import { drawGlobeTexture, type GlobeCountry } from "./studio-globe-texture";
 import styles from "./StudioGlobe.module.css";
@@ -527,12 +527,12 @@ export function StudioGlobe({
 
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+      renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
     } catch (error) {
       console.error("Unable to render the studio globe:", error);
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
+    renderer.setPixelRatio(tierPixelRatio(clock.tier));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
@@ -574,14 +574,14 @@ export function StudioGlobe({
     frame.position.y = CENTRE_Y;
     frame.rotation.z = TILT;
     scene.add(frame);
-    const globe = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), globeMaterial);
+    const globe = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), globeMaterial);
     globe.rotation.y = START_ROTATION;
     frame.add(globe);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(RING_RADIUS, 0.038, 16, 128), brass);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(RING_RADIUS, 0.038, 12, 64), brass);
     ring.rotation.y = 0.5;
     frame.add(ring);
-    const poleGeometry = new THREE.CylinderGeometry(0.075, 0.075, 0.07, 24);
-    const knobGeometry = new THREE.SphereGeometry(0.055, 20, 14);
+    const poleGeometry = new THREE.CylinderGeometry(0.075, 0.075, 0.07, 16);
+    const knobGeometry = new THREE.SphereGeometry(0.055, 14, 10);
     for (const direction of [1, -1]) {
       const cap = new THREE.Mesh(poleGeometry, brass);
       cap.position.y = direction * (RING_RADIUS + 0.01);
@@ -597,14 +597,14 @@ export function StudioGlobe({
       new THREE.Vector3(0, 0.84, 0),
       new THREE.Vector3(0.2, 0.99, 0),
       southPole,
-    ]), 48, 0.04, 14);
+    ]), 28, 0.04, 10);
     const arm = new THREE.Mesh(armGeometry, brass);
     scene.add(arm);
 
     const baseGeometry = new THREE.LatheGeometry([
       [0, 0], [0.6, 0], [0.62, 0.02], [0.62, 0.06], [0.58, 0.09], [0.5, 0.1], [0.42, 0.13],
       [0.3, 0.16], [0.22, 0.22], [0.14, 0.3], [0.1, 0.4], [0.085, 0.55], [0, 0.55],
-    ].map(([radius, height]) => new THREE.Vector2(radius, height)), 96);
+    ].map(([radius, height]) => new THREE.Vector2(radius, height)), 48);
     const base = new THREE.Mesh(baseGeometry, brass);
     scene.add(base);
 
@@ -631,16 +631,18 @@ export function StudioGlobe({
     const resize = () => {
       const { width, height } = canvas.getBoundingClientRect();
       if (!width || !height) return;
+      renderer.setPixelRatio(tierPixelRatio(clock.tier));
       renderer.setSize(width, height, false);
       clock.invalidate();
     };
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
+    const removeTier = clock.onTier(resize);
     resize();
 
     const mapCanvas = document.createElement("canvas");
-    mapCanvas.width = 2048;
-    mapCanvas.height = 1024;
+    mapCanvas.width = 1024;
+    mapCanvas.height = 512;
     const mapContext = mapCanvas.getContext("2d");
     const controller = new AbortController();
     let texture: THREE.CanvasTexture | undefined;
@@ -654,7 +656,7 @@ export function StudioGlobe({
         drawGlobeTexture(mapContext, countries);
         texture = new THREE.CanvasTexture(mapCanvas);
         texture.colorSpace = THREE.SRGBColorSpace;
-        texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
         globeMaterial.map = texture;
         globeMaterial.color.set(0xffffff);
         globeMaterial.needsUpdate = true;
@@ -666,10 +668,15 @@ export function StudioGlobe({
       console.error("Unable to create the studio globe texture.");
     }
 
+    let pendingDt = 0;
     const removeStage = clock.add(35, ({ dt }) => {
       const boost = spinBoostRef.current;
       if (boost > 0) spinBoostRef.current = Math.max(0, boost - dt * 1.4);
-      globe.rotation.y = advanceGlobeRotation(globe.rotation.y, dt * (1 + boost * 4.5));
+      pendingDt += dt;
+      // The slow idle globe spin looks equally smooth at ~30 fps; interactive click spin runs full speed.
+      if (dt > 0 && boost <= 0 && pendingDt < 0.032) return;
+      globe.rotation.y = advanceGlobeRotation(globe.rotation.y, pendingDt * (1 + boost * 4.5));
+      pendingDt = 0;
       renderer.render(scene, camera);
     });
     clock.invalidate();
@@ -677,6 +684,7 @@ export function StudioGlobe({
       disposed = true;
       controller.abort();
       observer.disconnect();
+      removeTier();
       removeStage();
       texture?.dispose();
       shadowTexture.dispose();

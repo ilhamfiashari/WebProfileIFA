@@ -190,16 +190,16 @@ export function bridgeGeometry(style: BridgeStyle) {
   const { paint, light } = finishes[style];
   const { box, beam, finish } = members();
   const pier = PIER;
-  // Follow the outer face of a structural rib with a continuous LED strip.
+  // Follow the outer face of a structural rib with a slim architectural accent trim.
   function rib(a: Point, b: Point, width: number, side: number, depth = width) {
     beam(paint, a, b, width, depth);
-    const offset = side * (depth / 2 + 0.15);
-    beam(light, [a[0], a[1], a[2] + offset], [b[0], b[1], b[2] + offset], 1.65, 0.65);
+    const offset = side * (depth / 2 + 0.12);
+    beam(light, [a[0], a[1], a[2] + offset], [b[0], b[1], b[2] + offset], 0.55, 0.28);
   }
 
   deckSections((a, b) => {
     for (const s of sides) {
-      beam(light, [a, roadHeight(a) - 1.1, s * 12.12], [b, roadHeight(b) - 1.1, s * 12.12], 1.1, 0.38);
+      beam(light, [a, roadHeight(a) - 1.1, s * 12.12], [b, roadHeight(b) - 1.1, s * 12.12], 0.42, 0.22);
     }
   });
 
@@ -244,7 +244,7 @@ export function bridgeGeometry(style: BridgeStyle) {
     }
     function fan(top: Point, start: number, end: number, count: number) {
       for (let i = 0; i < count; i++)
-        beam(light, top, at(start + ((end - start) * i) / (count - 1), 65), 1.03);
+        beam(PEARL, top, at(start + ((end - start) * i) / (count - 1), 65), 0.72);
     }
 
     switch (style) {
@@ -289,8 +289,8 @@ export function bridgeGeometry(style: BridgeStyle) {
         for (let i = 0; i < 12; i++) {
           const t = (i + 3) / 15;
           const p = at(pier - 42 * t, 57 + 181 * t);
-          beam(light, p, at(pier - 155 * t, 65), 1.12);
-          beam(PEARL, p, at(pier + 132 * t, 65), 1.2);
+          beam(PEARL, p, at(pier - 155 * t, 65), 0.8);
+          beam(PEARL, p, at(pier + 132 * t, 65), 0.85);
         }
         tie(164, 147.5);
         break;
@@ -359,7 +359,7 @@ export function bridgeGeometry(style: BridgeStyle) {
           beam(PEARL, p, at((pier * (i - 0.5)) / 16, 65), 0.98);
           last = p;
         }
-        for (let i = 0; i < 6; i++) beam(light, at(pier, 182 + i * 9), at(172 - i * 14, 65), 1.2);
+        for (let i = 0; i < 6; i++) beam(PEARL, at(pier, 182 + i * 9), at(172 - i * 14, 65), 0.85);
         break;
       }
       case "butterfly": {
@@ -370,7 +370,7 @@ export function bridgeGeometry(style: BridgeStyle) {
             const t = i / 12,
               p = at(pier + d * 84 * t * t, 62 + 131 * t);
             rib(prev, p, 7 - 3 * t, s, 4);
-            if (i > 2) beam(light, p, at(pier + d * (d < 0 ? 11.1 : 10.5) * i, 65), 1);
+            if (i > 2) beam(PEARL, p, at(pier + d * (d < 0 ? 11.1 : 10.5) * i, 65), 0.72);
             prev = p;
           }
           crown(pier + d * 84, 193);
@@ -425,7 +425,7 @@ export function bridgeGeometry(style: BridgeStyle) {
             rib(previous, next, 2.2, s);
             if (i < count || (!back && sign === 1)) {
               beam(paint, [u, 65, z], next, 0.68);
-              box(AMBER, u, y + 1, z, 1.6, 1.6, 1.6);
+              box(AMBER, u, y + 0.8, z, 0.9, 0.9, 0.9);
             }
             previous = next;
           }
@@ -437,8 +437,8 @@ export function bridgeGeometry(style: BridgeStyle) {
         for (let i = 0; i < 11; i++) {
           const y = 140 + i * 7;
           const top: Point = [x, y, (s * 26 * (224 - y)) / 123];
-          beam(ICE, top, [x - sign * (28 + i * 12.2), 65, z], 0.95);
-          beam(ICE, top, [x + sign * (19 + i * 10), 65, z], 0.95);
+          beam(PEARL, top, [x - sign * (28 + i * 12.2), 65, z], 0.75);
+          beam(PEARL, top, [x + sign * (19 + i * 10), 65, z], 0.75);
         }
       } else if (style === "arch") {
         // Twin tied arches with inclined network hangers and transverse bracing.
@@ -466,7 +466,7 @@ export function bridgeGeometry(style: BridgeStyle) {
           const t = i / 16;
           const top = mast(t);
           rib(mast(t - 1 / 16), top, 12 - 8 * t, s, 5);
-          beam(light, top, [x - sign * i * 9.5, 65, z], 1.1);
+          beam(PEARL, top, [x - sign * i * 9.5, 65, z], 0.78);
           if (i % 4 === 0) {
             beam(PEARL, top, [sign * 309, 65, z], 1.8);
             if (s === 1) beam(PEARL, top, [top[0], top[1], -z], 2.4);
@@ -485,7 +485,7 @@ export function bridgeGeometry(style: BridgeStyle) {
           for (let i = 0; i < 6; i++) {
             const t = 0.56 + i * 0.085;
             const a = base + lean * 79 * t;
-            beam(light, [a, 64 + 132 * t, z], [a + lean * 75 * t, 65, z], 1.15);
+            beam(PEARL, [a, 64 + 132 * t, z], [a + lean * 75 * t, 65, z], 0.78);
           }
         }
       } else span(sign, s);
@@ -493,7 +493,7 @@ export function bridgeGeometry(style: BridgeStyle) {
     if (style === "suspension") {
       for (const y of [61, 100, 150, 196]) {
         box(paint, x, y, 0, 6, 6, 32);
-        box(AMBER, x, y - 3, 0, 6.2, 0.8, 29);
+        box(AMBER, x, y - 3, 0, 5.8, 0.45, 28);
       }
     } else if (style === "stayed") {
       box(paint, x, 61, 0, 7, 6, 36);

@@ -540,6 +540,7 @@ export default function F35ChaseView({
       const heave = turbulence * 0.07 * (Math.sin(t * 1.6 + 0.3) * 0.7 + Math.sin(t * 3.3 + 1.7) * 0.3);
 
       const blend = rig.blend;
+      const visible = fade(blend);
       const pose = state.maneuverPose;
       plane.position.set(
         (chase.swayX.value + (pose?.side ?? 0)) * blend + shakeX,
@@ -601,69 +602,69 @@ export default function F35ChaseView({
       camera.projectionMatrix.elements[9] = 2 * (rig.horizon + (anchor.y - rig.horizon) * blend) - 1;
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
 
-      const visible = fade(blend);
-
       const plumeLength = (0.7 + exhaust.length * (0.5 + 0.62 * engine) + 1.65 * burner) * (0.98 + Math.sin(t * 4.2) * 0.02);
-      plumeUniforms.time.value = t;
-      plumeUniforms.plumeLength.value = plumeLength;
-      plumeUniforms.heat.value = engine;
-      plumeUniforms.burner.value = burner;
-      plumeUniforms.strength.value = night ? 1 : 0.82;
-      plumeUniforms.slip.value.set(
-        THREE.MathUtils.clamp(yaw * 0.035 + state.bankRate * 0.009, -0.68, 0.68),
-        THREE.MathUtils.clamp(state.pitchRate * 0.018, -0.45, 0.45),
-      );
-      plumeMesh.scale.set(exhaust.width, exhaust.width, 1);
-      haloMaterial.opacity = (0.018 + 0.065 * engine + 0.27 * burner) * (night ? 0.95 : 0.52);
-      halo.scale.setScalar(0.9 + 0.5 * engine + 0.7 * burner);
-      shimmerUniforms.time.value = t;
-      shimmerUniforms.strength.value = (0.015 + 0.035 * engine + 0.03 * burner) * (night ? 0.6 : 1);
-      shimmer.scale.set(1.6 + 0.8 * engine, 1.3 + 1.2 * engine + burner, 1);
-      shimmer.position.z = NOZZLE_Z + 0.9 + 0.5 * engine;
-      glow.intensity = exhaust.glow * (0.5 + 0.7 * engine) + 3 * burner;
-      coreMaterial.opacity = 0.19 + 0.22 * engine + 0.56 * burner;
-      core.scale.setScalar(exhaust.coreScale * (0.85 + 0.3 * engine) * (0.98 + Math.sin(t * 5.3) * 0.02));
-      const load = Math.max(Math.abs(state.bank) / 32, Math.abs(state.pitchRate) / 24, (state.g - 1) * 1.5);
-      const humidity = 0.38 + 0.44 * weather.look.cover + 0.24 * weather.look.rain;
-      vaporUniforms.time.value = t;
-      vaporUniforms.opacity.value = smooth(clamp01(load)) * humidity * (0.66 + power * 0.34);
-      vaporUniforms.trailLength.value = 0.72 + 0.28 * power;
-      const streakLength = 0.35 + power * 0.65;
-      const streakSpeed = 3 + power * 5;
-      for (let i = 0; i < STREAKS; i++) {
-        const seed = streakSeed[i];
-        const head = ((seed.z0 + t * streakSpeed * seed.rate) % 8.5) - 3.5;
-        const at = i * 6;
-        streakPositions[at] = streakPositions[at + 3] = seed.x;
-        streakPositions[at + 1] = streakPositions[at + 4] = seed.y;
-        streakPositions[at + 2] = head - streakLength;
-        streakPositions[at + 5] = head;
+      if (visible > 0) {
+        plumeUniforms.time.value = t;
+        plumeUniforms.plumeLength.value = plumeLength;
+        plumeUniforms.heat.value = engine;
+        plumeUniforms.burner.value = burner;
+        plumeUniforms.strength.value = night ? 1 : 0.82;
+        plumeUniforms.slip.value.set(
+          THREE.MathUtils.clamp(yaw * 0.035 + state.bankRate * 0.009, -0.68, 0.68),
+          THREE.MathUtils.clamp(state.pitchRate * 0.018, -0.45, 0.45),
+        );
+        plumeMesh.scale.set(exhaust.width, exhaust.width, 1);
+        haloMaterial.opacity = (0.018 + 0.065 * engine + 0.27 * burner) * (night ? 0.95 : 0.52);
+        halo.scale.setScalar(0.9 + 0.5 * engine + 0.7 * burner);
+        shimmerUniforms.time.value = t;
+        shimmerUniforms.strength.value = (0.015 + 0.035 * engine + 0.03 * burner) * (night ? 0.6 : 1);
+        shimmer.scale.set(1.6 + 0.8 * engine, 1.3 + 1.2 * engine + burner, 1);
+        shimmer.position.z = NOZZLE_Z + 0.9 + 0.5 * engine;
+        glow.intensity = exhaust.glow * (0.5 + 0.7 * engine) + 3 * burner;
+        coreMaterial.opacity = 0.19 + 0.22 * engine + 0.56 * burner;
+        core.scale.setScalar(exhaust.coreScale * (0.85 + 0.3 * engine) * (0.98 + Math.sin(t * 5.3) * 0.02));
+        const load = Math.max(Math.abs(state.bank) / 32, Math.abs(state.pitchRate) / 24, (state.g - 1) * 1.5);
+        const humidity = 0.38 + 0.44 * weather.look.cover + 0.24 * weather.look.rain;
+        vaporUniforms.time.value = t;
+        vaporUniforms.opacity.value = smooth(clamp01(load)) * humidity * (0.66 + power * 0.34);
+        vaporUniforms.trailLength.value = 0.72 + 0.28 * power;
+        const streakLength = 0.35 + power * 0.65;
+        const streakSpeed = 3 + power * 5;
+        for (let i = 0; i < STREAKS; i++) {
+          const seed = streakSeed[i];
+          const head = ((seed.z0 + t * streakSpeed * seed.rate) % 8.5) - 3.5;
+          const at = i * 6;
+          streakPositions[at] = streakPositions[at + 3] = seed.x;
+          streakPositions[at + 1] = streakPositions[at + 4] = seed.y;
+          streakPositions[at + 2] = head - streakLength;
+          streakPositions[at + 5] = head;
+        }
+        streakGeometry.attributes.position.needsUpdate = true;
+        streakMaterial.opacity = vaporUniforms.opacity.value * (.06 + power * .08);
+        // Air motes: integrated distance, so a throttle change never jumps them.
+        const airSpeed = 30 + 150 * power;
+        chase.air = (chase.air + airSpeed * dt) % 100000;
+        const airLength = 1.2 + 5 * power;
+        const airStrength = blend * power ** 1.5 * weather.look.wet * (night ? .16 : .09);
+        air.visible = airStrength > .005;
+        if (air.visible) {
+          for (let i = 0; i < AIR; i++) {
+            const seed = airSeed[i];
+            const z = -110 + ((seed.z0 + chase.air * seed.rate) % 125);
+            const fadeAmt = airStrength * smooth(clamp01((z + 110) / 30)) * (1 - smooth(clamp01(z / 15)));
+            const at = i * 6;
+            airPositions[at] = airPositions[at + 3] = seed.x;
+            airPositions[at + 1] = airPositions[at + 4] = seed.y;
+            airPositions[at + 2] = z;
+            airPositions[at + 5] = z - airLength;
+            airColors[at] = airTint.r * fadeAmt; airColors[at + 1] = airTint.g * fadeAmt; airColors[at + 2] = airTint.b * fadeAmt;
+            airColors[at + 3] = airColors[at + 4] = airColors[at + 5] = 0;
+          }
+          airGeometry.attributes.position.needsUpdate = true;
+          airGeometry.attributes.color.needsUpdate = true;
+        }
+        if (ready) renderer.render(scene, camera);
       }
-      streakGeometry.attributes.position.needsUpdate = true;
-      streakMaterial.opacity = vaporUniforms.opacity.value * (.06 + power * .08);
-      // Air motes: integrated distance, so a throttle change never jumps them.
-      const airSpeed = 30 + 150 * power;
-      chase.air = (chase.air + airSpeed * dt) % 100000;
-      const airLength = 1.2 + 5 * power;
-      const airStrength = blend * power ** 1.5 * weather.look.wet * (night ? .16 : .09);
-      air.visible = airStrength > .005;
-      for (let i = 0; i < AIR; i++) {
-        const seed = airSeed[i];
-        const z = -110 + ((seed.z0 + chase.air * seed.rate) % 125);
-        const fade = airStrength * smooth(clamp01((z + 110) / 30)) * (1 - smooth(clamp01(z / 15)));
-        const at = i * 6;
-        airPositions[at] = airPositions[at + 3] = seed.x;
-        airPositions[at + 1] = airPositions[at + 4] = seed.y;
-        airPositions[at + 2] = z;
-        airPositions[at + 5] = z - airLength;
-        airColors[at] = airTint.r * fade; airColors[at + 1] = airTint.g * fade; airColors[at + 2] = airTint.b * fade;
-        airColors[at + 3] = airColors[at + 4] = airColors[at + 5] = 0;
-      }
-      airGeometry.attributes.position.needsUpdate = true;
-      airGeometry.attributes.color.needsUpdate = true;
-      // Until the model is in, the photo fallback is shown and the canvas is
-      // hidden; in the cockpit view nothing is drawn at all.
-      if (ready && visible > 0) renderer.render(scene, camera);
       if (!report) return;
       // Diagnostics only, at most four times per second.
       mount.dataset.jetLength = plumeLength.toFixed(4);
