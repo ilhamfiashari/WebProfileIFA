@@ -1,6 +1,6 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
-import { execFileSync } from 'child_process';
+import { migrateTestDatabase } from '../../test/migrate-test-database';
 import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -61,11 +61,7 @@ describe('admin-security', () => {
     process.env.FRONTEND_URL = 'http://localhost:3001';
     process.env.JWT_SECRET = 'jwt-secret-for-tests';
     workDir = mkdtempSync(join(tmpdir(), 'admin-security-spec-'));
-    const url = `file:${join(workDir, 'test.db')}`;
-    execFileSync('npx', ['prisma', 'migrate', 'deploy'], {
-      env: { ...process.env, DATABASE_URL: url },
-      stdio: 'ignore',
-    });
+    const url = migrateTestDatabase(workDir);
     prisma = new PrismaClient({ datasources: { db: { url } } });
   }, 60_000);
 

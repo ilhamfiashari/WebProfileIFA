@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { execFileSync } from 'child_process';
+import { migrateTestDatabase } from '../../test/migrate-test-database';
 import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -38,11 +38,7 @@ describe('adding a student to a session that has already ended', () => {
 
   beforeAll(() => {
     workDir = mkdtempSync(join(tmpdir(), 'extra-past-spec-'));
-    const url = `file:${join(workDir, 'test.db')}`;
-    execFileSync('npx', ['prisma', 'migrate', 'deploy'], {
-      env: { ...process.env, DATABASE_URL: url },
-      stdio: 'ignore',
-    });
+    const url = migrateTestDatabase(workDir);
     prisma = new PrismaClient({ datasources: { db: { url } } });
   }, 60_000);
 

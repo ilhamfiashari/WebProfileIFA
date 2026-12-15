@@ -1,7 +1,7 @@
 import { ExecutionContext, HttpException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PrismaClient } from '@prisma/client';
-import { execFileSync } from 'child_process';
+import { migrateTestDatabase } from '../../test/migrate-test-database';
 import { mkdtempSync, rmSync } from 'fs';
 import { SignJWT } from 'jose';
 import { tmpdir } from 'os';
@@ -75,11 +75,7 @@ describe('user-account', () => {
     // from this.
     process.env.JWT_SECRET = 'jwt-secret-for-tests';
     workDir = mkdtempSync(join(tmpdir(), 'user-account-spec-'));
-    const url = `file:${join(workDir, 'test.db')}`;
-    execFileSync('npx', ['prisma', 'migrate', 'deploy'], {
-      env: { ...process.env, DATABASE_URL: url },
-      stdio: 'ignore',
-    });
+    const url = migrateTestDatabase(workDir);
     prisma = new PrismaClient({ datasources: { db: { url } } });
   }, 60_000);
 
