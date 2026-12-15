@@ -222,7 +222,7 @@ describe('SiteSettingsService page themes', () => {
   const prisma = { siteSetting: { findUnique: jest.fn(), upsert: jest.fn() } };
   const service = new SiteSettingsService(prisma as never);
   const defaults = {
-    home: { enabled: ['classic', 'window'], default: 'window' },
+    home: { enabled: ['classic', 'window'], default: 'classic' },
     about: { enabled: ['city', 'ocean'], default: 'city' },
   };
   const stored = (value: unknown) =>
@@ -233,7 +233,7 @@ describe('SiteSettingsService page themes', () => {
 
   beforeEach(() => jest.resetAllMocks());
 
-  it('offers every theme, home on "window" and About on "city", when nothing is saved', async () => {
+  it('offers every theme, home on "classic" and About on "city", when nothing is saved', async () => {
     prisma.siteSetting.findUnique.mockResolvedValue(null);
     await expect(service.getPageThemes()).resolves.toEqual(defaults);
   });

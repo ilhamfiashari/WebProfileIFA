@@ -17,10 +17,10 @@ export type PageThemeChoice = {
 
 export type PageThemes = Record<ThemedPage, PageThemeChoice>;
 
-// What the site did before the setting existed: every theme on, the home page
-// opening on "window" and the About page on the cyberpunk city.
+// Default themes when nothing is saved: every theme on, the home page
+// opening on "classic" and the About page on the cyberpunk city ("city").
 export const DEFAULT_PAGE_THEMES: PageThemes = {
-  home: { enabled: ['classic', 'window'], default: 'window' },
+  home: { enabled: ['classic', 'window'], default: 'classic' },
   about: { enabled: ['city', 'ocean'], default: 'city' },
 };
 
