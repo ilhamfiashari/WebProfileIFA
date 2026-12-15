@@ -58,7 +58,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
       - name: Upload Semgrep Backend SARIF to Code Scanning
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         if: >-
           ${{ always() && hashFiles('semgrep-backend.sarif') != ''
           && (github.event.repository.visibility == 'public' || vars.CODE_SCANNING_ENABLED == 'true')
@@ -109,7 +109,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
       - name: Upload Semgrep Frontend SARIF to Code Scanning
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         if: >-
           ${{ always() && hashFiles('semgrep-frontend.sarif') != ''
           && (github.event.repository.visibility == 'public' || vars.CODE_SCANNING_ENABLED == 'true')
