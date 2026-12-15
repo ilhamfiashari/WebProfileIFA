@@ -1,3 +1,4 @@
+import { bridgeGeometry, STREET } from "./city-bridges";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ATMOSPHERE_GLSL, type AtmosphereUniforms } from "./atmosphere-shaders";
@@ -34,7 +35,6 @@ export const DETAIL_LAYER = 4;
 /** Canal half width, quay top, street level (m). */
 const CANAL = 255;
 const QUAY = 7;
-const STREET = 6;
 const RAIL_X = 300;
 const RAIL_Y = 34;
 const LANES = 12;
@@ -625,7 +625,7 @@ vec3 gCar(float along, float lane, float speed, float slot) {
   return vec3(present * step(f, 4.6 / slot), gHash(vec2(id + 7.0, lane)), f * slot / 4.6);
 }
 `;
-// kind: 0 street plane, 1 promenade, 2 quay wall, 3 bridge deck, 4 concrete.
+// kind: 0 street plane, 1 promenade, 2 quay wall, 3 bridge deck, 4 concrete, 5–10 bridge finishes.
 const GROUND_FRAGMENT = /* glsl */ `
 float gKind = vGround.z;
 vec2 gp = vGround.xy;
@@ -719,8 +719,11 @@ if (gKind < 0.5) {
   float lane = abs(gp.y);
   float road = 1.0 - smoothstep(9.5, 10.0, lane);
   gAlbedo = mix(vec3(0.42, 0.41, 0.39), vec3(0.08, 0.085, 0.09), road);
-  float dash = (1.0 - smoothstep(0.12, 0.3, lane)) * step(0.5, fract(gp.x / 8.0));
-  gAlbedo = mix(gAlbedo, vec3(0.7), dash);
+  float dash = (1.0 - smoothstep(0.09, 0.26, abs(lane - 4.5))) * step(0.5, fract(gp.x / 8.0));
+  float edge = 1.0 - smoothstep(0.12, 0.28, abs(lane - 9.0));
+  float median = 1.0 - smoothstep(0.08, 0.2, abs(lane - 0.26));
+  gAlbedo = mix(gAlbedo, vec3(0.85), max(dash, edge) * (1.0 - gFade));
+  gAlbedo = mix(gAlbedo, vec3(0.93, 0.57, 0.08), median * (1.0 - gFade));
   float laneSide = sign(gp.y);
   float laneOff = abs(lane - 6.5) < 1.8 ? 6.5 : 2.5;
   vec3 car = gCar(gp.x, laneSide * 2.0 + laneOff + 50.0, laneSide * (laneOff > 4.0 ? 8.0 : 12.0), 24.0);
@@ -730,11 +733,27 @@ if (gKind < 0.5) {
   float head = laneSide > 0.0 ? step(car.z, 0.12) : step(0.88, car.z);
   float tail = laneSide > 0.0 ? step(0.88, car.z) : step(car.z, 0.12);
   gEmit += (vec3(1.0, 0.92, 0.78) * head * 3.0 + vec3(1.0, 0.05, 0.03) * tail * 2.0) * body * cityNight;
-  float lampAlong = abs(fract(gp.x / 30.0) - 0.5) * 30.0;
-  gEmit += vec3(1.0, 0.72, 0.42) * exp(-(lampAlong * lampAlong + pow(lane - 12.0, 2.0)) / 6.0) * cityNight * 2.4;
+  float lampAlong = abs(fract(gp.x / 30.0 + 0.5) - 0.5) * 30.0;
+  gEmit += vec3(1.0, 0.72, 0.42) * exp(-(lampAlong * lampAlong + (lane - 9.0) * (lane - 9.0)) / 14.0) * step(abs(gp.x), 315.0) * cityNight * 2.4;
   gRough = 0.7;
-} else {
+} else if (gKind < 4.5) {
   gAlbedo = vec3(0.46, 0.45, 0.43) * (0.9 + gN);
+} else if (gKind < 7.5) {
+  // Painted steel, with grazing light strongest at the tower bases and crowns.
+  gAlbedo = gKind < 5.5 ? vec3(0.77, 0.075, 0.028)
+          : gKind < 6.5 ? vec3(0.79, 0.86, 0.91) : vec3(0.05, 0.10, 0.16);
+  float wash = exp(-abs(vGroundY - 65.0) / 32.0) + smoothstep(160.0, 220.0, vGroundY);
+  gEmit = gAlbedo * cityNight * (0.25 + 0.85 * wash);
+  gRough = 0.38;
+} else {
+  vec3 bulb = gKind < 8.5 ? vec3(1.0, 0.53, 0.17) : vec3(0.25, 0.74, 1.0);
+  gAlbedo = mix(bulb, vec3(1.0), 0.55);
+  gEmit = bulb * cityNight * (gKind < 8.5 ? 4.2 : 1.65);
+  if (gKind > 9.5) {
+    gAlbedo = vec3(0.9, 0.025, 0.01);
+    gEmit = gAlbedo * (0.6 + 9.0 * smoothstep(0.82, 0.98, cos(cityTime * 3.6)));
+  }
+  gRough = 0.28;
 }
 gAlbedo *= 1.0 - film * 0.46;
 gRough = mix(gRough, 0.12, film * (gKind < 0.5 || gKind > 2.5 ? 1.0 : 0.6));
@@ -760,7 +779,7 @@ function createGroundMaterial(uniforms: DistrictUniforms) {
       .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance = gEmit;");
   };
   const key = material.customProgramCacheKey.bind(material);
-  material.customProgramCacheKey = () => `${key()}|ground2`;
+  material.customProgramCacheKey = () => `${key()}|ground3`;
   return material;
 }
 
@@ -848,61 +867,6 @@ function groundGeometry() {
       .rotateY(side > 0 ? -Math.PI / 2 : Math.PI / 2)
       .translate(side * CANAL, (QUAY - 2) / 2, zc);
     parts.push(withKind(wall, 2));
-  }
-  return mergeGeometries(parts)!;
-}
-
-/**
- * High-level girder bridge on a cross street (local: deck along x, 24 m wide).
- * The deck clears the tallest canal ship; ramps land on the street beyond the quays.
- */
-function bridgeGeometry() {
-  const deckY = 66,
-    half = CANAL + 60,
-    ramp = 420;
-  const parts = [
-    withKind(new THREE.BoxGeometry(half * 2, 0.2, 24).translate(0, deckY + 0.1, 0), 3),
-    withKind(new THREE.BoxGeometry(half * 2, 4.5, 18).translate(0, deckY - 2.25, 0), 4),
-    withKind(new THREE.BoxGeometry(half * 2, 1.3, 0.6).translate(0, deckY + 0.8, 11.8), 4),
-    withKind(new THREE.BoxGeometry(half * 2, 1.3, 0.6).translate(0, deckY + 0.8, -11.8), 4),
-  ];
-  for (const sx of [-1, 1]) {
-    // Twin piers on the promenade and one in the water near each quay.
-    for (const x of [CANAL + 30, CANAL - 70]) {
-      for (const z of [-7, 7])
-        parts.push(
-          withKind(new THREE.BoxGeometry(4, deckY - 4, 4).translate(sx * x, (deckY - 4) / 2, z), 4),
-        );
-      parts.push(withKind(new THREE.BoxGeometry(5, 3, 20).translate(sx * x, deckY - 5.5, 0), 4));
-    }
-    // Ramp down to the street.
-    const drop = deckY - STREET,
-      angle = Math.atan2(drop, ramp),
-      length = Math.hypot(drop, ramp);
-    const cx = sx * (half + ramp / 2),
-      cy = (deckY + STREET) / 2;
-    parts.push(
-      withKind(
-        new THREE.BoxGeometry(length, 0.2, 24).rotateZ(-sx * angle).translate(cx, cy + 0.1, 0),
-        3,
-      ),
-    );
-    parts.push(
-      withKind(
-        new THREE.BoxGeometry(length, 3.5, 18).rotateZ(-sx * angle).translate(cx, cy - 1.8, 0),
-        4,
-      ),
-    );
-    for (let k = 1; k < 4; k++) {
-      const x = sx * (half + (k / 4) * ramp),
-        top = deckY - (k / 4) * drop - 3.5;
-      parts.push(
-        withKind(
-          new THREE.BoxGeometry(4, top - STREET, 10).translate(x, STREET + (top - STREET) / 2, 0),
-          4,
-        ),
-      );
-    }
   }
   return mergeGeometries(parts)!;
 }
@@ -1130,9 +1094,15 @@ export function* createDistrict(uniforms: DistrictUniforms, atmosphere: Atmosphe
   piers.layers.set(DETAIL_LAYER);
   piers.customDepthMaterial = depth;
   group.add(piers);
-  const bridges = instanced(bridgeGeometry(), ground, plan.bridges, "bridges");
-  bridges.receiveShadow = true;
-  group.add(bridges);
+  for (const style of ["suspension", "stayed"] as const) {
+    const crossings = plan.bridges.filter((_, i) => (i % 2 === 0) === (style === "suspension"));
+    const bridges = instanced(bridgeGeometry(style), ground, crossings, `bridges-${style}`);
+    bridges.castShadow = bridges.receiveShadow = true;
+    bridges.customDepthMaterial = depth;
+    shadowCasters.push(bridges);
+    group.add(bridges);
+    yield;
+  }
   const groundMesh = new THREE.Mesh(groundGeometry(), ground);
   groundMesh.receiveShadow = true;
   groundMesh.frustumCulled = false;

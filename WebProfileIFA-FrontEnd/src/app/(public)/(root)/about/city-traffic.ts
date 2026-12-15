@@ -1,3 +1,4 @@
+import { DECK, DECK_HALF, RAMP, STREET } from "./city-bridges";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { patchAtmosphereFog, type AtmosphereUniforms } from "./atmosphere-shaders";
@@ -17,7 +18,6 @@ import { DETAIL_LAYER, TRAFFIC_LAYER } from "./city-district";
  * side of the flight line or stays below the lowest flight altitude, so
  * nothing ever passes through the camera or the jet.
  */
-const STREET = 6, DECK = 66.2, DECK_HALF = 315, RAMP = 420;
 const seed = (n: number) => { const value = Math.sin(n * 127.1 + 311.7) * 43758.5453; return value - Math.floor(value); };
 const wrap = (value: number, size: number) => ((value % size) + size) % size;
 /** Where a block's cross street sits in view, exactly as the district's vertex shader wraps it. */
