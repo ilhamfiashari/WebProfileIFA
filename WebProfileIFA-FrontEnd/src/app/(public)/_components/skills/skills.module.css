@@ -37,6 +37,7 @@
 }
 .wave canvas, .art canvas { width: 100%; height: 100%; display: block; }
 .wave canvas { object-fit: contain; }
+.detail canvas, .wave canvas { touch-action: pan-y pinch-zoom; }
 .tools, .filters, .filters button, .search, .trigger { display: flex; align-items: center; }
 .tools {
   justify-content: space-between;

@@ -1,9 +1,12 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { gsap } from "gsap";
+import { maneuvers, type Move } from "./robot-maneuvers";
+import { useRobotManeuvers } from "./use-robot-maneuvers";
+import RobotEnergy from "./RobotEnergy";
 import RobotWake from "./RobotWake";
 import RobotHalo from "./RobotHalo";
 import { useRobotJoints } from "./use-robot-joints";
@@ -27,9 +30,12 @@ export default function StudioRobot({ mode, running, locale, level }: { level: P
   if (level !== 3 && landed) setLanded(false);
   const pilot = level === 3 && mode !== "off";
   const flying = pilot && !landed;
-  const pose = useRobotFlight(robotRef, pilot, flying, mode === "auto");
-  useRobotJoints(robotRef, pose, flying, mode !== "off");
   const speaking = speech !== null;
+  const shadowRef = useRef<HTMLDivElement>(null);
+  const { move, frame, play, cancel } = useRobotManeuvers(level, mode, speaking || landed);
+  const pose = useRobotFlight(robotRef, pilot, flying, mode === "auto", frame, cancel);
+  useRobotJoints(robotRef, pose, flying, mode !== "off", frame, shadowRef, level);
+  const robotSound = useSyncExternalStore(studioAudio.subscribe, studioAudio.getRobotEnabled, () => false);
   const mascotVoice = useSyncExternalStore(
     studioAudio.subscribe,
     studioAudio.getMascotEnabled,
@@ -74,7 +80,7 @@ export default function StudioRobot({ mode, running, locale, level }: { level: P
 
   useEffect(() => {
     const robot = robotRef.current, scene = robot?.closest<HTMLElement>("[data-studio-theme]");
-    if (!robot || !scene || !running || mode === "off") return;
+    if (!robot || !scene || !running || mode === "off" || move) return;
     const head = robot.querySelector<HTMLElement>("[data-robot-head]")!, arm = robot.querySelector<HTMLElement>("[data-robot-arm]")!;
     const lids = robot.querySelectorAll<HTMLElement>("[data-robot-eye]"), pupils = robot.querySelectorAll<HTMLElement>("[data-robot-pupil]");
     let following = false, greeting = false, release = 0;
@@ -93,8 +99,6 @@ export default function StudioRobot({ mode, running, locale, level }: { level: P
             .to(head, { rotationY: side * 12, rotation: side * 2.5, duration: random(.55, .9), ease: "power2.inOut" }, .08)
             .to(pupils, { xPercent: 0, duration: .3, ease: "power2.inOut" }, `+=${hold}`)
             .to(head, { rotationY: 0, rotation: 0, duration: .8, ease: "power2.inOut" }, "<.05");
-          // Now and then it settles its weight, pivoting on its feet.
-          if (level !== 3 && Math.random() < .35) gsap.to(robot, { rotation: side * .9, duration: 1.2, ease: "sine.inOut", yoyo: true, repeat: 1 });
         }
         nextGlance();
       });
@@ -133,11 +137,11 @@ export default function StudioRobot({ mode, running, locale, level }: { level: P
     if (mode === "auto" && level !== 3) { window.addEventListener("pointermove", follow, { passive: true }); window.addEventListener("blur", rest); }
     return () => {
       window.clearTimeout(release); window.removeEventListener("pointermove", follow); window.removeEventListener("blur", rest);
-      greet.current = null; gsap.killTweensOf([head, arm, robot, ...lids, ...pupils]); rig.revert();
-      gsap.set([head, arm, robot, ...lids, ...pupils], { clearProps: "transform" });
+      greet.current = null; gsap.killTweensOf([head, arm, ...lids, ...pupils]); rig.revert();
+      gsap.set([head, arm, ...lids, ...pupils], { clearProps: "transform" });
       delete robot.dataset.tracking;
     };
-  }, [running, mode, level]);
+  }, [running, mode, level, move]);
   const hello = () => {
     let line;
     if (!queue.current) {
@@ -190,7 +194,14 @@ export default function StudioRobot({ mode, running, locale, level }: { level: P
     closeSpeech();
     robotRef.current?.focus({ preventScroll: true });
   };
+  const perform = (choice: Move, keyboard: boolean) => {
+    closeSpeech();
+    setLanded(false);
+    play(choice);
+    if (keyboard) robotRef.current?.focus({ preventScroll: true });
+  };
   const interact = () => {
+    if (move) cancel();
     if (pilot && running) {
       setLanded(flying);
       if (!flying) {
@@ -205,6 +216,20 @@ export default function StudioRobot({ mode, running, locale, level }: { level: P
     : en ? "Say hello" : "Sapa robot";
   const levelSwitch = (
     <>
+      {running && mode !== "off" && (
+        <div className={styles.robotMoves} role="group" aria-label={en ? "Robot maneuvers" : "Manuver robot"}>
+          <button type="button" className={styles.robotSound} aria-pressed={robotSound}
+            data-robot-sound onClick={() => studioAudio.toggleRobot()}>
+            {robotSound ? <Volume2 size={16} aria-hidden /> : <VolumeX size={16} aria-hidden />}
+            {en ? "Movement sound" : "Suara gerakan"}
+          </button>
+          {maneuvers[level].map(choice => (
+            <button key={choice.id} type="button" data-robot-move={choice.id} onClick={event => perform(choice, event.detail === 0)}>
+              {en ? choice.enName : choice.idName}
+            </button>
+          ))}
+        </div>
+      )}
       {level === 2 && (
         <button type="button" className={styles.robotLevelSwitch} data-robot-switch="3" onClick={() => selectLevel(3)}>
           {en ? "Level 3 · Take flight" : "Level 3 · Terbang"}
@@ -221,37 +246,52 @@ export default function StudioRobot({ mode, running, locale, level }: { level: P
   return (
     <>
       {pilot && <RobotWake pose={pose} flying={flying} />}
-      <div className={styles.robotShadow} data-flying={flying} aria-hidden="true" />
+      <div ref={shadowRef} className={styles.robotShadow} data-flying={flying} aria-hidden="true" />
       <button ref={robotRef} type="button" className={styles.robot} onClick={interact}
-        data-studio-robot data-level={level} data-flying={flying} data-speaking={speaking}
+        data-studio-robot data-maneuver={move?.id} data-level={level} data-flying={flying} data-speaking={speaking}
         aria-label={`Robot level ${level} · ${label}`} title={label}>
         {level === 3 && <RobotHalo pose={pose} flying={flying} />}
-        {level === 2 && <i className={styles.robotCape} aria-hidden="true" />}
-        <i className={styles.robotFarArm} data-joint="reach">
-          <span className={styles.robotUpperArm} />
-          <span className={styles.robotLowerArm} data-joint="elbow" />
-        </i>
+        {level === 2 && <i data-robot-cape className={styles.robotCape} aria-hidden="true" />}
         <i className={styles.robotFarLeg} data-joint="hip">
           <span className={styles.robotThigh} />
-          <span className={styles.robotShin} data-joint="knee" />
+          <i className={styles.robotKnee} data-joint="knee">
+            <span className={styles.robotShin} />
+            <span className={styles.robotFoot} data-joint="farAnkle" />
+          </i>
         </i>
         <i className={styles.robotNearLeg} data-joint="stride">
           <span className={styles.robotNearThigh} />
-          <span className={styles.robotNearShin} data-joint="bend" />
-        </i>
-        <span className={styles.robotBody} />
-        {level >= 2 && <i className={styles.robotMantle} aria-hidden="true" />}
-        <span className={styles.robotHead} data-robot-head>
-          <i className={styles.robotSocket} data-eye="left"><i className={styles.robotEye} data-robot-eye><i className={styles.robotPupil} data-robot-pupil /></i></i>
-          <i className={styles.robotSocket} data-eye="right"><i className={styles.robotEye} data-robot-eye><i className={styles.robotPupil} data-robot-pupil /></i></i>
-        </span>
-        <i className={styles.robotShoulder} data-joint="shoulder">
-          <span className={styles.robotArm} />
-          <i className={styles.robotForearm} data-joint="palm" data-robot-arm>
-            <span className={styles.robotHand} />
-            {flying && <i className={styles.palmRing} aria-hidden="true" />}
+          <i className={styles.robotNearKnee} data-joint="bend">
+            <span className={styles.robotNearShin} />
+            <span className={styles.robotNearFoot} data-joint="nearAnkle" />
           </i>
         </i>
+        <i className={styles.robotTorso} data-robot-torso>
+          <i className={styles.robotFarArm} data-joint="reach">
+            <span className={styles.robotUpperArm} />
+            <i className={styles.robotFarElbow} data-joint="elbow">
+              <span className={styles.robotLowerArm} />
+              <span className={styles.robotFarHand} data-joint="farWrist" />
+            </i>
+          </i>
+          <span className={styles.robotBody} />
+          {level >= 2 && <i className={styles.robotMantle} aria-hidden="true" />}
+          <span className={styles.robotHead} data-robot-head>
+            <i className={styles.robotSocket} data-eye="left"><i className={styles.robotEye} data-robot-eye><i className={styles.robotPupil} data-robot-pupil /></i></i>
+            <i className={styles.robotSocket} data-eye="right"><i className={styles.robotEye} data-robot-eye><i className={styles.robotPupil} data-robot-pupil /></i></i>
+          </span>
+          <i className={styles.robotShoulder} data-joint="shoulder">
+            <span className={styles.robotArm} />
+            <i className={styles.robotForearm} data-joint="palm" data-robot-arm>
+              <span className={styles.robotNearLowerArm} />
+              <i className={styles.robotWrist} data-joint="wrist">
+                <span className={styles.robotHand} />
+                {flying && <i className={styles.palmRing} aria-hidden="true" />}
+              </i>
+            </i>
+          </i>
+        </i>
+        {move && level > 1 && <RobotEnergy frame={frame} flying={flying} />}
       </button>
       {speech && !isMobile && (
         <div className={styles.robotSpeech} data-ui>

@@ -398,14 +398,14 @@ export default function WindowStudio({ locale, weather, contents, onSwitchTheme 
         <StudioToolbar locale={locale} phase={phase} scene={scene} preview={preview} paused={paused} onPause={() => setPaused(!paused)} onTheme={onSwitchTheme} onSettings={() => setSettingsOpen(true)} location={location} />
         <p className={styles.hint}>
           <Info size={16} aria-hidden="true" />
-          <span><span className={styles.deskHint}>{en ? "Drag the desk mouse. " : "Geser mouse meja. "}</span>{en ? "Open the notebook for site contents, the headphones for music, or the IoT board for sensor readings." : "Klik buku untuk melihat daftar isi situs, headset untuk musik, atau modul IoT untuk data sensor."}</span>
+          <span>{en ? "Click the robot to choose a maneuver. " : "Klik robot untuk memilih manuver. "}<span className={styles.deskHint}>{en ? "Drag the desk mouse. " : "Geser mouse meja. "}</span>{en ? "Open the notebook for site contents, the headphones for music, or the IoT board for sensor readings." : "Klik buku untuk melihat daftar isi situs, headset untuk musik, atau modul IoT untuk data sensor."}</span>
         </p>
       </div>
       <dialog ref={dialogRef} id={selectId} className={styles.settings} onClose={() => setSettingsOpen(false)} onClick={event => { if (event.target === event.currentTarget) setSettingsOpen(false); }} aria-labelledby="panorama-settings-title">
         <div className={styles.settingsHeader}><div><h2 id="panorama-settings-title">{en ? "Your workspace" : "Ruang kerja Anda"}</h2><p>{en ? "Set the atmosphere and bring the desk to life." : "Atur suasana dan hidupkan objek di meja."}</p></div><button type="button" onClick={() => setSettingsOpen(false)} aria-label={en ? "Close settings" : "Tutup pengaturan"}><X size={20} /></button></div>
         <div className={styles.fields}>
           <StudioAtmosphereFields locale={locale} mode={mode} weatherMode={weatherMode} onMode={setMode} onWeather={setWeatherMode} />
-          <StudioSoundFields locale={locale} includeRobot={false} />
+          <StudioSoundFields locale={locale} panorama />
           <label>{en ? "Robot motion" : "Gerakan robot"}
             <select data-studio-robot-mode value={robotMode} onChange={event => setPanorama({ robot: event.target.value })}>
               <option value="auto">{robotLevel === 3

@@ -50,39 +50,79 @@ function noise(i: number) {
   return n - Math.floor(n);
 }
 
+// A pulse travels through the same space as the sample grid. Split each
+// instrument ring at the image plane so the wave passes through its centre.
 function wave(ctx: Brush, t: number, dark: boolean, mx: number, my: number) {
+  const project = camera(.13 * sin(t * .4) + mx * .24, .22 + .16 * my, 850);
+  const ink = dark ? "#69eaff" : "#006f9e";
   const ramp = ctx.createLinearGradient(-300, 0, 300, 0);
   ramp.addColorStop(0, dark ? "#5289ff" : "#1646bf");
-  ramp.addColorStop(0.38, dark ? "#62f5ef" : "#009596");
-  ramp.addColorStop(0.68, dark ? "#568fff" : "#265feb");
+  ramp.addColorStop(.38, dark ? "#62f5ef" : "#009596");
+  ramp.addColorStop(.68, dark ? "#568fff" : "#265feb");
   ramp.addColorStop(1, dark ? "#b098ff" : "#6a38dc");
-  ctx.fillStyle = ctx.strokeStyle = ramp;
+  const rings = (front: boolean) => {
+    for (let k = -1; k <= 1; k++) {
+      const orbit = camera(.39 + k * .14 + .22 * sin(t * .6) + mx * .29, my * .24 + k * .12);
+      const at = (a: number, r: number) => orbit(k * 22, r * sin(a), r * cos(a));
+      const radius = 118 - 11 * Math.abs(k);
+      const points: Point[] = [];
+      for (let j = 0; j <= 120; j++) {
+        const a = j * tau / 120 + t * .22;
+        const v = at(a, radius);
+        if ((v.depth > 0) !== front) {
+          if (points.length > 1) path(ctx, points, ink, front ? .65 : .22, 1.2);
+          points.length = 0;
+          continue;
+        }
+        points.push(v.p);
+        if (k === 0 && !(j % 2)) path(ctx, [v.p, at(a, radius - (j % 10 ? 4 : 10)).p], ink, front ? .78 : .27, 1.5);
+      }
+      if (points.length > 1) path(ctx, points, ink, front ? .65 : .22, 1.2);
+      const head = at(t * (k ? -.65 : .84) + k * 2, radius);
+      if ((head.depth > 0) === front) node(ctx, head.p, ink, 3.3 * head.scale);
+    }
+  };
+  const pulse = (t * 105 + 330) % 720 - 360;
+  const sample = (x: number, f: number) => {
+    const twist = x * .014 - t * .72;
+    const y = 49 * sin(x * .016 + t * .55) + 17 * cos(x * .036 - t * .38)
+      + 25 * my * exp(-(((x - mx * 250) / 105) ** 2));
+    const a = twist + f * 1.55;
+    const r = 34 + 12 * cos(twist * 1.5) + 13 * exp(-(((x - pulse) / 42) ** 2));
+    return project(x, y + r * sin(a), 64 * cos(a) + f * 36);
+  };
   ctx.globalCompositeOperation = dark ? "lighter" : "source-over";
-  for (let row = 0; row < 62; row++) {
-    const f = row / 61;
+  rings(false);
+  ctx.fillStyle = ctx.strokeStyle = ramp;
+  for (let row = 0; row <= 48; row++) {
+    const f = row / 24 - 1;
     ctx.beginPath();
-    ctx.globalAlpha = 0.18 + 0.52 * Math.pow(sin(f * PI), 2);
+    ctx.globalAlpha = .23 + .39 * cos(f * PI / 2) ** 2;
     for (let i = 0; i <= 164; i++) {
-      const x = i * 3.8 - 310;
-      const a = x * 0.016 + t * 0.38 + f * 2.6;
-      const y = 29 * my * exp(-(((x - mx * 250) / 105) ** 2)) + 52 * sin(a) + 28 * cos(1.7 * a - f * 6 + t * 0.27)
-        + 56 * (f - 0.5) + 16 * sin(x * 0.029 + f * 3.3 - t * 0.65);
-      const size = 0.95 + 0.9 * sin(f * PI) + 0.45 * cos(x * 0.05 + f * 8 - t * 2);
-      if (row % 9 === 0) ctx.lineTo(x, y);
-      else ctx.rect(x, y, size, size);
+      const x = i * 4 - 328;
+      const { p, scale } = sample(x, f);
+      const size = (1.35 + .42 * sin(x * .05 + f * 8 - t * 2)) * scale;
+      if (row % 8 === 0) ctx.lineTo(...p);
+      else ctx.rect(...p, size, size);
     }
-    if (row % 9 === 0) {
-      ctx.globalAlpha = 0.46;
-      ctx.lineWidth = 0.65;
+    if (row % 8 === 0) {
+      ctx.globalAlpha = .55;
+      ctx.lineWidth = .85;
       ctx.stroke();
-    } else {
-      ctx.fill();
-    }
+    } else ctx.fill();
   }
-  ctx.globalAlpha = 0.5;
-  for (let i = 0; i < 270; i++) {
-    const size = 0.5 + noise(i + 2) * 1.6;
-    ctx.fillRect(noise(i) * 600 - 300, noise(i + 1) * 250 - 125 + 6 * sin(t + i), size, size);
+  for (let j = 0; j <= 20; j++) {
+    const f = j / 10 - 1;
+    const trail = Array.from({ length: 13 }, (_, i) => sample(pulse - 48 + 4 * i, f).p);
+    path(ctx, trail, ink, .55, 1.1);
+    if (j % 4 === 0) node(ctx, trail[12], ink, 2.7);
+  }
+  rings(true);
+  ctx.fillStyle = ramp;
+  for (let i = 0; i < 260; i++) {
+    const { p, scale } = project((noise(i) * 760 + t * 9) % 760 - 380, noise(i + 1) * 275 - 138, noise(i + 2) * 370 - 185);
+    ctx.globalAlpha = .42 * scale;
+    ctx.fillRect(...p, scale * 1.8, scale * 1.8);
   }
 }
 
@@ -138,32 +178,33 @@ function revealImage(ctx: Brush, t: number, ink: string) {
 
 // A block carries a pulse to its successor along an inclined orbit.
 // Paint the far half first so the central braid passes in front of it.
-function blockOrbit(ctx: Brush, t: number, ink: string, front: boolean) {
-  const orbit = (angle: number): Point => [
-    222 * cos(angle), 68 * sin(angle) - 41 * cos(angle),
-  ];
+function blockOrbit(ctx: Brush, t: number, ink: string, front: boolean, project: Camera) {
+  const location = (angle: number): Vec => [212 * cos(angle), -36 * cos(angle), 145 * sin(angle)];
+  const orbit = (angle: number) => project(...location(angle)).p;
   const offset = front ? 0 : PI;
   path(ctx, Array.from({ length: 91 }, (_, i) => orbit(offset + i * PI / 90)), ink, front ? 0.66 : 0.32);
   for (let i = 0; i < 7; i++) {
     const a = t * 0.28 + i * tau / 7 + 0.4;
     if ((sin(a) > 0) !== front) continue;
-    const [x, y] = orbit(a);
-    const size = 15 + 4 * sin(a);
+    const [u, v, w] = location(a);
+    const { p: [x, y], scale } = project(u, v, w);
+    const size = 17;
     const phase = (t * 1.45 + 7 - i) % 7;
     const flash = exp(-((phase - 0.16) ** 2) * 9);
     const vertex = (j: number, top: boolean): Point => {
       const angle = t * 0.48 + j * PI / 2 + 0.55;
-      return [x + size * cos(angle), y + size * (0.46 * sin(angle) + (top ? -0.64 : 0.64))];
+      return project(u + size * cos(angle), v + (top ? -11 : 11), w + size * sin(angle)).p;
     };
     for (let j = 0; j < 4; j++) {
       const side = [vertex(j, true), vertex(j + 1, true), vertex(j + 1, false), vertex(j, false), vertex(j, true)];
-      path(ctx, side, "#2c1e17", 0.74, 1, true);
+      if (side[0][0] < side[1][0]) continue;
+      path(ctx, side, j % 2 ? "#673617" : "#311e14", .94, 1, true);
       path(ctx, side, ink, 0.88, 1.3);
     }
     const lid = Array.from({ length: 5 }, (_, j) => vertex(j, true));
     path(ctx, lid, ink, 0.46 + flash * 0.45, 1, true);
     path(ctx, lid, "#ffecd1", 0.95, 1.45);
-    light(ctx, x, y, ink, size * 2.1, 0.22 + flash * 0.58);
+    light(ctx, x, y, ink, size * scale * 2.1, 0.22 + flash * 0.58);
     if (phase < 1) {
       const head = a + phase * tau / 7;
       path(ctx, [orbit(head - 0.095), orbit(head)], "#ffe8ae", 0.95, 2);
@@ -241,6 +282,16 @@ function terrain(ctx: Brush, t: number, ink: string, mx: number, my: number) {
   const project = camera(.115 * sin(t * .47) + mx * .17, .4 + .06 * my, 970);
   const scan = 124 * sin(t * .85);
   const columns: Point[][] = [];
+  const scanLine: Point[] = [];
+  // A sampling plane intersects the height field. Its trace remains on
+  // the relief while the extracted pixels rise through the plane.
+  const top = (x: number) => project(x, -106, scan).p;
+  const plane = [top(-212), top(212), project(212, 55, scan).p, project(-212, 55, scan).p];
+  path(ctx, plane, ink, .085, 1, true);
+  path(ctx, plane.slice(0, 2), ink, .58, 1.4);
+  for (let x = -210; x <= 210; x += 14) {
+    path(ctx, [top(x), project(x, -99, scan).p], ink, .66);
+  }
   // The scan lifts image samples out of the relief before they form the glyph.
   for (let z = -204; z <= 212; z += 6) {
     const row: Point[] = [];
@@ -253,6 +304,7 @@ function terrain(ctx: Brush, t: number, ink: string, mx: number, my: number) {
       const h = 56 - peak * (1 + .06 * sin(x * .08 + t + z * .05)) + ripple;
       const { p } = project(x, h, z);
       row.push(p);
+      if (Math.abs(z - scan) < 3 && Math.abs(x) <= 212) scanLine.push(p);
       if (i % 3 === 0) (columns[i] ??= []).push(p);
       if (strength > .25 && i % 4 === 0) {
         const lift = 28 + 64 * noise(i);
@@ -267,6 +319,10 @@ function terrain(ctx: Brush, t: number, ink: string, mx: number, my: number) {
     path(ctx, row, strength > .68 ? "#c3fff9" : ink, .4 + .45 * strength, 1.1 + strength);
   }
   columns.forEach(line => path(ctx, line, ink, .18, .85));
+  path(ctx, scanLine, "#dbffff", .75, 1.8);
+  scanLine.forEach((p, i) => {
+    if (i % 8 === 0) node(ctx, p, ink, 2.3);
+  });
   revealImage(ctx, t, ink);
 }
 
@@ -286,6 +342,15 @@ function network(ctx: Brush, t: number, ink: string, mx: number, my: number) {
       ctx.globalAlpha = depth < 0 ? .09 : .28 + .39 * noise(i + j * 85);
       ctx.fillRect(...p, 1.55 * scale, 1.55 * scale);
     }
+  }
+  // A second shell marks the boundary. Moving meridians brighten on
+  // approach and disappear behind the globe.
+  for (let j = 0; j < 9; j++) {
+    const a = j * tau / 9 - t * .54;
+    const rail = Array.from({ length: 49 }, (_, i) => sphere(i * PI / 48 - PI / 2, a, 121));
+    path(ctx, rail.filter(v => v.depth > 0).map(v => v.p), "#92ceff", .43, .95);
+    const cap = rail[Math.floor((t * .27 + noise(j)) % 1 * 48)];
+    if (cap.depth > 0) node(ctx, cap.p, ink, 2.15);
   }
   for (let i = 0; i < 22; i++) {
     const start = noise(i + 42) * tau;
@@ -314,13 +379,17 @@ function network(ctx: Brush, t: number, ink: string, mx: number, my: number) {
     node(ctx, ring[0], ink, 3);
     ctx.restore();
   }
+  ctx.save();
+  ctx.translate(11 * mx, 8 * my);
   perimeter(ctx, t, ink);
+  ctx.restore();
 }
 
 // Project a tubular trefoil as depth-sorted cross sections. The near arcs
 // eclipse the far arcs, and bright bands travel through the braid.
 function knot(ctx: Brush, t: number, ink: string, mx: number, my: number) {
-  blockOrbit(ctx, t, ink, false);
+  const orbitView = camera(.08 * sin(t * .4) + mx * .12, .42 + my * .14, 960);
+  blockOrbit(ctx, t, ink, false, orbitView);
   const project = camera(.38 * sin(t * .37) + mx * .48, -.26 + .27 * cos(t * .48) + my * .42);
   const sections = Array.from({ length: 360 }, (_, i) => {
     const a = i * tau / 360, b = a * 3, r = 83 + 34 * cos(b);
@@ -356,7 +425,7 @@ function knot(ctx: Brush, t: number, ink: string, mx: number, my: number) {
     if ((a * 5 - t * 3) % tau < .095 && sin(a * 5 - t * 3) >= 0) ctx.fillRect(-w / 2, -16, w, 32);
     ctx.restore();
   }
-  blockOrbit(ctx, t, ink, true);
+  blockOrbit(ctx, t, ink, true, orbitView);
 }
 
 function moduleBase(ctx: Brush, project: Camera, center: Vec, radius: number, ink: string) {
@@ -383,7 +452,9 @@ function signals(ctx: Brush, t: number, ink: string, mx: number, my: number) {
   }
   const stations = [[-180, -58], [164, -120], [162, 112], [-124, 134], [0, 0]];
   const hub = project(0, -77, 0).p;
-  stations.forEach(([x, z], i) => {
+  // Draw the rear sensors first, then the hub, then the foreground pair.
+  for (const i of [1, 0, 4, 2, 3]) {
+    const [x, z] = stations[i];
     const central = i === 4;
     const height = central ? -77 : -16;
     const top = project(x, height, z).p;
@@ -399,17 +470,25 @@ function signals(ctx: Brush, t: number, ink: string, mx: number, my: number) {
     }
     path(ctx, [project(x, central ? -32 : 29, z).p, top], ink, .83, 2);
     if (!central) {
+      // Each sensor emits a different reading, sampled by a moving packet.
+      const phase = t * .6 + i / 4;
+      for (let j = -3; j <= 3; j++) {
+        const value = 6 + 18 * (.5 + .5 * sin(phase * tau + j * .8 + i));
+        const left = x + j * 6;
+        path(ctx, [project(left, height - 14, z).p, project(left, height - 14 - value, z).p],
+          j ? ink : "#ddfff8", .84, 3.2);
+      }
       const route = Array.from({ length: 61 }, (_, j) => {
         const u = j / 60;
         return project(x * (1 - u), height * (1 - u) - 77 * u - 37 * sin(PI * u), z * (1 - u)).p;
       });
       path(ctx, route, ink, .58, 1.4);
-      const pulse = Math.floor((t * .6 + i / 4) % 1 * 60);
+      const pulse = Math.floor(phase % 1 * 60);
       path(ctx, route.slice(Math.max(0, pulse - 6), pulse + 1), "#bcffed", .86, 2.8);
       node(ctx, route[pulse], ink, 3.2);
     }
     node(ctx, top, ink, central ? 6.8 : 4);
-  });
+  }
   ctx.save();
   ctx.translate(hub[0], hub[1] + 70);
   telemetry(ctx, t, ink);
@@ -419,6 +498,18 @@ function signals(ctx: Brush, t: number, ink: string, mx: number, my: number) {
 function neurons(ctx: Brush, t: number, ink: string, mx: number, my: number) {
   const project = camera(-.37 + .23 * sin(t * .48) + mx * .24, .16 + .1 * cos(t * .33) + my * .15, 1080);
   const progress = (t * 1.55 + 1.3) % 6.5;
+  // Input samples and the resulting activation map sit on opposite sides
+  // of the network, in parallel planes facing slightly toward the viewer.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 49; i++) {
+      const row = Math.floor(i / 7) - 3, col = i % 7 - 3;
+      const pixel = (u: number, v: number) => project(side * 251 + u * 6, v * 9, u * 6).p;
+      const tile = [pixel(col, row), pixel(col + .76, row), pixel(col + .76, row + .76), pixel(col, row + .76)];
+      const signal = side < 0 ? .5 + .5 * sin(t * 2 + i * .77) : Math.exp(-.29 * (row ** 2 + col ** 2));
+      const pulse = side < 0 ? progress < 1 : progress > 4.8;
+      path(ctx, tile, side < 0 ? "#72cfff" : ink, .13 + signal * (pulse ? .85 : .41), 1, true);
+    }
+  }
   let previous: Point[] = [];
   [3, 5, 7, 6, 4, 2].forEach((count, layer) => {
     const x = (layer - 2.5) * 79;

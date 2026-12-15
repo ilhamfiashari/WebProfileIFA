@@ -9,6 +9,7 @@ export default function ResearchVisual({ scene, animate = false, paused }: {
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const elapsed = useRef(0);
+  const view = useRef({ x: 0, y: 0 });
   const { resolvedTheme } = useTheme();
   const dark = scene !== "wave" || ["dark", "cyberpunk", "aurora", "synthwave"].includes(resolvedTheme);
 
@@ -17,15 +18,15 @@ export default function ResearchVisual({ scene, animate = false, paused }: {
     const ctx = element?.getContext("2d");
     if (!element || !ctx) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const card = element.closest("article");
-    const target = card ?? element;
+    const target = element.closest<HTMLElement>("article, header") ?? element;
     let visible = false;
     let frame = 0;
     let last = 0;
-    let x = 0, y = 0, aimX = 0, aimY = 0;
+    const orbit = view.current;
+    let aimX = 0, aimY = 0;
     let active = animate;
 
-    const render = () => drawResearchArt(ctx, scene, elapsed.current, dark, x, y);
+    const render = () => drawResearchArt(ctx, scene, elapsed.current, dark, orbit.x, orbit.y);
     const tick = (now: number) => {
       // Keep an ambient cadence in the grid. Only the inspected scene needs
       // full motion, and no scene advances while hidden or paused.
@@ -33,8 +34,8 @@ export default function ResearchVisual({ scene, animate = false, paused }: {
         const dt = Math.min(now - last, 120) / 1000;
         elapsed.current += dt * (active ? 1 : 0.68);
         const follow = 1 - Math.exp(-dt * 7);
-        x += (aimX - x) * follow;
-        y += (aimY - y) * follow;
+        orbit.x += (aimX - orbit.x) * follow;
+        orbit.y += (aimY - orbit.y) * follow;
         last = now;
         render();
       }
@@ -56,10 +57,11 @@ export default function ResearchVisual({ scene, animate = false, paused }: {
       }
     };
     const move = (event: PointerEvent) => {
-      if (paused || reduced.matches || event.pointerType === "touch") return;
+      if (paused || reduced.matches || (event.pointerType === "touch" && !animate)) return;
       const bounds = element.getBoundingClientRect();
-      aimX = (event.clientX - bounds.left) / bounds.width * 2 - 1;
-      aimY = Math.min(1, (event.clientY - bounds.top) / bounds.height * 2 - 1);
+      const clamp = (v: number) => Math.max(-1, Math.min(1, v));
+      aimX = clamp((event.clientX - bounds.left) / bounds.width * 2 - 1);
+      aimY = clamp((event.clientY - bounds.top) / bounds.height * 2 - 1);
       active = true;
     };
     const rest = () => { aimX = aimY = 0; active = animate; };

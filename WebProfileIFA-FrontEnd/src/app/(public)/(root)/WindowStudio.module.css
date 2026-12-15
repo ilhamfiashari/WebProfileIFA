@@ -191,27 +191,36 @@
 .robotBody {
   clip-path: polygon(30% 34%, 42% 29%, 69% 29%, 72% 38%, 69% 49%, 66% 55%, 63% 64%, 51% 66%, 41% 62%, 43% 54%, 33% 48%);
 }
+.robotTorso { position: absolute; inset: 0; pointer-events: none; transform-origin: 53% 59%; }
 .robot [data-joint] { position: absolute; inset: 0; pointer-events: none; }
 .robotArm { clip-path: polygon(18% 34%, 36% 30%, 39% 43%, 24% 51%, 16% 47%); }
 .robotForearm { transform-origin: 23% 46%; }
-.robotHand { clip-path: polygon(0 11%, 29% 11%, 27% 35%, 29% 48%, 22% 51%, 0 48%); }
+.robotNearLowerArm { clip-path: polygon(9% 36%, 24% 32%, 29% 48%, 22% 51%, 9% 48%); }
+.robotWrist { transform-origin: 17% 34%; }
+.robotHand { clip-path: polygon(0 11%, 29% 11%, 28% 32%, 0 38%); }
 .robotFarArm { transform-origin: 75% 37%; }
 .robotUpperArm { clip-path: polygon(69% 30%, 81% 31%, 89% 49%, 83% 53%, 69% 46%, 72% 38%); }
-.robotLowerArm {
-  clip-path: polygon(76% 50%, 89% 45%, 100% 60%, 100% 80%, 78% 80%, 77% 55%);
-  transform-origin: 83% 50%;
+.robotFarElbow { transform-origin: 83% 50%; }
+.robotLowerArm { clip-path: polygon(76% 50%, 89% 45%, 96% 60%, 82% 64%, 77% 55%); }
+.robotFarHand {
+  clip-path: polygon(81% 63%, 100% 58%, 100% 80%, 78% 80%);
+  transform-origin: 89% 61%;
 }
 .robotNearLeg { transform-origin: 42% 59%; }
 .robotNearThigh { clip-path: polygon(34% 53%, 43% 53%, 51% 61%, 49% 74%, 35% 77%); }
-.robotNearShin {
-  clip-path: polygon(35% 72%, 49% 72%, 51% 84%, 56% 100%, 22% 100%);
-  transform-origin: 43% 74%;
+.robotNearKnee { transform-origin: 43% 74%; }
+.robotNearShin { clip-path: polygon(35% 72%, 49% 72%, 49% 88%, 26% 89%); }
+.robotNearFoot {
+  clip-path: polygon(27% 86%, 50% 86%, 56% 100%, 22% 100%);
+  transform-origin: 39% 87%;
 }
 .robotFarLeg { transform-origin: 66% 59%; }
 .robotThigh { clip-path: polygon(51% 61%, 66% 53%, 72% 53%, 77% 70%, 73% 76%, 56% 76%); }
-.robotShin {
-  clip-path: polygon(51% 85%, 57% 73%, 66% 71%, 76% 70%, 75% 82%, 89% 96%, 54% 96%);
-  transform-origin: 66% 74%;
+.robotKnee { transform-origin: 66% 74%; }
+.robotShin { clip-path: polygon(51% 85%, 57% 73%, 66% 71%, 76% 70%, 75% 84%, 55% 87%); }
+.robotFoot {
+  clip-path: polygon(51% 85%, 74% 82%, 89% 96%, 53% 96%);
+  transform-origin: 64% 84%;
 }
 .robot[data-flying="true"] { scale: 1.1; }
 .robot[data-flying="true"] .robotHead { rotate: calc(-6deg - var(--bank) * .5); }
@@ -234,7 +243,45 @@
   border: 1px solid #ffda72;
 }
 .palmRing::after { rotate: 45deg; }
+.robot[data-maneuver][data-level="2"] { transform-origin: 50% 50%; z-index: 6; }
+.robotEnergy {
+  position: absolute;
+  width: 560%;
+  max-width: none;
+  aspect-ratio: 1;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  pointer-events: none;
+}
 .robotShadow { transition: opacity .45s; }
+.robotShadow:has(+ [data-maneuver]) { transition: none; }
+.studio[data-running="false"] .palmRing { animation-play-state: paused; }
+.robotMoves { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-block: 10px 6px; }
+.robotMoves button {
+  background: #244358;
+  color: #effaff;
+  font-size: 12px;
+  line-height: 1.25;
+  font-weight: 600;
+  padding: 6px;
+  border-radius: 5px;
+  cursor: pointer;
+  min-height: 38px;
+}
+.robotMoves .robotSound {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  grid-column: 1 / -1;
+  min-height: 32px;
+  background: #163143;
+}
+.robotSound[aria-pressed="true"] { color: #8ce7cd; }
+.robotMoves button:is(:hover,:focus-visible) { background: #32617d; }
+.robotMoves button:active { transform: scale(.96); }
+.robotSpeechModal .robotMoves button { min-height: 44px; font-size: 14px; }
 .robotShadow[data-flying="true"] { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .robot { transition: scale .7s ease; }
@@ -255,7 +302,7 @@
   }
 }
 .robotLevelSwitch { display: block; margin-top: 3px; padding: 6px 0; font-size: 13px; font-weight: 600; color: #8ce7cd; text-decoration: underline; text-underline-offset: 3px; }
-.robotSpeech { position: absolute; z-index: 9; inset: auto auto 48.5% 46.4%; width: max-content; max-width: 230px; text-align: left; height: auto; padding: 7px 10px; border-radius: 5px; background: #102332; color: #e4f4f8; font-size: 12px; font-weight: 500; line-height: 1.3; transform: translateX(-50%); }
+.robotSpeech { position: absolute; z-index: 11; inset: 50% auto auto 55%; width: min(296px, 42%); max-height: 94%; overflow: auto; overscroll-behavior: contain; text-align: left; height: auto; padding: 7px 10px; border-radius: 5px; background: #102332; color: #e4f4f8; font-size: 12px; font-weight: 500; line-height: 1.3; transform: translateY(-50%); }
 .robotSpeechBackdrop {
   position: fixed;
   inset: 0;

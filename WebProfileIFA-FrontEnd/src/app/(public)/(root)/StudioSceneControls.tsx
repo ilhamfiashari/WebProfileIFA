@@ -49,7 +49,7 @@ export function StudioAtmosphereFields({ locale, mode, weatherMode, onMode, onWe
   </>;
 }
 
-export function StudioSoundFields({ locale, includeRobot = true }: { locale: "id" | "en"; includeRobot?: boolean }) {
+export function StudioSoundFields({ locale, panorama = false }: { locale: "id" | "en"; panorama?: boolean }) {
   const en = locale === "en";
   const master = useSyncExternalStore(studioAudio.subscribe, studioAudio.getEnabled, () => false);
   const weather = useSyncExternalStore(studioAudio.subscribe, studioAudio.getWeatherEnabled, () => false);
@@ -83,16 +83,16 @@ export function StudioSoundFields({ locale, includeRobot = true }: { locale: "id
           onChange={(event) => studioAudio.setDroneEnabled(event.target.checked)}
         />
       </label>
-      {includeRobot && (
-        <label className={deskStyles.toggleRow}>
-          <span>{en ? "Flying robot & missile sound" : "Suara robot terbang & misil"}</span>
-          <input
-            type="checkbox"
-            checked={robot}
-            onChange={(event) => studioAudio.setRobotEnabled(event.target.checked)}
-          />
-        </label>
-      )}
+      <label className={deskStyles.toggleRow}>
+        <span>{panorama
+          ? (en ? "Robot movement & maneuvers" : "Suara gerakan & manuver robot")
+          : (en ? "Flying robot & missile sound" : "Suara robot terbang & misil")}</span>
+        <input
+          type="checkbox"
+          checked={robot}
+          onChange={(event) => studioAudio.setRobotEnabled(event.target.checked)}
+        />
+      </label>
       <label className={deskStyles.toggleRow}>
         <span>{en ? "Mascot human voice narration" : "Suara manusia narasi maskot"}</span>
         <input
@@ -132,7 +132,7 @@ export function ClassicStudioControls({ locale, atmosphere, paused, onPause, onT
         <fieldset className={deskStyles.group} data-studio-scene><legend>{panelCopy.scene}</legend>
           <StudioAtmosphereFields locale={locale} mode={atmosphere.mode} weatherMode={atmosphere.weatherMode} onMode={atmosphere.setMode} onWeather={atmosphere.setWeatherMode} weatherOptions={classicWeather} weatherNames={classicWeatherLabels} />
         </fieldset>
-        <StudioSoundFields locale={locale} includeRobot />
+        <StudioSoundFields locale={locale} />
         <fieldset className={deskStyles.group} data-studio-computer><legend>{panelCopy.computer}</legend>
           <label>{en ? "Computer power" : "Daya komputer"}<select value={powerOn ? "on" : "off"} onChange={event => onPower(event.target.value === "on")}><option value="on">{en ? "On" : "Nyala"}</option><option value="off">{en ? "Off" : "Mati"}</option></select></label>
           <label>{en ? "Screen color" : "Warna layar"}<select value={tone} onChange={event => onTone(event.target.value as "green" | "amber")}><option value="green">{en ? "Green" : "Hijau"}</option><option value="amber">Amber</option></select></label>

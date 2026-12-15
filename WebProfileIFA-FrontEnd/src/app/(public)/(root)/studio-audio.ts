@@ -125,6 +125,8 @@ class StudioAudioEngine {
   private noiseBuffer: AudioBuffer | null = null;
   private drone: DroneVoice | null = null;
   private robot: RobotVoice | null = null;
+  private motion: { bus: GainNode; motor: OscillatorNode; volume: GainNode; pan: StereoPannerNode | null } | null = null;
+  private lastMotionUpdate = 0;
   private weather: WeatherVoice | null = null;
   private jet: JetVoice | null = null;
   private droneEnabled = false;
@@ -546,7 +548,8 @@ class StudioAudioEngine {
       return;
     }
     const now = ctx.currentTime;
-    if (now - this.lastRobotUpdate < 0.032) return;
+    // Landing may be the final update. Never discard that fade-out.
+    if (params.active && now - this.lastRobotUpdate < 0.032) return;
     this.lastRobotUpdate = now;
 
     const voice = this.ensureRobot(ctx);
@@ -591,7 +594,53 @@ class StudioAudioEngine {
     }
   }
 
+  // The panorama has a dedicated effects bus so pausing or changing a
+  // maneuver fades even the tail of a one-shot without muting narration.
+  updateRobotMotor(effort: number, panX: number) {
+    const ctx = this.robotEnabled ? this.ready() : null;
+    if (!ctx || (this.motion && ctx.currentTime - this.lastMotionUpdate < .025)) return;
+    const now = ctx.currentTime;
+    this.lastMotionUpdate = now;
+    if (!this.motion) {
+      const bus = ctx.createGain();
+      const motor = ctx.createOscillator();
+      const volume = ctx.createGain();
+      const pan = this.createPanner(ctx);
+      motor.type = "triangle";
+      volume.gain.value = 0;
+      motor.connect(volume);
+      if (pan) {
+        volume.connect(pan);
+        pan.connect(bus);
+      } else volume.connect(bus);
+      bus.connect(this.master!);
+      motor.start();
+      this.motion = { bus, motor, volume, pan };
+    }
+    const { motor, volume, pan } = this.motion;
+    const speed = clamp((effort - 12) / 200, 0, 1);
+    motor.frequency.setTargetAtTime(185 + speed * 515, now, .034);
+    volume.gain.setTargetAtTime(.038 * Math.sqrt(speed), now, .035);
+    pan?.pan.setTargetAtTime(clamp(panX, -.8, .8), now, .04);
+  }
+
+  playRobotMotion(from: number, to: number, length: number, gain: number, wash: number, panX: number) {
+    const ctx = this.robotEnabled ? this.ready() : null;
+    if (!ctx || !this.motion) return;
+    const { bus } = this.motion;
+    this.toneBurst(ctx, from, to, ctx.currentTime, length, gain, "triangle", panX, bus);
+    if (wash) this.noiseSweep(ctx, ctx.currentTime, length, from * 4, to * 3, wash,
+      1.15, "bandpass", panX, panX + (to > from ? .16 : -.16), bus);
+  }
+
   silenceRobot() {
+    if (this.motion && this.ctx) {
+      const now = this.ctx.currentTime;
+      this.motion.bus.gain.setTargetAtTime(0, now, .009);
+      this.motion.motor.stop(now + .06);
+      this.motion = null;
+      this.lastMotionUpdate = -1;
+    }
     if (this.robot && this.ctx) {
       this.robot.outGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.06);
     }
@@ -1188,6 +1237,7 @@ class StudioAudioEngine {
     peakGain: number,
     type: OscillatorType = "sine",
     panX = 0,
+    output: AudioNode = this.master!,
   ) {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -1204,9 +1254,9 @@ class StudioAudioEngine {
     if (panner) {
       panner.pan.value = clamp(panX, -0.85, 0.85);
       gain.connect(panner);
-      panner.connect(this.master!);
+      panner.connect(output);
     } else {
-      gain.connect(this.master!);
+      gain.connect(output);
     }
     osc.start(startTime);
     osc.stop(startTime + duration + 0.02);
@@ -1224,6 +1274,7 @@ class StudioAudioEngine {
     filterType: BiquadFilterType = "bandpass",
     panStart = 0,
     panEnd = panStart,
+    output: AudioNode = this.master!,
   ) {
     if (!this.noiseBuffer) return;
     const src = ctx.createBufferSource();
@@ -1247,9 +1298,9 @@ class StudioAudioEngine {
         panner.pan.linearRampToValueAtTime(clamp(panEnd, -0.85, 0.85), startTime + duration);
       }
       gain.connect(panner);
-      panner.connect(this.master!);
+      panner.connect(output);
     } else {
-      gain.connect(this.master!);
+      gain.connect(output);
     }
     src.start(startTime, Math.random() * 1.2);
     src.stop(startTime + duration + 0.05);
