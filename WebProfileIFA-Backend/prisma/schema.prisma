@@ -370,6 +370,121 @@ model ThesisStudent {
   bookingInvites          ScheduleBookingInvite[]
   logbooks                ThesisLogbook[]
   approvalLetters         ThesisApprovalLetter[]
+  kanbanCards             ThesisKanbanCard[]
+  kanbanActivities        ThesisKanbanActivity[]
+  kanbanTeamOwned         ThesisKanbanTeamMember[] @relation("KanbanBoardOwner")
+  kanbanMemberships       ThesisKanbanTeamMember[] @relation("KanbanTeamMember")
+}
+
+model ThesisKanbanCard {
+  id              String    @id @default(cuid())
+  thesisStudentId String
+  column          String    @default("backlog") // "backlog" | "in_progress" | "review" | "revision" | "done"
+  position        Int       @default(0)
+  title           String
+  description     String?
+  priority        String    @default("medium") // "low" | "medium" | "high" | "urgent"
+  category        String    @default("Umum")
+  labels          String    @default("[]") // JSON array of { text: string, color: string }
+  assignees       String    @default("[]") // JSON array of { email: string, name: string, nim?: string | null }
+  dueDate         DateTime?
+  referenceLink   String?
+  createdByRole   String    @default("student") // "student" | "admin"
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  thesisStudent ThesisStudent               @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
+  checklists    ThesisKanbanChecklistItem[]
+  comments      ThesisKanbanComment[]
+  attachments   ThesisKanbanAttachment[]
+  activities    ThesisKanbanActivity[]
+
+  @@index([thesisStudentId, column, position])
+  @@index([thesisStudentId, updatedAt])
+}
+
+model ThesisKanbanTeamMember {
+  id              String   @id @default(cuid())
+  boardOwnerId    String
+  memberStudentId String?
+  email           String
+  name            String
+  nim             String?
+  role            String   @default("member") // "member"
+  invitedByName   String
+  createdAt       DateTime @default(now())
+
+  boardOwner    ThesisStudent  @relation("KanbanBoardOwner", fields: [boardOwnerId], references: [id], onDelete: Cascade)
+  memberStudent ThesisStudent? @relation("KanbanTeamMember", fields: [memberStudentId], references: [id], onDelete: SetNull)
+
+  @@unique([boardOwnerId, email])
+  @@index([boardOwnerId])
+  @@index([memberStudentId])
+  @@index([email])
+}
+
+model ThesisKanbanAttachment {
+  id          String   @id @default(cuid())
+  cardId      String
+  sourceType  String // "link" | "thesis_document" | "thesis_progress"
+  sourceId    String?
+  title       String
+  url         String
+  category    String?
+  addedByRole String   @default("student") // "student" | "admin"
+  addedByName String
+  createdAt   DateTime @default(now())
+
+  card ThesisKanbanCard @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@index([cardId, createdAt])
+}
+
+model ThesisKanbanChecklistItem {
+  id        String   @id @default(cuid())
+  cardId    String
+  title     String
+  done      Boolean  @default(false)
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  card ThesisKanbanCard @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@index([cardId, position])
+}
+
+model ThesisKanbanComment {
+  id         String   @id @default(cuid())
+  cardId     String
+  authorRole String // "student" | "admin"
+  authorName String
+  body       String
+  createdAt  DateTime @default(now())
+
+  card ThesisKanbanCard @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@index([cardId, createdAt])
+}
+
+model ThesisKanbanActivity {
+  id              String   @id @default(cuid())
+  thesisStudentId String
+  cardId          String?
+  actorRole       String // "student" | "admin"
+  actorName       String
+  action          String // "card_created" | "card_moved" | "card_updated" | "card_deleted" | "checklist_added" | "checklist_toggled" | "comment_added"
+  cardTitle       String
+  fromColumn      String?
+  toColumn        String?
+  detail          String?
+  createdAt       DateTime @default(now())
+
+  thesisStudent ThesisStudent     @relation(fields: [thesisStudentId], references: [id], onDelete: Cascade)
+  card          ThesisKanbanCard? @relation(fields: [cardId], references: [id], onDelete: SetNull)
+
+  @@index([thesisStudentId, createdAt])
+  @@index([createdAt])
 }
 
 model PlagiarismCheckRequest {

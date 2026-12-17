@@ -16,6 +16,7 @@ import {
   FileText,
   FolderCheck,
   GraduationCap,
+  KanbanSquare,
   ScrollText,
   ShieldCheck,
   UserPlus,
@@ -24,6 +25,7 @@ import {
 import type { DriveStep } from "driver.js";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import type { AdminKanbanOverviewResponse } from "@/lib/thesis-kanban-types";
 import { AdminPageTour } from "../_shared/AdminPageTour";
 import { BimbinganTabs } from "./BimbinganTabs";
 import { ProgressStageBars } from "./ProgressStageBars";
@@ -87,6 +89,21 @@ function StatCard({
   );
 }
 
+const API_URL = process.env.API_URL || "http://localhost:3000/api";
+
+async function fetchKanbanOverviewSafe(token: string): Promise<AdminKanbanOverviewResponse | null> {
+  try {
+    const res = await fetch(`${API_URL}/thesis-kanban/admin/overview`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as AdminKanbanOverviewResponse;
+  } catch {
+    return null;
+  }
+}
+
 export default async function AdminBimbinganPage({
   searchParams,
 }: {
@@ -95,21 +112,23 @@ export default async function AdminBimbinganPage({
   const { t } = await getT();
   const token = await getAdminToken();
   if (!token) redirect("/login-admin-ifa");
-  const [summary, pendingRequests, plagiarismChecks, logbooks, approvalLetters] = await Promise.all(
-    [
+  const [summary, pendingRequests, plagiarismChecks, logbooks, approvalLetters, kanbanOverview] =
+    await Promise.all([
       getThesisDashboardSummary(token),
       listThesisStudentRequests(token, "Pending"),
       listPlagiarismChecks(token),
       listThesisLogbooksForAdmin(token),
       listThesisApprovalLettersForAdmin(token),
-    ],
-  );
+      fetchKanbanOverviewSafe(token),
+    ]);
   const unresolvedPlagiarismChecks = plagiarismChecks.filter((item) => item.status !== "Disetujui");
   const pendingPlagiarismCount = unresolvedPlagiarismChecks.length;
   const pendingLogbookCount = logbooks.filter((item) => item.status === "Menunggu").length;
   const pendingApprovalLetterCount = approvalLetters.filter(
     (item) => item.status === "Menunggu",
   ).length;
+  const pendingKanbanReviewCount = kanbanOverview?.totals.review ?? 0;
+  const kanbanTotalCards = kanbanOverview?.totals.totalCards ?? 0;
   if (!summary) {
     return (
       <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -163,6 +182,13 @@ export default async function AdminBimbinganPage({
       <AdminPageTour pageKey="admin-bimbingan" steps={tourSteps} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
         <div className="flex flex-wrap items-center gap-2" data-tour="bimbingan-aksi">
+          <Link
+            href="/admin-ifa/bimbingan/papan-tugas"
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-4 py-2.5 text-sm font-medium text-brand-700 hover:bg-brand-100 dark:border-brand-500/30 dark:bg-brand-500/15 dark:text-brand-300 dark:hover:bg-brand-500/25"
+          >
+            <KanbanSquare className="h-4 w-4" />
+            {t("Papan Tugas & Aktivitas")}
+          </Link>
           <Link
             href="/admin-ifa/schedule"
             className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
@@ -268,6 +294,20 @@ export default async function AdminBimbinganPage({
             hint={t("belum disetujui")}
             tone="warning"
             urgent={pendingPlagiarismCount > 0}
+          />
+        </Link>
+        <Link href="/admin-ifa/bimbingan/papan-tugas" className="block">
+          <StatCard
+            icon={KanbanSquare}
+            label={t("Papan Tugas & Aktivitas")}
+            value={pendingKanbanReviewCount > 0 ? pendingKanbanReviewCount : kanbanTotalCards}
+            hint={
+              pendingKanbanReviewCount > 0
+                ? t("kartu menunggu review dosen")
+                : t("total kartu tugas aktif")
+            }
+            tone="blue"
+            urgent={pendingKanbanReviewCount > 0}
           />
         </Link>
       </div>

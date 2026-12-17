@@ -8,7 +8,7 @@ import { intlTag } from "@/i18n/config";
 import { msg } from "@/i18n/translate";
 import { PencilIcon, TrashBinIcon } from "@/icons";
 import type { AdminThesisStudentWithProgress } from "@/lib/adminApi";
-import { Ban, CheckCircle2, Eye, RotateCcw, Undo2, Upload } from "lucide-react";
+import { Ban, CheckCircle2, Eye, KanbanSquare, RotateCcw, Undo2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
@@ -584,6 +584,13 @@ export function ThesisStudentsTable({
                           <CheckCircle2 className="h-4 w-4" strokeWidth={1.75} />
                         </button>
                       )}
+                      <Link
+                        href={`/admin-ifa/bimbingan/papan-tugas?student=${encodeURIComponent(item.id)}`}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-brand-500 hover:bg-brand-50 dark:hover:bg-brand-500/15"
+                        title={t("Papan Tugas & Aktivitas")}
+                      >
+                        <KanbanSquare className="h-4 w-4" strokeWidth={1.75} />
+                      </Link>
                       <Link
                         href={`/admin-ifa/bimbingan/${encodeURIComponent(item.id)}/riwayat?from=mahasiswa`}
                         className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"

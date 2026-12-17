@@ -113,6 +113,15 @@ const STUDENT = new Set([
   'GET /plagiarism-checks/me/history',
   'GET /plagiarism-checks/me/:id/file',
   'POST /plagiarism-checks/me',
+  'GET /thesis-kanban/me',
+  'POST /thesis-kanban/me/cards',
+  'PATCH /thesis-kanban/me/cards/:cardId',
+  'PATCH /thesis-kanban/me/cards/:cardId/move',
+  'DELETE /thesis-kanban/me/cards/:cardId',
+  'POST /thesis-kanban/me/cards/:cardId/checklists',
+  'PATCH /thesis-kanban/me/cards/:cardId/checklists/:itemId',
+  'DELETE /thesis-kanban/me/cards/:cardId/checklists/:itemId',
+  'POST /thesis-kanban/me/cards/:cardId/comments',
 ]);
 // Public read that is personalised only when a valid token is sent.
 const OPTIONAL_STUDENT = new Set(['GET /posts/:slug']);
@@ -250,6 +259,11 @@ describe('API access-control matrix', () => {
       'GET /posts/admin/:slug/revisions',
       'GET /posts/admin/:slug/revisions/:revisionId',
       'POST /posts/admin/:slug/revisions/:revisionId/restore',
+      'GET /thesis-kanban/admin/overview',
+      'GET /thesis-kanban/admin/students/:studentId',
+      'POST /thesis-kanban/admin/students/:studentId/cards',
+      'PATCH /thesis-kanban/admin/students/:studentId/cards/:cardId/move',
+      'POST /thesis-kanban/admin/students/:studentId/cards/:cardId/comments',
     ];
     for (const key of keys) {
       const route = routes.find((item) => item.key === key);

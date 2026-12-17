@@ -11,6 +11,7 @@ import {
   Flag,
   FolderCheck,
   History,
+  KanbanSquare,
   LayoutDashboard,
   MoreHorizontal,
   Settings,
@@ -23,6 +24,7 @@ import { usePathname } from "next/navigation";
 
 export const NAV_ITEMS = [
   { href: "/dashboard-mahasiswa", label: msg("Dashboard"), icon: LayoutDashboard, exact: true },
+  { href: "/dashboard-mahasiswa/papan-tugas", label: msg("Papan Tugas"), icon: KanbanSquare },
   { href: "/dashboard-mahasiswa/jadwal", label: msg("Jadwal Bimbingan"), icon: CalendarClock },
   { href: "/dashboard-mahasiswa/riwayat", label: msg("Riwayat Bimbingan"), icon: History },
   { href: "/dashboard-mahasiswa/logbook", label: msg("Logbook Bimbingan"), icon: ClipboardCheck },

@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import {
   CalendarDays,
   History,
+  KanbanSquare,
   ClipboardCheck,
   FileText,
   FolderCheck,
@@ -17,6 +18,13 @@ import { AcademicBanner } from "@/components/academic-header/AcademicBanner";
 import { useLocale, useT } from "@/i18n/client";
 import { useStudentScheme } from "./StudentSchemeContext";
 const sections = {
+  "papan-tugas": {
+    icon: KanbanSquare,
+    description: [
+      "Kelola target dan aktivitas tugas akhir secara visual dengan drag-and-drop seperti Trello.",
+      "Manage your thesis tasks and milestones visually with a Trello-style drag-and-drop board.",
+    ],
+  },
   jadwal: {
     icon: CalendarDays,
     description: [

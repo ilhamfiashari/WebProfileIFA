@@ -7,9 +7,11 @@ import { ThesisLogbooksService } from './thesis-logbooks.service';
 import { ThesisLogbookPdfService } from './thesis-logbook-pdf.service';
 import { ThesisApprovalLettersService } from './thesis-approval-letters.service';
 import { ThesisApprovalLetterPdfService } from './thesis-approval-letter-pdf.service';
+import { ThesisKanbanController } from './thesis-kanban.controller';
+import { ThesisKanbanService } from './thesis-kanban.service';
 
 @Module({
-  controllers: [ThesisStudentsController],
+  controllers: [ThesisStudentsController, ThesisKanbanController],
   providers: [
     ThesisStudentsService,
     ThesisNotificationMailer,
@@ -18,11 +20,13 @@ import { ThesisApprovalLetterPdfService } from './thesis-approval-letter-pdf.ser
     ThesisLogbookPdfService,
     ThesisApprovalLettersService,
     ThesisApprovalLetterPdfService,
+    ThesisKanbanService,
   ],
   exports: [
     ThesisNotificationMailer,
     ThesisStudentsService,
     ThesisLogbookPdfService,
+    ThesisKanbanService,
   ],
 })
 export class ThesisStudentsModule {}
