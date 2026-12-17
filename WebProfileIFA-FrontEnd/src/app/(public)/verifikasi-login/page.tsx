@@ -1,11 +1,13 @@
-import type { Metadata } from "next";
-import { redirect } from "next/navigation";
+import { PortalEntry } from "@/components/portal-entry/PortalEntry";
+import { LocaleProvider } from "@/i18n/client";
+import { getT } from "@/i18n/server";
 import { sanitizeRedirectPath } from "@/lib/googleOAuth";
 import { getPendingMfaSession } from "@/lib/userSession";
-import { AuthGateShell } from "../dashboard-mahasiswa/_components/AuthGateShell";
+import { getGeneralSiteSettings } from "@/utils/api";
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { ModeToggle } from "../_components/common/mode-toggle";
 import { VerifyLoginPanel } from "./VerifyLoginPanel";
-import { getT } from "@/i18n/server";
-import { LocaleProvider } from "@/i18n/client";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -25,24 +27,25 @@ export default async function VerifikasiLoginPage({
 
   const { next } = await searchParams;
   const destination = sanitizeRedirectPath(next ?? null, "/dashboard-mahasiswa");
+  const { logoUrl } = await getGeneralSiteSettings();
+  const kind = destination.startsWith("/perwalian") ? "advising" : "supervision";
 
   return (
     <LocaleProvider locale={locale}>
-      <AuthGateShell>
-        <div className="mb-6">
-          <h1 className="font-heading text-2xl text-foreground">{t("Verifikasi Login")}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {t("Masuk sebagai")}{" "}
-            <span className="font-medium text-foreground">{pending.user.email}</span>
-            {t(". Satu langkah lagi untuk menyelesaikan login.")}
-          </p>
-        </div>
+      <PortalEntry
+        kind={kind}
+        locale={locale}
+        logoUrl={logoUrl}
+        themeControl={<ModeToggle />}
+        title={t("Verifikasi Login")}
+        description={`${t("Masuk sebagai")} ${pending.user.email}${t(". Satu langkah lagi untuk menyelesaikan login.")}`}
+      >
         <VerifyLoginPanel
           method={pending.method}
           maskedEmail={pending.maskedEmail}
           destination={destination}
         />
-      </AuthGateShell>
+      </PortalEntry>
     </LocaleProvider>
   );
 }
