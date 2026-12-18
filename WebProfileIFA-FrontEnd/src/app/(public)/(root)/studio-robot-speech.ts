@@ -86,8 +86,8 @@ export const PROFESSOR_LINES = [
     "Next to me are a router and a Raspberry Pi IoT board. Click the hardware or cables to inspect simulated network packets!",
   ],
   [
-    "Tumpukan buku di belakangku itu favoritku: Jaringan Komputer, Keamanan Siber, dan Sistem Terdistribusi.",
-    "That stack of books behind me holds my favorites: Computer Networks, Cybersecurity, and Distributed Systems.",
+    "Klik judul di punggung buku untuk membaca tentang jaringan komputer, keamanan siber dengan Python, atau pembelajaran mesin.",
+    "Click a book spine to read about computer networks, cybersecurity with Python, or machine learning.",
   ],
   [
     "Kalau ingin suasana berbeda, klik tombol Ganti Tema di bawah untuk pindah ke Studio Panorama tepi sungai!",

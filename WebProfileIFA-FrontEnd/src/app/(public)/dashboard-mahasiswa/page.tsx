@@ -32,7 +32,6 @@ import {
   Megaphone,
   MessageSquareText,
   ShieldCheck,
-  TrendingUp,
   UploadCloud,
 } from "lucide-react";
 import type { DriveStep } from "driver.js";
@@ -357,12 +356,6 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
       </Link>
 
       <div className="grid gap-4 sm:grid-cols-2" data-tour="dashboard-stat-cards">
-        <StatCard
-          icon={ClipboardList}
-          label={t("Bimbingan Tercatat")}
-          value={t("{count} kali", { count: progress.length })}
-          accent="bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400"
-        />
         <Link href="/dashboard-mahasiswa/riwayat" prefetch={false}>
           <StatCard
             icon={MessageSquareText}
@@ -371,12 +364,6 @@ export default async function DashboardMahasiswaPage({ searchParams }: PageProps
             accent="bg-purple-100 text-purple-600 dark:bg-purple-950 dark:text-purple-400"
           />
         </Link>
-        <StatCard
-          icon={TrendingUp}
-          label={t("Progress TA")}
-          value={`${profile.percent}%`}
-          accent="bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400"
-        />
         <StatCard
           icon={CheckCircle2}
           label={t("Tahap Saat Ini")}
