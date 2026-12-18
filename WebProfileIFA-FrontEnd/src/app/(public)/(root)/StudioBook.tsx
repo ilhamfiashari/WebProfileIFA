@@ -2,10 +2,10 @@
 
 import { ArrowUpRight, ChevronRight, X } from "lucide-react";
 import Link from "next/link";
-import { Suspense, lazy, useId, useRef, useState } from "react";
-import { titles, type Subject } from "./studio-titles";
 import { useRouter } from "next/navigation";
+import { Suspense, lazy, useId, useRef, useState } from "react";
 import styles from "./StudioBook.module.css";
+import { type Subject, titles } from "./studio-titles";
 
 const Reader = lazy(() => import("./StudioReader"));
 
@@ -40,7 +40,7 @@ export function StudioBook({
     ? [
         { position: styles.classicLeft, subject: "networks", label: "Computer Networks" },
         { position: styles.classicLeft, subject: "python", label: "Cybersecurity" },
-        { position: styles.classicLeft, subject: "networks", chapter: 5, label: "IoT Systems" },
+        { position: styles.classicLeft, subject: "networks", chapter: 6, label: "IoT Systems" },
         { position: styles.classicRight, subject: "networks", label: "Computer Networks" },
         { position: styles.classicRight, subject: "python", label: "Cybersecurity with Python" },
         { position: styles.classicRight, subject: "learning", label: "Machine Learning" },

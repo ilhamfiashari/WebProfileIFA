@@ -1,10 +1,19 @@
 "use client";
 
-import { ArrowUpRight, ChevronLeft, ChevronRight, List, Map, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { library } from "./studio-books";
-import { titles, type Subject } from "./studio-titles";
+import {
+  ArrowUpRight,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  List,
+  Map as MapIcon,
+  X,
+} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { StudioBookDiagram } from "./StudioBookDiagram";
 import styles from "./StudioReader.module.css";
+import { library } from "./studio-books";
+import { type Subject, titles } from "./studio-titles";
 
 type Props = {
   initialSubject: Subject;
@@ -13,6 +22,15 @@ type Props = {
   onIndex: () => void;
   onClose: () => void;
 };
+
+type FlipState = {
+  from: number;
+  to: number;
+  dir: "next" | "prev";
+  id: number;
+};
+
+const FLIP_DURATION_MS = 580;
 
 function Frontispiece({ subject }: { subject: Subject }) {
   return (
@@ -40,7 +58,7 @@ function Frontispiece({ subject }: { subject: Subject }) {
             [222, 84],
             [296, 52],
           ].map(([x, y]) => (
-            <circle key={x + "-" + y} cx={x} cy={y} r="7" fill="#fffaf0" />
+            <circle key={`${x}-${y}`} cx={x} cy={y} r="7" fill="#fffaf0" />
           ))}
         </>
       ) : subject === "python" ? (
@@ -60,12 +78,138 @@ function Frontispiece({ subject }: { subject: Subject }) {
         <>
           <path d="M25 8V88H303" opacity=".5" />
           <path d="M39 81 288 15" strokeWidth="2.5" />
-          {[72, 76, 59, 70, 43, 49, 51, 28, 40, 20, 26, 13].map((y, i) => (
-            <circle key={y} cx={48 + i * 21} cy={y} r="3.5" fill="currentColor" />
+          {[72, 76, 59, 70, 43, 49, 51, 28, 40, 20, 26, 13].map((y, idx) => (
+            <circle key={y} cx={48 + idx * 21} cy={y} r="3.5" fill="currentColor" />
           ))}
         </>
       )}
     </svg>
+  );
+}
+
+function LeftPage({
+  subject,
+  chapterIndex,
+  en,
+}: {
+  subject: Subject;
+  chapterIndex: number;
+  en: boolean;
+}) {
+  const i = en ? 1 : 0;
+  const title = titles[subject][i];
+  const volume = library[subject];
+  const current = volume.chapters[chapterIndex - 1];
+  const page = chapterIndex * 2 + 1;
+
+  return (
+    <article className={styles.leaf}>
+      {current ? (
+        <>
+          <div className={styles.eyebrow}>
+            <small>
+              {en ? "Chapter" : "Bab"} {chapterIndex}
+            </small>
+            <span className={styles.textbookTag}>{current.textbook[i]}</span>
+          </div>
+          <h2>{current.title[i]}</h2>
+          <p>{current.lesson[i]}</p>
+          <figure className={styles.figure}>
+            <StudioBookDiagram id={current.diagram} en={en} className={styles.diagramSvg} />
+            <figcaption>{current.diagramCaption[i]}</figcaption>
+          </figure>
+          <p>{current.explanation[i]}</p>
+          <pre>
+            <code>
+              {typeof current.listing === "string" ? current.listing : current.listing[i]}
+            </code>
+          </pre>
+        </>
+      ) : (
+        <>
+          <div className={styles.eyebrow}>
+            <small>{en ? "IFA studio library" : "Perpustakaan studio IFA"}</small>
+            <span className={styles.textbookTag}>
+              <BookOpen size={11} style={{ marginRight: 4 }} />
+              {en ? "International Edition" : "Standar Internasional"}
+            </span>
+          </div>
+          <h2 className={styles.title}>{title}</h2>
+          <em>{volume.subtitle[i]}</em>
+          <p className={styles.refBanner}>{volume.referenceBook[i]}</p>
+          <Frontispiece subject={subject} />
+          <p>{volume.preface[i]}</p>
+        </>
+      )}
+      <div className={styles.folio}>
+        <span>{page}</span>
+        {title}
+      </div>
+    </article>
+  );
+}
+
+function RightPage({
+  subject,
+  chapterIndex,
+  en,
+  onSelectChapter,
+}: {
+  subject: Subject;
+  chapterIndex: number;
+  en: boolean;
+  onSelectChapter?: (target: number) => void;
+}) {
+  const i = en ? 1 : 0;
+  const volume = library[subject];
+  const current = volume.chapters[chapterIndex - 1];
+  const contents = en ? "Contents" : "Daftar isi";
+  const page = chapterIndex * 2 + 1;
+
+  return (
+    <article className={styles.leaf}>
+      {current ? (
+        <>
+          <small>{en ? "Worked example" : "Contoh soal & pembahasan"}</small>
+          <h3>{current.example[i]}</h3>
+          <div className={styles.exampleBox}>
+            <p>{current.worked[i]}</p>
+          </div>
+          <h4>{en ? "Practice exercise" : "Latihan mandiri"}</h4>
+          <p>{current.question[i]}</p>
+          <details>
+            <summary>{en ? "Show solution" : "Lihat pembahasan"}</summary>
+            <p>{current.answer[i]}</p>
+          </details>
+          <a href={current.source[1]} target="_blank" rel="noreferrer" className={styles.source}>
+            {en ? "Standard reference" : "Rujukan standar"} · {current.source[0]}{" "}
+            <ArrowUpRight size={14} />
+          </a>
+        </>
+      ) : (
+        <>
+          <small>{en ? "Table of contents" : "Daftar bab"}</small>
+          <h3>{contents}</h3>
+          <nav className={styles.toc} aria-label={contents}>
+            {volume.chapters.map((entry, n) => (
+              <button type="button" key={entry.title[1]} onClick={() => onSelectChapter?.(n + 1)}>
+                <span className={styles.tocTitle}>
+                  <span>
+                    {n + 1}. {entry.title[i]}
+                  </span>
+                  <span className={styles.tocSub}>{entry.textbook[i]}</span>
+                </span>
+                <span>{n * 2 + 3}</span>
+              </button>
+            ))}
+          </nav>
+        </>
+      )}
+      <div className={styles.folio}>
+        {current?.title[i] ?? contents}
+        <span>{page + 1}</span>
+      </div>
+    </article>
   );
 }
 
@@ -77,24 +221,81 @@ export default function StudioReader({
   onClose,
 }: Props) {
   const [subject, setSubject] = useState(initialSubject);
-  const [chapter, turn] = useState(initialChapter);
+  const [chapter, setChapter] = useState(initialChapter);
   const [language, setLanguage] = useState(locale);
+  const [flip, setFlip] = useState<FlipState | null>(null);
+  const [lastDir, setLastDir] = useState<"next" | "prev">("next");
+  const flipTimer = useRef<number | null>(null);
+  const flipSeq = useRef(0);
+  const spread = useRef<HTMLElement>(null);
+
   const en = language === "en";
   const i = en ? 1 : 0;
   const title = titles[subject][i];
   const volume = library[subject];
-  const current = volume.chapters[chapter - 1];
+  const activeChapter = flip ? flip.to : chapter;
+  const current = volume.chapters[activeChapter - 1];
   const contents = en ? "Contents" : "Daftar isi";
   const site = en ? "Site contents" : "Daftar isi situs";
   const previous = en ? "Previous" : "Sebelumnya";
   const next = en ? "Next" : "Berikutnya";
-  const page = chapter * 2 + 1;
-  const spread = useRef<HTMLDivElement>(null);
+  const page = activeChapter * 2 + 1;
+
+  const clearFlipTimer = useCallback(() => {
+    if (flipTimer.current !== null) {
+      window.clearTimeout(flipTimer.current);
+      flipTimer.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => clearFlipTimer(), [clearFlipTimer]);
+
+  const turn = useCallback(
+    (target: number) => {
+      const clamped = Math.max(0, Math.min(target, volume.chapters.length));
+      const base = flip ? flip.to : chapter;
+      if (clamped === base) return;
+
+      const dir: "next" | "prev" = clamped > base ? "next" : "prev";
+      setLastDir(dir);
+      clearFlipTimer();
+
+      const reduceMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const singlePage =
+        typeof window !== "undefined" && window.matchMedia("(max-width: 670px)").matches;
+
+      if (reduceMotion || singlePage) {
+        setFlip(null);
+        setChapter(clamped);
+        return;
+      }
+
+      if (flip) {
+        setChapter(flip.to);
+      }
+      flipSeq.current += 1;
+      setFlip({ from: base, to: clamped, dir, id: flipSeq.current });
+      flipTimer.current = window.setTimeout(() => {
+        setChapter(clamped);
+        setFlip(null);
+        flipTimer.current = null;
+      }, FLIP_DURATION_MS);
+    },
+    [chapter, clearFlipTimer, flip, volume.chapters.length],
+  );
 
   useEffect(() => {
-    // Turning a page replaces its links. Keep the keyboard inside the new spread.
+    void activeChapter;
+    void subject;
     spread.current?.focus({ preventScroll: true });
-  }, [chapter, subject]);
+    if (spread.current) spread.current.scrollTop = 0;
+  }, [activeChapter, subject]);
+
+  // Base pages rendered underneath during a 3D flip
+  const baseLeftChapter = flip ? (flip.dir === "next" ? flip.from : flip.to) : chapter;
+  const baseRightChapter = flip ? (flip.dir === "next" ? flip.to : flip.from) : chapter;
 
   return (
     <div
@@ -109,8 +310,12 @@ export default function StudioReader({
           event.ctrlKey
         )
           return;
-        if (event.key === "ArrowRight" && chapter < volume.chapters.length) turn(chapter + 1);
-        if (event.key === "ArrowLeft" && chapter > 0) turn(chapter - 1);
+        if (event.key === "ArrowRight" && activeChapter < volume.chapters.length) {
+          turn(activeChapter + 1);
+        }
+        if (event.key === "ArrowLeft" && activeChapter > 0) {
+          turn(activeChapter - 1);
+        }
       }}
     >
       <header className={styles.bar}>
@@ -118,8 +323,10 @@ export default function StudioReader({
           aria-label={en ? "Choose a book" : "Pilih buku"}
           value={subject}
           onChange={(event) => {
+            clearFlipTimer();
+            setFlip(null);
             setSubject(event.target.value as Subject);
-            turn(0);
+            setChapter(0);
           }}
         >
           {(Object.keys(titles) as Subject[]).map((key) => (
@@ -143,94 +350,63 @@ export default function StudioReader({
           ))}
         </div>
         <button type="button" onClick={onIndex} title={site} aria-label={site}>
-          <Map size={18} />
+          <MapIcon size={18} />
         </button>
         <button type="button" onClick={onClose} aria-label={en ? "Close book" : "Tutup buku"}>
           <X size={21} />
         </button>
       </header>
-      <div
-        ref={spread}
-        className={styles.spread}
-        key={subject + chapter}
-        tabIndex={0}
-        role="group"
-        aria-label={current?.title[i] ?? title}
-      >
-        <article className={styles.leaf}>
-          {current ? (
-            <>
-              <small>
-                {en ? "Chapter" : "Bab"} {chapter}
-              </small>
-              <h2>{current.title[i]}</h2>
-              <p>{current.lesson[i]}</p>
-              <p>{current.explanation[i]}</p>
-              <pre>
-                <code>
-                  {typeof current.listing === "string" ? current.listing : current.listing[i]}
-                </code>
-              </pre>
-            </>
-          ) : (
-            <>
-              <small>{en ? "IFA studio library" : "Perpustakaan studio IFA"}</small>
-              <h2 className={styles.title}>{title}</h2>
-              <em>{volume.subtitle[i]}</em>
-              <Frontispiece subject={subject} />
-              <p>{volume.preface[i]}</p>
-            </>
-          )}
-          <div className={styles.folio}>
-            <span>{page}</span>
-            {title}
-          </div>
-        </article>
-        <article className={styles.leaf}>
-          {current ? (
-            <>
-              <small>{en ? "Worked example" : "Contoh kasus"}</small>
-              <h3>{current.example[i]}</h3>
-              <p>{current.worked[i]}</p>
-              <h4>{en ? "Try it" : "Latihan"}</h4>
-              <p>{current.question[i]}</p>
-              <details>
-                <summary>{en ? "Solution" : "Pembahasan"}</summary>
-                <p>{current.answer[i]}</p>
-              </details>
-              <a
-                href={current.source[1]}
-                target="_blank"
-                rel="noreferrer"
-                className={styles.source}
-              >
-                {en ? "Reference" : "Rujukan"} · {current.source[0]} <ArrowUpRight size={14} />
-              </a>
-            </>
-          ) : (
-            <>
-              <h3>{contents}</h3>
-              <nav className={styles.toc} aria-label={contents}>
-                {volume.chapters.map((entry, n) => (
-                  <button type="button" key={entry.title[1]} onClick={() => turn(n + 1)}>
-                    <span>{entry.title[i]}</span>
-                    <span>{n * 2 + 3}</span>
-                  </button>
-                ))}
-              </nav>
-            </>
-          )}
-          <div className={styles.folio}>
-            {current?.title[i] ?? contents}
-            <span>{page + 1}</span>
-          </div>
-        </article>
+
+      <div className={styles.stage}>
+        <section
+          ref={spread}
+          className={`${styles.spread} ${lastDir === "next" ? styles.spreadNext : styles.spreadPrev}`}
+          key={`${subject}-${activeChapter}`}
+          tabIndex={-1}
+          aria-label={current?.title[i] ?? title}
+        >
+          <LeftPage subject={subject} chapterIndex={baseLeftChapter} en={en} />
+          <RightPage
+            subject={subject}
+            chapterIndex={baseRightChapter}
+            en={en}
+            onSelectChapter={turn}
+          />
+        </section>
+
+        {/* 3D Turning Paper Leaf + Dynamic Shadow Sweep */}
+        {flip && (
+          <>
+            <div key={`shade-${flip.id}`} className={styles.turnShade} aria-hidden="true" />
+            <div
+              key={`sheet-${flip.id}`}
+              className={`${styles.turningSheet} ${flip.dir === "next" ? styles.turnNext : styles.turnPrev}`}
+              aria-hidden="true"
+            >
+              <div className={styles.sheetFace}>
+                {flip.dir === "next" ? (
+                  <RightPage subject={subject} chapterIndex={flip.from} en={en} />
+                ) : (
+                  <LeftPage subject={subject} chapterIndex={flip.from} en={en} />
+                )}
+              </div>
+              <div className={`${styles.sheetFace} ${styles.sheetBack}`}>
+                {flip.dir === "next" ? (
+                  <LeftPage subject={subject} chapterIndex={flip.to} en={en} />
+                ) : (
+                  <RightPage subject={subject} chapterIndex={flip.to} en={en} />
+                )}
+              </div>
+            </div>
+          </>
+        )}
       </div>
+
       <footer className={styles.bar}>
         <button
           type="button"
-          onClick={() => turn(chapter - 1)}
-          disabled={!chapter}
+          onClick={() => turn(activeChapter - 1)}
+          disabled={activeChapter === 0}
           aria-label={previous}
         >
           <ChevronLeft size={18} />
@@ -246,8 +422,8 @@ export default function StudioReader({
         </output>
         <button
           type="button"
-          onClick={() => turn(chapter + 1)}
-          disabled={chapter === volume.chapters.length}
+          onClick={() => turn(activeChapter + 1)}
+          disabled={activeChapter === volume.chapters.length}
           aria-label={next}
         >
           <span>{next}</span>
