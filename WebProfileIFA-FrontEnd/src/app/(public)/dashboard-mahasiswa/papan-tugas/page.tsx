@@ -19,16 +19,16 @@ async function fetchMyKanbanBoard(
       cache: "no-store",
     });
     if (!res.ok) {
-      let msg = "Papan tugas belum dapat dimuat.";
+      let message = "Papan tugas belum dapat dimuat.";
       try {
         const data = (await res.json()) as { message?: string };
         if (typeof data.message === "string" && data.message.trim()) {
-          msg = data.message;
+          message = data.message;
         }
       } catch {
         // ignore JSON parse error
       }
-      return { board: null, errorMessage: msg };
+      return { board: null, errorMessage: message };
     }
     const board = (await res.json()) as KanbanBoardResponse;
     return { board, errorMessage: null };
@@ -112,8 +112,9 @@ export default async function PapanTugasMahasiswaPage() {
                 {t("Papan Tugas Belum Tersedia")}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                {errorMessage ||
-                  t("Akun Anda belum terhubung dengan data mahasiswa bimbingan aktif.")}
+                {errorMessage
+                  ? t(errorMessage)
+                  : t("Akun Anda belum terhubung dengan data mahasiswa bimbingan aktif.")}
               </p>
             </div>
           </div>

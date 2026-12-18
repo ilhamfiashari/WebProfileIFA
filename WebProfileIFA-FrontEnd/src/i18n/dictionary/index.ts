@@ -17,6 +17,7 @@ import { LOGBOOK } from "./logbook";
 import { MEDIA } from "./media";
 import { MESSAGES } from "./messages";
 import { PANDUAN } from "./panduan";
+import { PAPAN_TUGAS } from "./papan-tugas";
 import { PENGATURAN } from "./pengaturan";
 import { PERWALIAN } from "./perwalian";
 import { PLAGIARISME } from "./plagiarisme";
@@ -46,6 +47,7 @@ export const EN: Record<string, string> = {
   ...PROFIL,
   ...PENGATURAN,
   ...PANDUAN,
+  ...PAPAN_TUGAS,
   ...CALENDAR,
   ...MESSAGES,
   ...PUBLIC_EN,

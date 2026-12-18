@@ -779,7 +779,7 @@ export function ThesisKanbanBoard({
                       : "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300"
                   }`}
                 >
-                  {board.student.scheme || "Reguler"}
+                  {t(board.student.scheme || "Reguler")}
                 </span>
               </div>
               <p className="truncate text-[11px] text-gray-500 dark:text-gray-400">
