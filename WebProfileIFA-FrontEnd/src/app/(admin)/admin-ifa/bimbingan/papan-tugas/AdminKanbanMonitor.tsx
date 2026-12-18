@@ -191,7 +191,7 @@ export function AdminKanbanMonitor({
   return (
     <div className="flex flex-col gap-6">
       {/* Top KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5" data-tour="admin-kanban-kpi">
         <div className="flex items-start gap-3.5 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-500 dark:bg-brand-500/15 dark:text-brand-400">
             <Users className="h-5 w-5" />
@@ -283,7 +283,10 @@ export function AdminKanbanMonitor({
       </div>
 
       {/* Mode Tabs + Refresh */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div
+        className="flex flex-wrap items-center justify-between gap-3"
+        data-tour="admin-kanban-tabs"
+      >
         <div className="inline-flex rounded-xl border border-gray-200 bg-white p-1 dark:border-gray-800 dark:bg-white/3">
           <button
             type="button"
@@ -329,7 +332,10 @@ export function AdminKanbanMonitor({
       {activeTab === "boards" ? (
         <div className="grid gap-5 xl:grid-cols-[320px_1fr]">
           {/* Student List Panel */}
-          <div className="flex flex-col rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3 xl:max-h-[820px]">
+          <div
+            data-tour="admin-kanban-students"
+            className="flex flex-col rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3 xl:max-h-[820px]"
+          >
             <div className="space-y-2.5 border-b border-gray-200 p-4 dark:border-gray-800">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />

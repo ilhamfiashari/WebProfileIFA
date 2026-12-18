@@ -497,26 +497,29 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
         <div className="flex min-w-0 flex-col gap-6">
           <div className="flex gap-3 rounded-xl border border-amber-300/50 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <ul className="list-disc space-y-1 pl-4">
+            <ul className="list-disc space-y-1.5 pl-4">
               <li>
-                {t("Jika sudah memilih jadwal tapi belum mengisi Riwayat Bimbingan hingga")}{" "}
-                <strong>{t("batas waktu sesi (default 24 jam sebelum jadwal dimulai)")}</strong>
+                {t("Batas waktu pengisian")}{" "}
+                <strong>{t("Riwayat Bimbingan")}</strong>{" "}
                 {t(
-                  ", jadwal otomatis dibatalkan dan kamu tidak bisa mengisi riwayat lagi untuk tanggal itu.",
-                )}{" "}
-                {t(
-                  "Pendaftaran jadwal juga ditutup sesuai batas tersebut sebelum jadwal dimulai (sesi Async tetap bisa dipilih sampai sesinya selesai).",
+                  "bersifat fleksibel mengikuti pengaturan dosen pada masing-masing sesi (lihat keterangan batas waktu di tiap jadwal). Jika belum diisi hingga batas tersebut, jadwal otomatis dibatalkan dan kamu tidak bisa mengisi riwayat lagi untuk tanggal itu.",
                 )}
               </li>
               <li>
-                {t("Jadwal yang dibatalkan otomatis")}{" "}
+                {t(
+                  "Pendaftaran jadwal ditutup mengikuti batas waktu sesi yang berlaku — khusus sesi Async tetap terbuka hingga sesi selesai, dan pada sesi Hybrid mode bimbingan masih bisa disesuaikan sebelum sesi dimulai.",
+                )}
+              </li>
+              <li>
+                {t("Jadwal yang dibatalkan otomatis akan")}{" "}
                 <strong>{t("memblokir pendaftaran jadwal baru selama 7 hari")}</strong>
                 {t(
-                  ". Dua kali berturut-turut, pendaftaranmu diblokir sampai dosen pembimbing membukanya.",
+                  ". Jika terjadi 2 kali berturut-turut, pendaftaran diblokir sementara hingga dosen pembimbing membukanya kembali.",
                 )}
               </li>
               <li>
-                {t("Maksimal")} <strong>{t("2 kali pemilihan jadwal")}</strong>{" "}
+                {t("Setiap mahasiswa dapat memilih maksimal")}{" "}
+                <strong>{t("2 jadwal bimbingan")}</strong>{" "}
                 {t("dalam 1 minggu yang sama.")}
               </li>
             </ul>
@@ -943,7 +946,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
                   </h2>
                   <p className="mb-2 text-xs text-muted-foreground">
                     {t(
-                      "Dibatalkan otomatis jika riwayat tidak diisi sebelum batas waktu sesi (default 24 jam sebelum jadwal), atau dibatalkan dosen. Sesi yang dibatalkan tidak dihitung sebagai bimbingan.",
+                      "Dibatalkan otomatis jika riwayat tidak diisi sebelum batas waktu sesi yang ditetapkan dosen, atau dibatalkan dosen. Sesi yang dibatalkan tidak dihitung sebagai bimbingan.",
                     )}
                   </p>
                   <div className="overflow-x-auto rounded-2xl border border-border bg-background shadow-sm">
@@ -1171,7 +1174,7 @@ export default async function JadwalBimbinganPage({ searchParams }: PageProps) {
               {[
                 t("Pilih slot bimbingan yang tersedia pada tab Jadwal Tersedia."),
                 t(
-                  "Isi Riwayat Bimbingan sebelum batas waktu sesi (default 24 jam sebelum jadwal dimulai).",
+                  "Isi Riwayat Bimbingan sebelum batas waktu yang tertera pada masing-masing sesi.",
                 ),
                 t("Kalau Riwayat belum diisi tepat waktu, jadwal otomatis dibatalkan."),
               ].map((step, index) => (

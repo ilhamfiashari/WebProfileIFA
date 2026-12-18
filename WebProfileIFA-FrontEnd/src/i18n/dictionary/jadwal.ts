@@ -188,4 +188,19 @@ export const JADWAL: Record<string, string> = {
     "Fill in the Supervision History before the session deadline (24 hours before it starts by default).",
   "Pendaftaran jadwal ini sudah ditutup karena Riwayat Bimbingan wajib diisi paling lambat {deadlineHours} jam sebelum jadwal dimulai. Pilih jadwal lain.":
     "Booking for this slot is already closed because Supervision History must be filled in at least {deadlineHours} hours before the session starts. Please pick another slot.",
+  "Batas waktu pengisian": "The deadline to fill in",
+  "bersifat fleksibel mengikuti pengaturan dosen pada masing-masing sesi (lihat keterangan batas waktu di tiap jadwal). Jika belum diisi hingga batas tersebut, jadwal otomatis dibatalkan dan kamu tidak bisa mengisi riwayat lagi untuk tanggal itu.":
+    "is flexible based on your supervisor's setting for each session (check the deadline label on each slot). If it isn't filled in by that cutoff, the slot is cancelled automatically and you won't be able to fill it in for that date.",
+  "Pendaftaran jadwal ditutup mengikuti batas waktu sesi yang berlaku — khusus sesi Async tetap terbuka hingga sesi selesai, dan pada sesi Hybrid mode bimbingan masih bisa disesuaikan sebelum sesi dimulai.":
+    "Booking closes according to each session's cutoff — Async sessions stay open until the session ends, and Hybrid sessions let you adjust your attendance mode before the session starts.",
+  "Jadwal yang dibatalkan otomatis akan": "An automatically cancelled slot will",
+  ". Jika terjadi 2 kali berturut-turut, pendaftaran diblokir sementara hingga dosen pembimbing membukanya kembali.":
+    ". If it happens twice in a row, booking stays paused until your supervisor lifts the block.",
+  "Setiap mahasiswa dapat memilih maksimal": "Each student may book up to",
+  "2 jadwal bimbingan": "2 supervision slots",
+  "batas waktu yang ditetapkan pada masing-masing sesi": "the deadline set for each session",
+  "Isi Riwayat Bimbingan sebelum batas waktu yang tertera pada masing-masing sesi.":
+    "Fill in your Supervision History before the deadline shown on each session.",
+  "Dibatalkan otomatis jika riwayat tidak diisi sebelum batas waktu sesi yang ditetapkan dosen, atau dibatalkan dosen. Sesi yang dibatalkan tidak dihitung sebagai bimbingan.":
+    "Automatically cancelled if the history isn't filled in before the deadline set by your supervisor, or cancelled by your supervisor. Cancelled sessions do not count as supervision.",
 };

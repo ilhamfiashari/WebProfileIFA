@@ -678,7 +678,7 @@ export function ThesisKanbanBoard({
       )}
 
       {/* Compact KPI Bar */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" data-tour="kanban-kpi">
         <div className={`${surfaceCardClass} p-3.5 sm:col-span-2`}>
           <div className="flex items-center justify-between gap-2">
             <span className={`text-xs font-medium ${mutedTextClass}`}>
@@ -758,7 +758,10 @@ export function ThesisKanbanBoard({
       {/* Authentic Trello Board Container */}
       <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-linear-to-br from-slate-100/90 via-blue-50/40 to-slate-100/90 shadow-sm dark:border-gray-800 dark:from-slate-950 dark:via-slate-900/95 dark:to-slate-950">
         {/* Trello Top Board Header Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-white/85 px-4 py-3 backdrop-blur-md dark:border-gray-800 dark:bg-gray-900/80">
+        <div
+          data-tour="kanban-toolbar"
+          className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-white/85 px-4 py-3 backdrop-blur-md dark:border-gray-800 dark:bg-gray-900/80"
+        >
           {/* Left: Board Title, Scheme Badge, Shared Capstone Board Switcher */}
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white shadow-xs">
@@ -864,6 +867,7 @@ export function ThesisKanbanBoard({
 
             <button
               type="button"
+              data-tour="kanban-activity-btn"
               onClick={() => setShowActivities((v) => !v)}
               className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                 showActivities
@@ -887,6 +891,7 @@ export function ThesisKanbanBoard({
 
             <button
               type="button"
+              data-tour="kanban-create"
               onClick={() => setCreateModalColumn("backlog")}
               className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700"
             >
@@ -973,7 +978,7 @@ export function ThesisKanbanBoard({
           className={`grid gap-4 p-4 ${showActivities ? "xl:grid-cols-[1fr_320px]" : "grid-cols-1"}`}
         >
           {/* Horizontal Trello Lists */}
-          <div className="overflow-x-auto pb-2">
+          <div className="overflow-x-auto pb-2" data-tour="kanban-columns">
             <div className="flex min-w-max items-start gap-3.5">
               {KANBAN_COLUMNS.map((col) => {
                 const colCards = cardsByColumn[col.id];

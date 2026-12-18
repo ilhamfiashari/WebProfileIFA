@@ -2,8 +2,10 @@ import { AdminPageHeader } from "@/app/(admin)/admin-ifa/_shared/AdminPageHeader
 import { getT } from "@/i18n/server";
 import { getAdminToken } from "@/lib/adminAuth";
 import type { AdminKanbanOverviewResponse, KanbanBoardResponse } from "@/lib/thesis-kanban-types";
+import type { DriveStep } from "driver.js";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { AdminPageTour } from "../../_shared/AdminPageTour";
 import { AdminKanbanMonitor } from "./AdminKanbanMonitor";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
@@ -78,6 +80,45 @@ export default async function AdminBimbinganPapanTugasPage({
     ? await fetchStudentBoard(token, targetStudentId)
     : null;
 
+  const tourSteps: DriveStep[] = [
+    {
+      element: "[data-tour=admin-kanban-kpi]",
+      popover: {
+        title: t("Ringkasan aktivitas bimbingan"),
+        description: t(
+          "Lihat jumlah mahasiswa aktif di papan tugas, total kartu, tugas yang menunggu review dosen, terlambat, dan aktivitas hari ini.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=admin-kanban-tabs]",
+      popover: {
+        title: t("Papan per mahasiswa & log global"),
+        description: t(
+          "Beralih antara inspeksi papan Trello tiap mahasiswa atau feed kronologis seluruh aktivitas mahasiswa bimbingan.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=admin-kanban-students]",
+      popover: {
+        title: t("Daftar mahasiswa bimbingan"),
+        description: t(
+          "Cari atau filter mahasiswa yang memiliki kartu siap review atau terlambat, lalu klik untuk membuka papan tugasnya.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=kanban-columns]",
+      popover: {
+        title: t("Pantau, review & beri tugas"),
+        description: t(
+          "Geser kartu, buka detail untuk memberi catatan review (Perlu Revisi / Setujui Selesai), atau tambahkan kartu tugas baru langsung ke papan mahasiswa.",
+        ),
+      },
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-6">
       <AdminPageHeader
@@ -86,6 +127,7 @@ export default async function AdminBimbinganPapanTugasPage({
           "Pantau seluruh aktivitas drag-and-drop tugas, berikan catatan review, atau tambahkan tugas langsung ke papan tiap mahasiswa bimbingan.",
         )}
       />
+      <AdminPageTour pageKey="admin-papan-tugas" steps={tourSteps} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link

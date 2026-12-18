@@ -257,7 +257,7 @@ export default async function RiwayatBimbinganPage() {
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <p>
               {t("Isi riwayat bimbingan paling lambat sesuai")}{" "}
-              <strong>{t("batas waktu sesi (default 24 jam sebelum jadwal dimulai)")}</strong>{" "}
+              <strong>{t("batas waktu yang ditetapkan pada masing-masing sesi")}</strong>{" "}
               {t(
                 "— kalau belum diisi sampai batas itu, jadwal otomatis dibatalkan dan kamu tidak bisa mengisi riwayat lagi untuk tanggal tersebut.",
               )}

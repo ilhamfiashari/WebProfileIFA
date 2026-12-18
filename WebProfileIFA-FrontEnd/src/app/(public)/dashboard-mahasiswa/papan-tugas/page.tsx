@@ -4,8 +4,10 @@ import { getT } from "@/i18n/server";
 import { serviceFetch } from "@/lib/serviceFetch";
 import type { KanbanBoardResponse } from "@/lib/thesis-kanban-types";
 import { getCurrentUser } from "@/lib/userSession";
+import type { DriveStep } from "driver.js";
 import { AlertCircle, ArrowLeft, Info } from "lucide-react";
 import Link from "next/link";
+import { PageTour } from "../_components/PageTour";
 
 const API_URL = process.env.API_URL || "http://localhost:3000/api";
 
@@ -46,9 +48,58 @@ export default async function PapanTugasMahasiswaPage() {
 
   const { board, errorMessage } = await fetchMyKanbanBoard(user.email);
 
+  const tourSteps: DriveStep[] = [
+    {
+      element: "[data-tour=kanban-kpi]",
+      popover: {
+        title: t("Ringkasan progres tugas"),
+        description: t(
+          "Pantau persentase penyelesaian, jumlah tugas yang sedang dikerjakan, siap direview dosen, hingga kartu yang melewati tenggat waktu.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=kanban-toolbar]",
+      popover: {
+        title: t("Header papan & kolaborasi"),
+        description: t(
+          "Lihat skema bimbingan, filter kartu berdasarkan prioritas/bab, dan khusus mahasiswa Capstone dapat mengundang rekan satu tim untuk bekerja di papan yang sama.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=kanban-create]",
+      popover: {
+        title: t("Buat kartu tugas baru"),
+        description: t(
+          "Klik untuk membuka popup tambah kartu lengkap: isi judul, deskripsi, Bab/tahap, tenggat, label warna, penanggung jawab, serta lampiran link atau dokumen dari Riwayat.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=kanban-columns]",
+      popover: {
+        title: t("Papan drag-and-drop bergaya Trello"),
+        description: t(
+          "Seret kartu antar kolom (Rencana → Sedang Dikerjakan → Siap Review Dosen → Revisi → Selesai). Klik kartu mana saja untuk membuka detail 2 kolom berisi checklist, lampiran, dan komentar bersama dosen.",
+        ),
+      },
+    },
+    {
+      element: "[data-tour=kanban-activity-btn]",
+      popover: {
+        title: t("Riwayat aktivitas papan"),
+        description: t(
+          "Semua perubahan kartu, perpindahan kolom, checklist, dan catatan terekam otomatis di sini dan dapat dipantau langsung oleh dosen pembimbing.",
+        ),
+      },
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-6">
       <StudentPageHeader title={t("Papan Tugas")} />
+      {board && <PageTour pageKey="papan-tugas" steps={tourSteps} />}
 
       {!board ? (
         <div className="flex flex-col items-start gap-4 rounded-2xl border border-border bg-background p-6 shadow-sm">

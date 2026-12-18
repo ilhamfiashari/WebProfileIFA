@@ -5,12 +5,15 @@ import { getAdminToken } from "@/lib/adminAuth";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DokumenBapFileManager } from "./DokumenBapFileManager";
+import { groupPlagiarismChecksByStudent } from "../plagiarisme/group-plagiarism";
 
 export default async function AdminDokumenBapPage() {
   const { t } = await getT();
   const token = await getAdminToken();
   if (!token) redirect("/login-admin-ifa");
-  const checks = await listPlagiarismChecks(token);
+  const checks = groupPlagiarismChecksByStudent(await listPlagiarismChecks(token)).map(
+    (group) => group.latest,
+  );
 
   return (
     <div className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-col gap-6">

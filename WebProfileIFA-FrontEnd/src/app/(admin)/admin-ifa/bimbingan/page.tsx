@@ -29,6 +29,7 @@ import type { AdminKanbanOverviewResponse } from "@/lib/thesis-kanban-types";
 import { AdminPageTour } from "../_shared/AdminPageTour";
 import { BimbinganTabs } from "./BimbinganTabs";
 import { ProgressStageBars } from "./ProgressStageBars";
+import { groupPlagiarismChecksByStudent } from "./plagiarisme/group-plagiarism";
 
 function StatCard({
   icon: Icon,
@@ -121,7 +122,12 @@ export default async function AdminBimbinganPage({
       listThesisApprovalLettersForAdmin(token),
       fetchKanbanOverviewSafe(token),
     ]);
-  const unresolvedPlagiarismChecks = plagiarismChecks.filter((item) => item.status !== "Disetujui");
+  const latestPlagiarismChecks = groupPlagiarismChecksByStudent(plagiarismChecks).map(
+    (group) => group.latest,
+  );
+  const unresolvedPlagiarismChecks = latestPlagiarismChecks.filter(
+    (item) => item.status !== "Disetujui",
+  );
   const pendingPlagiarismCount = unresolvedPlagiarismChecks.length;
   const pendingLogbookCount = logbooks.filter((item) => item.status === "Menunggu").length;
   const pendingApprovalLetterCount = approvalLetters.filter(
@@ -281,7 +287,7 @@ export default async function AdminBimbinganPage({
           <StatCard
             icon={FolderCheck}
             label={t("Dokumen BAP")}
-            value={plagiarismChecks.length}
+            value={latestPlagiarismChecks.length}
             hint={t("dokumen terkumpul")}
             tone="success"
           />
@@ -315,7 +321,7 @@ export default async function AdminBimbinganPage({
       <div data-tour="bimbingan-tabs">
         <BimbinganTabs
           summary={summary}
-          plagiarismChecks={plagiarismChecks}
+          plagiarismChecks={latestPlagiarismChecks}
           weekSchedule={weekSchedule}
           initialDay={initialDay}
           todayKey={todayKey}

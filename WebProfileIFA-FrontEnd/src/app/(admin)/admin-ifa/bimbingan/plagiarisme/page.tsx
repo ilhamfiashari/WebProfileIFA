@@ -5,6 +5,7 @@ import { getAdminToken } from "@/lib/adminAuth";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PlagiarismCheckReviewList } from "./PlagiarismCheckReviewList";
+import { groupPlagiarismChecksByStudent } from "./group-plagiarism";
 
 export default async function AdminBimbinganPlagiarismePage() {
   const { t } = await getT();
@@ -12,13 +13,14 @@ export default async function AdminBimbinganPlagiarismePage() {
   if (!token) redirect("/login-admin-ifa");
 
   const items = await listPlagiarismChecks(token);
-  const pendingCount = items.filter((item) => item.status !== "Disetujui").length;
+  const grouped = groupPlagiarismChecksByStudent(items);
+  const pendingCount = grouped.filter((group) => group.latest.status !== "Disetujui").length;
 
   return (
     <div className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-col gap-5">
       <AdminPageHeader
-        title={<>{t("Cek Plagiarisme")}</>}
-        description={<>{t("{count} pengajuan belum disetujui.", { count: pendingCount })}</>}
+        title={t("Cek Plagiarisme")}
+        description={t("{count} pengajuan belum disetujui.", { count: pendingCount })}
       />
       <header>
         <Link
